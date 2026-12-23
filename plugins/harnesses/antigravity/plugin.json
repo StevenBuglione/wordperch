@@ -3,7 +3,7 @@
   "name": "Antigravity",
   "version": "1.1.1",
   "api": 2,
-  "apiMinor": 3,
+  "apiMinor": 4,
   "description": "Answers with Google's own Antigravity CLI in WordPerch's sandbox, with each reader's own Google account.",
   "author": "WordPerch",
   "permissions": [],
@@ -233,6 +233,45 @@
         ]
       }
     },
+    "voices": [
+      {
+        "id": "Fola",
+        "name": "Fola",
+        "description": "Clear and friendly"
+      },
+      {
+        "id": "Arlo",
+        "name": "Arlo"
+      },
+      {
+        "id": "Cleo",
+        "name": "Cleo"
+      },
+      {
+        "id": "Finn",
+        "name": "Finn"
+      },
+      {
+        "id": "Gero",
+        "name": "Gero"
+      },
+      {
+        "id": "Lora",
+        "name": "Lora"
+      },
+      {
+        "id": "Neno",
+        "name": "Neno"
+      },
+      {
+        "id": "Olin",
+        "name": "Olin"
+      },
+      {
+        "id": "Tari",
+        "name": "Tari"
+      }
+    ],
     "terminal": {
       "keys": {
         "start": "/voice live\r",
@@ -315,6 +354,7 @@
           },
           "voice": {
             "voiceMode": "live",
+            "voice": "$voice",
             "fullDuplex": false
           },
           "trustedWorkspaces": [

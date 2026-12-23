@@ -85,6 +85,7 @@ Future<void> _start() async {
         cover: query['cover'],
       ),
     );
+    if (query['owner'] == 'on') client.own();
     final talks = PreviewTalks(() => library.books);
     final steps = PreviewSteps(app, server, client, talks, style, look);
     runApp(

@@ -9,8 +9,12 @@ import '../../data/voice_agents.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
+import '../admin/owner_voices.dart';
+import '../admin/provider_review.dart';
 import '../components.dart';
+import '../devices/approval_prompt.dart';
 import '../i18n/language.dart';
+import '../intelligence/account_question.dart';
 import '../intelligence/sign_in.dart';
 import '../library_session.dart';
 import '../settings/options.dart';
@@ -125,6 +129,47 @@ class _AgentsState extends State<AgentChoices> {
     }
   }
 
+  Future<VoiceAgents> settle(VoiceAgentInfo agent) async {
+    final now = await widget.desk.refresh();
+    for (final ready in now.ready) {
+      if (ready.id != agent.id) continue;
+      shown = ready.id;
+      if (ready.allowed != false) {
+        return widget.desk.change(ready, allowed: true, voice: ready.voice);
+      }
+    }
+    return now;
+  }
+
+  Future<void> answer(VoiceAgentInfo agent) => attempt(() async {
+    await finishVoiceAccount(context, widget.session.api, agent.id);
+    return settle(agent);
+  });
+
+  Future<void> turnOn(VoiceAgentInfo agent, OwnerVoice voice) async {
+    final w = context.words;
+    final agreed = await reviewProvider(
+      context,
+      w.adminOwnerVoiceTitle(voice.name_),
+      voice.points,
+      w.connectTermsAgree,
+    );
+    if (!agreed || !mounted) return;
+    var on = false;
+    await attempt(() async {
+      final done = await turnOnOwnerVoice(
+        w,
+        widget.desk,
+        voice,
+        () async => mounted ? adminPassword(context) : null,
+      );
+      on = done.on;
+      message = done.problem;
+      return widget.desk.refresh();
+    });
+    if (on && mounted) await answer(agent);
+  }
+
   Future<void> connect(VoiceAgentInfo agent) => attempt(() async {
     final reader = widget.session.reader;
     final remote = AiAccounts(widget.session.api, reader.id);
@@ -137,21 +182,15 @@ class _AgentsState extends State<AgentChoices> {
     if (!await connectAccount(context, remote, account, reader.name)) {
       return null;
     }
-    final now = await widget.desk.refresh();
-    for (final ready in now.ready) {
-      if (ready.id != agent.id) continue;
-      shown = ready.id;
-      if (ready.allowed != false) {
-        return widget.desk.change(ready, allowed: true, voice: ready.voice);
-      }
-    }
-    return now;
+    return settle(agent);
   });
 
   String? voiceOf(VoiceAgentInfo agent) =>
       picked.containsKey(agent.id) ? picked[agent.id] : agent.voice;
 
   VoidCallback? tap(VoiceAgentInfo agent) {
+    if (agent.turnOn case final voice?) return () => turnOn(agent, voice);
+    if (agent.question == true) return () => answer(agent);
     if (agent.connectable) return () => connect(agent);
     if (agent.problem != null) return null;
     return () {
@@ -171,9 +210,20 @@ class _AgentsState extends State<AgentChoices> {
 
   Widget line(VoiceAgentInfo agent, {required bool chosen}) {
     final w = context.words;
+    final step = agent.turnOn != null
+        ? w.adminTurnOn
+        : agent.question == true
+        ? w.talkAnswer
+        : agent.connectable
+        ? w.optionsAiConnectButton
+        : null;
     return PhoneRow(
       agent.name_,
-      subtitle: agent.connectable
+      subtitle: agent.turnOn != null
+          ? w.talkTurnOnNote
+          : agent.question == true
+          ? w.connectQuestionTitle(agent.provider ?? agent.name_)
+          : agent.connectable
           ? w.talkNeedsAccount(agent.provider ?? agent.name_)
           : agent.problem != null
           ? agent.reason ?? w.studyVoiceAccountDenied(agent.name_)
@@ -183,13 +233,9 @@ class _AgentsState extends State<AgentChoices> {
       leading: AgentTile(agent),
       disclosure: false,
       selected: chosen,
-      trailing: agent.connectable
-          ? text(
-              w.optionsAiConnectButton,
-              PhoneType.row,
-              color: Tones.of(context).accent,
-            )
-          : PhoneCheck(chosen),
+      trailing: step == null
+          ? PhoneCheck(chosen)
+          : text(step, PhoneType.row, color: Tones.of(context).accent),
       onTap: tap(agent),
     );
   }
@@ -214,6 +260,8 @@ class _AgentsState extends State<AgentChoices> {
     final asks = agent.allowed == false;
     final sounds = agent.voices.isNotEmpty && agent.samples == true;
     final notes = [
+      if (agent.voices.length > 1 && agent.samples != true)
+        w.voicePickSwipeOnly,
       if (sounds && asks) w.voicePickFirst(agent.name_),
       if (sounds && !asks)
         CallSound.busy.value ? w.voicePickAfterCall : w.voicePickSwipe,

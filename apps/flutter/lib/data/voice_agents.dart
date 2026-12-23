@@ -5,7 +5,13 @@ import 'api/models.g.dart';
 import 'reader_account.dart';
 
 export 'api/models.g.dart'
-    show PluginPayer, SpeechVoice, VoiceAgentInfo, VoiceAgents, VoiceProblem;
+    show
+        OwnerVoice,
+        PluginPayer,
+        SpeechVoice,
+        VoiceAgentInfo,
+        VoiceAgents,
+        VoiceProblem;
 
 VoiceAgentInfo voiceNamed(
   String name, {
@@ -27,11 +33,14 @@ VoiceAgentInfo voiceNamed(
 
 extension Connectable on VoiceAgentInfo {
   bool get connectable => problem == VoiceProblem.signedOut && account != null;
+  bool get reachable => problem == null || connectable || turnOn != null;
 }
 
 extension UsableVoices on VoiceAgents {
-  bool get offered =>
-      off != true && agents.any((a) => a.problem == null || a.connectable);
+  bool get offered => off != true && agents.any((agent) => agent.reachable);
+
+  OwnerVoice? get waiting =>
+      agents.map((agent) => agent.turnOn).nonNulls.firstOrNull;
 
   Map<String?, List<VoiceAgentInfo>> get byProvider {
     final groups = <String?, List<VoiceAgentInfo>>{};
@@ -57,7 +66,7 @@ extension UsableVoices on VoiceAgents {
   bool get choice {
     final agent = current;
     return agent != null &&
-        (agents.where((a) => a.problem == null || a.connectable).length > 1 ||
+        (agents.where((agent) => agent.reachable).length > 1 ||
             agent.voices.isNotEmpty ||
             agent.allowed != null);
   }
@@ -113,6 +122,12 @@ class VoiceDesk {
       ],
     );
   }
+
+  Future<void> turnOn(OwnerVoice voice) => api.call(
+    Operation.setAdminOwnerVoice,
+    path: {'agent': voice.id},
+    body: OwnerVoiceChange(on: true, agreed: voice.version).toJson(),
+  );
 
   Future<void> standBy() async {
     if (!switches) return;

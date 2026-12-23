@@ -76,7 +76,7 @@ class StudioLibrary {
     if (state == 'edition') 'test': {'href': 'b', 'offset': 0, 'revision': 1},
     'test': ?novel?.place,
   };
-  final _talk = SampleTalk();
+  late final _talk = SampleTalk(owner: state == 'owner');
   final _agreement = SampleAgreement();
   late final _organize = SampleBookLists(books, _places);
   var _failed = false;
@@ -492,6 +492,9 @@ class StudioLibrary {
     if (path == 'me/preferences' && r.method == 'PUT') {
       final values = (jsonDecode(r.body) as Json)['values'] as Json;
       _talk.off = (values['voice.talk'] ?? _talk.switched) == 'off';
+    }
+    if (path.startsWith('admin/voice/owner/') && _administers && !tv) {
+      _talk.ownerVoice.turn(on: (jsonDecode(r.body) as Json)['on'] == true);
     }
     if ((path.startsWith('me/voice/agents') ||
             path.startsWith('me/voice/actions')) &&

@@ -150,6 +150,21 @@ class _VoicePickerState extends State<VoicePicker> {
           ? pages!.page ?? page.toDouble()
           : page.toDouble();
       final away = (position - at).abs().clamp(0.0, 1.0);
+      final face = Transform.scale(
+        scale: 1 - .26 * away,
+        child: Opacity(
+          opacity: 1 - .55 * away,
+          child: _Face(
+            playing: sampler?.playing == id,
+            loading: sampler?.loading == id,
+            hears: sampler != null,
+            chosen: widget.use != null && voice.id == widget.current,
+          ),
+        ),
+      );
+      if (sampler == null && at == page) {
+        return Semantics(label: name(voice), child: face);
+      }
       return Press(
         sampler == null || at != page
             ? name(voice)
@@ -157,18 +172,7 @@ class _VoicePickerState extends State<VoicePicker> {
             ? w.voicePickStop(name(voice))
             : w.voicePickHear(name(voice)),
         () => tapped(at),
-        Transform.scale(
-          scale: 1 - .26 * away,
-          child: Opacity(
-            opacity: 1 - .55 * away,
-            child: _Face(
-              playing: sampler?.playing == id,
-              loading: sampler?.loading == id,
-              hears: sampler != null,
-              chosen: widget.use != null && voice.id == widget.current,
-            ),
-          ),
-        ),
+        face,
         radius: 76,
       );
     },

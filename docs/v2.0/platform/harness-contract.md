@@ -116,7 +116,7 @@ unmodified program a terminal and a sound device, and exchanges JSON lines with 
 | `pages` | Screens the program may show before it's ready, such as a welcome page, with their exact words and the one key that ends each. At most one has a `box`, which belongs to [`supply.question`](#a-question-the-vendor-asks). |
 | `record`, `play` | The sound tools the program starts. The helper answers to those names, takes any rate and resamples to 24 kHz. |
 | `patienceSeconds` | How long to wait for the program before giving up with a plain message |
-| `environment`, `files`, `rules` | What a conversation adds to the program's surroundings. The files get `$toolsUrl` and `$toolsToken`, and are put back when the conversation ends. |
+| `environment`, `files`, `rules` | What a conversation adds to the program's surroundings. The files get `$toolsUrl` and `$toolsToken`, and are put back when the conversation ends. Since plugin API 2.4 (`"apiMinor": 4`) a field whose whole value is `$voice` gets the picked voice, and is left out when there is none. |
 
 The version in the status must be the one in `supply`. Another version ends the conversation. While the program speaks,
 its microphone is silent. The reader interrupts by tapping. A program that asks for a permission is stopped, because

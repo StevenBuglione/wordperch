@@ -10,6 +10,7 @@ import '../../ui/haptics.dart';
 import '../composer/book_tint.dart';
 import '../i18n/language.dart';
 import '../voice/live.dart';
+import 'agreement.dart';
 import 'backdrop.dart';
 import 'beat.dart';
 import 'controls.dart';
@@ -51,6 +52,7 @@ class _LiveStageState extends State<LiveStage>
   final typed = FocusNode(debugLabel: 'Live typing');
   bool wanted = false, writing = false, docked = false, barging = false;
   late bool choosing = talk.asking;
+  VoiceAgentInfo? agreeing;
   double loud = 0, bargeUntil = 0;
   final ground = GlobalKey();
   double sample = 0;
@@ -207,6 +209,7 @@ class _LiveStageState extends State<LiveStage>
     if (!choosing) return;
     setState(() {
       choosing = fetching = false;
+      agreeing = null;
       sample = 0;
     });
     if (talk.asking && !agreed) return unawaited(talk.end());
@@ -357,7 +360,9 @@ class _LiveStageState extends State<LiveStage>
         corner,
       );
     }
-    final wide = choosing
+    final wide = agreeing != null
+        ? 84.0
+        : choosing
         ? (size.height * .19).clamp(96.0, 206.0)
         : centreOrb(size.height);
     return Rect.fromCenter(
@@ -521,15 +526,26 @@ class _LiveStageState extends State<LiveStage>
           left: 0,
           right: 0,
           bottom: bottom,
-          child: LiveVoices(
-            talk,
-            above: orb.bottom + 30 - top - 52,
-            feel: (level, {required waiting}) {
-              sample = level;
-              fetching = waiting;
-            },
-            start: () => _leaveVoices(agreed: true),
-          ),
+          child: switch (agreeing) {
+            final agent? => Padding(
+              padding: EdgeInsets.only(top: orb.bottom + 14 - top - 52),
+              child: LiveAgreement(
+                talk,
+                agent,
+                () => setState(() => agreeing = null),
+              ),
+            ),
+            null => LiveVoices(
+              talk,
+              above: orb.bottom + 30 - top - 52,
+              feel: (level, {required waiting}) {
+                sample = level;
+                fetching = waiting;
+              },
+              start: () => _leaveVoices(agreed: true),
+              agree: (agent) => setState(() => agreeing = agent),
+            ),
+          },
         ),
         Positioned(top: top, left: 20, right: 20, child: _choosing(context)),
       ],
@@ -547,7 +563,9 @@ class _LiveStageState extends State<LiveStage>
               child: circle(
                 context.words.composerBack,
                 Icons.arrow_back_ios_new,
-                _leaveVoices,
+                agreeing == null
+                    ? _leaveVoices
+                    : () => setState(() => agreeing = null),
                 flat: true,
                 size: 46,
               ),

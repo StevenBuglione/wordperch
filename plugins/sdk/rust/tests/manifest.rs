@@ -32,7 +32,7 @@ fn the_probe_fixture_manifest_writes_as_before() {
 
 #[test]
 fn every_rule_has_its_words() {
-    let json = r#"{"id":"Bad","name":" ","version":"1.0","api":2,"apiMinor":4,
+    let json = r#"{"id":"Bad","name":" ","version":"1.0","api":2,"apiMinor":5,
         "description":"DESCRIPTION","permissions":["storage","storage","network:localhost","events:book.read","disk"],
         "settings":[{"key":"Key","label":""},{"key":"Key","label":"ok"}]}"#
         .replace("DESCRIPTION", &"d".repeat(401));
@@ -42,7 +42,7 @@ fn every_rule_has_its_words() {
             "id must be lowercase words separated by dots or dashes",
             "name must be 1 to 60 characters",
             "version must be semantic, such as 1.2.0",
-            "built for plugin API 2.4; this server provides 2.3",
+            "built for plugin API 2.5; this server provides 2.4",
             "description is limited to 400 characters",
             "unknown permission 'network:localhost'",
             "unknown permission 'events:book.read'",
@@ -200,6 +200,27 @@ fn a_plugin_says_which_contract_service_and_data_it_uses() {
         aloud(|m| m["apiMinor"] = json!(0)),
         ["provides, service, data, reads, harness and voice need \"apiMinor\": 1"]
     );
+}
+
+#[test]
+fn a_picked_voice_in_a_terminals_files_needs_a_newer_host() {
+    let shipped = include_str!("../../../harnesses/antigravity/plugin.json");
+    assert_eq!(problems(shipped), Vec::<String>::new());
+    let changed = |change: fn(&mut serde_json::Value)| {
+        let mut json: serde_json::Value = serde_json::from_str(shipped).unwrap();
+        change(&mut json);
+        problems(&json.to_string())
+    };
+    assert_eq!(
+        changed(|m| m["apiMinor"] = serde_json::json!(3)),
+        ["$voice in harness.terminal.files needs \"apiMinor\": 4"]
+    );
+    let silent = changed(|m| {
+        let settings = &mut m["harness"]["terminal"]["files"][".gemini/antigravity-cli/settings.json"];
+        settings["voice"].as_object_mut().unwrap().remove("voice");
+    });
+    assert_eq!(silent.len(), 1, "{silent:?}");
+    assert!(silent[0].starts_with("harness.voices needs $voice"), "{silent:?}");
 }
 
 #[test]

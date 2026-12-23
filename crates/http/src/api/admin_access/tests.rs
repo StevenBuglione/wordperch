@@ -1,6 +1,7 @@
 mod after_code;
 mod appointed;
 
+use axum::http::{Request, header};
 use serde_json::{Value, json};
 use wordperch_store::now;
 
@@ -116,6 +117,37 @@ async fn administration_stays_closed_to_everyone_else() {
     let both = format!("{bob}; {}", home.house.owner);
     let elsewhere = home.house.call("POST", "admin/link", &both, link).await;
     assert_eq!(elsewhere.body["code"], "admin_linked_elsewhere");
+}
+
+async fn owns(house: &House, cookies: &str) -> bool {
+    let sent = Request::builder()
+        .uri("/api/v2/me/voice/agents")
+        .header(header::COOKIE, cookies)
+        .body(())
+        .unwrap();
+    let (parts, ()) = sent.into_parts();
+    let reader = crate::api::ai_accounts::reader(&house.server, &parts, false)
+        .await
+        .unwrap_or_else(|_| panic!("{cookies}"));
+    crate::api::voice::private::owns(&house.server, &parts, &reader)
+        .await
+        .unwrap_or_else(|_| panic!("{reader}"))
+}
+
+#[tokio::test]
+async fn an_administrator_is_offered_the_owners_voice_after_their_session_has_ended() {
+    let home = linked().await;
+    let bob = home.house.enroll("bob", From::App("phone", "Bob")).await;
+    assert!(owns(&home.house, &home.phone).await);
+    assert!(!owns(&home.house, &bob).await);
+    assert!(owns(&home.house, &format!("{bob}; {}", home.house.owner)).await);
+
+    let turn_on = json!({ "on": true, "agreed": "any" });
+    let refused = home
+        .house
+        .call("PUT", "admin/voice/owner/any", &home.phone, turn_on)
+        .await;
+    assert_eq!(refused.body["code"], "owner_required", "being offered it opens nothing");
 }
 
 #[tokio::test]

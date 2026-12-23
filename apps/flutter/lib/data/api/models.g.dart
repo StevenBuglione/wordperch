@@ -18685,6 +18685,8 @@ final class VoiceAgentInfo {
     required this.paidBy,
     this.problem,
     this.reason,
+    this.turnOn,
+    this.question,
     this.allowed,
     this.saves,
     required this.languages,
@@ -18706,6 +18708,8 @@ final class VoiceAgentInfo {
     paidBy: switch (json['paidBy']) { final v? => PluginPayer.fromJson(v), _ => throw const FormatException('paidBy') },
     problem: switch (json['problem']) { null => null, final v => VoiceProblem.fromJson(v) },
     reason: switch (json['reason']) { null => null, final v => v as String },
+    turnOn: switch (json['turnOn']) { null => null, final v => OwnerVoice.fromJson(v as Json) },
+    question: switch (json['question']) { null => null, final v => v as bool },
     allowed: switch (json['allowed']) { null => null, final v => v as bool },
     saves: switch (json['saves']) { null => null, final v => v as bool },
     languages: switch (json['languages']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('languages') },
@@ -18726,6 +18730,8 @@ final class VoiceAgentInfo {
   final PluginPayer paidBy;
   final VoiceProblem? problem;
   final String? reason;
+  final OwnerVoice? turnOn;
+  final bool? question;
   final bool? allowed;
   final bool? saves;
   final List<String> languages;
@@ -18746,6 +18752,8 @@ final class VoiceAgentInfo {
     'paidBy': paidBy.toJson(),
     if (problem != null) 'problem': problem!.toJson(),
     if (reason != null) 'reason': reason!,
+    if (turnOn != null) 'turnOn': turnOn!.toJson(),
+    if (question != null) 'question': question!,
     if (allowed != null) 'allowed': allowed!,
     if (saves != null) 'saves': saves!,
     'languages': languages,

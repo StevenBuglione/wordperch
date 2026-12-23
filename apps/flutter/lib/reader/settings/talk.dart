@@ -110,6 +110,10 @@ class _TalkSettingsState extends State<TalkSettings> {
         PhoneRow(
           w.talkVoice,
           value: voice?.name_ ?? current?.name_ ?? w.talkChoose,
+          subtitle: switch (offer.waiting) {
+            final waiting? => w.talkAlsoTurnOn(waiting.name_),
+            null => null,
+          },
           onTap: choose,
         ),
     ], footer: problem ?? (on ? w.talkNote : w.talkOff));

@@ -11,6 +11,7 @@ import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../voice/sampler.dart';
 import '../voice/voice_choice.dart';
+import 'agreement.dart';
 import 'talk.dart';
 
 typedef VoicesFeel = void Function(double level, {required bool waiting});
@@ -21,8 +22,10 @@ class LiveVoices extends StatefulWidget {
     required this.above,
     required this.feel,
     required this.start,
+    required this.agree,
     super.key,
   });
+  final ValueChanged<VoiceAgentInfo> agree;
   final LiveTalk talk;
   final double above;
   final VoicesFeel feel;
@@ -132,6 +135,10 @@ class LiveVoicesState extends State<LiveVoices> {
   }
 
   void _switch(VoiceAgentInfo next) {
+    if (next.turnOn != null || next.question == true) {
+      sampler.stop();
+      return widget.agree(next);
+    }
     if (next.connectable) return unawaited(widget.talk.signIn());
     if (next.id == agent?.id || next.problem != null) return;
     Haptics.select();
@@ -219,26 +226,9 @@ class LiveVoicesState extends State<LiveVoices> {
         if (asks || widget.talk.asking)
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 14, 24, 4),
-            child: Press(
+            child: LiveAction(
               context.words.composerStartTalking,
               () => unawaited(_begin()),
-              Container(
-                constraints: const BoxConstraints(minHeight: 54),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: tone.ink,
-                  borderRadius: BorderRadius.circular(27),
-                ),
-                child: text(
-                  context.words.composerStartTalking,
-                  18,
-                  weight: FontWeight.w600,
-                  color: tone == Tones.paper
-                      ? Colors.white
-                      : const Color(0xff101012),
-                ),
-              ),
-              grow: false,
             ),
           ),
         gap(8),
@@ -351,8 +341,16 @@ class LiveVoicesState extends State<LiveVoices> {
 
   Widget _agent(BuildContext context, VoiceAgentInfo each) {
     final tone = Tones.of(context);
+    final w = context.words;
     final chosen = each.id == agent?.id;
     final ready = each.problem == null;
+    final step = each.turnOn != null
+        ? w.adminTurnOn
+        : each.question == true
+        ? w.talkAnswer
+        : each.connectable
+        ? w.composerSignIn
+        : null;
     return Semantics(
       selected: chosen,
       child: Press(
@@ -378,7 +376,7 @@ class LiveVoicesState extends State<LiveVoices> {
                 gap(14),
                 Expanded(
                   child: Opacity(
-                    opacity: ready ? 1 : .6,
+                    opacity: ready || each.turnOn != null ? 1 : .6,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -389,9 +387,15 @@ class LiveVoicesState extends State<LiveVoices> {
                           weight: chosen ? FontWeight.w600 : null,
                         ),
                         text(
-                          ready || each.connectable
-                              ? context.words.composerGoesTo(each.destination)
-                              : each.reason ?? context.words.composerVoiceOff,
+                          each.turnOn != null
+                              ? w.talkTurnOnNote
+                              : each.question == true
+                              ? w.connectQuestionTitle(
+                                  each.provider ?? each.name_,
+                                )
+                              : ready || each.connectable
+                              ? w.composerGoesTo(each.destination)
+                              : each.reason ?? w.composerVoiceOff,
                           14.5,
                           color: tone.coverCaption,
                           height: 1.25,
@@ -402,13 +406,8 @@ class LiveVoicesState extends State<LiveVoices> {
                 ),
                 if (chosen)
                   WpGlyph(Icons.check, size: 19, color: tone.accent)
-                else if (each.connectable)
-                  text(
-                    context.words.composerSignIn,
-                    16,
-                    weight: FontWeight.w500,
-                    color: tone.accent,
-                  ),
+                else if (step != null)
+                  text(step, 16, weight: FontWeight.w500, color: tone.accent),
               ],
             ),
           ),

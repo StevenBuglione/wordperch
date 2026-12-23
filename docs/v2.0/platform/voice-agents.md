@@ -60,7 +60,9 @@ take no taps that would need words. Without voices there is no voice list. Stop 
 
 An agent program that also talks, such as Codex, lists its voices in the `voices` field of its `harness` part. The picked
 voice's `id` takes the place of `$voice` in the `conversation` arguments. An argument group with `$voice` is left out when
-the manifest lists no voices, and a voice the manifest doesn't list never reaches the command line.
+the manifest lists no voices, and a voice the manifest doesn't list never reaches the command line. A program that takes
+its voice from a settings file has `$voice` as a whole value in its [`terminal.files`](harness-contract.md) instead,
+which needs `"apiMinor": 4`. Without a voice that field is left out.
 
 An agent that lists voices is always opened with one: the reader's pick or, without one, the first in its list. A saved
 voice that is no longer listed gives way to that first voice too. Talks, samples and the owner's test all use this rule,
@@ -397,6 +399,14 @@ settled. The app makes both sounds itself, in
 voices of the service in use and every other service the reader can use. Swiping anywhere from the orb to the names
 moves between the voices. The pick is saved on leaving the page, ending the call or leaving the app, and the page says
 when saving failed. The call goes on with the same conversation, and an unchanged voice doesn't reopen it.
+
+A program that runs one conversation at a time is still closing the old one when the new one starts. The new one waits up
+to 12 seconds for that. A conversation that is running somewhere else is still refused after a second.
+
+A voice that [only the owner may use](harness-contract.md) is listed while it's off for an administrator who has connected
+its account. Its row says **Turn on**. In a call the points and **I agree** appear on the same page, then its voices. In
+`GET /api/v2/me/voice/agents` such an agent has `turnOn`, with the points and their version. `question` is true when the
+vendor's own question still waits for an answer, and the row says **Answer**.
 
 ### For the screen
 

@@ -4,15 +4,17 @@ use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
 use wordperch_contract::types::{
-    PluginPayer, SpeechVoice, VoiceAgentChange, VoiceAgentInfo, VoiceAgents, VoiceProblem,
+    OwnerVoice, PluginPayer, SpeechVoice, VoiceAgentChange, VoiceAgentInfo, VoiceAgents, VoiceProblem,
 };
 use wordperch_intelligence_api::providers::accounts::Accounts as _;
 use wordperch_reading_api::account::Account as _;
 use wordperch_store::{Error, now};
-use wordperch_voice_api::{Choices as _, Chosen, Connect as _, Consent, Obstacle, Payer, Refusal, Saved, VoiceAgent};
+use wordperch_voice_api::{
+    Choices as _, Chosen, Connect as _, Consent, Obstacle, Payer, QUESTION_WAITING, Refusal, Saved, VoiceAgent,
+};
 
-use super::READER_COOKIE;
 use super::sample::Samples;
+use super::{READER_COOKIE, private};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Stop, ok, trusted, untrusted};
@@ -46,6 +48,7 @@ pub(super) struct Picked {
 #[derive(Debug)]
 pub(super) struct Listed {
     found: Vec<Found>,
+    withheld: Vec<Found>,
     chosen: Option<Chosen>,
     first: Option<String>,
     off: bool,
@@ -95,11 +98,19 @@ impl Listed {
         found.agent.abilities().voice(saved)
     }
 
-    fn shown(&self) -> VoiceAgents {
+    fn shown(&self, waiting: &[OwnerVoice]) -> VoiceAgents {
+        let turn_on = |found: &Found| waiting.iter().find(|voice| found.is(&voice.id)).cloned();
+        let hidden = self.withheld.iter().filter(|found| turn_on(found).is_some());
+        let shown = self.found.iter().chain(hidden);
         VoiceAgents {
             chosen: self.picked().map(|found| found.agent.about().id.clone()),
             off: self.off,
-            agents: self.found.iter().map(|found| told(found, self.voice(found))).collect(),
+            agents: shown
+                .map(|found| VoiceAgentInfo {
+                    turn_on: turn_on(found),
+                    ..told(found, self.voice(found))
+                })
+                .collect(),
         }
     }
 }
@@ -131,6 +142,11 @@ fn told(found: &Found, voice: Option<String>) -> VoiceAgentInfo {
             Obstacle::Unavailable => VoiceProblem::Unavailable,
         }),
         reason: found.refusal.as_ref().map(|refusal| refusal.words.clone()),
+        turn_on: None,
+        question: found
+            .refusal
+            .as_ref()
+            .is_some_and(|refusal| refusal.code == QUESTION_WAITING),
         allowed: about.asks.then_some(found.allowed),
         saves: about.asks.then_some(found.saves),
         languages: abilities.languages.clone(),
@@ -237,20 +253,28 @@ pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Resu
             saves,
         });
     }
+    let mut withheld = Vec::new();
     if found.iter().any(|one| !one.withheld()) {
-        found.retain(|one| !one.withheld() || chosen.as_ref().is_some_and(|chosen| one.is(&chosen.agent)));
+        let kept = |one: &Found| !one.withheld() || chosen.as_ref().is_some_and(|chosen| one.is(&chosen.agent));
+        (found, withheld) = found.into_iter().partition(kept);
     }
     Ok(Listed {
         found,
+        withheld,
         chosen,
         first,
         off,
     })
 }
 
+async fn shown<S: Services>(api: &Arc<Api<S>>, parts: &Parts, reader: &str) -> Result<Response, Stop> {
+    let waiting = private::waiting(api, parts, reader).await?;
+    Ok(ok(&listed(api, reader).await?.shown(&waiting)))
+}
+
 pub(super) async fn agents<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let reader = reader(api, parts).await?;
-    Ok(ok(&listed(api, &reader).await?.shown()))
+    shown(api, parts, &reader).await
 }
 
 pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
@@ -286,7 +310,7 @@ pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: 
         })
     })
     .await?;
-    Ok(ok(&listed(api, &reader).await?.shown()))
+    shown(api, &call.parts, &reader).await
 }
 
 fn agreed(listed: &Listed, id: &str, change: &VoiceAgentChange) -> Result<(), Stop> {
@@ -301,4 +325,65 @@ fn agreed(listed: &Listed, id: &str, change: &VoiceAgentChange) -> Result<(), St
         return Err(Stop::Fail(Error::Failure("invalid_voice_request")));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::ready::tests::found;
+    use super::*;
+
+    fn refused(obstacle: Obstacle, code: &'static str) -> Option<Refusal> {
+        Some(Refusal {
+            obstacle,
+            code,
+            words: "Not now.".into(),
+        })
+    }
+
+    fn waiting(id: &str) -> OwnerVoice {
+        OwnerVoice {
+            id: id.into(),
+            name: "Far voice".into(),
+            provider: "Example".into(),
+            reason: "Only one person may use it.".into(),
+            points: vec!["Your voice goes to Example.".into()],
+            version: "v1".into(),
+            on: false,
+            yours: false,
+        }
+    }
+
+    #[test]
+    fn a_voice_that_is_off_is_listed_only_for_the_owner_who_can_turn_it_on() {
+        let listed = Listed {
+            found: vec![found("near", None).0],
+            withheld: vec![found("far", refused(Obstacle::Off, "off")).0],
+            chosen: None,
+            first: None,
+            off: false,
+        };
+        let ids = |shown: &VoiceAgents| shown.agents.iter().map(|agent| agent.id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(&listed.shown(&[])), ["near"]);
+        assert_eq!(ids(&listed.shown(&[waiting("other")])), ["near"]);
+        let shown = listed.shown(&[waiting("far")]);
+        assert_eq!(ids(&shown), ["near", "far"]);
+        assert_eq!(shown.chosen.as_deref(), Some("near"));
+        let [near, far] = shown.agents.as_slice() else {
+            panic!("{shown:?}")
+        };
+        assert_eq!((near.problem, near.turn_on.as_ref()), (None, None));
+        assert_eq!(
+            (far.problem, far.turn_on.as_ref()),
+            (Some(VoiceProblem::Off), Some(&waiting("far")))
+        );
+        assert!(listed.pick(Some("far")).is_none(), "it can't be talked to yet");
+    }
+
+    #[test]
+    fn a_providers_question_is_told_apart_from_a_missing_sign_in() {
+        let question = |code| told(&found("far", refused(Obstacle::SignedOut, code)).0, None).question;
+        assert!(question(QUESTION_WAITING));
+        assert!(!question("signed_out"));
+        assert!(!told(&found("near", None).0, None).question);
+    }
 }

@@ -5290,5 +5290,25 @@
   "focusTurnEnd": {
     "en": "The End",
     "es": "Fin"
+  },
+  "talkTurnOnNote": {
+    "en": "Off. Read a few points to turn it on.",
+    "es": "Desactivada. Lee unos puntos para activarla."
+  },
+  "talkAlsoTurnOn": {
+    "en": "You can turn on %1$s too",
+    "es": "También puedes activar %1$s"
+  },
+  "talkAnswer": {
+    "en": "Answer",
+    "es": "Responder"
+  },
+  "voicePickSwipeOnly": {
+    "en": "Swipe to the voice you want.",
+    "es": "Desliza hasta la voz que quieras."
+  },
+  "adminOwnerVoiceConfirm": {
+    "en": "Turn on %1$s voice",
+    "es": "Activar la voz de %1$s"
   }
 }
