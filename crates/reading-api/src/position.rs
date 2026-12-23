@@ -37,6 +37,7 @@ pub trait Position<D: Db> {
     fn checkpoint(db: &D::Conn, user: &str, edition: &str) -> Result<Option<Checkpoint>, D::Failure>;
     fn section_hrefs(db: &D::Conn, edition: &str) -> Result<Vec<String>, D::Failure>;
     fn book_of(db: &D::Conn, edition: &str) -> Result<Option<String>, D::Failure>;
+    fn read_editions(db: &D::Conn, user: &str, book: &str) -> Result<Vec<String>, D::Failure>;
     fn save(
         db: &D::Conn,
         user: &str,

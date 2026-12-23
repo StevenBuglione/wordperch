@@ -138,6 +138,7 @@ position::trait Position< D : Db >::fn kavita_progress (db : & D :: Conn , user 
 position::trait Position< D : Db >::fn opening (db : & D :: Conn , user : & str , edition : & str , connection : & str , live : Option < & ProgressLocator > ,) -> Result < Option < Checkpoint > , D :: Failure >
 position::trait Position< D : Db >::fn opening_place (db : & D :: Conn , user : & str , edition : & str , connection : & str , live : Option < & ProgressLocator > ,) -> Result < Option < kavita :: ReadPlace > , D :: Failure >
 position::trait Position< D : Db >::fn preview_recovery (db : & D :: Conn , reader : & str , edition : & str , code : & str , now : i64 ,) -> Result < RecoveryPreview , D :: Failure >
+position::trait Position< D : Db >::fn read_editions (db : & D :: Conn , user : & str , book : & str) -> Result < Vec < String > , D :: Failure >
 position::trait Position< D : Db >::fn restore_recovery (db : & D :: Conn , reader : & str , edition : & str , code : & str , now : i64 ,) -> Result < Checkpoint , D :: Failure >
 position::trait Position< D : Db >::fn save (db : & D :: Conn , user : & str , edition : & str , operation : & str , expected : i32 , request : & CheckpointRequest ,) -> Result < Saved , D :: Failure >
 position::trait Position< D : Db >::fn save_tv (db : & D :: Conn , user : & str , edition : & str , save : TvSave < '_ >) -> Result < (bool , Checkpoint) , D :: Failure >
