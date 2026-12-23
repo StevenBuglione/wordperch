@@ -61,7 +61,7 @@ The page that needs a plugin offers it as its first step. **Copy backups to stor
 
 ## Turning off and removing
 
-An item's `stops` says what stops and what is kept, by kind of plugin ([`kinds.rs`](../../../crates/plugins/src/kinds.rs)). The app shows it before turning a plugin off or removing it. `keeps` is true when the plugin has settings, keys or data of its own. Only then does **Remove** also ask whether to delete them. Removing a plugin never deletes books, reading progress, copies elsewhere, recovery keys or saved connection details.
+An item's `stops` says what stops and what is kept, by kind of plugin ([`kinds.rs`](../../../crates/plugins/src/kinds.rs)). The app shows it before turning a plugin off or removing it. The two questions then differ: turning off keeps the plugin installed and one tap brings it back, while removing takes it off the server, so carrying on means installing it again. `keeps` is true when the plugin has settings, keys or data of its own. Only then does **Remove** also ask whether to delete them. Removing a plugin never deletes books, reading progress, copies elsewhere, recovery keys or saved connection details.
 
 ## Updates and going back
 
