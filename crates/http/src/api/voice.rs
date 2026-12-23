@@ -298,16 +298,17 @@ fn reading<S: Services>(
     open: &voice::Open,
 ) -> voice::session::Reading {
     let (store, who) = (Arc::clone(store), reader.to_owned());
-    let signed_in = move || {
-        let grant = S::AccountsReader::signed_in(&store, Some(&token), false, now());
-        grant.is_ok_and(|grant| grant.id == who)
+    let lost = move || {
+        store
+            .read(|db| access::lost::<S>(db, &token, &who))
+            .unwrap_or(Some(voice::session::Lost::SignIn))
     };
     voice::session::Reading {
         href: open.href.clone(),
         offset: open.offset,
         until: open.until,
         tracked: open.tracked,
-        signed_in: Arc::new(signed_in),
+        lost: Arc::new(lost),
     }
 }
 

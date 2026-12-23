@@ -24,7 +24,7 @@ use crate::gate::Usage;
 use crate::tasks::model::{Status, StepKind};
 use crate::tasks::store::Handle;
 pub use wordperch_intelligence_api::voice::session::{INTERNAL, NORMAL, POLICY};
-pub use wordperch_intelligence_api::voice::session::{Incoming, Limits, Outgoing, Reading, Wire};
+pub use wordperch_intelligence_api::voice::session::{Incoming, Limits, Lost, Outgoing, Reading, Wire};
 use wordperch_intelligence_api::voice::whole;
 
 mod acting;
@@ -117,6 +117,8 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
         limits: talk.limits,
         timings: Timings::ready(started),
         saver: Saver::new(&talk, handle.id(), Arc::clone(&board)),
+        lost: None,
+        recheck_at: now() + talk.limits.recheck,
     };
     socket.text(&live.connected()).await;
     handle.step(StepKind::Listening, "Listening", None);
@@ -131,7 +133,7 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
     settle(&talk, &receipt, &live.usage);
     match ending {
         "stopped" => handle.end(Status::Stopped, None),
-        "dropped" => handle.end(Status::Failed, Some(about.codes.dropped)),
+        "dropped" => handle.end(Status::Failed, Some(live.lost.map_or(about.codes.dropped, Lost::code))),
         _ => handle.end(Status::Done, None),
     }
     let seconds = started.elapsed().as_secs();
@@ -163,6 +165,8 @@ struct Live<'a> {
     limits: Limits,
     timings: Timings,
     saver: Saver<'a>,
+    lost: Option<Lost>,
+    recheck_at: i64,
 }
 
 enum Next {
@@ -235,7 +239,7 @@ impl Live<'_> {
         let mut idle_until = now() + self.limits.idle;
         let end_at = now() + self.limits.max;
         loop {
-            let wait = self.patient_for(idle_until.min(end_at));
+            let wait = self.patient_for(idle_until.min(end_at).min(self.recheck_at));
             let next = tokio::select! {
                 biased;
                 next = self.next(talking, socket, calls) => next,
@@ -273,12 +277,26 @@ impl Live<'_> {
                 Next::Stopped => Some("stopped"),
                 Next::Waited => self.waited(socket, idle_until, end_at).await,
             };
+            let ending = match ending {
+                None => self.still_allowed(socket).await,
+                ended => ended,
+            };
             self.board.tell_refused(talking).await;
             self.save::<C>(socket).await;
             if let Some(ending) = ending {
                 return ending;
             }
         }
+    }
+
+    async fn still_allowed(&mut self, socket: &impl Wire) -> Option<&'static str> {
+        if now() < self.recheck_at {
+            return None;
+        }
+        self.recheck_at = now() + self.limits.recheck;
+        self.lost = (self.actions.reading.lost)();
+        let lost = self.lost?;
+        dropped(socket, lost.code(), lost.words()).await
     }
 
     async fn next(

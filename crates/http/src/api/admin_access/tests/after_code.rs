@@ -127,7 +127,7 @@ async fn one_code_makes_a_reader_without_a_password_the_admin_for_good() {
     assert_eq!(opened.status, 200, "{}", opened.body);
     let shown = home
         .house
-        .call("GET", "admin/readers", &opened.cookie, Value::Null)
+        .call("GET", "admin/readers", &both(&home.phone, &opened.cookie), Value::Null)
         .await;
     assert_eq!(shown.status, 200);
 }

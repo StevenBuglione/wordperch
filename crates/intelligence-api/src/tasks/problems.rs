@@ -213,6 +213,7 @@ pub fn words(code: &str) -> &'static str {
         "intelligence_conflict" => "Your reading place or AI settings changed. Start this again.",
         "ai_provider_not_found" => "Your server doesn't offer this AI account any more. Choose another in Settings.",
         "ai_thread_busy" => "This chat is still answering. Wait for it to finish, or stop it.",
+        "permission_denied" => crate::voice::AI_OFF,
         "sign_in_required" => "Your sign-in ended before the answer was ready. Sign in again.",
         "codex_voice_off" => "Voice is turned off on your server. Ask its owner to turn it on.",
         "codex_voice_unavailable" => "Voice isn't available right now. Try again in a few minutes.",

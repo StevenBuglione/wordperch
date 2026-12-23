@@ -129,7 +129,12 @@ async fn an_appointed_phone_becomes_the_admin_with_only_a_new_password() {
         assert_eq!(opened.status, 200, "{}", opened.body);
         let readers = home
             .house
-            .call("GET", "admin/readers", &opened.cookie, Value::Null)
+            .call(
+                "GET",
+                "admin/readers",
+                &format!("{}; {}", home.phone, opened.cookie),
+                Value::Null,
+            )
             .await;
         assert_eq!(readers.status, 200);
     }

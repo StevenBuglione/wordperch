@@ -22,29 +22,18 @@ fn built<F: Future>(make: impl FnOnce() -> F) -> Pin<Box<F>> {
 }
 
 impl<S: Services> Api<S> {
-    async fn checked(
-        self: &Arc<Self>,
-        request: Request,
-        route: &Route,
-    ) -> Result<(Request, Option<script_keys::KeyUse>), Response> {
-        let (request, key) = script_keys::check(self, request).await?;
-        let admitted = if route.answers_for_itself() {
-            if key.is_some() {
-                Err(super::support::error(StatusCode::FORBIDDEN, "api_key_scope"))
-            } else {
-                Ok(request)
-            }
+    async fn admitted(self: &Arc<Self>, request: Request, route: &Route, keyed: bool) -> Result<Request, Response> {
+        let request = if !route.answers_for_itself() {
+            access::admit(self, request, route.manner()).await?
+        } else if keyed {
+            return Err(super::support::error(StatusCode::FORBIDDEN, "api_key_scope"));
         } else {
-            access::admit(self, request, route.manner()).await
-        };
-        let request = match admitted {
-            Ok(request) => request,
-            Err(refusal) => return Err(script_keys::logged(self, key, refusal)),
+            request
         };
         if crate::query::Query::of(request.uri()).is_err() {
-            return Err(script_keys::logged(self, key, crate::query::refused()));
+            return Err(crate::query::refused());
         }
-        Ok((request, key))
+        Ok(request)
     }
 
     pub(crate) async fn serve(self: &Arc<Self>, request: Request) -> Result<Response, Request> {
@@ -54,7 +43,7 @@ impl<S: Services> Api<S> {
         if !admits(&route, &request) {
             return Err(request);
         }
-        let (request, key) = match self.checked(request, &route).await {
+        let (request, key) = match script_keys::check(self, request).await {
             Ok(checked) => checked,
             Err(refusal) => return Ok(refusal),
         };
@@ -62,6 +51,14 @@ impl<S: Services> Api<S> {
             Some(limit::Spend::Allowed(headers)) => Some(headers),
             Some(limit::Spend::Refused(reply)) => return Ok(script_keys::logged(self, key, reply)),
             None => None,
+        };
+        let limited = |reply| match &bucket {
+            Some(headers) => limit::with_headers(reply, headers),
+            None => reply,
+        };
+        let request = match self.admitted(request, &route, key.is_some()).await {
+            Ok(request) => request,
+            Err(refusal) => return Ok(limited(script_keys::logged(self, key, refusal))),
         };
         let told = signed_in::Told::of(request.headers());
         if key.is_none() {
@@ -74,11 +71,7 @@ impl<S: Services> Api<S> {
             signed_in::welcome(self, &told, token).await;
         }
         let reply = script_keys::logged(self, key, reply);
-        let reply = compress::reply(reply, shrinks).await;
-        Ok(match bucket {
-            Some(headers) => limit::with_headers(reply, &headers),
-            None => reply,
-        })
+        Ok(limited(compress::reply(reply, shrinks).await))
     }
 
     async fn answered(self: &Arc<Self>, request: Request, route: Route) -> Reply {

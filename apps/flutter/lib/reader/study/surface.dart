@@ -206,6 +206,7 @@ class _StudySurfaceState extends State<StudySurface> {
             : next['resumeOnly'] == true
             ? 'This quiz is no longer available. No new round was started.'
             : switch (e is ApiFailure ? e.code : '') {
+                'permission_denied' => aiTurnedOff,
                 'intelligence_confirmation_required' =>
                   'This model needs approval before it can use your passages.',
                 'intelligence_conflict' =>

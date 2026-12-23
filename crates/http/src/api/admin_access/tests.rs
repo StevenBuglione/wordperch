@@ -45,7 +45,8 @@ impl Linked {
     }
 
     async fn administers(&self, owner: &str) -> bool {
-        let reply = self.house.call("GET", "admin/readers", owner, Value::Null).await;
+        let both = format!("{}; {owner}", self.phone);
+        let reply = self.house.call("GET", "admin/readers", &both, Value::Null).await;
         reply.status == 200
     }
 }
@@ -296,6 +297,33 @@ async fn signing_the_phone_out_closes_administration_on_it() {
     assert_eq!(ended.status, 204);
     assert!(!home.administers(&owner).await);
     assert_eq!(home.house.count("SELECT count(*) FROM admin_trusted_device"), 0);
+}
+
+#[tokio::test]
+async fn open_administration_counts_only_with_the_sign_in_that_opened_it() {
+    let home = linked().await;
+    let (_, owner, _) = home.open(&home.phone, home.secret()).await;
+    assert!(home.administers(&owner).await);
+    let bob = home.house.enroll("bob", From::App("phone", "Bob")).await;
+    let second = home.house.sign_in("ada", SECOND, "").await;
+    let tv = home.phone.replace("wordperch-reader", "wordperch-display");
+    for other in [
+        String::new(),
+        format!("{bob}; "),
+        format!("{second}; "),
+        format!("{tv}; "),
+    ] {
+        for path in ["admin/readers", "admin/backups", "admin/plugins"] {
+            let reply = home
+                .house
+                .call("GET", path, &format!("{other}{owner}"), Value::Null)
+                .await;
+            assert_eq!((reply.status, &reply.body["code"]), (403, &json!("owner_required")));
+        }
+    }
+    let ended = format!("UPDATE admin_session SET expiry={}", now());
+    home.house.db.execute_batch(&ended).unwrap();
+    assert!(!home.administers(&owner).await, "an hour later");
 }
 
 #[tokio::test]

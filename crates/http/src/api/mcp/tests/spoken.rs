@@ -8,12 +8,16 @@ use wordperch_intelligence::providers::desk::sharing;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::providers::turns::{Turn, Turns as _};
 use wordperch_intelligence_api::rules::scope::Scope;
-use wordperch_intelligence_api::voice::session::{Ahead, Incoming, Limits, Outgoing, Reading, SessionCalls as _, Wire};
+use wordperch_intelligence_api::voice::session::{
+    Ahead, Incoming, Limits, Lost, Outgoing, Reading, SessionCalls as _, Wire,
+};
 use wordperch_intelligence_api::voice::{self, Opening, VoiceCalls as _};
+use wordperch_permissions_api::{Permission, Through};
 use wordperch_voice_api::{Abilities, About, Behind, Codes, Opened, Payer, Pending, Refusal, Talking, VoiceAgent};
 
 use super::*;
 use crate::Tested;
+use crate::api::access::person_may;
 use crate::api::voice::chat;
 use crate::hosts::Talk;
 
@@ -181,13 +185,17 @@ impl Spoken {
     }
 }
 
-fn reading(tracked: bool) -> Reading {
+fn reading(api: &Arc<Api<Tested>>, tracked: bool) -> Reading {
+    let store = Arc::clone(&api.store().ok().unwrap());
     Reading {
         href: "two".into(),
         offset: 100,
         until: None,
         tracked,
-        signed_in: Arc::new(|| true),
+        lost: Arc::new(move || {
+            let allowed = store.read(|db| person_may::<Tested>(db, "r1", Through::App, Permission::UseAi));
+            (!allowed.unwrap()).then_some(Lost::Ai)
+        }),
     }
 }
 
@@ -255,9 +263,12 @@ impl<W: Stage> Spoken<W> {
             actions: wordperch_harness_api::ACTIONS.map(str::to_owned).to_vec(),
             floor: world.api().floor.clone(),
             numbered: true,
-            reading: reading(book.is_some()),
+            reading: reading(world.api(), book.is_some()),
             live: true,
-            limits: Limits::default(),
+            limits: Limits {
+                recheck: 1,
+                ..Limits::default()
+            },
         };
         let (to, incoming) = mpsc::channel(16);
         let (outgoing, from) = mpsc::unbounded_channel();
@@ -413,6 +424,33 @@ async fn a_reader_asks_aloud_for_a_chapter_and_hears_it_is_done_only_after_the_a
     spoken.answers("You're at the start of chapter one.", true);
     let frames = spoken.until("answer").await;
     assert_eq!(frames.len(), 1, "the app's own confirmation came first: {frames:?}");
+}
+
+#[tokio::test]
+async fn a_call_ends_when_ai_is_turned_off_for_its_reader() {
+    let mut spoken = Spoken::begin(Some(LANTERN)).await;
+    spoken.reader_says("Who rings the bell?").await;
+    spoken
+        .world
+        .db
+        .execute_batch(
+            "INSERT INTO reader_permission(principal_id,updated_at) VALUES('r1',1) ON CONFLICT DO NOTHING;
+             UPDATE reader_permission SET intelligence=0 WHERE principal_id='r1';",
+        )
+        .unwrap();
+    let dropped = spoken.until("dropped").await.pop().unwrap();
+    assert_eq!(
+        (&dropped["code"], &dropped["reason"]),
+        (&json!("permission_denied"), &json!(voice::AI_OFF))
+    );
+    let ended = spoken.until("ended").await.pop().unwrap();
+    assert_eq!(ended["reason"], "dropped");
+    let problem: String = spoken
+        .world
+        .db
+        .query_row("SELECT problem FROM ai_task WHERE kind='talk'", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(problem, "permission_denied");
 }
 
 #[tokio::test]

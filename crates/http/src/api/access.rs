@@ -11,6 +11,7 @@ use axum::response::Response;
 use rusqlite::Connection;
 use wordperch_accounts_api::standing::{Caller, Standing as _};
 use wordperch_contract::contract::Needs;
+use wordperch_intelligence_api::voice::session::Lost;
 use wordperch_permissions_api::{Administration, Ask, Permission, Permissions as _, Scope, SignedIn, Through};
 use wordperch_store::Error;
 
@@ -150,6 +151,25 @@ pub(super) fn person_may<S: Services>(
     Ok(may::<S>(&who, permission))
 }
 
+pub(super) fn lost<S: Services>(
+    db: &Connection,
+    session: &str,
+    principal: &str,
+) -> wordperch_store::Result<Option<Lost>> {
+    let who = SignedIn {
+        person: S::AccountsStanding::person(db, Caller::App(session), wordperch_store::now())?,
+        through: Through::App,
+        administration: Administration::Closed,
+    };
+    Ok(if who.person.as_ref().is_none_or(|person| person.id != principal) {
+        Some(Lost::SignIn)
+    } else if may::<S>(&who, Permission::UseAi) {
+        None
+    } else {
+        Some(Lost::Ai)
+    })
+}
+
 fn found(extensions: &Extensions) -> Result<&Admitted, Error> {
     extensions
         .get::<Admitted>()
@@ -193,12 +213,13 @@ impl Admitted {
     }
 }
 
-async fn reply<S: Services>(api: &Arc<Api<S>>, code: &'static str) -> Response {
-    match code {
-        "sign_in_required" if !api.serves_books().await => failure(&Error::Failure("reader_unavailable")),
-        "sign_in_required" => failure(&Error::Failure(code)),
-        _ => error(StatusCode::FORBIDDEN, code),
-    }
+fn reply(code: &'static str) -> Response {
+    let status = if code == "sign_in_required" {
+        StatusCode::UNAUTHORIZED
+    } else {
+        StatusCode::FORBIDDEN
+    };
+    error(status, code)
 }
 
 pub(super) async fn admit<S: Services>(
@@ -235,7 +256,7 @@ pub(super) async fn admit<S: Services>(
     if let Some(code) = refused
         && (manner == Manner::Request || matches!(shown, Shown::Key { .. }))
     {
-        return Err(reply(api, code).await);
+        return Err(reply(code));
     }
     request.extensions_mut().insert(Admitted {
         who: Arc::new(who),

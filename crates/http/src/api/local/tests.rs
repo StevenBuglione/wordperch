@@ -102,7 +102,7 @@ async fn no_library_is_needed_to_enroll_sign_in_recover_and_revoke() {
     cx.request("me/preferences", cookie, Value::Null, 200).await;
     let (linked, _) = cx.request("me/libraries", cookie, Value::Null, 200).await;
     assert_eq!(linked["libraries"], json!([]));
-    cx.request("me/libraries", "", Value::Null, 503).await;
+    cx.request("me/libraries", "", Value::Null, 401).await;
     let (notes, _) = cx.request("notebook", cookie, Value::Null, 200).await;
     assert_eq!(notes["notes"], json!([]));
     let login = json!({"username":"ada","password":password});
@@ -150,7 +150,8 @@ async fn a_foreign_origin_cannot_spend_an_invitation_or_set_a_session() {
             .body(Body::empty())
             .unwrap();
         let reply = Box::pin(cx.server.serve(sent)).await.unwrap();
-        assert_eq!(reply.status().as_u16(), 403);
+        let nobody_reads = path == "auth/logout-all";
+        assert_eq!(reply.status().as_u16(), if nobody_reads { 401 } else { 403 }, "{path}");
         assert!(!reply.headers().contains_key(header::SET_COOKIE));
     }
 }

@@ -43,7 +43,7 @@ fn rule(reason: &str) -> Option<&'static str> {
         "passage_not_read" => "You haven't read that far yet",
         PRIVATE => "You keep this book private from AI",
         "book_not_in_turn" => "This chat is about one book only",
-        "permission_denied" => "AI is turned off for you on this server",
+        "permission_denied" => "AI is turned off for you on this server. Its owner can turn it on for you",
         "memory_private" => "That looks private, so it wasn't kept",
         "memory_not_asked" => "You didn't ask to forget anything",
         "voice_action_not_asked" => "You didn't ask for that",
