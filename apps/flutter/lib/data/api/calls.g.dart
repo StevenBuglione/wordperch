@@ -145,6 +145,24 @@ final class ApiCalls {
     return _decode(() => ModelReceipt.fromJson(_json(reply) as Json));
   }
 
+  Future<AiBookSpace> readerAiBookSpace({required String book, String? reader}) async {
+    final reply = await api.call(Operation.readerAiBookSpace, path: {'book': book}, reader: reader);
+    return _decode(() => AiBookSpace.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> forgetReaderAiBook({required String book, String? reader}) async {
+    await api.call(Operation.forgetReaderAiBook, path: {'book': book}, reader: reader);
+  }
+
+  Future<AiKnown> correctReaderAiKnown({required String id, required AiKnownChange body, String? reader}) async {
+    final reply = await api.call(Operation.correctReaderAiKnown, path: {'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => AiKnown.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> forgetReaderAiKnown({required String id, String? reader}) async {
+    await api.call(Operation.forgetReaderAiKnown, path: {'id': id}, reader: reader);
+  }
+
   Future<ReaderPreferences> readerPreferences({String? reader}) async {
     final reply = await api.call(Operation.readerPreferences, reader: reader);
     return _decode(() => ReaderPreferences.fromJson(_json(reply) as Json));
@@ -2145,6 +2163,8 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.readerModelUsage, 200) => [for (final e in json as List) ModelReceipt.fromJson(e as Json)],
     (Operation.readerModelReceipt, 200) => ModelReceipt.fromJson(json as Json),
     (Operation.resolveModelReceipt, 200) => ModelReceipt.fromJson(json as Json),
+    (Operation.readerAiBookSpace, 200) => AiBookSpace.fromJson(json as Json),
+    (Operation.correctReaderAiKnown, 200) => AiKnown.fromJson(json as Json),
     (Operation.readerPreferences, 200) => ReaderPreferences.fromJson(json as Json),
     (Operation.readerChangePreferences, 200) => ReaderPreferences.fromJson(json as Json),
     (Operation.readingStats, 200) => ReadingStats.fromJson(json as Json),

@@ -103,17 +103,18 @@ pub use home::{
 pub use loans::BorrowedLoan;
 pub use me::{
     AgentActivity, AgentToken, AgentTokenChange, AgentTokenCreated, AgentTokenInput, AgentTokenList, AiAccount,
-    AiAccountState, AiAction, AiCode, AiConnection, AiConnectionMethod, AiConnectionState, AiConnections, AiContext,
-    AiDisconnected, AiHandoff, AiHandoffRedeem, AiMessage, AiMessageRole, AiModel, AiModelAccount, AiModelChoice,
-    AiModelFavorites, AiModels, AiPart, AiPartSource, AiPartState, AiPartType, AiQueue, AiReadEntry, AiReadLog,
-    AiRefusal, AiRefusalReason, AiScope, AiSend, AiSendResult, AiSent, AiSignInProgress, AiSignInProgressState,
-    AiSignInStarted, AiStep, AiStepKind, AiTask, AiTaskError, AiTaskEvent, AiTaskEventSource, AiTaskEventType,
-    AiTaskKind, AiTaskOrigin, AiTaskProvider, AiTaskStatus, AiTaskStoppedBy, AiTasks, AiThread, AiThreadChange,
-    AiThreadPage, AiThreads, Automation, AutomationChange, AutomationChangeEventsItem, AutomationCreated,
-    AutomationDeliveries, AutomationDelivery, AutomationDeliveryState, AutomationEventsItem, AutomationInput,
-    AutomationInputEventsItem, AutomationInputTarget, AutomationList, AutomationResult, AutomationResultState,
-    AutomationTarget, AutomationTarget2, AutomationTargetEventsItem, AutomationTestResult, AutomationTestResultState,
-    BookHistory, BookMarks, BookMarksChange, BookPrivacy, ConsentChange, ConsentTerms, CredentialInput, CredentialList,
+    AiAccountState, AiAction, AiBookSpace, AiCode, AiConnection, AiConnectionMethod, AiConnectionState, AiConnections,
+    AiContext, AiDisconnected, AiHandoff, AiHandoffRedeem, AiKnown, AiKnownChange, AiKnownSource, AiMessage,
+    AiMessageRole, AiModel, AiModelAccount, AiModelChoice, AiModelFavorites, AiModels, AiPart, AiPartSource,
+    AiPartState, AiPartType, AiQueue, AiReadEntry, AiReadLog, AiRefusal, AiRefusalReason, AiScope, AiSend,
+    AiSendResult, AiSent, AiSignInProgress, AiSignInProgressState, AiSignInStarted, AiSpaceNote, AiSpaceNotes, AiStep,
+    AiStepKind, AiTask, AiTaskError, AiTaskEvent, AiTaskEventSource, AiTaskEventType, AiTaskKind, AiTaskOrigin,
+    AiTaskProvider, AiTaskStatus, AiTaskStoppedBy, AiTasks, AiThread, AiThreadChange, AiThreadPage, AiThreads,
+    Automation, AutomationChange, AutomationChangeEventsItem, AutomationCreated, AutomationDeliveries,
+    AutomationDelivery, AutomationDeliveryState, AutomationEventsItem, AutomationInput, AutomationInputEventsItem,
+    AutomationInputTarget, AutomationList, AutomationResult, AutomationResultState, AutomationTarget,
+    AutomationTarget2, AutomationTargetEventsItem, AutomationTestResult, AutomationTestResultState, BookHistory,
+    BookMarks, BookMarksChange, BookPrivacy, ConsentChange, ConsentTerms, CredentialInput, CredentialList,
     CredentialSlot, CredentialSlotKind, CredentialSlotMethod, CredentialStatus, CredentialStatusKind,
     CredentialStatusMethod, CredentialStatusState, ExportOptions, ExportOptionsFormat, FeedbackInput,
     FeedbackInputKind, FeedbackItem, FeedbackItemKind, FeedbackItemState, FinishChange, FinishDates, FontRename,
@@ -215,8 +216,20 @@ fn register_ac_to_ap(registry: &mut crate::wire::Registry) {
     registry.include::<AgentTokenCreated>();
     registry.include::<AgentTokenInput>();
     registry.include::<AgentTokenList>();
+    register_ai(registry);
+    registry.include::<ApiKey>();
+    registry.include::<ApiKeyCreated>();
+    registry.include::<ApiKeyInput>();
+    registry.include::<ApiKeyLibrary>();
+    registry.include::<ApiKeyList>();
+    registry.include::<ApiKeyUse>();
+    registry.include::<Approval>();
+}
+
+fn register_ai(registry: &mut crate::wire::Registry) {
     registry.include::<AiAccount>();
     registry.include::<AiAction>();
+    registry.include::<AiBookSpace>();
     registry.include::<AiCode>();
     registry.include::<AiConnection>();
     registry.include::<AiConnections>();
@@ -224,6 +237,9 @@ fn register_ac_to_ap(registry: &mut crate::wire::Registry) {
     registry.include::<AiDisconnected>();
     registry.include::<AiHandoff>();
     registry.include::<AiHandoffRedeem>();
+    registry.include::<AiKnown>();
+    registry.include::<AiKnownChange>();
+    registry.include::<AiKnownSource>();
     registry.include::<AiMessage>();
     registry.include::<AiModel>();
     registry.include::<AiModelAccount>();
@@ -241,6 +257,8 @@ fn register_ac_to_ap(registry: &mut crate::wire::Registry) {
     registry.include::<AiSent>();
     registry.include::<AiSignInProgress>();
     registry.include::<AiSignInStarted>();
+    registry.include::<AiSpaceNote>();
+    registry.include::<AiSpaceNotes>();
     registry.include::<AiStep>();
     registry.include::<AiTask>();
     registry.include::<AiTaskError>();
@@ -251,13 +269,6 @@ fn register_ac_to_ap(registry: &mut crate::wire::Registry) {
     registry.include::<AiThreadChange>();
     registry.include::<AiThreadPage>();
     registry.include::<AiThreads>();
-    registry.include::<ApiKey>();
-    registry.include::<ApiKeyCreated>();
-    registry.include::<ApiKeyInput>();
-    registry.include::<ApiKeyLibrary>();
-    registry.include::<ApiKeyList>();
-    registry.include::<ApiKeyUse>();
-    registry.include::<Approval>();
 }
 
 fn register_as_to_de(registry: &mut crate::wire::Registry) {

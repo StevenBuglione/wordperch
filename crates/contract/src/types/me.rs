@@ -1,6 +1,7 @@
 mod agent_tokens;
 mod ai_connections;
 mod ai_models;
+mod ai_spaces;
 mod ai_tasks;
 mod ai_threads;
 mod automations;
@@ -23,6 +24,7 @@ pub use ai_models::{
     IntelligenceChange, IntelligencePreferences, IntelligenceState, ModelReceipt, ModelReceiptCharge, ModelReview,
     ReceiptResolution, SpendBounds, SpendConsent,
 };
+pub use ai_spaces::{AiBookSpace, AiKnown, AiKnownChange, AiKnownSource, AiSpaceNote, AiSpaceNotes};
 pub use ai_tasks::{
     AiTask, AiTaskError, AiTaskEvent, AiTaskEventSource, AiTaskEventType, AiTaskKind, AiTaskOrigin, AiTaskProvider,
     AiTaskStatus, AiTaskStoppedBy, AiTasks,

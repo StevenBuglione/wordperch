@@ -42,6 +42,7 @@ pub fn paths() -> Vec<&'static PathItem> {
         me::account::PATHS,
         me::ai_tasks::PATHS,
         me::ai_threads::PATHS,
+        me::ai_spaces::PATHS,
         me::preferences::PATHS,
         me::shelves::PATHS,
         me::fonts::PATHS,
