@@ -22,6 +22,14 @@ pub const SPEECH_SERVICE_KEY: &[u8] = b"wordperch.server-secret/v1/speech.key";
 
 pub const VOICE_SERVICE_KEY: &[u8] = b"wordperch.server-secret/v1/voice.key";
 
+pub const BACKUP_STORAGE_SECRET: &[u8] = b"wordperch.backup-storage/v1/secret";
+
+pub const BACKUP_STORAGE_END: &[u8] = b"wordperch.backup-storage/v1/recovery-end";
+
+pub fn backup_storage_set(set: &str) -> Vec<u8> {
+    format!("wordperch.backup-storage/v1/set/{set}").into_bytes()
+}
+
 pub const PUSH_VAPID_PRIVATE_KEY: &[u8] = b"wordperch.push.vapid";
 
 pub fn kavita_key(connection: &str, reader: &str, upstream: &str) -> Vec<u8> {

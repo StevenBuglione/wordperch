@@ -6109,10 +6109,22 @@ dependencies = [
 name = "wordperch-backup-storage"
 version = "0.0.0"
 dependencies = [
+ "base64 0.23.1",
+ "bytes",
  "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "tracing",
  "wordperch-backup-storage-api",
+ "wordperch-core",
+ "wordperch-crypto",
+ "wordperch-jobs-api",
  "wordperch-store",
  "workspace-hack",
+ "zeroize",
 ]
 
 [[package]]
@@ -6122,6 +6134,7 @@ dependencies = [
  "bytes",
  "thiserror 2.0.21",
  "wordperch-core",
+ "wordperch-crypto",
  "workspace-hack",
 ]
 

@@ -120,16 +120,19 @@ impl RecoveryKey {
         (fits && right).then_some(Self(secret)).ok_or(Mistake::Mistyped)
     }
 
-    pub fn ends_with(&self, typed: &str) -> bool {
+    pub fn end(&self) -> Zeroizing<String> {
         let written = self.written();
-        let last = written.rsplit('-').next().unwrap_or_default();
-        let typed: Zeroizing<String> = Zeroizing::new(
-            typed
-                .chars()
-                .filter(|letter| letter.is_alphanumeric())
-                .flat_map(char::to_uppercase)
-                .collect(),
-        );
-        !last.is_empty() && last == typed.as_str()
+        Zeroizing::new(written.rsplit('-').next().unwrap_or_default().to_owned())
     }
+}
+
+pub fn same_end(end: &[u8], typed: &str) -> bool {
+    let typed: Zeroizing<String> = Zeroizing::new(
+        typed
+            .chars()
+            .filter(|letter| letter.is_alphanumeric())
+            .flat_map(char::to_uppercase)
+            .collect(),
+    );
+    !end.is_empty() && bool::from(end.ct_eq(typed.as_bytes()))
 }

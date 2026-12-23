@@ -147,9 +147,10 @@ fn a_recovery_key_is_easy_to_write_down_and_type() {
         ] {
             assert_eq!(RecoveryKey::typed(&typed).unwrap().as_bytes(), key.as_bytes());
         }
-        assert!(key.ends_with(&groups[7].to_lowercase()));
-        assert!(key.ends_with(&format!(" {} ", groups[7])));
-        assert!(!key.ends_with("") && !key.ends_with(&written));
+        let end = key.end();
+        assert!(same_end(end.as_bytes(), &groups[7].to_lowercase()));
+        assert!(same_end(end.as_bytes(), &format!(" {} ", groups[7])));
+        assert!(!same_end(end.as_bytes(), "") && !same_end(end.as_bytes(), &written) && !same_end(b"", ""));
     }
 }
 

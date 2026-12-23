@@ -31,7 +31,9 @@ pub(super) const CLEARED: [&str; 24] = [
     "music_destination",
 ];
 
-pub(crate) const KEPT_TODAY: [&str; 15] = [
+pub(crate) const NEVER_COPIED: [&str; 2] = ["backup_storage", "backup_storage_former"];
+
+pub(crate) const KEPT_TODAY: [&str; 17] = [
     "reader_session",
     "session_device",
     "account_session",
@@ -47,9 +49,37 @@ pub(crate) const KEPT_TODAY: [&str; 15] = [
     "server_release",
     "push_device",
     "plugin_block_list",
+    "backup_storage",
+    "backup_storage_former",
 ];
 
 pub(crate) const ADDED_TODAY: [&str; 2] = ["signed_out_session", "ai_forgotten"];
+
+pub(super) fn leave_out(file: &Path) -> Result<(), SnapshotError> {
+    let mut db = Connection::open(file)?;
+    let mut held = Vec::new();
+    for table in NEVER_COPIED {
+        let known: bool = db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?)",
+            [table],
+            |row| row.get(0),
+        )?;
+        if known && db.query_row(&format!("SELECT EXISTS(SELECT 1 FROM {table})"), [], |row| row.get(0))? {
+            held.push(table);
+        }
+    }
+    if held.is_empty() {
+        return Ok(());
+    }
+    db.query_row("PRAGMA journal_mode=DELETE", [], |_| Ok(()))?;
+    db.query_row("PRAGMA secure_delete=ON", [], |_| Ok(()))?;
+    let tx = db.transaction()?;
+    for table in held {
+        tx.execute(&format!("DELETE FROM {table}"), [])?;
+    }
+    tx.commit()?;
+    Ok(())
+}
 
 pub(super) fn reset(file: &Path) -> Result<(), SnapshotError> {
     let mut db = Connection::open(file)?;

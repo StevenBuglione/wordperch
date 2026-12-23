@@ -20,4 +20,5 @@ contract = []
 bytes = "1"
 thiserror.workspace = true
 wordperch-core = { path = "../core" }
+wordperch-crypto = { path = "../crypto" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

@@ -9,8 +9,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use wordperch_store::Store;
 use wordperch_store::snapshot::{self, Manifest, STAGING_PREFIX, SnapshotError, Sources};
 
-pub use kept::{due, list, remove, surplus};
-pub use wordperch_jobs_api::backup::{Clock, Ended, KIND, Origin, Plan, SUBJECT, Saved, TITLE};
+pub use kept::{due, list, remove};
+pub use wordperch_jobs_api::backup::{Clock, Ended, KIND, Origin, Plan, SUBJECT, Saved, TITLE, surplus};
 
 pub const SPACE_MARGIN: u64 = 256 * 1024 * 1024;
 

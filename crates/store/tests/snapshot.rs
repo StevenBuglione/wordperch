@@ -486,3 +486,35 @@ fn the_space_a_snapshot_needs_leaves_out_what_an_earlier_one_holds() {
     assert_eq!(needed(Some(assets.as_path()), Some(earlier.as_path())), database);
     assert!(snapshot::free_space(dir.path()).unwrap() > 0);
 }
+
+#[test]
+fn no_backup_holds_the_key_to_the_storage_it_is_copied_to() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, _) = install(dir.path(), &[]);
+    let secret = b"sealed-key-of-the-storage".repeat(400);
+    store
+        .write(|tx| {
+            tx.execute(
+                "INSERT INTO backup_storage(singleton,address,bucket,region,key_id,secret,set_id,set_key)
+                 VALUES(1,'https://storage.example','bucket','region','key-id-of-the-storage',?,'set',?)",
+                (&secret, &secret),
+            )?;
+            tx.execute("INSERT INTO backup_storage_former VALUES('older-set',?,1)", [&secret])?;
+            Ok::<_, StoreError>(())
+        })
+        .unwrap();
+    let target = dir.path().join("backup");
+    snapshot::write(&store, &target, None, &mut |_, _| true, &captured).unwrap();
+    snapshot::verify(&target).unwrap();
+    let bytes = fs::read(target.join("wordperch.sqlite3")).unwrap();
+    for hidden in ["sealed-key-of-the-storage", "key-id-of-the-storage", "older-set"] {
+        assert!(
+            !bytes.windows(hidden.len()).any(|part| part == hidden.as_bytes()),
+            "{hidden}"
+        );
+    }
+    let kept: i64 = store
+        .read(|db| Ok::<_, StoreError>(db.query_row("SELECT count(*) FROM backup_storage", [], |row| row.get(0))?))
+        .unwrap();
+    assert_eq!(kept, 1);
+}

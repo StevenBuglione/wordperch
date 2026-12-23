@@ -82,6 +82,8 @@ fn anything_sealed_is_found() {
         "INSERT INTO automation(id,principal_id,target,label,events,config,created_at,updated_at,secret)
          VALUES('a','r','webhook','Hook','[]','{}',0,0,X'01')",
         "INSERT INTO server_setting(name,value) VALUES('push.vapid.private','AQ==')",
+        "INSERT INTO backup_storage(singleton,address,bucket,region,key_id,secret) VALUES(1,'a','b','r','k',X'01')",
+        "INSERT INTO backup_storage_former(set_id,set_key,since) VALUES('s',X'01',0)",
     ] {
         let (_dir, db) = database();
         db.execute(sealed, []).unwrap();

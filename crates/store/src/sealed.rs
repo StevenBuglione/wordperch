@@ -2,7 +2,7 @@ use rusqlite::Connection;
 
 use crate::StoreError;
 
-const SEALED: [(&str, &str, &str); 8] = [
+const SEALED: [(&str, &str, &str); 13] = [
     ("reader_vault_key", "wrapped_key", "TRUE"),
     ("reader_credential", "ciphertext", "TRUE"),
     ("library_reader", "key_ciphertext", "key_in_vault=0"),
@@ -11,6 +11,11 @@ const SEALED: [(&str, &str, &str); 8] = [
     ("server_secret", "ciphertext", "TRUE"),
     ("automation", "secret", "secret IS NOT NULL"),
     ("server_setting", "value", "name='push.vapid.private'"),
+    ("backup_storage", "secret", "TRUE"),
+    ("backup_storage", "set_key", "set_key IS NOT NULL"),
+    ("backup_storage", "new_set_key", "new_set_key IS NOT NULL"),
+    ("backup_storage", "new_end", "new_end IS NOT NULL"),
+    ("backup_storage_former", "set_key", "TRUE"),
 ];
 
 pub fn sealed_columns() -> impl Iterator<Item = (&'static str, &'static str)> {

@@ -9,7 +9,7 @@ use zeroize::Zeroizing;
 use crate::Error;
 use crate::tokens::to_hex;
 
-pub use recovery::{Mistake, RecoveryKey};
+pub use recovery::{Mistake, RecoveryKey, same_end};
 pub use stream::{HEADER, Opener, PIECE, Sealer, one_piece, opened_size, sealed_size};
 
 const SET: &[u8] = b"wordperch.backup-copy/v1/set";
