@@ -1,0 +1,193 @@
+import '../wire_values.dart' show Json, items;
+import 'note_page.dart';
+
+enum ScrapKind { highlight, note, question }
+
+class Scrap {
+  const Scrap(this.json);
+  final Json json;
+
+  String get id => json['id'] as String;
+  ScrapKind get kind => switch (json['kind']) {
+    'highlight' => ScrapKind.highlight,
+    'question' => ScrapKind.question,
+    _ => ScrapKind.note,
+  };
+  String get quote => json['quote'] as String? ?? '';
+  String get text => json['text'] as String? ?? '';
+  int? get chapter => (json['chapter'] as num?)?.toInt();
+  String? get thread => json['thread'] as String?;
+  int get made => (json['createdAt'] as num?)?.toInt() ?? 0;
+  ({String href, int start, int end})? get spot => switch (json) {
+    {'href': final String href, 'start': final num start, 'end': final num end}
+        when href.isNotEmpty =>
+      (href: href, start: start.toInt(), end: end.toInt()),
+    _ => null,
+  };
+}
+
+class OpenQuestion {
+  const OpenQuestion(this.json);
+  final Json json;
+
+  String get page => json['page'] as String;
+  String get title => json['title'] as String? ?? '';
+  String get block => json['block'] as String;
+  String get text => json['text'] as String? ?? '';
+  int? get chapter => (json['chapter'] as num?)?.toInt();
+}
+
+class Journal {
+  const Journal({
+    required this.book,
+    this.title = '',
+    this.pages = const [],
+    this.pageCount = 0,
+    this.questions = const [],
+    this.scraps = const [],
+    this.scrapCount = 0,
+    this.next,
+  });
+
+  factory Journal.fromJson(Json json) => Journal(
+    book: json['book'] as String,
+    title: json['title'] as String? ?? '',
+    pages: [for (final page in items(json, 'pages')) PageCard(page)],
+    pageCount: (json['pageCount'] as num?)?.toInt() ?? 0,
+    questions: [
+      for (final question in items(json, 'questions')) OpenQuestion(question),
+    ],
+    scraps: [for (final scrap in items(json, 'scraps')) Scrap(scrap)],
+    scrapCount: (json['scrapCount'] as num?)?.toInt() ?? 0,
+    next: json['next'] as String?,
+  );
+
+  final String book, title;
+  final List<PageCard> pages;
+  final List<OpenQuestion> questions;
+  final List<Scrap> scraps;
+  final int pageCount, scrapCount;
+  final String? next;
+
+  bool get empty => pages.isEmpty && scraps.isEmpty;
+
+  Journal older(Journal more) => Journal(
+    book: book,
+    title: title,
+    pages: pages,
+    pageCount: pageCount,
+    questions: questions,
+    scraps: [
+      ...scraps,
+      for (final scrap in more.scraps)
+        if (!scraps.any((known) => known.id == scrap.id)) scrap,
+    ],
+    scrapCount: scrapCount,
+    next: more.next,
+  );
+}
+
+class JournalStretch {
+  JournalStretch(this.chapter);
+  final int? chapter;
+  final pages = <PageCard>[];
+  final questions = <OpenQuestion>[];
+  final scraps = <Scrap>[];
+}
+
+typedef JournalThread = ({
+  List<PageCard> people,
+  List<JournalStretch> read,
+  List<JournalStretch> later,
+  JournalStretch? loose,
+});
+
+JournalThread threadOf(Journal journal, {int? here}) {
+  final stretches = <int?, JournalStretch>{};
+  JournalStretch at(int? chapter) =>
+      stretches[chapter] ??= JournalStretch(chapter);
+  final chapters = {for (final page in journal.pages) page.id: page.chapter};
+  for (final page in journal.pages.reversed) {
+    if (page.kind != PageKind.person) at(page.chapter).pages.add(page);
+  }
+  for (final question in journal.questions) {
+    at(question.chapter ?? chapters[question.page]).questions.add(question);
+  }
+  final scraps = [...journal.scraps]..sort(_inBook);
+  for (final scrap in scraps) {
+    at(scrap.chapter).scraps.add(scrap);
+  }
+  final placed = [
+    for (final stretch in stretches.values)
+      if (stretch.chapter != null) stretch,
+  ]..sort((a, b) => a.chapter!.compareTo(b.chapter!));
+  return (
+    people: [
+      for (final page in journal.pages)
+        if (page.kind == PageKind.person) page,
+    ],
+    read: [
+      for (final stretch in placed)
+        if (here == null || stretch.chapter! <= here) stretch,
+    ],
+    later: [
+      for (final stretch in placed)
+        if (here != null && stretch.chapter! > here) stretch,
+    ],
+    loose: stretches[null],
+  );
+}
+
+int _inBook(Scrap a, Scrap b) {
+  final one = a.spot, two = b.spot;
+  if (one != null && two != null && one.href == two.href) {
+    return one.start.compareTo(two.start);
+  }
+  return a.made.compareTo(b.made);
+}
+
+typedef BookNotes = ({
+  String book,
+  String title,
+  int pages,
+  int notes,
+  int changed,
+});
+typedef Insight = ({String text, String change, String page});
+
+class NotebookHome {
+  const NotebookHome({
+    this.recent = const [],
+    this.books = const [],
+    this.worth,
+  });
+
+  factory NotebookHome.fromJson(Json json) => NotebookHome(
+    recent: [for (final page in items(json, 'recent')) PageCard(page)],
+    books: [
+      for (final book in items(json, 'books'))
+        (
+          book: book['book'] as String,
+          title: book['title'] as String? ?? '',
+          pages: (book['pages'] as num?)?.toInt() ?? 0,
+          notes: (book['notes'] as num?)?.toInt() ?? 0,
+          changed: (book['updatedAt'] as num?)?.toInt() ?? 0,
+        ),
+    ],
+    worth: switch (json['worthKnowing']) {
+      {
+        'text': final String text,
+        'change': final String change,
+        'page': final String page,
+      } =>
+        (text: text, change: change, page: page),
+      _ => null,
+    },
+  );
+
+  final List<PageCard> recent;
+  final List<BookNotes> books;
+  final Insight? worth;
+
+  bool get empty => recent.isEmpty && books.isEmpty;
+}
