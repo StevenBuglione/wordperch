@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/picker.dart'
@@ -48,14 +47,8 @@ String pluginRefusal(
 };
 
 class OwnerPlugins extends StatelessWidget {
-  const OwnerPlugins(
-    this.api, {
-    super.key,
-    this.pick = pickPluginPackage,
-    this.web = kIsWeb,
-  });
+  const OwnerPlugins(this.api, {super.key, this.pick = pickPluginPackage});
   final Api api;
-  final bool web;
   final Future<Uint8List?> Function() pick;
 
   Future<void> install(ReaderStrings words, OwnerSectionState page) async {
@@ -108,7 +101,7 @@ class OwnerPlugins extends StatelessWidget {
               Icons.add,
               () => install(context.words, page),
             ),
-            if (data['developer'] case final Json developer when web)
+            if (data['developer'] case final Json developer)
               panel([
                 OwnerToggle(
                   title: context.words.adminDeveloperPlugins,

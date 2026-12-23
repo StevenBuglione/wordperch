@@ -63,6 +63,7 @@ class Api {
     PersonalAccounts? personal,
     SessionCookies? cookies,
     this.timeout = const Duration(seconds: 30),
+    this.uploadTimeout = const Duration(minutes: 10),
   }) : personal = isDisplay ? null : personal,
        _client = client,
        _cookies = cookies {
@@ -80,7 +81,7 @@ class Api {
   final bool isDisplay;
   final http.Client _client;
   final SessionCookies? _cookies;
-  final Duration timeout;
+  final Duration timeout, uploadTimeout;
   bool _closed = false;
   void Function()? onUnauthorized;
   final _inFlight = <Completer<void>>{};
@@ -280,7 +281,9 @@ class Api {
     }
 
     try {
-      return await send().timeout(requestTimeout ?? timeout);
+      return await send().timeout(
+        requestTimeout ?? (archive == null ? timeout : uploadTimeout),
+      );
     } on TimeoutException {
       if (!abort.isCompleted) abort.complete();
       throw const ApiFailure(0, 'timeout');

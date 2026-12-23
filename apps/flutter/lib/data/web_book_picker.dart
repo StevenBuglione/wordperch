@@ -3,30 +3,36 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
 
-import 'api.dart';
-import 'book_picker.dart' show ImportBook, maxBookBytes;
+import '../domain/chosen_files.dart';
+import 'book_picker.dart' show ImportBook;
 
-const supportsBookUpload = true;
-
-Future<void> _files(web.FileList? files, ImportBook send) async {
-  if (files == null) return;
+Future<int> _files(
+  web.FileList? files,
+  ImportBook send, [
+  void Function(int done, int total)? progress,
+]) async {
+  if (files == null) return 0;
   final queue = <web.File>[
     for (var i = 0; i < files.length; i++) ?files.item(i),
   ];
-  for (final file in queue) {
-    if (file.size > maxBookBytes) {
-      throw const ApiFailure(413, 'request_too_large');
-    }
+  final chosen = sortChosenBooks(queue, (f) => f.name, (f) => f.size);
+  for (final (index, file) in chosen.books.indexed) {
+    progress?.call(index, chosen.books.length);
     final bytes = (await file.arrayBuffer().toDart).toDart.asUint8List();
     await send(file.name, bytes);
   }
+  if (chosen.refused.isNotEmpty) throw FilesRefused(chosen.refused);
+  return chosen.books.length;
 }
 
-Future<void> chooseBooks(ImportBook send) async {
+Future<int> chooseBooks(
+  ImportBook send, {
+  void Function(int done, int total)? progress,
+}) async {
   final input = web.HTMLInputElement()
     ..type = 'file'
     ..multiple = true
-    ..accept = '.epub,.pdf,.fb2,.cbz,.cbr,.cb7';
+    ..accept = bookFiles.map((kind) => '.$kind').join(',');
   final result = Completer<web.FileList?>();
   void done(web.FileList? files) {
     if (!result.isCompleted) result.complete(files);
@@ -39,10 +45,10 @@ Future<void> chooseBooks(ImportBook send) async {
     done(null);
   }).toJS;
   input.click();
-  await _files(await result.future, send);
+  return _files(await result.future, send, progress);
 }
 
-void Function() watchBooks(
+void Function()? watchBooks(
   ImportBook send,
   void Function(Object error) onError,
 ) {
@@ -51,7 +57,9 @@ void Function() watchBooks(
   }).toJS;
   final drop = ((web.DragEvent event) {
     event.preventDefault();
-    unawaited(_files(event.dataTransfer?.files, send).catchError(onError));
+    unawaited(
+      _files(event.dataTransfer?.files, send).then((_) {}, onError: onError),
+    );
   }).toJS;
   web.window.addEventListener('dragover', over);
   web.window.addEventListener('drop', drop);
