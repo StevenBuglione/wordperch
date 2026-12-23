@@ -85,4 +85,17 @@ void main() {
       'Thought for 1 minute 12 seconds',
     );
   });
+
+  test('a failed look is told in plain words, not the model’s', () {
+    final step = ThinkingStep.read(const {
+      'callId': 'c1',
+      'tool': 'get_chapter',
+      'label': 'Reading chapter 10',
+      'state': 'failed',
+      'result':
+          "That chapter or offset doesn't exist in what the reader has read",
+    })!;
+    expect(const ReaderStrings('en').foundBy(step), 'That didn’t work');
+    expect(const ReaderStrings('es').foundBy(step), 'No funcionó');
+  });
 }

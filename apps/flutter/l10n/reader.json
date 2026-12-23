@@ -4910,5 +4910,9 @@
   "thinkingRecapToDone": {
     "en": "Went over the book up to chapter %1$s",
     "es": "Repasó el libro hasta el capítulo %1$s"
+  },
+  "thinkingDidNotWork": {
+    "en": "That didn’t work",
+    "es": "No funcionó"
   }
 }

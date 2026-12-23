@@ -101,13 +101,14 @@ final _phrases = <(RegExp, _Phrase)>[
 final _chapter = RegExp(r'chapter (\S+)$');
 
 extension ThinkingWords on ReaderStrings {
-  String said(String line) {
+  String said(String line) => _known(line) ?? line;
+
+  String? _known(String line) {
     for (final (pattern, phrase) in _phrases) {
       final found = pattern.firstMatch(line);
-      if (found == null) continue;
-      return phrase(this, found);
+      if (found != null) return phrase(this, found);
     }
-    return line;
+    return null;
   }
 
   String doing(ThinkingStep step) =>
@@ -128,7 +129,9 @@ extension ThinkingWords on ReaderStrings {
     final result = step.result?.trim() ?? '';
     if (result.isEmpty) return null;
     if (step.state == LookState.done && step.reads) return null;
-    final line = said(result);
+    final line =
+        _known(result) ??
+        (step.state == LookState.failed ? thinkingDidNotWork : result);
     return step.state == LookState.refused &&
             step.chapter &&
             chapter != null &&
