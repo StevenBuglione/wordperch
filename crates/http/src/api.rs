@@ -348,7 +348,7 @@ impl<S: Services> Api<S> {
         work: impl FnOnce(&Store) -> wordperch_store::Result<T> + Send + 'static,
     ) -> wordperch_store::Result<T> {
         let api = Arc::clone(self);
-        tokio::task::spawn_blocking(wordperch_signals::trace::carried(move || {
+        tokio::task::spawn_blocking(wordperch_signals::trace::database(move || {
             let store = api.store()?;
             work(&store)
         }))

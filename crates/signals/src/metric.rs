@@ -1,7 +1,8 @@
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::event::Outcome;
 use crate::record::micros;
@@ -114,6 +115,10 @@ impl Shared {
         }
     }
 
+    fn used(&self) -> bool {
+        self.count.load(Ordering::Relaxed) > 0
+    }
+
     fn take(&self) -> Histogram {
         let mut cells = [0; CELLS];
         for (to, from) in cells.iter_mut().zip(&self.cells) {
@@ -131,14 +136,51 @@ impl Shared {
 static READ: Shared = Shared::new();
 static WRITE: Shared = Shared::new();
 
-pub fn read(took: Duration) {
-    READ.add(took);
-    crate::trace::queried(took);
+#[derive(Debug, Clone, Copy, Default)]
+struct Tally {
+    reads: u32,
+    writes: u32,
+    writing: Duration,
+}
+
+thread_local! {
+    static TALLY: Cell<Tally> = const {
+        Cell::new(Tally { reads: 0, writes: 0, writing: Duration::ZERO })
+    };
+}
+
+pub fn read() {
+    let tally = TALLY.get();
+    TALLY.set(Tally {
+        reads: tally.reads.wrapping_add(1),
+        ..tally
+    });
 }
 
 pub fn write(took: Duration) {
     WRITE.add(took);
-    crate::trace::queried(took);
+    let tally = TALLY.get();
+    TALLY.set(Tally {
+        writes: tally.writes.wrapping_add(1),
+        writing: tally.writing.saturating_add(took),
+        ..tally
+    });
+}
+
+pub(crate) fn database<T>(work: impl FnOnce() -> T) -> T {
+    let before = TALLY.replace(Tally::default());
+    let started = Instant::now();
+    let done = work();
+    let took = started.elapsed();
+    let tally = TALLY.replace(before);
+    if tally.reads > 0 {
+        READ.add(took.saturating_sub(tally.writing));
+    }
+    let statements = tally.reads.wrapping_add(tally.writes);
+    if statements > 0 {
+        crate::trace::queried(statements, took);
+    }
+    done
 }
 
 fn add(series: Series, took: Duration) {
@@ -159,25 +201,50 @@ pub fn observe(metric: &'static str, what: impl Into<What>, outcome: Outcome, to
     );
 }
 
-const fn class(status: u16) -> Label {
-    Label::new(match status {
-        500.. => "5xx",
-        400..=499 => "4xx",
-        300..=399 => "3xx",
-        200..=299 => "2xx",
-        0..=199 => "1xx",
-    })
+const CLASSES: [&str; 5] = ["1xx", "2xx", "3xx", "4xx", "5xx"];
+
+#[derive(Debug)]
+pub struct Route {
+    name: Label,
+    results: [Shared; CLASSES.len()],
 }
 
-pub fn request(route: Label, status: u16, took: Duration) {
-    add(
-        Series {
+static ROUTES: Mutex<Vec<&'static Route>> = Mutex::new(Vec::new());
+
+impl Route {
+    pub fn named(name: Label) -> &'static Self {
+        let mut routes = ROUTES.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(known) = routes.iter().find(|route| route.name == name) {
+            return known;
+        }
+        let route: &'static Self = Box::leak(Box::new(Self {
+            name,
+            results: [const { Shared::new() }; CLASSES.len()],
+        }));
+        routes.push(route);
+        route
+    }
+
+    pub const fn name(&self) -> Label {
+        self.name
+    }
+
+    pub fn answered(&self, status: u16, took: Duration) {
+        let class = usize::from(status / 100).clamp(1, CLASSES.len()) - 1;
+        if let Some(result) = self.results.get(class) {
+            result.add(took);
+        }
+    }
+
+    fn take(&self) -> impl Iterator<Item = Sample> {
+        let counted = CLASSES.iter().zip(&self.results).filter(|(_, result)| result.used());
+        counted.map(|(class, result)| Sample {
             metric: Label::new(REQUESTS),
-            what: What::Label(route),
-            result: class(status),
-        },
-        took,
-    );
+            what: What::Label(self.name),
+            result: Label::new(class),
+            values: result.take(),
+        })
+    }
 }
 
 pub fn take() -> Vec<Sample> {
@@ -189,6 +256,7 @@ pub fn take() -> Vec<Sample> {
         result: Outcome::Done.label(),
         values,
     });
+    let routes = ROUTES.lock().unwrap_or_else(PoisonError::into_inner).clone();
     seen.into_iter()
         .map(|(series, values)| Sample {
             metric: series.metric,
@@ -197,6 +265,7 @@ pub fn take() -> Vec<Sample> {
             values,
         })
         .chain(database)
+        .chain(routes.into_iter().flat_map(Route::take))
         .filter(|sample| sample.values.count > 0)
         .collect()
 }
@@ -207,13 +276,19 @@ mod tests {
 
     #[test]
     fn timings_are_counted_by_route_and_taken_once() {
-        let route = Label::new("/api/v2/books/{id}");
-        request(route, 200, Duration::from_millis(3));
-        request(route, 204, Duration::from_millis(80));
-        request(route, 503, Duration::from_secs(20));
-        read(Duration::from_micros(40));
+        let route = Route::named(Label::new("/api/v2/books/{id}"));
+        assert!(std::ptr::eq(route, Route::named(Label::new("/api/v2/books/{id}"))));
+        route.answered(200, Duration::from_millis(3));
+        route.answered(204, Duration::from_millis(80));
+        route.answered(503, Duration::from_secs(20));
+        database(|| {
+            read();
+            read();
+            write(Duration::from_micros(40));
+        });
+        database(|| ());
         let mut taken = take();
-        taken.sort_by_key(|sample| (sample.metric, sample.result));
+        taken.sort_by_key(|sample| (sample.metric, sample.what.as_str().to_owned(), sample.result));
         let counts: Vec<_> = taken
             .iter()
             .map(|s| (s.metric.as_str(), s.what.as_str(), s.result.as_str(), s.values.count))
@@ -222,14 +297,15 @@ mod tests {
             counts,
             [
                 (DATABASE, READS, "done", 1),
+                (DATABASE, WRITES, "done", 1),
                 (REQUESTS, "/api/v2/books/{id}", "2xx", 2),
                 (REQUESTS, "/api/v2/books/{id}", "5xx", 1),
             ]
         );
-        assert_eq!(taken[1].values.cells[0], 1);
-        assert_eq!(taken[1].values.cells[5], 1);
-        assert_eq!(taken[2].values.cells[14], 1);
-        assert_eq!(taken[1].values.longest, Duration::from_millis(80));
+        assert_eq!(taken[2].values.cells[0], 1);
+        assert_eq!(taken[2].values.cells[5], 1);
+        assert_eq!(taken[3].values.cells[14], 1);
+        assert_eq!(taken[2].values.longest, Duration::from_millis(80));
         assert_eq!(take(), []);
     }
 }

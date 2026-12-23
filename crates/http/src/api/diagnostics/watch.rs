@@ -6,7 +6,7 @@ use axum::extract::Request;
 use axum::http::Method;
 use axum::response::Response;
 use wordperch_signals::event::{Request as Served, Seen};
-use wordperch_signals::{Development, Label, Trace, hub, metric};
+use wordperch_signals::{Development, Label, Trace, hub};
 
 use super::super::Api;
 use super::super::sign_in::READER_COOKIE;
@@ -116,11 +116,11 @@ pub(crate) async fn watched<S: Services, F: Future<Output = Response>>(
     let served = Served {
         trace: &trace,
         method,
-        route,
+        route: route.name(),
         status: reply.status().as_u16(),
         took: started.elapsed(),
     };
-    metric::request(route, served.status, served.took);
+    route.answered(served.status, served.took);
     if served.troubled() || hub::exporting() {
         wordperch_signals::send(served);
     }

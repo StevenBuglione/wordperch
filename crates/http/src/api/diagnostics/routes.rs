@@ -1,14 +1,15 @@
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use wordperch_signals::Label;
+use wordperch_signals::metric::Route;
 
 const ELSE: Label = Label::new("other");
 
 #[derive(Debug, Default)]
 struct Node {
-    named: HashMap<&'static str, Self>,
+    named: BTreeMap<&'static str, Self>,
     any: Option<Box<Self>>,
-    route: Option<Label>,
+    route: Option<&'static Route>,
 }
 
 impl Node {
@@ -25,6 +26,8 @@ impl Node {
 pub(crate) struct Names {
     base: String,
     root: Node,
+    file: &'static Route,
+    other: &'static Route,
 }
 
 const FIXED: [&str; 4] = [
@@ -42,18 +45,20 @@ impl Names {
             .map(|item| item.path);
         for path in known.chain(FIXED) {
             let node = path.split('/').skip(1).fold(&mut root, Node::next);
-            node.route = Some(Label::new(path));
+            node.route = Some(Route::named(Label::new(path)));
         }
         Self {
             base: base.to_owned(),
             root,
+            file: Route::named(Label::new("/reader/{file}")),
+            other: Route::named(ELSE),
         }
     }
 
-    pub(super) fn of(&self, path: &str) -> Label {
+    pub(super) fn of(&self, path: &str) -> &'static Route {
         let local = path.strip_prefix(self.base.as_str()).unwrap_or(path);
         if local.starts_with("/reader/") {
-            return Label::new("/reader/{file}");
+            return self.file;
         }
         let shared = |local: &str| find(&self.root, &mut local.split('/').skip(1));
         shared(local)
@@ -61,16 +66,16 @@ impl Names {
                 let rest = local.strip_prefix("/api/v2/display/")?;
                 shared(&format!("/api/v2/{rest}"))
             })
-            .unwrap_or(ELSE)
+            .unwrap_or(self.other)
     }
 
     pub(super) fn template(&self, text: &str) -> Label {
-        let known = self.of(text);
+        let known = self.of(text).name();
         if known.as_str() == text { known } else { ELSE }
     }
 }
 
-fn find<'a>(node: &Node, rest: &mut (impl Iterator<Item = &'a str> + Clone)) -> Option<Label> {
+fn find<'a>(node: &Node, rest: &mut (impl Iterator<Item = &'a str> + Clone)) -> Option<&'static Route> {
     let Some(segment) = rest.next() else {
         return node.route;
     };
@@ -96,7 +101,7 @@ mod tests {
             ("/books/api/v2/hunter2", "other"),
             ("/", "other"),
         ] {
-            assert_eq!(names.of(path).as_str(), name, "{path}");
+            assert_eq!(names.of(path).name().as_str(), name, "{path}");
         }
         assert_eq!(
             names.template("/api/v2/admin/alerts/{id}/snooze").as_str(),

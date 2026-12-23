@@ -263,7 +263,7 @@ async fn on_threads<S: Services, T: Send + 'static>(
 ) -> Result<T, Stop> {
     let threads = api.threads()?;
     Ok(
-        tokio::task::spawn_blocking(wordperch_signals::trace::carried(move || work(&threads)))
+        tokio::task::spawn_blocking(wordperch_signals::trace::database(move || work(&threads)))
             .await
             .unwrap_or_else(|_| Err(Error::Internal("the request's database work failed")))?,
     )

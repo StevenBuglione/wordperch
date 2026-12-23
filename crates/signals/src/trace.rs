@@ -170,8 +170,8 @@ impl Trace {
         self.0.development.get().filter(|development| development.lasts())
     }
 
-    pub fn queried(&self, took: Duration) {
-        self.0.statements.fetch_add(1, Ordering::Relaxed);
+    fn queried(&self, statements: u32, took: Duration) {
+        self.0.statements.fetch_add(statements, Ordering::Relaxed);
         self.0.database.fetch_add(micros(took), Ordering::Relaxed);
     }
 
@@ -204,13 +204,13 @@ pub fn current() -> Option<Trace> {
     CURRENT.try_with(Clone::clone).ok()
 }
 
-pub fn queried(took: Duration) {
-    let _ = CURRENT.try_with(|trace| trace.queried(took));
+pub(crate) fn queried(statements: u32, took: Duration) {
+    let _ = CURRENT.try_with(|trace| trace.queried(statements, took));
 }
 
-pub fn carried<T>(work: impl FnOnce() -> T) -> impl FnOnce() -> T {
+pub fn database<T>(work: impl FnOnce() -> T) -> impl FnOnce() -> T {
     let trace = current();
-    move || inside(trace, work)
+    move || inside(trace, || crate::metric::database(work))
 }
 
 pub fn inside<T>(trace: Option<Trace>, work: impl FnOnce() -> T) -> T {
@@ -267,6 +267,11 @@ mod tests {
         current().map(|trace| trace.id())
     }
 
+    fn asked() {
+        crate::metric::read();
+        crate::metric::write(Duration::from_millis(3));
+    }
+
     #[tokio::test]
     async fn spawned_and_blocking_work_keeps_the_trace() {
         assert!(current().is_none());
@@ -280,13 +285,10 @@ mod tests {
                     .await
                     .unwrap();
                 assert_eq!(spawned, Some(id));
-                let held = current().unwrap();
-                tokio::task::spawn_blocking(move || held.within(|| queried(Duration::from_millis(3))))
-                    .await
-                    .unwrap();
+                tokio::task::spawn_blocking(database(asked)).await.unwrap();
             })
             .await;
-        assert_eq!(trace.database(), (1, Duration::from_millis(3)));
+        assert_eq!(trace.database().0, 2);
         let child = trace.child();
         assert_eq!((child.id(), child.parent()), (id, Some(trace.span())));
     }

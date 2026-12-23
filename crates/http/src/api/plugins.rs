@@ -517,7 +517,7 @@ async fn source_text(call: &mut Call, maximum: usize) -> Result<String, Stop> {
 pub(super) async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, registry::Error<Error>> + Send + 'static,
 ) -> Result<T, Stop> {
-    tokio::task::spawn_blocking(wordperch_signals::trace::carried(work))
+    tokio::task::spawn_blocking(wordperch_signals::trace::database(work))
         .await
         .map_err(|_| Stop::Fail(Error::Internal("the request's database work failed")))?
         .map_err(registries::refused)

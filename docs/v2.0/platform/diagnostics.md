@@ -109,4 +109,4 @@ From the command line, `wordperch diagnostics export <file.jsonl.gz>` writes the
 ## Not built yet
 
 - The apps' half: collecting, the offline queue, native crash and hang reports, and the pages.
-- Spans for each database statement. Each request carries its number of statements and their time, and all statements are timed as a metric.
+- Spans for each database statement. Each request carries its number of statements and the time its database work took. Timing every read on its own cost more than everything else the records do, so reads are timed by the piece of work they belong to, and each write is timed.

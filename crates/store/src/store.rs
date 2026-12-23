@@ -74,10 +74,8 @@ impl Store {
         E: From<StoreError>,
     {
         let lease = self.lease()?;
-        let started = Instant::now();
-        let value = read(lease.connection());
-        wordperch_signals::metric::read(started.elapsed());
-        value
+        wordperch_signals::metric::read();
+        read(lease.connection())
     }
 
     pub fn write<T, E>(&self, write: impl FnOnce(&Transaction<'_>) -> Result<T, E>) -> Result<T, E>
