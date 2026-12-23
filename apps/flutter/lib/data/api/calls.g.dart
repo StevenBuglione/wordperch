@@ -362,6 +362,10 @@ final class ApiCalls {
     await api.call(Operation.cancelAiSignIn, path: {'provider': provider, 'flow': flow}, reader: reader);
   }
 
+  Future<void> agreeToAiDisclosure({required String provider, required AiAgreement body, String? reader}) async {
+    await api.call(Operation.agreeToAiDisclosure, path: {'provider': provider}, body: body.toJson(), reader: reader);
+  }
+
   Future<AiHandoff> startAiHandoff({required String provider, String? reader}) async {
     final reply = await api.call(Operation.startAiHandoff, path: {'provider': provider}, reader: reader);
     return _decode(() => AiHandoff.fromJson(_json(reply) as Json));

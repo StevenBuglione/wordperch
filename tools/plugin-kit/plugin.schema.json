@@ -37,7 +37,7 @@
       "type": "integer",
       "minimum": 0,
       "default": 0,
-      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 1."
+      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 2."
     },
     "description": {
       "type": "string",
@@ -533,6 +533,91 @@
             }
           }
         },
+        "models": {
+          "type": "object",
+          "description": "Asks the program which models the reader may choose. Left out, the account command's output is used, or none are offered.",
+          "additionalProperties": false,
+          "required": [
+            "arguments",
+            "protocol"
+          ],
+          "properties": {
+            "arguments": {
+              "type": "array",
+              "maxItems": 80,
+              "description": "The command line. $model, $instructions and $schema are filled in. A list of its own is left out when its value isn't known.",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              }
+            },
+            "protocol": {
+              "description": "Everything the translator may write to the program. WordPerch ends the session on anything else.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "description": "The program is sent nothing.",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "NOTHING"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "description": "The program is sent the prompt as plain text.",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "PROMPT"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "description": "The program is sent JSON lines that each match one of these shapes.",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "lines"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "LINES"
+                    },
+                    "lines": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 40,
+                      "description": "$text, $number, $id and $refusal stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
         "supply": {
           "type": "object",
           "description": "Where the program comes from and what its sandbox allows. Required for a plugin WordPerch doesn't ship.",
@@ -591,8 +676,7 @@
                   "description": "The vendor's own file for this processor.",
                   "additionalProperties": false,
                   "required": [
-                    "source",
-                    "sha256"
+                    "source"
                   ],
                   "properties": {
                     "source": {
@@ -604,6 +688,11 @@
                       "type": "string",
                       "pattern": "^[0-9a-f]{64}$",
                       "description": "The file's SHA-256, checked when it is downloaded and on every start."
+                    },
+                    "sha512": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{128}$",
+                      "description": "The file's SHA-512, instead of sha256, for a vendor that publishes only that."
                     },
                     "libraries": {
                       "type": "array",
@@ -637,15 +726,26 @@
                         }
                       }
                     }
-                  }
+                  },
+                  "oneOf": [
+                    {
+                      "required": [
+                        "sha256"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "sha512"
+                      ]
+                    }
+                  ]
                 },
                 "linux/arm64": {
                   "type": "object",
                   "description": "The vendor's own file for this processor.",
                   "additionalProperties": false,
                   "required": [
-                    "source",
-                    "sha256"
+                    "source"
                   ],
                   "properties": {
                     "source": {
@@ -657,6 +757,11 @@
                       "type": "string",
                       "pattern": "^[0-9a-f]{64}$",
                       "description": "The file's SHA-256, checked when it is downloaded and on every start."
+                    },
+                    "sha512": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{128}$",
+                      "description": "The file's SHA-512, instead of sha256, for a vendor that publishes only that."
                     },
                     "libraries": {
                       "type": "array",
@@ -690,7 +795,19 @@
                         }
                       }
                     }
-                  }
+                  },
+                  "oneOf": [
+                    {
+                      "required": [
+                        "sha256"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "sha512"
+                      ]
+                    }
+                  ]
                 }
               }
             },
@@ -717,6 +834,18 @@
               "additionalProperties": {
                 "type": "string",
                 "maxLength": 4096
+              }
+            },
+            "files": {
+              "type": "object",
+              "maxProperties": 8,
+              "description": "JSON files WordPerch writes into the reader's folder before each start, such as the program's own settings. Each is named by its path inside that folder and replaces what is there.",
+              "propertyNames": {
+                "maxLength": 90,
+                "pattern": "^(?!.*(^|/)\\.{0,2}(/|$))[A-Za-z0-9._/-]+$"
+              },
+              "additionalProperties": {
+                "type": "object"
               }
             },
             "tasks": {
@@ -833,6 +962,37 @@
               "items": {
                 "type": "string",
                 "maxLength": 4096
+              }
+            },
+            "disclosure": {
+              "type": "object",
+              "description": "What a reader must read and agree to before connecting. WordPerch shows it, records the agreement and asks again when it changes.",
+              "additionalProperties": false,
+              "required": [
+                "points"
+              ],
+              "properties": {
+                "adultsOnly": {
+                  "type": "boolean",
+                  "description": "The reader must also confirm being 18 or older."
+                },
+                "points": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 8,
+                  "description": "Plain sentences, one point each.",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  }
+                },
+                "manage": {
+                  "type": "string",
+                  "maxLength": 300,
+                  "pattern": "^https://",
+                  "description": "Where the reader removes the program's access to the account."
+                }
               }
             }
           }

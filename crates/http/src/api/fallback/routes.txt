@@ -286,6 +286,8 @@ health
               (method:POST) *
               redeem
                 (method:POST) *
+            agreement
+              (method:POST) *
             (method:DELETE) *
             consent
               (method:GET) *

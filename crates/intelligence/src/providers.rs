@@ -1,4 +1,5 @@
 pub mod accounts;
+pub mod agreements;
 pub mod check;
 pub mod claude;
 pub mod codex;

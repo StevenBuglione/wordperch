@@ -23,6 +23,8 @@ pub struct HarnessSpec {
     pub conversation: Option<Launch>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account: Option<Launch>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub models: Option<Launch>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub voices: Vec<VoiceName>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -151,6 +153,10 @@ impl Launch {
         Some(out)
     }
 
+    pub fn names_model(&self) -> bool {
+        self.texts().any(|text| text == MODEL)
+    }
+
     fn problems(&self, name: &str) -> Vec<String> {
         let protocol = self.protocol.problems();
         let mut out: Vec<String> = protocol.iter().map(|why| format!("harness.{name}.{why}")).collect();
@@ -178,6 +184,14 @@ impl Launch {
 }
 
 impl HarnessSpec {
+    pub fn is_newer(&self) -> bool {
+        self.models.is_some() || self.supply.as_ref().is_some_and(Supply::is_newer)
+    }
+
+    pub fn listing(&self) -> Option<&Launch> {
+        self.models.as_ref().or(self.account.as_ref())
+    }
+
     fn speaks(&self, out: &mut Vec<String>) {
         out.extend(voices("harness.voices", &self.voices));
         if self.voices.iter().any(|voice| !speaker(&voice.id)) {
@@ -208,6 +222,7 @@ impl HarnessSpec {
             ("task", &self.task),
             ("conversation", &self.conversation),
             ("account", &self.account),
+            ("models", &self.models),
         ] {
             out.extend(launch.iter().flat_map(|launch| launch.problems(name)));
         }
@@ -312,6 +327,7 @@ mod tests {
             task: None,
             conversation: Some(talk.clone()),
             account: None,
+            models: None,
             voices: vec![voice("calm"), voice("bright")],
             supply: None,
         };
@@ -335,6 +351,7 @@ mod tests {
             task: Some(launch()),
             conversation: None,
             account: None,
+            models: None,
             voices: Vec::new(),
             supply: None,
         };

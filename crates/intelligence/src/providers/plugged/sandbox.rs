@@ -23,6 +23,8 @@ pub(super) struct Sandbox {
     sha256: String,
     volume: String,
     proxy: String,
+    prepare: String,
+    reader: String,
     direct: Vec<String>,
     runs: Arc<AgentRuns>,
     supplied: Arc<Supplied>,
@@ -76,6 +78,8 @@ impl Sandbox {
             sha256: facts.sha256,
             volume,
             proxy,
+            prepare,
+            reader: reader.to_owned(),
             direct: Vec::new(),
             runs: Arc::clone(&hosting.runs),
             supplied: Arc::clone(supplied),
@@ -87,8 +91,29 @@ impl Sandbox {
         self.direct = vec![address.to_owned()];
     }
 
-    pub(super) async fn remove_volume(&self, reader: &str) -> Result<(), Error> {
-        self.runtime.remove_volume(&self.supplied.id, reader).await
+    pub(super) async fn remove_volume(&self) -> Result<(), Error> {
+        self.runtime.remove_volume(&self.supplied.id, &self.reader).await
+    }
+
+    pub(super) fn image(&self) -> &str {
+        &self.image
+    }
+
+    pub(super) async fn configure(&self) -> Result<(), Failure> {
+        let files = &self.supplied.supply.files;
+        if files.is_empty() {
+            return Ok(());
+        }
+        let written: Vec<(String, Vec<u8>)> = files
+            .iter()
+            .map(|(path, fields)| (path.clone(), serde_json::to_vec(fields).unwrap_or_default()))
+            .collect();
+        let id = &self.supplied.id;
+        let placed = self.runtime.place_files(id, &self.reader, &self.prepare, &written);
+        placed.await.map_err(|failure| {
+            self.runs.refused(id, "settings", failure.message());
+            unavailable(failure.message())
+        })
     }
 
     async fn launch(&self, arguments: &[String]) -> Result<ContainerProcess, Error> {

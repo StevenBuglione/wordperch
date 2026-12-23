@@ -5,8 +5,8 @@ pub use wordperch_plugin::contract::{Checked, Finding};
 use crate::bench::Bench;
 use crate::manifest::declared::AGENT_HARNESS;
 use crate::{
-    HarnessSpec, Input, Launch, Operation, OperationKind, Output, Problem, REVISION, Support, Task, ToolServer, Tools,
-    Translator, Values, manifest,
+    HarnessSpec, Input, Launch, Model, Operation, OperationKind, Output, Problem, REVISION, Support, Task, ToolServer,
+    Tools, Translator, Values, manifest,
 };
 
 const PROMPT: &str = "[1] Mara left the key beside the river.\n\nThe conversation so far:\nReader: Who is Mara?\n\
@@ -72,7 +72,8 @@ fn launch(spec: &HarnessSpec, kind: OperationKind) -> Option<&Launch> {
     match kind {
         OperationKind::Task => spec.task.as_ref(),
         OperationKind::Conversation => spec.conversation.as_ref(),
-        OperationKind::Account | OperationKind::Models => spec.account.as_ref(),
+        OperationKind::Account => spec.account.as_ref(),
+        OperationKind::Models => spec.listing(),
     }
 }
 
@@ -427,6 +428,31 @@ pub fn the_account_is_read<T: Translator, S: StandIn>(json: &str) -> Checked {
     )
 }
 
+pub fn its_models_have_names<T: Translator, S: StandIn>(json: &str) -> Checked {
+    let spec = declared(json)?;
+    if spec.models.is_none() {
+        return Ok(());
+    }
+    let bench = converse::<T, S>(&spec, Operation::Models(None))?;
+    let listed = bench.outputs.iter().find_map(|one| match one {
+        Output::Models(models) => Some(models.as_slice()),
+        _ => None,
+    });
+    let named = |models: &[Model]| {
+        !models.is_empty()
+            && models
+                .iter()
+                .all(|one| !one.id.is_empty() && !one.label.trim().is_empty())
+    };
+    if listed.is_some_and(named) && matches!(bench.ending(), Some(Ok(_))) {
+        return Ok(());
+    }
+    wrong(
+        "harness.models is declared, but the translator listed no models with names",
+        "Push Output::Models with an id and a label for each, then call replies.finish.",
+    )
+}
+
 pub fn run(check: impl FnOnce() -> Checked) -> Checked {
     wordperch_plugin::contract::run(AGENT_HARNESS, check)
 }
@@ -451,6 +477,7 @@ macro_rules! agent_harness_contract {
             output_it_cannot_read_is_never_an_answer,
             stopping_ends_the_session,
             the_account_is_read,
+            its_models_have_names,
         }
     };
     (@checks $translator:ty, $stand_in:ty, $manifest:expr; $($case:ident,)*) => {

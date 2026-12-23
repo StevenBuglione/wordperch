@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 const PLATFORMS: [&str; 2] = ["linux/amd64", "linux/arm64"];
 const MOST_MEMORY_MIB: i64 = 2048;
@@ -11,6 +12,11 @@ const MOST_HOSTS: usize = 32;
 const MOST_ENVIRONMENT: usize = 40;
 const MOST_ARGUMENTS: usize = 40;
 const LONGEST: usize = 4096;
+const MOST_FILES: usize = 8;
+const LARGEST_FILE: usize = 16 << 10;
+const LONGEST_PATH: usize = 90;
+const MOST_POINTS: usize = 8;
+const LONGEST_POINT: usize = 400;
 const KEPT_BY_WORDPERCH: [&str; 7] = [
     "HOME",
     "TMPDIR",
@@ -36,18 +42,35 @@ pub struct Supply {
     pub hosts: Vec<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub environment: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub files: BTreeMap<String, Map<String, Value>>,
     pub tasks: Vec<String>,
     pub limits: SupplyLimits,
     pub sign_in: ProgramSignIn,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sign_out: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disclosure: Option<Disclosure>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Disclosure {
+    #[serde(default)]
+    pub adults_only: bool,
+    pub points: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manage: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Source {
     pub source: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub sha256: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub sha512: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub libraries: Vec<LibrarySource>,
 }
@@ -74,6 +97,16 @@ pub enum ProgramSignIn {
     None,
     PasteCode { arguments: Vec<String>, host: String },
     DeviceCode { arguments: Vec<String>, host: String },
+}
+
+impl Source {
+    pub fn checksum(&self) -> &str {
+        if self.sha512.is_empty() {
+            &self.sha256
+        } else {
+            &self.sha512
+        }
+    }
 }
 
 impl ProgramSignIn {
@@ -125,8 +158,8 @@ fn host(text: &str) -> bool {
         })
 }
 
-fn checksum(text: &str) -> bool {
-    text.len() == 64 && text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+fn checksum(text: &str, digits: usize) -> bool {
+    text.len() == digits && text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 fn file(text: &str) -> bool {
@@ -154,22 +187,73 @@ fn distinct(list: &[String]) -> bool {
     list.iter().collect::<BTreeSet<_>>().len() == list.len()
 }
 
-fn unfetchable(platform: &str, source: &str, sha256: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    if !address(source) {
+fn path(text: &str) -> bool {
+    (1..=LONGEST_PATH).contains(&text.len())
+        && text.split('/').all(|part| {
+            !matches!(part, "" | "." | "..")
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+        })
+}
+
+fn unaddressed(platform: &str, source: &str) -> Option<String> {
+    (!address(source)).then(|| format!("harness.supply.downloads.{platform} needs the vendor's https address"))
+}
+
+fn unfetchable(platform: &str, download: &Source) -> Vec<String> {
+    let mut out: Vec<String> = unaddressed(platform, &download.source).into_iter().collect();
+    let Source { sha256, sha512, .. } = download;
+    if !sha256.is_empty() && !sha512.is_empty() {
         out.push(format!(
-            "harness.supply.downloads.{platform} needs the vendor's https address"
+            "harness.supply.downloads.{platform} needs either sha256 or sha512, not both"
         ));
-    }
-    if !checksum(sha256) {
+    } else if sha512.is_empty() && !checksum(sha256, 64) {
         out.push(format!(
             "harness.supply.downloads.{platform} needs the download's SHA-256, 64 lowercase hex digits"
         ));
+    } else if !sha512.is_empty() && !checksum(sha512, 128) {
+        out.push(format!(
+            "harness.supply.downloads.{platform} needs the download's SHA-512, 128 lowercase hex digits"
+        ));
+    }
+    for library in &download.libraries {
+        out.extend(unaddressed(platform, &library.source));
+        if !checksum(&library.sha256, 64) {
+            out.push(format!(
+                "harness.supply.downloads.{platform} needs each library's SHA-256, 64 lowercase hex digits"
+            ));
+        }
     }
     out
 }
 
+impl Disclosure {
+    fn problems(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let plain = |text: &String| {
+            !text.trim().is_empty() && text.chars().count() <= LONGEST_POINT && !text.chars().any(char::is_control)
+        };
+        if self.points.is_empty() || self.points.len() > MOST_POINTS || !self.points.iter().all(plain) {
+            out.push(format!(
+                "harness.supply.disclosure.points must hold 1 to {MOST_POINTS} plain sentences of up to \
+                 {LONGEST_POINT} characters"
+            ));
+        }
+        if self.manage.as_deref().is_some_and(|text| !address(text)) {
+            out.push("harness.supply.disclosure.manage must be an https address".into());
+        }
+        out
+    }
+}
+
 impl Supply {
+    pub(super) fn is_newer(&self) -> bool {
+        !self.files.is_empty()
+            || self.disclosure.is_some()
+            || self.downloads.values().any(|download| !download.sha512.is_empty())
+    }
+
     pub fn problems(&self, account: bool) -> Vec<String> {
         let mut out = Vec::new();
         for (field, text) in [("name", &self.name), ("vendor", &self.vendor)] {
@@ -183,6 +267,7 @@ impl Supply {
         self.downloaded(&mut out);
         self.sandboxed(&mut out);
         self.signed_in(account, &mut out);
+        out.extend(self.disclosure.iter().flat_map(Disclosure::problems));
         out
     }
 
@@ -196,9 +281,7 @@ impl Supply {
                     "harness.supply.downloads has an unknown platform '{platform}'; use linux/amd64 or linux/arm64"
                 ));
             }
-            let libraries = download.libraries.iter().map(|one| (&one.source, &one.sha256));
-            let files = libraries.chain([(&download.source, &download.sha256)]);
-            out.extend(files.flat_map(|(source, sha256)| unfetchable(platform, source, sha256)));
+            out.extend(unfetchable(platform, download));
         }
         if self.archive_member.as_deref().is_some_and(|member| !file(member)) {
             out.push("harness.supply.archiveMember must be the name of the program inside the .tar.gz".into());
@@ -226,6 +309,14 @@ impl Supply {
         }
         for wrong in self.environment.keys().filter(|name| !variable(name)) {
             out.push(format!("harness.supply.environment can't set '{wrong}'"));
+        }
+        let small =
+            |fields: &Map<String, Value>| serde_json::to_string(fields).is_ok_and(|text| text.len() <= LARGEST_FILE);
+        if self.files.len() > MOST_FILES || !self.files.keys().all(|name| path(name)) || !self.files.values().all(small)
+        {
+            out.push(format!(
+                "harness.supply.files may hold {MOST_FILES} JSON files of 16 KiB, named by a path inside the reader's folder"
+            ));
         }
         if self.tasks.is_empty() || self.tasks.len() > 20 || !distinct(&self.tasks) {
             out.push("harness.supply.tasks must list the tasks the program can answer, such as explain".into());
@@ -282,12 +373,14 @@ mod tests {
                 Source {
                     source: "https://downloads.example.com/sample".into(),
                     sha256,
+                    sha512: String::new(),
                     libraries: Vec::new(),
                 },
             )]),
             archive_member: None,
             hosts: vec!["api.example.com".into()],
             environment: BTreeMap::from([("SAMPLE_QUIET".into(), "1".into())]),
+            files: BTreeMap::new(),
             tasks: vec!["explain".into()],
             limits: SupplyLimits {
                 memory_mib: 512,
@@ -295,7 +388,67 @@ mod tests {
             },
             sign_in: ProgramSignIn::None,
             sign_out: None,
+            disclosure: None,
         }
+    }
+
+    #[test]
+    fn a_download_has_one_checksum_of_either_kind() {
+        let checked = |sha256: &str, sha512: &str| {
+            let mut one = supply();
+            for download in one.downloads.values_mut() {
+                (download.sha256, download.sha512) = (sha256.to_owned(), sha512.to_owned());
+            }
+            one.problems(false)
+        };
+        let (short, long) = ("a".repeat(64), "b".repeat(128));
+        assert_eq!(checked("", &long), Vec::<String>::new());
+        assert_eq!(
+            checked(&short, &long),
+            ["harness.supply.downloads.linux/amd64 needs either sha256 or sha512, not both"]
+        );
+        assert_eq!(
+            checked("", &short),
+            ["harness.supply.downloads.linux/amd64 needs the download's SHA-512, 128 lowercase hex digits"]
+        );
+        assert_eq!(checked("", "").len(), 1, "a download without a checksum");
+    }
+
+    #[test]
+    fn files_stay_inside_the_readers_folder() {
+        let with = |name: &str, text: String| {
+            let mut one = supply();
+            let fields = Map::from_iter([("quiet".to_owned(), Value::from(text))]);
+            one.files = BTreeMap::from([(name.to_owned(), fields)]);
+            one.problems(false).len()
+        };
+        assert_eq!(with(".sample/settings.json", "yes".into()), 0);
+        for bad in ["/etc/passwd", "../out", "a/../b", "a//b", "", "a b", "./a"] {
+            assert_eq!(with(bad, "yes".into()), 1, "{bad}");
+        }
+        assert_eq!(with("large.json", "x".repeat(LARGEST_FILE)), 1);
+    }
+
+    #[test]
+    fn a_disclosure_is_a_few_plain_sentences() {
+        let with = |points: &[&str], manage: Option<&str>| {
+            let mut one = supply();
+            one.disclosure = Some(Disclosure {
+                adults_only: true,
+                points: points.iter().map(|&text| text.to_owned()).collect(),
+                manage: manage.map(str::to_owned),
+            });
+            one.problems(false).len()
+        };
+        assert_eq!(
+            with(&["Example keeps what you send."], Some("https://example.com/apps")),
+            0
+        );
+        assert_eq!(with(&[], None), 1);
+        assert_eq!(with(&["  "], None), 1);
+        assert_eq!(with(&["Two\nlines"], None), 1);
+        assert_eq!(with(&["Fine."], Some("http://example.com/")), 1);
+        assert_eq!(with(&["x"; 9], None), 1);
     }
 
     #[test]

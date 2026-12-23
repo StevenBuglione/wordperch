@@ -5,6 +5,7 @@ use wordperch_store::{Error, Result};
 use super::accounts::Entry;
 use super::claude::{ClaudeModel, ClaudeProvider};
 use super::codex::CodexProvider;
+use super::plugged::PluggedProvider;
 use super::readers::ReaderProviders;
 use super::task::{Draft, StudyItem, TaskRequest, TaskResult};
 use super::{BoxFuture, Declaration};
@@ -285,14 +286,24 @@ pub fn open_router(entry: Entry, model: String) -> AccountRoute {
     }
 }
 
-pub fn plugged(entry: Entry) -> AccountRoute {
+pub fn plugged(entry: Entry, provider: &PluggedProvider) -> AccountRoute {
     let model = entry.label.to_string();
     let charge = if entry.connections.declaration().payer == super::plugged::READER_PAYS {
         "allowance"
     } else {
         "none"
     };
-    route(entry, model, charge)
+    let (picks, menu, learning) = (provider.clone(), provider.clone(), provider.clone());
+    AccountRoute {
+        chooses_model: provider.chooses_model(),
+        accepts: Arc::new(move |reader, model| picks.choices(reader).iter().any(|m| m.id == model)),
+        models: Arc::new(move |reader| menu.choices(reader).iter().map(listed).collect()),
+        learn: Arc::new(move |reader| {
+            let (provider, reader) = (learning.clone(), reader.to_owned());
+            Box::pin(async move { provider.learn_models(&reader).await })
+        }),
+        ..route(entry, model, charge)
+    }
 }
 
 #[cfg(test)]

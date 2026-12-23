@@ -20,7 +20,7 @@ pub use supply::{LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};
 pub use voice::{ACTIONS, AgentName, MODEL_SETTING, VoiceName, VoiceSpec};
 
 pub const API_MAJOR: i32 = 2;
-pub const API_MINOR: i32 = 1;
+pub const API_MINOR: i32 = 2;
 
 pub const STORAGE: &str = "storage";
 pub const LIBRARY_READ: &str = "library:read";

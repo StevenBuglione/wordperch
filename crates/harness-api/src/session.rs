@@ -225,6 +225,7 @@ pub struct Supplied {
     pub recipient: String,
     pub kept: String,
     pub reader_pays: bool,
+    pub lists_models: bool,
     pub supply: Supply,
 }
 

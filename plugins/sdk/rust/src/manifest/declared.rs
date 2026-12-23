@@ -6,6 +6,7 @@ use super::voice::{MODEL_SETTING, VoiceSpec};
 pub const SERVICE: &str = "network:service";
 const TEXT: &str = "text:read";
 pub const SINCE_MINOR: i32 = 1;
+const PROGRAM_FILES_SINCE: i32 = 2;
 
 pub const LIBRARY: &str = "library";
 pub const AGENT_HARNESS: &str = "agent-harness";
@@ -161,6 +162,9 @@ impl Declared<'_> {
             || self.voice.is_some();
         if used && self.api_minor < SINCE_MINOR {
             out.push("provides, service, data, reads, harness and voice need \"apiMinor\": 1".into());
+        }
+        if self.api_minor < PROGRAM_FILES_SINCE && self.harness.is_some_and(HarnessSpec::is_newer) {
+            out.push("harness.models and sha512, files and disclosure in harness.supply need \"apiMinor\": 2".into());
         }
         self.provided(&mut out);
         let asks = self.permissions.iter().any(|permission| permission == SERVICE);

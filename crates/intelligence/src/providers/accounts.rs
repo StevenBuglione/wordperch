@@ -197,13 +197,20 @@ fn entry(
     }
 }
 
-fn plugged(wiring: &Wiring, supplied: &Arc<Supplied>) -> Entry {
+fn plugged(wiring: &Wiring, supplied: &Arc<Supplied>) -> Plugged {
     let supply = &supplied.supply;
     let provider = PluggedProvider::new(
         wiring.hosting.clone(),
         Arc::clone(supplied),
         super::plugged::Times::default(),
     );
+    let agreements = super::agreements::of(supply).map(|disclosure| super::agreements::Agreements {
+        disclosure,
+        store: Arc::clone(&wiring.store),
+    });
+    let connections = ReaderProviders::new(Arc::new(provider.clone()))
+        .remembering(&wiring.store)
+        .agreeing(agreements);
     let method = match supply.sign_in {
         ProgramSignIn::PasteCode { .. } => "paste_code",
         ProgramSignIn::None | ProgramSignIn::DeviceCode { .. } => "device_code",
@@ -212,16 +219,17 @@ fn plugged(wiring: &Wiring, supplied: &Arc<Supplied>) -> Entry {
         let rest = supply.terms.strip_prefix("https://")?;
         rest.split('/').next()
     });
-    Entry {
+    let entry = Entry {
         harness: Some(supplied.plugin.clone().into()),
         ..entry(
             supplied.id.clone(),
             supply.name.clone(),
             domain.unwrap_or_default().to_owned(),
-            ReaderProviders::new(Arc::new(provider)).remembering(&wiring.store),
+            connections,
             method,
         )
-    }
+    };
+    (entry, provider)
 }
 
 pub fn from_settings(open_code: &ReaderOpenCode, wiring: &Wiring) -> Vec<Entry> {
@@ -404,6 +412,8 @@ fn free_ceiling() -> Decimal {
     Decimal::parse("0.01").unwrap_or(Decimal::ZERO)
 }
 
+type Plugged = (Entry, PluggedProvider);
+
 pub struct Accounts {
     wiring: Wiring,
     listed: Vec<Entry>,
@@ -412,7 +422,7 @@ pub struct Accounts {
     claude: Option<ClaudeProvider>,
     voice: Option<CodexProvider>,
     named: Option<String>,
-    plugged: Mutex<Vec<(Arc<Supplied>, Entry)>>,
+    plugged: Mutex<Vec<(Arc<Supplied>, Plugged)>>,
 }
 
 impl std::fmt::Debug for Accounts {
@@ -452,11 +462,17 @@ impl Accounts {
         *held = supplied
             .map(|supplied| {
                 let kept = held.iter().find(|(known, _)| *known == supplied);
-                let entry = kept.map_or_else(|| plugged(&self.wiring, &supplied), |(_, entry)| entry.clone());
-                (supplied, entry)
+                let made = kept.map_or_else(|| plugged(&self.wiring, &supplied), |(_, made)| made.clone());
+                (supplied, made)
             })
             .collect();
-        held.iter().map(|(_, entry)| entry.clone()).collect()
+        held.iter().map(|(_, (entry, _))| entry.clone()).collect()
+    }
+
+    fn program(&self, id: &str) -> Option<PluggedProvider> {
+        let held = self.plugged.lock().unwrap_or_else(PoisonError::into_inner);
+        let found = held.iter().find(|(supplied, _)| supplied.id == id);
+        found.map(|(_, (_, provider))| provider.clone())
     }
 
     fn all(&self) -> wordperch_store::Result<Vec<Entry>> {
@@ -501,7 +517,10 @@ impl Accounts {
                     };
                     routes::open_router(entry, model)
                 }
-                _ => routes::plugged(entry),
+                id => match self.program(id) {
+                    Some(provider) => routes::plugged(entry, &provider),
+                    None => continue,
+                },
             };
             routes.push(Arc::new(route));
         }

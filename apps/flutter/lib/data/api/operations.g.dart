@@ -72,6 +72,7 @@ enum Operation {
   aiSignInProgress('GET', '/api/v2/me/ai/{provider}/sign-in/{flow}'),
   completeAiSignIn('POST', '/api/v2/me/ai/{provider}/sign-in/{flow}'),
   cancelAiSignIn('DELETE', '/api/v2/me/ai/{provider}/sign-in/{flow}'),
+  agreeToAiDisclosure('POST', '/api/v2/me/ai/{provider}/agreement'),
   startAiHandoff('POST', '/api/v2/me/ai/{provider}/handoff'),
   redeemAiHandoff('POST', '/api/v2/me/ai/{provider}/handoff/redeem'),
   listCredentials('GET', '/api/v2/me/credentials'),

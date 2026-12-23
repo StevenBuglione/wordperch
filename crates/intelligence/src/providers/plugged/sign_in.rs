@@ -80,6 +80,7 @@ pub(super) async fn begin(provider: PluggedProvider, sandbox: Sandbox) -> Result
         ProgramSignIn::DeviceCode { host, .. } => (host.clone(), true),
     };
     let name = &supplied.supply.name;
+    sandbox.configure().await?;
     let run = sandbox.start("sign_in", supplied.supply.sign_in.arguments()).await?;
     let limit = provider.0.times.address;
     let found = tokio::time::timeout(limit, shown(&run, &host, device)).await;

@@ -589,4 +589,9 @@ pub(crate) const FACTS: &[Fact] = &[
         since: 93,
         sql: Sql::Same("SELECT * FROM voice_choice ORDER BY principal_id"),
     },
+    Fact {
+        name: "what a reader agreed to before connecting an AI program",
+        since: 103,
+        sql: Sql::Same("SELECT * FROM reader_ai_agreement ORDER BY principal_id, provider"),
+    },
 ];

@@ -215,16 +215,21 @@ providers::pub type Text = Cow < 'static , str > ;
 providers::pub use codes :: code ;
 providers::readers::# [derive (Clone , PartialEq , Eq)] pub struct Pending { pub id : String , pub authorize_url : String , pub domain : String , pub expires_at : i64 , pub user_code : Option < String > , }
 providers::readers::# [derive (Clone , PartialEq , Eq)] pub struct QrReference { pub reference : String , pub expires_at : i64 , }
+providers::readers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Agreement { NotGiven , Outdated , Given , }
+providers::readers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Disclosure { pub version : String , pub adults_only : bool , pub points : Vec < String > , pub manage : Option < String > , }
 providers::readers::impl Pending : std :: fmt :: Debug
 providers::readers::impl Pending::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 providers::readers::impl QrReference : std :: fmt :: Debug
 providers::readers::impl QrReference::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >
+providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn agree (& self , reader : & str , version : & str , adult : bool) -> Result < () , D :: Failure >
+providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn agreement (& self , reader : & str) -> Result < Agreement , D :: Failure >
 providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn begin (& self , reader : & str , surface : Surface) -> impl Future < Output = Result < Pending , D :: Failure > > + Send
 providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn cancel (& self , reader : & str)
 providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn cancel_sign_in (& self , reader : & str , flow : & str)
 providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn complete (& self , reader : & str , surface : Surface , flow : & str , code : & str ,) -> impl Future < Output = Result < AccountStatus , D :: Failure > > + Send
 providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn declaration (& self) -> & Declaration
+providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn disclosure (& self) -> Option < & Disclosure >
 providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn disconnect (& self , reader : & str) -> impl Future < Output = Result < bool , D :: Failure > > + Send
 providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn handoff (& self , reader : & str , surface : Surface) -> Result < QrReference , D :: Failure >
 providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn progress (& self , reader : & str , flow : & str) -> & 'static str

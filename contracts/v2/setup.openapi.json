@@ -1478,6 +1478,31 @@
         }
       }
     },
+    "/api/v2/me/ai/{provider}/agreement": {
+      "parameters": [
+        {
+          "name": "provider",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}
+        }
+      ],
+      "post": {
+        "operationId": "agreeToAiDisclosure",
+        "description": "Records that this reader read the provider's disclosure and agreed to it, and confirmed being 18 or older if it asks. A sign-in and every task are refused with agreement_required until then, and again when the disclosure changes. Disconnecting forgets it.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiAgreement"}}}
+        },
+        "responses": {
+          "204": {"description": "Agreed"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/me/ai/{provider}/handoff": {
       "parameters": [
         {
@@ -9344,7 +9369,10 @@
             "description": "The program version. Null for an image built before WordPerch recorded it."
           },
           "revision": {"type": ["string", "null"], "description": "The recipe revision"},
-          "programSha256": {"type": ["string", "null"], "description": "The SHA-256 of the unmodified program"},
+          "programSha256": {
+            "type": ["string", "null"],
+            "description": "The checksum the vendor publishes for the unmodified program: its SHA-256, or its SHA-512"
+          },
           "verified": {"type": "boolean"}
         }
       },
@@ -9584,6 +9612,18 @@
           "result": {"type": ["string", "null"]}
         }
       },
+      "AiAgreement": {
+        "type": "object",
+        "required": ["version"],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The version of the disclosure the reader was shown.",
+            "maxLength": 128
+          },
+          "adult": {"type": "boolean", "description": "The reader confirmed being 18 or older."}
+        }
+      },
       "AiCode": {"type": "object", "required": ["code"], "properties": {"code": {"type": "string", "maxLength": 2048}}},
       "AiConnection": {
         "type": "object",
@@ -9626,6 +9666,10 @@
           "monogram": {
             "type": ["string", "null"],
             "description": "The provider's declared badge letters (#202), such as OR: the chat's account picker draws them (#211)."
+          },
+          "disclosure": {
+            "oneOf": [{"$ref": "#/components/schemas/AiDisclosure"}, {"type": "null"}],
+            "description": "What this reader must read and agree to before connecting. Null when there is nothing to agree to."
           }
         }
       },
@@ -9651,6 +9695,26 @@
           "upToChapter": {"type": ["integer", "null"]},
           "quote": {"type": ["string", "null"]},
           "locator": {"type": ["string", "null"]}
+        }
+      },
+      "AiDisclosure": {
+        "type": "object",
+        "required": ["version", "adultsOnly", "points", "agreed"],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "Names this text. It changes with the text, and the reader is asked again."
+          },
+          "adultsOnly": {"type": "boolean", "description": "The reader must also confirm being 18 or older."},
+          "points": {"type": "array", "items": {"type": "string"}, "description": "Plain sentences, one point each."},
+          "manage": {
+            "type": ["string", "null"],
+            "description": "Where the reader removes the program's access to their account."
+          },
+          "agreed": {
+            "type": "boolean",
+            "description": "Whether this reader has agreed to this text. Until then the state is signed_out, or needs_sign_in when they agreed to an earlier one."
+          }
         }
       },
       "AiDisconnected": {

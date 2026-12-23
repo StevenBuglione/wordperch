@@ -413,4 +413,10 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             "INSERT INTO voice_choice VALUES('alice','server','alto',1700002100)",
         ],
     ),
+    (
+        103,
+        &[
+            "INSERT INTO reader_ai_agreement VALUES('alice','p0123','2222222222222222222222222222222222222222222222222222222222222222',1,1700002200)",
+        ],
+    ),
 ];

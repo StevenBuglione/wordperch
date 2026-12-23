@@ -56,6 +56,11 @@ fn supplied(package: &Package, reviewed: bool) -> Option<Supplied> {
         recipient: data.to.clone(),
         kept: data.kept.clone(),
         reader_pays: data.paid_by == Payer::Reader,
+        lists_models: package
+            .manifest
+            .harness
+            .as_ref()
+            .is_some_and(|spec| spec.models.is_some()),
         supply: supply.clone(),
     })
 }

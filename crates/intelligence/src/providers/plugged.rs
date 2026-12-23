@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use wordperch_harness_api::{AccountState, Problem as Told, ProgramSignIn, Supplied, Task, Values};
+use wordperch_harness_api::{AccountState, Launch, Model, Problem as Told, ProgramSignIn, Supplied, Task, Values};
 
 use super::formats::{RouterFormat, written_tasks};
 use super::hosting::Hosting;
@@ -11,6 +11,7 @@ use crate::gate::Usage;
 use crate::harness::{self, Listener};
 
 mod image;
+mod models;
 mod sandbox;
 mod sign_in;
 mod supply;
@@ -91,6 +92,7 @@ struct Inner {
     supplied: Arc<Supplied>,
     declaration: Declaration,
     times: Times,
+    listed: models::Listed,
 }
 
 impl std::fmt::Debug for PluggedProvider {
@@ -161,7 +163,20 @@ impl PluggedProvider {
             hosting,
             supplied,
             times,
+            listed: models::Listed::default(),
         }))
+    }
+
+    pub fn chooses_model(&self) -> bool {
+        self.0.supplied.lists_models
+    }
+
+    pub fn choices(&self, reader: &str) -> Vec<Model> {
+        self.0.listed.choices(reader)
+    }
+
+    pub async fn learn_models(&self, reader: &str) {
+        self.0.learn(reader).await;
     }
 }
 
@@ -219,7 +234,8 @@ impl Inner {
         if !self.sign_out(&sandbox).await.unwrap_or(false) {
             return Ok(Disconnection::Unconfirmed);
         }
-        let removed = sandbox.remove_volume(reader).await;
+        self.listed.forget(reader);
+        let removed = sandbox.remove_volume().await;
         removed.map_err(|failure| unavailable(failure.message()))?;
         Ok(Disconnection::Removed)
     }
@@ -227,7 +243,8 @@ impl Inner {
     async fn run(&self, mut request: TaskRequest) -> Result<TaskResult, Failure> {
         let supply = &self.supplied.supply;
         let unsupported = || Failure::new(Problem::Unsupported);
-        if request.model.is_some() || !supply.tasks.contains(&request.task) {
+        let offered = |model: &String| self.listed.choices(&request.reader).iter().any(|one| one.id == *model);
+        if !request.model.as_ref().is_none_or(offered) || !supply.tasks.contains(&request.task) {
             return Err(unsupported());
         }
         let sandbox = self.open(&request.reader, false).await?;
@@ -238,14 +255,15 @@ impl Inner {
         let format = RouterFormat::of(&request).ok_or_else(unsupported)?;
         let instructions = format.instructions(&request);
         let schema = format.schema.as_ref().map(ToString::to_string);
+        let launch = sandbox.loaded.spec.task.as_ref();
+        let started_with = launch.is_some_and(Launch::names_model);
         let values = Values {
-            model: None,
+            model: request.model.as_deref().filter(|_| started_with),
             instructions: Some(&instructions),
             schema: schema.as_deref(),
             voice: None,
             tools: Some(desk.server()),
         };
-        let launch = sandbox.loaded.spec.task.as_ref();
         let arguments = launch.and_then(|launch| launch.arguments(values));
         let arguments = arguments.ok_or_else(|| unavailable("can't be started for this task"))?;
         let task = Task {
@@ -253,12 +271,14 @@ impl Inner {
             instructions,
             prompt: format.prompt(&request),
             schema,
+            model: request.model.clone(),
             program_version: supply.version.clone(),
             tools: desk.tools.clone(),
             ..Task::default()
         };
         let streamed = Streamed(&request);
         let listener: &dyn Listener = if format.prose() { &streamed } else { &Unheard };
+        sandbox.configure().await?;
         let run = sandbox.start(format.name, &arguments).await?;
         let answered = harness::answer(&sandbox.loaded, run.driven(), task, self.times.answer, listener).await;
         run.close().await;

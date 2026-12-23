@@ -1,9 +1,11 @@
 # [cfg (not (target_arch = "wasm32"))] pub use wordperch_plugin :: manifest :: { self , ACTIONS , Argument , Guard , HarnessSpec , Launch , LibrarySource , MODEL_SETTING , ProgramSignIn , Protocol , Source , Supply , SupplyLimits , ToolServer , Values , VoiceName , VoiceSpec , } ;
 __private::pub use crate :: translator :: { checked , describe , handle , open } ;
-acp::# [derive (Debug)] pub struct Acp { step : Step , prompt : String , model : Option < String > , session : Option < String > , answer : String , stopping : bool , tools : Tools , calls : Vec < String > , }
+acp::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct OverProtocol { pub modes : & 'static [& 'static str] , }
+acp::# [derive (Debug)] pub struct Acp { step : Step , prompt : String , model : Option < String > , session : Option < String > , answer : String , stopping : bool , tools : Tools , calls : Vec < String > , over : Option < OverProtocol > , instructions : Option < String > , listing : bool , }
 acp::impl Acp : Translator
 acp::impl Acp::fn handle (& mut self , input : Input , replies : & mut Replies)
 acp::impl Acp::fn open (operation : Operation , replies : & mut Replies) -> Result < Self , Failure >
+acp::impl Acp::fn over_the_protocol (operation : Operation , over : OverProtocol , replies : & mut Replies) -> Result < Self , Failure >
 acp::impl Acp::fn support () -> Support
 bench::# [derive (Debug)] pub struct Bench < T > { session : Option < T > , guard : Guard , pub written : Vec < Value > , pub refused : Vec < String > , pub outputs : Vec < Output > , }
 bench::impl < T : Translator >Bench < T >::const fn delivered (& self) -> bool
@@ -56,6 +58,7 @@ contract::fn a_task_can_use_wordperchs_tools < T : Translator , S : StandIn > (j
 contract::fn any_other_tool_is_refused < T : Translator , S : StandIn > (json : & str) -> Checked
 contract::fn every_task_gets_a_whole_answer < T : Translator , S : StandIn > (json : & str) -> Checked
 contract::fn hold (check : impl FnOnce () -> Checked)
+contract::fn its_models_have_names < T : Translator , S : StandIn > (json : & str) -> Checked
 contract::fn output_it_cannot_read_is_never_an_answer < T : Translator , S : StandIn > (json : & str) -> Checked
 contract::fn run (check : impl FnOnce () -> Checked) -> Checked
 contract::fn stopping_ends_the_session < T : Translator , S : StandIn > (json : & str) -> Checked

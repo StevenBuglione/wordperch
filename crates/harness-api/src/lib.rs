@@ -18,5 +18,5 @@ pub use session::{
     AccountState, Conversation, Failure, Fault, Harness, Harnesses, Image, Input, Loaded, Model, Opened, Operation,
     OperationKind, Outcome, Output, Pending, Problem, Session, Supplied, Support, Task, Tools, Usage,
 };
-pub use supply::{LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};
+pub use supply::{Disclosure, LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};
 pub use voice::{ACTIONS, MODEL_SETTING, VoiceName, VoiceSpec};

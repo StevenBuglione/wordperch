@@ -6,6 +6,8 @@ use crate::providers::Surface;
 use crate::providers::readers::ReaderProviders;
 use crate::providers::task::TaskRequest;
 use crate::providers::task::TaskResult;
+use wordperch_intelligence_api::providers::readers::Agreement;
+use wordperch_intelligence_api::providers::readers::Disclosure;
 use wordperch_intelligence_api::providers::readers::Pending;
 use wordperch_intelligence_api::providers::readers::QrReference;
 use wordperch_store::Result;
@@ -16,6 +18,18 @@ impl wordperch_intelligence_api::providers::readers::ReaderProviders<wordperch_s
     #[inline]
     fn declaration(&self) -> &Declaration {
         ReaderProviders::declaration(self)
+    }
+    #[inline]
+    fn disclosure(&self) -> Option<&Disclosure> {
+        ReaderProviders::disclosure(self)
+    }
+    #[inline]
+    fn agreement(&self, reader: &str) -> Result<Agreement> {
+        ReaderProviders::agreement(self, reader)
+    }
+    #[inline]
+    fn agree(&self, reader: &str, version: &str, adult: bool) -> Result<()> {
+        ReaderProviders::agree(self, reader, version, adult)
     }
     #[inline]
     fn status(&self, reader: &str) -> impl Future<Output = Result<AccountStatus>> + Send {

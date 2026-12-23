@@ -64,9 +64,11 @@ fn a_harness_section_has_the_fields_the_sdk_reads() {
     let harness = &schema["properties"]["harness"];
     let sample = include_str!("../../../samples/hello-agent/plugin.json");
     let mut manifest: Value = serde_json::from_str(sample).expect("the sample");
+    manifest["apiMinor"] = json!(2);
     let given = &mut manifest["harness"];
     given["conversation"] = given["task"].clone();
     given["account"] = given["task"].clone();
+    given["models"] = given["task"].clone();
     given["conversation"]["arguments"] = json!(["talk", ["--voice", "$voice"]]);
     given["voices"] = json!([{"id": "calm", "name": "Calm", "description": "Steady and warm"}]);
     let supply = &mut given["supply"];
@@ -75,9 +77,12 @@ fn a_harness_section_has_the_fields_the_sdk_reads() {
     supply["environment"] = json!({"AGENT_QUIET": "1"});
     supply["signIn"] = json!({"kind": "DEVICE_CODE", "arguments": ["login"], "host": "auth.example.com"});
     supply["signOut"] = json!(["logout"]);
+    supply["files"] = json!({".agent/settings.json": {"quiet": true}});
+    supply["disclosure"] = json!({"adultsOnly": true, "points": ["Example keeps what you send."],
+        "manage": "https://example.com/apps"});
     assert_eq!(manifest::check(&manifest.to_string()).1.problems, Vec::<String>::new());
     let kept = serde_json::to_value(Manifest::parse(&manifest.to_string()).expect("a manifest")).expect("JSON");
-    for part in ["", "/supply", "/supply/limits", "/task"] {
+    for part in ["", "/supply", "/supply/limits", "/supply/disclosure", "/task"] {
         let section = part
             .split('/')
             .skip(1)

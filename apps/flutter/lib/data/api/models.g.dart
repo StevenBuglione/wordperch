@@ -1360,6 +1360,26 @@ final class AiAction {
   };
 }
 
+final class AiAgreement {
+  const AiAgreement({
+    required this.version,
+    this.adult,
+  });
+
+  factory AiAgreement.fromJson(Json json) => AiAgreement(
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    adult: switch (json['adult']) { null => null, final v => v as bool },
+  );
+
+  final String version;
+  final bool? adult;
+
+  Json toJson() => {
+    'version': version,
+    if (adult != null) 'adult': adult!,
+  };
+}
+
 final class AiCode {
   const AiCode({
     required this.code,
@@ -1426,6 +1446,7 @@ final class AiConnection {
     this.reason,
     this.harness,
     this.monogram,
+    this.disclosure,
   });
 
   factory AiConnection.fromJson(Json json) => AiConnection(
@@ -1442,6 +1463,7 @@ final class AiConnection {
     reason: switch (json['reason']) { null => null, final v => v as String },
     harness: switch (json['harness']) { null => null, final v => v as String },
     monogram: switch (json['monogram']) { null => null, final v => v as String },
+    disclosure: switch (json['disclosure']) { null => null, final v => AiDisclosure.fromJson(v as Json) },
   );
 
   final String provider;
@@ -1457,6 +1479,7 @@ final class AiConnection {
   final String? reason;
   final String? harness;
   final String? monogram;
+  final AiDisclosure? disclosure;
 
   Json toJson() => {
     'provider': provider,
@@ -1472,6 +1495,7 @@ final class AiConnection {
     if (reason != null) 'reason': reason!,
     if (harness != null) 'harness': harness!,
     if (monogram != null) 'monogram': monogram!,
+    if (disclosure != null) 'disclosure': disclosure!.toJson(),
   };
 }
 
@@ -1528,6 +1552,38 @@ final class AiContext {
     if (upToChapter != null) 'upToChapter': upToChapter!,
     if (quote != null) 'quote': quote!,
     if (locator != null) 'locator': locator!,
+  };
+}
+
+final class AiDisclosure {
+  const AiDisclosure({
+    required this.version,
+    required this.adultsOnly,
+    required this.points,
+    this.manage,
+    required this.agreed,
+  });
+
+  factory AiDisclosure.fromJson(Json json) => AiDisclosure(
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    adultsOnly: switch (json['adultsOnly']) { final v? => v as bool, _ => throw const FormatException('adultsOnly') },
+    points: switch (json['points']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('points') },
+    manage: switch (json['manage']) { null => null, final v => v as String },
+    agreed: switch (json['agreed']) { final v? => v as bool, _ => throw const FormatException('agreed') },
+  );
+
+  final String version;
+  final bool adultsOnly;
+  final List<String> points;
+  final String? manage;
+  final bool agreed;
+
+  Json toJson() => {
+    'version': version,
+    'adultsOnly': adultsOnly,
+    'points': points,
+    if (manage != null) 'manage': manage!,
+    'agreed': agreed,
   };
 }
 

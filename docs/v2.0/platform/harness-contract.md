@@ -54,8 +54,25 @@ handle: func(input: input) -> list<output>;
     are the only parts that may vary, and `?` marks a field that may be left out. Sandbox, tool and MCP fields are
     fixed values here.
 - **`supply`** is for a program WordPerch doesn't ship a recipe for: its name, vendor and terms, the vendor's https
-  download and SHA-256 for each processor, the hosts it may reach, its limits, the tasks it offers and how readers sign
-  in. WordPerch's own three programs have no `supply`. Their [recipes](agent-recipes.md) are signed separately.
+  download and SHA-256 or SHA-512 for each processor, the hosts it may reach, its limits, the tasks it offers and how
+  readers sign in. Claude, Codex and OpenCode have no `supply`. Their [recipes](agent-recipes.md) are signed separately.
+  Since plugin API 2.2 (`"apiMinor": 2`) it may also have:
+  - `files`: JSON files WordPerch writes into the reader's volume before each sign-in, model list and answer, such as the
+    program's settings. The program can't keep a change to them between runs.
+  - `disclosure`: what the reader must read and agree to before connecting, whether they must be 18 or older, and where
+    they remove the program's access. See [agreements](#agreements).
+- **`models`**, also since 2.2, starts the program to list the models the signed-in reader may choose, with their real
+  names. The list is kept for 12 hours per reader and forgotten at sign-out. Without it, readers can't choose a model for
+  a `supply` program.
+
+### Agreements
+
+A disclosure is enforced by the server, not the screen. Until the reader agrees, the account shows as signed out, and a
+sign-in and every task are refused with `<provider>_agreement_required`. `POST /api/v2/me/ai/{provider}/agreement` takes
+the `version` the reader was shown, which is the SHA-256 of the program's name, vendor and disclosure, and `adult`. An
+older version is refused with `agreement_changed`, and a missing `adult` with `adults_only` where it is needed. The answer
+is kept in `reader_ai_agreement`. A changed disclosure asks again, and a confirmed sign-out deletes the answer. A TV can't
+agree for a reader.
 
 ### WordPerch's tools and the conversation
 

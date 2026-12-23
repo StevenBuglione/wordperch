@@ -1,14 +1,18 @@
+mod settling;
+
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use wordperch_store::{Error, Result, Store};
 
+use super::agreements::{self, Agreement, Agreements, Disclosure};
 use super::task::{self, TaskRequest, TaskResult};
 use super::turn_taking::{Running, TurnTaking};
 use super::{AccountProvider, AccountStatus, Declaration, Disconnection, Failure, Problem, SignIn, Surface};
 use crate::gate::{Outcome, Receipt, Usage};
 use crate::settings;
+use settling::Settling;
 pub use wordperch_intelligence_api::providers::readers::Pending;
 pub use wordperch_intelligence_api::providers::readers::QrReference;
 
@@ -44,6 +48,7 @@ pub struct ReaderProviders {
     turns: TurnTaking,
     refused: Mutex<HashSet<String>>,
     store: Option<Arc<Store>>,
+    agreements: Option<Agreements>,
 }
 
 impl std::fmt::Debug for ReaderProviders {
@@ -69,6 +74,7 @@ impl ReaderProviders {
             turns: TurnTaking::default(),
             refused: Mutex::default(),
             store: None,
+            agreements: None,
         }
     }
 
@@ -77,6 +83,12 @@ impl ReaderProviders {
         let known = store.read(|db| settings::refused(db, self.id())).unwrap_or_default();
         self.refused = Mutex::new(known.into_iter().collect());
         self.store = Some(Arc::clone(store));
+        self
+    }
+
+    #[must_use]
+    pub fn agreeing(mut self, agreements: Option<Agreements>) -> Self {
+        self.agreements = agreements;
         self
     }
 
@@ -160,6 +172,41 @@ impl ReaderProviders {
         Ok(())
     }
 
+    pub fn disclosure(&self) -> Option<&Disclosure> {
+        self.agreements.as_ref().map(|asked| &asked.disclosure)
+    }
+
+    pub fn agreement(&self, reader: &str) -> Result<Agreement> {
+        let Some(Agreements { disclosure, store }) = &self.agreements else {
+            return Ok(Agreement::Given);
+        };
+        store.read(|db| agreements::given(db, reader, self.id(), disclosure))
+    }
+
+    pub fn agree(&self, reader: &str, version: &str, adult: bool) -> Result<()> {
+        Self::connection(reader)?;
+        self.sign_in_allowed(reader)?;
+        let Some(Agreements { disclosure, store }) = &self.agreements else {
+            return Ok(());
+        };
+        if version != disclosure.version {
+            return Err(self.code("agreement_changed"));
+        }
+        if disclosure.adults_only && !adult {
+            return Err(self.code("adults_only"));
+        }
+        let time = (self.now)();
+        store.write(|db| agreements::agree(db, reader, self.id(), disclosure, adult, time))
+    }
+
+    fn agreement_kept(&self, reader: &str) -> Result<()> {
+        if self.agreement(reader)? == Agreement::Given {
+            Ok(())
+        } else {
+            Err(self.code("agreement_required"))
+        }
+    }
+
     fn prune(&self) {
         let time = (self.now)();
         let expired: Vec<Flow> = {
@@ -194,6 +241,9 @@ impl ReaderProviders {
 
     pub async fn status(&self, reader: &str) -> Result<AccountStatus> {
         Self::connection(reader)?;
+        if self.agreement(reader)? != Agreement::Given {
+            return Ok(AccountStatus::SignedOut);
+        }
         let status = self.guarded(self.provider.status(reader).await)?;
         let refused = status == AccountStatus::Connected && lock(&self.refused).contains(reader);
         Ok(if refused { AccountStatus::SignedOut } else { status })
@@ -267,6 +317,7 @@ impl ReaderProviders {
         }
         Self::connection(reader)?;
         self.sign_in_allowed(reader)?;
+        self.agreement_kept(reader)?;
         self.prune();
         self.cancel_flows_of(reader);
         let sign_in: Arc<dyn SignIn> = Arc::from(self.guarded(self.provider.begin_sign_in(reader).await)?);
@@ -363,7 +414,11 @@ impl ReaderProviders {
         self.cancel_flows_of(reader);
         self.cancel(reader);
         self.accepted(reader);
-        Ok(self.guarded(self.provider.disconnect(reader).await)? == Disconnection::Removed)
+        let removed = self.guarded(self.provider.disconnect(reader).await)? == Disconnection::Removed;
+        if let Some(Agreements { store, .. }) = self.agreements.as_ref().filter(|_| removed) {
+            store.write(|db| agreements::forget(db, reader, self.id()))?;
+        }
+        Ok(removed)
     }
 
     pub fn cancel(&self, reader: &str) {
@@ -399,6 +454,7 @@ impl ReaderProviders {
         if !KNOWN_TASKS.contains(&request.task.as_str()) || !self.permits(reader, &request.task) {
             return Err(Error::Failure("intelligence_conflict"));
         }
+        self.agreement_kept(reader)?;
         if let Some(reason) = (self.precheck)(reader) {
             return Err(Error::Failure(reason));
         }
@@ -522,31 +578,4 @@ const KNOWN_TASKS: [&str; 8] = [
 
 fn key(reference: &str) -> String {
     reference.chars().take(8).collect()
-}
-
-struct Settling<'a> {
-    receipt: &'a dyn Receipt<wordperch_store::Sqlite, crate::Intelligence>,
-    reference: Arc<Mutex<Option<String>>>,
-    recorded: bool,
-    called: bool,
-    settled: bool,
-}
-
-impl<'a> Settling<'a> {
-    fn new(receipt: &'a dyn Receipt<wordperch_store::Sqlite, crate::Intelligence>) -> Self {
-        Self {
-            receipt,
-            reference: Arc::default(),
-            recorded: false,
-            called: false,
-            settled: false,
-        }
-    }
-
-    fn settle(&mut self, outcome: Outcome) {
-        if !self.settled {
-            self.settled = true;
-            self.receipt.settle(outcome);
-        }
-    }
 }
