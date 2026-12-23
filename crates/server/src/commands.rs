@@ -8,7 +8,7 @@ use wordperch_accounts::owner::{self, FirstStart};
 use wordperch_store::snapshot::{self, SnapshotError};
 use wordperch_store::{DATABASE_FILE, Folders, Store};
 
-pub(crate) const USAGE: &str = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin init-key|agents check|\
+pub(crate) const USAGE: &str = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin password [<username>]|admin init-key|agents check|\
 backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|\
 backup restore <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|\
 backup import-writes <writes.json>]";
@@ -23,6 +23,7 @@ pub(crate) enum Line {
     Claim,
     Recover,
     Appoint(Option<String>, Option<String>),
+    Password(Option<String>),
     InitKey,
     AgentsCheck,
     ExportSince(PathBuf, PathBuf),
@@ -50,6 +51,8 @@ impl Line {
             (["admin", "appoint", reader, phone], _) if name(reader) && name(phone) => {
                 Self::Appoint(Some((*reader).to_owned()), Some((*phone).to_owned()))
             }
+            (["admin", "password"], _) => Self::Password(None),
+            (["admin", "password", username], _) if name(username) => Self::Password(Some((*username).to_owned())),
             (["admin", "init-key"], _) => Self::InitKey,
             (["agents", "check"], _) => Self::AgentsCheck,
             _ => Self::Usage,
@@ -77,6 +80,7 @@ pub(crate) fn run(line: Line) -> ExitCode {
         Line::Claim => issue(false),
         Line::Recover => issue(true),
         Line::Appoint(reader, phone) => crate::appoint::command(reader.as_deref(), phone.as_deref()),
+        Line::Password(username) => crate::password::command(username.as_deref()),
         Line::InitKey => init_key(std::env::var_os("WORDPERCH_KEY_FILE")).map(|()| None),
     };
     finish(answer)
