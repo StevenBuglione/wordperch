@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/notebook/spoken_tail.dart';
@@ -91,28 +92,33 @@ class PageTalkState extends State<PageTalk> {
         left: 16,
         right: 16,
         bottom: low + (widget.tools ? 66 : 0),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: motion(context, 240),
-                transitionBuilder: (child, shown) => FadeTransition(
-                  opacity: shown,
-                  child: ScaleTransition(
-                    scale: Tween(begin: .94, end: 1.0).animate(shown),
-                    alignment: Alignment.centerRight,
-                    child: child,
+        child: Semantics(
+          container: true,
+          explicitChildNodes: true,
+          sortKey: const OrdinalSortKey(4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: motion(context, 240),
+                  transitionBuilder: (child, shown) => FadeTransition(
+                    opacity: shown,
+                    child: ScaleTransition(
+                      scale: Tween(begin: .94, end: 1.0).animate(shown),
+                      alignment: Alignment.centerRight,
+                      child: child,
+                    ),
                   ),
+                  child: on && !typing && !live.expanded
+                      ? _words(context)
+                      : const SizedBox(width: double.infinity),
                 ),
-                child: on && !typing && !live.expanded
-                    ? _words(context)
-                    : const SizedBox(width: double.infinity),
               ),
-            ),
-            gap(12),
-            _orb(context, on: on),
-          ],
+              gap(12),
+              _orb(context, on: on),
+            ],
+          ),
         ),
       );
     },
