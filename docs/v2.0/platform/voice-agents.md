@@ -47,7 +47,7 @@ A `voice-agent` plugin's manifest has a `voice` part:
 | `voices` | Voices the reader can pick, up to 200. Each has an `id`, a `name` and, if known, a `language` and a short `description`. |
 | `typed` | Whether it takes typed questions |
 | `interrupts` | Whether the service is told when the reader stops an answer |
-| `actions` | Actions it may propose. Today there is one: `bookmark`. |
+| `actions` | Actions it may propose, from the [fixed list](#spoken-actions). In `protocol`, `$action` stands for any of those names. |
 | `protocol` | The shape of every message it may write |
 
 The app shows only what the agent declares. Without `typed` there is no text field, and without voices there is no voice
@@ -76,8 +76,57 @@ small format of its own and offers two agents.
 - **Listening.** Audio passes only inside a listening window that the reader opened with Speak. A window lasts until the
   sentence is heard, Stop, or 30 seconds. A talk ends after 3 idle minutes or 15 minutes in all.
 - **Records.** The receipt has the agent, the destination and the start and end times. Audio and words are never stored.
-- **Actions.** An agent only proposes. WordPerch accepts an action if it was offered, belongs to a finished turn and
-  hasn't been accepted for that turn. The app then carries it out. `bookmark` marks where the talk started.
+- **Actions.** An agent only proposes, by name. See [Spoken actions](#spoken-actions).
+
+## Spoken actions
+
+A reader can ask for nine things by voice. The list is fixed in the plugin SDK (`ACTIONS`). An agent can't add to it.
+
+| Name | English | Spanish | What happens |
+| --- | --- | --- | --- |
+| `pause` | “Pause”, “Stop reading” | “Pausa”, “Deja de leer” | The app stops reading aloud. |
+| `continue` | “Continue”, “Keep reading” | “Continúa”, “Sigue leyendo” | The app reads aloud from here. The talk closes first, so the microphone never hears the book. |
+| `back` | “Go back two paragraphs” | “Retrocede dos párrafos” | Back that many passages, across chapters |
+| `forward` | “Skip a paragraph” | “Avanza un párrafo” | Forward that many passages |
+| `chapter` | “Go to chapter three”, “Next chapter” | “Ve al capítulo tres” | To the chapter with that heading, or that place in the book if it has no numbered headings |
+| `return` | “Back to where I was” | “Vuelve a donde estaba” | To the place before the last move |
+| `bookmark` | “Bookmark this” | “Marca esto” | A bookmark at the reader's place |
+| `note` | “Note that Mara lied” | “Anota que Mara mintió” | Shows the note and its passage. A yes saves it. |
+| `undo` | “Undo that”, “Remove that note” | “Deshaz eso”, “Borra esa nota” | Takes back the last move, bookmark or note of this talk |
+
+All the accepted wordings are in [`phrases.rs`](../../../crates/intelligence/src/voice/commands/phrases.rs).
+
+**Two keys.** An action happens only when both agree:
+
+1. The agent proposes its name for the reader's latest finished sentence. It can't send a place or any text.
+2. The reader's own words, as the server heard them, fit the whole of one wording for that same name.
+
+So nothing in a book, a note or an answer can start one. The place, the count and the note come from the reader's words.
+A sentence that is unfinished, negated or out of date does nothing. One that doesn't fit gets `unclear`, and the app
+asks. Adding “and start reading” to a move is the only way a move starts playback.
+
+**Before anything happens** the server checks that the reader is still signed in, that this is their newest talk, that
+the book isn't private and that its edition hasn't changed. A move past what the reader has read asks first.
+
+**Moves** are done by the app. The server sends `action` with an `id` and a `place`. The app moves and answers
+`performed` with where the reader really is. Only then does the server send `outcome`, and the app shows **Back to where
+you were**. A request that was interrupted first is reported as not done.
+
+**Notes and bookmarks** are written by the server, with a receipt in the same transaction, and read back before
+`outcome` says `saved`. The app never says so earlier. If the connection drops after a yes, the app looks up the receipt
+and never sends the note again.
+
+- Undo works by voice during the talk, and by touch for an hour. It removes only that note or bookmark. If the note was
+  edited since, on any device, it is kept.
+- A bookmark that was already there is reported as `already` and can't be undone.
+- Receipts hold ids and times, never words. They are deleted after a day, or with the book.
+
+The talk stays about the passage it opened with, even after a move.
+
+An app must send `tracked: true` in `open` to get all this. Older apps are offered only `bookmark`, which they save
+themselves. **Codex Talk offers no actions yet.** Its voice is told the list in its prompt, so it needs a live check
+first. To turn them on, set `actions` in
+[`CodexProvider::voice`](../../../crates/intelligence/src/providers/codex/voice.rs).
 
 ## Consent
 
@@ -138,7 +187,9 @@ Changes only add. Apps that don't ask for numbers get the same messages as befor
 | Route | For |
 | --- | --- |
 | `GET /api/v2/me/voice/agents`, `PUT /api/v2/me/voice/agents/{agent}` | The reader's agents, their agreement, choice and voice |
-| `GET /api/v2/me/voice/live` | The talk itself. `open` may name an `agent`, a `language` and `actions`, and ask for `numbered` answers. |
+| `GET /api/v2/me/voice/live` | The talk itself. `open` may name an `agent`, a `language` and `actions`, ask for `numbered` answers and `tracked` actions, and give the end of a selection in `until`. |
+| `GET /api/v2/me/voice/actions/{id}` | Whether a spoken note or bookmark was saved |
+| `DELETE /api/v2/me/voice/actions/{id}` | Undoes that one. Repeating it is safe. |
 | `GET /api/v2/me/voice` | Kept for older apps. It still uses the published `codex_voice_…` codes. |
 | `GET`, `PUT`, `DELETE /api/v2/admin/voice` | The owner's service |
 | `PUT /api/v2/admin/voice/first` | The agent for readers who haven't picked one |
@@ -146,6 +197,8 @@ Changes only add. Apps that don't ask for numbers get the same messages as befor
 
 ## Limits
 
+- **Spoken actions are tested with typed-out sentences only.** How well a real service hears them, and whether it
+  proposes the right name, needs a live check. They work by voice, not in the text field.
 - **Nothing here has run against a real service.** Every test uses stand-ins and synthetic audio. The realtime
   translator accepts both common spellings of the events, but each service needs its own check.
 - **Text messages only.** A service that sends audio as binary WebSocket messages isn't supported.
