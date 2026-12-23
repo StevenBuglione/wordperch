@@ -346,6 +346,16 @@ health
                 (method:POST) *
               stop
                 (method:POST) *
+          books
+            {book}
+              space
+                (method:GET) *
+              known
+                (method:DELETE) *
+          known
+            {id}
+              (method:PATCH) *
+              (method:DELETE) *
           models
             (method:GET) *
             favorites

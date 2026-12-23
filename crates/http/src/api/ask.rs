@@ -24,11 +24,14 @@ use wordperch_intelligence_api::rules::ask::{AskAnswer, Asked};
 use wordperch_intelligence_api::rules::conversation::message_text;
 use wordperch_intelligence_api::rules::history;
 use wordperch_intelligence_api::rules::scope::Scope;
+use wordperch_intelligence_api::rules::spaces::{settle_draft, settle_prose};
+use wordperch_intelligence_api::spaces::{SharedLedger, open as open_ledger};
 use wordperch_store::{Error, now};
 
 use super::Api;
 use super::account::{Call, Private, Stop, early, finish, ok, token, trusted, untrusted};
 use super::ai::connected::choice_for;
+use super::ai::space::brief;
 use super::book::with_book_titled;
 use super::catalog::{Reader, reader};
 use super::edition::permitted;
@@ -109,6 +112,12 @@ pub(super) struct WordRequest {
     pub operation_id: Option<String>,
     #[serde(default)]
     pub model: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(super) struct InChat<'a> {
+    pub question: &'a Question,
+    pub ledger: &'a SharedLedger,
 }
 
 const LONGEST_QUESTION: usize = 300;
@@ -263,7 +272,7 @@ async fn conversation<S: Services>(
     calls: &Calls<S>,
     tasks: &Arc<Tasks<S>>,
     choice: &Choice<S>,
-    chat: &Question,
+    InChat { question: chat, ledger }: InChat<'_>,
     (title, question, previous): (&str, &str, Option<&str>),
 ) -> Result<AskAnswer, Stop> {
     if !running::RUNS {
@@ -282,6 +291,11 @@ async fn conversation<S: Services>(
     start.provider = Some(choice.provider());
     let mut pending = asking::for_model(&calls.scope, question, previous);
     pending.brief.about = Some(history::about(title, &calls.scope));
+    let (book, shared) = (calls.book.clone(), Arc::clone(ledger));
+    pending.brief.known = read_current(&calls.api, &calls.reader, move |db, user| {
+        brief::<S>(db, user, &book, &shared)
+    })
+    .await?;
     let answer = tasks
         .within(None, Some(&chat.link), start, |handle| async move {
             let runner = calls.runner(calls.gated(tasks, Some(&handle), None));
@@ -291,13 +305,19 @@ async fn conversation<S: Services>(
                     question: message_text(&chat.message),
                     history: history::history(&chat.earlier),
                     about: pending.brief.about.clone(),
+                    known: pending.brief.known.clone(),
                     passages: pending.brief.excerpts.clone(),
                 };
                 let written = S::AiModels::run_chat::<Ports<S>>(&runner, choice, whole, operation).await;
-                return S::AiModels::prose(pending, written);
+                let mut answer = S::AiModels::prose(pending, written)?;
+                settle_prose(&mut answer, &mut open_ledger(ledger));
+                return Ok(answer);
             }
             let brief = &pending.brief;
-            let drafted = S::AiModels::run_answer::<Ports<S>>(&runner, choice, "ask", brief, None, operation).await;
+            let mut drafted = S::AiModels::run_answer::<Ports<S>>(&runner, choice, "ask", brief, None, operation).await;
+            if let Ok(draft) = &mut drafted {
+                settle_draft(draft, &mut open_ledger(ledger));
+            }
             S::AiModels::finish(pending, drafted, true)
         })
         .await?;
@@ -338,7 +358,7 @@ pub(super) async fn ask<S: Services>(
     reader: &Reader,
     book: &str,
     input: AskInput,
-    chat: Option<&Question>,
+    chat: Option<InChat<'_>>,
 ) -> Result<AskAnswer, Stop> {
     let (question, previous) = asked(&input, chat.is_some())?;
     let (title, edition, scope) = scope_of(api, reader, book).await?;

@@ -281,6 +281,7 @@ async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, dis
     let ticket = found.ok_or_else(stale)?;
     let page = ticket.completed(now())?;
     with_book(api, &reader, &book).await?;
+    let (who, about) = (reader.grant.id.clone(), book.clone());
     let note = api
         .db(move |store| {
             ticket.save(&selection, now(), |previous| {
@@ -297,6 +298,7 @@ async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, dis
             })
         })
         .await?;
+    api.space_changed(&who, &about);
     let mut reply = json(StatusCode::OK, &serde_json::json!({ "noteId": note }));
     private(reply.headers_mut());
     Ok(reply)

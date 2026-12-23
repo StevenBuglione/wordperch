@@ -135,6 +135,7 @@ Since contract revision 2, two things are required of every agent harness:
   book, the conversation so far with the model that wrote each answer, the passages, and the new message. No program
   resumes a session of its own, so changing models between two messages loses nothing. Long conversations keep the first
   message and the newest ones. The prompt says how many are left out, and `read_conversation` reads them.
+  A chat about a book also gets [what the reader's other chats about it settled](../intelligence/book-space.md).
 
 The contract tests in the SDK check both, for WordPerch's own Claude, Codex and OpenCode plugins too.
 

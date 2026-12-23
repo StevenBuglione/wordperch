@@ -28,6 +28,16 @@ impl wordperch_library_api::notebook::Notebook<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn notes_due(db: &Connection, principal: &str, book: &str, now: i64) -> Result<Vec<String>> {
+        super::notes_due(db, principal, book, now)
+    }
+
+    #[inline]
+    fn book_of_review(db: &Connection, principal: &str, review: &str) -> Result<Option<String>> {
+        super::book_of_review(db, principal, review)
+    }
+
+    #[inline]
     fn grade(db: &Connection, principal: &str, input: &Grade, now: i64) -> Result<Review> {
         super::grade(db, principal, input, now)
     }

@@ -14,6 +14,7 @@ mod providers_codex;
 mod providers_readers;
 mod providers_routes;
 mod settings;
+mod spaces;
 mod study_cache;
 mod study_model;
 mod study_operations;

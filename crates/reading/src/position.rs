@@ -52,6 +52,18 @@ pub fn book_of(db: &Connection, edition: &str) -> Result<Option<String>> {
         .optional()?)
 }
 
+pub fn read_editions(db: &Connection, user: &str, book: &str) -> Result<Vec<String>> {
+    Ok(db
+        .prepare_cached(
+            "SELECT e.id FROM reading_edition e WHERE e.series_id=?1 AND (
+                EXISTS (SELECT 1 FROM reading_checkpoint c WHERE c.edition_id=e.id AND c.principal_id=?2)
+                OR EXISTS (SELECT 1 FROM confirmed_reading_range r WHERE r.edition_id=e.id AND r.principal_id=?2))
+             ORDER BY e.id",
+        )?
+        .query_map([book, user], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
 pub fn save(
     db: &Connection,
     user: &str,

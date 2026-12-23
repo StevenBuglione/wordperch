@@ -158,6 +158,7 @@ async fn a_message_is_answered_once_at_a_time() {
                 }],
                 scope: None,
                 line: None,
+                depends: None,
             })
         })
     });

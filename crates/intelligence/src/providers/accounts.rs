@@ -439,6 +439,7 @@ type Plugged = (Entry, PluggedProvider);
 pub struct Accounts {
     wiring: Wiring,
     listed: Vec<Entry>,
+    added: Vec<Entry>,
     lists_openrouter: bool,
     owner: Mutex<Option<(ReaderOpenCode, Vec<Entry>)>>,
     claude: Option<ClaudeProvider>,
@@ -465,6 +466,7 @@ impl Accounts {
         Self {
             wiring,
             listed,
+            added: Vec::new(),
             lists_openrouter,
             owner: Mutex::new(None),
             claude,
@@ -472,6 +474,12 @@ impl Accounts {
             named,
             plugged: Mutex::default(),
         }
+    }
+
+    #[must_use]
+    pub fn adding(mut self, entry: Entry) -> Self {
+        self.added.push(entry);
+        self
     }
 
     pub fn voice(&self) -> Option<&CodexProvider> {
@@ -509,6 +517,7 @@ impl Accounts {
     fn all(&self) -> wordperch_store::Result<Vec<Entry>> {
         let mut entries = self.listed.clone();
         entries.retain(|entry| self.connected(&entry.id));
+        entries.extend(self.added.iter().cloned());
         entries.extend(self.plugged());
         if self.lists_openrouter || !self.connected("openrouter") {
             return Ok(entries);

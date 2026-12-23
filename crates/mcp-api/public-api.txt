@@ -71,6 +71,7 @@ tools::const AGENT_BOOK_CHARS: i32
 tools::const AGENT_PASSAGE_CHARS: i32
 tools::const CARDS: [& str ; 5]
 tools::const CHAPTER_CHARS: i32
+tools::const KINDS: [& str ; 4]
 tools::const MAX_CARD: usize
 tools::const MESSAGE_CHARS: i32
 tools::const PASSAGE_TOOL: & str

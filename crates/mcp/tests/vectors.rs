@@ -116,8 +116,8 @@ fn replies_match_the_vectors() {
 fn the_tool_list_is_valid_mcp() {
     for (offered, count) in [
         (tools::agent_tools(true), 10),
-        (tools::turn_tools(true, false), 8),
-        (tools::turn_tools(true, true), 17),
+        (tools::turn_tools(true, false), 12),
+        (tools::turn_tools(true, true), 21),
         (tools::turn_tools(false, false), 2),
         (tools::turn_tools(false, true), 2),
     ] {
@@ -131,7 +131,12 @@ fn the_tool_list_is_valid_mcp() {
 fn a_turns_tools_are_named_and_titled_without_cards() {
     assert!(!tools::turn_names(true, true).contains(&tools::PASSAGE_TOOL));
     assert_eq!(tools::turn_title(tools::PASSAGE_TOOL), "Read the passage");
-    assert_eq!(tools::turn_names(true, false).len(), 8);
+    assert_eq!(tools::turn_names(true, false).len(), 12);
+    assert!(
+        tools::turn_tools(true, false)
+            .iter()
+            .all(|tool| tool.write == (tool.name == "remember"))
+    );
     assert_eq!(tools::turn_names(false, false), ["search_library", "read_conversation"]);
     assert!(!tools::turn_names(true, true).contains(&"render_card"));
     assert_eq!(tools::turn_title("search_book"), "Search the book");
@@ -152,9 +157,10 @@ fn an_agent_is_offered_actions_only_while_the_reader_can_be_moved() {
         "undo_last",
     ];
     let offered = tools::turn_names(true, true);
-    assert_eq!(offered.get(8..), Some(&acts[..]));
+    assert_eq!(offered.get(12..), Some(&acts[..]));
     for tool in tools::turn_tools(true, true) {
-        assert_eq!(tool.write, acts.contains(&tool.name), "{}", tool.name);
+        let writes = acts.contains(&tool.name) || tool.name == "remember";
+        assert_eq!(tool.write, writes, "{}", tool.name);
         assert_eq!(tool.schema["additionalProperties"], false, "{}", tool.name);
     }
     let call = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"go_back","arguments":{}}}"#;

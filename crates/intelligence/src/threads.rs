@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use rusqlite::{Connection, ToSql};
+use rusqlite::{Connection, Row, ToSql};
 use tokio::sync::watch;
 use wordperch_core::thrown::Start;
 use wordperch_core::utf16;
@@ -9,6 +9,7 @@ use wordperch_store::{Error, Result};
 
 use crate::assistant::{decode, decode_some};
 use crate::preferences;
+use crate::spaces;
 use crate::tasks::model::Event;
 use crate::tasks::model::{Message, ModelChoice, Part, Role, Thread, ThreadPage, Threads as ThreadList};
 use crate::tasks::store::Tasks;
@@ -17,6 +18,7 @@ pub use wordperch_intelligence_api::threads::ACCOUNT_PREFIX;
 pub use wordperch_intelligence_api::threads::ANSWERED;
 pub use wordperch_intelligence_api::threads::Answer;
 pub use wordperch_intelligence_api::threads::{Filter, NewThread, Outgoing, Question, ThreadChange};
+mod list;
 mod send;
 
 pub const MODES: [&str; 8] = ["ask", "explain", "words", "xray", "recap", "study", "notes", "talk"];
@@ -229,42 +231,6 @@ impl Threads {
             .write(|tx| preferences::favor_chat_models(tx, reader, favorites))
     }
 
-    pub fn list(&self, db: &Connection, reader: &str, filter: &Filter, accounts: AccountsOf<'_>) -> Result<ThreadList> {
-        let mut clause = String::from("t.principal_id=? AND t.archived=?");
-        let archived = i64::from(filter.archived);
-        let mut args: Vec<&dyn ToSql> = vec![&reader, &archived];
-        if let Some(book) = &filter.book {
-            clause.push_str(" AND t.book_id=?");
-            args.push(book);
-        }
-        if let Some(mode) = &filter.mode {
-            clause.push_str(" AND t.mode=?");
-            args.push(mode);
-        }
-        let like = filter.q.as_deref().map(utf16::trim).filter(|q| !q.is_empty()).map(|q| {
-            format!(
-                "%{}%",
-                utf16::take(q, 100)
-                    .replace('\\', "\\\\")
-                    .replace('%', "\\%")
-                    .replace('_', "\\_")
-            )
-        });
-        if let Some(like) = &like {
-            clause.push_str(
-                " AND (t.title LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM ai_message m WHERE m.thread_id=t.id
-                AND m.text LIKE ? ESCAPE '\\'))",
-            );
-            args.push(like);
-            args.push(like);
-        }
-        clause.push_str(" ORDER BY t.pinned DESC, t.updated_at DESC LIMIT 200");
-        let threads = self.read(db, &clause, &args)?;
-        Ok(ThreadList {
-            threads: Self::resolved(db, reader, threads, accounts)?,
-        })
-    }
-
     pub fn page(&self, db: &Connection, reader: &str, id: &str, accounts: AccountsOf<'_>) -> Result<ThreadPage> {
         let thread = self.thread(db, reader, id, accounts)?;
         Ok(ThreadPage {
@@ -284,6 +250,7 @@ impl Threads {
             };
             if let Some(title) = &change.title {
                 set("title", &clean_title(title)?)?;
+                spaces::retitled(tx, id)?;
             }
             if let Some(pinned) = change.pinned {
                 set("pinned", &i64::from(pinned))?;
@@ -302,14 +269,18 @@ impl Threads {
     }
 
     pub fn delete(&self, reader: &str, id: &str, accounts: AccountsOf<'_>) -> Result<()> {
-        self.tasks.store().read(|db| self.thread(db, reader, id, accounts))?;
+        let thread = self.tasks.store().read(|db| self.thread(db, reader, id, accounts))?;
         if let Some(writing) = lock(&self.writing).remove(id) {
             writing.stop.send_replace(true);
         }
         self.tasks.store().write(|tx| {
             tx.execute("DELETE FROM ai_thread WHERE id=? AND principal_id=?", [id, reader])?;
-            Ok(())
-        })
+            Ok::<_, Error>(())
+        })?;
+        if let Some(book) = thread.book {
+            self.tasks.announce(reader, Event::Space(book));
+        }
+        Ok(())
     }
 
     pub fn stop(&self, reader: &str, id: &str, accounts: AccountsOf<'_>) -> Result<Thread> {
@@ -359,9 +330,22 @@ impl Threads {
     }
 
     fn read(&self, db: &Connection, clause: &str, args: &[&dyn ToSql]) -> Result<Vec<Thread>> {
+        let found = self.rows(db, ("", ""), clause, args, |_| Ok(()))?;
+        Ok(found.into_iter().map(|(thread, ())| thread).collect())
+    }
+
+    fn rows<T>(
+        &self,
+        db: &Connection,
+        (before, columns): (&str, &str),
+        clause: &str,
+        args: &[&dyn ToSql],
+        extra: impl Fn(&Row<'_>) -> rusqlite::Result<T>,
+    ) -> Result<Vec<(Thread, T)>> {
         let mut statement = db.prepare(&format!(
-            "SELECT t.id,t.title,t.mode,t.book_id,t.book_title,t.pinned,t.archived,t.choice,t.created_at,
-            t.updated_at,t.last_line,(SELECT count(*) FROM ai_message m WHERE m.thread_id=t.id) FROM ai_thread t WHERE {clause}"
+            "{before}SELECT t.id,t.title,t.mode,t.book_id,t.book_title,t.pinned,t.archived,t.choice,t.created_at,
+            t.updated_at,t.last_line,(SELECT count(*) FROM ai_message m WHERE m.thread_id=t.id){columns}
+            FROM ai_thread t WHERE {clause}"
         ))?;
         let mut rows = statement.query(args)?;
         let mut out = Vec::new();
@@ -371,14 +355,9 @@ impl Threads {
             let line: Option<String> = r.get(10)?;
             let choice: Option<String> = r.get(7)?;
             let writing = self.live(&id);
-            let suffix = match (&writing, &line) {
-                (Some(_), _) => " · writing".to_owned(),
-                (None, Some(line)) => format!(" · {line}"),
-                (None, None) => String::new(),
-            };
-            out.push(Thread {
+            let thread = Thread {
                 title: r.get(1)?,
-                preview: Some(format!("{}{suffix}", mode_label(&mode))),
+                preview: Some(preview(&mode, writing.is_some(), line.as_deref())),
                 book: r.get(3)?,
                 book_title: r.get(4)?,
                 pinned: r.get::<_, i64>(5)? != 0,
@@ -388,11 +367,23 @@ impl Threads {
                 updated_at: r.get(9)?,
                 live_task: writing,
                 messages: r.get(11)?,
+                later: false,
+                found: None,
                 mode,
                 id,
-            });
+            };
+            out.push((thread, extra(r)?));
         }
         Ok(out)
+    }
+}
+
+fn preview(mode: &str, writing: bool, line: Option<&str>) -> String {
+    let mode = mode_label(mode);
+    match (writing, line) {
+        (true, _) => format!("{mode} · writing"),
+        (false, Some(line)) => format!("{mode} · {line}"),
+        (false, None) => mode,
     }
 }
 
@@ -431,6 +422,10 @@ pub fn recent(db: &Connection, reader: &str) -> Result<Vec<ModelChoice>> {
 }
 
 pub fn messages(db: &Connection, thread: &str) -> Result<Vec<Message>> {
+    messages_where(db, thread, |_| true)
+}
+
+pub fn messages_where(db: &Connection, thread: &str, wanted: impl Fn(&str) -> bool) -> Result<Vec<Message>> {
     let mut statement = db.prepare(
         "SELECT id,role,parts,task_id,provider,sent,elapsed_ms,scope,created_at,context FROM ai_message
             WHERE thread_id=? ORDER BY seq LIMIT 500",
@@ -439,8 +434,12 @@ pub fn messages(db: &Connection, thread: &str) -> Result<Vec<Message>> {
     let mut out = Vec::new();
     while let Some(r) = rows.next()? {
         let json = |i: usize| r.get::<_, Option<String>>(i);
+        let id: String = r.get(0)?;
+        if !wanted(&id) {
+            continue;
+        }
         out.push(Message {
-            id: r.get(0)?,
+            id,
             thread: thread.to_owned(),
             role: if r.get::<_, String>(1)? == "reader" {
                 Role::Reader

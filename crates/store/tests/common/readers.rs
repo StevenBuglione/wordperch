@@ -6,6 +6,8 @@ mod facts;
 mod history;
 #[path = "readers/plugin_facts.rs"]
 mod plugin_facts;
+#[path = "readers/spaces.rs"]
+mod spaces;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -20,6 +22,7 @@ pub(crate) fn facts() -> impl Iterator<Item = &'static Fact> {
         .iter()
         .chain(plugin_facts::PLUGIN_FACTS)
         .chain(editions::EDITION_FACTS)
+        .chain(spaces::FACTS)
 }
 
 pub(crate) struct Fact {

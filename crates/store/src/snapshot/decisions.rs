@@ -6,10 +6,14 @@ use super::reset::{ADDED_TODAY, CLEARED, KEPT_TODAY};
 use crate::migrate::migrate;
 use crate::store::DATABASE_FILE;
 
-const CHANGED_BY_A_RESTORE: [&str; 14] = [
+const CHANGED_BY_A_RESTORE: [&str; 18] = [
     "ai_card_action",
     "ai_card_review",
+    "ai_memory",
+    "ai_memory_source",
+    "ai_message",
     "ai_operation",
+    "ai_place",
     "api_key",
     "installation",
     "installation_audit",
@@ -30,10 +34,14 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 125] = [
+const AS_IN_THE_BACKUP: [&str; 129] = [
     "agent_activity",
     "ai_book_policy",
-    "ai_message",
+    "ai_message_search",
+    "ai_message_search_config",
+    "ai_message_search_data",
+    "ai_message_search_docsize",
+    "ai_message_search_idx",
     "ai_preference",
     "ai_task",
     "ai_thread",

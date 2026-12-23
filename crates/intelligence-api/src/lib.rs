@@ -14,6 +14,7 @@ pub mod preferences;
 pub mod providers;
 pub mod rules;
 pub mod settings;
+pub mod spaces;
 pub mod study;
 pub mod tasks;
 pub mod threads;

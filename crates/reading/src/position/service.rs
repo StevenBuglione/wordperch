@@ -23,6 +23,11 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     }
 
     #[inline]
+    fn read_editions(db: &Connection, user: &str, book: &str) -> Result<Vec<String>> {
+        super::read_editions(db, user, book)
+    }
+
+    #[inline]
     fn save(
         db: &Connection,
         user: &str,
