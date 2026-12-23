@@ -130,7 +130,7 @@ class BentGlassLayer extends ContainerLayer {
 
     put(look.body, look.gain, look.room, look.pale ? 1 : 0);
     put(look.bend, GlassLook.band, look.softness, look.color);
-    put(look.shade, GlassLook.shadeDrop, GlassLook.shadeSpread, 0);
+    put(look.shade, GlassLook.shadeDrop, GlassLook.shadeSpread, look.hairline);
     put(look.rim, GlassLook.rimWidth, look.shine, 0);
     final pressed = touch;
     final lit = pressed == null ? Offset.zero : place(pressed.place);

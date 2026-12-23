@@ -122,7 +122,7 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>> {
                 title,
                 tv ? 24 : 14,
                 weight: FontWeight.w600,
-                color: muted,
+                color: GlassSurface.quiet(context, muted),
               ),
             ),
           ),
@@ -181,12 +181,19 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>> {
                         ),
                       ),
                       if (item.detail case final value?)
-                        text(value, tv ? 23 : 15, color: muted),
+                        text(
+                          value,
+                          tv ? 23 : 15,
+                          color: GlassSurface.quiet(context, muted),
+                        ),
                       if (item.submenu != null)
                         WpGlyph(
                           Icons.chevron_right,
                           size: 17,
-                          color: Tones.of(context).secondary,
+                          color: GlassSurface.quiet(
+                            context,
+                            Tones.of(context).secondary,
+                          ),
                         ),
                       if (item.icon != null && item.checked == true)
                         const WpGlyph(Icons.check, size: 19),

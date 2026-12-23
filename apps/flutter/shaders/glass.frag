@@ -68,7 +68,13 @@ vec3 tone(vec3 color) {
     float body = mix(uTone.x + kept, 1.0 - uTone.x - kept, uTone.w);
     float strong = max(far, 0.75 * max(color.r, max(color.g, color.b)));
     float vivid = uBend.w * uTone.z * (1.0 - exp(-uTone.y * strong / uTone.z)) / (uTone.y * strong);
-    return clamp(vec3(body) + vivid * (color - light), 0.0, 1.0);
+    vec3 hue = color - light;
+    float most = max(hue.r, max(hue.g, hue.b));
+    float least = min(hue.r, min(hue.g, hue.b));
+    body -= uTone.w * 0.1 * (most - least);
+    float fits = most > 1e-4 ? max(0.96 - body, 0.0) / most : vivid;
+    vivid = mix(vivid, min(vivid, fits), uTone.w);
+    return clamp(vec3(body) + vivid * hue, 0.0, 1.0);
 }
 
 vec2 bent(vec2 point, float outside, float half_side) {
@@ -104,6 +110,7 @@ vec4 glass(vec2 point, float outside) {
     if (cover < 1.0 && uShade.x > 0.0) {
         float below = edge(point - vec2(0.0, uShade.y));
         shade = uShade.x * (1.0 - smoothstep(-uShade.z, uShade.z * 1.6, below));
+        shade += uShade.w * (1.0 - smoothstep(0.0, 0.9, outside));
     }
     vec2 shape = nearest(point);
     vec3 color = vec3(0.0);

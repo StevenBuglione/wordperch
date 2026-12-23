@@ -236,7 +236,11 @@ class ChatSearchBar extends StatelessWidget {
                   filled: false,
                   border: InputBorder.none,
                   hintText: context.words.aiChatsSearch,
-                  hintStyle: type(17, color: tone.secondary, tracking: -.2),
+                  hintStyle: type(
+                    17,
+                    color: GlassSurface.quiet(context, tone.secondary),
+                    tracking: -.2,
+                  ),
                 ),
               ),
             ),

@@ -592,7 +592,9 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
           focusedBorder: InputBorder.none,
           hintText: _hint,
           hintMaxLines: 1,
-          hintStyle: style.copyWith(color: tone.secondary),
+          hintStyle: style.copyWith(
+            color: GlassSurface.quiet(context, tone.secondary),
+          ),
         ),
       ),
     );

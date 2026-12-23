@@ -21,6 +21,10 @@ class GlassSurface extends StatefulWidget {
   final bool overArtwork;
   final double radius;
 
+  static Color quiet(BuildContext context, Color usual) =>
+      displayOf(context).mobile && Tones.of(context) == Tones.paper
+      ? const Color(0xff403b35)
+      : usual;
   static Color selection(BuildContext context) => switch (Tones.of(context)) {
     Tones.paper => const Color(0xff0057a8),
     Tones.contrast => Colors.white,

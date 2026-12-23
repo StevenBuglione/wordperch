@@ -115,7 +115,10 @@ class ResumeStrip extends ShelfPlayer {
                                     14,
                                     lines: 1,
                                     height: 1.16,
-                                    color: Tones.of(context).coverCaption,
+                                    color: GlassSurface.quiet(
+                                      context,
+                                      Tones.of(context).coverCaption,
+                                    ),
                                   ),
                                 ),
                             ],

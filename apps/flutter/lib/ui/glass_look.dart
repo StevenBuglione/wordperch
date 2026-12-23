@@ -20,6 +20,7 @@ class GlassLook {
     this.rim = 0,
     this.shine = 0,
     this.shade = 0,
+    this.hairline = 0,
     this.bend = 34,
     this.softness = 6.5,
     this.blur = 14,
@@ -31,7 +32,8 @@ class GlassLook {
   });
 
   final bool pale, bends;
-  final double body, gain, room, color, rim, shine, shade, bend, softness, blur;
+  final double body, gain, room, color, rim, shine, shade;
+  final double hairline, bend, softness, blur;
   final Color line;
   final List<double> edge;
   final List<BoxShadow> shadows;
@@ -50,6 +52,11 @@ class GlassLook {
     BoxShadow(color: Color(0x24000000), blurRadius: 24, offset: Offset(0, 8)),
   ];
 
+  static const _dayShadow = [
+    BoxShadow(color: Color(0x2b000000), blurRadius: 24, offset: Offset(0, 8)),
+    BoxShadow(color: Color(0x30000000), blurRadius: 1.2),
+  ];
+
   static const night = GlassLook._(
     pale: false,
     bends: true,
@@ -66,14 +73,16 @@ class GlassLook {
   static const day = GlassLook._(
     pale: true,
     bends: true,
-    gain: .15,
-    room: .045,
-    color: 1.09,
-    rim: .03,
-    shade: .14,
+    body: .012,
+    gain: .29,
+    color: .46,
+    rim: .02,
+    shine: .05,
+    shade: .17,
+    hairline: .13,
     blur: 9,
     edge: [.9, .5, .3, .5, .8],
-    shadows: _phoneShadow,
+    shadows: _dayShadow,
   );
   static const nightLens = GlassLook._(
     pale: false,
@@ -165,10 +174,10 @@ class GlassLook {
     if (tint != null) return soft;
     const usual = .65;
     final reach = room * (1 - math.exp(-gain * usual / room)) / usual;
-    final color = this.color * reach / gain;
+    final color = pale ? math.min(.38, this.color) : this.color * reach / gain;
     final mix = reach - color;
     final r = .2126 * mix, g = .7152 * mix, b = .0722 * mix;
-    final floor = 255 * (pale ? 1 - reach : body);
+    final floor = 255 * (pale ? 1 - reach - body : body);
     return ui.ImageFilter.compose(
       inner: soft,
       outer: ColorFilter.matrix([
