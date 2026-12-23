@@ -155,11 +155,6 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
         ai: wordperch_http::AiOptions::read(&raw),
         plugins: wordperch_http::api::Plugins {
             folder: plugins,
-            native_kavita: match var("WORDPERCH_KAVITA_ADAPTER").as_deref() {
-                None | Some("wasm") => false,
-                Some("native") => true,
-                Some(_) => anyhow::bail!("WORDPERCH_KAVITA_ADAPTER must be wasm or native"),
-            },
             shelf: wordperch_plugins::shelf::source(&raw),
         },
         upkeep: Upkeep::read(&raw, VERSION.trim()),
@@ -271,6 +266,11 @@ fn tell_restore(outcome: Outcome, state: &std::path::Path) {
         Outcome::Nothing => {}
         Outcome::Restored => {
             tracing::info!("the server now runs with the restored backup");
+            let noted = wordperch_store::Store::open(state.join(wordperch_store::DATABASE_FILE))
+                .and_then(|store| wordperch_plugins::versions::note_restore(&store));
+            if let Err(error) = noted {
+                tracing::warn!(%error, "plugins the backup used may need installing again under Plugins");
+            }
             let effects = replace::status(state).and_then(|found| found.effects);
             if effects.is_some_and(|effects| !effects.access_kept) {
                 tracing::warn!("what was revoked since that backup could not be read, so some access may be back");

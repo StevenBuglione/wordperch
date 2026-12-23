@@ -121,6 +121,16 @@ pub fn delete(store: &Store, id: &str) -> Result<(), StoreError> {
     })
 }
 
+pub(crate) fn turned_on(store: &Store) -> Result<Vec<String>, StoreError> {
+    store.read(|db| {
+        let mut statement = db
+            .prepare("SELECT id FROM plugin_installation WHERE enabled = 1 ORDER BY id")
+            .map_err(from_sql)?;
+        let rows = statement.query_map([], |row| row.get(0)).map_err(from_sql)?;
+        rows.collect::<Result<Vec<String>, _>>().map_err(from_sql)
+    })
+}
+
 pub(crate) fn forget(store: &Store, id: &str) -> Result<(), StoreError> {
     store.write(|db| {
         db.execute("DELETE FROM plugin_installation WHERE id = ?", [id])

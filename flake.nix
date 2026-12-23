@@ -344,9 +344,6 @@
               ./xtask
               # wordperch-plugins generates its host bindings from the plugin API's WIT at build time.
               ./plugins/wit
-              ./plugins/kavita/wordperch-kavita.wasm
-              ./plugins/voice-agents/realtime/wordperch-realtime.wasm
-              ./plugins/s3-storage/s3-storage.wasm
               ./plugins/fixtures/SHA256SUMS
               ./plugins/shelf/blocked.json
               # The host and the SDK read one definition of what a plugin declares.

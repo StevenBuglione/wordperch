@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use wordperch_contract::types::{
-    MarketplaceCategory, MarketplaceItem, MarketplaceProgram, MarketplaceState, PluginInfo, PluginStatus, PluginUpdate,
-    PluginUpdateKind,
+    MarketplaceCategory, MarketplaceItem, MarketplaceProgram, MarketplaceState, PluginInfo, PluginNeed, PluginStatus,
+    PluginUpdate, PluginUpdateKind,
 };
 use wordperch_plugins_api::market::{Decision, Offer, Offers};
 
@@ -10,12 +10,12 @@ use super::{Market, blocked, mark};
 use crate::blocks::Blocks;
 use crate::host::data;
 use crate::host::registry::failure;
-use crate::manifest::{AGENT_HARNESS, Manifest, VOICE_AGENT};
+use crate::kinds;
+use crate::manifest::{AGENT_HARNESS, LIBRARY, Manifest, VOICE_AGENT};
 use crate::registry::{Error, Offered, compare_versions};
 use crate::shelf::Shelved;
 
 pub(super) const ICON: &str = "plugin";
-const LIBRARY: &str = "library";
 
 fn category(manifest: &Manifest) -> MarketplaceCategory {
     if manifest.provides(AGENT_HARNESS) {
@@ -89,6 +89,7 @@ fn shelf_item(shelved: &Shelved) -> MarketplaceItem {
         gets: entry.gets.clone(),
         know: entry.know.clone(),
         sees: entry.sees.clone(),
+        stops: Some(kinds::stops(manifest)),
         data: data(manifest),
         permissions: manifest.permissions.clone(),
         reviewed: true,
@@ -116,6 +117,7 @@ fn installed_item(info: &PluginInfo, manifest: &Manifest) -> MarketplaceItem {
         gets: Vec::new(),
         know: Vec::new(),
         sees: Vec::new(),
+        stops: Some(kinds::stops(manifest)),
         data: data(manifest),
         permissions: manifest.permissions.clone(),
         reviewed: info.reviewed == Some(true),
@@ -143,6 +145,7 @@ fn listed(offered: &Offered) -> MarketplaceItem {
         gets: Vec::new(),
         know: Vec::new(),
         sees: Vec::new(),
+        stops: None,
         data: None,
         permissions: entry.permissions.clone(),
         reviewed: offered.reviewed,
@@ -158,6 +161,18 @@ fn listed(offered: &Offered) -> MarketplaceItem {
 impl Market {
     pub(super) fn icon(&self, id: &str) -> String {
         self.shelf.entry(id).map_or_else(|| ICON.to_owned(), |entry| entry.icon)
+    }
+
+    pub fn need(&self, id: &str) -> Result<Option<PluginNeed>, Error> {
+        let info = self.host.info(id).map_err(failure)?;
+        let (state, problem) = info.as_ref().map_or((MarketplaceState::Get, None), standing);
+        let name = self.shelf.entry(id).map(|entry| entry.name);
+        Ok((state != MarketplaceState::Installed).then(|| PluginNeed {
+            id: id.to_owned(),
+            name: name.or(info.map(|info| info.name)).unwrap_or_else(|| id.to_owned()),
+            state,
+            problem,
+        }))
     }
 
     fn installed(&self) -> Result<BTreeMap<String, (PluginInfo, Manifest)>, Error> {
@@ -228,6 +243,7 @@ impl Market {
             if let Some((info, manifest)) = installed.get(&item.id).filter(|_| mine) {
                 item.category = category(manifest);
                 item.data = data(manifest);
+                item.stops = Some(kinds::stops(manifest));
                 program = self.host.program_of(&item.id);
                 self.overlay_listed(&mut item, info, offered)?;
                 installed.remove(&item.id);

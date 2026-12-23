@@ -1,36 +1,57 @@
-use super::{Api, Arc, Services};
-use wordperch_contract::types::PluginStatus;
+use serde::Serialize;
+use wordperch_contract::types::{PluginNeed, PluginStatus};
 use wordperch_kavita_api::client::Adapt as _;
-use wordperch_library_api::members::{AdminLibraries, LibraryKind, Members as _};
-use wordperch_plugins_api::host::Host as _;
+use wordperch_library_api::members::{AdminLibraries, AdminLibrary, LibraryKind, Members as _};
+use wordperch_library_api::offline::PLUGIN_OFF;
+use wordperch_plugins_api::host::{Host as _, KAVITA};
+
+use super::super::marketplace::need;
+use super::{Api, Arc, Services};
+
+#[derive(Debug, Clone, Copy)]
+pub(in crate::api) enum Unopened {
+    PluginOff,
+    Failed,
+}
+
+impl Unopened {
+    pub(in crate::api) const fn or(self, code: &'static str) -> &'static str {
+        match self {
+            Self::PluginOff => PLUGIN_OFF,
+            Self::Failed => code,
+        }
+    }
+}
+
+pub(in crate::api) fn plugin_of(kind: &str) -> Option<&str> {
+    if kind.eq_ignore_ascii_case("kavita") {
+        Some(KAVITA)
+    } else {
+        kind.strip_prefix("wasm:")
+    }
+}
 
 pub(in crate::api) async fn endpoint<S: Services>(
     api: &Arc<Api<S>>,
     kind: &str,
     base: &str,
-) -> Option<S::KavitaClient> {
-    if kind == "kavita" {
-        if api.config.plugins.native_kavita {
-            return api.kavita(base);
-        }
-        let host = api.plugin_host().await?;
-        return host
-            .bundled_library(base, api.config.kavita_ca.as_deref())
-            .await
-            .map(S::KavitaClient::remote);
+) -> Result<S::KavitaClient, Unopened> {
+    let id = plugin_of(kind).ok_or(Unopened::Failed)?;
+    let host = api.plugin_host().await.ok_or(Unopened::PluginOff)?;
+    let ca = api.config.kavita_ca.as_deref();
+    match host.library_provider(id, base, ca).await {
+        Some(provider) => Ok(S::KavitaClient::remote(provider)),
+        None if need(api, id).await.is_some() => Err(Unopened::PluginOff),
+        None => Err(Unopened::Failed),
     }
-    let id = kind.strip_prefix("wasm:")?;
-    let host = api.plugin_host().await?;
-    let provider = host.library_provider(id, base, api.config.kavita_ca.as_deref()).await?;
-    Some(S::KavitaClient::remote(provider))
 }
 
 pub(in crate::api) async fn connection<S: Services>(
     api: &Arc<Api<S>>,
     connection: &str,
     base: Option<String>,
-) -> Option<S::KavitaClient> {
-    let base = base?;
+) -> Result<S::KavitaClient, Unopened> {
+    let base = base.ok_or(Unopened::Failed)?;
     if !connection.starts_with("member-") {
         return endpoint(api, "kavita", &base).await;
     }
@@ -38,36 +59,61 @@ pub(in crate::api) async fn connection<S: Services>(
     let kind = api
         .db(move |store| store.read(|db| Ok(S::LibraryMembers::provider(db, &id)?)))
         .await
-        .ok()??;
+        .ok()
+        .flatten()
+        .ok_or(Unopened::Failed)?;
     endpoint(api, &kind, &base).await
 }
 
-pub(in crate::api) async fn present<S: Services>(api: &Arc<Api<S>>, mut result: AdminLibraries) -> AdminLibraries {
-    let plugins = api
-        .plugin_host()
-        .await
-        .and_then(|host| host.list().ok())
-        .unwrap_or_default();
-    for info in plugins {
-        if info.status == PluginStatus::Active
-            && info
-                .permissions
-                .is_some_and(|p| p.iter().any(|s| s == "library:provide"))
-        {
-            result.kinds.push(LibraryKind {
+#[derive(Debug, Serialize)]
+struct With<T> {
+    #[serde(flatten)]
+    it: T,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    plugin: Option<PluginNeed>,
+}
+
+#[derive(Debug, Serialize)]
+pub(in crate::api) struct Presented {
+    libraries: Vec<With<AdminLibrary>>,
+    kinds: Vec<With<LibraryKind>>,
+}
+
+pub(in crate::api) async fn present<S: Services>(api: &Arc<Api<S>>, listed: AdminLibraries) -> Presented {
+    let mut kinds = Vec::new();
+    for it in listed.kinds {
+        let plugin = match plugin_of(&it.id) {
+            Some(id) => need(api, id).await,
+            None => None,
+        };
+        kinds.push(With { it, plugin });
+    }
+    let provides = |permissions: &Vec<String>| permissions.iter().any(|one| one == "library:provide");
+    let plugins = api.plugin_host().await.and_then(|host| host.list().ok());
+    for info in plugins.unwrap_or_default() {
+        let offers = info.permissions.as_ref().is_some_and(provides);
+        if info.status == PluginStatus::Active && offers && info.id != KAVITA {
+            let it = LibraryKind {
                 id: format!("wasm:{}", info.id),
                 name: info.name,
                 location: "Server address",
                 example: "https://books.example.org",
                 credential: Some("Administrator API key"),
                 accounts: true,
-            });
+            };
+            kinds.push(With { it, plugin: None });
         }
     }
-    for row in &mut result.libraries {
-        if row.kind.starts_with("wasm:") && row.state == "connected" && !result.kinds.iter().any(|k| k.id == row.kind) {
-            row.state = "unavailable";
+    let mut libraries = Vec::new();
+    for mut it in listed.libraries {
+        let plugin = match plugin_of(&it.kind) {
+            Some(id) => need(api, id).await,
+            None => None,
+        };
+        if plugin.is_some() && it.state == "connected" {
+            it.state = "unavailable";
         }
+        libraries.push(With { it, plugin });
     }
-    result
+    Presented { libraries, kinds }
 }

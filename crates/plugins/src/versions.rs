@@ -7,6 +7,8 @@ use wordperch_store::{Store, StoreError};
 pub const AUTOMATIC_BY_DEFAULT: bool = false;
 const AUTOMATIC: &str = "plugins.automatic_updates";
 const CONNECTOR: &str = "plugins.connector.";
+const ADOPT: &str = "plugins.adopt.";
+const RESTORED: &str = "plugins.restored";
 const RECENT: i64 = 20;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -287,4 +289,52 @@ pub(crate) fn connector_settled(store: &Store, program: &str) -> Result<bool, St
 
 pub(crate) fn settle_connector(store: &Store, program: &str) -> Result<(), StoreError> {
     set(store, &format!("{CONNECTOR}{program}"), "settled")
+}
+
+pub(crate) fn waiting(store: &Store) -> Result<Vec<String>, StoreError> {
+    store.read(|db| {
+        let mut query = db.prepare(
+            "SELECT name FROM server_setting WHERE name LIKE 'plugins.adopt.%' AND value='waiting' ORDER BY name",
+        )?;
+        let names = query.query_map([], |row| row.get::<_, String>(0))?;
+        let names = names.collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(names
+            .iter()
+            .filter_map(|name| name.strip_prefix(ADOPT))
+            .map(str::to_owned)
+            .collect())
+    })
+}
+
+pub(crate) fn adopted(store: &Store, id: &str) -> Result<(), StoreError> {
+    set(store, &format!("{ADOPT}{id}"), "done")
+}
+
+pub(crate) fn wait(store: &Store, id: &str) -> Result<(), StoreError> {
+    set(store, &format!("{ADOPT}{id}"), "waiting")
+}
+
+pub(crate) fn settle(store: &Store, id: &str, used: bool) -> Result<(), StoreError> {
+    let name = format!("{ADOPT}{id}");
+    let settled = store.read(|db| Ok::<_, StoreError>(setting(db, &name)?.is_some()))?;
+    match (settled, used) {
+        (true, _) => Ok(()),
+        (false, true) => wait(store, id),
+        (false, false) => adopted(store, id),
+    }
+}
+
+pub fn note_restore(store: &Store) -> Result<(), StoreError> {
+    set(store, RESTORED, "yes")
+}
+
+pub(crate) fn restored(store: &Store) -> Result<bool, StoreError> {
+    store.read(|db| Ok(setting(db, RESTORED)?.is_some()))
+}
+
+pub(crate) fn settle_restore(store: &Store) -> Result<(), StoreError> {
+    store.write(|db| {
+        db.execute("DELETE FROM server_setting WHERE name = ?", [RESTORED])?;
+        Ok(())
+    })
 }

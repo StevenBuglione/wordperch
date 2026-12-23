@@ -17,7 +17,7 @@ use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use serde::de::DeserializeOwned;
-use wordperch_plugins_api::host::{Host as _, HostError};
+use wordperch_plugins_api::host::{Host as _, HostError, VOICE_SERVICE};
 use wordperch_plugins_api::library::{Caller, Library};
 use wordperch_plugins_api::market::Market as _;
 use wordperch_plugins_api::registry::{self, Gate, Registries as _};
@@ -159,7 +159,7 @@ pub(super) async fn voices<S: Services>(
 }
 
 pub(super) async fn voice_format<S: Services>(api: &Arc<Api<S>>) -> Option<wordperch_plugins_api::host::VoiceFormat> {
-    api.running_plugins().await?.host.voice_format().await
+    api.running_plugins().await?.host.voice_format(VOICE_SERVICE)
 }
 
 pub async fn install_stopped<S: Services>(

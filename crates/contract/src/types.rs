@@ -52,7 +52,7 @@ pub use admin::{
     MarketplaceProgram, MarketplaceProgress, MarketplaceState, MarketplaceStep, MarketplaceStepName,
     MarketplaceStepState, MarketplaceUnread, MatchBook, ModelOption, NewLibrary, PasswordSignInChange, PluginChange,
     PluginChangeHow, PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange, PluginInfo,
-    PluginList, PluginPayer, PluginProblem, PluginProgram, PluginRegistry, PluginRegistryEntry,
+    PluginList, PluginNeed, PluginPayer, PluginProblem, PluginProgram, PluginRegistry, PluginRegistryEntry,
     PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList,
     PluginRegistryListing, PluginSignIn, PluginStatus, PluginUpdate, PluginUpdateFailure, PluginUpdateKind,
     PluginUpdateLater, PluginUpdates, PluginUpdatesChange, PluginUpdatesStarted, ProviderId, ReaderInvitation,
@@ -412,6 +412,7 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<PasswordSignInChange>();
     registry.include::<PersonResult>();
     registry.include::<PluginInfo>();
+    registry.include::<PluginNeed>();
     registry.include::<PluginList>();
     registry.include::<PluginDeveloper>();
     registry.include::<PluginContract>();

@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::types::PluginNeed;
 use crate::types::{PluginPayer, SpeechVoice};
 use crate::wire::Wire;
 
@@ -164,6 +165,12 @@ pub struct VoiceService {
         description = "Voices that only the person who runs this server may use, with their own account. Each is off until they read its points and agree."
     )]
     pub owner_voices: Vec<OwnerVoice>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "The plugin the voice service needs, while it isn't running. The service's details are kept."
+    )]
+    pub plugin: Option<PluginNeed>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]

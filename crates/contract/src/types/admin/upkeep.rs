@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::copies::{BackupStorage, CopyFetch};
 use super::server::ServerJob;
+use crate::types::PluginNeed;
 use crate::wire::Wire;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
@@ -129,6 +130,12 @@ pub struct ServerBackups {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub fetching: Option<CopyFetch>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "The plugin that keeps the copies, while it isn't running. Nothing is copied until it is."
+    )]
+    pub storage_plugin: Option<PluginNeed>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

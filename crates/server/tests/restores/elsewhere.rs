@@ -109,7 +109,7 @@ fn lived_in(server: &Server) {
     }
 }
 
-fn joined(server: &Server, name: &str) {
+pub(super) fn joined(server: &Server, name: &str) -> String {
     let invited = server.ask(
         "POST",
         "admin/account-invitations",
@@ -124,6 +124,12 @@ fn joined(server: &Server, name: &str) {
         Some(&json!({"username": name, "password": PASSWORD, "invitation": invited.body["code"]})),
     );
     assert!([200, 201].contains(&joined.status), "{}", joined.body);
+    let set = joined
+        .head
+        .lines()
+        .find_map(|line| line.split_once("wordperch-reader="));
+    let value = set.unwrap().1.split(';').next().unwrap();
+    format!("wordperch-reader={value}")
 }
 
 #[test]
@@ -133,7 +139,8 @@ fn a_copy_brings_everything_back_on_a_new_empty_server() {
 }
 
 pub(super) fn there_and_back(place: &Value) {
-    let mut old = Server::begun(lived_in);
+    let mut old = Server::begun(plugin::BUILT.into(), lived_in);
+    old.adds_storage();
     joined(&old, "eve");
     let books = [BOOK, LATER_BOOK];
     for (id, book) in ["harbor-e", "night-e"].into_iter().zip(books) {

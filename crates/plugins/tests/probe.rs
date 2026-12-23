@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use sha2::{Digest, Sha256};
-use wasmtime::component::{HasSelf, Linker};
+use wasmtime::component::{Component, HasSelf, Linker};
 use wasmtime::{Engine, Store};
 use wordperch_plugins::bindings::WordperchPlugin;
 use wordperch_plugins::bindings::exports::wordperch::plugin::endpoints::{Request, Response};
@@ -59,7 +59,7 @@ fn probe_bytes() -> Vec<u8> {
 }
 
 async fn start(engine: &Engine) -> (Store<Probe>, WordperchPlugin) {
-    let component = engine::compile(engine, &probe_bytes()).expect("the probe compiles");
+    let component = Component::new(engine, probe_bytes()).expect("the probe compiles");
     let mut linker = Linker::<Probe>::new(engine);
     types::add_to_linker::<_, HasSelf<Probe>>(&mut linker, |state| state).expect("types");
     log::add_to_linker::<_, HasSelf<Probe>>(&mut linker, |state| state).expect("log");
@@ -141,7 +141,7 @@ async fn a_wit_bindgen_component_starts_and_answers_in_wasmtime() {
 #[test]
 fn the_probe_imports_only_the_plugin_api_it_uses() {
     let engine = engine::engine().expect("engine");
-    let component = engine::compile(&engine, &probe_bytes()).expect("the probe compiles");
+    let component = Component::new(&engine, probe_bytes()).expect("the probe compiles");
     let ty = component.component_type();
     let imports: Vec<String> = ty.imports(&engine).map(|(name, _)| name.to_owned()).collect();
     assert_eq!(

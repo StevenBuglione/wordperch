@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use wordperch_contract::types::{
-    MarketplaceGet, MarketplaceItem, MarketplaceUnread, PluginChange, PluginChangeHow, PluginInfo, PluginUpdate,
-    PluginUpdateKind,
+    MarketplaceGet, MarketplaceItem, MarketplaceUnread, PluginChange, PluginChangeHow, PluginInfo, PluginNeed,
+    PluginUpdate, PluginUpdateKind,
 };
 use wordperch_core::db::Db;
 
@@ -114,6 +114,12 @@ pub trait Market<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static
     fn forget_setup(&self, plugin: &str) -> Result<(), Error<D::Failure>>;
 
     fn refresh_blocks(&self) -> impl Future<Output = Result<(), Error<D::Failure>>> + Send;
+
+    fn adopt_waiting(&self) -> impl Future<Output = Result<Vec<String>, Error<D::Failure>>> + Send;
+
+    fn settle(&self, parts: &[(&str, bool)]) -> Result<(), Error<D::Failure>>;
+
+    fn need(&self, id: &str) -> Result<Option<PluginNeed>, Error<D::Failure>>;
 
     fn adopt(&self, programs: &[String]) -> impl Future<Output = Result<Vec<String>, Error<D::Failure>>> + Send;
 }

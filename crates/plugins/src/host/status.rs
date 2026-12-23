@@ -5,11 +5,11 @@ use wordperch_contract::types::{
     SettingSpec as WireSpec, SettingType as WireType,
 };
 
-use super::Entry;
+use super::package::Package;
+use super::{Entry, voices};
 use crate::blocks::Blocks;
 use crate::manifest::declared::{Payer, SINCE_MINOR, SignIn};
 use crate::manifest::{KeyUse, Manifest, SettingSpec, SettingType};
-use crate::package::Package;
 use crate::reviewed::{DEVELOPER_OFF, shipped};
 use crate::service::{ADDRESS, CERTIFICATE, KEY};
 use crate::state::Record;
@@ -102,6 +102,9 @@ fn service_settings(manifest: &Manifest) -> Vec<SettingSpec> {
 }
 
 pub(super) fn missing_settings(manifest: &Manifest, record: Option<&Record>) -> Vec<String> {
+    if voices::set_elsewhere(manifest, record) {
+        return Vec::new();
+    }
     let empty = |key: &str| record.and_then(|record| record.setting(key)).is_none_or(str::is_empty);
     let service = service_settings(manifest);
     let service = service
@@ -182,14 +185,8 @@ pub(super) fn info(
         .get(&manifest.id)
         .filter(|(digest, _)| *digest == package.sha256)
         .map(|(_, problem)| problem.clone());
-    let status = if package.pinned() {
-        if record.and_then(|r| r.setting(super::providers::PIN)) == Some(package.sha256.as_str()) {
-            blocker(package, record, standing).unwrap_or(PluginStatus::Active)
-        } else {
-            PluginStatus::AwaitingApproval
-        }
-    } else if manifest.voice.is_some() {
-        blocker(package, record, standing).unwrap_or(PluginStatus::Active)
+    let status = if package.pinned() || manifest.voice.is_some() {
+        package.obstacle(record, standing).unwrap_or(PluginStatus::Active)
     } else if loaded.get(&manifest.id) == Some(&package.sha256) {
         PluginStatus::Active
     } else if failure.is_some() {
@@ -206,9 +203,13 @@ pub(super) fn info(
         .or(refused)
         .or(failure)
         .or_else(|| (!missing.is_empty()).then(|| format!("Set {} first.", missing.join(", "))));
-    let settings = service_settings(manifest)
+    let own = if voices::set_elsewhere(manifest, record) {
+        Vec::new()
+    } else {
+        [service_settings(manifest), manifest.settings.clone()].concat()
+    };
+    let settings = own
         .iter()
-        .chain(&manifest.settings)
         .map(|spec| {
             let value = record.and_then(|record| record.setting(&spec.key));
             SettingInfo {

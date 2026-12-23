@@ -11057,6 +11057,10 @@
             "description": "How many readers have linked their account there.",
             "minimum": 0,
             "default": 0
+          },
+          "plugin": {
+            "$ref": "#/components/schemas/PluginNeed",
+            "description": "The plugin it needs, while that isn't running. Its books, progress and accounts are kept."
           }
         }
       },
@@ -14530,6 +14534,10 @@
             "type": "boolean",
             "description": "It has accounts of its own, so each reader can link theirs.",
             "default": false
+          },
+          "plugin": {
+            "$ref": "#/components/schemas/PluginNeed",
+            "description": "The plugin to install or turn on before a library of this kind can be added"
           }
         }
       },
@@ -14639,6 +14647,10 @@
           "gets": {"type": "array", "items": {"type": "string"}, "description": "What you get, one line each"},
           "know": {"type": "array", "items": {"type": "string"}, "description": "Good to know, one line each"},
           "sees": {"type": "array", "items": {"type": "string"}, "description": "What it can see, one line each"},
+          "stops": {
+            "type": "string",
+            "description": "What stops while it is turned off or once it is removed, and what is kept"
+          },
           "data": {
             "$ref": "#/components/schemas/PluginData",
             "description": "What leaves the server, who receives it and who pays"
@@ -15602,6 +15614,17 @@
           "plugins": {"type": "array", "items": {"$ref": "#/components/schemas/PluginInfo"}},
           "retainedAfterUnload": {"type": "array", "items": {"type": "string"}},
           "developer": {"$ref": "#/components/schemas/PluginDeveloper"}
+        }
+      },
+      "PluginNeed": {
+        "type": "object",
+        "description": "A plugin something here needs that isn't running. GET: not installed; the marketplace item of this ID says what it asks for.",
+        "required": ["id", "name", "state"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "state": {"$ref": "#/components/schemas/MarketplaceState"},
+          "problem": {"type": "string"}
         }
       },
       "PluginPayer": {"type": "string", "enum": ["NOBODY", "OWNER", "READER"]},
@@ -16831,6 +16854,10 @@
           "fetching": {
             "oneOf": [{"$ref": "#/components/schemas/CopyFetch"}, {"type": "null"}],
             "description": "The copy being fetched from the storage to restore it, or why the last one couldn't be. The restore itself follows in restore."
+          },
+          "storagePlugin": {
+            "$ref": "#/components/schemas/PluginNeed",
+            "description": "The plugin that keeps the copies, while it isn't running. Nothing is copied until it is."
           }
         }
       },
@@ -18607,6 +18634,10 @@
             "type": "array",
             "items": {"$ref": "#/components/schemas/OwnerVoice"},
             "description": "Voices that only the person who runs this server may use, with their own account. Each is off until they read its points and agree."
+          },
+          "plugin": {
+            "$ref": "#/components/schemas/PluginNeed",
+            "description": "The plugin the voice service needs, while it isn't running. The service's details are kept."
           }
         }
       },

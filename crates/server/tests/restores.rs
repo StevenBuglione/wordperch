@@ -20,6 +20,8 @@ mod copying;
 mod elsewhere;
 #[path = "restores/large.rs"]
 mod large;
+#[path = "restores/plugin.rs"]
+mod plugin;
 #[path = "restores/problems.rs"]
 mod problems;
 #[path = "../../store/tests/common/readers.rs"]
@@ -28,6 +30,8 @@ mod readers;
 mod real;
 #[path = "../../store/tests/common/restored.rs"]
 mod restored;
+#[path = "restores/upgraded.rs"]
+mod upgraded;
 
 const BOOK: &[u8] = b"A synthetic book";
 const LATER_BOOK: &[u8] = b"A synthetic book added later";
@@ -43,6 +47,7 @@ struct Reply {
 struct Server {
     _dir: tempfile::TempDir,
     root: PathBuf,
+    program: PathBuf,
     port: u16,
     owner: String,
     process: Option<Child>,
@@ -85,14 +90,17 @@ impl Server {
     }
 
     fn empty() -> Self {
-        Self::begun(|_| {})
+        let server = Self::begun(plugin::BUILT.into(), |_| {});
+        server.adds_storage();
+        server
     }
 
-    fn begun(prepare: impl FnOnce(&Self)) -> Self {
+    fn begun(program: PathBuf, prepare: impl FnOnce(&Self)) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         let mut server = Self {
             root: dir.path().to_owned(),
+            program,
             _dir: dir,
             port,
             owner: String::new(),
@@ -135,7 +143,7 @@ impl Server {
     }
 
     fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_wordperch"));
+        let mut command = Command::new(&self.program);
         command
             .args(args)
             .current_dir(&self.root)
@@ -145,6 +153,8 @@ impl Server {
             .env("WORDPERCH_WEB_DIR", self.root.join("web"))
             .env("WORDPERCH_PORT", self.port.to_string())
             .env("WORDPERCH_NIGHTLY_BACKUPS", "off")
+            .env("WORDPERCH_SHELF_DIR", plugin::shelf())
+            .env("WORDPERCH_ALLOW_PRIVATE_HTTP", "true")
             .env("WORDPERCH_UPDATE_CHECK", "off")
             .stderr(Stdio::inherit());
         for unset in [

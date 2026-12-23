@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use wordperch_backup_storage_api::{Failure as StorageFailure, Place, Storage};
 use wordperch_contract::types::{
-    MarketplaceGet, PluginChange, PluginChangeHow, PluginDeveloper, PluginInfo, PluginUpdate, PluginUpdateKind,
+    MarketplaceGet, PluginChange, PluginChangeHow, PluginDeveloper, PluginInfo, PluginNeed, PluginUpdate,
+    PluginUpdateKind,
 };
 use wordperch_plugins_api::host::{Inspected, Plugged, PluginPlayer, PluginSpeaker, VoiceFormat};
 use wordperch_plugins_api::library::{Caller, Library};
@@ -58,16 +59,12 @@ impl wordperch_plugins_api::host::Host<Sqlite> for Host {
     type Running = Running;
     type Provider = crate::library_provider::WasmLibraryProvider;
     #[inline]
-    async fn bundled_library(&self, base: &str, ca: Option<&std::path::Path>) -> Option<Self::Provider> {
-        self.open_bundled(base, ca).await
-    }
-    #[inline]
     async fn library_provider(&self, id: &str, base: &str, ca: Option<&std::path::Path>) -> Option<Self::Provider> {
         self.open_provider(id, base, ca).await
     }
     #[inline]
-    async fn backup_storage(&self, place: &Place) -> Result<Arc<dyn Storage>, StorageFailure> {
-        let storage: Arc<dyn Storage> = Arc::new(self.s3_storage(place).await?);
+    fn backup_storage(&self, id: &str, place: &Place) -> Result<Arc<dyn Storage>, StorageFailure> {
+        let storage: Arc<dyn Storage> = Arc::new(self.plugin_storage(id, place)?);
         Ok(storage)
     }
     #[inline]
@@ -75,8 +72,9 @@ impl wordperch_plugins_api::host::Host<Sqlite> for Host {
         Self::voices(self)
     }
 
-    fn voice_format(&self) -> impl Future<Output = Option<VoiceFormat>> + Send {
-        crate::harness::realtime()
+    #[inline]
+    fn voice_format(&self, id: &str) -> Option<VoiceFormat> {
+        Self::voice_format(self, id)
     }
 
     fn speakers(&self) -> Vec<PluginSpeaker> {
@@ -398,6 +396,21 @@ impl wordperch_plugins_api::market::Market<Sqlite> for Market {
     #[inline]
     async fn refresh_blocks(&self) -> Result<(), Refused> {
         Self::refresh_blocks(self).await.map_err(Into::into)
+    }
+
+    #[inline]
+    async fn adopt_waiting(&self) -> Result<Vec<String>, Refused> {
+        Self::adopt_waiting(self).await.map_err(Into::into)
+    }
+
+    #[inline]
+    fn settle(&self, parts: &[(&str, bool)]) -> Result<(), Refused> {
+        Self::settle(self, parts).map_err(Into::into)
+    }
+
+    #[inline]
+    fn need(&self, id: &str) -> Result<Option<PluginNeed>, Refused> {
+        Self::need(self, id).map_err(Into::into)
     }
 
     #[inline]

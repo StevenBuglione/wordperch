@@ -4,15 +4,22 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use serde_json::{Value, json};
+use wasmtime::component::Component;
 use wordperch_harness_api::{
     Conversation, Fault, Harness as _, Input, Operation, OperationKind, Outcome, Output, Problem, Session as _,
     contract,
 };
-use wordperch_plugins::harness::{Bounds, Session, Translator};
+use wordperch_plugins::harness::{Bounds, Refusal, Session, Translator};
 
 fn fixture(path: &str) -> Vec<u8> {
     let plugins = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins");
     std::fs::read(plugins.join(path)).unwrap()
+}
+
+fn compiled(bytes: &[u8], bounds: Bounds) -> Result<Translator, Refusal> {
+    let engine = wordperch_plugins::engine::ticking().unwrap();
+    let component = Component::new(&engine, bytes).unwrap();
+    Translator::of(engine, &component, bounds)
 }
 
 fn translator(name: &str) -> Translator {
@@ -21,7 +28,7 @@ fn translator(name: &str) -> Translator {
     } else {
         format!("harnesses/{name}/wordperch-{name}.wasm")
     };
-    Translator::new(&fixture(&path), Bounds::default()).unwrap()
+    compiled(&fixture(&path), Bounds::default()).unwrap()
 }
 
 fn talk() -> Operation {
@@ -159,7 +166,7 @@ async fn a_looping_translator_lets_other_sessions_talk_on_the_same_thread() {
         message: Duration::from_millis(500),
         ..Bounds::default()
     };
-    let lab = Translator::new(&fixture("fixtures/harness-lab/harness-lab.wasm"), bounds).unwrap();
+    let lab = compiled(&fixture("fixtures/harness-lab/harness-lab.wasm"), bounds).unwrap();
     let (mut looping, _) = lab.begin(talk()).await.unwrap();
     let (mut healthy, _) = lab.begin(talk()).await.unwrap();
     let stuck = tokio::spawn(async move { looping.feed(Input::Text("loop".into())).await });
@@ -190,7 +197,7 @@ fn a_component_that_imports_anything_is_not_a_translator() {
         "fixtures/greeter-v1/greeter-v1.wasm",
         "samples/hello-library/hello-library.wasm",
     ] {
-        let refusal = Translator::new(&fixture(other), Bounds::default()).unwrap_err();
+        let refusal = compiled(&fixture(other), Bounds::default()).unwrap_err();
         assert!(
             refusal.to_string().contains("it imports wordperch:plugin/"),
             "{refusal}"

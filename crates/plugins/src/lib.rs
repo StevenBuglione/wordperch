@@ -1,3 +1,5 @@
+#![recursion_limit = "256"]
+
 use workspace_hack as _;
 
 mod api;
@@ -12,10 +14,10 @@ pub mod hooks;
 pub mod host;
 pub mod http;
 pub mod imports;
+mod kinds;
 pub mod library_provider;
 pub mod manifest;
 pub mod market;
-pub mod package;
 pub mod registry;
 pub mod reviewed;
 pub mod running;
@@ -24,9 +26,10 @@ pub mod shelf;
 pub mod state;
 pub mod versions;
 
-pub use host::{Host, HostError, Options};
+pub use host::package::{InvalidPlugin, Package};
+pub use host::{Host, HostError, Options, package};
 pub use imports::{BookFacts, Caller, Library, NoLibrary, Services};
-pub use package::{InvalidPlugin, Package};
+pub use kinds::Kind;
 pub use running::{CALL_TIMEOUT, CallError, LOOKUP_TIMEOUT, Limits, PluginStorage, RENDER_TIMEOUT, Running};
 pub use service::{ADDRESS as SERVICE_ADDRESS, CERTIFICATE as SERVICE_CERTIFICATE, KEY as SERVICE_KEY};
 pub use wordperch_plugins_api::view;

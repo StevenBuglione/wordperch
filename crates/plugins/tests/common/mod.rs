@@ -135,6 +135,14 @@ impl Lab {
         }
     }
 
+    pub(crate) async fn stock(&self, package: &str) {
+        let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins");
+        let bytes = std::fs::read(folder.join(package)).expect("a package");
+        let asked = wordperch_plugins::package::manifest(&bytes).unwrap().permissions;
+        let info = self.host.install(bytes.into()).await.unwrap();
+        self.host.approve(&info.id, &asked).await.unwrap();
+    }
+
     pub(crate) async fn running_lab(&self) -> Arc<Running> {
         self.host.install(fixture("host-lab")).await.unwrap();
         let permissions: Vec<String> = LAB_PERMISSIONS.iter().map(|p| (*p).to_owned()).collect();

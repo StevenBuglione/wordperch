@@ -3,13 +3,13 @@ use std::sync::Arc;
 use tokio::sync::watch;
 use wordperch_harness_api::{Failure, Harness, Problem};
 use wordperch_net::service::Session;
-use wordperch_plugins_api::host::{Dial, Line, Payer, Plugged, VoiceFormat, VoicePending};
+use wordperch_plugins_api::host::{Dial, Line, Payer, Plugged, VOICE_SERVICE, VoiceFormat, VoicePending};
 
-use super::{Entry, Host, Package, blocker, destination, lock, state, status};
-use crate::harness::{Bounds, Translator};
+use super::package::Approved as Ready;
+use super::{Entry, Host, destination, lock, status};
 use crate::manifest::declared::Payer as Pays;
-use crate::manifest::{MODEL_SETTING, VoiceSpec};
-use crate::service::{self, Access};
+use crate::manifest::{MODEL_SETTING, Manifest};
+use crate::service::{self, ADDRESS, Access};
 use crate::state::Record;
 
 type Approved = Arc<dyn Fn() -> bool + Send + Sync>;
@@ -39,6 +39,11 @@ impl std::fmt::Debug for Lent {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Lent").finish_non_exhaustive()
     }
+}
+
+pub(super) fn set_elsewhere(manifest: &Manifest, record: Option<&Record>) -> bool {
+    let own = |record: &Record| record.setting(ADDRESS).is_some_and(|address| !address.is_empty());
+    manifest.id == VOICE_SERVICE && !record.is_some_and(own)
 }
 
 fn withdrawn() -> Failure {
@@ -84,37 +89,43 @@ impl Line for Lent {
 }
 
 impl Host {
-    fn approved_voice(&self, id: &str) -> Option<(Package, VoiceSpec, Record)> {
-        let (_, package) = self.valid(id)?;
-        let spec = package.manifest.voice.clone()?;
-        let record = state::record(&self.0.services.store, id).ok()??;
-        let clear = blocker(&package, Some(&record), &self.standing().ok()?).is_none();
-        clear.then_some((package, spec, record))
-    }
-
-    fn approval(&self, package: &Package, record: &Record) -> Approved {
+    fn approval(&self, ready: &Ready) -> Approved {
         let weak = Arc::downgrade(&self.0);
-        let (digest, granted) = (package.sha256.clone(), record.clone());
+        let (digest, granted) = (ready.package().sha256.clone(), ready.record().clone());
         Arc::new(move || {
             weak.upgrade()
-                .and_then(|inner| Self(inner).approved_voice(&granted.id))
-                .is_some_and(|(package, _, record)| package.sha256 == digest && record == granted)
+                .and_then(|inner| Self(inner).approved(&granted.id).ok())
+                .is_some_and(|now| now.package().sha256 == digest && *now.record() == granted)
+        })
+    }
+
+    pub fn voice_format(&self, id: &str) -> Option<VoiceFormat> {
+        let ready = self.approved(id).ok()?;
+        let manifest = ready.manifest();
+        Some(VoiceFormat {
+            plugin: manifest.id.clone(),
+            version: manifest.version.clone(),
+            spec: manifest.voice.clone()?,
+            harness: Arc::new(ready.translator(&self.0.engine).ok()?),
         })
     }
 
     fn offered(&self, id: &str) -> Option<Vec<Plugged>> {
-        let (package, spec, record) = self.approved_voice(id)?;
-        let manifest = &package.manifest;
-        let access = Arc::new(Access::new(manifest.service.as_ref()?, &record).ok()?);
-        let harness: Arc<dyn Harness> =
-            Arc::new(Translator::of(self.0.engine.clone(), &package.component, Bounds::default()).ok()?);
+        let ready = self.approved(id).ok()?;
+        let (manifest, record) = (ready.manifest(), ready.record());
+        if set_elsewhere(manifest, Some(record)) {
+            return None;
+        }
+        let spec = manifest.voice.clone()?;
+        let access = Arc::new(Access::new(manifest.service.as_ref()?, record).ok()?);
+        let harness: Arc<dyn Harness> = Arc::new(ready.translator(&self.0.engine).ok()?);
         let data = status::data(manifest);
         let plugged = |id: String, name: &str, model: Option<&str>| Plugged {
             id,
             plugin: manifest.id.clone(),
             supplier: spec.provider.clone(),
             name: name.to_owned(),
-            destination: destination(Some(&access), &record),
+            destination: destination(Some(&access), record),
             kept: data.as_ref().map(|data| data.kept.clone()),
             payer: match manifest.data.as_ref().map(|data| data.paid_by) {
                 Some(Pays::Owner) => Payer::Owner,
@@ -123,7 +134,7 @@ impl Host {
             },
             dial: Arc::new(Dialled {
                 path: spec.asked(model),
-                approved: self.approval(&package, &record),
+                approved: self.approval(&ready),
                 changes: self.changes(),
                 access: Arc::clone(&access),
             }),

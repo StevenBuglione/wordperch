@@ -119,7 +119,6 @@ pub struct ApiConfig {
 #[derive(Debug, Clone, Default)]
 pub struct Plugins {
     pub folder: PathBuf,
-    pub native_kavita: bool,
     pub shelf: wordperch_plugins_api::market::ShelfSource,
 }
 

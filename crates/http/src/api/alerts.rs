@@ -236,23 +236,35 @@ fn tell<S: Services>(tx: &rusqlite::Transaction<'_>, started: &[Finding], now: i
 
 async fn shelves<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<Vec<Shelf>> {
     let served = api.serves_library().await;
-    api.db(move |store| {
-        store.read(|db| {
-            Ok(S::LibraryMembers::libraries(db, served)?
-                .libraries
-                .into_iter()
-                .filter(|library| library.state != "disabled")
-                .map(|library| Shelf {
-                    ready: library.state == "connected",
-                    id: library.id,
-                    name: library.name,
-                    kind: library.kind,
-                    location: library.location,
-                })
-                .collect())
+    let listed: Vec<Shelf> = api
+        .db(move |store| {
+            store.read(|db| {
+                Ok(S::LibraryMembers::libraries(db, served)?
+                    .libraries
+                    .into_iter()
+                    .filter(|library| library.state != "disabled")
+                    .map(|library| Shelf {
+                        ready: library.state == "connected",
+                        id: library.id,
+                        name: library.name,
+                        kind: library.kind,
+                        location: library.location,
+                    })
+                    .collect())
+            })
         })
-    })
-    .await
+        .await?;
+    let mut running = Vec::new();
+    for shelf in listed {
+        let off = match super::catalog::plugin_of(&shelf.kind) {
+            Some(plugin) => super::marketplace::need(api, plugin).await.is_some(),
+            None => false,
+        };
+        if !off {
+            running.push(shelf);
+        }
+    }
+    Ok(running)
 }
 
 async fn probe<S: Services>(api: &Arc<Api<S>>, shelves: &[Shelf]) {

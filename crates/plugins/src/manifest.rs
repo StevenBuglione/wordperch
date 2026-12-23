@@ -22,8 +22,8 @@ pub use backup::{BackupStorageSpec, FOLDER as BACKUP_FOLDER, StorageSigning, Tur
 pub use music::{MusicCapability, MusicControl, MusicList, MusicPlays, MusicSpec};
 
 pub use declared::{
-    AGENT_HARNESS, BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DataUse, Declared, KeyHeader, KeyUse, Payer, Provided,
-    READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT, network_host,
+    AGENT_HARNESS, BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DataUse, Declared, KeyHeader, KeyUse, LIBRARY, Payer,
+    Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT, network_host,
 };
 
 pub const API_MAJOR: i32 = 2;
