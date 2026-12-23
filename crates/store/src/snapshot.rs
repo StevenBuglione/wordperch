@@ -17,8 +17,8 @@ use crate::store::{DATABASE_FILE, Store};
 
 use originals::{check_original, copy_originals, digests_in, original_digests, original_path};
 pub(crate) use originals::{missing_originals, put_back_originals};
-pub(crate) use reset::KEPT_TODAY;
 use reset::reset;
+pub(crate) use reset::KEPT_TODAY;
 
 pub const MANIFEST_FILE: &str = "manifest.json";
 pub const STAGING_PREFIX: &str = ".wordperch-snapshot-";

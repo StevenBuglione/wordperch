@@ -1342,6 +1342,99 @@ final class ApiCalls {
     await api.call(Operation.postDevicesIdCommands, path: {'id': id}, body: body.toJson(), reader: reader);
   }
 
+  Future<SessionState> sessionState({String? reader}) async {
+    final reply = await api.call(Operation.sessionState, reader: reader);
+    return _decode(() => SessionState.fromJson(_json(reply) as Json));
+  }
+
+  Future<SignedInDevices> listMyDevices({String? reader}) async {
+    final reply = await api.call(Operation.listMyDevices, reader: reader);
+    return _decode(() => SignedInDevices.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> signOutMyOtherDevices({String? reader}) async {
+    await api.call(Operation.signOutMyOtherDevices, reader: reader);
+  }
+
+  Future<void> renameMyDevice({required String id, required DeviceName body, String? reader}) async {
+    await api.call(Operation.renameMyDevice, path: {'id': id}, body: body.toJson(), reader: reader);
+  }
+
+  Future<void> signOutMyDevice({required String id, String? reader}) async {
+    await api.call(Operation.signOutMyDevice, path: {'id': id}, reader: reader);
+  }
+
+  Future<PushTestResult> testMyDevice({required String id, String? reader}) async {
+    final reply = await api.call(Operation.testMyDevice, path: {'id': id}, reader: reader);
+    return _decode(() => PushTestResult.fromJson(_json(reply) as Json));
+  }
+
+  Future<HouseholdDevices> adminReaderDevices({required String id, String? reader}) async {
+    final reply = await api.call(Operation.adminReaderDevices, path: {'id': id}, reader: reader);
+    return _decode(() => HouseholdDevices.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> adminSignOutReaderDevice({required String id, required String device, String? reader}) async {
+    await api.call(Operation.adminSignOutReaderDevice, path: {'id': id, 'device': device}, reader: reader);
+  }
+
+  Future<AdminAccess> adminAccess({String? reader}) async {
+    final reply = await api.call(Operation.adminAccess, reader: reader);
+    return _decode(() => AdminAccess.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminDeviceSecret> openAdmin({required AdminOpenRequest body, String? reader}) async {
+    final reply = await api.call(Operation.openAdmin, body: body.toJson(), reader: reader);
+    return _decode(() => AdminDeviceSecret.fromJson(_json(reply) as Json));
+  }
+
+  Future<PasskeyChallenge> adminPasskeyChallenge({String? reader}) async {
+    final reply = await api.call(Operation.adminPasskeyChallenge, reader: reader);
+    return _decode(() => PasskeyChallenge.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminDeviceSecret> openAdminWithPasskey({required PasskeyFinish body, String? reader}) async {
+    final reply = await api.call(Operation.openAdminWithPasskey, body: body.toJson(), reader: reader);
+    return _decode(() => AdminDeviceSecret.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminApproval> askForAdmin({String? reader}) async {
+    final reply = await api.call(Operation.askForAdmin, reader: reader);
+    return _decode(() => AdminApproval.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminDeviceSecret> finishAdminRequest({required AdminApprovalFinish body, String? reader}) async {
+    final reply = await api.call(Operation.finishAdminRequest, body: body.toJson(), reader: reader);
+    return _decode(() => AdminDeviceSecret.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminApprovalRequests> adminRequests({String? reader}) async {
+    final reply = await api.call(Operation.adminRequests, reader: reader);
+    return _decode(() => AdminApprovalRequests.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> answerAdminRequest({required String id, required AdminDecision body, String? reader}) async {
+    await api.call(Operation.answerAdminRequest, path: {'id': id}, body: body.toJson(), reader: reader);
+  }
+
+  Future<AdminDeviceSecret> linkAdminAccount({required AdminTrustRequest body, String? reader}) async {
+    final reply = await api.call(Operation.linkAdminAccount, body: body.toJson(), reader: reader);
+    return _decode(() => AdminDeviceSecret.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> unlinkAdminAccount({String? reader}) async {
+    await api.call(Operation.unlinkAdminAccount, reader: reader);
+  }
+
+  Future<TrustedAdminDevices> adminTrustedDevices({String? reader}) async {
+    final reply = await api.call(Operation.adminTrustedDevices, reader: reader);
+    return _decode(() => TrustedAdminDevices.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> adminDistrustDevice({required String id, String? reader}) async {
+    await api.call(Operation.adminDistrustDevice, path: {'id': id}, reader: reader);
+  }
+
   Future<ReaderCapabilities> readerCapabilities({String? reader}) async {
     final reply = await api.call(Operation.readerCapabilities, reader: reader);
     return _decode(() => ReaderCapabilities.fromJson(_json(reply) as Json));
@@ -2372,6 +2465,19 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.displayReaderChapterMarkup, 200) => ChapterMarkup.fromJson(json as Json),
     (Operation.listDisplays, 200) => DisplayDevices.fromJson(json),
     (Operation.getDevicesIdNow, 200) => RemoteNow.fromJson(json as Json),
+    (Operation.sessionState, 200) => SessionState.fromJson(json as Json),
+    (Operation.listMyDevices, 200) => SignedInDevices.fromJson(json as Json),
+    (Operation.testMyDevice, 200) => PushTestResult.fromJson(json as Json),
+    (Operation.adminReaderDevices, 200) => HouseholdDevices.fromJson(json as Json),
+    (Operation.adminAccess, 200) => AdminAccess.fromJson(json as Json),
+    (Operation.openAdmin, 200) => AdminDeviceSecret.fromJson(json as Json),
+    (Operation.adminPasskeyChallenge, 200) => PasskeyChallenge.fromJson(json as Json),
+    (Operation.openAdminWithPasskey, 200) => AdminDeviceSecret.fromJson(json as Json),
+    (Operation.askForAdmin, 200) => AdminApproval.fromJson(json as Json),
+    (Operation.finishAdminRequest, 200) => AdminDeviceSecret.fromJson(json as Json),
+    (Operation.adminRequests, 200) => AdminApprovalRequests.fromJson(json as Json),
+    (Operation.linkAdminAccount, 200) => AdminDeviceSecret.fromJson(json as Json),
+    (Operation.adminTrustedDevices, 200) => TrustedAdminDevices.fromJson(json as Json),
     (Operation.readerCapabilities, 200) => ReaderCapabilities.fromJson(json as Json),
     (Operation.readerShelf, 200) => Shelf.fromJson(json as Json),
     (Operation.bookDetail, 200) => ShelfBook.fromJson(json as Json),

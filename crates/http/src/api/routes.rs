@@ -2,9 +2,9 @@ use axum::http::Method;
 
 use super::table::{intelligence, pages, segment};
 use super::{
-    Api, account, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant, automations, backups,
-    books, catalog, covers, detail, home, jobs, library_setup, limit, mcp, metadata, opds, owner, plugins, push,
-    readers, reading, reading_apps, speech, study, study_ops, updates, voice,
+    Api, account, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant, automations,
+    backups, books, catalog, covers, detail, home, jobs, library_setup, limit, mcp, metadata, opds, owner, plugins,
+    push, readers, reading, reading_apps, signed_in, speech, study, study_ops, updates, voice,
 };
 use crate::Services;
 
@@ -14,6 +14,8 @@ pub(super) enum Route {
     Devices(Devices),
     Keys(Keys),
     SignIn(SignIn),
+    SignedIn(signed_in::Route),
+    AdminAccess(admin_access::Route),
     Library(Library),
     Linked(Linked),
     Assisted(Assisted),
@@ -122,6 +124,8 @@ impl Route {
             Self::Setup(_)
             | Self::Keys(_)
             | Self::SignIn(_)
+            | Self::SignedIn(_)
+            | Self::AdminAccess(_)
             | Self::Library(_)
             | Self::Linked(_)
             | Self::Assisted(
@@ -148,6 +152,21 @@ impl Route {
 
     pub(super) const fn kavita_sign_in(&self) -> bool {
         matches!(self, Self::Setup(Setup::KavitaSignIn))
+    }
+
+    pub(super) const fn signs_in(&self) -> bool {
+        matches!(
+            self,
+            Self::Setup(Setup::KavitaSignIn)
+                | Self::SignIn(
+                    SignIn::OidcCallback
+                        | SignIn::Local(
+                            super::local::Route::Login
+                                | super::local::Route::Enroll
+                                | super::local::Route::Passkey(super::local::Passkey::Authenticate)
+                        )
+                )
+        )
     }
 
     const fn opds(&self) -> bool {
@@ -186,6 +205,8 @@ impl<S: Services> Api<S> {
             )
         {
             Some(&self.sign_in)
+        } else if matches!(route, Route::AdminAccess(action) if action.proves()) {
+            Some(&self.admin_access)
         } else if route.opds() {
             Some(&self.reading_apps)
         } else if route.mcp() {
@@ -209,6 +230,12 @@ impl<S: Services> Api<S> {
         }
         if let Some(route) = fixed(method, local) {
             return Some(route);
+        }
+        if let Some(route) = signed_in::route(method, local) {
+            return Some(Route::SignedIn(route));
+        }
+        if let Some(route) = admin_access::route(method, local) {
+            return Some(Route::AdminAccess(route));
         }
         match identified(method, local).or_else(|| administered(method, local)) {
             Found::Route(route) => Some(route),

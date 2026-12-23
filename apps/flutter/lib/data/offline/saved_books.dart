@@ -238,4 +238,14 @@ class SavedBooks {
     }
     return targets.length - removable.length;
   });
+
+  Future<void> erase() => _run((entries) async {
+    final gone = List.of(entries);
+    entries.clear();
+    await _publish(entries);
+    for (final entry in gone) {
+      await files.remove('book-${entry.id}');
+      await _removePages(entry.id, entry.pages);
+    }
+  });
 }

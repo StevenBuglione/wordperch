@@ -15,6 +15,7 @@ const DAY: i64 = 86_400;
 const MONTH: i64 = 30 * DAY;
 const NEWEST: usize = 60;
 const MANY: usize = 3;
+const SECURITY: &str = "security";
 const CHAPTER_MIN_CHARS: usize = 1000;
 
 struct News<'a, 'v> {
@@ -41,6 +42,7 @@ impl News<'_, '_> {
             at,
             unread: at > self.seen,
             waits_for: None,
+            device_id: None,
         });
     }
 }
@@ -265,6 +267,7 @@ struct Kept {
     book: Option<String>,
     boundary: Option<i32>,
     at: i64,
+    source: String,
 }
 
 fn kept<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
@@ -274,7 +277,7 @@ fn kept<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     let kept = news
         .db
         .prepare_cached(
-            "SELECT id, kind, title, body, book_id, spoiler_chapter, created_at FROM reader_inbox_item
+            "SELECT id, kind, title, body, book_id, spoiler_chapter, created_at, source FROM reader_inbox_item
              WHERE principal_id=? ORDER BY created_at DESC LIMIT 100",
         )?
         .query_map([news.principal], |r| {
@@ -286,6 +289,7 @@ fn kept<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
                 book: r.get(4)?,
                 boundary: r.get(5)?,
                 at: r.get(6)?,
+                source: r.get(7)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -297,7 +301,7 @@ fn kept<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
         if book.is_some() && !shown {
             continue;
         }
-        if !admin && k.kind != "loan" {
+        if !admin && k.kind != "loan" && k.kind != SECURITY {
             continue;
         }
         let item = match (k.boundary, &book) {
@@ -306,6 +310,9 @@ fn kept<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
             (None, _) => None,
         };
         let unread = k.at > news.seen;
+        let device = (k.kind == SECURITY)
+            .then(|| k.source.split_once(':').map(|(_, id)| id.to_owned()))
+            .flatten();
         let id = format!("kept-{}", k.id);
         news.items.push(match item {
             None => Item {
@@ -317,6 +324,7 @@ fn kept<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
                 at: k.at,
                 unread,
                 waits_for: None,
+                device_id: device,
             },
             Some((title, body, boundary)) => Item {
                 id,
@@ -327,6 +335,7 @@ fn kept<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
                 at: k.at,
                 unread,
                 waits_for: Some(boundary),
+                device_id: device,
             },
         });
     }

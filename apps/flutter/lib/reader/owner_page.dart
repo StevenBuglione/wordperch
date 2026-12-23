@@ -6,6 +6,7 @@ import '../ui/glass_menu.dart';
 import '../ui/menu_button.dart';
 import '../ui/wp_glyph.dart';
 import 'admin/common.dart';
+import 'admin/door.dart';
 import 'admin/feedback.dart';
 import 'admin/home.dart';
 import 'admin/identity.dart';
@@ -14,13 +15,13 @@ import 'admin/jobs.dart';
 import 'admin/keys.dart';
 import 'admin/libraries.dart';
 import 'admin/overview.dart';
-import 'admin/owner_sign_in.dart';
 import 'admin/phone_overview.dart';
 import 'admin/phone_style.dart';
 import 'admin/place.dart';
 import 'admin/plugins.dart';
 import 'admin/readers.dart';
 import 'admin/settings.dart';
+import 'admin/trusted_devices.dart';
 import 'i18n/language.dart';
 import 'session_host.dart';
 import 'settings/heading.dart';
@@ -133,7 +134,10 @@ class _OwnerPage extends State<OwnerPage> {
             ]);
           }),
           if (phoneOverview != null)
-            PhoneOwnerOverview(phoneOverview, openPhone)
+            AdminDevicesCard(
+              api,
+              child: PhoneOwnerOverview(phoneOverview, openPhone),
+            )
           else
             OwnerOverview(api, () => move(OwnerPlace.libraries)),
         ],
@@ -171,7 +175,7 @@ class _OwnerPage extends State<OwnerPage> {
   }
 
   Widget signIn() => widget.access.holdsOwner
-      ? OwnerSignIn(widget.access, entered: recheck)
+      ? AdminEntrance(widget.access, entered: recheck)
       : Notice(context.words.clientSignInAsTheOwnerToManage);
 
   Widget phonePage(BuildContext context) {

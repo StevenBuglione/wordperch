@@ -48,17 +48,27 @@ class AlertPolicy {
     final kinds = routed;
     final fresh =
         items
-            .where((n) => n.unread && n.at > seen && kinds.contains(n.kind))
+            .where(
+              (n) =>
+                  n.unread &&
+                  n.at > seen &&
+                  (n.security || kinds.contains(n.kind)),
+            )
             .toList()
           ..sort((a, b) => a.at.compareTo(b.at));
     if (fresh.isEmpty) return null;
     return (
       seen: fresh.last.at,
-      show: held(reading: reading, hour: hour)
-          ? <News>[]
-          : fresh.skip(fresh.length > 3 ? fresh.length - 3 : 0).toList(),
+      show: _latest(
+        held(reading: reading, hour: hour)
+            ? fresh.where((n) => n.security).toList()
+            : fresh,
+      ),
     );
   }
+
+  static List<News> _latest(List<News> items) =>
+      items.skip(items.length > 3 ? items.length - 3 : 0).toList();
 
   static int day(int seconds, int offsetMinutes) =>
       ((seconds + offsetMinutes * 60) / 86400).floor();

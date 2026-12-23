@@ -1,0 +1,148 @@
+import '../data/api.dart';
+
+class SampleDevices {
+  SampleDevices(this.state);
+  final String state;
+  late bool linked = {'trustedPhone', 'newPhone', 'approval'}.contains(state);
+  late bool trusted = linked && state != 'newPhone';
+  late bool asking = state == 'approval';
+  late bool open = state == 'owner';
+  bool asked = false;
+  static final int _now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  static final notice = <String, dynamic>{
+    'id': 'sign-in:tablet',
+    'kind': 'security',
+    'at': _now,
+    'title': 'New sign-in to your account',
+    'body': 'Kitchen iPad signed in to your account.',
+    'deviceId': 'tablet',
+    'unread': true,
+  };
+  Json get _approval => {
+    'id': 'approval',
+    'state': 'waiting',
+    'requestedAt': _now,
+    'expiresAt': _now + 300,
+  };
+  final _devices = <Json>[
+    {
+      'id': 'here',
+      'name': 'Alex’s iPhone',
+      'kind': 'phone',
+      'signedInAt': _now - 900000,
+      'lastActiveAt': _now,
+      'current': true,
+    },
+    {
+      'id': 'tablet',
+      'name': 'Kitchen iPad',
+      'kind': 'tablet',
+      'signedInAt': _now - 800000,
+      'lastActiveAt': _now - 5400,
+      'current': false,
+    },
+    {
+      'id': 'laptop',
+      'name': 'Safari on Mac',
+      'kind': 'browser',
+      'signedInAt': _now - 700000,
+      'lastActiveAt': _now - 200000,
+      'current': false,
+    },
+    {'id': 'old', 'kind': 'unknown', 'current': false},
+  ];
+
+  List<Json> list({required bool paired, String? reading}) => [
+    ..._devices,
+    if (paired)
+      {
+        'id': 'sample-tv',
+        'name': 'Studio TV',
+        'kind': 'tv',
+        'lastActiveAt': _now,
+        'current': false,
+        'reading': ?reading,
+      },
+  ];
+
+  Object? reply(String method, String path, Json body) {
+    final parts = path.split('/');
+    switch ((method, path)) {
+      case ('POST', 'me/devices/sign-out-others'):
+        _devices.removeWhere((d) => d['current'] != true);
+        return true;
+      case ('GET', 'me/admin'):
+        return {
+          'linked': linked,
+          'trusted': trusted,
+          'open': open,
+          'canLink': open && !linked,
+          'canAsk': linked && !trusted,
+          'password': true,
+          'passkey': false,
+          'deviceSecret': false,
+          if (asked) 'approval': _approval,
+        };
+      case ('POST', 'me/admin/open') when trusted:
+        if (body['password'] == 'wrong') return null;
+        open = true;
+        return <String, dynamic>{};
+      case ('POST', 'me/admin/request') when linked && !trusted:
+        asked = true;
+        return _approval;
+      case ('GET', 'me/admin/requests') when trusted:
+        return {
+          'requests': [
+            if (asking)
+              {
+                'id': 'approval',
+                'device': 'Alex’s new iPhone',
+                'kind': 'phone',
+                'account': 'Alex',
+                'requestedAt': _now,
+                'expiresAt': _now + 300,
+              },
+          ],
+        };
+      case ('POST', 'me/admin/requests/approval') when asking:
+        if (body['password'] == 'wrong') return null;
+        asking = false;
+        return true;
+      case ('POST', 'admin/link'):
+        linked = trusted = true;
+        return <String, dynamic>{};
+      case ('DELETE', 'admin/link') || ('DELETE', 'admin/trusted-devices/here'):
+        linked = trusted = false;
+        return true;
+      case ('GET', 'admin/trusted-devices'):
+        return {
+          if (linked) 'account': 'Alex',
+          'devices': [
+            if (trusted) {..._devices.first, 'trustedAt': _now - 60},
+          ],
+        };
+      case ('GET', final reader) when reader.startsWith('admin/readers/'):
+        return {
+          'devices': [
+            for (final device in _devices)
+              {
+                for (final key in ['id', 'name', 'kind', 'lastActiveAt'])
+                  key: ?device[key],
+              },
+          ],
+        };
+    }
+    if (parts.length < 3 || !path.startsWith('me/devices/')) return null;
+    final device = _devices.where((d) => d['id'] == parts[2]).firstOrNull;
+    if (device == null) return null;
+    if (method == 'PUT') {
+      device['name'] = body['name'];
+      return true;
+    }
+    if (method == 'DELETE') {
+      _devices.remove(device);
+      return true;
+    }
+    return parts.last == 'test' ? {'sent': true} : null;
+  }
+}

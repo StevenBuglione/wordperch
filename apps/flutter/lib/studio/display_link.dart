@@ -7,6 +7,7 @@ class SampleDisplay {
   SampleDisplay(this._paired);
   late final _passage = samplePassage(sampleBooks.first.line, riverLine);
   bool _paired;
+  bool get paired => _paired;
   bool _reviewed = false;
   bool _playing = false;
   static const display = {'id': 'sample-tv', 'name': 'Studio TV'};

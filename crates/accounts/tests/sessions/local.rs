@@ -200,6 +200,18 @@ fn passkey_ceremonies_require_the_origin_password_and_original_session() {
         )
         .is_err()
     );
+    let asked = keys.confirm_challenge(&store, origin, &account.token, NOW).unwrap();
+    assert_eq!(asked.options["userVerification"], "required");
+    let shown = || wordperch_accounts_api::passkeys::Proof {
+        ticket: &asked.ticket,
+        credential: serde_json::Value::Null,
+    };
+    assert!(keys.authenticate(&store, origin, shown(), NOW).is_err());
+    assert!(keys.confirm(&store, origin, &account.token, shown(), NOW).is_err());
+    assert!(
+        keys.confirm_challenge(&store, origin, &"n".repeat(43), NOW).is_err(),
+        "only a signed-in reader confirms"
+    );
     assert!(keys.clear(&store, &account.token, NEW_PHRASE, NOW).is_err());
     keys.clear(&store, &account.token, PHRASE, NOW).unwrap();
     drop(store.write(|tx| local::revoke(tx, &account.token, NOW + 1)).unwrap());

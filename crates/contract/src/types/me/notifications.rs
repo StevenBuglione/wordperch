@@ -24,6 +24,13 @@ pub struct InboxItem {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub waits_for: Option<i64>,
+    #[serde(default)]
+    #[wire(
+        optional,
+        nullable,
+        description = "The device a security notice is about, while it is still signed in. \"It isn't me\" signs it out."
+    )]
+    pub device_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
@@ -43,6 +50,8 @@ pub enum InboxItemKind {
     Loan,
     #[serde(rename = "draft")]
     Draft,
+    #[serde(rename = "security")]
+    Security,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
