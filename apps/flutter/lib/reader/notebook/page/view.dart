@@ -294,6 +294,14 @@ class NotePageViewState extends State<NotePageView>
   }
 
   double get _clearTop => MediaQuery.paddingOf(context).top + 60;
+  double _foot(BuildContext context) {
+    final view = MediaQuery.of(context);
+    return math.max(
+      math.max(view.viewInsets.bottom, view.padding.bottom) + 180,
+      view.size.height - _clearTop - 60,
+    );
+  }
+
   double get _clearBottom {
     final view = MediaQuery.of(context);
     final keys = view.viewInsets.bottom;
@@ -375,8 +383,8 @@ class NotePageViewState extends State<NotePageView>
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted || !scroll.hasClients) return;
     final position = scroll.position;
-    final near =
-        position.maxScrollExtent - scroll.offset <= position.viewportDimension;
+    final left = position.maxScrollExtent - _foot(context) - scroll.offset;
+    final near = left <= position.viewportDimension;
     final working = line ?? (near ? page?.blocks.lastOrNull?.id : null);
     if (working != null) await _bring([working]);
   }
@@ -1314,14 +1322,7 @@ class NotePageViewState extends State<NotePageView>
                             child: _linked(context, look, now),
                           ),
                         SliverToBoxAdapter(
-                          child: SizedBox(
-                            height:
-                                math.max(keys, edge.bottom) +
-                                math.max(
-                                  180,
-                                  MediaQuery.sizeOf(context).height * .5,
-                                ),
-                          ),
+                          child: SizedBox(height: _foot(context)),
                         ),
                       ],
                     ),
