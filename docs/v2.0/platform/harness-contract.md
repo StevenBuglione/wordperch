@@ -65,6 +65,33 @@ handle: func(input: input) -> list<output>;
   names. The list is kept for 12 hours per reader and forgotten at sign-out. Without it, readers can't choose a model for
   a `supply` program.
 
+### A program that talks only in its terminal
+
+Some programs offer live voice only inside their own terminal screen, on the sound device of the machine they run on. A
+harness with a `terminal` part and a `supply` runs its `conversation` under WordPerch's
+[terminal helper](../../../tools/dev/opencode/terminal). The helper is the container's first process. It gives the
+unmodified program a terminal and a sound device, and exchanges JSON lines with the translator.
+
+| Field | Meaning |
+| --- | --- |
+| `keys` | The only text that can be typed, by name. `start` and `stop` are required. No message can carry other text. |
+| `status` | The command the program runs when its state changes, and where that JSON has the state, version, permission question and transcript path. Nothing else in it leaves the container. |
+| `phrases` | Exact words on the screen, only for what the status doesn't say: voice started, stopped or refused |
+| `record`, `play` | The sound tools the program starts. The helper answers to those names, takes any rate and resamples to 24 kHz. |
+| `patienceSeconds` | How long to wait for the program before giving up with a plain message |
+| `environment`, `files`, `rules` | What a conversation adds to the program's surroundings. The files get `$toolsUrl` and `$toolsToken`, and are put back when the conversation ends. |
+
+The version in the status must be the one in `supply`. Another version ends the conversation. While the program speaks,
+its microphone is silent. The reader interrupts by tapping. A program that asks for a permission is stopped, because
+nobody can answer it.
+
+The SDK's `Call<T: Talker>` is the translator for this format. A plugin adds only what the program's states and
+transcript lines mean.
+
+`ownerOnly` limits a program's voice to one account. It has a `reason`, shown beside the switch, and one to eight
+`points` to agree to. The server refuses everyone except the reader who turned it on with
+`PUT /api/v2/admin/voice/owner/{agent}`, records which points were agreed to and turns the voice off if they change.
+
 ### Agreements
 
 A disclosure is enforced by the server, not the screen. Until the reader agrees, the account shows as signed out, and a

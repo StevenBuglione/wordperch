@@ -351,17 +351,45 @@ The owner chose to keep the Antigravity connection in their Google Account after
 | Tools | By default the program loads MCP tools late, through its own `call_mcp_tool`, which would hide the tool's name from WordPerch. A plain file stands where it would write the tool schemas, because Google documents that tools then load at once. `call_mcp_tool` itself is refused, so if this is wrong, answers fail instead of running an unchecked tool. |
 | Model | Set through ACP and confirmed before the prompt. A session in any mode but `default` is refused. |
 | Hosts | `daily-cloudcode-pa`, `aicode`, `oauth2` and `www`, all on `googleapis.com`. The telemetry host is left out. |
-| Voice | [Not offered](#why-antigravity-has-no-live-voice). |
+| Voice | Off, and [only for the server's owner](#antigravitys-live-voice). |
 
-#### Why Antigravity has no live voice
+#### Antigravity's live voice
 
-Checked on December 22, 2026 with CLI 1.5.29, in Bubblewrap with no network and no account, and against Google's documentation.
+On December 22, 2026 the owner decided that WordPerch may start Antigravity's voice by typing its command into the program's own terminal, for the owner's account only. No live run has happened yet.
 
-* `/voice live` exists only inside the program's own terminal screen. It opens the microphone and speaker of the machine it runs on. Google documents it as unavailable in print mode and in remote sessions.
-* `agy acp` has no voice option. Its `initialize` answer lists image, audio attachment and embedded text prompts, but nothing for live audio in or out.
-* `agy mic-serve` lends one computer's microphone to a terminal session on another. It carries no replies, needs that interactive terminal, and its format is undocumented.
+**What Google offers.** Checked with CLI 1.5.29, in Bubblewrap with no network and no account, and against Google's documentation and release notes up to 1.6.2.
 
-Driving the terminal screen with invented audio devices would not be a supported interface, so the manifest declares no `conversation` and no voices. WordPerch never lists Antigravity for Talk. Recheck when Google adds live audio to ACP.
+* `/voice live` exists only inside the program's own terminal screen, with the microphone and speaker of the machine it runs on. Google documents it as unavailable in print mode, in remote sessions and with an API key.
+* `agy acp` and Google's SDK have no live audio. ACP takes a recorded question as an attachment and answers in text.
+* `agy mic-serve` lends one computer's microphone to a terminal on another. It carries no replies and still needs that terminal.
+
+**How WordPerch does it.** The unmodified program runs in the reader's container under a small [helper](../../../tools/dev/opencode/terminal), which gives it a terminal and a sound device. The helper stands on the program's `PATH` as `parec` and `paplay`, the standard Linux sound tools the program starts by itself. The program talks to Google itself, with its own sign-in. WordPerch never reads that sign-in or calls Google's voice service. The server and the helper hold no Antigravity code: the command, the program's words, the file names and the version are in the plugin's [`terminal`](../platform/harness-contract.md#a-program-that-talks-only-in-its-terminal) section.
+
+**Who may use it.** The server enforces this, not the screen.
+
+* It is off by default and separate from Antigravity chat. The owner turns it on under **Admin › AI and X-Ray › Live voice**, after agreeing to the three points in the manifest.
+* The reader account that turned it on is the only one that can talk. Every other reader and administrator is refused. Turning it off, or signing out, ends a conversation that is running.
+* WordPerch has no stronger record of who owns the server than its administrator sessions. The first administrator to turn it on therefore holds it until it's turned off. If the ChatGPT operator is set, only that reader can turn it on.
+* One account has one conversation at a time, and chat waits until it ends.
+
+**Where this goes beyond the interfaces Google's terms name.** The terms permit "supported interfaces" and name ACP, headless mode, MCP servers, rules and hooks as examples. They don't mention any of these:
+
+| What WordPerch does | Why it's needed |
+| --- | --- |
+| Types `/voice live` and `/voice stop` into the terminal. Nothing else can be typed. | No other interface starts voice. |
+| Reads the terminal's progress signal and three exact phrases from the screen | The documented status line doesn't say whether voice is on. |
+| Stands in for `parec` and `paplay`, so the sound comes from the reader's phone | The container has no sound card. |
+| Stands in for `sh`, only to receive the documented status line command | The container has no shell. |
+| Marks the container's empty `/work` folder as trusted in the settings | The program would otherwise ask, and nobody can answer. |
+| Reads new lines from the program's own transcript file | It is the only text of the conversation. The status line names the file, but its fields aren't documented. |
+
+These parts use documented interfaces: the settings file, the status line, `AGY_CLI_OSC94`, MCP servers, permission rules and `GEMINI.md`. In its interactive mode the program has no switch to turn off telemetry for one run, as it has for ACP. The container's egress list leaves out the telemetry host.
+
+**Tools.** The interactive session gets the same WordPerch address, token, permission rules and book as a chat turn. `read_passage` gives it the passage on the reader's screen, so no book text is typed into the terminal. Offline, the signed-out program connected to the tools and listed them in interactive mode. Whether it calls them while talking is unproven.
+
+**What a new version could break.** The command, the three phrases, the status line's field names, the transcript's fields and the sound tools' names. The plugin accepts only the pinned version. If the program doesn't answer within 10 seconds, the conversation ends with a plain message.
+
+**The alternative.** Google's [Live API](https://aistudio.google.com/docs/live-api/capabilities) is a supported interface for the same kind of voice, with the owner's own API key and no terminal. On December 22, 2026 `gemini-live-1` [cost](https://aistudio.google.com/docs/pricing) about $0.005 a minute for sound in and $0.018 for sound out. It has a free tier whose data Google uses to improve its products; the paid tier's isn't. It supports function calling, interruption and transcripts of both sides, over a WebSocket, for up to 15 minutes. It would be a [voice agent plugin](../platform/voice-agents.md) with its own translator, because its messages differ from the realtime format WordPerch already speaks. It doesn't use the Antigravity plan or agent.
 
 **Removal.** Disconnect each reader, then turn off or remove the plugin. That runs the CLI's own logout in their container and deletes their volume. Readers revoke at Google themselves. Recheck on a new CLI version, a terms change or any change to retention or sign-out behavior. Rerun the revocation check on the pinned version before anyone relies on it. Keep the disclosure unless that check shows that sign-out revokes the grant at Google.
 

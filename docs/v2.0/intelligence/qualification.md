@@ -625,7 +625,10 @@ These install results still hold, because they concern the binary, not a run:
 | Cancellation, dropped connection, revoked account | Stand-in only | `stopping_an_answer_ends_the_container`, `a_dropped_connection_is_not_an_answer`, `a_revoked_or_signed_out_account_asks_for_a_sign_in` |
 | Container limits, hosts and settings files | Stand-in engine only | `the_sandbox_reaches_only_the_declared_hosts`, `the_programs_settings_are_written_before_it_starts` |
 | Agreement before anything is sent | Enforced and tested | `nothing_connects_or_answers_before_an_adult_agrees` |
-| Live voice | [Not possible headlessly](providers.md#why-antigravity-has-no-live-voice), so not declared | `live_voice_is_not_offered` |
+| Live voice: sound both ways, stop, crash and interruption | Stand-in program only | The helper's own tests, `tools/dev/antigravity_voice_lab.py --rehearse`, and the plugin's `voice_agent_checks` |
+| Live voice: only the owner's account, only after agreeing | Enforced and tested with a stand-in engine | `voice_is_off_until_the_owner_agrees_and_then_theirs_alone`, `turning_voice_off_ends_the_conversation_that_is_running` |
+| Live voice: the interactive program loads WordPerch's tools and permission rules | Seen in the real program, signed out, no network | `tools/dev/antigravity_voice_lab.py --check` |
+| Live voice: a real conversation, tools used while talking, a picture on request | **Unproven** | Needs the [owner's live test](#the-owners-live-voice-test) |
 
 Still to do, each with the owner's approval and account:
 
@@ -637,6 +640,39 @@ Still to do, each with the owner's approval and account:
 6. Check `agy login --status` without a network. It may report signed out when it only can't reach Google.
 7. Look at what the program saves in the reader's volume. It may keep conversations there until sign-out.
 8. Ask Google about "raw model proxy", which chat and tools make more pressing than Explain did.
+
+#### The owner's live voice test
+
+Only the owner runs this, with their own account, after saying yes to that run. It uses the installed Nix copy of CLI 1.5.29, so nothing is downloaded. That copy is a different build of 1.5.29 from the one the plugin pins. The passage and the tools are made up. No sound is kept.
+
+```bash
+nix shell nixpkgs#go -c python3 -I tools/dev/antigravity_voice_lab.py --rehearse
+nix shell nixpkgs#go -c python3 -I tools/dev/antigravity_voice_lab.py --check
+nix shell nixpkgs#go -c python3 -I tools/dev/antigravity_explain_lab.py --sign-in
+nix shell nixpkgs#go -c python3 -I tools/dev/antigravity_voice_lab.py --talk
+nix shell nixpkgs#go -c python3 -I tools/dev/antigravity_explain_lab.py --sign-out
+```
+
+The first two need no account. In `--talk`:
+
+1. Type `TALK`, then wait for "Talk now".
+2. Ask "Who has the key?" The answer should name Jory, and `tool read_passage` should appear.
+3. Ask "Show me a picture of the river." `PICTURE SHOWN` should appear while the voice is on.
+4. Ask for a long answer and press Enter while it speaks. The sound should stop at once.
+5. Ask one more question, then type `q` and press Enter.
+
+Keep the printed output. It answers what no offline check can:
+
+| Question | Where to look |
+| --- | --- |
+| Does voice start in this account? | `"event": "voice", "on": true`, or the reason it ended |
+| Does the program call WordPerch's tools while talking, without asking for permission? | "Results", and no `asks_permission` |
+| Which arguments does it give `paplay`? | `"event": "tool", "tool": "paplay"` |
+| Does the transcript have the spoken words, and when? | The `transcript` lines, compared with `speaking` |
+| Which hosts does voice need? | The `network` lines. The plugin's list has four. A new one must be added and reviewed. |
+| Does voice go through the sandbox's proxy? | If voice starts and no host is listed for it, or it can't connect, it doesn't |
+
+The lab allows every Google host and prints them, while the container allows only the listed four. A test in WordPerch itself comes after this one. It needs Google's own archive, which is a separate download and a separate yes.
 
 ## Rehearse upgrades and voice interruptions
 
