@@ -325,7 +325,7 @@ Phones and installed apps use the four-step setup in `lib/reader/setup`. A wider
 
 A TV requests its own code and keeps the exchange proof on the device. Scanning opens the browser on the same server and preserves the pending code for up to ten minutes across sign-in. The reader has to review and approve the TV by name. Replacing a code cancels the previous offer.
 
-Use `python3 tests/integration/flutter_setup.py` and `python3 tests/integration/flutter_pair.py` after building the release web bundle and server. Both run on loopback in Chromium and WebKit with disposable data. The setup test covers the phone setup and the browser wizard. Add `--phone-only --screens DIR` to save a screenshot of each phone step. The second test exercises a QR link directly. It does not measure camera readability.
+Use `python3 tests/integration/flutter_setup.py` and `python3 tests/integration/flutter_pair.py` after building the release web bundle and server. Both run on loopback in Chromium and WebKit with disposable data. The setup test covers the phone setup and the browser wizard. Add `--phone-only --screens DIR` to save a screenshot of each phone step at normal and double text size. The second test exercises a QR link directly. It does not measure camera readability.
 
 ### TV remote
 

@@ -87,7 +87,7 @@ def printed_link(log, process):
     raise AssertionError("The server printed no setup link.")
 
 
-def verify_phone(browser, screens=None):
+def verify_phone(browser, screens=None, text=1):
     with fixture_server() as (tmp, _, server, _, env, wp):
         env.pop("WORDPERCH_KAVITA_URL")
         env.pop("WORDPERCH_ALLOW_READER_ADMISSION")
@@ -98,6 +98,9 @@ def verify_phone(browser, screens=None):
         context = browser.new_context(viewport={"width": 402, "height": 874}, device_scale_factor=2,
                                       has_touch=True)
         page = context.new_page()
+        if text != 1:
+            page.add_init_script("addEventListener('DOMContentLoaded', () => "
+                                 f"document.documentElement.style.fontSize = '{16 * text}px')")
         page.set_default_timeout(15000)
         errors = []
         page.on("pageerror", lambda e: errors.append(type(e).__name__))
@@ -151,6 +154,7 @@ def verify_phone(browser, screens=None):
             shot("find-your-books")
             click(page, "Finish later")
             button(page, "Continue setup").wait_for()
+            page.get_by_text("Carry on setting up to add your books").first.wait_for()
             shot("finished-later")
             click(page, "Continue setup")
             heading("Set up your server")
@@ -192,7 +196,7 @@ def verify_phone(browser, screens=None):
             shot("signed-in")
             assert button(page, "Continue setup").count() == 0
             assert not errors, errors
-            print(browser.browser_type.name, "phone setup: owner, account, books, resume and invitation passed", flush=True)
+            print(browser.browser_type.name, f"phone setup at {text}x text: owner, account, books, resume and invitation passed", flush=True)
         except Exception:
             if screens:
                 page.screenshot(path=screens / "failed.png")
@@ -207,11 +211,13 @@ if __name__ == "__main__":
     parser.add_argument("--screens", type=Path, help="Save a screenshot of every phone step here")
     parser.add_argument("--phone-only", action="store_true", help="Skip the web wizard and WebKit")
     args = parser.parse_args()
+    large = args.screens and args.screens / "large-text"
     if args.screens:
-        args.screens.mkdir(parents=True, exist_ok=True)
+        large.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw:
         with pw.chromium.launch() as chrome:
             verify_phone(chrome, args.screens)
+            verify_phone(chrome, large, text=2)
             if not args.phone_only:
                 verify(chrome, 1440, 900)
         if not args.phone_only:
