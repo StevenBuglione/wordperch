@@ -141,7 +141,10 @@ class ChatSearchBar extends StatelessWidget {
                     opacity: (1 - t * 2.4).clamp(0.0, 1.0),
                     child: Align(
                       alignment: AlignmentDirectional.centerStart,
-                      child: Semantics(header: true, child: title),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Semantics(header: true, child: title),
+                      ),
                     ),
                   ),
                 ),

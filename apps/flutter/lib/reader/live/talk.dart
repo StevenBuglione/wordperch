@@ -58,7 +58,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   Conversation Function(VoiceAgentInfo)? _create;
   SaveTalk? _save;
   _Face? _face;
-  String? _thread;
+  String? _thread, _from;
   bool expanded = false, captions = true, leaving = false, asking = false;
   bool lost = false;
   bool _resume = false, _spoken = false, _wasOpen = false, _closed = false;
@@ -155,6 +155,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     _resume = player?.canPause ?? false;
     if (_resume) player!.pause();
     _thread = desk.chat.thread?['id'] as String?;
+    _from = desk.place;
     _past.clear();
     leaving = lost = _spoken = false;
     expanded = on.value = true;
@@ -336,7 +337,9 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
           book: book?.id,
           lines: said,
         );
-        if (thread != null && !desk.chat.busy) await desk.open(thread);
+        if (thread != null && !desk.chat.busy && desk.place == _from) {
+          await desk.open(thread, writing: false);
+        }
       } on Object catch (_) {}
     }
     if (expanded) {

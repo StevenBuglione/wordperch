@@ -38,10 +38,10 @@ class Turns extends StatefulWidget {
 }
 
 class _TurnsState extends State<Turns> {
-  final scroll = ScrollController();
+  late final scroll = ScrollController(initialScrollOffset: desk.spot);
   double travel = 0;
   bool byHand = false;
-  final away = ValueNotifier(false);
+  late final away = ValueNotifier(desk.spot > 420);
   ChatDesk get desk => widget.desk;
 
   @override
@@ -68,6 +68,9 @@ class _TurnsState extends State<Turns> {
 
   bool moved(ScrollNotification note) {
     if (note.depth != 0) return false;
+    if (note is ScrollEndNotification) {
+      desk.rest(math.max(0, note.metrics.pixels));
+    }
     if (note is ScrollStartNotification) {
       byHand = note.dragDetails != null;
       travel = 0;

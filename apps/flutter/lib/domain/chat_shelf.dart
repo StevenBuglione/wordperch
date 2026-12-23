@@ -12,6 +12,7 @@ class SavedChat {
       live = row['liveTask'] != null,
       unread = row['unread'] == true,
       found = plainLine(row['match'] as String?),
+      draft = row['draft'] as String?,
       said = row['later'] == true
           ? null
           : _said(row['preview'] as String?, row['mode'] as String?),
@@ -20,7 +21,7 @@ class SavedChat {
   final String id, title;
   final DateTime at;
   final bool pinned, live, unread, later;
-  final String? said, found;
+  final String? said, found, draft;
   final List<ChatVolume> books;
 
   bool about(String book) => books.any((b) => b.id == book);
@@ -36,11 +37,17 @@ class SavedChat {
         ].any((line) => line.toLowerCase().contains(wanted));
   }
 
-  SavedChat change({String? title, bool? pinned, bool? unread}) => SavedChat({
+  SavedChat change({
+    String? title,
+    bool? pinned,
+    bool? unread,
+    String? draft,
+  }) => SavedChat({
     ...row,
     'title': ?title,
     'pinned': ?pinned,
     'unread': ?unread,
+    'draft': ?draft,
   });
 
   static List<ChatVolume> _books(Json row) {

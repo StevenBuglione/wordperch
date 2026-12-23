@@ -26,6 +26,7 @@ import 'composer/dock.dart';
 import 'composer/hub.dart';
 import 'composer/listening_capsule.dart';
 import 'composer/page.dart';
+import 'composer/return_bar.dart';
 import 'composer/switch.dart';
 import 'desktop_escape.dart';
 import 'destinations.dart';
@@ -148,6 +149,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   ChatHub get hub => _hub ??= ChatHub(
     context,
     session,
+    resumes: true,
     opened: rememberChat,
     listening: listening,
     read: (book) => unawaited(read(book)),
@@ -286,6 +288,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
 
   bool showingHistory = false;
   String? activeChat;
+
+  void comeBack() {
+    rooms.through = true;
+    showHistory(false);
+  }
 
   void showHistory(bool show) {
     setState(() => showingHistory = show);
@@ -1089,33 +1096,43 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       player: player?.atCollapse,
       back: back,
       chatBar: chats && newChatOn(context)
-          ? (dock) => ChatDock(
-              hub.desk,
-              active: selected == Destination.ask,
-              labels: prefs.enabled('labels'),
-              safeBottom: widget.safeBottom,
-              dock: dock,
-              talk: hub.talk,
-              live: hub.live,
-              tabs: [
-                for (final item in Destination.visible(
-                  prefs,
-                  phone: true,
-                  chats: chats,
-                ))
+          ? (dock) => ListenableBuilder(
+              listenable: Listenable.merge([rooms, hub.desk, calling]),
+              builder: (context, _) => ChatDock(
+                hub.desk,
+                listed: showingHistory && rooms.canReturn,
+                through: rooms.through,
+                back:
+                    rooms.room == null && !(showingHistory && !rooms.canReturn)
+                    ? ReturnBar(hub.desk, comeBack)
+                    : null,
+                call: calling.value ? CallStrip(session, hub.live) : null,
+                active: selected == Destination.ask,
+                labels: prefs.enabled('labels'),
+                safeBottom: widget.safeBottom,
+                dock: dock,
+                talk: hub.talk,
+                live: hub.live,
+                tabs: [
+                  for (final item in Destination.visible(
+                    prefs,
+                    phone: true,
+                    chats: chats,
+                  ))
+                    (
+                      title: item.title(context.words),
+                      icon: item.icon,
+                      open: () => selectTab(item),
+                      selected: item == Destination.ask,
+                    ),
                   (
-                    title: item.title(context.words),
-                    icon: item.icon,
-                    open: () => selectTab(item),
-                    selected: item == Destination.ask,
+                    title: context.words.appTabSearch,
+                    icon: Icons.search,
+                    open: findBooks,
+                    selected: false,
                   ),
-                (
-                  title: context.words.appTabSearch,
-                  icon: Icons.search,
-                  open: findBooks,
-                  selected: false,
-                ),
-              ],
+                ],
+              ),
             )
           : null,
     );

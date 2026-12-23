@@ -138,6 +138,7 @@ class PreviewSteps {
 
   static const names = {
     'chats': 'Chats',
+    'return': 'Chats, with a draft',
     'space': 'A book’s space',
     'known': 'What I know',
     'search': 'Search chats',
@@ -339,10 +340,18 @@ class PreviewSteps {
       _ => SampleHistory.many,
     };
     chat.clear();
+    if (name == 'return') {
+      stage?.rooms.leave();
+      stage?.toggleHistory(false);
+      await chat.open('crossing');
+      chat.write('Is the ferryman lying about the lower gate?');
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+    }
     final page = stage!;
     final rooms = page.rooms..leave();
     final list = const {
       'chats',
+      'return',
       'space',
       'known',
       'search',
@@ -364,7 +373,7 @@ class PreviewSteps {
       workspace?.stopListening();
     }
     switch (name) {
-      case 'chats' || 'one' || 'none':
+      case 'chats' || 'return' || 'one' || 'none':
         break;
       case 'search':
         final search = _find(

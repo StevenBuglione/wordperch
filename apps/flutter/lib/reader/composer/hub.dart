@@ -26,10 +26,12 @@ class ChatHub {
     this.opened,
     this.listening,
     this.read,
+    this.resumes = false,
   }) {
     desk.chat.addListener(_remember);
   }
   final BuildContext context;
+  final bool resumes;
   final LibrarySession session;
   final ValueChanged<String>? opened;
   final ListeningDock? listening;
@@ -40,6 +42,7 @@ class ChatHub {
     consent: consent,
     connect: connect,
     phrase: phrase,
+    resumes: resumes,
   );
   late final live = LiveTalk(desk, listening: listening, read: read);
 
@@ -98,7 +101,13 @@ class ChatHub {
     bool askNow = false,
   }) async {
     if (id != null) return desk.open(id);
-    desk.fresh(book);
+    if (question != null && askNow) {
+      desk.begin(book);
+    } else if (book != null) {
+      desk.startIn(book);
+    } else {
+      desk.fresh();
+    }
     if (question == null) return;
     if (!askNow) return desk.write(question);
     if (desk.chat.models == null) await desk.chat.refreshModels();

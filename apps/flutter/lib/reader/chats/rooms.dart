@@ -55,14 +55,42 @@ class ChatRooms extends ChangeNotifier {
   bool fromList = false;
   SavedChat? arriving, removed;
   ChatRoom? room;
+  String? from;
+  bool through = false;
 
   List<SavedChat>? get chats => _loaded == null
       ? null
       : [
           for (final chat in _loaded!)
-            if (chat.id != removed?.id)
-              _unread.contains(chat.id) ? chat.change(unread: true) : chat,
+            if (chat.id != removed?.id) _marked(chat),
         ];
+
+  SavedChat _marked(SavedChat chat) {
+    final draft = desk.draftOf(chat.id)?.line;
+    final unread = _unread.contains(chat.id);
+    return draft == null && !unread
+        ? chat
+        : chat.change(unread: unread ? true : null, draft: draft);
+  }
+
+  bool get canReturn =>
+      room == null &&
+      (removed == null || removed?.id != desk.place) &&
+      (from != null || desk.unsent);
+
+  void depart() {
+    from = desk.place;
+    through = room == null;
+  }
+
+  Future<void> settle() async {
+    if (room != null) return;
+    final key = from ?? desk.waiting;
+    if (key == null || key == desk.place) return;
+    await _free();
+    if (_closed || room != null) return;
+    await desk.back(key);
+  }
 
   bool get offline => desk.offline;
 
@@ -152,8 +180,10 @@ class ChatRooms extends ChangeNotifier {
     _publish();
   }
 
-  Future<List<SavedChat>> find(String words) async =>
-      savedChats(await remote.history(words: words));
+  Future<List<SavedChat>> find(String words) async => [
+    for (final chat in savedChats(await remote.history(words: words)))
+      _marked(chat),
+  ];
 
   Future<void> _free() async {
     if (!desk.chat.busy) return;
@@ -170,6 +200,7 @@ class ChatRooms extends ChangeNotifier {
   Future<bool> open(SavedChat chat) async {
     mark(chat.id, unread: false);
     fromList = true;
+    through = false;
     if (desk.chat.thread?['id'] == chat.id && !desk.chat.busy) {
       arriving = null;
       desk.writing.value = true;
@@ -194,6 +225,7 @@ class ChatRooms extends ChangeNotifier {
 
   void enter(ChatRoom next) {
     room = next;
+    through = false;
     seat();
     _publish();
   }
@@ -209,22 +241,19 @@ class ChatRooms extends ChangeNotifier {
   }
 
   Future<void> _sit(BookRoom next) async {
-    desk.fresh(
+    await _free();
+    if (_closed || room != next) return;
+    desk.startIn(
       CatalogBook.fromJson({'id': next.id, 'title': next.title, 'library': ''}),
     );
-    try {
-      final book = await desk.session.catalog.book(next.id);
-      final chat = desk.chat;
-      if (!_closed && chat.thread == null && chat.book?.id == next.id) {
-        chat.selectBook(book);
-      }
-    } on Object catch (_) {}
   }
 
   void leave() {
     if (room == null) return;
     room = null;
+    through = false;
     desk.focus.unfocus();
+    unawaited(settle());
     desk.writing.value = false;
     _publish();
   }
@@ -281,13 +310,25 @@ class ChatRooms extends ChangeNotifier {
     removed = null;
     _publish();
     try {
-      if (!_closed && desk.chat.thread?['id'] == chat.id) desk.fresh();
+      if (from == chat.id) from = null;
       await remote.remove(chat.id);
+      if (!_closed) await _forget(chat.id);
     } on Object catch (error) {
       if (_closed) return;
       _put(chat);
       _tell(humanError(error));
     }
+  }
+
+  Future<void> _forget(String id) async {
+    if (desk.place == id) {
+      await _free();
+      if (_closed) return;
+      through = false;
+      desk.renew();
+    }
+    desk.forget(id);
+    _publish();
   }
 
   @override

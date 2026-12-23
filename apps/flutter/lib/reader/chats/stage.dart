@@ -37,7 +37,7 @@ class ChatStage extends StatefulWidget {
 
 class ChatStageState extends State<ChatStage> {
   ChatRooms get rooms => widget.rooms;
-  bool moving = false;
+  bool moving = false, typing = false;
 
   @override
   void initState() {
@@ -55,7 +55,12 @@ class ChatStageState extends State<ChatStage> {
     if (shown && !(oldWidget.history && oldWidget.active)) {
       unawaited(rooms.load());
     }
-    if (oldWidget.history != widget.history) _arrange();
+    if (oldWidget.history == widget.history) return;
+    if (widget.history) {
+      typing = rooms.desk.focus.hasFocus;
+      rooms.depart();
+    }
+    _arrange();
   }
 
   @override
@@ -69,8 +74,15 @@ class ChatStageState extends State<ChatStage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       moving = true;
-      if (widget.history) rooms.desk.focus.unfocus();
-      rooms.desk.writing.value = !widget.history || rooms.room != null;
+      final desk = rooms.desk;
+      if (widget.history) {
+        desk.focus.unfocus();
+        unawaited(rooms.settle());
+      } else if (rooms.through && typing) {
+        desk.focus.requestFocus();
+      }
+      desk.writing.value = !widget.history || rooms.room != null;
+      if (!widget.history) typing = false;
       moving = false;
     });
   }
@@ -86,7 +98,9 @@ class ChatStageState extends State<ChatStage> {
 
   void _fresh() {
     moving = true;
-    rooms.fromList = true;
+    rooms
+      ..fromList = true
+      ..through = false;
     rooms.desk.fresh();
     moving = false;
     widget.toggleHistory(false);
@@ -119,7 +133,21 @@ class ChatStageState extends State<ChatStage> {
   }
 
   void _rested() {
-    if (widget.history && !rooms.desk.answering) rooms.seat();
+    if (!widget.history || rooms.room == null) return;
+    moving = true;
+    rooms.seat();
+    moving = false;
+  }
+
+  void _back() {
+    rooms.through = true;
+    widget.toggleHistory(false);
+  }
+
+  void _pulled(double? at) {
+    if (rooms.room != null) return;
+    rooms.through = true;
+    rooms.desk.pull.value = at;
   }
 
   void enter(ChatRoom room) {
@@ -129,7 +157,11 @@ class ChatStageState extends State<ChatStage> {
     moving = false;
   }
 
-  void _leave() => rooms.leave();
+  void _leave() {
+    moving = true;
+    rooms.leave();
+    moving = false;
+  }
 
   void _watch() {
     rooms.watching = widget.active && !widget.history
@@ -146,6 +178,7 @@ class ChatStageState extends State<ChatStage> {
       return DockLine(
         rooms.desk,
         safeBottom: widget.safeBottom,
+        raised: widget.history && rooms.canReturn,
         child: PaneStack(
           [
             Pane(
@@ -171,20 +204,22 @@ class ChatStageState extends State<ChatStage> {
                   study: widget.study,
                 ),
               ),
-            if (!widget.history)
-              Pane(
-                const ValueKey('talk'),
-                ChatArrival(
-                  chat: rooms.arriving,
-                  root: room == null,
-                  child: widget.talk(
-                    room == null ? null : () => widget.toggleHistory(true),
-                  ),
+            Pane(
+              const ValueKey('talk'),
+              parked: widget.history,
+              ChatArrival(
+                chat: rooms.arriving,
+                root: room == null,
+                child: widget.talk(
+                  room == null ? null : () => widget.toggleHistory(true),
                 ),
               ),
+            ),
           ],
           leave: () => widget.history ? _leave() : widget.toggleHistory(true),
           left: _rested,
+          enter: widget.history && rooms.canReturn ? _back : null,
+          pulled: _pulled,
           bleed: PhoneChrome.backgroundOf(context),
         ),
       );

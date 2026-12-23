@@ -43,8 +43,17 @@ class ChatsPageState extends State<ChatsPage> {
   late final search = ChatSearch(widget.rooms);
   ChatRooms get rooms => widget.rooms;
 
+  void _shut() => opened.value = null;
+
+  @override
+  void initState() {
+    super.initState();
+    rooms.desk.writing.addListener(_shut);
+  }
+
   @override
   void dispose() {
+    rooms.desk.writing.removeListener(_shut);
     scroll.dispose();
     opened.dispose();
     search.dispose();

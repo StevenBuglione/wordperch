@@ -1,0 +1,379 @@
+import 'dart:convert';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:wordperch_playground/data/access.dart';
+import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/data/offline/storage.dart';
+import 'package:wordperch_playground/domain/chat_attachment.dart';
+import 'package:wordperch_playground/reader/composer/desk.dart';
+import 'package:wordperch_playground/reader/library_session.dart';
+
+import 'queue_fixture.dart';
+
+final _server = Uri.parse('http://localhost');
+
+CatalogBook _book(String id) =>
+    CatalogBook.fromJson({'id': id, 'title': 'Book $id', 'library': 'l'});
+
+class _Server {
+  bool offline = false, refuses = false;
+  final live = <String>{};
+  final asked = <String>[];
+  final threads = <String, Json>{
+    for (final id in ['a', 'b']) id: _thread(id),
+  };
+
+  static Json _thread(String id, {String? book}) => {
+    'id': id,
+    'title': 'Chat $id',
+    'mode': 'ask',
+    'book': ?book,
+    'choice': {'account': 'claude', 'model': 'opus'},
+    'createdAt': 1,
+    'updatedAt': 1,
+  };
+
+  http.Response _reply(Object body, [int status = 200]) => http.Response(
+    jsonEncode(body),
+    status,
+    headers: {'content-type': 'application/json'},
+  );
+
+  Future<http.Response> call(http.Request request) async {
+    if (offline) throw http.ClientException('offline');
+    final path = request.url.path.replaceFirst('/api/v2/', '');
+    if (path == 'me/ai/models') {
+      return _reply({
+        'accounts': [
+          {
+            'id': 'claude',
+            'label': 'Claude',
+            'provider': 'anthropic',
+            'monogram': 'C',
+            'costLine': '',
+            'privacyLine': '',
+            'models': [
+              for (final id in ['opus', 'haiku'])
+                {
+                  'id': id,
+                  'label': id,
+                  'description': '',
+                  'reasoning': true,
+                  'tools': true,
+                  'vision': true,
+                },
+            ],
+          },
+        ],
+        'defaults': {
+          'ask': {'account': 'claude', 'model': 'opus'},
+        },
+        'favorites': <Json>[],
+        'recent': <Json>[],
+      });
+    }
+    if (path == 'me/ai/threads') {
+      if (refuses) return _reply({'code': 'unavailable'}, 503);
+      final body = jsonDecode(request.body) as Json;
+      return _reply(
+        threads['new'] = _thread('new', book: body['book'] as String?),
+        201,
+      );
+    }
+    if (path.startsWith('me/ai/threads/')) {
+      final id = path.split('/')[3];
+      if (path.endsWith('/messages')) {
+        final body = jsonDecode(request.body) as Json;
+        asked.add('$id: ${body['text']}');
+        return _reply({
+          'message': _message(id, asked.length, body['text'] as String),
+          'thread': _shown(id),
+        });
+      }
+      return _reply({
+        'thread': _shown(id),
+        'messages': [_message(id, 0, 'Hello')],
+      });
+    }
+    return _reply({'code': 'not_found'}, 404);
+  }
+
+  Json _shown(String id) => {
+    ...threads[id]!,
+    if (live.contains(id)) 'liveTask': 'task-$id',
+  };
+
+  Json _message(String id, int at, String words) => {
+    'id': '$id-$at',
+    'thread': id,
+    'role': 'reader',
+    'createdAt': at,
+    'parts': [
+      {'type': 'text', 'text': words},
+    ],
+  };
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late _Server server;
+  late MemoryStore store;
+  final open = <ChatDesk>[];
+
+  Future<void> rest() => Future<void>.delayed(const Duration(milliseconds: 20));
+
+  Future<ChatDesk> start({bool resumes = true}) async {
+    final api = Api(_server, client: MockClient(server.call));
+    final session = LibrarySession(
+      Access(api, browser: false),
+      ReaderIdentity.fromJson({
+        'id': 'r',
+        'name': 'Reader',
+        'role': 'reader',
+        'permissions': {'intelligence': false},
+      }),
+    );
+    final desk = ChatDesk(
+      session,
+      consent: () async => true,
+      connect: () async {},
+      phrase: (action) => action.name,
+      store: store,
+      resumes: resumes,
+    );
+    open.add(desk);
+    await rest();
+    return desk;
+  }
+
+  void type(ChatDesk desk, String words, [int? cursor]) =>
+      desk.draft.value = TextEditingValue(
+        text: words,
+        selection: TextSelection.collapsed(offset: cursor ?? words.length),
+      );
+
+  setUp(() {
+    server = _Server();
+    store = MemoryStore()
+      ..data['notes.lastReader'] = ownerKey(_server, 'r', display: false);
+  });
+
+  tearDown(() {
+    for (final desk in open) {
+      desk.dispose();
+    }
+    open.clear();
+  });
+
+  group('coming back to a chat', () {
+    test('finds the words, cursor, passage and place as they were', () async {
+      final desk = await start();
+      await desk.open('a');
+      type(desk, 'Why did she leave?', 3);
+      desk
+        ..attach(ChatAttachment.quote('The gate was open.', book: 'x'))
+        ..rest(312);
+      final before = desk.chat.messages;
+      desk.startIn(_book('x'));
+      expect(desk.draft.text, isEmpty);
+      expect(desk.attachments, isEmpty);
+      server.offline = true;
+      await desk.back('a');
+      expect(desk.draft.text, 'Why did she leave?');
+      expect(desk.draft.selection.baseOffset, 3);
+      expect(desk.attachments.single.body, 'The gate was open.');
+      expect(desk.spot, 312);
+      expect(desk.chat.thread?['id'], 'a');
+      expect(desk.chat.messages, before);
+    });
+
+    test('keeps a new chat with its book and model', () async {
+      final desk = await start();
+      desk.useBook(_book('x'));
+      await desk.chat.choose(
+        desk.chat.models!.accounts.single.models.firstWhere(
+          (m) => m.id.model == 'haiku',
+        ),
+      );
+      type(desk, 'Who built it?');
+      await desk.open('a');
+      expect(desk.draft.text, isEmpty);
+      await desk.back('');
+      expect(desk.draft.text, 'Who built it?');
+      expect(desk.book?.id, 'x');
+      expect(desk.chat.selected?.id.model, 'haiku');
+    });
+
+    test('keeps the next question while an answer is written', () async {
+      final desk = await start();
+      server.live.add('a');
+      await desk.open('a');
+      expect(desk.answering, isTrue);
+      await desk.send(words: 'And then?');
+      expect(desk.queue.single.text, 'And then?');
+      await desk.open('b');
+      expect(desk.queue, isEmpty);
+      await desk.back('a');
+      expect(desk.answering, isTrue);
+      expect(desk.queue.single.text, 'And then?');
+      expect(server.asked, isEmpty);
+      await desk.open('b');
+      server.live.clear();
+      await desk.back('a');
+      await rest();
+      expect(server.asked, ['a: And then?']);
+      expect(desk.queue, isEmpty);
+    });
+  });
+
+  group('every other way out', () {
+    test('words are stored without waiting', () async {
+      final desk = await start();
+      await desk.open('a');
+      type(desk, 'Half a thou');
+      await Future<void>.delayed(Duration.zero);
+      expect(store.data['chat.drafts'], contains('Half a thou'));
+    });
+
+    test('each chat keeps its own words', () async {
+      final desk = await start();
+      type(desk, 'for a new chat');
+      await desk.open('a');
+      type(desk, 'for a');
+      await desk.open('b');
+      type(desk, 'for b');
+      desk.startIn(_book('x'));
+      type(desk, 'for the book');
+      await desk.open('a');
+      expect(desk.draft.text, 'for a');
+      await desk.open('b');
+      expect(desk.draft.text, 'for b');
+      expect(desk.draftOf('a')?.line, 'for a');
+      expect(desk.draftOf('')?.line, 'for a new chat');
+      desk.startIn(_book('x'));
+      expect(desk.draft.text, 'for the book');
+    });
+
+    test('reopening the app returns to the chat and its draft', () async {
+      final first = await start();
+      await first.open('a');
+      type(first, 'Still thinking', 5);
+      await rest();
+      final again = await start();
+      expect(again.chat.thread?['id'], 'a');
+      expect(again.draft.text, 'Still thinking');
+      expect(again.draft.selection.baseOffset, 5);
+    });
+
+    test('reopening offline waits for the chat and loses nothing', () async {
+      final first = await start();
+      await first.open('a');
+      type(first, 'Still thinking');
+      await rest();
+      server.offline = true;
+      final again = await start()
+        ..reachable = false;
+      expect(again.draftOf('a')?.line, 'Still thinking');
+      server.offline = false;
+      again.reachable = true;
+      await rest();
+      expect(again.chat.thread?['id'], 'a');
+      expect(again.draft.text, 'Still thinking');
+    });
+
+    test('a chat opened elsewhere does not move the place', () async {
+      final main = await start();
+      await main.open('a');
+      await rest();
+      final side = await start(resumes: false);
+      await side.open('b');
+      type(side, 'on the side');
+      await rest();
+      expect(store.data['chat.place'], 'a');
+      expect(store.data['chat.drafts'], contains('on the side'));
+    });
+
+    test('sending or clearing ends the draft', () async {
+      final desk = await start();
+      await desk.open('a');
+      type(desk, 'Ask this');
+      expect(desk.draftOf('a')?.line, 'Ask this');
+      await desk.send();
+      expect(desk.draftOf('a'), isNull);
+      type(desk, 'Then this');
+      desk.clear();
+      await rest();
+      expect(store.data['chat.drafts'] ?? '', isNot(contains('this')));
+    });
+  });
+
+  group('the pencil', () {
+    test('opens the unsent new chat it would have wiped', () async {
+      final desk = await start();
+      type(desk, 'Not sent');
+      await desk.open('a');
+      desk.fresh();
+      expect(desk.draft.text, 'Not sent');
+      desk.fresh();
+      expect(desk.draft.text, 'Not sent');
+    });
+
+    test('opens one begun in a book', () async {
+      final desk = await start();
+      desk.startIn(_book('x'));
+      type(desk, 'About this book');
+      await desk.open('a');
+      desk.fresh();
+      expect(desk.draft.text, 'About this book');
+      expect(desk.book?.id, 'x');
+    });
+
+    test('opens one from before the app was closed', () async {
+      final first = await start();
+      type(first, 'From yesterday');
+      await first.open('a');
+      await rest();
+      final again = await start();
+      expect(again.chat.thread?['id'], 'a');
+      again.fresh();
+      await rest();
+      expect(again.draft.text, 'From yesterday');
+    });
+
+    test('starts clean when nothing is unsent', () async {
+      final desk = await start();
+      await desk.open('a');
+      desk.fresh();
+      expect(desk.chat.thread, isNull);
+      expect(desk.empty, isTrue);
+      expect(desk.waiting, isNull);
+    });
+
+    test('a question asked for the reader leaves the unsent one', () async {
+      final desk = await start();
+      type(desk, 'Mine');
+      desk.begin(_book('x'));
+      await desk.send(words: 'Explain this');
+      await rest();
+      expect(server.asked, ['new: Explain this']);
+      expect(desk.draftOf('')?.line, 'Mine');
+    });
+
+    test('a question that could not be sent is kept', () async {
+      final desk = await start();
+      server.refuses = true;
+      type(desk, 'Lost?');
+      await desk.send();
+      expect(desk.outgoing?.problem, isNotNull);
+      await rest();
+      expect(store.data['chat.drafts'], contains('Lost?'));
+      await desk.open('a');
+      desk.fresh();
+      expect(desk.outgoing?.text, 'Lost?');
+    });
+  });
+}

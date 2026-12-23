@@ -98,14 +98,13 @@ class ChatPage extends StatelessWidget {
                     return const WaitingWords(top: header);
                   }
                   if (chat.thread == null && chat.busy && desk.empty) {
-                    return const Center(
-                      child: CircularProgressIndicator.adaptive(),
-                    );
+                    return const WaitingWords(top: header);
                   }
                   return desk.empty
                       ? _Empty(desk, top: header, bottom: bottom)
                       : Turns(
                           desk,
+                          key: ValueKey(desk.moved.value),
                           colors: colors,
                           top: header,
                           bottom: bottom,
@@ -132,10 +131,7 @@ class ChatPage extends StatelessWidget {
                 playing: playing,
                 showHistory: toggleHistory == null
                     ? null
-                    : () {
-                        desk.focus.unfocus();
-                        toggleHistory!(true);
-                      },
+                    : () => toggleHistory!(true),
               ),
             ),
           ],
@@ -331,6 +327,7 @@ class _Empty extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final room = box.maxHeight - top - bottom;
+        if (room < 48) return const SizedBox.shrink();
         final tight = room < 330;
         final large = MediaQuery.textScalerOf(context).scale(17) > 26;
         final cover = (room * .40).clamp(120.0, 230.0);

@@ -790,6 +790,7 @@ class ReaderStrings {
   String aiChatsAbout(Object? v1) => _language == 'es' ? "Chats sobre $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåţš åƀöûţ $v1 ŏñé⟧" : "Chats about $v1";
   String aiChatsAndMore(Object? v1, Object? v2) => _language == 'es' ? "$v1 y $v2 más" : kDebugMode && _language == 'en-XA' ? "⟦$v1 åñđ $v2 ɱöŕé ŏñé⟧" : "$v1 and $v2 more";
   String get aiChatsDeleted => _language == 'es' ? "Chat eliminado" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåţ đéļéţéđ ŏñé⟧" : "Chat deleted";
+  String get aiChatsDraft => _language == 'es' ? "Borrador" : kDebugMode && _language == 'en-XA' ? "⟦Đŕåƒţ ŏñ⟧" : "Draft";
   String get aiChatsEmptyBody => _language == 'es' ? "Pregunta sobre un libro, explica un pasaje o busca una palabra, y la conversación se guarda aquí." : kDebugMode && _language == 'en-XA' ? "⟦Åšķ åƀöûţ å ƀööķ, éхþļåîñ å þåššåĝé öŕ ļööķ ûþ å ŵöŕđ, åñđ ţĥé çöñʋéŕšåţîöñ îš ķéþţ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "Ask about a book, explain a passage or look up a word, and the conversation is kept here.";
   String get aiChatsEmptyTitle => _language == 'es' ? "Aún no hay chats" : kDebugMode && _language == 'en-XA' ? "⟦Ñö çĥåţš ýéţ ŏñé⟧" : "No chats yet";
   String get aiChatsFirstAction => _language == 'es' ? "Haz una pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ å ǫûéšţîöñ ŏñé⟧" : "Ask a question";
@@ -809,6 +810,7 @@ class ReaderStrings {
   String get aiChatsPinShort => _language == 'es' ? "Fijar" : kDebugMode && _language == 'en-XA' ? "⟦Þîñ ŏ⟧" : "Pin";
   String get aiChatsRename => _language == 'es' ? "Cambiar nombre" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéñåɱé ŏñ⟧" : "Rename";
   String get aiChatsRenameTitle => _language == 'es' ? "Ponle nombre a este chat" : kDebugMode && _language == 'en-XA' ? "⟦Ñåɱé ţĥîš çĥåţ ŏñé⟧" : "Name this chat";
+  String aiChatsReturn(Object? v1) => _language == 'es' ? "Volver a $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķ ţö $v1 ŏñ⟧" : "Back to $v1";
   String get aiChatsSearch => _language == 'es' ? "Buscar en los chats" : kDebugMode && _language == 'en-XA' ? "⟦Šéåŕçĥ çĥåţš ŏñé⟧" : "Search chats";
   String get aiChatsUnread => _language == 'es' ? "Respuesta nueva" : kDebugMode && _language == 'en-XA' ? "⟦Ñéŵ åñšŵéŕ ŏñé⟧" : "New answer";
   String get aiChatsWriting => _language == 'es' ? "Escribiendo una respuesta" : kDebugMode && _language == 'en-XA' ? "⟦Ŵŕîţîñĝ åñ åñšŵéŕ ŏñé ţ⟧" : "Writing an answer";

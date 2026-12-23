@@ -12,10 +12,12 @@ class DockLine extends InheritedWidget {
     this.desk, {
     required this.safeBottom,
     required super.child,
+    this.raised = false,
     super.key,
   });
   final ChatDesk desk;
   final double safeBottom;
+  final bool raised;
 
   static DockLine _of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<DockLine>()!;
@@ -26,12 +28,14 @@ class DockLine extends InheritedWidget {
     return below +
         (composing
             ? math.max(PortraitDock.tabs, line.desk.height.value + 6)
+            : line.raised
+            ? PortraitDock.expanded
             : PortraitDock.tabs);
   }
 
   @override
   bool updateShouldNotify(DockLine old) =>
-      old.desk != desk || old.safeBottom != safeBottom;
+      old.desk != desk || old.safeBottom != safeBottom || old.raised != raised;
 }
 
 class DockRoom extends StatelessWidget {

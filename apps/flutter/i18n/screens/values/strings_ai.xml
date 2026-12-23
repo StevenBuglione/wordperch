@@ -247,6 +247,8 @@
     <string name="ai_chats_rename_title">Name this chat</string>
     <string name="ai_chats_pin_short">Pin</string>
     <string name="ai_chats_deleted">Chat deleted</string>
+    <string name="ai_chats_draft">Draft</string>
+    <string name="ai_chats_return">Back to %1$s</string>
     <string name="ai_chats_first_title">Ask about what you’re reading</string>
     <string name="ai_chats_first_body">Every answer is kept here, next to the book it came from.</string>
     <string name="ai_chats_first_action">Ask a question</string>

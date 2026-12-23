@@ -6,9 +6,10 @@ import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
 class Pane {
-  const Pane(this.key, this.child);
+  const Pane(this.key, this.child, {this.parked = false});
   final LocalKey key;
   final Widget child;
+  final bool parked;
 }
 
 class PaneStack extends StatefulWidget {
@@ -17,9 +18,12 @@ class PaneStack extends StatefulWidget {
     required this.leave,
     this.bleed = EdgeInsets.zero,
     this.left,
+    this.enter,
+    this.pulled,
     super.key,
   });
-  final VoidCallback? left;
+  final VoidCallback? left, enter;
+  final ValueChanged<double?>? pulled;
   final List<Pane> panes;
   final VoidCallback leave;
   final EdgeInsets bleed;
@@ -52,7 +56,7 @@ class _PaneStackState extends State<PaneStack> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     for (final pane in widget.panes) {
-      layers.add(_add(pane, 1));
+      layers.add(_add(pane, pane.parked ? 0 : 1)..leaving = pane.parked);
     }
   }
 
@@ -70,7 +74,12 @@ class _PaneStackState extends State<PaneStack> with TickerProviderStateMixin {
       final next = wanted.remove(layer.pane.key);
       if (next != null) {
         layer.pane = next;
-        if (layer.leaving) {
+        if (next.parked) {
+          if (!layer.leaving) {
+            layer.leaving = true;
+            _settle(layer, 0);
+          }
+        } else if (layer.leaving) {
           layer.leaving = false;
           _settle(layer, 1);
         }
@@ -87,12 +96,13 @@ class _PaneStackState extends State<PaneStack> with TickerProviderStateMixin {
       }
     }
     for (final pane in wanted.values) {
-      final layer = _add(pane, 0);
+      final layer = _add(pane, 0)..leaving = pane.parked;
       final at = widget.panes.indexWhere((p) => p.key == pane.key);
       final above = widget.panes.skip(at + 1).map((p) => p.key).toSet();
       final spot = layers.indexWhere((l) => above.contains(l.pane.key));
       layers.insert(spot < 0 ? layers.length : spot, layer);
-      if (spot >= 0) {
+      if (pane.parked) continue;
+      if (widget.panes.skip(at + 1).any((p) => !p.parked)) {
         layer.place.value = 1;
       } else {
         _settle(layer, 1);
@@ -123,7 +133,7 @@ class _PaneStackState extends State<PaneStack> with TickerProviderStateMixin {
         if (!mounted) return;
         final gone = layer.leaving && to == 0;
         setState(() {
-          if (gone) _drop(layer);
+          if (gone && !layer.pane.parked) _drop(layer);
         });
         if (gone) widget.left?.call();
       }),
@@ -146,28 +156,53 @@ class _PaneStackState extends State<PaneStack> with TickerProviderStateMixin {
     }
   }
 
-  void _grab(DragStartDetails _) => layers.last.place.stop();
+  _Layer get _top => layers.lastWhere(
+    (l) => !l.pane.parked || l.place.value > 0,
+    orElse: () => layers.first,
+  );
 
-  void _pull(DragUpdateDetails drag) {
-    final layer = layers.last;
-    layer.place.value = math.min(
-      1,
-      layer.place.value - drag.primaryDelta! / width,
+  _Layer? get _parked =>
+      layers.length > 1 && layers.last.pane.parked ? layers.last : null;
+
+  void _pull(_Layer layer, DragUpdateDetails drag) {
+    layer.place.value = (layer.place.value - drag.primaryDelta! / width).clamp(
+      0.0,
+      1.0,
     );
+    if (layer == layers.last) widget.pulled?.call(layer.place.value);
   }
 
-  void _release(DragEndDetails end) {
-    final layer = layers.last;
+  void _let(_Layer layer) {
+    if (layer == layers.last) widget.pulled?.call(null);
+  }
+
+  void _arrive(_Layer layer, DragEndDetails end) {
+    final speed = -(end.primaryVelocity ?? 0) / width;
+    final comes = speed > 1 || speed > -.6 && layer.place.value > .42;
+    if (comes && layer.pane.parked) {
+      layer.leaving = false;
+      _settle(layer, 1, speed);
+      widget.enter?.call();
+    } else {
+      _settle(layer, 0, speed);
+    }
+    _let(layer);
+  }
+
+  void _release(_Layer layer, DragEndDetails end) {
+    if (layer.pane.parked) return _arrive(layer, end);
     final speed = -(end.primaryVelocity ?? 0) / width;
     final leaves = speed < -1 || speed < .6 && layer.place.value < .58;
     if (!leaves || layer.leaving) {
       _settle(layer, layer.leaving && leaves ? 0 : 1, speed);
       if (layer.leaving && !leaves) layer.leaving = false;
+      _let(layer);
       return;
     }
     layer.leaving = true;
     _settle(layer, 0, speed);
     widget.leave();
+    _let(layer);
   }
 
   @override
@@ -185,20 +220,24 @@ class _PaneStackState extends State<PaneStack> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  Widget _handle(_Layer top) => RawGestureDetector(
+  Widget _handle(_Layer layer) => RawGestureDetector(
     behavior: HitTestBehavior.translucent,
     gestures: {
       HorizontalDragGestureRecognizer:
           GestureRecognizerFactoryWithHandlers<HorizontalDragGestureRecognizer>(
             HorizontalDragGestureRecognizer.new,
             (drag) => drag
-              ..onStart = _grab
-              ..onUpdate = _pull
-              ..onEnd = _release
+              ..onStart = (_) {
+                layer.place.stop();
+              }
+              ..onUpdate = ((move) => _pull(layer, move))
+              ..onEnd = ((end) => _release(layer, end))
               ..onCancel = () {
-                if (!top.place.isAnimating && top.place.value < 1) {
-                  _settle(top, top.leaving ? 0 : 1);
+                final at = layer.place.value;
+                if (!layer.place.isAnimating && at > 0 && at < 1) {
+                  _settle(layer, layer.leaving ? 0 : 1);
                 }
+                _let(layer);
               },
           ),
     },
@@ -214,13 +253,21 @@ class _PaneStackState extends State<PaneStack> with TickerProviderStateMixin {
         children: [
           for (final (i, layer) in layers.indexed)
             KeyedSubtree(key: layer.pane.key, child: _paint(i, layer)),
-          if (layers.length > 1)
+          if (_top != layers.first)
             PositionedDirectional(
               start: 0,
               top: 0,
               bottom: 0,
               width: 30,
-              child: _handle(layers.last),
+              child: _handle(_top),
+            ),
+          if (_parked case final layer? when widget.enter != null)
+            PositionedDirectional(
+              end: 0,
+              top: 0,
+              bottom: 0,
+              width: 24,
+              child: _handle(layer),
             ),
           for (var i = 1; i < layers.length; i++)
             _Flights(layers[i - 1], layers[i], flying),
@@ -242,7 +289,7 @@ class _PaneStackState extends State<PaneStack> with TickerProviderStateMixin {
       builder: (context, child) {
         final under = above?.cover ?? 0;
         final resting = i == 0 ? 1.0 : layer.cover;
-        final hidden = under >= 1;
+        final hidden = under >= 1 || i > 0 && layer.leaving && resting <= 0;
         final active = above == null ? !layer.leaving : above.leaving;
         final shade = under * (still ? 0 : .22);
         Widget pane = Stack(

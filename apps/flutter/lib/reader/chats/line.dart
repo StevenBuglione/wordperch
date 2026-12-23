@@ -7,6 +7,7 @@ import '../../kit.dart';
 import '../../ui/pane_stack.dart';
 import '../../ui/shimmer.dart';
 import '../../ui/wp_glyph.dart';
+import '../composer/draft_words.dart';
 import '../i18n/language.dart';
 import 'words.dart';
 
@@ -74,7 +75,10 @@ class ChatLine extends StatelessWidget {
     if (chat.live) context.words.aiChatsWriting,
     if (chat.unread) context.words.aiChatsUnread,
     if (chat.pinned) context.words.aiGroupPinned,
-    ?chat.said,
+    if (chat.draft case final draft?)
+      '${context.words.aiChatsDraft}, $draft'
+    else
+      ?chat.said,
     if (chat.books.isNotEmpty) bookLine(context, chat.books),
     chatTime(context, chat.at, now),
   ].join(', ');
@@ -91,6 +95,17 @@ class ChatLine extends StatelessWidget {
     );
     final said = chat.live
         ? Shimmer(text(context.words.aiChatsWriting, 16, lines: 1))
+        : chat.draft != null && chat.found == null
+        ? DraftWords(
+            chat.draft!,
+            size: leading
+                ? 18
+                : snug
+                ? 16
+                : 16.5,
+            lines: leading || large ? 2 : 1,
+            book: true,
+          )
         : FoundWords(
             chat.found ?? chat.said ?? '',
             words,
