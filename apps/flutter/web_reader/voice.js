@@ -44,7 +44,7 @@ globalThis.wordperchVoice = function () {
         };
       }
       const source = input.source = speaker.createMediaStreamSource(stream);
-      const processor = input.processor = speaker.createScriptProcessor(4096, 1, 1);
+      const processor = input.processor = speaker.createScriptProcessor(2048, 1, 1);
       const step = speaker.sampleRate / 24000;
       let at = 0;
       processor.onaudioprocess = event => {

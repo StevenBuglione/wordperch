@@ -10,11 +10,15 @@ final class VoiceBridge {
   private static let rate = 24000.0
   private static let mostTries = 4
   private static let silence = 2.0
+  private static let slice = 0.01
+  private static let steady = Int(rate * 2 * 2)
+  private static let unsettled = (opened: 0.25, revived: 0.1)
   private(set) static var inUse = false
   private let events: FlutterMethodChannel
   private var engine: AVAudioEngine?
   private var player: AVAudioPlayerNode?
   private var tapped = false
+  private var ear: Ear?
   private var window: Int?
   private var currentBuffer: Int?
   private var waiting: [(turn: Int, frames: AVAudioPCMBuffer)] = []
@@ -23,8 +27,10 @@ final class VoiceBridge {
   private var before: SessionSettings?
   private var tries = 0
   private var build = 0
-  private var chunks = 0
+  private var heardBytes = 0
+  private var settles = DispatchTime.now()
   private var plain = false
+  private var tapsOnly = false
   private var recovering = false
   private var revived = false
 
@@ -44,7 +50,7 @@ final class VoiceBridge {
           reply(FlutterMethodNotImplemented)
           return
         }
-        self.play(id, data.data)
+        self.play(id, data.data, whole: args?["whole"] as? Bool == true)
         reply(Self.delay())
         return
       case "silence": self.silence()
@@ -129,7 +135,8 @@ final class VoiceBridge {
   private func expectSound(_ id: Int) {
     let mine = build
     DispatchQueue.main.asyncAfter(deadline: .now() + Self.silence) { [weak self] in
-      guard let self, self.window == id, self.build == mine, self.chunks == 0 else { return }
+      guard let self, self.window == id, self.build == mine, self.heardBytes == 0 else { return }
+      if self.ear != nil { self.tapsOnly = true }
       self.recover(id, "silent")
     }
   }
@@ -147,7 +154,7 @@ final class VoiceBridge {
   private func stopHearing() {
     window = nil
     recovering = false
-    guard tapped else { return }
+    guard tapped || ear != nil else { return }
     reassemble()
   }
 
@@ -184,14 +191,28 @@ final class VoiceBridge {
 
   private func begin(_ engine: AVAudioEngine) throws {
     build += 1
-    chunks = 0
-    if let listening { try listen(engine.inputNode, listening) }
+    heardBytes = 0
+    if let listening { try listen(engine, listening) }
     engine.prepare()
-    try Self.step("start") { try engine.start() }
+    do { try Self.step("start") { try engine.start() } } catch {
+      if ear != nil { tapsOnly = true }
+      throw error
+    }
+    settles = .now() + (revived ? Self.unsettled.revived : Self.unsettled.opened)
+    if listening != nil { warm(at: settles) }
     headStarted = 0
     let kept = waiting
     waiting = []
     kept.forEach { schedule($0.frames) }
+  }
+
+  private func warm(at time: DispatchTime) {
+    let mine = build
+    DispatchQueue.main.asyncAfter(deadline: time) { [weak self] in
+      guard let self, self.build == mine, self.engine?.isRunning == true, let player = self.player,
+            !player.isPlaying else { return }
+      player.play()
+    }
   }
 
   private func revive(_ engine: AVAudioEngine) -> Bool {
@@ -202,8 +223,7 @@ final class VoiceBridge {
     keepWhatIsUnplayed()
     turn += 1
     player?.stop()
-    if tapped { engine.inputNode.removeTap(onBus: 0) }
-    tapped = false
+    stopListening(engine)
     do { try begin(engine) } catch { return false }
     if let listening { expectSound(listening) }
     return true
@@ -216,25 +236,42 @@ final class VoiceBridge {
     if session.category != wanted.category || session.mode != wanted.mode {
       try session.setCategory(wanted.category, mode: wanted.mode, options: wanted.options)
     }
+    if listens { try? session.setPreferredIOBufferDuration(slice) }
     try session.setActive(true)
   }
 
-  private func listen(_ mic: AVAudioInputNode, _ id: Int) throws {
+  private func listen(_ engine: AVAudioEngine, _ id: Int) throws {
+    let mic = engine.inputNode
     let found = mic.outputFormat(forBus: 0)
     guard found.sampleRate > 0, found.channelCount > 0 else { throw Fault(code: "input:none") }
     let wire = WireVoice(rate: Self.rate)
-    tapped = true
-    mic.installTap(onBus: 0, bufferSize: AVAudioFrameCount(found.sampleRate / 10), format: nil) {
-      [weak self] samples, _ in
-      guard let bytes = wire.bytes(samples) else { return }
+    let send = { [weak self] (bytes: Data) in
       DispatchQueue.main.async { self?.heard(id, bytes) }
     }
+    if !tapsOnly, let ear = Ear(found, wire, send) {
+      engine.attach(ear.node)
+      engine.connect(mic, to: ear.node, format: nil)
+      self.ear = ear
+      return
+    }
+    tapped = true
+    mic.installTap(onBus: 0, bufferSize: AVAudioFrameCount(found.sampleRate / 10), format: nil) { samples, _ in
+      wire.bytes(samples).map(send)
+    }
+  }
+
+  private func stopListening(_ engine: AVAudioEngine) {
+    if tapped { engine.inputNode.removeTap(onBus: 0) }
+    tapped = false
+    if let ear { engine.detach(ear.node) }
+    ear = nil
   }
 
   private func heard(_ id: Int, _ bytes: Data) {
     guard window == id else { return }
-    chunks += 1
-    if chunks == 20 { (tries, revived) = (0, false) }
+    let before = heardBytes
+    heardBytes += bytes.count
+    if before < Self.steady, heardBytes >= Self.steady { (tries, revived) = (0, false) }
     if plain, !waiting.isEmpty { return }
     events.invokeMethod("chunk", arguments: ["id": id, "pcm": FlutterStandardTypedData(bytes: bytes)])
   }
@@ -247,15 +284,23 @@ final class VoiceBridge {
     player = nil
     engine?.stop()
     engine = nil
+    ear = nil
   }
 
-  private func play(_ id: Int, _ pcm: Data) {
+  private func play(_ id: Int, _ pcm: Data, whole: Bool) {
     currentBuffer = id
     guard let frames = Self.frames(pcm) else { drained(id); return }
     do {
       if engine?.isRunning != true, engine.map(revive) != true {
         try assemble()
         if let listening { expectSound(listening) }
+      }
+      if whole, listening != nil, settles > .now() {
+        DispatchQueue.main.asyncAfter(deadline: settles) { [weak self] in
+          guard let self, self.currentBuffer == id else { return }
+          self.play(id, pcm, whole: true)
+        }
+        return
       }
       schedule(frames)
     } catch {
@@ -334,7 +379,7 @@ final class VoiceBridge {
     turn += 1
     player?.stop()
     headStarted = 0
-    if window == nil { reassemble() }
+    if window == nil { reassemble() } else { warm(at: .now() + 0.05) }
   }
 
   private func fail(_ fault: String) {
@@ -430,5 +475,81 @@ private final class WireVoice {
     let stride = samples.stride
     for frame in 0..<Int(samples.frameLength) { to[frame] = from[0][frame * stride] }
     return voice
+  }
+}
+
+private final class Ear {
+  private static let least = 0.02
+  private static let queue = DispatchQueue(label: "wordperch.voice.ear", qos: .userInteractive)
+  let node: AVAudioSinkNode
+  let take: (UnsafePointer<AudioBufferList>, Int) -> Void
+  private let arrived: DispatchSourceUserDataAdd
+
+  init?(_ found: AVAudioFormat, _ wire: WireVoice, _ send: @escaping (Data) -> Void) {
+    let ring = Ring(frames: Int(found.sampleRate))
+    let least = Int(found.sampleRate * Self.least)
+    guard found.commonFormat == .pcmFormatFloat32,
+          let mono = AVAudioFormat(standardFormatWithSampleRate: found.sampleRate, channels: 1),
+          let samples = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: AVAudioFrameCount(ring.room)),
+          let to = samples.floatChannelData?[0] else { return nil }
+    let arrived = DispatchSource.makeUserDataAddSource(queue: Self.queue)
+    var waiting = 0
+    arrived.setEventHandler { [unowned arrived] in
+      waiting = min(ring.room, waiting + Int(arrived.data))
+      guard waiting >= least else { return }
+      ring.read(waiting, into: to)
+      samples.frameLength = AVAudioFrameCount(waiting)
+      waiting = 0
+      wire.bytes(samples).map(send)
+    }
+    arrived.activate()
+    self.arrived = arrived
+    let take = { (list: UnsafePointer<AudioBufferList>, frames: Int) in
+      ring.write(list, frames)
+      arrived.add(data: UInt(frames))
+    }
+    self.take = take
+    node = AVAudioSinkNode { _, frames, list in
+      take(list, Int(frames))
+      return noErr
+    }
+  }
+
+  deinit { arrived.cancel() }
+}
+
+private final class Ring {
+  let room: Int
+  private let samples: UnsafeMutablePointer<Float>
+  private var written = 0
+  private var taken = 0
+
+  init(frames: Int) {
+    room = frames
+    samples = .allocate(capacity: frames)
+    samples.initialize(repeating: 0, count: frames)
+  }
+
+  deinit { samples.deallocate() }
+
+  func write(_ list: UnsafePointer<AudioBufferList>, _ frames: Int) {
+    let first = list.pointee.mBuffers
+    guard let from = first.mData?.assumingMemoryBound(to: Float.self) else { return }
+    let stride = max(1, Int(first.mNumberChannels))
+    var at = written
+    for frame in 0..<frames {
+      samples[at] = from[frame * stride]
+      at += 1
+      if at == room { at = 0 }
+    }
+    written = at
+  }
+
+  func read(_ frames: Int, into to: UnsafeMutablePointer<Float>) {
+    for frame in 0..<frames {
+      to[frame] = samples[taken]
+      taken += 1
+      if taken == room { taken = 0 }
+    }
   }
 }

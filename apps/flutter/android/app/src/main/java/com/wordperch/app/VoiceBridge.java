@@ -103,7 +103,7 @@ final class VoiceBridge {
     }
 
     private void read(AudioRecord mic, int id) {
-        short[] samples = new short[RATE / 10];
+        short[] samples = new short[RATE / 50];
         try {
             while (microphone == mic) {
                 int count = mic.read(samples, 0, samples.length);
