@@ -86,28 +86,13 @@ class _ChapterScroll extends State<ChapterScroll> {
   void initState() {
     super.initState();
     widget.remote?.call(turn);
-    scroll.addListener(follow);
-    widget.passage?.level.addListener(follow);
     queue(false);
-  }
-
-  void follow() {
-    if (!scroll.hasClients) return;
-    final raised = lift * (widget.passage?.level.value.clamp(0.0, 1.0) ?? 0);
-    widget.room?.scrolled.value = base + scroll.offset + raised;
   }
 
   @override
   void didUpdateWidget(ChapterScroll old) {
     super.didUpdateWidget(old);
     widget.remote?.call(turn);
-    if (widget.passage?.level != old.passage?.level) {
-      old.passage?.level.removeListener(follow);
-      widget.passage?.level.addListener(follow);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) follow();
-      });
-    }
     if (widget.location != old.location && widget.location != reported) {
       turnId++;
       final target = geometry.position(widget.location) - base;
@@ -131,7 +116,6 @@ class _ChapterScroll extends State<ChapterScroll> {
           !scroll.position.hasContentDimensions) {
         return;
       }
-      follow();
       final range = geometry.visible(
         base + scroll.offset,
         widget.room == null
@@ -147,7 +131,6 @@ class _ChapterScroll extends State<ChapterScroll> {
 
   @override
   void dispose() {
-    widget.passage?.level.removeListener(follow);
     scroll.dispose();
     super.dispose();
   }

@@ -31,6 +31,7 @@ import 'notes/writing.dart';
 import 'page_body.dart';
 import 'page_controls.dart';
 import 'page_heading.dart';
+import 'page_room.dart';
 import 'places.dart';
 import 'player_pull.dart';
 import 'printed_reader.dart';
@@ -151,7 +152,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   late final talkDesk = voiceDesk(widget.session);
   TvPlaces? tvPlaces;
   bool busy = false, controls = false, showModes = false, carried = false;
-  bool listeningIndex = false;
+  bool listeningIndex = false, arrived = false;
 
   void dismissIndex() => setState(() => listeningIndex = false);
   void hide() {
@@ -170,6 +171,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!arrived) controls = pageMeetsEdges(context);
+    arrived = true;
     mobilePace = displayOf(context).mobile;
     reader?.playback.mobilePace = mobilePace;
     if (mobilePace) unawaited(widget.session.focusProfile.ready);
@@ -219,7 +222,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       r.openAnother = (book) => close(next: book);
       bool active() =>
           mounted && !busy && ModalRoute.of(context)?.isCurrent == true;
-      widget.session.tv?.attach(r, () => active() && !controls);
+      widget.session.tv?.attach(
+        r,
+        () => active() && (!controls || pageMeetsEdges(context)),
+      );
       widget.session.openPage(
         this,
         () => (book: widget.book.id, href: r.href, offset: r.offset),
@@ -577,7 +583,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           cancel();
           return;
         }
-        if (controls && reader?.listening != true) {
+        if (controls && reader?.listening != true && !pageMeetsEdges(context)) {
           hide();
           return;
         }
@@ -761,11 +767,14 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                       ),
                     );
                   }
+                  final edges = pageMeetsEdges(c);
                   final body = PageBody(
                     r,
                     (range) => note(range, exact: true),
                     linkedPassage: widget.href,
-                    reveal: reveal,
+                    reveal: edges && controls ? hide : reveal,
+                    turned: edges ? hide : null,
+                    barsShown: edges && controls,
                     end: ChapterEnd(
                       widget.session,
                       widget.book,
@@ -894,13 +903,13 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                         widget.book,
                         close: close,
                         find: find,
-                        controls: controls,
+                        controls: controls && !edges,
                         dock: focusDock,
                         remoteDock: d.couch && r.focus ? dock() : null,
                         busy: busy,
                         page: pageMode ? page() : null,
                         escape: () {
-                          if (controls) {
+                          if (controls && !edges) {
                             hide();
                             return;
                           }
@@ -934,7 +943,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
             if (reader case final r? when carried && displayOf(context).mobile)
               CarriedPlace(
                 r,
-                hidden: controls,
+                hidden: controls && !pageMeetsEdges(context),
+                raised:
+                    pageMeetsEdges(context) &&
+                    (controls || MediaQuery.accessibleNavigationOf(context)),
                 go: load,
                 contents: () => chapters(
                   context,

@@ -36,16 +36,11 @@ class PageRoom extends InheritedWidget {
     required this.top,
     required this.foot,
     required this.clear,
-    required this.scrolled,
     required super.child,
     super.key,
   });
 
-  factory PageRoom.behindBars(
-    BuildContext context, {
-    required ValueNotifier<double> scrolled,
-    required Widget child,
-  }) {
+  factory PageRoom.behindBars(BuildContext context, {required Widget child}) {
     final safe = MediaQuery.paddingOf(context);
     double inset({required bool paged}) =>
         safe.bottom +
@@ -54,21 +49,16 @@ class PageRoom extends InheritedWidget {
       top: safe.top + pageHeadingHeight(context),
       foot: inset(paged: false),
       clear: inset(paged: true),
-      scrolled: scrolled,
       child: child,
     );
   }
 
   final double top, foot, clear;
-  final ValueNotifier<double> scrolled;
 
   static PageRoom? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PageRoom>();
 
   @override
   bool updateShouldNotify(PageRoom old) =>
-      old.top != top ||
-      old.foot != foot ||
-      old.clear != clear ||
-      old.scrolled != scrolled;
+      old.top != top || old.foot != foot || old.clear != clear;
 }

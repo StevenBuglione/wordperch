@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/phone_clock.dart';
 import '../../ui/typography.dart';
 
 class PreviewStatus extends StatelessWidget {
@@ -14,24 +15,35 @@ class PreviewStatus extends StatelessWidget {
     left: 0,
     right: 0,
     height: 59,
-    child: ExcludeSemantics(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => ServicesBinding.instance.channelBuffers.push(
-          SystemChannels.statusBar.name,
-          SystemChannels.statusBar.codec.encodeMethodCall(
-            const MethodCall('handleScrollToTop'),
-          ),
-          (_) {},
+    child: ValueListenableBuilder(
+      valueListenable: PhoneClock.hidden,
+      builder: (context, hidden, child) => IgnorePointer(
+        ignoring: hidden,
+        child: AnimatedOpacity(
+          opacity: hidden ? 0 : 1,
+          duration: const Duration(milliseconds: 200),
+          child: child,
         ),
-        child: ValueListenableBuilder(
-          valueListenable: ink,
-          builder: (context, ink, _) => TweenAnimationBuilder(
-            tween: ColorTween(
-              end: ink == Brightness.light ? Colors.white : Colors.black,
+      ),
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => ServicesBinding.instance.channelBuffers.push(
+            SystemChannels.statusBar.name,
+            SystemChannels.statusBar.codec.encodeMethodCall(
+              const MethodCall('handleScrollToTop'),
             ),
-            duration: const Duration(milliseconds: 180),
-            builder: (context, color, _) => _marks(color!),
+            (_) {},
+          ),
+          child: ValueListenableBuilder(
+            valueListenable: ink,
+            builder: (context, ink, _) => TweenAnimationBuilder(
+              tween: ColorTween(
+                end: ink == Brightness.light ? Colors.white : Colors.black,
+              ),
+              duration: const Duration(milliseconds: 180),
+              builder: (context, color, _) => _marks(color!),
+            ),
           ),
         ),
       ),

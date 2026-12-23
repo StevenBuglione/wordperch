@@ -15,6 +15,7 @@ import 'page_format.dart';
 import 'page_heading.dart';
 import 'page_icons.dart';
 import 'page_room.dart';
+import 'phone_reading_page.dart';
 import 'quiet_page.dart';
 import 'reading_dock.dart';
 import 'reading_session.dart';
@@ -103,33 +104,60 @@ class _ReadingStill extends State<ReadingStill> {
     super.dispose();
   }
 
+  Widget _phone(BuildContext context, ReadingSession r, Widget page) {
+    final asks = widget.session.reader.canAsk;
+    return PhoneReadingPage(
+      r: r,
+      title: widget.spot.book.title,
+      shown: true,
+      back: () {},
+      bookmark: circle(
+        context.words.clientAddBookmark,
+        Icons.bookmark_border_rounded,
+        () {},
+        flat: true,
+        tint: pageInk(r),
+      ),
+      more: (_) {},
+      dock: (progress, {required resting}) => ReadingDock(
+        r,
+        contents: () {},
+        display: (_) {},
+        xray: asks ? () {} : null,
+        ask: asks && !widget.session.offline ? () {} : null,
+        progress: progress,
+      ),
+      child: page,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = reading, session = widget.session, spot = widget.spot;
     final close = widget.close;
     final focus = spot.way == ReadingWay.focus;
     final top = pageHeadingHeight(context);
+    final edges = pageMeetsEdges(context);
+    Widget body(ReadingSession r) =>
+        PageBody(r, (_) {}, still: true, end: const SizedBox.shrink());
     final page = r == null
         ? OpeningPage(spot.book.title, resuming: true, chapter: spot.chapter)
         : ColoredBox(
             color: PageTone.of(r).palette(context).background,
             child: SafeArea(
-              top: !pageMeetsEdges(context),
-              bottom: !pageMeetsEdges(context),
-              child: QuietPage(
-                session,
-                spot.book,
-                r,
-                back: () {},
-                display: () {},
-                switchModes: () {},
-                child: PageBody(
-                  r,
-                  (_) {},
-                  still: true,
-                  end: const SizedBox.shrink(),
-                ),
-              ),
+              top: !edges,
+              bottom: !edges,
+              child: edges
+                  ? _phone(context, r, body(r))
+                  : QuietPage(
+                      session,
+                      spot.book,
+                      r,
+                      back: () {},
+                      display: () {},
+                      switchModes: () {},
+                      child: body(r),
+                    ),
             ),
           );
     return Stack(
@@ -171,7 +199,7 @@ class _ReadingStill extends State<ReadingStill> {
         if (close != null)
           Positioned(
             top: focus ? 16 : (top - 44) / 2,
-            left: focus || centerPageHeading(context) ? 12 : 10,
+            left: focus || edges ? 12 : 10,
             child: SafeArea(
               child: r != null
                   ? Press(

@@ -29,7 +29,7 @@ The player has no separate Settings menu.
 
 ## Progress
 
-On phones, Focus shows the percentage and estimated time left just above the progress line. It stays visible during playback and follows the preview while scrubbing. The estimate uses the active RSVP speed, group size and punctuation delays. In Page mode the line is the top row of the glass dock, with the chapter's percentage beside it. A scrolling page has no line while its controls are hidden. **Settings → Reading** has independent switches for Page (off by default) and Focus (on by default). Other displays keep their previous settings.
+On phones, Focus shows the percentage and estimated time left just above the progress line. It stays visible during playback and follows the preview while scrubbing. The estimate uses the active RSVP speed, group size and punctuation delays. In Page mode the line is the top row of the glass dock, with the chapter's percentage beside it. The line hides with the controls. **Settings → Reading** has independent switches for Page (off by default) and Focus (on by default). Other displays keep their previous settings.
 
 - **A tap on the line**, or Down to it with a remote, shows a small popover for 3 seconds (`ProgressPopover` in `lib/reader/focus/progress.dart`): "Chapter 42%" over "6 min left", and "Book 31%" over "4 h 10 m left". A tap closes it sooner. A drag along the line seeks.
 - **Contents** opens with the same two lines, "Chapter 42% · 6 min left" and "Book 31% · 4 h 10 m", on touch and TV.

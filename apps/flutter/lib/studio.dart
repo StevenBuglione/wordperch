@@ -13,6 +13,7 @@ import 'reader/voice/talk.dart';
 import 'speech/dictation.dart';
 import 'speech/speaker.dart';
 import 'studio/catalog.dart';
+import 'studio/chat_preview/status.dart';
 import 'studio/components.dart';
 import 'studio/driver.dart';
 import 'studio/library.dart';
@@ -20,6 +21,7 @@ import 'studio/sample_plugins.dart';
 import 'studio/speech.dart';
 import 'studio/voice.dart';
 import 'ui/adaptive.dart';
+import 'ui/clock_ink.dart';
 
 @JS('wpStudio')
 external set _drive(JSFunction callback);
@@ -118,7 +120,9 @@ Future<void> _start() async {
                 display.couch,
                 phoneScreen: display.mobile,
                 tabletScreen: display.tabletTools,
-                child: app!,
+                child: display.mobile && query['clock'] == 'on'
+                    ? _WithClock(app!)
+                    : app!,
               ),
             ),
           );
@@ -149,4 +153,38 @@ Future<void> _start() async {
     final commandHandler = Zone.current.bindUnaryCallback(drive);
     _drive = ((JSString command) => commandHandler(command).toJS).toJS;
   });
+}
+
+class _WithClock extends StatefulWidget {
+  const _WithClock(this.app);
+  final Widget app;
+
+  @override
+  State<_WithClock> createState() => _WithClockState();
+}
+
+class _WithClockState extends State<_WithClock> {
+  final ink = ValueNotifier(Brightness.light);
+
+  @override
+  void dispose() {
+    ink.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.ltr,
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        ClockInk(
+          resting: Brightness.light,
+          show: (next) => ink.value = next,
+          child: widget.app,
+        ),
+        PreviewStatus(ink),
+      ],
+    ),
+  );
 }

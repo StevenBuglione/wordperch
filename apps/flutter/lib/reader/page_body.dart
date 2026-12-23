@@ -34,13 +34,15 @@ class PageBody extends StatefulWidget {
     this.still = false,
     this.linkedPassage,
     this.reveal,
+    this.turned,
+    this.barsShown = false,
     this.ask,
     this.highlight,
     required this.end,
     super.key,
   });
-  final bool still;
-  final VoidCallback? reveal;
+  final bool still, barsShown;
+  final VoidCallback? reveal, turned;
   final String? linkedPassage;
   final ReadingSession reader;
   final Widget end;
@@ -84,7 +86,10 @@ class _PageBody extends State<PageBody> {
           ModalRoute.of(context)?.isCurrent != true) {
         return;
       }
-      if (!continuous && x != null && (x < .22 || x > .78)) {
+      if (!continuous &&
+          !widget.barsShown &&
+          x != null &&
+          (x < .22 || x > .78)) {
         turn(x > .78);
       } else {
         widget.reveal?.call();
@@ -194,6 +199,7 @@ class _PageBody extends State<PageBody> {
               }
               if (!continuous) expose(r, (start: page.start, end: page.end));
               void turn(bool next) {
+                widget.turned?.call();
                 if (selection != null) setState(() => selection = null);
                 if (next) {
                   if (page.end < r.text.length) {

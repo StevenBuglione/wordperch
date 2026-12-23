@@ -21,12 +21,15 @@ class ReadingDock extends StatefulWidget {
     this.close,
     this.initiallyChoosing = false,
     this.progress,
+    this.choosing,
+    this.resting = false,
   });
   final ReadingSession reader;
   final VoidCallback contents;
   final VoidCallback? ask, xray, talk, chooseMode, close;
   final ValueChanged<BuildContext>? display;
-  final bool initiallyChoosing;
+  final bool initiallyChoosing, resting;
+  final VoidCallback? choosing;
   final Widget? progress;
   @override
   State<ReadingDock> createState() => _ReadingDock();
@@ -34,6 +37,13 @@ class ReadingDock extends StatefulWidget {
 
 class _ReadingDock extends State<ReadingDock> {
   late bool choosing = widget.initiallyChoosing;
+
+  @override
+  void didUpdateWidget(ReadingDock old) {
+    super.didUpdateWidget(old);
+    if (widget.resting) choosing = false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = widget.reader, w = context.words, tones = Tones.of(context);
@@ -65,6 +75,7 @@ class _ReadingDock extends State<ReadingDock> {
         r.pause();
       }
       setState(() => choosing = !choosing);
+      if (choosing) widget.choosing?.call();
     }
 
     if ((d.short || d.panelLayout) && r.focus && !r.listening && choosing) {

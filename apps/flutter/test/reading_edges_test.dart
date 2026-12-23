@@ -49,11 +49,13 @@ Future<void> _open(PhoneTour tour) async {
   await tour.settle(40);
 }
 
-Future<void> _reveal(PhoneTour tour) async {
+Finder get _dock => find.byType(PhoneReadingDock).hitTestable();
+
+Future<void> _tapPage(PhoneTour tour, {required bool shows}) async {
   final screen = tour.tester.view.physicalSize;
   await tour.tester.tapAt(screen.center(Offset.zero));
   await tour.settle();
-  expect(find.byType(PhoneReadingDock), findsOneWidget);
+  expect(_dock, shows ? findsOneWidget : findsNothing);
 }
 
 void main() {
@@ -78,14 +80,9 @@ void main() {
           await _open(tour);
           final page = _place(find.byType(ChapterScroll));
           expect((page.top, page.bottom), (0, screen.height));
-          expect(find.byType(PageTimeline), findsNothing);
-          expect(_overThePage(tester), isEmpty);
-          await _reveal(tour);
           expect(_overThePage(tester), isEmpty);
           final dock = _place(find.byType(PhoneReadingDock));
           expect(_lines().any((line) => line.bottom > dock.top), isTrue);
-          await tester.tapAt(const Offset(200, 400));
-          await tour.settle();
           for (var i = 0; i < 40; i++) {
             await tester.drag(
               find.byType(ChapterScroll),
@@ -95,6 +92,8 @@ void main() {
             await tester.pump(const Duration(milliseconds: 60));
           }
           await tour.settle();
+          expect(_dock, findsNothing);
+          expect(_overThePage(tester), isEmpty);
           final end = _place(find.byType(ChapterEnd));
           expect(end.bottom, lessThanOrEqualTo(dock.top));
           for (final line in _lines()) {
@@ -116,18 +115,20 @@ void main() {
         (tour) async {
           await _open(tour);
           expect(_overThePage(tester), isEmpty);
-          await _reveal(tour);
           final dock = _place(find.byType(PhoneReadingDock));
           for (var page = 0; page < 3; page++) {
             expect(_lines(), isNotEmpty);
             for (final line in _lines()) {
               expect(line.bottom, lessThan(dock.top));
             }
-            await tester.tapAt(const Offset(200, 400));
-            await tour.settle();
+            final still = _lines().toList();
+            await _tapPage(tour, shows: false);
+            expect(_overThePage(tester), isEmpty);
+            expect(_lines(), still);
             await tester.tapAt(Offset(width - 12, 400));
             await tour.settle();
-            await _reveal(tour);
+            expect(_dock, findsNothing);
+            await _tapPage(tour, shows: true);
           }
         },
       );

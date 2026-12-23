@@ -64,6 +64,12 @@ class Driver {
       if (node.widget case TickerMode(enabled: false)) return;
       if (node.widget case Offstage(offstage: true)) return;
       if (node.widget case Visibility(visible: false)) return;
+      if (node.widget case FadeTransition(
+        :final opacity,
+        alwaysIncludeSemantics: true,
+      ) when opacity.isDismissed) {
+        return;
+      }
       elements.add(node);
       if (node case MultiChildRenderObjectElement(
         renderObject: RenderIndexedStack(:final index),
@@ -677,6 +683,9 @@ class Driver {
             break;
           }
         }
+      case '@center'
+          when controls.containsKey('@page') && controls.containsKey(expect):
+        break;
       case '@center':
         await _tap('@focus|@page');
       case '@start':

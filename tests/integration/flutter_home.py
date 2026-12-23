@@ -23,7 +23,12 @@ SIZES = {
 
 def inspect_controls(page, folder, preset, width, height, phone):
     expect(button(page, "Display")).to_be_in_viewport(timeout=15000)
-    expect(button(page, "More")).to_have_count(0)
+    # This check turns on the accessibility tree, as a screen reader does. An upright phone then keeps its controls.
+    kept = phone and width < height
+    if kept:
+        expect(button(page, "More")).to_be_in_viewport()
+    else:
+        expect(button(page, "More")).to_have_count(0)
     page.screenshot(path=folder / f"{preset}.png")
     pointer = page.touchscreen.tap if phone else page.mouse.click
     pointer(width / 2, height * .4)
@@ -48,7 +53,8 @@ def inspect_controls(page, folder, preset, width, height, phone):
     page.screenshot(path=folder / f"{preset}-controls.png")
     button(page, "Page").click()
     expect(button(page, "Focus")).to_have_count(0)
-    expect(button(page, "More")).to_have_count(0)
+    if not kept:
+        expect(button(page, "More")).to_have_count(0)
     expect(button(page, "Display")).to_be_in_viewport()
 
 
