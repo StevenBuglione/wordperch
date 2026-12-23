@@ -93,6 +93,12 @@ pub trait Backing: Send + Sync {
     fn stop(&self, id: &str);
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Ahead {
+    pub names: std::collections::HashSet<String>,
+    pub capital_nouns: bool,
+}
+
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each flag is one independent thing the app asked for"
@@ -109,6 +115,7 @@ pub struct Talk<D: Db, I: Hosts<D>> {
     pub title: String,
     pub passage: String,
     pub read: Option<Scope>,
+    pub ahead: Ahead,
     pub thread: Option<String>,
     pub earlier: Vec<EarlierMessage>,
     pub model: Option<String>,

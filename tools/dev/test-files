@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Run the tests outside Cargo and Flutter, and fail when a test file is neither run by the gate nor listed.
+
+    tools/dev/test-files check          # every test file is run, or tests/gate.toml says why not
+    tools/dev/test-files run            # check, then the Python, Node and Go tests a builder can run
+    tools/dev/test-files run --clone    # the ones that need this clone's Git history or a person's computer
+    tools/dev/test-files run --server   # the checks of a built server (tools/dev/rust-gate server-run calls this)
+
+`run` starts the tests side by side and prints how long each took and how many it skipped. It finds test_*.py, *.test.mjs
+and Go tests by name, so a new one runs without being listed. With --clone a skipped test fails, because no other part of
+the gate can run it. Node and Go come from Nix where they aren't installed; on a
+builder with neither, their tests are named as not run. tools/dev/flutter-gate runs the first and the last, and
+tools/dev/main-gate the second.
+"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from fnmatch import fnmatchcase
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import tomllib
+
+ROOT = Path(__file__).resolve().parents[2]
+TABLE = "tests/gate.toml"
+# What counts as a test file: by name anywhere, and every program in tests/integration.
+NAMED = re.compile(r"(^|/)(test_[^/]+\.py|[^/]+_test\.(py|go|dart)|[^/]+\.test\.(mjs|js|ts)|[^/]*Tests?\.(kt|java|swift))$"
+                   r"|(^|/)[^/]*Tests/[^/]+\.swift$|^(crates|plugins|tools|xtask)/(.*/)?tests(\.rs|/.*\.rs)$"
+                   r"|^tests/integration/")
+BUILT = {".git", ".dart_tool", "build", "node_modules", "target", "__pycache__", ".gradle", "Pods"}
+LIMIT = 900
+
+
+def files(root):
+    """Git's files, or on a builder, which has only a copy, every file outside build output."""
+    listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=root,
+                            capture_output=True, text=True)
+    if listed.returncode == 0:
+        return sorted(name for name in set(listed.stdout.split("\0")) if name and (root / name).is_file())
+    found = []
+    for folder, folders, names in os.walk(root):
+        folders[:] = [name for name in folders if name not in BUILT]
+        found += [(Path(folder) / name).relative_to(root).as_posix() for name in names]
+    return sorted(found)
+
+
+def matches(name, pattern):
+    return name.startswith(pattern[:-2]) if pattern.endswith("/**") else fnmatchcase(name, pattern)
+
+
+class Tests:
+    def __init__(self, root):
+        self.table = tomllib.loads((root / TABLE).read_text())
+        self.all = [name for name in files(root) if NAMED.search(name)]
+        listed = [*self.groups("elsewhere", "by"), *self.groups("helper", "why"), *self.groups("by_hand", "why")]
+        self.reasons = [(pattern, reason) for reason, patterns in listed for pattern in patterns]
+        self.named = [*self.table.get("clone", []), *self.table.get("server", [])]
+        self.reasons += [(name, "tools/dev/test-files") for name in self.named]
+
+    def groups(self, kind, reason):
+        return [(group.get(reason, ""), group["files"]) for group in self.table.get(kind, [])]
+
+    def found(self):
+        """The tests this tool runs without being told: what each is, by name."""
+        kinds = {"python": r"(^|/)test_[^/]+\.py$", "node": r"\.test\.mjs$", "go": r"_test\.go$"}
+        return {kind: [name for name in self.all if re.search(pattern, name) and not self.listed(name)]
+                for kind, pattern in kinds.items()}
+
+    def listed(self, name):
+        return [reason for pattern, reason in self.reasons if matches(name, pattern)]
+
+    def problems(self):
+        ours = {name for names in self.found().values() for name in names}
+        for name in self.all:
+            reasons = self.listed(name)
+            if not reasons and name not in ours:
+                yield f"{name} is a test file that nothing runs. Name it test_*.py to have it run, or say in {TABLE} why not."
+            if len(reasons) > 1:
+                yield f"{name} is in {TABLE} {len(reasons)} times."
+        for pattern, reason in self.reasons:
+            if not reason.strip():
+                yield f"{pattern} has no reason in {TABLE}."
+            if not any(matches(name, pattern) for name in self.all):
+                yield f"{TABLE} lists {pattern}, which matches no test file."
+
+
+def program(name, package):
+    """The command that starts Node or Go here, from Nix where it isn't installed, or nothing."""
+    if shutil.which(name):
+        return [shutil.which(name)]
+    if not shutil.which("nix"):
+        return None
+    flake = subprocess.run([ROOT / "tools/dev/rust-flake", "shell"], capture_output=True, text=True, check=True).stdout.strip()
+    found = subprocess.run(["nix", "shell", "--inputs-from", flake, f"nixpkgs#{package}", "--command", "sh", "-c",
+                            f"command -v {name}"], capture_output=True, text=True, check=True)
+    return [found.stdout.strip()]
+
+
+def sealed(home):
+    """No sign-in, key or real home for the tests that can't import sealed_tests."""
+    kept = {name: os.environ[name] for name in ("PATH", "LANG", "TMPDIR") if name in os.environ}
+    cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "wordperch/go"
+    return {**kept, "HOME": home, "WORDPERCH_TEST": "1", "GOCACHE": str(cache), "GOPATH": f"{home}/go",
+            "GOTOOLCHAIN": "local", "GOFLAGS": "-mod=readonly", "GOPROXY": "off", "CGO_ENABLED": "0"}
+
+
+def python(name):
+    path = Path(name)
+    return [sys.executable, "-m", "unittest", "discover", "-s", str(path.parent), "-p", path.name]
+
+
+def run(job):
+    name, command, folder, env = job
+    started = time.monotonic()
+    try:
+        done = subprocess.run(command, cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True, errors="replace", timeout=LIMIT)
+        code, output = done.returncode, done.stdout
+    except subprocess.TimeoutExpired as late:
+        code, output = 1, f"{late.stdout or ''}\nIt took more than {LIMIT} seconds."
+    if "unittest" in command:
+        ran = re.search(r"^Ran (\d+) tests?", output, re.MULTILINE)
+        if code in (0, 5) and (not ran or ran[1] == "0"):
+            code, output = 1, output + "\nIt ran no tests."
+    skipped = re.search(r"skipped=(\d+)|^# skipped ([1-9]\d*)", output, re.MULTILINE)
+    return name, code, time.monotonic() - started, skipped and (skipped[1] or skipped[2]), output
+
+
+def jobs(tests, group, home):
+    if group == "server":
+        if not shutil.which("flutter"):
+            cache = Path.home() / ".cache/wordperch"
+            os.environ["PATH"] = f"{cache}/sdk-3.50.3/flutter/bin:{cache}/flutter-review/sdk/bin:{os.environ['PATH']}"
+        return [(name, [sys.executable, name], ROOT, None) for name in tests.table["server"]], []
+    if group == "clone":
+        return [(name, python(name), ROOT, None) for name in tests.table["clone"]], []
+    found = tests.found()
+    out, absent = [(name, python(name), ROOT, None) for name in found["python"]], []
+    env = sealed(home)
+    node = found["node"] and program("node", "nodejs")
+    out += [(name, [*node, "--test", name], ROOT, env) for name in found["node"]] if node else []
+    absent += [] if node else found["node"]
+    go = found["go"] and program("go", "go")
+    packages = sorted({str(Path(name).parent) for name in found["go"]})
+    out += [(name, [*go, "test", "."], ROOT / name, env) for name in packages] if go else []
+    absent += [] if go else packages
+    return out, absent
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("action", choices=("check", "run"))
+    where = parser.add_mutually_exclusive_group()
+    where.add_argument("--clone", dest="group", action="store_const", const="clone", default="builder")
+    where.add_argument("--server", dest="group", action="store_const", const="server")
+    options = parser.parse_args()
+    tests = Tests(ROOT)
+    problems = list(tests.problems())
+    for problem in problems:
+        print(f"test-files: {problem}", file=sys.stderr)
+    if options.action == "check" or problems:
+        print(f"test-files: {len(tests.all)} test files, {len(problems)} problems")
+        return 1 if problems else 0
+    failed = []
+    with tempfile.TemporaryDirectory(prefix="wordperch-test-files-") as home:
+        work, absent = jobs(tests, options.group, home)
+        with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
+            for name, code, seconds, skipped, output in pool.map(run, work):
+                if skipped and options.group == "clone":
+                    code, output = 1, output + "\nNo other part of the gate can run what it skipped."
+                note = f", {skipped} skipped here" if skipped else ""
+                print(f"{'ok    ' if code == 0 else 'FAILED'} {seconds:6.1f}s  {name}{note}", flush=True)
+                if code != 0:
+                    failed.append(name)
+                    print(output)
+    for name in absent:
+        print(f"not run         {name}: this machine has neither its language nor Nix")
+    print(f"test-files: {len(work) - len(failed)} of {len(work)} passed")
+    if failed:
+        print(f"test-files: failed: {' '.join(failed)}", file=sys.stderr)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -185,6 +185,10 @@ pub struct ImportReport {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub shelves: Option<i64>,
+    #[wire(description = "Books and chapters whose chosen music was put back.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub music: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub already_here: Option<i64>,

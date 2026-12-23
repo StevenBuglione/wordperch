@@ -1,0 +1,17 @@
+[package]
+name = "wordperch-sample-hello-music"
+description = "The Hello Music sample: streams background music from a music server whose address the owner enters."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wordperch-plugin.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

@@ -21,6 +21,7 @@ mod jobs;
 mod loans;
 mod me;
 mod metadata;
+mod music;
 mod note_drafts;
 mod notebook;
 mod notes;
@@ -100,6 +101,7 @@ pub fn paths() -> Vec<&'static PathItem> {
         series::PATHS,
         showcase::PATHS,
         speech::PATHS,
+        music::PATHS,
         voice::PATHS,
         release::PATHS,
         jobs::PATHS,

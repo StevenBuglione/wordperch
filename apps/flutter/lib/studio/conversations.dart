@@ -1,7 +1,9 @@
 import '../data/api.dart';
+import 'chat_preview/answers.dart';
+import 'sample_chapter.dart';
 
 class SampleChats {
-  SampleChats() {
+  SampleChats({this.connected = true}) {
     for (final sample in [
       (
         'maps',
@@ -75,6 +77,11 @@ class SampleChats {
       },
     ],
   };
+  static final _studying = RegExp(
+    'recap|catch me up|who’s who|quiz|pilot',
+    caseSensitive: false,
+  );
+  final bool connected;
   List<dynamic> favorites = [];
   final _threads = <String, Json>{
     'crossing': {
@@ -130,10 +137,10 @@ class SampleChats {
   Object? reply(String method, String path, Json input, List<Json> library) {
     if (path == 'me/ai/models') {
       return {
-        'accounts': [account],
-        'defaults': {'ask': choice},
+        'accounts': [if (connected) account],
+        'defaults': {if (connected) 'ask': choice},
         'favorites': favorites,
-        'recent': [choice],
+        'recent': [if (connected) choice],
       };
     }
     if (path == 'me/ai/models/favorites') {
@@ -181,6 +188,11 @@ class SampleChats {
         ],
       };
       final book = thread['book'] == 'test';
+      final question = input['text'] as String? ?? '';
+      final study = book && _studying.hasMatch(question)
+          ? scriptedAnswer(question, {'id': 'test', 'title': 'The River Gate'})
+          : null;
+      final cited = study == null ? (book ? riverLine : null) : study.cited;
       messages.addAll([
         q,
         {
@@ -189,17 +201,18 @@ class SampleChats {
           'parts': [
             {
               'type': 'text',
-              'text': book
+              'text': study != null
+                  ? study.body
+                  : book
                   ? 'The river has changed since the map was drawn. The missing bridge makes that change impossible for Mara to ignore.'
                   : 'Try comparing what a character remembers with what they see. Save the difference as a question to revisit.',
             },
-            if (book)
+            if (cited != null)
               {
                 'type': 'citation',
                 'label': 'The River Gate · Chapter 1',
                 'chapter': 1,
-                'quote':
-                    'Only the river had changed. It was wider now, and the little bridge had gone.',
+                'quote': cited,
               },
           ],
         },

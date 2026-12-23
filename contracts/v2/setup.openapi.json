@@ -9140,6 +9140,464 @@
         "x-wordperch-display": "displayReadSpeech"
       }
     },
+    "/api/v2/admin/music": {
+      "get": {
+        "operationId": "getAdminMusic",
+        "description": "The folders WordPerch plays music from, and who may listen to each source.",
+        "responses": {
+          "200": {
+            "description": "The owner's music",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminMusic"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/music/folders": {
+      "post": {
+        "operationId": "addAdminMusicFolder",
+        "description": "Chooses a folder inside the music folder. Nothing in it is ever changed. It is read in the background.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicFolderChoice"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The owner's music",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminMusic"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/music/folders/{folder}": {
+      "parameters": [
+        {
+          "name": "folder",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "delete": {
+        "operationId": "removeAdminMusicFolder",
+        "description": "Forgets the folder. The files and what readers chose are kept.",
+        "responses": {
+          "200": {
+            "description": "The owner's music",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminMusic"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/music/scan": {
+      "post": {
+        "operationId": "scanAdminMusic",
+        "description": "Looks for changes now instead of within a minute.",
+        "responses": {
+          "202": {"description": "The scan starts"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/music/sources/{source}/readers": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "put": {
+        "operationId": "setAdminMusicReaders",
+        "description": "Says who may use a source. A reader who no longer may is stopped at once.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicReaders"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The owner's music",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminMusic"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/music": {
+      "get": {
+        "operationId": "getMeMusic",
+        "description": "The music this reader may play, and what each source can do. Nothing a source leaves out is offered or answered.",
+        "responses": {
+          "200": {
+            "description": "The sources",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicSources"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/music/{source}/items": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "get": {
+        "operationId": "getMeMusicItems",
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": true,
+            "description": "What to list. Only what the source says it can do is answered.",
+            "schema": {"type": "string", "enum": ["albums", "playlists", "tracks", "search", "inside"]}
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "With search",
+            "schema": {"type": "string", "maxLength": 200}
+          },
+          {
+            "name": "inside",
+            "in": "query",
+            "required": false,
+            "description": "With inside: the album or playlist",
+            "schema": {"type": "string", "maxLength": 500}
+          },
+          {"name": "cursor", "in": "query", "required": false, "schema": {"type": "string", "maxLength": 500}},
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/music/{source}/items/{item}": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        },
+        {"name": "item", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 500}}
+      ],
+      "get": {
+        "operationId": "getMeMusicItem",
+        "responses": {
+          "200": {
+            "description": "The album, playlist or track",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicItem"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/music/{source}/items/{item}/artwork": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        },
+        {"name": "item", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 500}}
+      ],
+      "get": {
+        "operationId": "getMeMusicArtwork",
+        "parameters": [
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "The longest side in pixels. The source may answer with another size.",
+            "schema": {"type": "integer", "minimum": 64, "maximum": 1024, "default": 320}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cover, as JPEG, PNG or WebP",
+            "content": {"image/*": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "204": {"description": "It has no cover"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/music/{source}/items/{item}/audio": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        },
+        {"name": "item", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 500}}
+      ],
+      "get": {
+        "operationId": "getMeMusicAudio",
+        "description": "The track as it is stored, never converted. The Content-Type says what it is, so an app can tell the reader when the device has no decoder for it.",
+        "parameters": [
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "description": "Bytes, as in RFC 9110",
+            "schema": {"type": "string"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The whole track",
+            "content": {"audio/*": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "206": {
+            "description": "The part asked for",
+            "content": {"audio/*": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "416": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/music/{source}/player": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "get": {
+        "operationId": "getMeMusicPlayer",
+        "description": "What a controlled player is playing for this reader. If the place they chose is gone, the answer is music_destination_gone and nothing plays until they ask again.",
+        "responses": {
+          "200": {
+            "description": "What is playing",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicPlaying"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "commandMeMusicPlayer",
+        "description": "Tells a controlled player what to do, at the place this reader chose and nowhere else.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicCommand"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "What is playing now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicPlaying"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/music/{source}/destinations": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "get": {
+        "operationId": "getMeMusicDestinations",
+        "responses": {
+          "200": {
+            "description": "The places it can play",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicDestinations"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "put": {
+        "operationId": "chooseMeMusicDestination",
+        "description": "Chooses where this reader hears the source. The place they used before is paused, and nothing starts by itself.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicDestinationChoice"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The places it can play",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicDestinations"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "leaveMeMusicDestination",
+        "description": "Pauses the music and lets the place go.",
+        "responses": {
+          "200": {
+            "description": "The places it can play",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicDestinations"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/books/{book}/music": {
+      "parameters": [
+        {"name": "book", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 64}}
+      ],
+      "get": {
+        "operationId": "getMeBookMusic",
+        "description": "The music this reader chose for a book and its chapters.",
+        "parameters": [
+          {
+            "name": "edition",
+            "in": "query",
+            "required": false,
+            "description": "The edition being read; chapter choices come back for it",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The reader's music for the book",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookMusic"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "put": {
+        "operationId": "setMeBookMusic",
+        "description": "Chooses music for the book or for chapters, chooses silence, takes a choice back, or switches music on or off.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookMusicChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The reader's music for the book",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookMusic"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/books/{book}/music/chapter": {
+      "parameters": [
+        {"name": "book", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 64}}
+      ],
+      "post": {
+        "operationId": "followMeBookMusic",
+        "description": "Says the reader moved to another chapter. If they switched music on for the book and the chapter has other music, a controlled player changes to it. The same music is never restarted, and nothing starts at a place that was lost.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicChapterChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The music for the chapter",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicFollowed"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/voice": {
       "get": {
         "operationId": "getAdminVoice",
@@ -10412,6 +10870,36 @@
           "running": {"type": "integer"},
           "queued": {"type": "integer"},
           "failed": {"type": "integer"}
+        }
+      },
+      "AdminMusic": {
+        "type": "object",
+        "required": ["reachable", "folders", "available", "sources"],
+        "properties": {
+          "reachable": {
+            "type": "boolean",
+            "description": "Whether the server can see the folder its music is mounted in"
+          },
+          "folders": {"type": "array", "items": {"$ref": "#/components/schemas/MusicFolder"}},
+          "available": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Folders inside the music folder that can still be chosen"
+          },
+          "sources": {"type": "array", "items": {"$ref": "#/components/schemas/AdminMusicSource"}}
+        }
+      },
+      "AdminMusicSource": {
+        "type": "object",
+        "required": ["id", "name", "readers"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "readers": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The readers who may use it. Nobody may until the owner says so."
+          }
         }
       },
       "AdminOpenRequest": {
@@ -12084,6 +12572,44 @@
           "rating": {"type": ["string", "null"], "description": "loved, liked or not; an empty string clears it."}
         }
       },
+      "BookMusic": {
+        "type": "object",
+        "required": ["on", "chapters"],
+        "properties": {
+          "on": {"type": "boolean", "description": "Whether the reader switched music on for this book. It starts off."},
+          "book": {
+            "$ref": "#/components/schemas/MusicChoice",
+            "description": "For every chapter without its own choice"
+          },
+          "chapters": {"type": "array", "items": {"$ref": "#/components/schemas/ChapterMusic"}}
+        }
+      },
+      "BookMusicChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "description": "Switches music on or off for this book. Choosing music alone doesn't. A button that uses this music for the book sends true with the choice."
+          },
+          "set": {
+            "$ref": "#/components/schemas/BookMusicSet",
+            "description": "music chooses source and item, none chooses silence, and nothing takes the choice back"
+          },
+          "source": {"type": "string"},
+          "item": {"type": "string"},
+          "edition": {
+            "type": "string",
+            "description": "The edition being read. It says which chapters come back, and is needed to choose for chapters."
+          },
+          "chapters": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The chapters to choose for. Left out, the choice is for the whole book."
+          }
+        }
+      },
+      "BookMusicSet": {"type": "string", "enum": ["music", "none", "nothing"]},
       "BookPrivacy": {
         "type": "object",
         "required": ["revision", "private"],
@@ -12187,6 +12713,11 @@
           "href": {"type": "string"},
           "marks": {"type": "array", "items": {"$ref": "#/components/schemas/ReadingMark"}}
         }
+      },
+      "ChapterMusic": {
+        "type": "object",
+        "required": ["href", "music"],
+        "properties": {"href": {"type": "string"}, "music": {"$ref": "#/components/schemas/MusicChoice"}}
       },
       "Checkpoint": {
         "type": "object",
@@ -13401,6 +13932,7 @@
           "finishes": {"type": "integer"},
           "goals": {"type": "integer"},
           "shelves": {"type": "integer", "description": "Collections and smart shelves put back."},
+          "music": {"type": "integer", "description": "Books and chapters whose chosen music was put back."},
           "alreadyHere": {"type": "integer"},
           "missingBooks": {"type": "array", "items": {"type": "string"}},
           "unplaced": {"type": "array", "items": {"type": "string"}}
@@ -14010,6 +14542,236 @@
           "coldP95Ms": {"type": "integer"},
           "warmP95Ms": {"type": "integer"}
         }
+      },
+      "MusicAction": {
+        "type": "string",
+        "enum": ["play", "pause", "next", "previous", "seek", "volume", "repeat", "shuffle"]
+      },
+      "MusicCapabilities": {
+        "type": "object",
+        "required": ["streams", "controls", "lists", "searches", "artwork", "metadata", "destinations", "actions"],
+        "properties": {
+          "streams": {"type": "boolean", "description": "Whether it sends audio for this device to play"},
+          "controls": {"type": "boolean", "description": "Whether it plays somewhere else and is told what to do"},
+          "lists": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "What can be listed: albums, playlists or tracks. Ignore a name you don't know."
+          },
+          "searches": {"type": "boolean"},
+          "artwork": {"type": "boolean", "description": "Covers. Without them, draw a plain cover from the title."},
+          "metadata": {
+            "type": "boolean",
+            "description": "Artist, album, length and the like. Without them, only titles are known."
+          },
+          "destinations": {
+            "type": "boolean",
+            "description": "Whether a place to play has to be chosen before anything plays"
+          },
+          "actions": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "What a controlled player can be told, as in MusicAction; empty for a source that only streams. Ignore a name you don't know."
+          }
+        }
+      },
+      "MusicChapterChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["edition", "from", "to"],
+        "properties": {
+          "edition": {"type": "string"},
+          "from": {"type": "string", "description": "The chapter just left"},
+          "to": {"type": "string", "description": "The chapter now being read"}
+        }
+      },
+      "MusicChoice": {
+        "type": "object",
+        "required": ["kind", "available"],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/MusicChoiceKind",
+            "description": "none is the reader's choice of silence, which is not the same as having chosen nothing"
+          },
+          "source": {"type": "string"},
+          "item": {"type": "string"},
+          "title": {"type": "string", "description": "The title when it was chosen, to show even if the music is gone"},
+          "available": {
+            "type": "boolean",
+            "description": "Whether the reader can use its source now. The choice is kept either way."
+          }
+        }
+      },
+      "MusicChoiceKind": {"type": "string", "enum": ["album", "playlist", "track", "none"]},
+      "MusicCommand": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["action"],
+        "properties": {
+          "action": {"$ref": "#/components/schemas/MusicAction"},
+          "item": {
+            "type": "string",
+            "description": "With play: the album, playlist or track to start. Left out, what was paused carries on."
+          },
+          "seconds": {"type": "integer", "description": "With seek"},
+          "volume": {"type": "integer", "description": "With volume: 0 to 100"},
+          "repeat": {"$ref": "#/components/schemas/MusicRepeat", "description": "With repeat"},
+          "shuffle": {"type": "boolean", "description": "With shuffle"}
+        }
+      },
+      "MusicDestination": {
+        "type": "object",
+        "required": ["id", "name", "chosen", "busy"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "chosen": {"type": "boolean", "description": "Whether this reader chose it"},
+          "busy": {"type": "boolean", "description": "Whether another reader is using it, so it can't be chosen now"}
+        }
+      },
+      "MusicDestinationChoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["destination"],
+        "properties": {"destination": {"type": "string"}}
+      },
+      "MusicDestinations": {
+        "type": "object",
+        "required": ["destinations"],
+        "properties": {
+          "destinations": {"type": "array", "items": {"$ref": "#/components/schemas/MusicDestination"}},
+          "lost": {
+            "type": "string",
+            "description": "The name of the place this reader chose, once it is gone. Nothing plays until they choose again or press play."
+          }
+        }
+      },
+      "MusicDetails": {
+        "type": "object",
+        "properties": {
+          "artist": {"type": "string"},
+          "album": {"type": "string"},
+          "track": {"type": "integer"},
+          "disc": {"type": "integer"},
+          "seconds": {"type": "integer"},
+          "year": {"type": "integer"},
+          "genre": {"type": "string"}
+        }
+      },
+      "MusicFolder": {
+        "type": "object",
+        "required": ["id", "directory", "tracks", "playlists", "unplayable", "waiting", "skipped"],
+        "properties": {
+          "id": {"type": "string"},
+          "directory": {"type": "string"},
+          "tracks": {"type": "integer"},
+          "playlists": {"type": "integer"},
+          "unplayable": {
+            "type": "integer",
+            "description": "Music files that are damaged or in a format WordPerch can't play"
+          },
+          "waiting": {"type": "integer", "description": "Files found but not read yet"},
+          "skipped": {"type": "integer", "description": "Links, and files too odd or too many to use"},
+          "scannedAt": {"type": "integer", "format": "int64"},
+          "failure": {"type": "string", "description": "Why the last scan stopped early; what it knew before is kept"}
+        }
+      },
+      "MusicFolderChoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["directory"],
+        "properties": {
+          "directory": {
+            "type": "string",
+            "description": "One of the available folders, or empty for the whole music folder"
+          }
+        }
+      },
+      "MusicFollowed": {
+        "type": "object",
+        "required": ["changed", "started"],
+        "properties": {
+          "music": {
+            "$ref": "#/components/schemas/MusicChoice",
+            "description": "The music for the chapter; absent when nothing is chosen or music is off"
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "Whether the choice differs from the last chapter's. When it doesn't, the music carries on."
+          },
+          "started": {
+            "type": "boolean",
+            "description": "Whether a player elsewhere was told to play it. False for music this device plays itself."
+          }
+        }
+      },
+      "MusicItem": {
+        "type": "object",
+        "required": ["id", "kind", "title"],
+        "properties": {
+          "id": {"type": "string"},
+          "kind": {"$ref": "#/components/schemas/MusicItemKind"},
+          "title": {"type": "string"},
+          "details": {
+            "$ref": "#/components/schemas/MusicDetails",
+            "description": "Absent when the source knows only titles, and in what a player says is playing"
+          }
+        }
+      },
+      "MusicItemKind": {"type": "string", "enum": ["album", "playlist", "track"]},
+      "MusicPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/MusicItem"}},
+          "next": {"type": "string", "description": "Send it back as cursor for the next page; absent on the last one"}
+        }
+      },
+      "MusicPlaying": {
+        "type": "object",
+        "required": ["playing"],
+        "properties": {
+          "playing": {"type": "boolean"},
+          "item": {
+            "$ref": "#/components/schemas/MusicItem",
+            "description": "The album, playlist or track that was asked for"
+          },
+          "track": {"$ref": "#/components/schemas/MusicItem"},
+          "positionSeconds": {"type": "integer"},
+          "volume": {"type": "integer", "description": "0 to 100"},
+          "repeat": {"$ref": "#/components/schemas/MusicRepeat"},
+          "shuffle": {"type": "boolean"}
+        }
+      },
+      "MusicReaders": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["readers"],
+        "properties": {"readers": {"type": "array", "items": {"type": "string"}}}
+      },
+      "MusicRepeat": {"type": "string", "enum": ["off", "all", "one"]},
+      "MusicSource": {
+        "type": "object",
+        "required": ["id", "name", "destination", "paidBy", "can"],
+        "properties": {
+          "id": {"type": "string", "description": "server is the owner's own music files; anything else is a plugin"},
+          "name": {"type": "string"},
+          "destination": {
+            "type": "string",
+            "description": "The host names the source talks to, separated by commas; empty for the owner's own files"
+          },
+          "kept": {
+            "type": "string",
+            "description": "What the source says happens to what it is asked; absent when it says nothing"
+          },
+          "paidBy": {"$ref": "#/components/schemas/PluginPayer"},
+          "can": {"$ref": "#/components/schemas/MusicCapabilities"}
+        }
+      },
+      "MusicSources": {
+        "type": "object",
+        "required": ["sources"],
+        "properties": {"sources": {"type": "array", "items": {"$ref": "#/components/schemas/MusicSource"}}}
       },
       "NewAiThread": {
         "type": "object",

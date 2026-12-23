@@ -1,18 +1,27 @@
 use serde::{Deserialize, Serialize};
 
 use super::harness::HarnessSpec;
+use super::music::MusicSpec;
 use super::voice::{MODEL_SETTING, VoiceSpec};
 
 pub const SERVICE: &str = "network:service";
 const TEXT: &str = "text:read";
 pub const SINCE_MINOR: i32 = 1;
 const PROGRAM_FILES_SINCE: i32 = 2;
+const MUSIC_SINCE: i32 = 3;
 
 pub const LIBRARY: &str = "library";
 pub const AGENT_HARNESS: &str = "agent-harness";
 pub const READING_ALOUD: &str = "reading-aloud";
 pub const VOICE_AGENT: &str = "voice-agent";
-pub const CONTRACTS: [(&str, u32); 4] = [(LIBRARY, 1), (AGENT_HARNESS, 1), (READING_ALOUD, 1), (VOICE_AGENT, 1)];
+pub const BACKGROUND_MUSIC: &str = "background-music";
+pub const CONTRACTS: [(&str, u32); 5] = [
+    (LIBRARY, 1),
+    (AGENT_HARNESS, 1),
+    (READING_ALOUD, 1),
+    (VOICE_AGENT, 1),
+    (BACKGROUND_MUSIC, 1),
+];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -87,6 +96,7 @@ pub struct Declared<'a> {
     pub reads: &'a [String],
     pub harness: Option<&'a HarnessSpec>,
     pub voice: Option<&'a VoiceSpec>,
+    pub music: Option<&'a MusicSpec>,
     pub settings: &'a [&'a str],
 }
 
@@ -189,7 +199,27 @@ impl Declared<'_> {
         }
         self.harnessed(&mut out);
         self.voiced(&mut out);
+        self.musical(&mut out);
         out
+    }
+
+    fn musical(&self, out: &mut Vec<String>) {
+        let provides = self.provides.iter().any(|one| one.contract == BACKGROUND_MUSIC);
+        if self.api_minor < MUSIC_SINCE && (provides || self.music.is_some()) {
+            out.push("music and 'background-music' need \"apiMinor\": 3".into());
+        }
+        let apart = |permission: &String| permission == "storage" || permission.starts_with("network:");
+        if provides && (self.provides.len() > 1 || !self.permissions.iter().all(apart)) {
+            out.push("a music plugin asks for 'storage' and 'network:' permissions only, and provides nothing else, because it never learns what is read".into());
+        }
+        match self.music {
+            Some(_) if !provides => out.push("music needs 'background-music' in provides".into()),
+            Some(music) => out.extend(music.problems()),
+            None if provides => {
+                out.push("background-music needs a music section that says how it plays and what it lists".into());
+            }
+            None => {}
+        }
     }
 
     fn voiced(&self, out: &mut Vec<String>) {

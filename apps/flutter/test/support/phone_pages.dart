@@ -406,7 +406,7 @@ final phonePages = <PhonePage>[
     await t.settle();
     await t.tapStarting('The old map shows a bridge');
   }),
-  PhonePage('The page', (t) => t.visit(['reader', 'test']), flows: false),
+  PhonePage('The page', (t) => t.visit(['reader', 'test'])),
   _link(
     'Page contents',
     ['reader', 'test'],
@@ -570,6 +570,7 @@ final phonePages = <PhonePage>[
   _server('Add a library', 'libraries', ['Add WordPerch']),
   _server('Invite a reader', 'readers', ['Invite a WordPerch reader']),
   _server('Server name', '', ['Server name']),
+  _server('Server update', '', ['Updates']),
   _server('A backup', 'backups', ['Nightly · 1.2 GB']),
   _server('Messages', 'feedback'),
   PhonePage(

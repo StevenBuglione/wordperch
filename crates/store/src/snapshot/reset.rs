@@ -4,7 +4,7 @@ use rusqlite::{Connection, OptionalExtension as _};
 
 use super::SnapshotError;
 
-pub(super) const CLEARED: [&str; 24] = [
+pub(super) const CLEARED: [&str; 25] = [
     "admin_session_device",
     "admin_approval",
     "admin_trusted_device",
@@ -29,6 +29,7 @@ pub(super) const CLEARED: [&str; 24] = [
     "plugin_setup",
     "reader_ai_answer",
     "development_mode",
+    "music_destination",
 ];
 
 pub(crate) const KEPT_TODAY: [&str; 16] = [

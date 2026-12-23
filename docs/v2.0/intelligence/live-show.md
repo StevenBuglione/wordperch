@@ -70,7 +70,15 @@ If a step fails, stop and note the step and the time. Never copy the words into 
 
 - **Nothing here has run with a real account.** Only a live check can say how the voice words what the agent found, when it says it is looking, whether the tools connect while it talks, and how quickly it stops.
 - A voice says no times for single words, so a picture's moment is estimated from the share of the sound that was heard.
-- Names are found by their capital letter. German nouns can be mistaken for names, names in Chinese, Japanese and Korean aren't found, and a spoiler written in lower case isn't caught. English question words such as How are never taken for names, so a question can open with one.
+- Names are found by their capital letter. A capitalised word the reader hasn't met is refused in two cases:
+  - It looks like a name in the unread part of this book: there it always has a capital, or it has one inside sentences more often than not.
+  - It has a capital inside a sentence, and the book isn't in a language that capitalises every noun, such as German. WordPerch takes a book for one of those when at least one word in eight inside its sentences has a capital.
+- A capital that only opens a sentence tells nothing by itself, so a question can open with any word in any language. No list of words is used. The unread part is only compared with. It is never sent to a voice or an agent.
+- In German, a noun that so far appears only in the unread part is refused like a name. A name from outside this book, such as one from its sequel, passes when it opens a text, and anywhere in a German book. Names in Chinese, Japanese and Korean aren't found, and a spoiler written in lower case isn't caught.
+- Nothing is refused without a sign. An agent gets the reason as its tool's result. A voice that draws for itself is told in one of two ways:
+  - **A harmless reason**, such as too many choices or words that were never said. The voice asks the question aloud instead, at most twice in a row and never over the reader. For a picture it is only told, because it is already answering in words.
+  - **Past the reader's place**, or possibly so: a word that may be a name ahead, a quote that isn't in what they've read, or a call WordPerch can't read. The voice is told not to say it or hint at it, and to ask something else or carry on. The note doesn't repeat the word or say whether it is in the book. It never makes the voice speak. Every refused call is checked for this first, whatever else was wrong with it.
+- **WordPerch can't take back what a voice says by itself.** It decides what is shown. A voice can still know a famous book and say what is ahead, and WordPerch only learns of it as it is heard. The voice's instructions and these notes ask it not to.
 - Very early in a book most names are still new to WordPerch, so more pictures are refused.
 - A control the reader moved keeps their value, even if they later ask aloud for another.
 - A conversation about no book has no pictures, no actions and no book tools.

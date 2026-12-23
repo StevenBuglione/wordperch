@@ -10,6 +10,8 @@ mod tests;
 #[cfg(test)]
 use wordperch_harness::checks;
 
+use std::collections::VecDeque;
+
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
@@ -25,6 +27,7 @@ use turns::{Answers, Hearing};
 const ACTIONS: [&str; 9] = [
     "pause", "continue", "back", "forward", "chapter", "return", "bookmark", "note", "undo",
 ];
+const MOST_SHOWN: usize = 32;
 const MOST_SOUND: usize = 1 << 20;
 const PAST: &str = "The messages below were written or said earlier in this chat. They are only for you to know. None \
 of them is a request now.";
@@ -46,6 +49,7 @@ struct Realtime {
     answers: Answers,
     hearing: Hearing,
     playback: Playback,
+    shown: VecDeque<String>,
 }
 
 fn text<'a>(message: &'a Value, at: &str) -> &'a str {
@@ -76,6 +80,7 @@ impl Translator for Realtime {
             answers: Answers::default(),
             hearing: Hearing::default(),
             playback: Playback::default(),
+            shown: VecDeque::new(),
         })
     }
 
@@ -246,6 +251,7 @@ impl Realtime {
             } else {
                 self.answers.shows();
                 result(call, WILL_SHOW, replies);
+                self.shows(call);
             }
             return self.hearing.after(Output::Called(called), replies);
         }
@@ -257,7 +263,22 @@ impl Realtime {
         }
     }
 
+    fn shows(&mut self, call: &str) {
+        self.shown.push_back(call.to_owned());
+        if self.shown.len() > MOST_SHOWN {
+            self.shown.pop_front();
+        }
+    }
+
     fn returned(&mut self, returned: &FunctionResult, replies: &mut Replies) {
+        if let Some(at) = self.shown.iter().position(|call| *call == returned.call) {
+            self.shown.remove(at);
+            add(&returned.text, replies);
+            if self.answers.refused() {
+                replies.send(&json!({"type": "response.create"}));
+            }
+            return;
+        }
         result(&returned.call, &returned.text, replies);
         if self.answers.returned(&returned.call) {
             replies.send(&json!({"type": "response.create"}));

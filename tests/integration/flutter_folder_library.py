@@ -15,7 +15,7 @@ from urllib.request import Request
 from flutter_independent_accounts import enter, standalone
 from flutter_reader import accessible, click, focus_field
 from kavita_contract import OPEN
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 
 FIXTURE = runpy.run_path(
     str(Path(__file__).resolve().parents[1] / "fixtures/generate.py")

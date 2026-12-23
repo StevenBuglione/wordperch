@@ -60,6 +60,14 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         "where the owner sends the server's records; a restore keeps today's, so an old backup never starts sending again",
         &["telemetry_collector"],
     ),
+    (
+        "what a scan found in the owner's music folders, read again from the files",
+        &["music_track", "music_playlist", "music_playlist_entry"],
+    ),
+    (
+        "the speaker a reader chose; a restore ends it so music never starts there by itself",
+        &["music_destination"],
+    ),
     ("the schema history the walk itself reads", &["flyway_schema_history"]),
     (
         "text taken from the original EPUB, made again from the book",

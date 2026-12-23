@@ -103,7 +103,7 @@ interface harness {
 
     /// `parameters` is a JSON Schema, which WordPerch owns. A message may carry it where the manifest says `$function`. With
     /// `waits`, WordPerch answers the call with `returned` and the voice goes on from there. Without it the voice goes on at
-    /// once, and nothing comes back.
+    /// once, and something comes back only when WordPerch couldn't show a question. The voice then asks it aloud.
     record voice-function { name: string, description: string, parameters: string, waits: bool }
 
     enum speaker { reader, agent }
@@ -123,7 +123,9 @@ interface harness {
         /// Something the reader did on the screen, such as tapping a name. It's for the agent to know in its next answer.
         /// It must not start an answer, and it's never an instruction.
         noticed(string),
-        /// What came of a function call that waits.
+        /// What came of a function call that waits, or why the question of a call that didn't wait can't be seen. The second
+        /// call was already answered, so pass the reason on as a message and let the voice speak, unless the reader is
+        /// speaking or stopped it.
         returned(function-result),
         /// The reader stopped or talked over the answer. Late words and audio of it must not be passed on, and an agent
         /// working behind the voice must be stopped.

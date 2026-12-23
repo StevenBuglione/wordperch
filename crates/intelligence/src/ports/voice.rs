@@ -16,6 +16,15 @@ impl wordperch_intelligence_api::voice::VoiceCalls<wordperch_store::Sqlite, crat
     }
 
     #[inline]
+    fn ahead<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        db: &Connection,
+        reader: &str,
+        edition: &str,
+    ) -> Result<wordperch_intelligence_api::voice::session::Ahead> {
+        crate::voice::ahead::<C>(db, reader, edition)
+    }
+
+    #[inline]
     fn receipt(
         db: &Connection,
         reader: &str,

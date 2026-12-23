@@ -35,6 +35,8 @@ tracing = { version = "0.1", optional = true }
 wordperch-core = { path = "../core", optional = true }
 wordperch-intelligence-api = { path = "../intelligence-api", optional = true }
 wordperch-net = { path = "../net" }
+# The background music contract's stand-in music server and player (#113).
+wordperch-music-api = { path = "../music-api", features = ["contract"] }
 # The reading aloud contract's stand-in speech service (#309).
 wordperch-speech-api = { path = "../speech-api", features = ["contract"] }
 # The live voice contract's stand-in service (#311): a WebSocket on loopback.

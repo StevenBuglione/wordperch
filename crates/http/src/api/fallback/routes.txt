@@ -20,6 +20,18 @@ health
           (method:GET) *
           {id}
             (method:DELETE) *
+        music
+          (method:GET) *
+          folders
+            (method:POST) *
+            {folder}
+              (method:DELETE) *
+          scan
+            (method:POST) *
+          sources
+            {source}
+              readers
+                (method:PUT) *
         speech
           (method:GET) *
           (method:PUT) *
@@ -309,6 +321,24 @@ health
             (method:GET) *
             {id}
               (method:POST) *
+        music
+          (method:GET) *
+          {source}
+            items
+              (method:GET) *
+              {item}
+                (method:GET) *
+                artwork
+                  (method:GET) *
+                audio
+                  (method:GET) *
+            player
+              (method:GET) *
+              (method:POST) *
+            destinations
+              (method:GET) *
+              (method:PUT) *
+              (method:DELETE) *
         speech
           (method:GET) *
           {speaker}
@@ -337,6 +367,11 @@ health
             marks
               (method:GET) *
               (method:PUT) *
+            music
+              (method:GET) *
+              (method:PUT) *
+              chapter
+                (method:POST) *
             start-over
               (method:POST) *
             lists

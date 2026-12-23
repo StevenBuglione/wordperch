@@ -7,7 +7,7 @@ use std::time::Duration;
 use wordperch_contract::types::{
     MarketplaceGet, PluginChange, PluginChangeHow, PluginDeveloper, PluginInfo, PluginUpdate, PluginUpdateKind,
 };
-use wordperch_plugins_api::host::{Inspected, Plugged, PluginSpeaker, VoiceFormat};
+use wordperch_plugins_api::host::{Inspected, Plugged, PluginPlayer, PluginSpeaker, VoiceFormat};
 use wordperch_plugins_api::library::{Caller, Library};
 use wordperch_plugins_api::market::{Changed, Connector, Decision, Offers, Setup, ShelfSource};
 use wordperch_plugins_api::registry::Gate;
@@ -75,6 +75,13 @@ impl wordperch_plugins_api::host::Host<Sqlite> for Host {
 
     fn speakers(&self) -> Vec<PluginSpeaker> {
         self.running().iter().filter_map(Running::speaker).collect()
+    }
+
+    fn music(&self, reader: &str) -> Vec<PluginPlayer> {
+        self.running()
+            .iter()
+            .filter_map(|running| running.player(reader))
+            .collect()
     }
     type Services = Services;
 

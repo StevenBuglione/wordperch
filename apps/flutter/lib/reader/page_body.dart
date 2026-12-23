@@ -17,6 +17,7 @@ import 'i18n/language.dart';
 import 'page_format.dart';
 import 'page_heading.dart';
 import 'page_layout.dart';
+import 'page_room.dart';
 import 'page_turn.dart';
 import 'passage_lift.dart';
 import 'passage_tools.dart';
@@ -33,13 +34,15 @@ class PageBody extends StatefulWidget {
     this.still = false,
     this.linkedPassage,
     this.reveal,
+    this.turned,
+    this.barsShown = false,
     this.ask,
     this.highlight,
     required this.end,
     super.key,
   });
-  final bool still;
-  final VoidCallback? reveal;
+  final bool still, barsShown;
+  final VoidCallback? reveal, turned;
   final String? linkedPassage;
   final ReadingSession reader;
   final Widget end;
@@ -83,7 +86,10 @@ class _PageBody extends State<PageBody> {
           ModalRoute.of(context)?.isCurrent != true) {
         return;
       }
-      if (!continuous && x != null && (x < .22 || x > .78)) {
+      if (!continuous &&
+          !widget.barsShown &&
+          x != null &&
+          (x < .22 || x > .78)) {
         turn(x > .78);
       } else {
         widget.reveal?.call();
@@ -152,6 +158,8 @@ class _PageBody extends State<PageBody> {
     final format = PageFormat(context, r);
     final continuous = format.continuous, columns = format.columns;
     final gutter = format.gutter;
+    final room = continuous ? PageRoom.of(context) : null;
+    final above = room?.top ?? 0, below = room?.foot ?? 0;
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: format.maxWidth),
@@ -159,12 +167,13 @@ class _PageBody extends State<PageBody> {
           padding: EdgeInsets.symmetric(horizontal: format.inset),
           child: LayoutBuilder(
             builder: (c, b) {
-              if (b.maxHeight < 50 || b.maxWidth < 30) {
+              final height = b.maxHeight - above - below;
+              if (height < 50 || b.maxWidth < 30) {
                 return const SizedBox.shrink();
               }
               final size = Size(
                 (b.maxWidth - (columns - 1) * gutter) / columns,
-                b.maxHeight,
+                height,
               );
               final current = format.resolve(
                 size,
@@ -190,6 +199,7 @@ class _PageBody extends State<PageBody> {
               }
               if (!continuous) expose(r, (start: page.start, end: page.end));
               void turn(bool next) {
+                widget.turned?.call();
                 if (selection != null) setState(() => selection = null);
                 if (next) {
                   if (page.end < r.text.length) {
@@ -478,6 +488,7 @@ class _PageBody extends State<PageBody> {
                         expose(r, range);
                       },
                       key: ValueKey((r.href, current)),
+                      room: room,
                       passage: passage,
                       selection: question,
                       showContext:
@@ -566,43 +577,44 @@ class _PageBody extends State<PageBody> {
                         width: b.maxWidth,
                         turn: turn,
                       ),
-                    if (passage != null)
-                      PassageEdge(
-                        passage,
-                        PageTone.of(r).palette(context).background,
-                      ),
                     if (tools.isNotEmpty)
-                      Align(
-                        alignment: d.mobile && !d.short
-                            ? passageAlignment(
-                                touchStart,
-                                touchEnd,
-                                b.maxHeight,
-                              )
-                            : Alignment.bottomCenter,
-                        child: PassageTools(tools, ink, () {
-                          FocusManager.instance.primaryFocus?.unfocus();
-                          setState(() => selection = null);
-                        }),
+                      Padding(
+                        padding: EdgeInsets.only(top: above, bottom: below),
+                        child: Align(
+                          alignment: d.mobile && !d.short
+                              ? passageAlignment(
+                                  touchStart - above,
+                                  touchEnd - above,
+                                  height,
+                                )
+                              : Alignment.bottomCenter,
+                          child: PassageTools(tools, ink, () {
+                            FocusManager.instance.primaryFocus?.unfocus();
+                            setState(() => selection = null);
+                          }),
+                        ),
                       )
                     else if (selected != null && !selected.isCollapsed)
-                      Align(
-                        alignment: Alignment.bottomCenter,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (pickedWord != null)
-                              circle(
-                                context.words.clientLookUp,
-                                Icons.menu_book_outlined,
-                                () => widget.lookup!(pickedWord),
+                      Padding(
+                        padding: EdgeInsets.only(top: above, bottom: below),
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (pickedWord != null)
+                                circle(
+                                  context.words.clientLookUp,
+                                  Icons.menu_book_outlined,
+                                  () => widget.lookup!(pickedWord),
+                                ),
+                              action(
+                                context.words.clientAddNote,
+                                Icons.edit_note,
+                                annotate,
                               ),
-                            action(
-                              context.words.clientAddNote,
-                              Icons.edit_note,
-                              annotate,
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                   ],

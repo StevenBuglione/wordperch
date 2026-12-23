@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 use tokio::sync::{Notify, watch};
-use wordperch_harness_api::WorkState;
-use wordperch_voice_api::{Asked, LiveTool, LiveTools, Pending, Unmet};
+use wordperch_harness_api::{Input, WorkState};
+use wordperch_voice_api::{Asked, LiveTool, LiveTools, Pending, Talking, Unmet};
 
 use super::stage::{self, Book, Stage, Touched};
 
@@ -78,6 +78,18 @@ impl Board {
         std::mem::take(&mut self.state().frames)
     }
 
+    pub(super) async fn tell_refused(&self, talking: &mut dyn Talking) {
+        let refused = self.state().stage.refused();
+        let (asked, quiet): (Vec<_>, Vec<_>) = refused.into_iter().partition(|one| one.asks);
+        for refused in quiet {
+            talking.say(Input::Noticed(refused.words)).await;
+        }
+        for refused in asked {
+            let (call, text) = (refused.call, refused.words);
+            talking.say(Input::Returned { call, text }).await;
+        }
+    }
+
     pub(super) fn shows(&self) -> bool {
         self.state().stage.ready()
     }
@@ -121,8 +133,8 @@ impl Board {
         self.change(|state| state.stage.sounds(answer, bytes));
     }
 
-    pub(super) fn called(&self, answer: u32, name: &str, arguments: &str) {
-        self.change(|state| state.stage.called(answer, name, arguments));
+    pub(super) fn called(&self, answer: u32, asked: (&str, &str), arguments: &str) {
+        self.change(|state| state.stage.called(answer, asked, arguments));
     }
 
     pub(super) fn worked(&self, now: WorkState) {

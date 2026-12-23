@@ -31,4 +31,24 @@ pub(crate) const PLUGIN_FACTS: &[Fact] = &[
         since: 103,
         sql: Sql::Same("SELECT * FROM reader_ai_agreement ORDER BY principal_id, provider"),
     },
+    Fact {
+        name: "the owner's music folders",
+        since: 110,
+        sql: Sql::Same("SELECT * FROM music_folder ORDER BY id"),
+    },
+    Fact {
+        name: "who may listen to which music",
+        since: 110,
+        sql: Sql::Same("SELECT * FROM music_access ORDER BY principal_id, source"),
+    },
+    Fact {
+        name: "the music a reader chose for a book and its chapters",
+        since: 110,
+        sql: Sql::Same("SELECT * FROM reader_music ORDER BY 1, 2, 3, 4"),
+    },
+    Fact {
+        name: "the books with music switched on",
+        since: 110,
+        sql: Sql::Same("SELECT * FROM reader_music_book ORDER BY 1, 2"),
+    },
 ];

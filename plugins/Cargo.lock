@@ -700,6 +700,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-sample-hello-music"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "wordperch-plugin",
+]
+
+[[package]]
 name = "wordperch-sample-hello-provider"
 version = "0.0.0"
 dependencies = [
@@ -712,6 +720,15 @@ version = "0.0.0"
 dependencies = [
  "serde_json",
  "wit-bindgen",
+]
+
+[[package]]
+name = "wordperch-sample-hello-remote"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wordperch-plugin",
 ]
 
 [[package]]

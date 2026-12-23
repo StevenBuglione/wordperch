@@ -44,6 +44,7 @@ wordperch-library-provider-api = { path = "../library-provider-api" }
 wordperch-harness-api = { path = "../harness-api" }
 wordperch-notify-api = { path = "../notify-api" }
 wordperch-net = { path = "../net" }
+wordperch-music-api = { path = "../music-api" }
 wordperch-speech-api = { path = "../speech-api" }
 wordperch-voice-api = { path = "../voice-api" }
 wordperch-plugins-api = { path = "../plugins-api" }
@@ -54,6 +55,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 wordperch-harness-api = { path = "../harness-api", features = ["contract"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 tokio-tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }
+wordperch-music-api = { path = "../music-api", features = ["contract"] }
 wordperch-speech-api = { path = "../speech-api", features = ["contract"] }
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util"] }

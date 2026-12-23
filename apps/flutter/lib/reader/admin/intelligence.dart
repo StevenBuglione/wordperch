@@ -24,8 +24,12 @@ class OwnerIntelligence extends StatelessWidget {
       if (displayOf(context).readerChrome)
         PhoneGroup([
           PhoneRow(
-            context.words.marketManageAi,
-            subtitle: context.words.marketManageAiHelp,
+            api.powers.install
+                ? context.words.marketManageAi
+                : context.words.marketTitle,
+            subtitle: api.powers.install
+                ? context.words.marketManageAiHelp
+                : null,
             leading: const PreferenceIcon('plugins', Icons.extension_outlined),
             onTap: () => openPreference<void>(
               context,

@@ -218,6 +218,7 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type ReadingFeedback: wordperch_reading_api::feedback::Feedback<wordperch_store::Sqlite>;
     type ReadingForget: wordperch_reading_api::forget::Forget<wordperch_store::Sqlite>;
     type ReadingInbox: wordperch_reading_api::inbox::InboxCalls<wordperch_store::Sqlite>;
+    type ReadingMusic: wordperch_reading_api::music::BookMusic<wordperch_store::Sqlite>;
     type ReadingMarks: wordperch_reading_api::marks::MarksCalls<wordperch_store::Sqlite>;
     type ReadingPosition: wordperch_reading_api::position::Position<wordperch_store::Sqlite>;
     type ReadingPrepared: wordperch_reading_api::prepared::Prepared<wordperch_store::Sqlite>;
@@ -248,6 +249,9 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
             Host = Self::PluginHost,
             Registries = Self::PluginRegistries,
         >;
+    type Music: wordperch_music_api::Folders<wordperch_store::Sqlite>
+        + wordperch_music_api::Access<wordperch_store::Sqlite>
+        + wordperch_music_api::Places<wordperch_store::Sqlite>;
     type SpeechChoices: wordperch_speech_api::Choices<wordperch_store::Sqlite>;
     type SpeechConnect: wordperch_speech_api::Connect;
     type VoiceChoices: wordperch_voice_api::Choices<wordperch_store::Sqlite>;
@@ -377,6 +381,7 @@ impl Services for Tested {
     type ReadingFeedback = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingForget = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingInbox = wordperch_reading::Reading<wordperch_library::Library>;
+    type ReadingMusic = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingMarks = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingPosition = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingPrepared = wordperch_reading::Reading<wordperch_library::Library>;
@@ -401,6 +406,7 @@ impl Services for Tested {
     type PluginHost = wordperch_plugins::Host;
     type PluginRegistries = wordperch_plugins::registry::Registries;
     type PluginMarket = wordperch_plugins::market::Market;
+    type Music = wordperch_music::Music;
     type SpeechChoices = wordperch_speech::Speech;
     type SpeechConnect = wordperch_speech::Speech;
     type VoiceChoices = wordperch_intelligence::Intelligence;

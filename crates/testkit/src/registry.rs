@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -174,6 +174,10 @@ impl Registry {
 
     pub fn key_id(&self) -> String {
         key_id(self.key.public_key().as_ref())
+    }
+
+    pub fn keys(&self) -> BTreeMap<String, Vec<u8>> {
+        BTreeMap::from([(self.key_id(), self.key.public_key().as_ref().to_vec())])
     }
 
     pub fn signature(&self, bytes: &[u8]) -> Option<Vec<u8>> {

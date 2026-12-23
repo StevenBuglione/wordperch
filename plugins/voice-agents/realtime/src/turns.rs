@@ -4,6 +4,7 @@ use wordperch_harness::{AnswerAudio, AnswerPiece, HeardPiece, Output, Replies};
 const MOST_HELD: usize = 960_000;
 const UNHEARD: &str = "…";
 const MOST_FOLLOW_UPS: u32 = 3;
+const MOST_REFUSED: u32 = 2;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum Given {
@@ -27,6 +28,9 @@ pub(crate) struct Answers {
     left: Option<String>,
     given: Given,
     rounds: u32,
+    refused: u32,
+    owed: u32,
+    listening: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -39,6 +43,7 @@ pub(crate) struct Done {
 impl Answers {
     pub(crate) const fn asks(&mut self) {
         self.muted = false;
+        self.refused = 0;
     }
 
     pub(crate) const fn expect(&mut self) {
@@ -57,6 +62,7 @@ impl Answers {
             self.unwanted = self.unwanted.saturating_sub(1);
             return Some(json!({"type": "response.cancel", "response_id": id}));
         }
+        self.listening = false;
         if !follows {
             self.newest += 1;
             self.said.clear();
@@ -115,6 +121,19 @@ impl Answers {
         true
     }
 
+    pub(crate) const fn refused(&mut self) -> bool {
+        if self.muted || self.listening || self.waiting.is_some() || self.refused >= MOST_REFUSED {
+            return false;
+        }
+        self.refused += 1;
+        if self.response.is_some() || self.expected > 0 {
+            self.owed += 1;
+            return false;
+        }
+        self.expected += 1;
+        true
+    }
+
     pub(crate) fn done(&mut self, response: &str) -> Option<Done> {
         let answer = self.number(response)?;
         self.response = None;
@@ -125,7 +144,7 @@ impl Answers {
                 follow: false,
             });
         }
-        self.follow |= self.given == Given::Pictures;
+        self.follow |= self.given == Given::Pictures || std::mem::take(&mut self.owed) > 0;
         self.follow &= self.rounds < MOST_FOLLOW_UPS;
         if self.follow {
             self.rounds += 1;
@@ -145,7 +164,10 @@ impl Answers {
     pub(crate) fn talked_over(&mut self) {
         self.waiting = None;
         self.muted = false;
+        self.listening = true;
         self.follow = false;
+        self.refused = 0;
+        self.owed = 0;
         self.said.clear();
         if let Some(running) = self.response.take() {
             self.left = Some(running);
@@ -170,6 +192,7 @@ impl Answers {
         self.unwanted = self.expected;
         self.muted = true;
         self.follow = false;
+        self.owed = 0;
         self.said.clear();
         asked.then(|| match running {
             Some(id) if !id.is_empty() => json!({"type": "response.cancel", "response_id": id}),

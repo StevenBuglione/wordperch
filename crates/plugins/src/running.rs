@@ -20,11 +20,15 @@ use wordperch_signals::event::{self, Outcome};
 use wordperch_signals::{Label, Name};
 
 mod aloud;
+mod music;
 
 pub use aloud::Aloud;
+pub(crate) use music::PlaysMusic;
+pub use music::PluginMusic;
 
 const STOP_TIMEOUT: Duration = Duration::from_secs(1);
 const READINGS: usize = 8;
+const LISTENERS: usize = 16;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
@@ -73,6 +77,8 @@ pub struct Running {
     schedules: Mutex<Vec<JoinHandle<()>>>,
     aloud: Option<ReadsAloud>,
     readings: Arc<tokio::sync::Semaphore>,
+    music: Option<PlaysMusic>,
+    listeners: Arc<tokio::sync::Semaphore>,
 }
 
 impl std::fmt::Debug for Running {
@@ -112,6 +118,7 @@ pub(crate) struct Start {
     pub(crate) engine: Engine,
     pub(crate) limits: Limits,
     pub(crate) aloud: Option<ReadsAloud>,
+    pub(crate) music: Option<PlaysMusic>,
 }
 
 impl Running {
@@ -126,6 +133,7 @@ impl Running {
             engine,
             limits,
             aloud,
+            music,
         } = start;
         let mut live = new_live(&engine, &pre, &env, &Caller::Plugin, limits).await?;
         arm(&mut live.store, CALL_TIMEOUT, limits.fuel);
@@ -140,6 +148,9 @@ impl Running {
             Err(_) => return Err(describe(&CallError::Timeout)),
         };
         crate::contributions::check(&contributions, &env.granted)?;
+        if music.is_some() {
+            crate::contributions::apart_from_the_book(&contributions)?;
+        }
         let running = Arc::new(Self {
             env,
             name,
@@ -156,6 +167,8 @@ impl Running {
             schedules: Mutex::new(Vec::new()),
             aloud,
             readings: Arc::new(tokio::sync::Semaphore::new(READINGS)),
+            music,
+            listeners: Arc::new(tokio::sync::Semaphore::new(LISTENERS)),
         });
         let cell = Arc::new(tokio::sync::Mutex::new(Some(live)));
         lock(&running.pool).insert(

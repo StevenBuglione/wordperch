@@ -1,5 +1,7 @@
 mod http;
 pub(crate) mod imports;
+pub(crate) mod media;
+mod music;
 pub(crate) mod service;
 
 use std::cell::RefCell;
@@ -7,6 +9,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 pub use http::{Recorded, Sent};
+pub use music::Listener;
 pub use service::{ServiceAnswer, ServiceFault, ServiceSent, ServiceSession};
 
 use crate::manifest::Manifest;
@@ -41,6 +44,7 @@ pub(crate) struct State {
     pub(crate) logs: Vec<Logged>,
     pub(crate) sleeps: Vec<u32>,
     service: service::Recordings,
+    destination: String,
 }
 
 impl State {
@@ -121,6 +125,7 @@ impl<P: Plugin + Default> TestHost<P> {
             logs: Vec::new(),
             sleeps: Vec::new(),
             service: service::Recordings::default(),
+            destination: String::new(),
         };
         Self {
             state: Rc::new(RefCell::new(state)),
@@ -168,6 +173,16 @@ impl<P: Plugin + Default> TestHost<P> {
     pub fn with_service_fault(self, fault: ServiceFault) -> Self {
         self.state.borrow_mut().service.fault = Some(fault);
         self
+    }
+
+    #[must_use]
+    pub fn with_destination(self, id: &str) -> Self {
+        id.clone_into(&mut self.state.borrow_mut().destination);
+        self
+    }
+
+    pub fn destination(&self) -> String {
+        self.state.borrow().destination.clone()
     }
 
     pub fn manifest(&self) -> Manifest {

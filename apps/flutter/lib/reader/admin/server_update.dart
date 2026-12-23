@@ -7,6 +7,7 @@ import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
 import 'agent_downloads.dart';
 import 'common.dart';
+import 'place.dart';
 
 Future<void> showServerUpdate(BuildContext context, ServerUpdate update) =>
     showPanel<void>(context, ServerUpdateDetails(update));
@@ -68,6 +69,11 @@ class ServerUpdateDetails extends StatelessWidget {
     final latest = update.latest;
     final checked = dateAt(context, update.checkedAt);
     final notes = update.notes;
+    final phone = displayOf(context).mobile;
+    final steps = [
+      if (phone) OwnerPlace.advanced.title(w),
+      OwnerPlace.settings.title(w, phone: phone),
+    ].join(' › ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -97,14 +103,7 @@ class ServerUpdateDetails extends StatelessWidget {
         if (latest != null)
           PhoneGroup(
             [
-              PhoneRow(
-                w.updateHow,
-                subtitle: switch (update.install) {
-                  ServerInstall.container => w.updateHowContainer,
-                  ServerInstall.nix => w.updateHowNix(latest),
-                  ServerInstall.other => w.updateHowOther(latest),
-                },
-              ),
+              PhoneRow(w.updateWho, subtitle: w.updateWhere(steps)),
               if (notes != null)
                 PhoneRow(
                   w.updateNotes,

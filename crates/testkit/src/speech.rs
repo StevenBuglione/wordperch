@@ -73,7 +73,7 @@ async fn accept(listener: TcpListener, state: Arc<State>) {
     }
 }
 
-async fn request(stream: &mut TcpStream) -> std::io::Result<(String, String)> {
+pub(crate) async fn request(stream: &mut TcpStream) -> std::io::Result<(String, String)> {
     let mut read = Vec::new();
     let mut part = [0_u8; 4096];
     loop {

@@ -306,10 +306,12 @@ pub(super) async fn automatic<S: Services>(
             continue;
         }
         if update.kind == PluginUpdateKind::Program {
-            if programs.host.images.update_idle(&update.id).await {
-                note::<S>(&plugins.market, &update, PluginChangeHow::Automatic);
-            } else {
-                failed.insert(key);
+            match programs.host.images.update_idle(&update.id).await {
+                Some(Outcome::Updated) => note::<S>(&plugins.market, &update, PluginChangeHow::Automatic),
+                Some(Outcome::WaitingForIdle) => {}
+                Some(Outcome::Unchanged | Outcome::Failed) | None => {
+                    failed.insert(key);
+                }
             }
             continue;
         }

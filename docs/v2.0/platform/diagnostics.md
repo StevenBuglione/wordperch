@@ -84,7 +84,7 @@ Records live in `telemetry.sqlite3` in the state folder, apart from the library 
 
 The oldest go first. Deleted records are overwritten on disk.
 
-- **Backups** leave the file out. A restore clears both settings (`development_mode` and `telemetry_collector`), so a restored server never starts sending or recording by itself.
+- **Backups** leave the file out. A restore turns development mode off and keeps today's collector setting, so an old backup never starts recording or sending again.
 - **A reader's export** doesn't include it. The reader has their own file for that.
 - **Deleting an account** deletes its records and settings. Deleting a chat deletes every development record about it. Deleting a note deletes the development records that hold its id or its text. Records of a deleted account or chat that a crash left behind go within the hour.
 - **AI and plugins** have no tool, permission or route to it, and neither have API keys.

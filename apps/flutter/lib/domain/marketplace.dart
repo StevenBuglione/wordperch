@@ -1,4 +1,5 @@
 import '../data/api/models.g.dart';
+import 'store_build.dart';
 
 export '../data/api/models.g.dart'
     show
@@ -17,16 +18,7 @@ export '../data/api/models.g.dart'
         PluginUpdateFailure,
         PluginUpdateKind,
         PluginUpdates;
-
-const storeBuild = bool.fromEnvironment('WORDPERCH_STORE_BUILD');
-
-class PluginPowers {
-  const PluginPowers({this.store = storeBuild});
-  final bool store;
-  bool get browse => !store;
-  bool get install => !store;
-  bool get develop => !store;
-}
+export 'store_build.dart';
 
 enum MarketplaceAction {
   get,

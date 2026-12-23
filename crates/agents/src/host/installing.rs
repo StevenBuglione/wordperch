@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use super::Images;
 use crate::progress::Phase;
+use crate::updates::Outcome;
 
 impl Images {
     pub fn installing(&self) -> BTreeMap<String, Phase> {
@@ -33,9 +34,9 @@ impl Images {
         }
     }
 
-    pub async fn update_idle(&self, program: &str) -> bool {
+    pub async fn update_idle(&self, program: &str) -> Option<Outcome> {
         match self {
-            Self::None { .. } | Self::Managed { schedule: "manual", .. } => false,
+            Self::None { .. } | Self::Managed { schedule: "manual", .. } => None,
             Self::Managed { updates, .. } => updates.update_idle(program).await,
         }
     }

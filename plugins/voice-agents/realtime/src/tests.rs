@@ -71,6 +71,7 @@ fn numbers(bench: &Bench<Realtime>) -> Vec<u32> {
 }
 
 mod handing_on;
+mod refused;
 
 mod live_voice {
     use super::*;

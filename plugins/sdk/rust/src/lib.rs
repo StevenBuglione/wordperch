@@ -3,6 +3,8 @@ pub mod contract;
 mod contributions;
 mod imports;
 pub mod manifest;
+pub mod media;
+pub mod music;
 mod plugin;
 mod router;
 pub mod service;
@@ -77,6 +79,23 @@ macro_rules! export {
 
         #[cfg(not(target_arch = "wasm32"))]
         const _: fn() = || <__WordPerchExports as $crate::__private::Exports>::with(|_| ());
+    };
+    ($plugin:ty, music $(, $capability:ident)*) => {
+        $crate::export!($plugin);
+        $crate::__export_music!(music);
+        $($crate::__export_music!($capability);)*
+    };
+}
+
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __export_music {
+    ($part:ident) => {
+        #[cfg(target_arch = "wasm32")]
+        $crate::music::$part::bindings::export_part!(__WordPerchExports with_types_in $crate::music::$part::bindings);
+
+        #[cfg(not(target_arch = "wasm32"))]
+        const _: fn() = || $crate::music::$part::exported::<__WordPerchExports>();
     };
 }
 

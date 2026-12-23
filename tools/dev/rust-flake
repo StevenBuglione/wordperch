@@ -26,6 +26,7 @@ if [[ $kind == source ]]; then
     # What a plugin declares, which the host and the SDK read from one file.
     plugins/sdk/rust/src/manifest/declared.rs
     plugins/sdk/rust/src/manifest/harness.rs
+    plugins/sdk/rust/src/manifest/music.rs
     plugins/sdk/rust/src/manifest/pages.rs
     plugins/sdk/rust/src/manifest/protocol.rs
     plugins/sdk/rust/src/manifest/supply.rs

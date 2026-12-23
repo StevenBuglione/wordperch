@@ -21,6 +21,7 @@ INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext,
     ('other', 'source', 2, 'Bo', x'02', 1),
     ('previous', 'former', 3, 'Cy', x'03', 1);
 INSERT INTO library_series(id) VALUES('former-lantern'), ('lantern'), ('harbour');
+INSERT INTO work_alias(alias, work_id) VALUES('former-lantern', 'lantern');
 INSERT INTO reading_edition(id, series_id, source_sha256, text_version) VALUES
     ('prior', 'former-lantern', 'sha-lantern', 'wp-epub-text-1'),
     ('edition', 'lantern', 'sha-lantern', 'wp-epub-text-1');

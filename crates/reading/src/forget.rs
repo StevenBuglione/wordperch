@@ -109,7 +109,7 @@ const BY_BOOK: [&str; 9] = [
     "ai_thread",
 ];
 
-const BY_BOOK_AFTER: [&str; 11] = [
+const BY_BOOK_AFTER: [&str; 13] = [
     "reader_open_edition",
     "reader_book_mark",
     "reading_app_download",
@@ -121,6 +121,8 @@ const BY_BOOK_AFTER: [&str; 11] = [
     "reader_inbox_item",
     "reader_study",
     "note_draft",
+    "reader_music",
+    "reader_music_book",
 ];
 
 pub fn forget_book<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
@@ -178,7 +180,7 @@ pub fn forget_book<L: wordperch_reading_api::library::Library<wordperch_store::S
     Ok(())
 }
 
-const PERSONAL: [&str; 83] = [
+const PERSONAL: [&str; 87] = [
     "development_mode",
     "admin_account",
     "ai_forgotten",
@@ -262,6 +264,10 @@ const PERSONAL: [&str; 83] = [
     "ai_message",
     "ai_thread",
     "ai_task",
+    "reader_music",
+    "reader_music_book",
+    "music_access",
+    "music_destination",
 ];
 
 fn record_withdrawn_keys(db: &Connection, principal: &str) -> rusqlite::Result<()> {
