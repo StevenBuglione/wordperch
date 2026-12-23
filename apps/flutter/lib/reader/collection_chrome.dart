@@ -43,12 +43,14 @@ class CollectionClearance extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final display = displayOf(context);
-    if (!display.mobile ||
-        CollectionChrome.of(context) == null ||
-        MediaQuery.viewInsetsOf(context).bottom > 0) {
+    final safe = MediaQuery.paddingOf(context).bottom;
+    if (!display.mobile || MediaQuery.viewInsetsOf(context).bottom > 0) {
       return const SizedBox.shrink();
     }
-    return SizedBox(height: display.short ? 76 : PortraitDock.expanded + 24);
+    if (CollectionChrome.of(context) == null) return SizedBox(height: safe);
+    return SizedBox(
+      height: safe + (display.short ? 76 : PortraitDock.expanded + 24),
+    );
   }
 }
 

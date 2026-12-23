@@ -1036,8 +1036,8 @@
     "es": "Nombre del servidor"
   },
   "clientShortenAskHistory": {
-    "en": "Shorten Ask history?",
-    "es": "¿Acortar el historial de Preguntar?"
+    "en": "Shorten question history?",
+    "es": "¿Acortar el historial de preguntas?"
   },
   "clientShortenThisAnnotationTo8000Characters": {
     "en": "Shorten this annotation to 8,000 characters.",
@@ -1180,7 +1180,7 @@
     "es": "Este dispositivo"
   },
   "clientThisErasesSavedAskEntriesAndCompleted": {
-    "en": "This erases saved Ask entries and completed AI operations across your devices. Notes and separate chat threads stay in place.",
+    "en": "This erases saved questions and completed AI operations across your devices. Notes and separate chat threads stay in place.",
     "es": "Se borrarán las consultas guardadas y las operaciones de IA completadas en todos tus dispositivos. Se conservarán las notas y las conversaciones independientes."
   },
   "clientThisFileIsntAWordPerchPlugin": {
@@ -2832,8 +2832,8 @@
     "es": "Escuchando"
   },
   "composerHistory": {
-    "en": "Chats",
-    "es": "Chats"
+    "en": "All chats",
+    "es": "Todos los chats"
   },
   "composerFresh": {
     "en": "New chat",

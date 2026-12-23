@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
 import '../kit.dart';
+import '../ui/ground.dart';
 import 'chat/phone_passage.dart';
 import 'components.dart';
 import 'device_style.dart';
@@ -119,54 +120,61 @@ class QuietPage extends StatelessWidget {
         ],
       ),
     );
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ExcludeFocus(
-          excluding: expanded,
-          child: ExcludeSemantics(
+    return Grounded(
+      PlainGround.of(paper),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ExcludeFocus(
             excluding: expanded,
-            child: Padding(
-              padding: EdgeInsets.only(top: top, bottom: bottom),
-              child: child,
+            child: ExcludeSemantics(
+              excluding: expanded,
+              child: Padding(
+                padding: EdgeInsets.only(top: top, bottom: bottom),
+                child: child,
+              ),
             ),
           ),
-        ),
-        if (!expanded) ...[
-          Align(
-            alignment: Alignment.topCenter,
-            child: SizedBox(height: top, child: quietBar()),
-          ),
-          if (portrait && !r.look.paged)
-            Positioned(
-              bottom: bottom - 1,
-              left: 0,
-              right: 0,
-              height: 30,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [paper.withValues(alpha: 0), paper],
+          if (!expanded) ...[
+            Align(
+              alignment: Alignment.topCenter,
+              child: SizedBox(height: top, child: quietBar()),
+            ),
+            if (portrait && !r.look.paged)
+              Positioned(
+                bottom: bottom - 1,
+                left: 0,
+                right: 0,
+                height: 30,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [paper.withValues(alpha: 0), paper],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: side),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: timelineWidth),
-                child: PageTimeline(r, showLabel: progress, open: switchModes),
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: side),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: timelineWidth),
+                  child: PageTimeline(
+                    r,
+                    showLabel: progress,
+                    open: switchModes,
+                  ),
+                ),
               ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

@@ -7,9 +7,22 @@ import 'package:http/http.dart' as http;
 import '../../data/api.dart';
 import '../../reader/voice/conversation.dart';
 import 'answers.dart';
+import 'cards.dart';
+import 'chats.dart';
 import 'covers.dart';
+import 'memory.dart';
+
+enum SampleHistory { none, one, many }
 
 class ChatPreviewState extends ChangeNotifier {
+  SampleHistory _history = SampleHistory.many;
+  SampleHistory get history => _history;
+  set history(SampleHistory value) {
+    if (_history == value) return;
+    _history = value;
+    notifyListeners();
+  }
+
   bool _offline = false, _connected = true, failNext = false, _slow = false;
   bool get offline => _offline;
   bool get connected => _connected;
@@ -27,11 +40,13 @@ class ChatPreviewState extends ChangeNotifier {
 class ChatPreviewClient extends http.BaseClient {
   ChatPreviewClient(this.inner, this.state, this.books, {this.cover}) {
     _seed();
+    state.addListener(_restock);
   }
   final http.Client inner;
   final String? cover;
   final ChatPreviewState state;
   final List<Json> books;
+  final memory = SampleMemory();
   final _threads = <String, Json>{};
   final _messages = <String, List<Json>>{};
   final _tasks = <String, Json>{};
@@ -200,57 +215,92 @@ class ChatPreviewClient extends http.BaseClient {
     return _reply({'agents': _agents, 'chosen': speaker});
   }
 
+  Future<http.StreamedResponse> _notebook(http.BaseRequest request) async {
+    if (state.offline) throw http.ClientException('offline', request.url);
+    if (request is http.Request && request.method == 'POST') {
+      final grade = jsonDecode(request.body) as Json;
+      sampleCards.graded(grade['reviewId'] as String);
+      return _reply({'review': grade});
+    }
+    final reply = await http.Response.fromStream(await inner.send(request));
+    final page = jsonDecode(reply.body) as Json;
+    return _reply({
+      ...page,
+      'notes': [...sampleCards.notes, ...page['notes'] as List],
+    });
+  }
+
   int get _now => DateTime.now().millisecondsSinceEpoch;
 
+  SampleHistory? _stocked;
+
+  void _restock() {
+    if (_stocked == state.history) return;
+    _seed();
+  }
+
   void _seed() {
-    void add(
-      String id,
-      String title,
-      String question,
-      String answer, {
-      String? book,
-      String? cited,
-      int hours = 3,
-    }) {
-      final at = _now - hours * 3600000;
-      final name = books.where((b) => b['id'] == book).firstOrNull?['title'];
-      _threads[id] = {
-        'id': id,
-        'title': title,
+    _stocked = state.history;
+    _threads.clear();
+    _messages.clear();
+    if (state.history == SampleHistory.none) return;
+    void add(SampleChat chat, {String? cited}) {
+      final at = _now - chat.minutes * 60000;
+      final about = [
+        for (final id in chat.books)
+          if (id == coverless.id)
+            {'id': id, 'title': coverless.title}
+          else
+            {'id': id, 'title': _title(id)},
+      ];
+      _threads[chat.id] = {
+        'id': chat.id,
+        'title': chat.title,
         'mode': 'ask',
-        'book': ?book,
-        'bookTitle': ?name,
+        'book': ?about.firstOrNull?['id'],
+        'bookTitle': ?about.firstOrNull?['title'],
+        if (about.length > 1) 'books': about,
+        if (chat.pinned) 'pinned': true,
         'choice': _choice('claude', 'opus'),
         'createdAt': at,
         'updatedAt': at,
-        'messages': 2,
+        'preview': _preview(chat.turns.last.answer),
+        'messages': chat.turns.length * 2,
       };
-      _messages[id] = [
-        _message(id, 'reader', question, at: at),
-        _message(id, 'assistant', answer, at: at + 4000, cited: cited),
+      _messages[chat.id] = [
+        for (final (i, turn) in chat.turns.indexed) ...[
+          _message(
+            chat.id,
+            'reader',
+            turn.ask,
+            at: at - (chat.turns.length - 1 - i) * chat.apart * 60000,
+          ),
+          _message(
+            chat.id,
+            'assistant',
+            turn.answer,
+            at: at - (chat.turns.length - 1 - i) * chat.apart * 60000 + 4000,
+            cited: cited,
+            from: i == chat.turns.length - 1 ? chat.from : null,
+          ),
+        ],
       ];
     }
 
-    add(
-      'journal',
-      'Keeping track of a mystery',
-      'How should I keep track of a mystery?',
-      'Write down three short lists as you go: what you know, what you suspect, and the one detail that would change your mind.\n\nThe third list is the useful one. It tells you what to look for in the next chapter.',
-      hours: 60,
-    );
     final gate = scriptedAnswer('why does the map matter', {
       'id': 'test',
       'title': 'The River Gate',
     });
-    add(
-      'crossing',
-      'The missing bridge',
-      'Why does the old map matter?',
-      gate.body,
-      book: 'test',
-      cited: gate.cited,
-    );
+    add(bridgeChat(gate.body), cited: gate.cited);
+    if (state.history == SampleHistory.one) return;
+    sampleChats.forEach(add);
   }
+
+  String _title(String id) =>
+      books.where((b) => b['id'] == id).firstOrNull?['title'] as String? ??
+      'A book';
+
+  String _preview(String answer) => 'Ask · ${answer.split('\n').first}';
 
   Json _message(
     String thread,
@@ -258,6 +308,7 @@ class ChatPreviewClient extends http.BaseClient {
     String body, {
     int? at,
     String? cited,
+    SampleOrigin? from,
     List<Json> context = const [],
     List<String> next = const [],
     String? task,
@@ -276,6 +327,14 @@ class ChatPreviewClient extends http.BaseClient {
           'label': '${_threads[thread]?['bookTitle']}, chapter 1',
           'chapter': 1,
           'quote': cited,
+        },
+      if (from != null)
+        {
+          'type': 'citation',
+          'origin': 'chat',
+          'label': from.title,
+          'thread': from.thread,
+          'messageId': 'answer',
         },
       if (next.isNotEmpty) {'type': 'followups', 'items': next},
     ],
@@ -309,6 +368,9 @@ class ChatPreviewClient extends http.BaseClient {
     if (path.endsWith('/sample') && path.startsWith('me/voice/')) {
       return http.StreamedResponse(Stream.value(List.filled(148000, 0)), 200);
     }
+    if (path == 'notebook' || path == 'notebook/review') {
+      return _notebook(request);
+    }
     if (!path.startsWith('me/ai/')) return inner.send(request);
     if (state.offline) throw http.ClientException('offline', request.url);
     final raw = request is http.Request && request.body.isNotEmpty
@@ -338,6 +400,26 @@ class ChatPreviewClient extends http.BaseClient {
       if (path.endsWith('/cancel')) await _stop(id);
       return _reply(_tasks[id] ?? {}, _tasks[id] == null ? 404 : 200);
     }
+    if (path.startsWith('me/ai/books/')) {
+      if (state.slow) {
+        await Future<void>.delayed(const Duration(milliseconds: 2600));
+      }
+      return _space(request, path);
+    }
+    if (path.startsWith('me/ai/known/')) {
+      final id = path.split('/')[3];
+      if (state.failNext) return _reply({'code': 'unavailable'}, 503);
+      Json? line;
+      if (request.method == 'DELETE') {
+        memory.forget(id);
+      } else {
+        line = memory.correct(id, body['text'] as String);
+      }
+      _tell({'type': 'space', 'book': 'test'});
+      return line == null
+          ? http.StreamedResponse(const Stream.empty(), 204)
+          : _reply(line);
+    }
     if (path == 'me/ai/models') {
       return _reply({
         'accounts': state.connected ? _accounts : <Json>[],
@@ -351,10 +433,24 @@ class ChatPreviewClient extends http.BaseClient {
     }
     if (path == 'me/ai/threads') {
       if (request.method == 'GET') {
-        final rows = _threads.values.toList()
-          ..sort(
-            (a, b) => (b['updatedAt'] as int).compareTo(a['updatedAt'] as int),
-          );
+        if (state.slow) {
+          await Future<void>.delayed(const Duration(milliseconds: 2600));
+        }
+        final wanted = request.url.queryParameters['q'];
+        final about = request.url.queryParameters['book'];
+        final rows =
+            [
+              for (final row in _threads.values.where(
+                (row) => about == null || row['book'] == about,
+              ))
+                if (wanted == null)
+                  row
+                else if (_found(row, wanted) case final hit?)
+                  {...row, if (hit.isNotEmpty) 'match': hit},
+            ]..sort(
+              (a, b) =>
+                  (b['updatedAt'] as int).compareTo(a['updatedAt'] as int),
+            );
         return _reply({'threads': rows});
       }
       final id = 'chat-${++_sequence}';
@@ -389,13 +485,51 @@ class ChatPreviewClient extends http.BaseClient {
         return _reply(<String, dynamic>{});
       }
       if (request.method == 'PATCH') {
-        _threads[id] = {...thread, ...body};
+        _threads[id] = {
+          ...thread,
+          for (final entry in body.entries)
+            if (entry.value != null) entry.key: entry.value,
+        };
         if (body['choice'] case final Json picked) _use(picked);
         return _reply(_threads[id]);
       }
       return _reply({'thread': _threads[id], 'messages': _messages[id]});
     }
     return inner.send(request);
+  }
+
+  http.StreamedResponse _space(http.BaseRequest request, String path) {
+    final book = path.split('/')[3];
+    if (state.failNext) return _reply({'code': 'unavailable'}, 503);
+    if (request.method == 'DELETE') {
+      memory.forgetAll();
+      _tell({'type': 'space', 'book': book});
+      return http.StreamedResponse(const Stream.empty(), 204);
+    }
+    return _reply(
+      memory.space(book, _title(book), [
+        for (final row in _threads.values)
+          if (row['book'] == book) row,
+      ]),
+    );
+  }
+
+  void learn() {
+    memory.learn();
+    _tell({'type': 'space', 'book': 'test'});
+  }
+
+  String? _found(Json row, String words) {
+    final wanted = words.toLowerCase();
+    for (final message in _messages[row['id']] ?? const <Json>[]) {
+      final parts = (message['parts'] as List).cast<Json>();
+      for (final part in parts.where((p) => p['type'] == 'text')) {
+        for (final line in (part['text'] as String).split('\n')) {
+          if (line.toLowerCase().contains(wanted)) return line;
+        }
+      }
+    }
+    return (row['title'] as String).toLowerCase().contains(wanted) ? '' : null;
   }
 
   void _use(Json picked) => _recent = [
@@ -502,7 +636,11 @@ class ChatPreviewClient extends http.BaseClient {
     );
     _messages[id]!.add(answer);
     _tasks[task] = {..._tasks[task]!, 'status': status, 'finishedAt': _now};
-    _threads[id] = {..._threads[id]!, 'updatedAt': _now}..remove('liveTask');
+    _threads[id] = {
+      ..._threads[id]!,
+      'updatedAt': _now,
+      'preview': _preview(body),
+    }..remove('liveTask');
     _tell({'type': 'message', 'message': answer});
     _tell({'type': 'thread', 'thread': _threads[id]});
     _tell({'type': 'task', 'task': _tasks[task]});

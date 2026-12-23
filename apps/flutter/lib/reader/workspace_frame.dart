@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
-import '../ui/scroll_edge.dart';
+import '../ui/phone_tab_fold.dart';
 import '../ui/scroll_value.dart';
 import 'artwork.dart';
 import 'components.dart';
@@ -13,6 +13,7 @@ import 'library_session.dart';
 import 'phone_bar.dart';
 import 'phone_chrome.dart';
 import 'portrait_dock.dart';
+import 'side_button.dart';
 
 class WorkspaceFrame extends StatelessWidget {
   const WorkspaceFrame({
@@ -34,15 +35,20 @@ class WorkspaceFrame extends StatelessWidget {
     required this.toggleSidebar,
     this.player,
     this.chatBar,
+    this.side,
   });
   final LibrarySession session;
   final ScrollController homeScroll;
   final double safeBottom;
+  final DockButton? side;
   final Destination selected;
   final bool expandedNote, searching, sidebar;
   final Widget nav, body, account, activity;
   final Widget Function(double)? player;
-  final Widget Function(Widget? Function(double fade) dock)? chatBar;
+  final Widget Function(
+    Widget? Function(double beside, ValueNotifier<double> fold) dock,
+  )?
+  chatBar;
   final VoidCallback search, back, leaveSearch, toggleSidebar;
   @override
   Widget build(BuildContext context) {
@@ -176,7 +182,8 @@ class WorkspaceFrame extends StatelessWidget {
                     button: d.mobile ? account : null,
                     homeActions: d.mobile ? actions : null,
                     clearance: underBar ? bottom + underlap : 0,
-                    backgroundInsets: portrait && selected == Destination.ask
+                    status: statusHeight,
+                    backgroundInsets: d.mobile && selected == Destination.ask
                         ? EdgeInsets.only(
                             top: statusHeight,
                             bottom: chatBar == null
@@ -190,24 +197,10 @@ class WorkspaceFrame extends StatelessWidget {
                   ),
                 ),
               ),
-              if (portrait && browse && visible && !keyboard)
-                Positioned(
-                  bottom: -underlap,
-                  left: 0,
-                  right: 0,
-                  height: underlap + 40,
-                  child: const ScrollEdge(
-                    top: false,
-                    shade: .07,
-                    strength: .34,
-                  ),
-                ),
-              if (portrait && selected == Destination.home)
-                StatusEdge(homeScroll),
               if (chatBar case final bar?)
                 Positioned.fill(
                   child: bar(
-                    (fade) => !visible || keyboard
+                    (beside, fold) => !visible || keyboard
                         ? null
                         : ScrollingPhoneBar(
                             nav: nav,
@@ -215,12 +208,9 @@ class WorkspaceFrame extends StatelessWidget {
                             searching: searching,
                             search: search,
                             back: leaveSearch,
-                            player: playing == null || fade <= 0
-                                ? null
-                                : (collapse) => Opacity(
-                                    opacity: fade,
-                                    child: playing(collapse),
-                                  ),
+                            player: playing,
+                            beside: beside,
+                            fold: fold,
                           ),
                   ),
                 )
@@ -242,13 +232,18 @@ class WorkspaceFrame extends StatelessWidget {
                             : 690,
                       ),
                       child: d.mobile
-                          ? ScrollingPhoneBar(
-                              nav: nav,
-                              dest: selected,
-                              searching: searching,
-                              search: search,
-                              back: leaveSearch,
-                              player: playing,
+                          ? SideButton(
+                              side,
+                              (beside, fold) => ScrollingPhoneBar(
+                                nav: nav,
+                                dest: selected,
+                                searching: searching,
+                                search: search,
+                                back: leaveSearch,
+                                player: playing,
+                                beside: beside,
+                                fold: fold,
+                              ),
                             )
                           : playing!(0),
                     ),

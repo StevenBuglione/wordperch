@@ -941,7 +941,7 @@ class Driver {
           'prompt' => ('Catch me up', 'Send'),
           'models' => ('@model', 'text:Model for this chat'),
           'resume' => ('@back', 'Send'),
-          'history' => ('Chats', 'text:Chats'),
+          'history' => ('All chats', 'text:Chats'),
           'return' => ('Close', 'Send'),
           _ => throw StateError('Unknown draft action'),
         };

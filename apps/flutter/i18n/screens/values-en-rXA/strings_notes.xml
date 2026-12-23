@@ -102,7 +102,7 @@
     <string name="notes_ask_question">⟦Åšķ ţĥîš ǫûéšţîöñ ŏñé ţ⟧</string>
     <string name="notes_ask">⟦Åšķ ŏ⟧</string>
     <string name="notes_on_passage">⟦Öñ ţĥîš þåššåĝé ŏñé⟧</string>
-    <string name="notes_pinned_from_ask">⟦Þîññéđ ƒŕöɱ Åšķ öñ ţĥîš đéʋîçé ŏñé ţŵŏ ţ⟧</string>
+    <string name="notes_pinned_from_ask">⟦Þîññéđ ƒŕöɱ å çĥåţ öñ ţĥîš đéʋîçé ŏñé ţŵŏ ţĥ⟧</string>
     <string name="notes_reading_passage">⟦Ŕéåđîñĝ ýöûŕ þåššåĝé… ŏñé ţŵ⟧</string>
     <string name="notes_explain_unsupported">⟦Ţĥîš šéŕʋéŕ đöéšñ’ţ šûþþöŕţ þåššåĝé éхþļåñåţîöñš ýéţ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧</string>
     <string name="notes_plain_language">⟦Îñ þļåîñ ļåñĝûåĝé ŏñé ţ⟧</string>
@@ -290,7 +290,7 @@
     <string name="notes_export_intro">⟦Éʋéŕýţĥîñĝ çöɱéš ƒŕöɱ %1$s. ŴöŕđÞéŕçĥ ķééþš ñö çöþý åñýŵĥéŕé éļšé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
     <string name="notes_export_format">⟦Ƒöŕɱåţ ŏñ⟧</string>
     <string name="notes_export_zip">⟦Éʋéŕýţĥîñĝ, îñ öñé ŽÎÞ ŏñé ţŵŏ⟧</string>
-    <string name="notes_export_zip_about">⟦Ñöţéš åš Ṁåŕķđöŵñ, ŕéåđîñĝ åš ÇŠṼ, Åšķ åš ĴŠÖÑ, åñđ ŵöŕđþéŕçĥ.ĵšöñ ţö þûţ îţ ƀåçķ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧</string>
+    <string name="notes_export_zip_about">⟦Ñöţéš åš Ṁåŕķđöŵñ, ŕéåđîñĝ åš ÇŠṼ, ǫûéšţîöñš åš ĴŠÖÑ, åñđ ŵöŕđþéŕçĥ.ĵšöñ ţö þûţ îţ ƀåçķ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
     <string name="notes_export_markdown">⟦Ṁåŕķđöŵñ ƒîļéš ŏñé⟧</string>
     <string name="notes_export_markdown_about">⟦Å ƒîļé þéŕ ñöţé, ŵîţĥ îţš ŴöŕđÞéŕçĥ îđ åñđ ʋéŕšîöñ, ƒöŕ Öƀšîđîåñ öŕ åñý éđîţöŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
     <string name="notes_export_archive">⟦ŴöŕđÞéŕçĥ åŕçĥîʋé ŏñé ţ⟧</string>
@@ -303,7 +303,7 @@
     <string name="notes_export_notes_about">⟦ñöţéš.ɱđ, ƀý ƀööķ, ŵîţĥ éåçĥ þåššåĝé. ŏñé ţŵŏ ţĥŕ⟧</string>
     <string name="notes_export_reading">⟦Ŕéåđîñĝ ŏñ⟧</string>
     <string name="notes_export_reading_about">⟦Ŵĥéŕé ýöû åŕé îñ éåçĥ ƀööķ, åñđ å Ĝööđŕéåđš ƒîļé. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
-    <string name="notes_export_ask">⟦Åšķ ĥîšţöŕý ŏñé⟧</string>
+    <string name="notes_export_ask">⟦Ǫûéšţîöñ ĥîšţöŕý ŏñé ţ⟧</string>
     <string name="notes_export_ask_about">⟦Ýöûŕ ǫûéšţîöñš åñđ ĥöŵ ƒåŕ éåçĥ åñšŵéŕ çöûļđ ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
     <string name="notes_export_books">⟦Ɓööķš ŏñ⟧</string>
     <string name="notes_export_only">⟦Öñļý %1$s ŏñ⟧</string>

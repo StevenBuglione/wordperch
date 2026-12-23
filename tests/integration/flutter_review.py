@@ -333,7 +333,7 @@ async def phone_tab_motion(page, args):
         await page.wait_for_timeout(260)
         held = await record("Hold")
         assert changes(rest, held) > 120, "The Home tab did not lift"
-        for step, x in [("Across", 97), ("Library", 132), ("Ask", 201),
+        for step, x in [("Across", 97), ("Library", 132), ("Chats", 201),
                         ("Notebook", 270), ("Search", 339), ("Reverse", 166), ("Home", 63)]:
             await gesture("Move", x)
             await page.wait_for_timeout(110)
@@ -1045,7 +1045,7 @@ async def variations(page, display, args, failures):
                 label = "Try again" if name == "error" else "Check again"
                 assert label in result["controls"], result
             if name == "restricted":
-                assert "Ask" not in result["controls"], result
+                assert "Chats" not in result["controls"], result
             await capture(page, f"{display}-case-{name}", args)
             if name == "error":
                 await command(page, "retry")

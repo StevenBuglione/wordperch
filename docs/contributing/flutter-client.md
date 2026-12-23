@@ -11,11 +11,11 @@ Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the cu
 | Home and details | Open the centered cover for details. Check the chapter list and resume action against a saved position. Verify the fallback jacket on a book with no art. |
 | Library and Search | Sort a filtered shelf, search, then go back. Check that the order and scroll position survive. Search from Home should return to Home. Series and Authors also have an optional tab setting. |
 | Page, Focus and Listen | Reveal controls, switch modes, change speed, pause and reopen the book. Check X-Ray → Mentions against the reading boundary. On TV use the dedicated remote transport. |
-| Ask | With Intelligence access, open a blank draft. Attach and remove a book with the plus and close controls. Switch tabs and open history without sending. Reload a saved thread and verify its chapter boundary. |
+| Chats | With Intelligence access, open a blank draft. Attach and remove a book with the plus and close controls. Switch tabs and open history without sending. Reload a saved thread and verify its chapter boundary. |
 | Notebook | Open a note, hide and restore the list on a wide screen, edit and save, then reopen the source. On TV follow a highlight back to its page. |
-| Account | Check the existing settings, administration and sign-out paths for each role. A restricted reader must have no Ask tab or X-Ray shortcut. |
+| Account | Check the existing settings, administration and sign-out paths for each role. A restricted reader must have no Chats tab or X-Ray shortcut. |
 
-An empty Ask draft does not attach the library. Only supported context can go into a request. Model, speech and voice availability still depends on the connected account, permissions, client and server. Do not use the archived Playground's simulated voice editor, generated media or scripted study results as evidence of a connected capability.
+An empty chat draft does not attach the library. Only supported context can go into a request. Model, speech and voice availability still depends on the connected account, permissions, client and server. Do not use the archived Playground's simulated voice editor, generated media or scripted study results as evidence of a connected capability.
 
 Run the Flutter checks and the disposable server checks below. The browser scenarios in `tests/integration/flutter_reader.py`, `flutter_chats.py`, `flutter_lookup.py` and `flutter_history.py` cover the main transitions. Use `flutter_pane.py`, `flutter_study.py`, `flutter_focus.py`, `flutter_listen.py` and `flutter_voice.py` for the in-book interactions. The voice tests use fixtures. They do not qualify a live provider.
 
@@ -64,7 +64,7 @@ Run `python3 tools/i18n/flutter_catalog.py` after changing the [interface catalo
 
 Phones have one page of eight rows for an admin and seven for everyone else. [Settings on a phone](../v2.0/platform/phone-settings.md) lists them and where each earlier page went. The rest of this section describes tablets, the web and TV. Tablets and web keep primary navigation above the category list and the active panel. On TV, move down the category list to preview a section, press Right or Select to enter and Left to return. The signed-in reader and paired display use their existing account permissions. Administration opens separately after the owner check.
 
-Reading speed changes time estimates. The Focus pace, Listen speed and player progress switch keep their own device keys. Voice and Ask has the speech sample and Ask history preference. Notifications has quiet hours and alerts. Notes and export leads to Notebook and personal backups. Account contains sign-out and profile deletion. The library label follows the public showcase name and uses the existing `serverName` preference.
+Reading speed changes time estimates. The Focus pace, Listen speed and player progress switch keep their own device keys. Voice and chats has the speech sample and the question history preference. Notifications has quiet hours and alerts. Notes and export leads to Notebook and personal backups. Account contains sign-out and profile deletion. The library label follows the public showcase name and uses the existing `serverName` preference.
 
 Run `flutter test test/reader_settings_test.dart` in `apps/flutter` for the twelve layout presets, speed isolation and TV focus. Use the release browser tests in `tests/integration` for sign-out, language, notifications, archives and credential boundaries.
 
@@ -107,7 +107,7 @@ Opening a book normally prefers the reader’s previous mode for that book (`rea
 
 Home keeps the server’s featured book centered. Resume opens the last reading mode and Details opens the book. Continue reading and Recently added have their own cover rails. A saved shelf order wins over the default order. Search and the account menu sit above the cover on phones. Inbox is in the account menu. Turn on the mobile resume strip in Personalize if you want it in the library. Tablets and wider displays keep the tab bar at the top. On TV, Down from the selected Home tab goes to the primary reading action. Down from the selected Notebook tab reaches Highlights.
 
-Settings → Personalize uses the existing device-local `appearance.v1` object. The navigation options control the initial tab, labels, order, Series and Authors, the mobile resume strip and the Ask shortcut. Reordering keeps hidden destinations in place. A change preserves unrelated player and Notebook fields. No part of this device preference belongs in a server update.
+Settings → Personalize uses the existing device-local `appearance.v1` object. The navigation options control the initial tab, labels, order, Series and Authors, the mobile resume strip and the Chat shortcut. Reordering keeps hidden destinations in place. A change preserves unrelated player and Notebook fields. No part of this device preference belongs in a server update.
 
 Run `python3 tests/integration/flutter_home.py --screens <new-local-directory>` after building the browser reader. It captures Home from synthetic input on eleven phone, tablet and web layouts. It requires Chromium with WebGL 2. Keep captures out of Git. Check the twelfth layout separately with the Android TV emulator, since an ordinary browser at TV resolution still displays the web reader.
 
@@ -135,7 +135,7 @@ The last page exposes the existing completion and Look back controls. Only the s
 
 ## Chats
 
-Ask opens with an empty draft. A book in progress can appear as a suggestion. Selecting it adds the book and checkpoint to the draft. Catch me up and Who’s who prepare editable questions with that scope. Sending is a separate action. Removing the book keeps the draft. Chats groups saved conversations by pin and date. The phone model selector sits above the single-row composer. On a wide display it sits inside the composer. The paired display uses its remote and on-screen keyboard. Opening a reader link never submits a question.
+The Chats tab opens with an empty draft. A book in progress can appear as a suggestion. Selecting it adds the book and checkpoint to the draft. Catch me up and Who’s who prepare editable questions with that scope. Sending is a separate action. Removing the book keeps the draft. Chats groups saved conversations by pin and date. The phone model selector sits above the single-row composer. On a wide display it sits inside the composer. The paired display uses its remote and on-screen keyboard. Opening a reader link never submits a question.
 
 In the reader, Ask opens a sheet below 840 logical pixels and docks on wider screens. The native tablet docks on the leading edge. The browser docks on the trailing edge. An existing `ask.pane` preference can reopen the floating layout. The book, chat and draft stay mounted as the reader resizes, minimizes and expands the conversation. TV offers Ask about this page in the reading controls and opens a full chat without selection.
 
@@ -154,10 +154,27 @@ Phones and phone-width windows use the redesigned chat. Wider windows, tablets a
 | Part | Where | What it does |
 | --- | --- | --- |
 | Composer | `lib/reader/composer/composer.dart` | One field with +, `/` actions, `@` models, removable context, long pastes as attachments, dictation and one button that is Talk, Send or Stop |
-| Bottom bar | `lib/reader/composer/dock.dart` | In Ask, either the composer or the tabs are open and the other is a small round button. Scrolling to older messages opens the tabs. Any tab is two taps away. |
+| Bottom bar | `lib/reader/composer/dock.dart` | In a chat, either the composer or the tabs are open and the other is a small round button. Scrolling to older messages opens the tabs. Any tab is two taps away. With the tabs open, the mini player sits above them and folds between them as on Home. |
+| Chats page | `lib/reader/chats` | Saved chats grouped by book, search, a page for each book and the way back into a chat |
 | Model picker | `lib/reader/composer/model_picker.dart` | Real model names by account, last used first |
 | Drafts | `lib/data/chat_drafts.dart`, `lib/domain/chat_attachment.dart` | A draft and its attachments for each chat, on this device |
 | Live talk | `lib/reader/live` | The call around `Conversation` |
+
+#### The Chats page
+
+`ChatRooms` holds what the page shows and `ChatStage` moves between the list, a book's page and the open chat. `PaneStack` in `lib/ui` does the sliding, the edge swipes and the covers and titles that belong to two pages at once.
+
+- **Player.** The bar above the tabs is always the book being read, from the same `shelfPlayer` and `ScrollingPhoneBar` as the other tabs. `ChatDesk.fold` carries how far it has folded, so the round button beside it can take the place Search has elsewhere. Nothing else belongs in that bar.
+- **Write button.** `lib/reader/composer/write_button.dart` is the round button beside the tabs. It goes back to the chat just left when that chat has unsent text, then to an unsent new chat, then to an empty one. During a call it shows the voice and returns to the call.
+- **Swipe.** A swipe from the trailing edge brings back the chat just left, with or without text. Android can claim that edge for its own Back, so the write button and the row have to be enough without it.
+- **One chat for each book.** `ChatGroup.face` in `lib/domain/chat_shelf.dart` picks it: an unsent draft first, then a new answer, then the newest chat. Other pinned chats keep a one-line row. The rest sit behind "2 more", which says when a draft or a new answer is among them. It opens the book's page, or unfolds in place for chats about several books or none.
+- **Previews.** `gist` ends a preview after a whole sentence when one fits.
+- **Drafts.** Every chat keeps its text, cursor, attachments and scroll position on the device. An unsent new chat is a row in its book's group, marked Draft.
+- **Delete.** A deleted chat waits six seconds for Undo before the server hears about it.
+- **Sources.** An answer that used an earlier chat links to it. The link loses its action when that chat is deleted.
+- **Days.** A conversation names the day only where it changes.
+
+A book's page, What WordPerch remembers and projects show sample data in the preview only. `BookSpaces` in `lib/reader/chats/memory.dart` is the interface a real source has to implement.
 
 `LiveTalk` in `lib/reader/live/talk.dart` owns a call. It opens a `Conversation` at the reader's place, reads `Conversation.state` and acts through its methods. Talk counts as Speak, so the microphone opens when the connection is ready. The privacy rules in [Talk about this passage](#talk-about-this-passage) hold: a voice that needs consent asks before anything is sent, a lost connection waits for Try again, and the microphone stays closed after the app has been in the background. Minimizing keeps the call on. The Talk button, the round button beside the tabs or the mini player then shows it, and a pill does where none of them is on screen. Reading aloud pauses for a call and continues after it.
 
@@ -539,7 +556,7 @@ Author pages filter large catalogs locally. The series page uses the server’s 
 
 The account menu opens Inbox and Reading activity directly. Inbox never displays the body of a reply waiting for a later chapter. Reading activity groups daily minutes, streaks, totals and each book’s finish dates. The charts use the device’s current UTC offset. Goal edits include the revision on screen. Reload after a conflict before submitting another edit.
 
-Settings opens the server-backed preferences, data counts, AI reading log, administrator feedback, library accounts and device list. Each preference update sends only one choice. The server stores alert routing and reminder choices. Only a reader session offers linking additional libraries, clearing Ask history and editing goals or finish dates. TV uses the paired display endpoints.
+Settings opens the server-backed preferences, data counts, AI reading log, administrator feedback, library accounts and device list. Each preference update sends only one choice. The server stores alert routing and reminder choices. Only a reader session offers linking additional libraries, clearing question history and editing goals or finish dates. TV uses the paired display endpoints.
 
 ## Connected Notebook
 

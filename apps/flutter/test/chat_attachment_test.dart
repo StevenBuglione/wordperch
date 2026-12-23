@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/chat_attachment.dart';
+import 'package:wordperch_playground/domain/chat_draft.dart';
 
 void main() {
   final long = List.filled(140, 'river').join(' ');

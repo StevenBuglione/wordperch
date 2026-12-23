@@ -125,7 +125,7 @@ def main():
         if chat and (source != "iPhone" or scene not in {"ask", "chats", "conversation", "models"}):
             continue
         tab_step = app == "Music" and source == "iPhone" and re.fullmatch(
-            r"tabs(Rest|Hold|Across|Library|Ask|Notebook|Search|Reverse|Home|Restored)", scene)
+            r"tabs(Rest|Hold|Across|Library|Ask|Chats|Notebook|Search|Reverse|Home|Restored)", scene)
         if tab_step or scene in model["scenes"] or scene in ("displayLayout", "displayFonts", "displaySpacing", "indexMarks", "noteTools", "bookInformation", "bookNotes", "albumTracks", "listenSpeed"):
             key = source + "-" + scene
             if key in guides:

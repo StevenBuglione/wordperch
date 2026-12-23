@@ -34,7 +34,6 @@ class CallStrip extends ShelfPlayer {
         final book = live.book;
         final status = liveStatus(context.words, live);
         return GlassSurface.dock(
-          captioned: true,
           child: SizedBox(
             height: PortraitDock.height,
             child: Row(

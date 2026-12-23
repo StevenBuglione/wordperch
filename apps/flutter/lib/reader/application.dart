@@ -13,7 +13,9 @@ import '../data/reader_account.dart';
 import '../data/system_shelf.dart';
 import '../domain/ai_account.dart';
 import '../kit.dart';
+import '../ui/clock_ink.dart';
 import 'access_page.dart';
+import 'climb.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'devices/approval_watch.dart';
@@ -186,7 +188,15 @@ class _ReaderApplication extends State<ReaderApplication> {
           child: SessionHost(
             reset,
             changeServer: widget.changeServer,
-            child: widget.api.isDisplay ? Television(child: child!) : child!,
+            child: widget.api.isDisplay
+                ? Television(child: child!)
+                : ClockInk(
+                    resting: tones == Tones.paper
+                        ? Brightness.dark
+                        : Brightness.light,
+                    show: ClockInk.onSystem,
+                    child: ClockTap(child: child!),
+                  ),
           ),
         ),
       ),

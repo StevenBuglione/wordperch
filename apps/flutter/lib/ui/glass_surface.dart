@@ -12,16 +12,11 @@ class GlassSurface extends StatelessWidget {
     required this.child,
     this.radius = 100,
     this.overArtwork = false,
-  }) : _dock = false,
-       captioned = false;
-  const GlassSurface.dock({
-    super.key,
-    required this.child,
-    this.radius = 100,
-    this.captioned = false,
-  }) : _dock = true,
-       overArtwork = true;
-  final bool _dock, captioned;
+  }) : _dock = false;
+  const GlassSurface.dock({super.key, required this.child, this.radius = 100})
+    : _dock = true,
+      overArtwork = true;
+  final bool _dock;
   final Widget child;
   final bool overArtwork;
   final double radius;
@@ -45,7 +40,6 @@ class GlassSurface extends StatelessWidget {
         radius: radius,
         overArtwork: overArtwork,
         dock: _dock,
-        captioned: captioned,
         child: child,
       );
     }

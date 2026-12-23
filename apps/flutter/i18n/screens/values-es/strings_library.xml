@@ -133,7 +133,7 @@
     <string name="library_book_longest">el más largo dura %1$s</string>
     <string name="library_book_spoiler_safe">sin spoilers</string>
     <string name="library_book_xray_safe">X-Ray no hace spoilers</string>
-    <string name="library_book_xray_note">Los personajes y lugares solo se muestran hasta donde vas. Preguntar responde de la misma forma.</string>
+    <string name="library_book_xray_note">Los personajes y lugares solo se muestran hasta donde vas. Los chats responden de la misma forma.</string>
     <string name="library_book_cant_open">No se puede abrir</string>
     <string name="library_book_resume">Reanudar</string>
     <string name="library_book_no_chapters">Los capítulos aparecen aquí después de abrir el libro por primera vez.</string>

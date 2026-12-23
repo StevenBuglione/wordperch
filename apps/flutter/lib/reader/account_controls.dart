@@ -51,7 +51,7 @@ class AccountList extends ListView {
   @override
   List<Widget> buildSlivers(BuildContext context) => [
     if (refresh != null) ...[
-      settingsScrollEdge(context),
+      const SliverToBoxAdapter(child: HeadingRoom()),
       CupertinoSliverRefreshControl(onRefresh: refresh),
     ],
     ...super.buildSlivers(context),
@@ -224,18 +224,18 @@ Future<bool> confirmChange(
     return await showCupertinoDialog<bool>(
           context: context,
           builder: (c) => CupertinoAlertDialog(
-            title: Text(title),
-            content: Text(detail),
+            title: dialogWords(title),
+            content: dialogWords(detail),
             actions: [
               CupertinoDialogAction(
                 isDefaultAction: true,
                 onPressed: () => Navigator.of(c).pop(false),
-                child: Text(context.words.commonCancel),
+                child: dialogWords(context.words.commonCancel),
               ),
               CupertinoDialogAction(
                 isDestructiveAction: true,
                 onPressed: () => Navigator.of(c).pop(true),
-                child: Text(accept),
+                child: dialogWords(accept),
               ),
             ],
           ),

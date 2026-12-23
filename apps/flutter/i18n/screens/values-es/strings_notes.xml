@@ -109,7 +109,7 @@
     <string name="notes_ask_question">Hacer esta pregunta</string>
     <string name="notes_ask">Preguntar</string>
     <string name="notes_on_passage">En este pasaje</string>
-    <string name="notes_pinned_from_ask">Fijado desde Preguntar en este dispositivo</string>
+    <string name="notes_pinned_from_ask">Fijado desde un chat en este dispositivo</string>
 
     <!-- Explain and practise a note -->
     <string name="notes_reading_passage">Leyendo tu pasaje…</string>
@@ -313,7 +313,7 @@
     <string name="notes_export_intro">Todo viene de %1$s. WordPerch no guarda ninguna copia en ningún otro lugar.</string>
     <string name="notes_export_format">Formato</string>
     <string name="notes_export_zip">Todo, en un ZIP</string>
-    <string name="notes_export_zip_about">Las notas en Markdown, la lectura en CSV, Preguntar en JSON, y wordperch.json para restaurarlo.</string>
+    <string name="notes_export_zip_about">Las notas en Markdown, la lectura en CSV, las preguntas en JSON, y wordperch.json para restaurarlo.</string>
     <string name="notes_export_markdown">Archivos Markdown</string>
     <string name="notes_export_markdown_about">Un archivo por nota, con su id y versión de WordPerch, para Obsidian o cualquier editor.</string>
     <string name="notes_export_archive">Archivo de WordPerch</string>
@@ -326,7 +326,7 @@
     <string name="notes_export_notes_about">notes.md, por libro, con cada pasaje.</string>
     <string name="notes_export_reading">Lectura</string>
     <string name="notes_export_reading_about">Dónde vas en cada libro, y un archivo para Goodreads.</string>
-    <string name="notes_export_ask">Historial de Preguntar</string>
+    <string name="notes_export_ask">Historial de preguntas</string>
     <string name="notes_export_ask_about">Tus preguntas y hasta dónde pudo leer cada respuesta.</string>
     <string name="notes_export_books">Libros</string>
     <string name="notes_export_only">Solo %1$s</string>

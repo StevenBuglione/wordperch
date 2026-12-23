@@ -13,7 +13,6 @@ import 'book_header.dart';
 import 'book_material.dart';
 import 'book_overview.dart';
 import 'book_route.dart';
-import 'book_scroll_edge.dart';
 import 'book_sections.dart';
 import 'collection_chrome.dart';
 import 'collection_page.dart';
@@ -62,7 +61,7 @@ class BookDetails extends StatefulWidget {
 class _BookDetails extends State<BookDetails> {
   int menuRevision = 0, tab = 0;
   final scroll = ScrollController();
-  final jacketKey = GlobalKey(), titleKey = GlobalKey();
+  final jacketKey = GlobalKey();
   late Future<Details> view = load();
   Future<Details> load() async =>
       Details.fromJson(await widget.session.catalog.details(widget.book.id));
@@ -224,12 +223,7 @@ class _BookDetails extends State<BookDetails> {
                     _BookArrival(
                       child: Pending(
                         view,
-                        (v) => phone
-                            ? DockContent(
-                                clearance: clearance,
-                                child: content(v, clearance),
-                              )
-                            : content(v, clearance),
+                        (v) => content(v, clearance),
                         waiting:
                             phone &&
                                 (!d.short ||
@@ -272,36 +266,33 @@ class _BookDetails extends State<BookDetails> {
                 ),
                 if (phone && !d.short)
                   Positioned(
-                    top: -MediaQuery.paddingOf(context).top,
-                    left: 0,
-                    right: 0,
-                    height:
-                        BookScrollEdge.extent +
-                        MediaQuery.paddingOf(context).top,
-                    child: BookScrollEdge(
-                      scroll,
-                      widget.book.title,
-                      titleKey: titleKey,
-                      shield: tab == 0,
-                      leading: BookRoute.tools(
-                        context,
-                        GlassSurface(
-                          overArtwork: true,
-                          child: circle(
-                            context.words.commonBack,
-                            Icons.arrow_back_ios_new,
-                            () => Navigator.pop(context),
-                            flat: true,
+                    top: 0,
+                    left: 16,
+                    right: 16,
+                    height: kToolbarHeight,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        BookRoute.tools(
+                          context,
+                          GlassSurface(
+                            overArtwork: true,
+                            child: circle(
+                              context.words.commonBack,
+                              Icons.arrow_back_ios_new,
+                              () => Navigator.pop(context),
+                              flat: true,
+                            ),
                           ),
                         ),
-                      ),
-                      trailing: tab == 0
-                          ? BookRoute.tools(
-                              context,
-                              PhoneBookTools(menu, () => select(2)),
-                            )
-                          : moreButton(),
-                      inset: MediaQuery.paddingOf(context).top,
+                        if (tab == 0)
+                          BookRoute.tools(
+                            context,
+                            PhoneBookTools(menu, () => select(2)),
+                          )
+                        else
+                          moreButton(),
+                      ],
                     ),
                   ),
                 if (topNavigation)
@@ -475,7 +466,6 @@ class _BookDetails extends State<BookDetails> {
             v,
             tab: selected,
             jacketKey: jacketKey,
-            titleKey: d.mobile && !d.short ? titleKey : null,
             docked:
                 (d.panelLayout || d.mobile && clearance > 0) &&
                 widget.dock?.listeningBook == v.book.id,

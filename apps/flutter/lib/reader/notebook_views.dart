@@ -4,6 +4,7 @@ import '../kit.dart';
 import '../ui/browse_layout.dart';
 import 'components.dart';
 import 'i18n/language.dart';
+import 'page_top.dart';
 import 'phone_chrome.dart';
 
 class NotebookViews extends StatelessWidget {
@@ -25,6 +26,12 @@ class NotebookViews extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final tv = d.couch;
+    if (d.mobile && !d.short && !inspect) {
+      return PageTop(
+        heading: _PhoneTitle(highlights, switchTo, null, inset: false),
+        child: _PhoneContent(highlights: highlights, child: child),
+      );
+    }
     if (d.readerChrome) {
       return Column(
         children: [
@@ -138,8 +145,13 @@ class _PhoneContent extends StatelessWidget {
 }
 
 class _PhoneTitle extends StatelessWidget {
-  const _PhoneTitle(this.highlights, this.switchTo, this.create);
-  final bool highlights;
+  const _PhoneTitle(
+    this.highlights,
+    this.switchTo,
+    this.create, {
+    this.inset = true,
+  });
+  final bool highlights, inset;
   final ValueChanged<bool> switchTo;
   final VoidCallback? create;
 
@@ -148,7 +160,9 @@ class _PhoneTitle extends StatelessWidget {
     final d = displayOf(context);
     final w = context.words;
     final short = d.short;
-    final side = short
+    final side = !inset
+        ? 0.0
+        : short
         ? 14.0
         : d.narrow
         ? d.inset

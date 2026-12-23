@@ -134,7 +134,7 @@
     <string name="library_book_longest">the longest takes %1$s</string>
     <string name="library_book_spoiler_safe">spoiler-safe</string>
     <string name="library_book_xray_safe">X-Ray stays spoiler-safe</string>
-    <string name="library_book_xray_note">People and places show only up to where you are. Ask answers the same way.</string>
+    <string name="library_book_xray_note">People and places show only up to where you are. Chats answer the same way.</string>
     <string name="library_book_cant_open">Can’t open</string>
     <string name="library_book_resume">Resume</string>
     <string name="library_book_no_chapters">The chapters appear here after the book is first opened.</string>

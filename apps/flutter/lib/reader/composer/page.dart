@@ -5,11 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
+import '../../ui/pane_stack.dart';
 import '../../ui/paper_glow.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
-import '../chat/chats.dart';
-import '../chat/phone_history.dart';
+import '../chats/arriving.dart';
+import '../chats/line.dart';
+import '../chats/waiting.dart';
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
 import 'book_tint.dart';
@@ -42,7 +44,10 @@ class ChatPage extends StatelessWidget {
     listenable: desk,
     builder: (context, _) {
       final chat = desk.chat;
-      final book = desk.bookTitle == null
+      final arriving = ChatArrival.of(context)?.chat;
+      final book = arriving != null
+          ? arriving.books.firstOrNull?.id
+          : desk.bookTitle == null
           ? null
           : chat.thread?['book'] as String? ?? chat.book?.id;
       final edge = PhoneChrome.backgroundOf(context);
@@ -66,15 +71,14 @@ class ChatPage extends StatelessWidget {
                   children: [
                     BookLight(
                       desk.session,
-                      desk.book,
+                      arriving == null ? desk.book : null,
                       const SizedBox.expand(),
                       navigation: true,
                       dim: .18,
                     ),
-                    if (tone == Tones.paper && desk.book != null)
-                      PaperGlow(colors),
+                    if (tone == Tones.paper && book != null) PaperGlow(colors),
                     AnimatedOpacity(
-                      opacity: desk.empty ? .12 : .86,
+                      opacity: desk.empty && arriving == null ? .12 : .86,
                       duration: motion(context, 600),
                       child: ColoredBox(color: tone.navigationCanvas),
                     ),
@@ -89,15 +93,17 @@ class ChatPage extends StatelessWidget {
                 valueListenable: desk.height,
                 builder: (context, height, _) {
                   final bottom = height + 12 + safeBottom;
+                  if (arriving != null) {
+                    return const WaitingWords(top: header);
+                  }
                   if (chat.thread == null && chat.busy && desk.empty) {
-                    return const Center(
-                      child: CircularProgressIndicator.adaptive(),
-                    );
+                    return const WaitingWords(top: header);
                   }
                   return desk.empty
                       ? _Empty(desk, top: header, bottom: bottom)
                       : Turns(
                           desk,
+                          key: ValueKey(desk.moved.value),
                           colors: colors,
                           top: header,
                           bottom: bottom,
@@ -105,14 +111,6 @@ class ChatPage extends StatelessWidget {
                 },
               ),
             ),
-            if (!desk.empty)
-              Positioned(
-                top: -edge.top,
-                left: 0,
-                right: 0,
-                height: edge.top + header + 22,
-                child: _HeaderFade(tone.navigationCanvas),
-              ),
             Positioned(
               top: 6,
               left: 20,
@@ -124,75 +122,13 @@ class ChatPage extends StatelessWidget {
                 playing: playing,
                 showHistory: toggleHistory == null
                     ? null
-                    : () {
-                        desk.focus.unfocus();
-                        toggleHistory!(true);
-                      },
+                    : () => toggleHistory!(true),
               ),
             ),
-            if (active && toggleHistory != null)
-              PhoneHistory(
-                open: history,
-                close: () => toggleHistory!(false),
-                width: (MediaQuery.sizeOf(context).width - 44).clamp(
-                  248.0,
-                  450.0,
-                ),
-                child: FocusScope(
-                  child: Material(
-                    color: tone.raised,
-                    borderRadius: const BorderRadius.horizontal(
-                      right: Radius.circular(28),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Padding(
-                      padding: MediaQuery.paddingOf(
-                        Navigator.of(context).context,
-                      ),
-                      child: Chats(
-                        chat.remote,
-                        feed: desk.session.activity,
-                        active: active && history,
-                        close: () => toggleHistory!(false),
-                        open: (id) async {
-                          toggleHistory!(false);
-                          if (id == null) {
-                            desk.fresh();
-                          } else {
-                            await desk.open(id);
-                          }
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-              ),
           ],
         ),
       );
     },
-  );
-}
-
-class _HeaderFade extends StatelessWidget {
-  const _HeaderFade(this.page);
-  final Color page;
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            for (final cover in const [1.0, 1.0, .74, .3, .08, 0.0])
-              page.withValues(alpha: cover),
-          ],
-          stops: const [0, .78, .85, .91, .96, 1],
-        ),
-      ),
-    ),
   );
 }
 
@@ -212,11 +148,12 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
-    final title = desk.chat.thread?['title'] as String?;
+    final arriving = ChatArrival.of(context)?.chat;
+    final title = arriving?.title ?? desk.chat.thread?['title'] as String?;
     final model = desk.chat.selected;
     final account = PhoneChrome.accountOf(context);
     final name = model?.label ?? context.words.composerPickModel;
-    final talking = title != null && !desk.empty;
+    final talking = title != null && (arriving != null || !desk.empty);
     return SizedBox(
       height: 48,
       child: Row(
@@ -232,67 +169,73 @@ class _Header extends StatelessWidget {
               ),
             )
           else if (showHistory case final open?)
-            GlassSurface(
-              child: circle(
-                context.words.composerHistory,
-                Icons.short_text_rounded,
-                open,
-                flat: true,
-                size: 46,
+            SharedPiece(
+              'chats',
+              lands: true,
+              child: GlassSurface(
+                child: circle(
+                  context.words.composerHistory,
+                  Icons.short_text_rounded,
+                  open,
+                  flat: true,
+                  size: 46,
+                ),
               ),
             ),
           Expanded(
             child: desk.unconnected
                 ? const SizedBox.shrink()
                 : Center(
-                    child: Press(
-                      '${context.words.composerPickModel}, $name',
-                      models,
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: BarTitle(
-                          Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (talking)
-                                text(
-                                  title,
-                                  16,
-                                  weight: FontWeight.w600,
-                                  tracking: -.25,
-                                  height: 1.2,
-                                  lines: 1,
-                                ),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Flexible(
-                                    child: text(
-                                      name,
-                                      talking ? 13.5 : 17,
-                                      weight: talking
-                                          ? FontWeight.w500
-                                          : FontWeight.w600,
-                                      tracking: talking ? -.05 : -.3,
-                                      color: talking ? muted : white,
-                                      height: 1.2,
-                                      lines: 1,
+                    child: _Capsule(
+                      desk.empty && arriving == null,
+                      Press(
+                        '${context.words.composerPickModel}, $name',
+                        models,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: BarTitle(
+                            Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (talking)
+                                  ChatTitle(
+                                    arriving?.id ??
+                                        desk.chat.thread!['id'] as String,
+                                    title,
+                                    size: 16,
+                                    lands: true,
+                                  ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Flexible(
+                                      child: text(
+                                        name,
+                                        talking ? 13.5 : 17,
+                                        weight: talking
+                                            ? FontWeight.w500
+                                            : FontWeight.w600,
+                                        tracking: talking ? -.05 : -.3,
+                                        color: talking ? muted : white,
+                                        height: 1.2,
+                                        lines: 1,
+                                      ),
                                     ),
-                                  ),
-                                  gap(4),
-                                  WpGlyph(
-                                    Icons.expand_more,
-                                    size: talking ? 12 : 15,
-                                    color: tone.secondary,
-                                  ),
-                                ],
-                              ),
-                            ],
+                                    gap(4),
+                                    WpGlyph(
+                                      Icons.expand_more,
+                                      size: talking ? 12 : 15,
+                                      color: tone.secondary,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
+                        grow: false,
+                        radius: 23,
                       ),
-                      grow: false,
-                      radius: 18,
                     ),
                   ),
           ),
@@ -315,6 +258,20 @@ class _Header extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Capsule extends StatelessWidget {
+  const _Capsule(this.bare, this.child);
+  final bool bare;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    child: bare
+        ? child
+        : GlassSurface(child: SizedBox(height: 46, child: child)),
+  );
 }
 
 class _Empty extends StatelessWidget {
@@ -378,6 +335,7 @@ class _Empty extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final room = box.maxHeight - top - bottom;
+        if (room < 48) return const SizedBox.shrink();
         final tight = room < 330;
         final large = MediaQuery.textScalerOf(context).scale(17) > 26;
         final cover = (room * .40).clamp(120.0, 230.0);

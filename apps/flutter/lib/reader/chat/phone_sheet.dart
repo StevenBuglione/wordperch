@@ -90,7 +90,7 @@ class _SheetState extends State<_PhoneSheet> {
                                   detail?.label ?? widget.title,
                                   18,
                                   bold: true,
-                                  lines: 1,
+                                  lines: 2,
                                   align: TextAlign.center,
                                 ),
                               ),

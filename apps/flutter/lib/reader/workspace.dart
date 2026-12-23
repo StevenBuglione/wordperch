@@ -18,6 +18,9 @@ import 'activity_page.dart';
 import 'ask.dart';
 import 'book_route.dart';
 import 'chat/ask_workspace.dart';
+import 'chats/rooms.dart';
+import 'chats/stage.dart';
+import 'climb.dart';
 import 'collection_chrome.dart';
 import 'components.dart';
 import 'composer/dock.dart';
@@ -149,14 +152,22 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   ChatHub get hub => _hub ??= ChatHub(
     context,
     session,
+    resumes: true,
     opened: rememberChat,
     listening: listening,
     read: (book) => unawaited(read(book)),
   )..live.on.addListener(called);
+  ChatRooms? _rooms;
+  ChatRooms get rooms => _rooms ??= ChatRooms(hub.desk);
 
-  void selectTab(Destination next) {
-    if (newChat && next == Destination.ask && selected == next) {
+  void selectTab(Destination next, {bool climbs = true}) {
+    final again = selected == next && !session.api.isDisplay;
+    if (newChat && next == Destination.ask && again && !showingHistory) {
       hub.desk.writing.value = true;
+      return;
+    }
+    if (again && !search.searching) {
+      if (climbs) climb(context);
       return;
     }
     if (next == Destination.library && search.searching) {
@@ -240,7 +251,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
 
   final pageStack = GlobalKey();
   ReaderLocation? removedBook;
-  bool inspectingNote = false;
+  bool inspectingNote = false, notebookBusy = false;
   final notebookKey = GlobalKey<NotebookPageState>();
   void openStudyNote({bool due = false, SavedTarget? saved}) {
     setHighlights(false);
@@ -370,7 +381,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (!widget.reader.canAsk) return;
     if (newChatOn(context)) {
       final location = id == null
-          ? ReaderLocation(['ask', ?book?.id], 'Ask')
+          ? ReaderLocation(['ask', ?book?.id], 'New chat')
           : ReaderLocation(['chats', id], 'Chats');
       if (Navigator.of(context).canPop()) {
         await showPage<void>(
@@ -411,7 +422,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         ),
       ),
       location: id == null
-          ? ReaderLocation(['ask', ?book?.id], 'Ask')
+          ? ReaderLocation(['ask', ?book?.id], 'New chat')
           : ReaderLocation(['chats', id], 'Chats'),
     );
   }
@@ -429,8 +440,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       showingHistory
           ? const ReaderLocation(['chats'], 'Chats')
           : activeChat == null
-          ? const ReaderLocation(['ask'], 'Ask')
-          : ReaderLocation(['chats', activeChat!], 'Ask'),
+          ? const ReaderLocation(['ask'], 'Chats')
+          : ReaderLocation(['chats', activeChat!], 'Chats'),
   };
 
   @override
@@ -520,6 +531,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (_android) _inbox.setMethodCallHandler(null);
     routes?.visit = null;
     session.readingSpot.removeListener(changedSpot);
+    _rooms?.dispose();
     _hub?.live.on.removeListener(called);
     _hub?.dispose();
     calling.dispose();
@@ -561,7 +573,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       selected: selected,
       select: (next) {
         returnToShelf();
-        selectTab(next);
+        selectTab(next, climbs: false);
       },
       searching: selected == Destination.library && search.searching,
       search: () {
@@ -583,8 +595,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         collapse: collapse,
       );
 
+  bool get inChats => selected == Destination.ask && newChatOn(context);
+
   ShelfPlayer? shelfPlayer(BuildContext c, {GlobalKey? key}) {
-    if (_hub?.live case final live? when calling.value) {
+    if (_hub?.live case final live? when calling.value && !inChats) {
       return CallStrip(session, live, key: key);
     }
     final item = listening.visibleItem;
@@ -929,21 +943,30 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     ),
     Destination.ask when newChatOn(context) => ListenableBuilder(
       listenable: listening,
-      builder: (context, _) => ChatPage(
-        hub.desk,
+      builder: (context, _) => ChatStage(
+        rooms,
         active: selected == Destination.ask,
         history: showingHistory,
         toggleHistory: showHistory,
-        models: () => unawaited(hub.models()),
-        playing: switch (listening.item) {
-          null => null,
-          final item => ListeningCapsule(
-            session,
-            item,
-            () => unawaited(read(item.book, null, null, true)),
-          ),
-        },
         safeBottom: widget.safeBottom,
+        raised: shelfPlayer(context) != null,
+        talk: (back) => ChatPage(
+          hub.desk,
+          active: selected == Destination.ask,
+          history: showingHistory,
+          toggleHistory: showHistory,
+          back: back,
+          models: () => unawaited(hub.models()),
+          playing: switch (listening.item) {
+            null => null,
+            final item => ListeningCapsule(
+              session,
+              item,
+              () => unawaited(read(item.book, null, null, true)),
+            ),
+          },
+          safeBottom: widget.safeBottom,
+        ),
       ),
     ),
     Destination.ask => AskWorkspace(
@@ -974,6 +997,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
               inspect: (value) {
                 if (mounted && value != inspectingNote) {
                   setState(() => inspectingNote = value);
+                }
+              },
+              busy: (value) {
+                if (mounted && value != notebookBusy) {
+                  setState(() => notebookBusy = value);
                 }
               },
               library: () => tab(Destination.library),
@@ -1058,6 +1086,20 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           ),
       ],
     );
+    final side =
+        d.mobile &&
+            !d.short &&
+            selected == Destination.notebook &&
+            !highlights &&
+            !notebookBusy &&
+            !session.api.isDisplay
+        ? (
+            title: context.words.notesNewNote,
+            icon: Icons.edit_square,
+            open: () => unawaited(notebookKey.currentState?.createNote()),
+            selected: false,
+          )
+        : null;
     final frame = WorkspaceFrame(
       homeScroll: homeScroll,
       session: session,
@@ -1079,34 +1121,40 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       toggleSidebar: () => setState(() => sidebar = !sidebar),
       player: player?.atCollapse,
       back: back,
+      side: side,
       chatBar: chats && newChatOn(context)
-          ? (dock) => ChatDock(
-              hub.desk,
-              active: selected == Destination.ask,
-              labels: prefs.enabled('labels'),
-              safeBottom: widget.safeBottom,
-              dock: dock,
-              talk: hub.talk,
-              live: hub.live,
-              tabs: [
-                for (final item in Destination.visible(
-                  prefs,
-                  phone: true,
-                  chats: chats,
-                ))
+          ? (dock) => ListenableBuilder(
+              listenable: Listenable.merge([rooms, hub.desk, calling]),
+              builder: (context, _) => ChatDock(
+                hub.desk,
+                player: player?.atCollapse,
+                side: side,
+                active: selected == Destination.ask,
+                labels: prefs.enabled('labels'),
+                safeBottom: widget.safeBottom,
+                dock: dock,
+                talk: hub.talk,
+                live: hub.live,
+                tabs: [
+                  for (final item in Destination.visible(
+                    prefs,
+                    phone: true,
+                    chats: chats,
+                  ))
+                    (
+                      title: item.title(context.words),
+                      icon: item.icon,
+                      open: () => selectTab(item),
+                      selected: item == Destination.ask,
+                    ),
                   (
-                    title: item.title(context.words),
-                    icon: item.icon,
-                    open: () => selectTab(item),
-                    selected: item == Destination.ask,
+                    title: context.words.appTabSearch,
+                    icon: Icons.search,
+                    open: findBooks,
+                    selected: false,
                   ),
-                (
-                  title: context.words.appTabSearch,
-                  icon: Icons.search,
-                  open: findBooks,
-                  selected: false,
-                ),
-              ],
+                ],
+              ),
             )
           : null,
     );
@@ -1122,6 +1170,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   }
 
   void back() {
+    if (selected == Destination.ask && newChatOn(context)) {
+      if (!showingHistory && rooms.fromList) return showHistory(true);
+      if (showingHistory && rooms.room != null) return rooms.leave();
+      return tab(Destination.home);
+    }
     if (selected == Destination.ask && showingHistory) {
       showHistory(false);
       return;

@@ -48,7 +48,7 @@ class _Components extends State<Components> {
                               for (final (i, mark) in [
                                 ('Home', Icons.home_outlined),
                                 ('Library', Icons.auto_stories_outlined),
-                                ('Ask', Icons.chat_bubble_outline_rounded),
+                                ('Chats', Icons.chat_bubble_outline_rounded),
                                 ('Notebook', Icons.edit_note_rounded),
                                 ('Search', Icons.search),
                               ].indexed)

@@ -12,6 +12,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notebook_index.dart';
 import '../search/result_tiles.dart';
+import '../settings/heading.dart';
 
 class CreateNote extends StatefulWidget {
   const CreateNote(
@@ -168,46 +169,45 @@ class _CreateNote extends State<CreateNote> {
       );
     }
     return Subpage(
+      flows: true,
       w.notesChooseBook,
       Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 700),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!displayOf(context).short) ...[
-                  text(w.notesChooseBookIntro, 16, color: muted),
-                  gap(14),
-                ],
-                TextField(
-                  onChanged: change,
-                  decoration: InputDecoration(
-                    hintText: w.notesFindBook,
-                    prefixIcon: const WpGlyph(Icons.search),
-                  ),
-                ),
-                gap(10),
-                Expanded(
-                  child: Pending(
-                    choices,
-                    (books) => books.isEmpty
-                        ? Notice(w.notesNoBooks)
-                        : ListView.separated(
-                            itemCount: books.length,
-                            separatorBuilder: (_, _) => gap(8),
-                            itemBuilder: (context, i) => BookMatch(
-                              session,
-                              books[i],
-                              () => pick(books[i]),
-                            ),
-                          ),
-                    retry: reload,
-                  ),
-                ),
-              ],
+          child: ListView(
+            padding: flowInsets(
+              context,
+              const EdgeInsets.fromLTRB(20, 0, 20, 20),
             ),
+            children: [
+              const HeadingRoom(),
+              if (!displayOf(context).short) ...[
+                text(w.notesChooseBookIntro, 16, color: muted),
+                gap(14),
+              ],
+              TextField(
+                onChanged: change,
+                decoration: InputDecoration(
+                  hintText: w.notesFindBook,
+                  prefixIcon: const WpGlyph(Icons.search),
+                ),
+              ),
+              gap(10),
+              Pending(
+                choices,
+                (books) => books.isEmpty
+                    ? Notice(w.notesNoBooks)
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 8,
+                        children: [
+                          for (final book in books)
+                            BookMatch(session, book, () => pick(book)),
+                        ],
+                      ),
+                retry: reload,
+              ),
+            ],
           ),
         ),
       ),

@@ -9,6 +9,7 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../page_top.dart';
 import '../phone_chrome.dart';
 import 'export.dart';
 import 'filters.dart';
@@ -106,168 +107,173 @@ class HighlightViewState extends State<HighlightView> {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: tv ? 1500 : 980),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: d.mobile ? 18 : 32),
+          padding: EdgeInsets.symmetric(horizontal: d.mobile ? 20 : 32),
           child: ListenableBuilder(
             listenable: index,
             builder: (c, _) {
               final count = index.total ?? 0;
               final empty = index.rows.isEmpty;
-              return CustomScrollView(
-                controller: scroll,
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (!d.panelLayout &&
-                                      PhoneChrome.accountOf(context) == null)
+              final top = PageTop.of(context);
+              return ReachTop(
+                (context, status) => CustomScrollView(
+                  controller: scroll,
+                  clipBehavior: top == null ? Clip.hardEdge : Clip.none,
+                  slivers: [
+                    ...?top?.slivers(status),
+                    SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (!d.panelLayout &&
+                                        PhoneChrome.accountOf(context) == null)
+                                      text(
+                                        context.words.settingsHighlights,
+                                        tv
+                                            ? 54
+                                            : d.mobile
+                                            ? 30
+                                            : 36,
+                                        bold: true,
+                                        lines: 1,
+                                      ),
                                     text(
-                                      context.words.settingsHighlights,
-                                      tv
-                                          ? 54
-                                          : d.mobile
-                                          ? 30
-                                          : 36,
-                                      bold: true,
+                                      summary(),
+                                      tv ? 24 : 14,
+                                      color: muted,
                                       lines: 1,
                                     ),
-                                  text(
-                                    summary(),
-                                    tv ? 24 : 14,
-                                    color: muted,
-                                    lines: 1,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (!tv &&
-                                !widget.session.api.isDisplay &&
-                                count > 0)
-                              IconButton(
-                                constraints: const BoxConstraints(
-                                  minWidth: 44,
-                                  minHeight: 44,
+                                  ],
                                 ),
-                                visualDensity: VisualDensity.standard,
-                                tooltip:
-                                    context.words.notesHighlightsExportLabel,
-                                onPressed: () => showPanel<void>(
-                                  context,
-                                  ExportHighlights(
-                                    index.repo,
-                                    index.filter,
-                                    count,
-                                  ),
-                                ),
-                                icon: const WpGlyph(Icons.share_outlined),
                               ),
-                          ],
-                        ),
-                        gap(12),
-                        TextField(
-                          controller: search,
-                          onChanged: index.search,
-                          style: TextStyle(fontSize: tv ? 24 : 16),
-                          decoration: InputDecoration(
-                            hintText: d.mobile
-                                ? null
-                                : context.words.notesHighlightsSearch,
-                            hint: d.mobile
-                                ? searchPrompt(
+                              if (!tv &&
+                                  !widget.session.api.isDisplay &&
+                                  count > 0)
+                                IconButton(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 44,
+                                    minHeight: 44,
+                                  ),
+                                  visualDensity: VisualDensity.standard,
+                                  tooltip:
+                                      context.words.notesHighlightsExportLabel,
+                                  onPressed: () => showPanel<void>(
                                     context,
-                                    width: d.w - 112,
-                                    size: 16,
-                                    full: context.words.notesHighlightsSearch,
-                                    short: context.words.appTabSearch,
-                                  )
-                                : null,
-                            prefixIcon: const WpGlyph(Icons.search),
-                            suffixIcon: search.text.isEmpty
-                                ? null
-                                : IconButton(
-                                    tooltip: context.words.notesClearSearch,
-                                    onPressed: () {
-                                      search.clear();
-                                      index.search('');
-                                    },
-                                    icon: const WpGlyph(Icons.close),
+                                    ExportHighlights(
+                                      index.repo,
+                                      index.filter,
+                                      count,
+                                    ),
                                   ),
+                                  icon: const WpGlyph(Icons.share_outlined),
+                                ),
+                            ],
                           ),
-                        ),
-                        gap(8),
-                        HighlightFilters(index, clear),
-                        gap(8),
-                      ],
-                    ),
-                  ),
-                  SliverList.builder(
-                    itemCount: index.rows.length,
-                    itemBuilder: (c, i) {
-                      final row = index.rows[i];
-                      return Passage(
-                        row,
-                        (tag) {
-                          index.tag = tag;
-                          index.reset();
-                        },
-                        row['href'] != null ? () => open(row) : null,
-                        autofocus: tv && i == 0 && !search.selection.isValid,
-                        key: ValueKey(row['id']),
-                      );
-                    },
-                  ),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        top: 16,
-                        bottom: 52 + PhoneChrome.clearanceOf(context),
-                      ),
-                      child: Column(
-                        children: [
-                          if (index.loading)
-                            const LinearProgressIndicator()
-                          else if (index.error != null) ...[
-                            Text(humanError(index.error!)),
-                            TextButton(
-                              onPressed: empty ? reload : index.more,
-                              child: Text(context.words.commonTryAgain),
+                          gap(12),
+                          TextField(
+                            controller: search,
+                            onChanged: index.search,
+                            style: TextStyle(fontSize: tv ? 24 : 16),
+                            decoration: InputDecoration(
+                              hintText: d.mobile
+                                  ? null
+                                  : context.words.notesHighlightsSearch,
+                              hint: d.mobile
+                                  ? searchPrompt(
+                                      context,
+                                      width: d.w - 112,
+                                      size: 16,
+                                      full: context.words.notesHighlightsSearch,
+                                      short: context.words.appTabSearch,
+                                    )
+                                  : null,
+                              prefixIcon: const WpGlyph(Icons.search),
+                              suffixIcon: search.text.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: context.words.notesClearSearch,
+                                      onPressed: () {
+                                        search.clear();
+                                        index.search('');
+                                      },
+                                      icon: const WpGlyph(Icons.close),
+                                    ),
                             ),
-                          ] else if (empty) ...[
-                            text(
-                              index.filtered
-                                  ? context.words.notesHighlightsNoMatchTitle
-                                  : context.words.notesHighlightsEmptyTitle,
-                              tv ? 30 : 20,
-                              bold: true,
-                            ),
-                            gap(12),
-                            text(
-                              index.filtered
-                                  ? context.words.notesHighlightsNoMatch
-                                  : tv
-                                  ? context.words.notesHighlightsEmptyTv
-                                  : context.words.notesHighlightsEmpty,
-                              tv ? 23 : 16,
-                              color: muted,
-                              align: TextAlign.center,
-                            ),
-                            if (index.filtered)
-                              TextButton(
-                                onPressed: clear,
-                                child: Text(context.words.notesShowAll),
-                              ),
-                          ],
+                          ),
+                          gap(8),
+                          HighlightFilters(index, clear),
+                          gap(8),
                         ],
                       ),
                     ),
-                  ),
-                ],
+                    SliverList.builder(
+                      itemCount: index.rows.length,
+                      itemBuilder: (c, i) {
+                        final row = index.rows[i];
+                        return Passage(
+                          row,
+                          (tag) {
+                            index.tag = tag;
+                            index.reset();
+                          },
+                          row['href'] != null ? () => open(row) : null,
+                          autofocus: tv && i == 0 && !search.selection.isValid,
+                          key: ValueKey(row['id']),
+                        );
+                      },
+                    ),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          top: 16,
+                          bottom: 52 + PhoneChrome.clearanceOf(context),
+                        ),
+                        child: Column(
+                          children: [
+                            if (index.loading)
+                              const LinearProgressIndicator()
+                            else if (index.error != null) ...[
+                              Text(humanError(index.error!)),
+                              TextButton(
+                                onPressed: empty ? reload : index.more,
+                                child: Text(context.words.commonTryAgain),
+                              ),
+                            ] else if (empty) ...[
+                              text(
+                                index.filtered
+                                    ? context.words.notesHighlightsNoMatchTitle
+                                    : context.words.notesHighlightsEmptyTitle,
+                                tv ? 30 : 20,
+                                bold: true,
+                              ),
+                              gap(12),
+                              text(
+                                index.filtered
+                                    ? context.words.notesHighlightsNoMatch
+                                    : tv
+                                    ? context.words.notesHighlightsEmptyTv
+                                    : context.words.notesHighlightsEmpty,
+                                tv ? 23 : 16,
+                                color: muted,
+                                align: TextAlign.center,
+                              ),
+                              if (index.filtered)
+                                TextButton(
+                                  onPressed: clear,
+                                  child: Text(context.words.notesShowAll),
+                                ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               );
             },
           ),

@@ -13,6 +13,35 @@ import '../data/task_feed.dart';
 import '../domain/reading_question.dart';
 import 'components.dart';
 
+typedef _Asked = ({
+  String id,
+  String text,
+  Model model,
+  String op,
+  Json? context,
+  Json? selection,
+  List<Json> extra,
+});
+
+class AskMoment {
+  const AskMoment._(
+    this.thread,
+    this._messages,
+    this.book,
+    this._picked,
+    this._last,
+    this.draft, {
+    required this.includeBook,
+  });
+  final Json? thread;
+  final List<Json> _messages;
+  final CatalogBook? book;
+  final bool includeBook;
+  final ModelId? _picked;
+  final _Asked? _last;
+  final TextEditingValue draft;
+}
+
 class AskController extends ChangeNotifier {
   AskController(this.remote, {this.feed, this.origin}) {
     _events = feed?.conversation.listen(_event);
@@ -181,16 +210,7 @@ class AskController extends ChangeNotifier {
   Timer? _poll;
   bool _closed = false;
   int _generation = 0;
-  ({
-    String id,
-    String text,
-    Model model,
-    String op,
-    Json? context,
-    Json? selection,
-    List<Json> extra,
-  })?
-  _last;
+  _Asked? _last;
   void _publish() {
     if (!_closed) notifyListeners();
   }
@@ -202,6 +222,42 @@ class AskController extends ChangeNotifier {
     _poll?.cancel();
     draft.dispose();
     super.dispose();
+  }
+
+  AskMoment get moment => AskMoment._(
+    thread,
+    messages,
+    book,
+    _picked,
+    _last,
+    draft.value,
+    includeBook: includeBook,
+  );
+
+  void resume(AskMoment saved) {
+    if (busy || _closed) return;
+    _generation++;
+    _poll?.cancel();
+    _newThread = null;
+    thread = saved.thread;
+    _opening = thread?['id'] as String?;
+    messages = saved._messages;
+    book = saved.book;
+    includeBook = saved.includeBook;
+    _picked = saved._picked;
+    _last = saved._last;
+    error = null;
+    draft.value = saved.draft;
+    _publish();
+    if (_opening case final id?) unawaited(load(id, update: true));
+  }
+
+  ModelId? get picked => _picked;
+
+  void pick(ModelId? model) {
+    if (busy || thread != null || _closed) return;
+    _picked = model;
+    _publish();
   }
 
   void reset([CatalogBook? target]) {
@@ -268,7 +324,11 @@ class AskController extends ChangeNotifier {
     if (responding) _schedule();
   }
 
-  Future<void> load(String id, {bool update = false}) async {
+  Future<void> load(
+    String id, {
+    bool update = false,
+    bool keepDraft = false,
+  }) async {
     if (busy || _closed) return;
     final current = ++_generation;
     final version = _changes;
@@ -283,7 +343,7 @@ class AskController extends ChangeNotifier {
       final page = await remote.load(id);
       if (_closed || current != _generation) return;
       if (!update) {
-        draft.clear();
+        if (!keepDraft) draft.clear();
         book = null;
         includeBook = true;
         _last = null;

@@ -277,8 +277,9 @@ class Subpage extends StatelessWidget {
     if (displayOf(context).mobile) {
       return PreferencePage(
         title,
-        SafeArea(top: false, bottom: !flows, child: child),
+        flows ? child : SafeArea(top: false, child: child),
         actions: actions,
+        underHeader: flows,
       );
     }
     return Scaffold(

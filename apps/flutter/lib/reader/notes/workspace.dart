@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../components.dart';
+import '../page_top.dart';
 
 class NoteWorkspace extends StatelessWidget {
   const NoteWorkspace({
@@ -12,9 +13,12 @@ class NoteWorkspace extends StatelessWidget {
     required this.empty,
     required this.browse,
     required this.detail,
+    this.held = true,
+    this.inset = 6,
     super.key,
   });
-  final bool single, split, hideList;
+  final bool single, split, hideList, held;
+  final double inset;
   final Widget toolbar, browse, detail;
   final Widget? empty;
   @override
@@ -31,6 +35,46 @@ class NoteWorkspace extends StatelessWidget {
         : d.narrow
         ? d.inset
         : 40.0;
+    final top = PageTop.of(context);
+    if (top != null && !single && !split) {
+      final padding = EdgeInsets.symmetric(horizontal: side);
+      if (empty case final nothing?) {
+        return Padding(
+          padding: padding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              top.heading,
+              toolbar,
+              Expanded(child: nothing),
+            ],
+          ),
+        );
+      }
+      return Padding(
+        padding: padding,
+        child: PageTop(
+          heading: held
+              ? top.heading
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [top.heading, toolbar],
+                ),
+          held: held
+              ? Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: GlassSurface(
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.only(start: inset, end: 6),
+                      child: toolbar,
+                    ),
+                  ),
+                )
+              : null,
+          child: browse,
+        ),
+      );
+    }
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: tv ? 1920 : 1500),

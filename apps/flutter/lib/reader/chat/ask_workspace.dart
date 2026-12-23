@@ -89,11 +89,11 @@ class AskWorkspace extends StatelessWidget {
                     Expanded(
                       child: Semantics(
                         header: true,
-                        child: d.mobile && title == words.appTabAsk
+                        child: d.mobile && title == words.appTabChats
                             ? PhoneTitle(title, landscape: d.short)
                             : text(
                                 title,
-                                title == words.appTabAsk
+                                title == words.appTabChats
                                     ? d.couch
                                           ? 44
                                           : 34
@@ -113,7 +113,7 @@ class AskWorkspace extends StatelessWidget {
                         children: [
                           if (!inline || !history)
                             circle(
-                              words.appTabChats,
+                              words.composerHistory,
                               d.mobile
                                   ? Icons.access_time
                                   : Icons.history_rounded,
