@@ -13,7 +13,7 @@ from hashlib import sha256
 from urllib.request import Request
 
 from flutter_independent_accounts import enter, standalone
-from flutter_reader import accessible, click, focus_field
+from flutter_reader import accessible, administration, click, focus_field
 from kavita_contract import OPEN
 from browser import expect, sync_playwright
 
@@ -151,7 +151,7 @@ def browser_import(wp, owner, browser):
     )
     page.goto(wp.origin + "/reader/")
     accessible(page)
-    click(page, "Administration")
+    administration(page)
     click(page, "Libraries")
     click(page, "Add WordPerch")
     for label in ["Library name", "Folder name"]:

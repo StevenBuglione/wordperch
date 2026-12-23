@@ -65,7 +65,6 @@ def measure(wp, pid, session, book):
 @contextmanager
 def enrolled(service, server, env, wp, adapter):
     env.pop("WORDPERCH_KAVITA_URL")
-    env.pop("WORDPERCH_ALLOW_READER_ADMISSION")
 
     def admin(action):
         return subprocess.check_output(

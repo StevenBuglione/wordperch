@@ -5,14 +5,14 @@ import re
 from zipfile import ZipFile
 from playwright.sync_api import expect, sync_playwright
 
-from flutter_reader import accessible, button, click, key_choice, open_reader, reading_server
+from flutter_reader import accessible, button, click, signed_out, open_reader, reading_server
 
 
 def verify(engine, width, height):
     errors = []
     with reading_server() as (wp, book), engine.launch() as browser:
         page = open_reader(browser, wp.origin, width, height, errors)
-        _, peer = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+        _, peer = wp.sign_in()
 
         def choose(label):
             page.get_by_role("button", name=re.compile("^" + label)).first.click()
@@ -27,10 +27,21 @@ def verify(engine, width, height):
         def restore(payload, name, ok=True):
             with page.expect_file_chooser() as picker:
                 choose("Import a WordPerch")
-            with page.expect_response(lambda r: r.url.endswith("/me/import")) as imported:
+            replies = []
+
+            def keep(route):
+                """The reader may move on before the answer's body is read, so it is kept on the way through."""
+                response = route.fetch()
+                replies.append((response.ok, response.status, response.json()))
+                route.fulfill(response=response)
+
+            page.route("**/me/import", keep)
+            with page.expect_response(lambda r: r.url.endswith("/me/import")):
                 picker.value.set_files(dict(name=name, mimeType="application/octet-stream", buffer=payload))
-            assert imported.value.ok == ok, imported.value.status
-            return imported.value.json()
+            page.unroute("**/me/import", keep)
+            (succeeded, status, report), = replies
+            assert succeeded == ok, status
+            return report
 
         try:
             page.goto("about:blank")
@@ -67,7 +78,7 @@ def verify(engine, width, height):
             with page.expect_response(lambda r: r.url.endswith("/me") and r.request.method == "DELETE") as removed:
                 click(page, "Delete")
             assert removed.value.status == 204
-            key_choice(page)
+            signed_out(page)
             wp.request("me/data", session=peer, status=401)
             assert not errors, errors
             print(engine.name, "ZIP, Markdown, JSON, invalid import, repeat import and test profile removal passed", flush=True)

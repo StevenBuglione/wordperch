@@ -25,7 +25,7 @@ def verify(browser, width, height):
             expect(button(page, "Mentions")).to_be_visible()
             click(page, "Save")
             expect(page.get_by_text("Saved Mara to Notebook", exact=True).last).to_be_visible()
-            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            _, reader = wp.sign_in()
             notes = wp.request(f"books/{book}/notes", session=reader)[0]["notes"]
             if width == 402:
                 words = [n for n in notes if n["body"].endswith("#word")]

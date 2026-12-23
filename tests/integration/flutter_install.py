@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import urljoin
 
 from playwright.sync_api import sync_playwright
-from flutter_reader import accessible, button, key_choice, reading_server
+from flutter_reader import accessible, button, signed_out, reading_server
 
 SOURCE = Path(__file__).resolve().parents[2] / "design/brand/web"
 ICONS = {
@@ -21,7 +21,7 @@ def verify(engine, base, *, setup=False):
         if setup:
             page.get_by_role("heading", name="Set up your server", exact=True).wait_for(timeout=20000)
         else:
-            key_choice(page)
+            signed_out(page)
         href = page.locator("link[rel=manifest]").evaluate("node => node.href")
         assert href == base + "manifest.webmanifest"
         data = page.request.get(href)

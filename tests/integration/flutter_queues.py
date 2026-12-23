@@ -67,7 +67,7 @@ def kept(page, pattern):
 
 
 def compare_edits(page, wp, book):
-    _, other = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+    _, other = wp.sign_in()
     click(page, "Chapter 1 The Lantern")
     click(page, "Edit note")
     field = page.get_by_role("textbox", name="Answer")

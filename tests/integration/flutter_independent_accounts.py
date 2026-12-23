@@ -7,12 +7,14 @@ import sealed_tests  # noqa: E402,F401
 
 from contextlib import contextmanager
 import os
+import re
 import subprocess
 
 from browser import sync_playwright
 
 from flutter_contract import reading_server
 from flutter_reader import accessible, button, click, focus_field, sign_out
+from kavita_contract import PASSPHRASE, before_accounts
 from intelligence_demo import fixture_server, stop, wait_for_server
 
 
@@ -21,7 +23,6 @@ def standalone(*, page_size=30):
     with fixture_server() as (_, _, server, _, env, wp):
         env["WORDPERCH_CATALOG_PAGE_SIZE"] = str(page_size)
         env.pop("WORDPERCH_KAVITA_URL")
-        env.pop("WORDPERCH_ALLOW_READER_ADMISSION")
         def admin(action):
             return subprocess.check_output([server, "admin", action], env=env, stderr=subprocess.DEVNULL, text=True).strip()
         admin("init-key")
@@ -64,10 +65,10 @@ def check(browser, wp, invitation):
     page.get_by_role("textbox", name="Invitation code", exact=True).wait_for()
     assert invitation not in page.url and "invite=" not in page.url
     secret = "Six blue lanterns by the sea."
-    for label, value in [("Username", "Alex"), ("New WordPerch password", secret)]:
+    for label, value in [("Username", "Alex"), ("New password", secret)]:
         enter(page, page.get_by_role("textbox", name=label, exact=True), value)
     with page.expect_response(lambda r: r.url.endswith("/auth/enroll")) as enrolled:
-        click(page, "Accept invitation")
+        click(page, "Continue")
     recovery = enrolled.value.json()["recoveryCode"]
     click(page, "I’ve saved my code")
     button(page, "Open Notebook").wait_for()
@@ -82,12 +83,14 @@ def check(browser, wp, invitation):
     button(page, "Open Notebook").wait_for()
     sign_out(page)
     button(page, "Use a passkey").wait_for()
-    click(page, "Reset password")
+    click(page, "Can’t sign in?")
+    page.get_by_role("button", name=re.compile("^Reset your password")).click()
+    page.wait_for_timeout(350)
     changed = "Three umbrellas in the park."
-    for label, value in [("Username", "Alex"), ("Recovery code", recovery), ("New WordPerch password", changed)]:
+    for label, value in [("Username", "Alex"), ("Recovery code", recovery), ("New password", changed)]:
         enter(page, page.get_by_role("textbox", name=label, exact=True), value)
     with page.expect_response(lambda r: r.url.endswith("/auth/recover")) as recovered:
-        click(page, "Reset password")
+        click(page, "Continue")
     assert recovered.value.status == 200, recovered.value.status
     click(page, "I’ve saved my code")
     button(page, "Use a passkey").wait_for()
@@ -101,35 +104,110 @@ def check(browser, wp, invitation):
     page.close()
 
 
-def upgrade():
-    with reading_server(owner=True) as (wp, _, owner):
+def signed_in(browser, wp, session):
+    page = browser.new_page(viewport={"width": 402, "height": 874})
+    page.set_default_timeout(16000)
+    name, value = session.split("=", 1)
+    page.context.add_cookies([{"url": wp.origin, "name": name, "value": value, "httpOnly": True}])
+    page.goto(wp.origin + "/reader/")
+    accessible(page)
+    click(page, "Start reading")
+    return page
+
+
+def upgrade(browser):
+    """Readers from before WordPerch accounts cross over with everything they had."""
+    with reading_server(owner=True) as (wp, _, _):
+        database = wp.state / "db/wordperch.sqlite3"
         original = wp.reader_session
+        _, elsewhere = wp.sign_in()
+        _, robin = wp.join("other")
+        robins = before_accounts(database, "other")
+        before_accounts(database, "reader")
         profile, _ = wp.request("me", session=original)
+        assert profile["finishAccount"] and not profile.get("wordPerchAccount")
         before, _ = wp.request("notebook", session=original)
         assert before["notes"]
-        invite, _ = wp.request("admin/account-invitations", session=owner,
-                               body=dict(username="Rowan", readerId=profile["id"]))
-        credentials = dict(username="Rowan", password="Morning light on the water.")
-        wp.request("auth/enroll", session=original, body=dict(**credentials, invitation=invite["code"]))
-        _, local = wp.request("auth/wordperch", body=credentials)
-        second, _ = wp.request("auth/kavita", body={"key": "synthetic-reader"})
-        assert second["id"] == profile["id"]
+        outdated, cookie = wp.request("auth/kavita", body={"key": "synthetic-reader"}, status=410)
+        assert outdated["code"] == "app_update_required" and not cookie
+
+        # Signed in: the app asks on opening. Another device's older sign-in ends once the account exists.
+        page = signed_in(browser, wp, original)
+        page.get_by_role("heading", name="Finish your WordPerch account", exact=True).wait_for()
+        focus_field(page, page.get_by_role("textbox", name="Username", exact=True))
+        page.keyboard.press("ControlOrMeta+a")
+        page.keyboard.insert_text("Rowan")
+        enter(page, page.get_by_role("textbox", name="Password", exact=True), PASSPHRASE)
+        with page.expect_response(lambda r: r.url.endswith("/me/account")) as made:
+            click(page, "Create account")
+        assert made.value.request.post_data_json == {"username": "Rowan", "password": PASSPHRASE}, made.value.request.post_data_json
+        assert made.value.status == 200 and made.value.json()["recoveryCode"]
+        click(page, "I’ve saved my code")
+        button(page, "Library").wait_for()
+        page.close()
+        assert wp.request("me", session=original)[0]["id"] == profile["id"]
+        wp.request("me", session=elsewhere, status=401)
+        after, local = wp.sign_in("Rowan")
+        assert after["id"] == profile["id"] and after["wordPerchAccount"]
+        assert wp.request("notebook", session=local)[0]["notes"] == before["notes"]
+
+        # Signed out with no account: only the admin's one-time code, which opens that reader and works once.
+        wp.request("auth/logout", method="POST", session=robin, status=(200, 204))
+        code = wp.invite("Robin", reader=robins)
+        wp.enroll("Rowan", code, status=403)
+        _, back = wp.enroll("Robin", code)
+        wp.enroll("Robin", code, status=403)
+        assert wp.request("me", session=back)[0]["id"] == robins
+
+        # The library is a connection: losing it signs nobody out and takes no notes.
         vault, _ = wp.request("me/credentials", session=local)
         key = next(e for e in vault["credentials"] if e["provider"] == "kavita")
         wp.request("me/credentials/" + key["handle"], session=local, method="DELETE", status=204)
-        wp.request("me", session=original, status=401)
-        after, _ = wp.request("me", session=local)
-        assert after["id"] == profile["id"] and not after["libraryAvailable"]
-        assert wp.request("notebook", session=local)[0]["notes"] == before["notes"]
-        wp.request("me/credentials/library/kavita", method="PUT", session=local, body={"secret":"synthetic-reader"})
+        for session in (original, local):
+            alone, _ = wp.request("me", session=session)
+            assert alone["id"] == profile["id"] and not alone["libraryAvailable"]
+            assert wp.request("notebook", session=session)[0]["notes"] == before["notes"]
+        wp.connect(local, "synthetic-reader")
         assert wp.request("me", session=local)[0].get("libraryAvailable", True)
         assert wp.request("notebook", session=local)[0]["notes"] == before["notes"]
-        print("Kavita upgrade, legacy sign-in, disconnect, personal Notebook and reconnection passed")
+        print("Finishing an account on opening, the admin's code, disconnect, personal Notebook and reconnection passed")
+
+
+def refused_key(browser):
+    """Kavita stops accepting a reader's key while the app is open."""
+    with reading_server() as (wp, _):
+        class Refusing(wp.library.RequestHandlerClass):
+            def do_GET(self):
+                if self.headers.get("x-api-key") == "synthetic-reader":
+                    return self.send_error(401)
+                super().do_GET()
+
+        page = signed_in(browser, wp, wp.reader_session)
+        button(page, "Library").wait_for()
+        accepting, wp.library.RequestHandlerClass = wp.library.RequestHandlerClass, Refusing
+        wp.request("books", session=wp.reader_session, status=(200, 401))
+        page.reload()
+        accessible(page)
+        reconnect = button(page, "Reconnect Kavita")
+        reconnect.wait_for()
+        assert page.get_by_role("textbox", name="Username", exact=True).count() == 0
+        profile, _ = wp.request("me", session=wp.reader_session)
+        assert profile["wordPerchAccount"] and not profile["libraryAvailable"]
+        wp.library.RequestHandlerClass = accepting
+        reconnect.click()
+        page.wait_for_timeout(350)
+        enter(page, page.get_by_role("textbox", name="Username", exact=True), "reader")
+        enter(page, page.get_by_role("textbox", name="Password", exact=True), "synthetic-reader-password")
+        click(page, "Connect")
+        button(page, "Library").wait_for()
+        page.close()
+        print("A refused library key kept the reader signed in, and the app reconnected Kavita")
 
 
 if __name__ == "__main__":
-    upgrade()
-    with standalone() as (wp, invitation, _, _), sync_playwright() as pw:
-        with pw.chromium.launch(executable_path=os.environ.get("CHROME_BIN")) as browser:
+    with sync_playwright() as pw, pw.chromium.launch(executable_path=os.environ.get("CHROME_BIN")) as browser:
+        upgrade(browser)
+        refused_key(browser)
+        with standalone() as (wp, invitation, _, _):
             check(browser, wp, invitation)
     print("Standalone enrollment, WebAuthn registration, sign-in, logout and recovery with revocation passed")

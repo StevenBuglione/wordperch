@@ -10,6 +10,7 @@ import time
 from playwright.sync_api import sync_playwright, expect
 
 from flutter_reader import accessible, button, click, focus_field
+from kavita_contract import PASSPHRASE
 from intelligence_demo import ComparisonBooks, fixture_server, sample_publication, stop, wait_for_server
 
 
@@ -53,6 +54,14 @@ def verify(browser, width, height):
             enter("Your name", "Sample")
             enter("Server code", claim)
             click(page, "Claim this server")
+            page.get_by_role("heading", name="Create your account", exact=True).wait_for()
+            assert "Kavita" not in page.locator("body").aria_snapshot(), "setup named a library before the account"
+            click(page, "Create account")
+            enter("Username", "Sample")
+            enter("New password", PASSPHRASE)
+            click(page, "Continue")
+            page.get_by_role("heading", name="Save your recovery code", exact=True).wait_for()
+            click(page, "I’ve saved my code")
             expect(button(page, "Connect your library")).to_be_visible()
             enter("Kavita address", address)
             enter("Administrator Auth Key", "synthetic-reader")
@@ -60,11 +69,12 @@ def verify(browser, width, height):
             click(page, "Continue")
             expect(button(page, "Make an invitation")).to_be_visible()
             click(page, "Skip for now")
-            expect(button(page, "Start reading")).to_be_visible()
+            expect(button(page, "Open library")).to_be_visible()
+            kavita = page.evaluate("async () => (await (await fetch('/api/v2/me')).json()).libraryAvailable !== false")
+            assert kavita is True, "setup left its owner's own shelves without the library it connected"
             page.reload()
             accessible(page)
-            expect(button(page, "Sign in to read")).to_be_visible()
-            expect(button(page, "Start reading")).to_have_count(0)
+            expect(button(page, "Open library")).to_be_visible()
             click(page, "Skip for now")
             click(page, "Resume")
             expect(button(page, "Make an invitation")).to_be_visible()
@@ -89,7 +99,6 @@ def printed_link(log, process):
 def verify_phone(browser, screens=None, text=1):
     with fixture_server() as (tmp, _, server, _, env, wp):
         env.pop("WORDPERCH_KAVITA_URL")
-        env.pop("WORDPERCH_ALLOW_READER_ADMISSION")
         key = Path(env["WORDPERCH_KEY_FILE"])
         log = tmp / "server.log"
         with log.open("w") as output:
