@@ -194,6 +194,14 @@ fn the_release_build_copies_every_plugin_file_the_server_includes() {
             plugin_files(&std::fs::read_to_string(root.join(path)).expect("a source file")).collect::<Vec<_>>()
         })
         .collect();
+    let connectors: Vec<&String> = included
+        .iter()
+        .filter(|file| file.starts_with("plugins/harnesses/"))
+        .collect();
+    assert!(
+        connectors.is_empty(),
+        "AI connectors ship on the plugin shelf, not in the server: {connectors:?}"
+    );
     let missing: Vec<&String> = included
         .iter()
         .filter(|file| !sources.contains(&format!("./{file}\n")) || !server.contains(file.as_str()))

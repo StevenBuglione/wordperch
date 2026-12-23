@@ -322,7 +322,7 @@
           src = fileset.toSource {
             root = ./plugins;
             fileset = fileset.union ./plugins/shelf
-              (fileset.difference packages (fileset.union ./plugins/fixtures ./plugins/samples));
+              (fileset.difference packages (fileset.union (fileset.maybeMissing ./plugins/fixtures) (fileset.maybeMissing ./plugins/samples)));
           };
         in
         pkgs.runCommandLocal "wordperch-plugin-shelf" { } ''
