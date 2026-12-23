@@ -65,15 +65,18 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
 
   Future<void> _turnOn() async {
     final w = context.words;
-    final agreed = await showPanel<bool>(
+    final agreed = await showDecision(
       context,
-      DecisionSheet(
-        w.diagnosticsTurnOnTitle,
-        w.diagnosticsTurnOnBody.split('\n\n'),
-        w.diagnosticsTurnOn,
-      ),
+      w.diagnosticsTurnOnTitle,
+      [w.diagnosticsTurnOnLead],
+      w.diagnosticsTurnOn,
+      points: [
+        (title: w.diagnosticsRecords, text: w.diagnosticsRecordsBody),
+        (title: w.diagnosticsSecrets, text: w.diagnosticsSecretsBody),
+        (title: w.diagnosticsWho, text: w.diagnosticsWhoBody),
+      ],
     );
-    if (agreed != true || !mounted) return;
+    if (!agreed || !mounted) return;
     await _work(() async => _take(await _calls.startDevelopmentMode()));
   }
 
@@ -133,12 +136,19 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
     final w = context.words;
     if (mode.fixed) return w.diagnosticsFixed;
     if (!mode.on) return null;
-    return switch (mode.until) {
-      final until? => w.diagnosticsUntil(
-        dateAt(context, until ~/ Duration.millisecondsPerSecond)!,
-      ),
-      null => null,
-    };
+    final until = mode.until;
+    if (until == null) return null;
+    final at = DateTime.fromMillisecondsSinceEpoch(until);
+    final now = DateTime.now();
+    final time = MaterialLocalizations.of(
+      context,
+    ).formatTimeOfDay(TimeOfDay.fromDateTime(at));
+    if (DateUtils.isSameDay(at, now)) return w.diagnosticsUntilToday(time);
+    return DateUtils.isSameDay(at, DateUtils.addDaysToDate(now, 1))
+        ? w.diagnosticsUntilTomorrow(time)
+        : w.diagnosticsUntil(
+            dateAt(context, until ~/ Duration.millisecondsPerSecond)!,
+          );
   }
 
   @override

@@ -44,6 +44,7 @@ class SampleDiagnostics {
   }
 
   Json _problem(
+    int id,
     String text,
     String kind,
     double hours, {
@@ -51,49 +52,105 @@ class SampleDiagnostics {
     String? device,
     String? reader,
   }) => {
+    'id': id,
     'text': text,
     'kind': kind,
     'severity': 'error',
     'count': count,
-    'first': _now - (hours * 2 * _hour).round(),
+    'first': _now - (hours * (count > 1 ? 2 : 1) * _hour).round(),
     'last': _now - (hours * _hour).round(),
     'device': device,
     'reader': reader,
   };
 
-  Json get _server => {
-    'problems': [
-      if (!_cleared) ...[
-        _problem(
-          'Your library didn’t answer (open book) (timeout).',
-          'library',
-          .4,
-          count: 3,
-        ),
-        _problem(
-          'The app crashed (SIGABRT).',
-          'device_crash',
-          3,
-          device: 'iPhone',
-          reader: 'Mae',
-        ),
-        _problem(
-          'Scrolling or an animation wasn’t smooth.',
-          'device_frames',
-          7,
-          count: 12,
-          device: 'Kitchen tablet',
-          reader: 'A reader',
-        ),
-        _problem(
-          'An AI answer ended because it took too long.',
-          'turn',
-          26,
-          reader: 'Mae',
-        ),
-        _problem('The backup job failed (disk full).', 'job', 50),
-      ],
+  List<Json> get _problems => [
+    if (!_cleared) ...[
+      _problem(
+        1,
+        'The app closed unexpectedly',
+        'device_crash',
+        .4,
+        count: 3,
+        device: 'iPhone',
+        reader: 'Mae',
+      ),
+      _problem(2, 'Your library took too long', 'library', 3, count: 2),
+      _problem(
+        3,
+        'Scrolling wasn’t smooth',
+        'device_frames',
+        7,
+        count: 12,
+        device: 'Kitchen tablet',
+        reader: 'A reader',
+      ),
+      _problem(
+        4,
+        'Opening a book took too long',
+        'device_book',
+        22,
+        device: 'iPhone',
+        reader: 'Mae',
+      ),
+      _problem(5, 'An AI answer took too long', 'turn', 26),
+      _problem(6, 'A backup didn’t finish: the disk is full', 'job', 50),
     ],
+  ];
+
+  static const _codes = {
+    1: ['device_crash · SIGABRT', 'device_crash · SIGSEGV'],
+    2: ['library · open_book · slow'],
+    3: ['device_frames · slow'],
+    4: ['device_book · slow'],
+    5: ['turn · ask · out_of_time'],
+    6: ['job · backup · backup_no_space'],
+  };
+
+  Json _detail(Json problem) {
+    final phone = problem['device'] != null;
+    final last = problem['last'] as int, codes = _codes[problem['id']]!;
+    Json step(int seconds, String text, String code) => {
+      'at': last - seconds * Duration.millisecondsPerSecond,
+      'text': text,
+      'code': code,
+    };
+    return {
+      'problem': problem,
+      'codes': [
+        for (final (i, code) in codes.indexed)
+          {
+            'code': code,
+            'count': i == 0 ? (problem['count'] as int) - codes.length + 1 : 1,
+          },
+      ],
+      'places': [
+        if (problem['kind'] == 'device_crash') ...[
+          'ReaderPage.build package:wordperch/reader/page.dart:42:7',
+          'StatelessElement.build package:flutter/src/widgets/framework.dart:5781:49',
+        ],
+      ],
+      if (phone) ...{
+        'appVersion': '0.1.0-204',
+        'system': 'iOS 26.2',
+        'model': 'iPhone17,1',
+      },
+      'serverVersion': '0.1.0',
+      'before': [
+        if (phone) ...[
+          step(94, 'The app started', 'device_start · 640 ms'),
+          step(61, 'A book was opened', 'device_book · reader · 820 ms'),
+          step(
+            12,
+            'Loading a book didn’t work',
+            'request · /api/v2/books/{id} · 503',
+          ),
+        ],
+      ],
+    };
+  }
+
+  Json get _server => {
+    'problems': _problems,
     'timings': <Json>[],
     'records': _cleared ? 0 : 1840,
     'bytes': 912000,
@@ -103,6 +160,14 @@ class SampleDiagnostics {
   };
 
   http.Response server(String method, String path, String body) {
+    const one = 'admin/diagnostics/problems/';
+    if (path.startsWith(one)) {
+      final id = int.tryParse(path.substring(one.length));
+      final found = _problems.where((problem) => problem['id'] == id);
+      return found.isEmpty
+          ? http.Response('{"error":"problem_not_found"}', 404)
+          : _reply(_detail(found.first));
+    }
     switch ((method, path)) {
       case ('DELETE', 'admin/diagnostics'):
         _cleared = true;

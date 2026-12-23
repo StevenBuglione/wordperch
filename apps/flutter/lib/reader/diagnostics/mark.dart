@@ -45,6 +45,7 @@ class _Mark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+    container: true,
     label: context.words.diagnosticsOn,
     child: const IgnorePointer(
       child: SizedBox(

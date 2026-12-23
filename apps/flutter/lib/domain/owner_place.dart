@@ -162,6 +162,9 @@ enum AdminTask {
     'serverDiagnostics',
     'deleteServerDiagnostics',
     'serverDiagnosticsFile',
+    'serverProblem',
+  }),
+  collector(OwnerPlace.advanced, {
     'setTelemetryCollector',
     'removeTelemetryCollector',
   }),

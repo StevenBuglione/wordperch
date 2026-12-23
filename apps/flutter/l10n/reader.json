@@ -4639,9 +4639,77 @@
     "en": "%1$s times",
     "es": "%1$s veces"
   },
+  "diagnosticsOnce": {
+    "en": "Once",
+    "es": "Una vez"
+  },
   "diagnosticsShowAll": {
     "en": "Show all %1$s",
     "es": "Mostrar los %1$s"
+  },
+  "diagnosticsProblem": {
+    "en": "Problem",
+    "es": "Problema"
+  },
+  "diagnosticsProblemGone": {
+    "en": "This problem’s records were deleted.",
+    "es": "Ya no quedan datos de este problema."
+  },
+  "diagnosticsFirst": {
+    "en": "First",
+    "es": "Primera vez"
+  },
+  "diagnosticsLast": {
+    "en": "Last",
+    "es": "Última vez"
+  },
+  "diagnosticsHowOften": {
+    "en": "How often",
+    "es": "Frecuencia"
+  },
+  "diagnosticsWhere": {
+    "en": "Where",
+    "es": "Dónde"
+  },
+  "diagnosticsWhose": {
+    "en": "Used by",
+    "es": "Lo usa"
+  },
+  "diagnosticsCopyNote": {
+    "en": "Copies this page for whoever fixes it, without names. It holds no book text or titles.",
+    "es": "Copia esta página para quien lo arregle, sin nombres. No contiene texto ni títulos de libros."
+  },
+  "diagnosticsVersions": {
+    "en": "Versions",
+    "es": "Versiones"
+  },
+  "diagnosticsAppVersion": {
+    "en": "App",
+    "es": "Aplicación"
+  },
+  "diagnosticsServerVersion": {
+    "en": "Server",
+    "es": "Servidor"
+  },
+  "diagnosticsModel": {
+    "en": "Device",
+    "es": "Dispositivo"
+  },
+  "diagnosticsSystem": {
+    "en": "System",
+    "es": "Sistema"
+  },
+  "diagnosticsCodes": {
+    "en": "Technical code",
+    "es": "Código técnico"
+  },
+  "diagnosticsBefore": {
+    "en": "Just before",
+    "es": "Justo antes"
+  },
+  "diagnosticsBeforeNote": {
+    "en": "What everyday records hold from the half hour before.",
+    "es": "Lo que hay guardado de la media hora anterior."
   },
   "diagnosticsNone": {
     "en": "No problems recorded",
@@ -4695,6 +4763,10 @@
     "en": "Send a copy elsewhere",
     "es": "Enviar una copia a otro sitio"
   },
+  "diagnosticsCollectorOffer": {
+    "en": "Your server can send errors, times and failed requests to a program you run. It never sends what development mode records.",
+    "es": "Tu servidor puede enviar errores, tiempos y peticiones fallidas a un programa tuyo. Nunca envía lo que registra el modo de desarrollo."
+  },
   "diagnosticsCollectorDetail": {
     "en": "Your server sends errors, times and failed requests to a program you run. It never sends what development mode records.",
     "es": "Tu servidor envía errores, tiempos y peticiones fallidas a un programa tuyo. Nunca envía lo que registra el modo de desarrollo."
@@ -4712,7 +4784,7 @@
     "es": "Déjalo vacío si no necesita ninguna."
   },
   "diagnosticsCollectorSent": {
-    "en": "Last sent %1$s",
+    "en": "Last sent: %1$s",
     "es": "Último envío: %1$s"
   },
   "diagnosticsCollectorStop": {
@@ -4739,6 +4811,14 @@
     "en": "On until %1$s",
     "es": "Activado hasta: %1$s"
   },
+  "diagnosticsUntilToday": {
+    "en": "On until today, %1$s",
+    "es": "Activado hasta hoy, %1$s"
+  },
+  "diagnosticsUntilTomorrow": {
+    "en": "On until tomorrow, %1$s",
+    "es": "Activado hasta mañana, %1$s"
+  },
   "diagnosticsFixed": {
     "en": "Your server keeps this on",
     "es": "Tu servidor lo mantiene activado"
@@ -4748,16 +4828,40 @@
     "es": "Tus dispositivos informan a tu propio servidor de errores, cierres inesperados, momentos lentos y peticiones fallidas. Quien lo administra ve de quién es el dispositivo, pero no lo que lees, escribes o preguntas."
   },
   "diagnosticsNoteOn": {
-    "en": "Your server is recording what you do, read and ask on all your devices. Something secret you type into a chat may be kept.",
-    "es": "Tu servidor registra lo que haces, lees y preguntas en todos tus dispositivos. Puede quedar guardado algo secreto que escribas en un chat."
+    "en": "Your server is recording what you do, read and ask on all your devices. Something secret you type into a chat may be kept. A small purple mark shows while this is on.",
+    "es": "Tu servidor registra lo que haces, lees y preguntas en todos tus dispositivos. Puede quedar guardado algo secreto que escribas en un chat. Mientras está activado, se ve una pequeña marca morada."
   },
   "diagnosticsTurnOnTitle": {
     "en": "Turn on development mode?",
     "es": "¿Activar el modo de desarrollo?"
   },
-  "diagnosticsTurnOnBody": {
-    "en": "For 24 hours, your server also records what you tap and open, your searches, your chats and their answers, the thinking you’re shown, the book passages they use, and live voice as text. It never records sound.\n\nOnly passwords and keys it can recognize are removed. Something secret you type into a chat may be kept.\n\nEach record is deleted within 3 days. Your server’s owner can see that this is on. WordPerch doesn’t show them what it recorded.",
-    "es": "Durante 24 horas, tu servidor también registra lo que tocas y abres, tus búsquedas, tus chats y sus respuestas, el razonamiento que se te muestra, los pasajes de libros que usan y la voz en directo como texto. Nunca registra sonido.\n\nSolo se quitan las contraseñas y claves que puede reconocer. Puede quedar guardado algo secreto que escribas en un chat.\n\nTodo se elimina en un plazo de 3 días. Quien administra el servidor puede ver que está activado. WordPerch no le muestra lo registrado."
+  "diagnosticsTurnOnLead": {
+    "en": "For 24 hours, your server also records what you do in WordPerch, so a problem can be found.",
+    "es": "Durante 24 horas, tu servidor también registra lo que haces en WordPerch, para poder encontrar un problema."
+  },
+  "diagnosticsRecords": {
+    "en": "What it records",
+    "es": "Qué registra"
+  },
+  "diagnosticsRecordsBody": {
+    "en": "What you tap and open, searches, chats and their answers, the thinking you’re shown, the book passages they use, and live voice as text. Never sound.",
+    "es": "Lo que tocas y abres, las búsquedas, los chats y sus respuestas, el razonamiento que se te muestra, los pasajes de libros que usan y la voz en directo como texto. Nunca sonido."
+  },
+  "diagnosticsSecrets": {
+    "en": "Passwords and secrets",
+    "es": "Contraseñas y secretos"
+  },
+  "diagnosticsSecretsBody": {
+    "en": "Only passwords and keys it can recognize are removed. Something secret you type into a chat may be kept.",
+    "es": "Solo se quitan las contraseñas y claves que puede reconocer. Puede quedar guardado algo secreto que escribas en un chat."
+  },
+  "diagnosticsWho": {
+    "en": "How long, and who can see it",
+    "es": "Cuánto tiempo y quién lo ve"
+  },
+  "diagnosticsWhoBody": {
+    "en": "Each record is deleted within 3 days. Your server’s owner can see that this is on. WordPerch doesn’t show them what it recorded.",
+    "es": "Todo se elimina en un plazo de 3 días. Quien administra el servidor puede ver que está activado. WordPerch no le muestra lo registrado."
   },
   "diagnosticsTurnOn": {
     "en": "Turn On",

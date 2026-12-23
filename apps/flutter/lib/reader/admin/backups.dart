@@ -139,15 +139,13 @@ class _BackupsPageState extends State<BackupsPage> {
       case BackupChoice.restore:
         final changes = await _changes(backup);
         if (!mounted) return;
-        final agreed = await showPanel<bool>(
+        final agreed = await showDecision(
           context,
-          DecisionSheet(
-            w.backupsRestoreTitle,
-            restoreWarning(w, date, changes),
-            w.backupsRestoreConfirm,
-          ),
+          w.backupsRestoreTitle,
+          restoreWarning(w, date, changes),
+          w.backupsRestoreConfirm,
         );
-        if (agreed == true && mounted) {
+        if (agreed && mounted) {
           await _send(Operation.restoreServerBackup, backup: backup);
         }
       case BackupChoice.delete:

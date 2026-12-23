@@ -5,9 +5,11 @@ import '../../data/api/models.g.dart' hide DeviceReports;
 import '../../data/diagnostics/records_file.dart';
 import '../../data/diagnostics/reports.dart';
 import '../i18n/language.dart';
+import '../settings/heading.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
+import 'problem_page.dart';
 
 class OwnerProblems extends StatefulWidget {
   const OwnerProblems(this.api, {super.key});
@@ -21,17 +23,16 @@ class _OwnerProblemsState extends State<OwnerProblems> {
   static const _few = 12;
   bool _all = false;
 
-  String _time(int milliseconds) =>
-      dateAt(context, milliseconds ~/ Duration.millisecondsPerSecond)!;
-
   Widget _problem(ServerProblem problem) => PhoneRow(
     problem.text,
     subtitle: [
       problem.device ?? context.words.diagnosticsServer,
       ?problem.reader,
-      _time(problem.last),
+      problemTime(context, problem.last),
       if (problem.count > 1) context.words.diagnosticsTimes(problem.count),
     ].join(' · '),
+    onTap: () =>
+        openPreference<void>(context, ProblemPage(widget.api, problem)),
   );
 
   Widget _problems(List<ServerProblem> found) {
@@ -74,70 +75,6 @@ class _OwnerProblemsState extends State<OwnerProblems> {
     });
   }
 
-  Future<void> _choose(OwnerSectionState page, String? address) async {
-    final w = context.words;
-    final entered = await ownerForm(context, w.diagnosticsCollector, [
-      OwnerField(
-        'address',
-        w.adminSpeechAddress,
-        value: address ?? '',
-        hint: w.diagnosticsCollectorHint,
-      ),
-      OwnerField(
-        'key',
-        w.diagnosticsCollectorKey,
-        secret: true,
-        optional: true,
-        hint: w.diagnosticsCollectorKeyHint,
-      ),
-    ], detail: w.diagnosticsCollectorDetail);
-    if (entered == null || !mounted) return;
-    final key = entered['key'] ?? '';
-    await page.change(() async {
-      try {
-        await ApiCalls(widget.api).setTelemetryCollector(
-          body: TelemetryCollectorInput(
-            address: entered['address']!,
-            key: key.isEmpty ? null : key,
-          ),
-        );
-      } on ApiFailure catch (failure) {
-        final reason = switch (failure.code) {
-          'collector_needs_https' => w.diagnosticsCollectorHttps,
-          'collector_not_found' => w.diagnosticsCollectorMissing,
-          'invalid_collector' => w.diagnosticsCollectorInvalid,
-          _ => null,
-        };
-        if (reason == null) rethrow;
-        if (mounted) toast(context, reason);
-      }
-    });
-  }
-
-  Widget _collector(OwnerSectionState page, TelemetryCollector? kept) {
-    final w = context.words;
-    return PhoneGroup([
-      PhoneRow(
-        w.diagnosticsCollector,
-        value: kept == null ? w.diagnosticsOff : null,
-        subtitle: switch (kept) {
-          null => null,
-          TelemetryCollector(:final problem?) => '${kept.address}\n$problem',
-          TelemetryCollector(:final sentAt?) =>
-            '${kept.address}\n${w.diagnosticsCollectorSent(_time(sentAt))}',
-          _ => kept.address,
-        },
-        onTap: () => _choose(page, kept?.address),
-      ),
-      if (kept != null)
-        SettingsItem(
-          w.diagnosticsCollectorStop,
-          action: SettingAction.destructive,
-          onTap: () => page.send(Operation.removeTelemetryCollector),
-        ),
-    ]);
-  }
-
   @override
   Widget build(BuildContext context) => OwnerSection(
     widget.api,
@@ -172,7 +109,6 @@ class _OwnerProblemsState extends State<OwnerProblems> {
               onTap: () => _delete(p),
             ),
           ], footer: w.diagnosticsKept),
-          _collector(p, found.collector),
         ],
       );
     },

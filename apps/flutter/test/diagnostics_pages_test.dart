@@ -93,6 +93,15 @@ void main() {
       find.textContaining('Something secret you type into a chat may be kept'),
       findsOneWidget,
     );
+    final screen = Offset.zero & tour.tester.view.physicalSize;
+    final scale = tour.tester.view.devicePixelRatio;
+    for (final choice in ['Turn On', 'Cancel']) {
+      final box = tour.tester.getRect(find.text(choice));
+      expect(box.top, greaterThan(0));
+      expect(box.bottom, lessThanOrEqualTo(screen.height / scale));
+    }
+    final title = find.text('Turn on development mode?');
+    expect(tour.tester.getRect(title).top, greaterThan(0));
     await photograph('2-turn-on');
     await tour.tap('Cancel');
     expect(on(), isFalse);
@@ -100,7 +109,8 @@ void main() {
     await tour.tap('Turn On');
     expect(on(), isTrue);
     expect(_mark, findsOneWidget);
-    expect(find.textContaining('On until'), findsOneWidget);
+    expect(find.textContaining('On until tomorrow, '), findsOneWidget);
+    expect(find.textContaining('A small purple mark shows'), findsOneWidget);
     await photograph('3-help-on');
     await tour.tap('Save what was recorded');
     await photograph('4-save');
@@ -127,10 +137,63 @@ void main() {
     await tour.visit(['admin']);
     await photograph('8-your-server');
     await tour.tap('Problems');
-    expect(find.text('The app crashed (SIGABRT).'), findsOneWidget);
+    expect(find.text('The app closed unexpectedly'), findsOneWidget);
+    for (final code in ['SIGABRT', 'slow', 'backup_no_space']) {
+      expect(find.textContaining(code), findsNothing);
+    }
+    expect(find.text('Send a copy elsewhere'), findsNothing);
     await photograph('9-problems');
+    String? copied;
+    tour.tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    await tour.tap('The app closed unexpectedly');
+    expect(find.textContaining('SIGABRT'), findsOneWidget);
+    await photograph('10-problem');
+    await tour.tap('Copy');
+    expect(copied, contains('device_crash · SIGABRT × 2'));
+    expect(copied, contains('App: 0.1.0-204'));
+    expect(copied, contains('A book was opened'));
+    expect(copied, isNot(contains('Mae')));
+    await tour.tester.scrollUntilVisible(
+      find.text('A book was opened'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tour.settle();
+    await photograph('11-problem-end');
+    await tour.visit(['admin', 'problems']);
+    await tour.tap('Delete all records');
+    await photograph('12-delete-all');
+    await tour.tester.tap(find.text('Delete all records').last);
+    await tour.settle();
+    expect(find.text('No problems recorded'), findsOneWidget);
+  });
+
+  visit('the owner sends a copy to a program they run', (
+    tour,
+    photograph,
+  ) async {
+    Future<void> show(String words) async {
+      await tour.tester.scrollUntilVisible(
+        find.text(words),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tour.settle();
+    }
+
+    await tour.visit(['admin', 'advanced']);
+    await show('Send a copy elsewhere');
+    await photograph('14-advanced');
     await tour.tap('Send a copy elsewhere');
-    await photograph('11-collector');
+    await photograph('15-collector');
     await tour.tester.enterText(
       find.byKey(const ValueKey('address')),
       'https://records.example.com',
@@ -138,18 +201,10 @@ void main() {
     await tour.settle();
     await tour.tap('Save');
     expect(find.textContaining('Last sent'), findsOneWidget);
-    await tour.tester.scrollUntilVisible(
-      find.text('Stop sending'),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tour.settle();
-    await photograph('12-collector-set');
-    await tour.tap('Delete all records');
-    await photograph('13-delete-all');
-    await tour.tester.tap(find.text('Delete all records').last);
-    await tour.settle();
-    expect(find.text('No problems recorded'), findsOneWidget);
+    await show('Stop sending');
+    await photograph('16-collector-set');
+    await tour.tap('Stop sending');
+    expect(find.text('Stop sending'), findsNothing);
   });
 
   visit(
@@ -158,7 +213,7 @@ void main() {
       await tour.visit(['admin', 'problems']);
       expect(find.text('Recording is paused'), findsOneWidget);
       expect(find.text('Ada, Mae'), findsOneWidget);
-      await photograph('10-paused');
+      await photograph('17-paused');
     },
     replies: const {
       'admin/diagnostics': {

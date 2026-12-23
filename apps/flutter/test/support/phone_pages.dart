@@ -564,6 +564,7 @@ final phonePages = <PhonePage>[
   _server('An installed plugin', 'plugins', ['Claude']),
   _server('Backups', '', ['Backups']),
   _server('Problems', 'problems'),
+  _server('A problem', 'problems', ['The app closed unexpectedly']),
   _server('Server, Advanced', 'advanced'),
   _server('Company sign-in', 'sign-in'),
   _server('API keys', 'keys'),
