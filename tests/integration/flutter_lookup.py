@@ -20,7 +20,7 @@ def verify(browser, width, height):
                 expect(button(page, "Close word")).to_have_count(0)
             click(page, "Reading mode")
             click(page, "X-Ray")
-            person = page.get_by_role("button", name=re.compile("^Mara 4 here"))
+            person = page.get_by_role("button", name=re.compile("^Mara, 4 times in this chapter"))
             person.click()
             expect(button(page, "Mentions")).to_be_visible()
             click(page, "Save")

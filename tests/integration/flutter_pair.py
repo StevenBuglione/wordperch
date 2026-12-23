@@ -29,24 +29,25 @@ def verify(browser):
             page.reload()
             accessible(page)
             use_key(page)
-            page.get_by_role("textbox", name="Kavita API key").click()
+            focus_field(page, page.get_by_role("textbox", name="Kavita API key"))
             page.keyboard.type("synthetic-reader")
             click(page, "Sign in")
             click(page, "Start reading")
-            expect(button(page, "Approve")).to_be_visible()
+            expect(button(page, "Connect")).to_be_visible()
             assert not pending() and not approvals
             click(page, "Cancel")
             exchange(409)
             assert not approvals
             click(page, "Review device")
-            click(page, "Approve")
+            click(page, "Connect")
             assert len(approvals) == 1
             tv, display = wp.request(f'pairings/{offer["id"]}/exchange', body={"proof": offer["proof"]})
             assert tv["name"] == "Sample TV"
             page.reload()
             accessible(page)
+            page.get_by_role("button", name=re.compile("^Sample TV")).click()
             expect(button(page, "Disconnect")).to_be_visible()
-            expect(button(page, "Approve")).to_have_count(0)
+            expect(button(page, "Connect")).to_have_count(0)
             assert not pending() and not errors and len(approvals) == 1
             remote(page, wp, display, book)
             assert not errors
@@ -66,7 +67,7 @@ def remote(page, wp, display, book):
         return [cmd["action"] for cmd in reply.get("commands", [])]
 
     assert not poll()
-    page.get_by_role("button", name=re.compile("Sample TV.*Remote", re.S)).first.click()
+    click(page, "Remote")
     click(page, "Next page")
     assert poll() == ["next"]
     assert not poll()
@@ -81,7 +82,9 @@ def remote(page, wp, display, book):
     assert poll() == ["play"]
     state.update(playing=True)
     assert not poll()
-    click(page, "Pause")
+    # A pointer resting on the button adds its tooltip to the name.
+    page.get_by_role("button", name=re.compile("^Pause")).first.click()
+    page.wait_for_timeout(350)
     assert poll() == ["pause"]
     with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as made:
         click(page, "Save note")

@@ -109,6 +109,7 @@ class PhoneSignOut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+    container: true,
     button: true,
     child: InkWell(
       onTap: onTap,
@@ -202,6 +203,7 @@ class PhoneRow extends StatelessWidget {
       ],
     );
     return Semantics(
+      container: onTap != null,
       selected: selected,
       button: onTap == null ? null : true,
       child: InkWell(

@@ -331,7 +331,7 @@ class _Empty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final book = desk.book;
+    final book = desk.subject;
     final tone = Tones.of(context);
     return LayoutBuilder(
       builder: (context, box) {

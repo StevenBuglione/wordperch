@@ -46,7 +46,11 @@ def verify(engine, width, height):
             settings()
             page.get_by_role("button", name=re.compile("^Lantern Type")).first.click()
             expect(page.get_by_text("Your reading typeface", exact=False).first).to_be_attached()
-            click(page, "Remove " + face["style"])
+            if width < 600:
+                page.get_by_role("group", name=re.compile("^" + re.escape(face["style"]))).get_by_role("button", name="Remove", exact=True).click()
+                page.wait_for_timeout(350)
+            else:
+                click(page, "Remove " + face["style"])
             click(page, "Remove")
             expect(button(page, "Add font")).to_be_visible()
             assert not errors, errors

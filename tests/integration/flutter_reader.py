@@ -23,6 +23,19 @@ def click(page, name):
     page.wait_for_timeout(350)
 
 
+def expect_no_composer(page):
+    """Without an AI account, a phone offers to connect one where the message box would be."""
+    expect(button(page, "Connect an AI account")).to_be_visible()
+    expect(page.locator("flt-semantics-host").get_by_role("textbox")).to_have_count(0)
+    expect(button(page, "Send")).to_have_count(0)
+
+
+def reading_modes(page):
+    """Open the choice of Page, Focus and Listen. With the controls showing, the button also names the mode in use."""
+    page.get_by_role("button", name=re.compile("^Reading mode( |$)")).first.click()
+    page.wait_for_timeout(350)
+
+
 def choose_tab(page, name):
     page.get_by_role("tab", name=name, exact=True).click()
     page.wait_for_timeout(350)
@@ -120,18 +133,19 @@ def verify():
         first.keyboard.press("PageDown")
         first.wait_for_timeout(400)
         click(first, "Reading mode")
-        click(first, "More")
         click(first, "Add bookmark")
-        click(first, "Reading mode")
-        click(first, "More")
         expect(button(first, "Remove bookmark")).to_be_visible()
-        first.keyboard.press("Escape")
+        reading_modes(first)
         expect(button(first, "Focus")).to_be_visible()
         click(first, "Focus")
         expect(button(first, "Play")).to_be_visible()
         control = speed(first, 350)
         box = control.bounding_box()
         first.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        for wpm in range(360, 401, 10):
+            click(first, "Faster")
+            speed(first, wpm)
+        first.keyboard.press("Escape")
         speed(first, 400)
         click(first, "Play")
         expect(button(first, "Close book")).to_have_count(0)
@@ -140,7 +154,7 @@ def verify():
         expect(button(first, "Resume")).to_be_visible()
         click(second, "Contents")
         click(second, "Bookmarks")
-        second.get_by_text(re.compile(r"Chapter 1")).first.click()
+        second.get_by_role("button", name=re.compile(r"^Chapter 1")).first.click()
         expect(button(second, "Remove bookmark")).to_be_visible()
         click(second, "Remove bookmark")
         expect(button(second, "Add bookmark")).to_be_visible()
@@ -170,6 +184,8 @@ def verify():
             expect(page.get_by_role("progressbar", name=re.compile(r"\d+% read"))).to_be_attached()
             click(page, "Chats")
             if page == first:
+                expect_no_composer(page)
+            else:
                 draft = page.get_by_role("textbox", name="Ask anything about your books")
                 expect(draft).to_be_visible()
                 expect(button(page, "Send")).to_have_count(0)
@@ -179,17 +195,20 @@ def verify():
                 page.keyboard.press("Control+a")
                 page.keyboard.press("Backspace")
                 expect(button(page, "Send")).to_have_count(0)
-            else:
-                expect(button(page, "Send")).to_be_visible()
             click(page, "All chats")
-            click(page, "New chat")
+            click(page, "Write a question" if page == first else "New chat")
             if page == first:
+                expect_no_composer(page)
+            else:
                 expect(button(page, "Send")).to_have_count(0)
                 focus_field(page, page.get_by_role("textbox", name="Ask anything about your books"))
                 page.keyboard.type("Why the river?")
-            expect(button(page, "Send")).to_be_visible()
-            click(page, "Back")
-            click(page, "Close")
+                expect(button(page, "Send")).to_be_visible()
+            if page == first:
+                click(page, "All chats")
+            else:
+                click(page, "Back")
+                click(page, "Close")
             click(page, "Notebook")
             click(page, "Chapter 1 The Lantern")
             click(page, "Edit note")

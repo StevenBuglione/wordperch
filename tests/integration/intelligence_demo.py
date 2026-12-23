@@ -1043,6 +1043,26 @@ def brightness(page, region):
     }""", image)
 
 
+def painted(page, region, accept):
+    """The brightness of [region] once [accept] agrees with it, otherwise the last one seen.
+
+    Headless WebKit on Linux can leave the last frame undrawn until the app makes another one, however long the
+    page waits. There, one row less and back asks for frames, and the picture is checked again until it is right.
+    Other engines get a single look."""
+    lit = brightness(page, region)
+    if page.context.browser.browser_type.name != "webkit":
+        return lit
+    size = page.viewport_size
+    for _ in range(12):
+        if accept(lit):
+            break
+        for height in (size["height"] - 1, size["height"]):
+            page.set_viewport_size(dict(width=size["width"], height=height))
+            page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+        lit = brightness(page, region)
+    return lit
+
+
 def wait_for_server(wp, process):
     for _ in range(120):
         if process.poll() is not None:

@@ -6,6 +6,12 @@ from playwright.sync_api import expect, sync_playwright
 from flutter_reader import accessible, button, click, open_reader, reading_server
 
 
+def leave_details(page, width):
+    """A phone shows the details in a sheet over the chapters. Its close button is named for them."""
+    if width < 600:
+        click(page, "Chapters")
+
+
 def verify(engine, width, height):
     errors = []
     with reading_server(separate_libraries=True) as (wp, book), engine.launch() as browser:
@@ -19,6 +25,7 @@ def verify(engine, width, height):
             with ZipFile(file.value.path()) as epub:
                 assert "a.xhtml" in epub.namelist()
             assert page.request.get(file.value.url).status in {401, 403}
+            leave_details(page, width)
             click(page, "Book actions")
             page.get_by_text("Lend", exact=True).click()
             page.get_by_text("Lend to other", exact=True).click()
@@ -39,6 +46,7 @@ def verify(engine, width, height):
             click(borrower, "Details")
             expect(borrower.get_by_role("button", name=re.compile("^Download original"))).to_have_count(0)
             expect(borrower.get_by_role("switch",name=re.compile("^Keep on this device"))).to_have_count(0)
+            leave_details(borrower, width)
             click(borrower, "Book actions")
             borrower.get_by_text("Borrowed from reader", exact=True).click()
             borrower.get_by_text("Renew for 21 more days", exact=True).click()

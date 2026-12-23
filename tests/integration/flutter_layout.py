@@ -3,7 +3,7 @@ import re
 
 from playwright.sync_api import expect, sync_playwright
 
-from flutter_reader import click, open_reader, reading_server
+from flutter_reader import button, click, open_reader, reading_server
 
 
 def verify(engine):
@@ -31,11 +31,15 @@ def verify(engine):
             expect(moved).to_be_visible()
             at = int(re.search(r"Chapter progress (\d+)", moved.get_attribute("aria-label"))[1])
             click(page, "Display")
-            expect(layout("Scroll")).to_be_checked()
+            expect(button(page, "Scroll")).to_have_attribute("aria-current", "true")
+            click(page, "Page layout")
+            click(page, "First-line indent Book")
             layout("1.5 em").click()
-            expect(layout("1.5 em")).to_be_checked()
-            layout("Pages").click()
-            expect(layout("Two side by side")).to_be_checked()
+            expect(button(page, "First-line indent 1.5 em")).to_be_visible()
+            click(page, "Back")
+            click(page, "Pages")
+            click(page, "Page layout")
+            expect(page.get_by_role("button", name=re.compile("Two side by side$"))).to_be_visible()
             click(page, "Close")
             check_position()
             for width, height in [(834, 1194), (1194, 834)]:
@@ -43,13 +47,15 @@ def verify(engine):
                 expect(passages).to_have_count(1 if width < 980 else 2)
                 check_position()
             click(page, "Display")
-            expect(layout("1.5 em")).to_be_checked()
+            click(page, "Page layout")
+            expect(button(page, "First-line indent 1.5 em")).to_be_visible()
+            page.get_by_role("button", name=re.compile("Two side by side$")).click()
             layout("One").click()
             click(page, "Close")
             expect(passages).to_have_count(1)
             check_position()
             click(page, "Display")
-            layout("Scroll").click()
+            click(page, "Scroll")
             click(page, "Close")
             check_position()
             expect(passages.first).to_be_visible()

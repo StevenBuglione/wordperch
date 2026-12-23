@@ -114,6 +114,13 @@ class ChatDesk extends ChangeNotifier {
       !chat.models!.accounts.any((a) => a.models.any((m) => m.enabled));
   bool get hasDraft => draft.text.trim().isNotEmpty || attachments.isNotEmpty;
   CatalogBook? get book => chat.includeBook ? chat.book : null;
+  CatalogBook? get subject {
+    if (book case final chosen?) return chosen;
+    final id = chat.thread?['book'] as String?, title = bookTitle;
+    if (id == null || title == null) return null;
+    return CatalogBook.fromJson({'id': id, 'title': title, 'library': ''});
+  }
+
   String? get bookTitle => chat.includeBook ? chat.contextTitle : null;
   int? get chapter => chat.bookContext?['upToChapter'] as int?;
 
