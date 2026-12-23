@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../../data/api.dart';
 import 'art.dart';
+import 'folders.dart';
 import 'sample.dart';
 
 class SampleMusic {
@@ -12,7 +13,7 @@ class SampleMusic {
   final String? step;
   final bool owner;
 
-  static const files = 'wordperch-music-files', speakers = 'sample-speakers';
+  static const files = SampleMusicFolders.plugin, speakers = 'sample-speakers';
   static final _covers = <String, Future<Uint8List>>{};
   static final _tone = Uint8List(4096);
 
@@ -35,29 +36,8 @@ class SampleMusic {
   late String? _place = _elsewhere ? 'kitchen' : null;
   late bool _playing = _place != null && step != 'gone';
   int _volume = 42;
-  late final _folders = <Json>[
-    if (step != 'none') ...[
-      _folder('Albums', ready: 1284),
-      _folder('Old drive', problem: 'folder_unavailable'),
-      _folder('Piano', ready: 212, waiting: 428),
-    ],
-  ];
+  late final _folders = SampleMusicFolders(chosen: step != 'none');
   Set<String> _readers = {'u', 'mae', 'jory'};
-
-  static Json _folder(
-    String name, {
-    int ready = 0,
-    int waiting = 0,
-    String? problem,
-  }) => {
-    'id': name,
-    'directory': name,
-    'ready': ready,
-    'waiting': waiting,
-    'unreadable': 0,
-    'lookedAt': 1,
-    'problem': ?problem,
-  };
 
   Json _choice(String id) {
     final item = _item(id)!;
@@ -213,16 +193,6 @@ class SampleMusic {
     if (step == 'gone' && _place == 'kitchen') 'lost': 'Kitchen',
   };
 
-  Json get _given => {
-    'label': 'Music folders',
-    'help':
-        'Choose folders with MP3, M4A, FLAC, WAV, Ogg or Opus files. '
-        'Playlists in them work too.',
-    'reachable': true,
-    'folders': _folders,
-    'available': ['Audiobooks', 'Radio recordings', 'Sound effects'],
-  };
-
   Json get _admin => {
     'sources': [
       if (step != 'noPlugin')
@@ -230,7 +200,7 @@ class SampleMusic {
           'id': files,
           'name': 'Music files',
           'readers': _readers.toList(),
-          'folders': _given,
+          'folders': _folders.given,
         },
     ],
   };
@@ -261,18 +231,8 @@ class SampleMusic {
         ],
       });
     }
-    if (path.startsWith('admin/plugins/$files/')) {
-      if (request.method == 'POST' && body['directory'] is String) {
-        _folders.add({
-          ..._folder(body['directory'] as String),
-          'lookedAt': null,
-        });
-      } else if (request.method == 'DELETE') {
-        _folders.removeWhere(
-          (folder) => folder['id'] == Uri.decodeComponent(parts.last),
-        );
-      }
-      return _json(_given);
+    if (_folders.reply(request.method, path, body) case final given?) {
+      return _json(given);
     }
     if (path.startsWith('admin/music')) {
       if (body['readers'] case final List<dynamic> readers) {

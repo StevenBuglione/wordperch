@@ -278,6 +278,7 @@ void main() {
     expect(find.text(words.marketVersion), findsOneWidget);
     expect(find.text('1.0.0'), findsOneWidget);
     expect(find.text(words.commonRemove), findsOneWidget);
+    expect(find.text('Albums'), findsOneWidget);
     await t.tap(find.text(words.marketTurnOff));
     await t.pumpAndSettle();
     expect(

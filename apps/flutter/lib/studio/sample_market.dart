@@ -71,6 +71,11 @@ class SampleMarket {
         gets: ['Albums, playlists and songs from folders on your server'],
         know: ['It plays MP3, M4A, FLAC, WAV, Ogg and Opus files.'],
       ),
+      'sees': [
+        'The files in the folders you choose. It can’t change them, and nothing leaves your server.',
+      ],
+      'data': null,
+      'permissions': ['storage', 'folders:read'],
       'state': 'INSTALLED',
       'installed': '1.0.0',
     },
