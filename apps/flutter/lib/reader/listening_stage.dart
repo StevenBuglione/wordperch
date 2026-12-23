@@ -219,21 +219,24 @@ class _ListeningStage extends State<ListeningStage> {
               ),
             Align(
               alignment: Alignment.topCenter,
-              child: Press(
-                w.studyMinimize,
-                widget.minimize,
-                SizedBox(
-                  width: 100,
-                  height: 44,
-                  child: Center(
-                    child: ArrivingGrip(
-                      route: route,
-                      child: Container(
-                        width: 60,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: ink.withValues(alpha: .42),
-                          borderRadius: BorderRadius.circular(9),
+              child: Semantics(
+                container: true,
+                child: Press(
+                  w.studyMinimize,
+                  widget.minimize,
+                  SizedBox(
+                    width: 100,
+                    height: 44,
+                    child: Center(
+                      child: ArrivingGrip(
+                        route: route,
+                        child: Container(
+                          width: 60,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: ink.withValues(alpha: .42),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
                         ),
                       ),
                     ),

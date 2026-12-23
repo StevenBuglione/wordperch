@@ -33,15 +33,18 @@ class _OriginalFile extends State<OriginalFile> {
   }
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    leading: busy
-        ? const SizedBox.square(
-            dimension: 22,
-            child: CircularProgressIndicator(),
-          )
-        : const WpGlyph(Icons.file_download_outlined),
-    title: Text(context.words.libraryBookDownloadOriginal),
-    subtitle: Text(context.words.libraryBookOriginalNote),
-    onTap: busy ? null : download,
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    child: ListTile(
+      leading: busy
+          ? const SizedBox.square(
+              dimension: 22,
+              child: CircularProgressIndicator(),
+            )
+          : const WpGlyph(Icons.file_download_outlined),
+      title: Text(context.words.libraryBookDownloadOriginal),
+      subtitle: Text(context.words.libraryBookOriginalNote),
+      onTap: busy ? null : download,
+    ),
   );
 }

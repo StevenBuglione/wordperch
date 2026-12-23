@@ -268,13 +268,17 @@ class _FamilyState extends State<_Family> {
       PhoneGroup([
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: TextField(
-            controller: label,
-            enabled: !busy,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => update(faces.first),
-            style: type(17, color: Tones.of(context).ink),
-            decoration: preferenceInput(context, w.settingsTypefaceName),
+          child: Semantics(
+            container: true,
+            label: w.settingsTypefaceName,
+            child: TextField(
+              controller: label,
+              enabled: !busy,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => update(faces.first),
+              style: type(17, color: Tones.of(context).ink),
+              decoration: preferenceInput(context, w.settingsTypefaceName),
+            ),
           ),
         ),
         SettingsItem(
