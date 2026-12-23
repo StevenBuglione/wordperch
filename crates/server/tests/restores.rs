@@ -403,8 +403,13 @@ fn a_restore_keeps_keys_revoked_and_names_whose_password_went_back() {
     );
     assert_eq!(server.as_owner("GET", &check).body, json!({"passwords": ["Ann"]}));
     assert_eq!(server.as_owner("GET", "admin/backups/another").status, 404);
-    assert_eq!(server.ask("GET", &check, None, None).status, 401);
-    assert_eq!(with(&token, &check).status, 403, "a key isn't told people's names");
+    let unsigned = server.ask("GET", &check, None, None);
+    assert_eq!(
+        (unsigned.status, &unsigned.body["code"]),
+        (403, &json!("owner_required"))
+    );
+    let keyed = with(&token, &check);
+    assert_eq!((keyed.status, &keyed.body["code"]), (403, &json!("api_key_scope")));
 
     let ended = server.restore(&backup);
     assert_eq!(
