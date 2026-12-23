@@ -242,7 +242,7 @@ impl<'a> Acting<'a> {
             if newest.is_some_and(|newest| newest != self.talk) {
                 return Err(Error::Failure("voice_moved_device"));
             }
-            if crate::usage::privacy(db, self.reader, self.book)?.private {
+            if crate::gate::privacy(db, self.reader, Some(self.book))?.1 {
                 return Err(Error::Failure("book_private"));
             }
             let edition = C::Notes::edition_for(db, self.reader, self.book)?;

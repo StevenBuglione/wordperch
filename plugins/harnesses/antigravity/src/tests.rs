@@ -362,8 +362,9 @@ fn googles_question_starts_as_its_page_words_it() {
 fn voice_is_for_the_owner_alone_and_has_the_chats_tools_and_limits() {
     let spec = spec();
     let owner = spec.owner_only.unwrap();
-    assert_eq!(owner.points.len(), 3);
-    assert!(owner.points[1].contains("suspend"));
+    assert_eq!(owner.points.len(), 4);
+    assert!(owner.points[0].contains("your voice goes to Google"));
+    assert!(owner.points[2].contains("suspend"));
     let usual = spec.supply.unwrap().files;
     let tools = wordperch_harness::ToolServer {
         url: "http://10.88.0.2:8090/mcp",

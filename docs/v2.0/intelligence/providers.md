@@ -369,7 +369,7 @@ On December 22, 2026 the owner decided that WordPerch may start Antigravity's vo
 
 **Who may use it.** The server enforces this, not the screen.
 
-* It is off by default and separate from Antigravity chat. The owner turns it on under **AI programs and services › Live voice** in their server settings, after agreeing to the three points in the manifest.
+* It is off by default and separate from Antigravity chat. The owner turns it on under **AI programs and services › Live voice** in their server settings, after agreeing to the four points in the manifest. The first says that their voice goes to Google and that the words are saved in their chat. That is the only agreement: picking Antigravity afterwards in **Settings › AI & voice › Voice** selects it at once, with no second question.
 * The reader account that turned it on is the only one that can talk. Every other reader and administrator is refused. Turning it off, or signing out, ends a conversation that is running.
 * WordPerch has no stronger record of who owns the server than its administrator sessions. The first administrator to turn it on therefore holds it until it's turned off. If the ChatGPT operator is set, only that reader can turn it on.
 * One account has one conversation at a time, and chat waits until it ends.

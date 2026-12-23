@@ -25,8 +25,8 @@ use wordperch_store::{Error, now};
 use super::super::Api;
 use super::super::account::Stop;
 use super::super::book::{in_edition, with_book_titled};
-use super::super::browse;
-use super::super::catalog::scheduled;
+use super::super::browse::{self, ShelfBook};
+use super::super::catalog::{Reader, scheduled};
 use super::super::detail::book_detail;
 use crate::Services;
 use marks::{bookmark, create_note};
@@ -71,8 +71,20 @@ pub(super) async fn agent<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, 
     }
 }
 
+fn open_to_ai<S: Services>(db: &Connection, principal: &str, book: &str) -> wordperch_store::Result<()> {
+    if S::LibraryEvents::private_book(db, principal, book)? {
+        return Err(Error::Failure("book_private_from_ai"));
+    }
+    Ok(())
+}
+
 async fn run<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, call: &Call) -> Result<String, Fail> {
     let args = Arguments::new(&call.arguments, &call.tool)?;
+    if let Some(book) = args.string("book_id", 200)? {
+        let principal = access.principal.clone();
+        api.db(move |store| store.read(|db| open_to_ai::<S>(db, &principal, &book)))
+            .await?;
+    }
     let structured = match call.tool.name {
         "search_library" => books_json(&search(api, &access.principal, &args).await?),
         "list_notes" => notes_of(api, access, &args, true).await?,
@@ -125,7 +137,6 @@ struct AgentBook {
     chapter: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     chapters: Option<i32>,
-    private_from_ai: bool,
     sections: Vec<AgentSection>,
 }
 
@@ -178,7 +189,7 @@ async fn agent_book<S: Services>(
         id.clone(),
         detail.book.edition_id.clone(),
     );
-    let (reach, hrefs, state, hidden) = api
+    let (reach, hrefs, state) = api
         .db(move |store| {
             store.read(|db| {
                 let reach = edition
@@ -190,7 +201,8 @@ async fn agent_book<S: Services>(
                     None => Vec::new(),
                 };
                 let state = S::LibraryCatalogStates::reading_states(db, &p, &c)?.remove(&b);
-                Ok((reach, hrefs, state, S::LibraryEvents::private_book(db, &p, &b)?))
+                open_to_ai::<S>(db, &p, &b)?;
+                Ok((reach, hrefs, state))
             })
         })
         .await?;
@@ -204,11 +216,7 @@ async fn agent_book<S: Services>(
                 .map_or(s.index, |i| i32::try_from(i).unwrap_or(i32::MAX)),
             chapter: s.chapter,
             characters: s.length,
-            read: if hidden {
-                0
-            } else {
-                reach.as_ref().map_or(0, |r| r.prefix(&s.href))
-            },
+            read: reach.as_ref().map_or(0, |r| r.prefix(&s.href)),
         })
         .collect();
     let (about, series, book) = (detail.about, detail.series, detail.book);
@@ -225,7 +233,6 @@ async fn agent_book<S: Services>(
         progress_percent: state.map_or(book.progress_percent, |s| s.percent),
         chapter: book.chapter,
         chapters: book.chapters,
-        private_from_ai: hidden,
         sections,
         title: book.title,
     })
@@ -248,17 +255,48 @@ async fn search<S: Services>(api: &Arc<Api<S>>, principal: &str, args: &Argument
     }
     let reader = scheduled(api, principal).await?;
     let books = if query.is_empty() {
-        browse::app_shelf(api, &reader, status.as_deref().unwrap_or("all"), None)
-            .await?
-            .0
+        Box::pin(shelf(api, &reader, status.as_deref().unwrap_or("all"))).await?
     } else {
-        let found = browse::app_search(api, &reader, query).await?;
-        found
-            .into_iter()
-            .filter(|b| status.as_deref().is_none_or(|s| b.status == s))
-            .collect()
+        let mut found = browse::app_search(api, &reader, query).await?;
+        found.retain(|b| status.as_deref().is_none_or(|s| b.status == s));
+        without_private(api, principal, found).await?
     };
-    Ok(books.iter().take(30).map(browse::ShelfBook::agent).collect())
+    Ok(books.iter().take(LISTED).map(ShelfBook::agent).collect())
+}
+
+const LISTED: usize = 30;
+
+async fn shelf<S: Services>(api: &Arc<Api<S>>, reader: &Reader, status: &str) -> Result<Vec<ShelfBook>, Stop> {
+    let (page, mut next) = browse::app_shelf(api, reader, status, None).await?;
+    let wanted = page.len().min(LISTED);
+    let mut books = without_private(api, &reader.grant.id, page).await?;
+    while books.len() < wanted
+        && let Some(cursor) = next
+    {
+        let (page, after) = browse::app_shelf(api, reader, status, Some(&cursor)).await?;
+        books.extend(without_private(api, &reader.grant.id, page).await?);
+        next = after;
+    }
+    books.truncate(wanted);
+    Ok(books)
+}
+
+async fn without_private<S: Services>(
+    api: &Arc<Api<S>>,
+    principal: &str,
+    books: Vec<ShelfBook>,
+) -> Result<Vec<ShelfBook>, Stop> {
+    let principal = principal.to_owned();
+    let kept = api.db(move |store| {
+        store.read(|db| {
+            let checked = books.into_iter().map(|book| {
+                let private = S::LibraryEvents::private_book(db, &principal, &book.id)?;
+                Ok::<_, Error>((!private).then_some(book))
+            });
+            checked.filter_map(Result::transpose).collect::<Result<Vec<_>, _>>()
+        })
+    });
+    Ok(kept.await?)
 }
 
 async fn cards<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
@@ -268,7 +306,7 @@ async fn cards<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Argu
     let now = now();
     let p = access.principal.clone();
     let rows = api
-        .db(move |store| store.read(|db| study_cards::<S>(db, &p, due, limit, now)))
+        .db(move |store| store.read(|db| S::LibraryNotebook::cards(db, &p, due, limit, now)))
         .await?;
     let seen = visible(api, &reader, distinct(rows.iter().map(|c| &c.1))).await?;
     let shown: Vec<StudyCard> = rows
@@ -302,23 +340,6 @@ async fn cards<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Argu
 }
 
 type StudyCard = wordperch_library_api::notebook::Card;
-
-fn study_cards<S: Services>(
-    db: &Connection,
-    principal: &str,
-    due: bool,
-    limit: i32,
-    now: i64,
-) -> wordperch_store::Result<Vec<StudyCard>> {
-    let rows: Vec<StudyCard> = S::LibraryNotebook::cards(db, principal, due, limit, now)?;
-    let mut kept = Vec::new();
-    for row in rows {
-        if !S::LibraryEvents::private_book(db, principal, &row.1)? {
-            kept.push(row);
-        }
-    }
-    Ok(kept)
-}
 
 async fn passage<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
     let book = args.required("book_id", 200)?;

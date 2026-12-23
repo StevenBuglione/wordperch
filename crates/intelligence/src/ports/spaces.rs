@@ -112,6 +112,11 @@ impl SpacesCalls<Sqlite, crate::Intelligence> for crate::Intelligence {
     }
 
     #[inline]
+    fn private_since(db: &Connection, reader: &str) -> Result<Option<i64>> {
+        spaces::private_since(db, reader)
+    }
+
+    #[inline]
     fn forget_all(db: &Connection, reader: &str, space: &Space, now: i64) -> Result<()> {
         spaces::forget_all(db, reader, space, now)
     }

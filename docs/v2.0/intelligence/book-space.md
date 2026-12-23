@@ -49,6 +49,19 @@ A talk that is still going has already heard what was forgotten, and nothing can
 
 **Archived chats** still inform other chats. Archiving tidies a list; it doesn't say "forget this". The page counts them and doesn't list them. There are no temporary chats yet. One must neither read this block nor have a ledger, which is what the tools need to work.
 
+## Books private from AI
+
+A book the reader keeps private from AI has no chats, tools or answers of its own. The other chats must not give it away either. The server applies these rules to everything a model gets: the chat so far, the block, `read_conversation`, `list_chats`, `search_chats`, `read_chat`, and the start of a live talk.
+
+- **The reader's own words stay.** If they name the book themself, a model sees that. This includes a chat's title, which is their first question.
+- **A message with a passage from the book attached is left out.** Sending a new one is refused with `intelligence_book_private`, and nothing reaches the provider.
+- **An answer is left out if it may describe the book.** That is one asked for before the book was made private, in a chat where a model had by then searched the library, talked aloud or been given a passage from the book. The chats of one book count together, because they share what they know. The server can't tell which books an old search named, so it leaves out too much rather than too little.
+- **An item a model kept from such an answer** isn't in the block. It stays on the book's page, where only the reader sees it.
+
+The rules count from the next message or tool call. Making the book available again brings everything back. `ai_book_hidden` holds the time each book was last made private. A book that was already private when V109 ran counts from then.
+
+What was sent before can't be taken back. A live talk that is running keeps what the voice service has already heard, so spoken answers to anything asked in the next 15 minutes, the longest a talk can last, are left out of later requests too. Restoring a backup restores the private books as they were in it.
+
 ## The reader's place
 
 Every message, title and item has the furthest place it depends on, in `ai_place` (migration V104). It is shown, searched and given to a model only while that place is at or before the reader's **current** place, so moving back hides it at once and moving on brings it back.

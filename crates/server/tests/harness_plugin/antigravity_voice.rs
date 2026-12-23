@@ -268,7 +268,7 @@ async fn voice_is_off_until_the_owner_agrees_and_then_theirs_alone() {
     assert_eq!(problem(&voice, ANN).await, Problem::NotAllowed);
 
     let [shown] = booth.accounts.owner_voices().unwrap().try_into().unwrap();
-    assert_eq!((shown.reader, shown.points.len()), (None, 3));
+    assert_eq!((shown.reader, shown.points.len()), (None, 4));
     let allow = |reader: &str, version: &str| booth.accounts.allow_owner_voice(&booth.id, reader, version);
     assert_eq!(code(allow(ANN, "")), "voice_agreement_changed");
     assert_eq!(

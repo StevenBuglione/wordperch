@@ -533,6 +533,7 @@ spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn kept_out (db : & D :: 
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn list_chats (db : & D :: Conn , space : & Space , fence : & Fence , ledger : & mut Ledger , before : Option < & str > ,) -> Result < Told , D :: Failure >
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn name_sources (db : & D :: Conn , reader : & str , fence : Option < & Fence > , messages : & mut [Message] ,) -> Result < () , D :: Failure >
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn places < C : Config < D > > (db : & D :: Conn , fence : & Fence , spots : & [(String , i32)]) -> Result < Vec < bool > , D :: Failure >
+spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn private_since (db : & D :: Conn , reader : & str) -> Result < Option < i64 > , D :: Failure >
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn put_places (db : & D :: Conn , marks : & [Mark]) -> Result < () , D :: Failure >
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn read_chat (db : & D :: Conn , space : & Space , fence : & Fence , ledger : & mut Ledger , reading : Reading < '_ > ,) -> Result < Told , D :: Failure >
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn remember < C : Config < D > > (db : & D :: Conn , space : & Space , ledger : & mut Ledger , lesson : Lesson < '_ > , now : i64 ,) -> Result < Told , D :: Failure >

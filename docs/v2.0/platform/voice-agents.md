@@ -76,7 +76,8 @@ small format of its own and offers two agents.
 - **Trust.** Plugins that WordPerch hasn't reviewed need the owner's developer setting, like any other plugin. A voice
   plugin may ask only for `network:service` and `text:read`.
 - **The book.** The server takes the passage from its own copy, only as far as the reader has read. A book the reader
-  keeps private from AI is refused.
+  keeps private from AI is refused. A talk about another book, or about none, gets
+  [nothing about it](../intelligence/book-space.md#books-private-from-ai).
 - **Listening.** Audio passes only after the reader chooses Speak. In a [live conversation](#a-live-conversation) it then
   passes until Mute, End, leaving, the background or a lost connection. For an older app, Speak opens one window that
   lasts until the sentence is heard, Stop, or 30 seconds. A talk ends after 3 idle minutes or 15 minutes in all.
