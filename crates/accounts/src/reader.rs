@@ -175,7 +175,20 @@ pub fn sources(db: &Connection, grant: &Grant, now: i64) -> Result<Vec<String>> 
 }
 
 pub fn source_for(db: &Connection, grant: &Grant, now: i64) -> Result<Option<String>> {
-    Ok(sources(db, grant, now)?.into_iter().next())
+    if let Some(connection) = active_connection(db)?
+        && still_current(db, grant, &connection, now)?
+    {
+        return Ok(Some(connection));
+    }
+    if !personal(db, grant, now)? {
+        return Ok(None);
+    }
+    if native_access(db, &grant.id)? {
+        return Ok(Some(NATIVE.to_owned()));
+    }
+    Ok(crate::upstream::members::linked_sources(db, &grant.id, now)?
+        .into_iter()
+        .next())
 }
 
 pub fn still_current(db: &Connection, grant: &Grant, connection: &str, now: i64) -> Result<bool> {
