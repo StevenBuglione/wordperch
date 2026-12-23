@@ -189,7 +189,7 @@
     <string name="admin_permissions_metadata">Editar metadatos</string>
     <string name="admin_permissions_metadata_detail">Cambiar los datos de los libros y ejecutar tareas de metadatos.</string>
     <string name="admin_permissions_intelligence">Inteligencia</string>
-    <string name="admin_permissions_intelligence_detail">Preguntar, estudiar, resúmenes y las demás funciones de IA.</string>
+    <string name="admin_permissions_intelligence_detail">Chats, estudio, resúmenes y las demás funciones de IA.</string>
     <string name="admin_permissions_limits">Límites de solicitudes de IA</string>
     <string name="admin_permissions_each_day">Cada día</string>
     <string name="admin_permissions_each_month">Cada mes</string>

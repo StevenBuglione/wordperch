@@ -90,7 +90,7 @@ they must agree first. The agreement covers one destination: a new address asks 
 **Voice options**. Codex needs no second question, because the reader signed in to that account themselves. The screen
 still names it and says where the audio goes.
 
-Readers set Talk up in **Settings › Voice and Ask**, and can change it under **Voice options** during a talk:
+Readers set Talk up in **Settings › Voice and chats**, and can change it under **Voice options** during a talk:
 
 - **Talk about your book** turns Talk on or off. When it is off, the server refuses every talk, from any device.
 - **Voice agent** lists the agents by provider. An agent that needs an AI account offers to connect it there.

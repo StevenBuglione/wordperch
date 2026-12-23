@@ -149,11 +149,11 @@ def web(engines):
                 p.keyboard.press("Escape")
                 p.wait_for_timeout(550)
                 assert p.evaluate("crossOriginIsolated")
-                go("Ask")
+                go("Chats")
                 p.get_by_role("textbox", name=re.compile(r"^Ask ")).first.wait_for()
                 go("Choose a book")
                 go("Close")
-                go("Chats")
+                go("All chats")
                 button("New chat").wait_for()
                 go("Close")
                 go("Notebook")
@@ -163,7 +163,7 @@ def web(engines):
                 p.get_by_role("heading", name=re.compile(r"^Details(?: |$)")).first.click()
                 button("Book actions").wait_for()
                 go("Back")
-                print(engine.name, "Home, Search, Library, Ask, Chats, Notebook, Highlights and details passed",
+                print(engine.name, "Home, Search, Library, Chats, Notebook, Highlights and details passed",
                       flush=True)
                 assert not failures, failures[:4]
             finally:

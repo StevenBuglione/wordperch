@@ -296,7 +296,7 @@
     <string name="reader_xray_strip_description">Menciones por capítulo, capítulos 1 a %1$d</string>
     <string name="reader_xray_chapter_here">Capítulo %1$d, donde estás</string>
     <string name="reader_xray_catch_up_title">X-Ray abarca lo que has leído en WordPerch</string>
-    <string name="reader_xray_catch_up_body">Tu posición está más adelante. Si leíste la parte anterior en otro lugar, márcala como leída para que X-Ray, Preguntar y la búsqueda la incluyan.</string>
+    <string name="reader_xray_catch_up_body">Tu posición está más adelante. Si leíste la parte anterior en otro lugar, márcala como leída para que X-Ray, los chats y la búsqueda la incluyan.</string>
     <string name="reader_xray_counting">Marcando…</string>
     <string name="reader_xray_count_up">Marcar como leído hasta mi posición</string>
     <string name="reader_xray_count_failed">No se pudo marcar como leído. %1$s</string>

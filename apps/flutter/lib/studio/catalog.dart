@@ -142,8 +142,8 @@ const journeys = <String, List<(String, String, String)>>{
     ('Pause', '@center', '@paused'),
   ],
   'Ask about a book': [
-    ('Open Ask', 'Ask', 'Chats'),
-    ('View conversations', 'Chats', 'The missing bridge, Ask, The River Gate'),
+    ('Open Chats', 'Chats', 'All chats'),
+    ('View conversations', 'All chats', 'The missing bridge, Ask, The River Gate'),
     (
       'Read a cited answer',
       'The missing bridge, Ask, The River Gate',

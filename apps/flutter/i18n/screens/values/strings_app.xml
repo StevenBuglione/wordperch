@@ -593,7 +593,7 @@
     <string name="web_title_up_next">Up next</string>
     <string name="web_title_reading_list">Reading list</string>
     <string name="web_title_authors">Authors</string>
-    <string name="web_title_ask">Ask</string>
+    <string name="web_title_ask">Chats</string>
     <string name="web_title_finished">Finished</string>
     <string name="web_title_setup">Set up your server</string>
     <!-- %1$s is an admin page's name. -->

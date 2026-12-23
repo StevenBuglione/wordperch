@@ -502,7 +502,7 @@
     <string name="web_title_up_next">A continuación</string>
     <string name="web_title_reading_list">Lista de lectura</string>
     <string name="web_title_authors">Autores</string>
-    <string name="web_title_ask">Preguntar</string>
+    <string name="web_title_ask">Chats</string>
     <string name="web_title_finished">Terminado</string>
     <string name="web_title_setup">Configura tu servidor</string>
     <string name="web_title_admin">%1$s · Administración del servidor</string>

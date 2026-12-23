@@ -199,7 +199,7 @@ class YourData extends StatelessWidget {
               'books': 'Books',
               'notes': 'Notes',
               'highlights': 'Highlights',
-              'asks': 'Ask history',
+              'asks': 'Question history',
             }.entries)
               SettingsItem(entry.value, value: '${data[entry.key] ?? 0}'),
           ]),

@@ -35,7 +35,7 @@
     <string name="study_read_ahead">⟦Ŕéåđ åĥéåđ éļšéŵĥéŕé? ŏñé ţŵ⟧</string>
     <string name="study_more_to_read">⟦Å ļîţţļé ɱöŕé ţö ŕéåđ ŏñé ţŵ⟧</string>
     <string name="study_history_failed">⟦Çöûļđñ’ţ ûþđåţé ýöûŕ ŕéåđîñĝ ĥîšţöŕý. Ţŕý åĝåîñ ŵĥéñ ýöû’ŕé çöññéçţéđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧</string>
-    <string name="study_ahead_message">⟦Ýöûŕ šåʋéđ þļåçé îš åĥéåđ öƒ ýöûŕ ŕéåđîñĝ ĥîšţöŕý. Îƒ ýöû’ʋé ŕéåđ éʋéŕýţĥîñĝ ûþ ţö îţ, ýöû çåñ çöûñţ ţĥöšé þåĝéš ƒöŕ ŕéçåþš, ǫûîžžéš åñđ Åšķ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñî⟧</string>
+    <string name="study_ahead_message">⟦Ýöûŕ šåʋéđ þļåçé îš åĥéåđ öƒ ýöûŕ ŕéåđîñĝ ĥîšţöŕý. Îƒ ýöû’ʋé ŕéåđ éʋéŕýţĥîñĝ ûþ ţö îţ, ýöû çåñ çöûñţ ţĥöšé þåĝéš ƒöŕ ŕéçåþš, ǫûîžžéš åñđ çĥåţš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñîñ⟧</string>
     <string name="study_unable_finish">⟦Ûñåƀļé ţö ƒîñîšĥ ţĥîš ŕéʋîéŵ. ŏñé ţŵŏ ţ⟧</string>
     <string name="study_restore_review">⟦Ŕéšţöŕé ŕéʋîéŵ ŏñé⟧</string>
     <string name="study_continue_reading">⟦Çöñţîñûé ŕéåđîñĝ ŏñé ţ⟧</string>
@@ -127,7 +127,7 @@
     <string name="study_see_results">⟦Šéé ŕéšûļţš ŏñé⟧</string>
     <string name="study_ask_unreachable">⟦Çöûļđñ'ţ ŕéåçĥ ýöûŕ šéŕʋéŕ ŏñé ţŵŏ⟧</string>
     <string name="study_ask_open_book">⟦Öþéñ å ƀööķ ţö åšķ åƀöûţ îţ ŏñé ţŵŏ⟧</string>
-    <string name="study_ask_open_book_detail">⟦Åšķ åñšŵéŕš ǫûéšţîöñš åƀöûţ ţĥé ƀööķ ýöû'ŕé ŕéåđîñĝ, ƒŕöɱ ţĥé þåĝéš ýöû'ʋé ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
+    <string name="study_ask_open_book_detail">⟦Å çĥåţ åñšŵéŕš ǫûéšţîöñš åƀöûţ ţĥé ƀööķ ýöû'ŕé ŕéåđîñĝ, ƒŕöɱ ţĥé þåĝéš ýöû'ʋé ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧</string>
     <string name="study_go_to_library">⟦Ĝö ţö ýöûŕ ļîƀŕåŕý ŏñé ţ⟧</string>
     <string name="study_ask_about">⟦Åšķ åƀöûţ %1$s ŏñé⟧</string>
     <string name="study_ask_about_this_book">⟦Åšķ åƀöûţ ţĥîš ƀööķ ŏñé ţŵ⟧</string>

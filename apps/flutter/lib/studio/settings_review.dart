@@ -2,7 +2,7 @@ final settingsReview = [
   for (final (id, section, mark) in const [
     ('account', 'Reader', 'Reading account'),
     ('activity', 'Your reading', 'Reading goals'),
-    ('voice', 'Voice and Ask', 'Voice sample'),
+    ('voice', 'Voice and chats', 'Voice sample'),
     ('notes', 'Notes and export', 'Open your Notebook'),
     ('spoilers', 'X-Ray and spoilers', 'Spoilers'),
     ('notifications', 'Notifications', 'New books'),
@@ -18,7 +18,7 @@ final settingsReview = [
       expected: 'text:$mark',
     ),
     if (id == 'voice')
-      ..._choices('history', 'Keep Ask history for', '90 days'),
+      ..._choices('history', 'Keep question history for', '90 days'),
     if (id == 'notifications') ...[
       ..._choices('delivery', 'New books', 'Inbox only'),
       ..._choices('quiet', 'Quiet hours', '10 PM to 7 AM'),
@@ -78,7 +78,7 @@ List<({String id, String label, String target, String expected})> _choices(
   (
     id: id,
     label: switch (id) {
-      'history' => 'Review Ask history duration',
+      'history' => 'Review question history duration',
       'delivery' => 'See where new book alerts go',
       _ => 'Review quiet hours',
     },

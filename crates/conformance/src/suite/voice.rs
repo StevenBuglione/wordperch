@@ -21,7 +21,7 @@ const FIRST: &str = "/api/v2/admin/voice/first";
 const TEST: &str = "/api/v2/admin/voice/test";
 const NONE: &str = "No voice is set up on this server. The owner can add one in Admin, AI and X-Ray.";
 const PREFERENCES: &str = "/api/v2/me/preferences";
-const OFF: &str = "You turned Talk off. Turn it on in Settings, Voice and Ask.";
+const OFF: &str = "You turned Talk off. Turn it on in Settings, Voice and chats.";
 const SIGN_IN: &str = "Sign in to WordPerch, then try Talk again.";
 
 pub(super) fn scenarios() -> Vec<Scenario> {

@@ -378,7 +378,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (!widget.reader.canAsk) return;
     if (newChatOn(context)) {
       final location = id == null
-          ? ReaderLocation(['ask', ?book?.id], 'Ask')
+          ? ReaderLocation(['ask', ?book?.id], 'New chat')
           : ReaderLocation(['chats', id], 'Chats');
       if (Navigator.of(context).canPop()) {
         await showPage<void>(
@@ -419,7 +419,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         ),
       ),
       location: id == null
-          ? ReaderLocation(['ask', ?book?.id], 'Ask')
+          ? ReaderLocation(['ask', ?book?.id], 'New chat')
           : ReaderLocation(['chats', id], 'Chats'),
     );
   }
@@ -437,8 +437,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       showingHistory
           ? const ReaderLocation(['chats'], 'Chats')
           : activeChat == null
-          ? const ReaderLocation(['ask'], 'Ask')
-          : ReaderLocation(['chats', activeChat!], 'Ask'),
+          ? const ReaderLocation(['ask'], 'Chats')
+          : ReaderLocation(['chats', activeChat!], 'Chats'),
   };
 
   @override

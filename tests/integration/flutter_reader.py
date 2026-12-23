@@ -155,7 +155,7 @@ def verify():
             click(page, "Library")
             expect(button(page, "The Lantern")).to_be_visible()
             expect(page.get_by_role("progressbar", name=re.compile(r"\d+% read"))).to_be_attached()
-            click(page, "Ask")
+            click(page, "Chats")
             if page == first:
                 draft = page.get_by_role("textbox", name="Ask anything about your books")
                 expect(draft).to_be_visible()
@@ -168,7 +168,7 @@ def verify():
                 expect(button(page, "Send")).to_have_count(0)
             else:
                 expect(button(page, "Send")).to_be_visible()
-            click(page, "Chats")
+            click(page, "All chats")
             click(page, "New chat")
             if page == first:
                 expect(button(page, "Send")).to_have_count(0)

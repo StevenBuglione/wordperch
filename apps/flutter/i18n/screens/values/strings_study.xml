@@ -38,7 +38,7 @@
     <string name="study_read_ahead">Read ahead elsewhere?</string>
     <string name="study_more_to_read">A little more to read</string>
     <string name="study_history_failed">Couldn’t update your reading history. Try again when you’re connected.</string>
-    <string name="study_ahead_message">Your saved place is ahead of your reading history. If you’ve read everything up to it, you can count those pages for recaps, quizzes and Ask.</string>
+    <string name="study_ahead_message">Your saved place is ahead of your reading history. If you’ve read everything up to it, you can count those pages for recaps, quizzes and chats.</string>
     <string name="study_unable_finish">Unable to finish this review.</string>
     <string name="study_restore_review">Restore review</string>
     <string name="study_continue_reading">Continue reading</string>
@@ -137,7 +137,7 @@
     <!-- Ask -->
     <string name="study_ask_unreachable">Couldn't reach your server</string>
     <string name="study_ask_open_book">Open a book to ask about it</string>
-    <string name="study_ask_open_book_detail">Ask answers questions about the book you're reading, from the pages you've read.</string>
+    <string name="study_ask_open_book_detail">A chat answers questions about the book you're reading, from the pages you've read.</string>
     <string name="study_go_to_library">Go to your library</string>
     <string name="study_ask_about">Ask about %1$s</string>
     <string name="study_ask_about_this_book">Ask about this book</string>
