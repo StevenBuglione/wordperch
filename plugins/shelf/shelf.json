@@ -58,6 +58,28 @@
       ]
     },
     {
+      "id": "wordperch-antigravity",
+      "file": "wordperch-antigravity.wasm",
+      "category": "AI",
+      "icon": "antigravity",
+      "name": "Antigravity",
+      "summary": "Ask and talk about your books with your Google account",
+      "gets": [
+        "Explanations, chats, recaps and quizzes from Gemini",
+        "Live voice conversations, for the server's owner"
+      ],
+      "know": [
+        "It uses your own Antigravity plan. WordPerch charges nothing.",
+        "Google may keep and review what you send. You choose whether it also helps improve Antigravity.",
+        "Google's terms let other apps run its own program. They don't mention starting live voice this way, so voice is a trial for the server's owner only."
+      ],
+      "sees": [
+        "Your question and the passages it needs",
+        "What you say, in live voice"
+      ],
+      "offByDefault": true
+    },
+    {
       "id": "wordperch-stump",
       "file": "wordperch-stump.wasm",
       "category": "LIBRARIES",

@@ -155,6 +155,7 @@ pub(super) fn output(output: wit::Output) -> api::Output {
         }),
         wit::Output::Account(state) => api::Output::Account(account(state)),
         wit::Output::Models(models) => api::Output::Models(models.into_iter().map(model).collect()),
+        wit::Output::Question(passed) => api::Output::Question(passed),
         wit::Output::Ended(end) => api::Output::Ended(outcome(end)),
     }
 }

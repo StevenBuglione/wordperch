@@ -1,5 +1,6 @@
 use axum::extract::Request;
 use axum::response::Response;
+use std::pin::Pin;
 use std::sync::Arc;
 
 use super::routes::{Assisted, Devices, Keys, Library, Linked, Route, Setup, SignIn};
@@ -13,6 +14,11 @@ use super::{
 use crate::Services;
 
 type Reply = Result<Response, Request>;
+
+#[inline(never)]
+fn built<F: Future>(make: impl FnOnce() -> F) -> Pin<Box<F>> {
+    Box::pin(make())
+}
 
 impl<S: Services> Api<S> {
     async fn checked(self: &Arc<Self>, request: Request) -> Result<(Request, Option<script_keys::KeyUse>), Response> {
@@ -145,22 +151,22 @@ impl<S: Services> Api<S> {
 
     async fn library(self: &Arc<Self>, request: Request, route: Library) -> Reply {
         match route {
-            Library::Readers(route) => readers::serve(self, request, route).await,
-            Library::Account(route) => account::serve(self, request, route).await,
-            Library::Catalog(route) => catalog::serve(self, request, route).await,
-            Library::Annotation(route) => annotations::serve(self, request, route).await,
-            Library::Book(route) => books::serve(self, request, route).await,
-            Library::Cover(route) => covers::serve(self, request, route).await,
-            Library::BookPage(route) => detail::serve(self, request, route).await,
-            Library::Reading(route) => reading::serve(self, request, route).await,
-            Library::Owner(route) => owner::serve(self, request, route).await,
-            Library::Setup(route) => library_setup::serve(self, request, route).await,
-            Library::Jobs(route) => jobs::serve(self, request, route).await,
-            Library::Study(route) => study::serve(self, request, route).await,
-            Library::Metadata(route) => metadata::serve(self, request, route).await,
-            Library::ReadingApps(route) => reading_apps::serve(self, request, route).await,
-            Library::Opds(route) => opds::serve(self, request, route).await,
-            Library::Home(route) => home::serve(self, request, route).await,
+            Library::Readers(route) => built(|| readers::serve(self, request, route)).await,
+            Library::Account(route) => built(|| account::serve(self, request, route)).await,
+            Library::Catalog(route) => built(|| catalog::serve(self, request, route)).await,
+            Library::Annotation(route) => built(|| annotations::serve(self, request, route)).await,
+            Library::Book(route) => built(|| books::serve(self, request, route)).await,
+            Library::Cover(route) => built(|| covers::serve(self, request, route)).await,
+            Library::BookPage(route) => built(|| detail::serve(self, request, route)).await,
+            Library::Reading(route) => built(|| reading::serve(self, request, route)).await,
+            Library::Owner(route) => built(|| owner::serve(self, request, route)).await,
+            Library::Setup(route) => built(|| library_setup::serve(self, request, route)).await,
+            Library::Jobs(route) => built(|| jobs::serve(self, request, route)).await,
+            Library::Study(route) => built(|| study::serve(self, request, route)).await,
+            Library::Metadata(route) => built(|| metadata::serve(self, request, route)).await,
+            Library::ReadingApps(route) => built(|| reading_apps::serve(self, request, route)).await,
+            Library::Opds(route) => built(|| opds::serve(self, request, route)).await,
+            Library::Home(route) => built(|| home::serve(self, request, route)).await,
         }
     }
 

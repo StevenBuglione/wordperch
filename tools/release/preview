@@ -207,6 +207,7 @@ def check_badging(info, number):
 FRONT_DOOR = """#!/bin/sh
 # The Rust server. Written by tools/release/preview.
 release="$(cd "$(dirname "$0")/../.." && pwd -P)"
+export WORDPERCH_SHELF_ENABLED=wordperch-antigravity
 exec "$release/rust/bin/wordperch" "$@"
 """
 
