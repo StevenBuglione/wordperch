@@ -29,6 +29,7 @@ mod live;
 mod mcp;
 mod metadata;
 mod music;
+mod note_pages;
 mod opds;
 mod owner;
 mod pairing;
@@ -297,6 +298,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(plugin_access::scenarios());
     all.extend(speech::scenarios());
     all.extend(music::scenarios());
+    all.extend(note_pages::scenarios());
     all.extend(automations::scenarios());
     all.extend([detail::lent_scenario(), detail::late_scenario()]);
     all.extend(script_keys::scenarios());
