@@ -189,7 +189,7 @@ class PageLine extends StatelessWidget {
       color: look.tone.ink.withValues(alpha: look.paper ? .06 : .09),
     ),
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 13, 13, 14),
+      padding: const EdgeInsets.fromLTRB(16, 13, 12, 14),
       child: _words(),
     ),
   );
@@ -211,38 +211,44 @@ class PageLine extends StatelessWidget {
           Press(
             '$from. ${context.words.pagesOpenPassage}',
             visit ?? () {},
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (book != null) ...[
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: CoverImage(
-                        session,
-                        book,
+            Padding(
+              padding: const EdgeInsets.only(top: 9),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (book != null) ...[
+                      SizedBox(
                         width: 28,
                         height: 42,
-                        fallback: ColoredBox(
-                          color: look.second.withValues(alpha: .4),
-                          child: const SizedBox(width: 28, height: 42),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: CoverImage(
+                            session,
+                            book,
+                            width: 28,
+                            height: 42,
+                            fallback: ColoredBox(
+                              color: look.second.withValues(alpha: .4),
+                            ),
+                          ),
+                        ),
+                      ),
+                      gap(10),
+                    ],
+                    Flexible(
+                      child: Text(
+                        from,
+                        style: type(
+                          14,
+                          weight: FontWeight.w500,
+                          color: look.accent,
                         ),
                       ),
                     ),
-                    gap(10),
                   ],
-                  Flexible(
-                    child: Text(
-                      from,
-                      style: type(
-                        14,
-                        weight: FontWeight.w500,
-                        color: look.accent,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
             grow: false,
@@ -274,7 +280,7 @@ class PageLine extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 16, 15, 6),
+        padding: const EdgeInsets.fromLTRB(18, 16, 30, 6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

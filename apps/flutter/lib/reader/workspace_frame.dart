@@ -197,6 +197,8 @@ class WorkspaceFrame extends StatelessWidget {
                                 ? 0
                                 : safeBottom,
                           )
+                        : d.mobile && selected == Destination.notebook
+                        ? EdgeInsets.only(top: statusHeight)
                         : EdgeInsets.zero,
                     child: body,
                   ),

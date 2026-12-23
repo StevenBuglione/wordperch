@@ -21,6 +21,7 @@ import 'sample_accounts.dart';
 import 'sample_books.dart';
 import 'sample_chapter.dart';
 import 'sample_devices.dart';
+import 'sample_pages.dart';
 import 'sample_talk.dart';
 import 'study.dart';
 
@@ -51,6 +52,7 @@ class StudioLibrary {
     state == 'empty' || state == 'unshared',
     carried: state == 'edition',
   );
+  late final pages = SamplePages(notes.empty, notes.kept);
   late final chats = SampleChats(connected: state != 'noAccount');
   final _reading = SampleReadingActions();
   final _owner = SampleOwner();
@@ -558,6 +560,11 @@ class StudioLibrary {
       if (_signedOut) return http.Response('{}', 401);
       final answer = chats.reply(r.method, path, body, books);
       if (answer != null) return jsonReply(answer);
+    }
+    if (path.startsWith('me/notebook')) {
+      if (state == 'offline') return jsonReply({'error': 'unavailable'}, 503);
+      final answer = pages.reply(r.method, path, body, query, books);
+      if (answer != null) return jsonReply(answer.body, answer.status);
     }
     if (path.contains('note')) {
       final result = notes.reply(r.method, path, body, books);

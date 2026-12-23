@@ -5327,6 +5327,14 @@
     "en": "Highlights and notes",
     "es": "Resaltados y notas"
   },
+  "pagesFromThis": {
+    "en": "Start a page with this",
+    "es": "Empezar una página con esto"
+  },
+  "pagesOpenNote": {
+    "en": "Open the note",
+    "es": "Abrir la nota"
+  },
   "pagesJournal": {
     "en": "%1$s, journal",
     "es": "%1$s, diario"

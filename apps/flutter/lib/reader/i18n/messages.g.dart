@@ -3282,6 +3282,7 @@ class ReaderStrings {
   String get pagesFindOrName => _language == 'es' ? "Busca una página o nombra una nueva" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñđ å þåĝé öŕ ñåɱé å ñéŵ öñé ŏñé ţŵŏ ţ⟧" : "Find a page or name a new one";
   String get pagesFoundNotes => _language == 'es' ? "Resaltados y notas" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţš åñđ ñöţéš ŏñé ţŵ⟧" : "Highlights and notes";
   String get pagesFoundPages => _language == 'es' ? "Páginas" : kDebugMode && _language == 'en-XA' ? "⟦Þåĝéš ŏñ⟧" : "Pages";
+  String get pagesFromThis => _language == 'es' ? "Empezar una página con esto" : kDebugMode && _language == 'en-XA' ? "⟦Šţåŕţ å þåĝé ŵîţĥ ţĥîš ŏñé ţŵŏ⟧" : "Start a page with this";
   String get pagesFull => _language == 'es' ? "Esta página está llena. Tus palabras se conservan en este teléfono. Lleva algunas líneas a otra página y vuelve a intentarlo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš þåĝé îš ƒûļļ. Ýöûŕ ŵöŕđš åŕé ķéþţ öñ ţĥîš þĥöñé. Ṁöʋé šöɱé ļîñéš ţö åñöţĥéŕ þåĝé, ţĥéñ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋ⟧" : "This page is full. Your words are kept on this phone. Move some lines to another page, then try again.";
   String get pagesGone => _language == 'es' ? "Esta página se eliminó." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš þåĝé ŵåš đéļéţéđ. ŏñé ţŵŏ⟧" : "This page was deleted.";
   String pagesHere(Object? v1) => _language == 'es' ? "Estás aquí, capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ŕé ĥéŕé, çĥåþţéŕ $v1 ŏñé ţŵ⟧" : "You’re here, chapter $v1";
@@ -3331,6 +3332,7 @@ class ReaderStrings {
   String pagesNothing(Object? v1) => _language == 'es' ? "Nada coincide con «$v1»." : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ ɱåţçĥéš “$v1”. ŏñé ţŵ⟧" : "Nothing matches “$v1”.";
   String get pagesOlder => _language == 'es' ? "Mostrar anteriores" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵ öļđéŕ öñéš ŏñé⟧" : "Show older ones";
   String get pagesOne => _language == 'es' ? "1 página" : kDebugMode && _language == 'en-XA' ? "⟦1 þåĝé ŏñ⟧" : "1 page";
+  String get pagesOpenNote => _language == 'es' ? "Abrir la nota" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ţĥé ñöţé ŏñé⟧" : "Open the note";
   String get pagesOpenPage => _language == 'es' ? "Abrir la página" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ţĥé þåĝé ŏñé⟧" : "Open the page";
   String get pagesOpenPassage => _language == 'es' ? "Abrir en el libro" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ îñ ţĥé ƀööķ ŏñé ţ⟧" : "Open in the book";
   String get pagesOutdent => _language == 'es' ? "Reducir sangría" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöʋé öûţ ŏñ⟧" : "Move out";

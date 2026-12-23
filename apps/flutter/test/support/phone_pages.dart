@@ -111,6 +111,7 @@ PhonePage _tabs(String name, List<String> steps, {String state = 'owner'}) =>
 
 PhonePage _notes(String name, String tool) => PhonePage(name, (tour) async {
   await tour.visit(['notebook']);
+  await tour.steps(const ['All highlights and notes']);
   tour.start(
     tour.tester.state<NotebookPageState>(find.byType(NotebookPage)).tool(tool),
   );

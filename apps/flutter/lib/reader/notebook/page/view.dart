@@ -50,9 +50,11 @@ Future<void> openNotePage(
   NotesDoors doors, {
   String? id,
   String? book,
+  List<PageStep> steps = const [],
 }) {
   final desk = doors.session.pages;
   final writer = id == null ? desk.fresh(book: book) : desk.open(id);
+  if (steps.isNotEmpty) writer.act(steps);
   return showPage<void>(
     context,
     NotePageView(doors, writer),
@@ -790,7 +792,10 @@ class NotePageViewState extends State<NotePageView>
         ),
         padding: prompt
             ? const EdgeInsets.symmetric(horizontal: 6)
-            : const EdgeInsets.fromLTRB(10, 5, 7, 6),
+            : EdgeInsets.fromLTRB(10, 5, switch (held.kind) {
+                LineKind.picture || LineKind.divider => 10,
+                _ => 24,
+              }, 6),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(prompt ? 28 : 16),
           color: chosen && !prompt
@@ -804,14 +809,15 @@ class NotePageViewState extends State<NotePageView>
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            Padding(
-              padding: EdgeInsetsDirectional.only(end: chosen ? 34 : 0),
-              child: line,
-            ),
+            line,
             if (chosen)
               PositionedDirectional(
-                end: prompt ? 2 : -7,
-                top: prompt ? 4 : -5,
+                end: prompt
+                    ? -4
+                    : held.kind == LineKind.picture
+                    ? -10
+                    : -24,
+                top: prompt ? 0 : -5,
                 child: _Grip(
                   index,
                   look.tone.ink,
@@ -821,7 +827,11 @@ class NotePageViewState extends State<NotePageView>
               )
             else if (held.byAgent)
               PositionedDirectional(
-                end: prompt ? 8 : -9,
+                end: prompt
+                    ? 8
+                    : held.kind == LineKind.picture
+                    ? -4
+                    : -18,
                 top: prompt ? 12 : 9,
                 child: Semantics(
                   label: w.pagesByWordPerch,
@@ -1006,8 +1016,15 @@ class NotePageViewState extends State<NotePageView>
                       SliverReorderableList(
                         itemCount: now.blocks.length,
                         findChildIndexCallback: (key) {
-                          final at = now.at((key as ValueKey<String>).value);
-                          return at < 0 ? null : at;
+                          return switch (key) {
+                            GlobalObjectKey(
+                              value: ValueKey<String>(value: final id),
+                            ) ||
+                            ValueKey<String>(
+                              value: final id,
+                            ) => now.at(id) < 0 ? null : now.at(id),
+                            _ => null,
+                          };
                         },
                         itemBuilder: (context, i) => _line(context, look, i),
                         proxyDecorator: _lift,
