@@ -276,7 +276,7 @@
     <string name="settings_purpose_kavita">⟦ŴöŕđÞéŕçĥ ŕéåđš ýöûŕ ļîƀŕåŕý åš ýöû ŵîţĥ ýöûŕ Ķåʋîţå Åûţĥ Ķéý. Ýöû'ļļ ƒîñđ îţ îñ Ķåʋîţå ûñđéŕ Šéţţîñĝš, Åççöûñţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ⟧</string>
     <string name="settings_purpose_openrouter">⟦ŴöŕđÞéŕçĥ ûšéš ýöûŕ ÖþéñŔöûţéŕ ķéý öñļý ƒöŕ ýöûŕ öŵñ ŕéǫûéšţš. Çŕéåţé öñé îñ ýöûŕ ÖþéñŔöûţéŕ åççöûñţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šé⟧</string>
     <string name="settings_purpose_openai">⟦ŴöŕđÞéŕçĥ ûšéš ýöûŕ ÖþéñÅÎ ÅÞÎ ķéý öñļý ƒöŕ ýöûŕ öŵñ ŕéǫûéšţš. Çŕéåţé öñé îñ ýöûŕ ÖþéñÅÎ åççöûñţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх š⟧</string>
-    <string name="settings_purpose_codex">⟦Çöđéх'š öŵñ šîĝñ-îñ ķééþš ţĥîš ƒöŕ ýöû. Ţö çĥåñĝé îţ, šîĝñ îñ ţö Çöđéх åĝåîñ ûñđéŕ Îñţéļļîĝéñçé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх š⟧</string>
+    <string name="settings_purpose_codex">⟦ÇĥåţĜÞŢ'š öŵñ šîĝñ-îñ ķééþš ţĥîš ƒöŕ ýöû. Ţö çĥåñĝé îţ, šîĝñ îñ ţö ÇĥåţĜÞŢ åĝåîñ ûñđéŕ Îñţéļļîĝéñçé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šé⟧</string>
     <string name="settings_purpose_other">⟦ŴöŕđÞéŕçĥ ûšéš ţĥîš öñļý öñ ýöûŕ ƀéĥåļƒ. ŏñé ţŵŏ ţĥŕé⟧</string>
     <string name="settings_consent_none">⟦ŴöŕđÞéŕçĥ šéñđš ñöţĥîñĝ ŵîţĥ ţĥîš ķéý ûñţîļ ýöû åļļöŵ îţ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
     <string name="settings_consent_limits">⟦Ûþ ţö %1$s å ŕéǫûéšţ, %2$s å đåý. ŏñé ţŵŏ⟧</string>
@@ -941,7 +941,7 @@
     <string name="settings_library_rejected">⟦%1$s đîđñ'ţ åççéþţ ţĥåţ. Çĥéçķ îţ åñđ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="settings_library_no_answer">⟦%1$s đîđñ'ţ åñšŵéŕ. Ţŕý åĝåîñ ļåţéŕ. ŏñé ţŵŏ ţĥ⟧</string>
     <string name="settings_library_not_allowed">⟦Ýöûŕ šéŕʋéŕ'š öŵñéŕ ñö ļöñĝéŕ ļéţš ŕéåđéŕš ļîñķ %1$s. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
-    <string name="settings_opencode_off">⟦Ýöûŕ šéŕʋéŕ’š öŵñéŕ ţûŕñéđ ÖþéñÇöđé öƒƒ. ŏñé ţŵŏ ţĥŕé⟧</string>
+    <string name="settings_opencode_off">⟦Ýöûŕ šéŕʋéŕ’š öŵñéŕ ţûŕñéđ ÖþéñŔöûţéŕ öƒƒ. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="settings_not_connected">⟦Ñöţ çöññéçţéđ ŏñé⟧</string>
     <string name="settings_opencode_note_tv">⟦Çöññéçţ å šéŕʋîçé ƒŕöɱ ýöûŕ þĥöñé öŕ ţĥé ŵéƀ. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="settings_opencode_note">⟦Ŕûñš ýöûŕ ŕéǫûéšţš ŵîţĥ å šéŕʋîçé ýöû çöññéçţ, šûçĥ åš ýöûŕ öŵñ ÖþéñŔöûţéŕ ķéý. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
@@ -964,15 +964,15 @@
     <string name="settings_remove_key_title">⟦Ŕéɱöʋé ýöûŕ %1$s ķéý? ŏñé ţ⟧</string>
     <string name="settings_remove_key_body">⟦Ýöûŕ šéŕʋéŕ đéļéţéš îţ, öñ åļļ ýöûŕ đéʋîçéš, åñđ ñöţĥîñĝ ûšéš %1$s ûñţîļ ýöû åđđ å ķéý åĝåîñ. Ţö šţöþ ţĥé ķéý îţšéļƒ, đéļéţé îţ åţ %2$s. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥ⟧</string>
     <string name="settings_sign_out_title">⟦Šîĝñ öûţ öƒ %1$s? ŏñé⟧</string>
-    <string name="settings_opencode_keys_note">⟦ÖþéñÇöđé ŕûñš öñ ýöûŕ šéŕʋéŕ. Îţ šéñđš å šéŕʋîçé öñļý ŵĥåţ å ŕéǫûéšţ ñééđš, åñđ ñéʋéŕ ýöûŕ þŕîʋåţé ƀööķš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋé⟧</string>
+    <string name="settings_opencode_keys_note">⟦Ýöûŕ šéŕʋéŕ šéñđš å šéŕʋîçé öñļý ŵĥåţ å ŕéǫûéšţ ñééđš, åñđ ñéʋéŕ ýöûŕ þŕîʋåţé ƀööķš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧</string>
     <string name="settings_services_failed">⟦Çöûļđñ’ţ ļöåđ ýöûŕ šéŕʋîçéš ŏñé ţŵŏ⟧</string>
     <string name="settings_none_offered">⟦Ñöñé öƒƒéŕéđ ŏñé⟧</string>
     <string name="settings_accept_on_phone">⟦Åççéþţ öñ þĥöñé ŏñé⟧</string>
     <string name="settings_subscriptions">⟦Šûƀšçŕîþţîöñš ŏñé⟧</string>
-    <string name="settings_subscriptions_note">⟦Šûƀšçŕîþţîöñš ÖþéñÇöđé šûþþöŕţš åþþéåŕ ĥéŕé ŵĥéñ ýöûŕ šéŕʋéŕ öƒƒéŕš ţĥéɱ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧</string>
+    <string name="settings_subscriptions_note">⟦Šûƀšçŕîþţîöñš åþþéåŕ ĥéŕé ŵĥéñ ýöûŕ šéŕʋéŕ öƒƒéŕš ţĥéɱ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧</string>
     <string name="settings_subscription_sign_in">⟦Šîĝñ îñ ţö å šûƀšçŕîþţîöñ ŏñé ţŵŏ⟧</string>
     <string name="settings_subscriptions_none">⟦Ñöñé öƒƒéŕéđ ƀý ýöûŕ šéŕʋéŕ ýéţ. ŏñé ţŵŏ ţĥ⟧</string>
-    <string name="settings_zero_retention">⟦Ŵîţĥ Ƒŕéé ɱöđéļš öñļý öƒƒ, ÖþéñÇöđé ûšéš žéŕö-ŕéţéñţîöñ ɱöđéļš, ƀîļļéđ ţö ýöûŕ öŵñ ÖþéñŔöûţéŕ ķéý. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх š⟧</string>
+    <string name="settings_zero_retention">⟦Ŵîţĥ Ƒŕéé ɱöđéļš öñļý öƒƒ, žéŕö-ŕéţéñţîöñ ɱöđéļš åñšŵéŕ, ƀîļļéđ ţö ýöûŕ öŵñ ÖþéñŔöûţéŕ ķéý. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧</string>
     <string name="settings_free_terms">⟦ÖþéñŔöûţéŕ’š ƒŕéé ɱöđéļš ɱåý ķééþ åñđ ûšé ţĥé ţéхţ ýöû šéñđ, îñçļûđîñĝ ƀööķ þåššåĝéš. Ţûŕñ öƒƒ Ƒŕéé ɱöđéļš öñļý ţö ûšé žéŕö-ŕéţéñţîöñ ɱöđéļš, ƀîļļéđ ţö ýöûŕ öŵñ ķéý. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñîñé ţéñ é⟧</string>
     <string name="settings_free_terms_accepted_phone">⟦Åççéþţéđ öñ ýöûŕ þĥöñé. ŏñé ţŵŏ⟧</string>
     <string name="settings_free_terms_title">⟦Ƒŕéé ɱöđéļš öñ ÖþéñŔöûţéŕ ŏñé ţŵŏ⟧</string>
@@ -1010,7 +1010,7 @@
     <string name="settings_servers_choice">⟦Šéŕʋéŕ’š çĥöîçé ŏñé⟧</string>
     <string name="settings_saved">⟦Šåʋéđ. ŏñ⟧</string>
     <string name="settings_features">⟦Ƒéåţûŕéš ŏñ⟧</string>
-    <string name="settings_opencode_not_ready">⟦Ýöûŕ šéŕʋéŕ çåñ’ţ åñšŵéŕ ŵîţĥ ÖþéñÇöđé ýéţ. Ýöûŕ ķéý îš ŕéåđý ƒöŕ ŵĥéñ îţ çåñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
+    <string name="settings_opencode_not_ready">⟦Ýöûŕ šéŕʋéŕ çåñ’ţ åñšŵéŕ ŵîţĥ ÖþéñŔöûţéŕ ýéţ. Ýöûŕ ķéý îš ŕéåđý ƒöŕ ŵĥéñ îţ çåñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
     <string name="settings_features_note_ready">⟦Éåçĥ ƒéåţûŕé ûšéš %1$s öñļý ŵĥéñ ýöû çĥööšé îţ ĥéŕé öŕ ûñđéŕ Ɓý ƒéåţûŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
     <string name="settings_features_note_add">⟦Åđđ ýöûŕ ķéý, ţĥéñ çĥööšé ţĥé ƒéåţûŕéš ţĥåţ ûšé îţ. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
     <string name="settings_not_set">⟦Ñöţ šéţ ŏñ⟧</string>

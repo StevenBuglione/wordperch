@@ -67,14 +67,14 @@ async fn a_workspace_without_device_codes_says_where_to_turn_them_on() {
     let failed = provider.begin_sign_in("ann").await.err().unwrap();
     assert_eq!(
         failed,
-        Failure::with(Problem::SignInFailed, "Codex showed no device sign-in (exit 2)")
+        Failure::with(Problem::SignInFailed, "ChatGPT showed no device sign-in (exit 2)")
     );
     world.engine.queue(&world.image, login("WXYZ-5EED"));
     let sign_in = provider.begin_sign_in("ann").await.unwrap();
     let left_nothing = sign_in.submit(String::new()).await.unwrap_err();
     assert_eq!(
         left_nothing,
-        Failure::with(Problem::SignInFailed, "Codex left no sign-in")
+        Failure::with(Problem::SignInFailed, "ChatGPT left no sign-in")
     );
 }
 
@@ -128,13 +128,13 @@ async fn a_sign_in_since_the_run_began_wins_and_one_step_runs_at_a_time() {
     let busy = provider.run(explain("ann")).await.unwrap_err();
     assert_eq!(
         busy,
-        Failure::with(Problem::Unavailable, "another Codex step is running for this reader")
+        Failure::with(Problem::Unavailable, "another ChatGPT step is running for this reader")
     );
     world.link(&auth("acct-1", 9)).await;
     let late = running.await.unwrap().unwrap_err();
     assert_eq!(
         late,
-        Failure::with(Problem::Unavailable, "Codex did not answer within 0 seconds")
+        Failure::with(Problem::Unavailable, "ChatGPT did not answer within 0 seconds")
     );
     assert_eq!(world.stored().await, compact(&auth("acct-1", 9)).unwrap());
     assert_eq!(world.credentials(), ["discarded"]);
@@ -153,7 +153,7 @@ async fn a_refused_sign_in_asks_the_reader_to_sign_in_again() {
     let failed = provider.run(explain("ann")).await.unwrap_err();
     assert_eq!(
         failed,
-        Failure::with(Problem::SignedOut, "Codex reported the sign-in was refused")
+        Failure::with(Problem::SignedOut, "ChatGPT reported the sign-in was refused")
     );
     assert_eq!(world.vault.state("ann").await.as_deref(), Some("needs_relink"));
     assert_eq!(provider.status("ann").await, Ok(AccountStatus::SignedOut));

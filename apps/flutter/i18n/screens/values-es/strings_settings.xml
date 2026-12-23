@@ -276,7 +276,7 @@
     <string name="settings_purpose_kavita">WordPerch lee tu biblioteca en tu nombre con tu Auth Key de Kavita. La encontrarás en Kavita, en Ajustes, Cuenta.</string>
     <string name="settings_purpose_openrouter">WordPerch usa tu clave de OpenRouter solo para tus propias solicitudes. Crea una en tu cuenta de OpenRouter.</string>
     <string name="settings_purpose_openai">WordPerch usa tu clave de API de OpenAI solo para tus propias solicitudes. Crea una en tu cuenta de OpenAI.</string>
-    <string name="settings_purpose_codex">El propio inicio de sesión de Codex guarda esto por ti. Para cambiarlo, vuelve a iniciar sesión en Codex en Inteligencia.</string>
+    <string name="settings_purpose_codex">El propio inicio de sesión de ChatGPT guarda esto por ti. Para cambiarlo, vuelve a iniciar sesión en ChatGPT en Inteligencia.</string>
     <string name="settings_purpose_other">WordPerch solo usa esto en tu nombre.</string>
     <string name="settings_consent_none">WordPerch no envía nada con esta clave hasta que lo permitas.</string>
     <string name="settings_consent_limits">Hasta %1$s por solicitud y %2$s al día.</string>
@@ -943,7 +943,7 @@
     <string name="settings_library_rejected">%1$s no lo aceptó. Revísalo y vuelve a intentarlo.</string>
     <string name="settings_library_no_answer">%1$s no respondió. Inténtalo de nuevo más tarde.</string>
     <string name="settings_library_not_allowed">El propietario de tu servidor ya no permite a los lectores vincular %1$s.</string>
-    <string name="settings_opencode_off">El propietario de tu servidor desactivó OpenCode.</string>
+    <string name="settings_opencode_off">El propietario de tu servidor desactivó OpenRouter.</string>
     <string name="settings_not_connected">Sin conectar</string>
     <string name="settings_opencode_note_tv">Conecta un servicio desde tu teléfono o la web.</string>
     <string name="settings_opencode_note">Ejecuta tus solicitudes con un servicio que conectes, como tu propia clave de OpenRouter.</string>
@@ -966,15 +966,15 @@
     <string name="settings_remove_key_title">¿Quitar tu clave de %1$s?</string>
     <string name="settings_remove_key_body">Tu servidor la elimina, en todos tus dispositivos, y nada usa %1$s hasta que vuelvas a añadir una clave. Para desactivar la clave en sí, elimínala en %2$s.</string>
     <string name="settings_sign_out_title">¿Cerrar sesión en %1$s?</string>
-    <string name="settings_opencode_keys_note">OpenCode se ejecuta en tu servidor. Envía a un servicio solo lo que necesita cada solicitud, y nunca tus libros privados.</string>
+    <string name="settings_opencode_keys_note">Tu servidor envía a un servicio solo lo que necesita cada solicitud, y nunca tus libros privados.</string>
     <string name="settings_services_failed">No se pudieron cargar tus servicios</string>
     <string name="settings_none_offered">No se ofrece ninguno</string>
     <string name="settings_accept_on_phone">Aceptar en el teléfono</string>
     <string name="settings_subscriptions">Suscripciones</string>
-    <string name="settings_subscriptions_note">Las suscripciones que admite OpenCode aparecen aquí cuando tu servidor las ofrece.</string>
+    <string name="settings_subscriptions_note">Las suscripciones aparecen aquí cuando tu servidor las ofrece.</string>
     <string name="settings_subscription_sign_in">Iniciar sesión en una suscripción</string>
     <string name="settings_subscriptions_none">Tu servidor aún no ofrece ninguna.</string>
-    <string name="settings_zero_retention">Con Solo modelos gratuitos desactivado, OpenCode usa modelos sin retención de datos, que se cobran a tu propia clave de OpenRouter.</string>
+    <string name="settings_zero_retention">Con Solo modelos gratuitos desactivado, responden modelos sin retención de datos, que se cobran a tu propia clave de OpenRouter.</string>
     <string name="settings_free_terms">Los modelos gratuitos de OpenRouter pueden guardar y usar el texto que envías, incluidos pasajes de libros. Desactiva Solo modelos gratuitos para usar modelos sin retención de datos, que se cobran a tu propia clave.</string>
     <string name="settings_free_terms_accepted_phone">Aceptado en tu teléfono.</string>
     <string name="settings_free_terms_title">Modelos gratuitos en OpenRouter</string>
@@ -1012,7 +1012,7 @@
     <string name="settings_servers_choice">Elección del servidor</string>
     <string name="settings_saved">Guardado.</string>
     <string name="settings_features">Funciones</string>
-    <string name="settings_opencode_not_ready">Tu servidor aún no puede responder con OpenCode. Tu clave está lista para cuando pueda.</string>
+    <string name="settings_opencode_not_ready">Tu servidor aún no puede responder con OpenRouter. Tu clave está lista para cuando pueda.</string>
     <string name="settings_features_note_ready">Cada función usa %1$s solo cuando lo eliges aquí o en Por función.</string>
     <string name="settings_features_note_add">Añade tu clave y luego elige las funciones que la usan.</string>
     <string name="settings_not_set">Sin definir</string>

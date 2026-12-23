@@ -102,12 +102,12 @@ async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins<S>, String> {
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())?;
+    let shelf = api.config.plugins.shelf.clone();
+    let market = S::PluginMarket::new(store, host.clone(), registries.clone(), shelf);
     if let Err(why) = host.reconcile().await {
         tracing::warn!(%why, "the plugins folder could not be read");
     }
     host.watch();
-    let shelf = api.config.plugins.shelf.clone();
-    let market = S::PluginMarket::new(store, host.clone(), registries.clone(), shelf);
     super::marketplace::adopt(api, &market).await;
     Ok(Plugins {
         host,

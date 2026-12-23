@@ -62,9 +62,11 @@ class AgentProgram {
   final bool engine;
   final ProgramIntent? intent;
 
-  String get name => id == 'codex'
-      ? 'ChatGPT Codex'
-      : (recipe?['name'] ?? harness?['label']) as String? ?? id;
+  String get name => switch (id) {
+    'codex' => 'ChatGPT',
+    'opencode' => 'OpenRouter',
+    _ => (recipe?['name'] ?? harness?['label']) as String? ?? id,
+  };
   String get vendor => recipe?['vendor'] as String? ?? name;
   String? get newest => (recipe?['version'] ?? harness?['version']) as String?;
   String? get installed => harness?['installed'] as String?;

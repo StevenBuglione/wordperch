@@ -136,7 +136,7 @@ impl Host {
         };
         if spec.agents.is_empty() {
             let model = record.setting(MODEL_SETTING);
-            return Some(vec![plugged(manifest.id.clone(), &manifest.name, model)]);
+            return Some(vec![plugged(manifest.id.clone(), &self.name_of(manifest), model)]);
         }
         let several = spec.agents.iter().map(|agent| {
             let id = format!("{}:{}", manifest.id, agent.id);

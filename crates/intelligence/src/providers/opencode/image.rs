@@ -22,11 +22,11 @@ pub fn unpack(archive: &[u8]) -> Result<Vec<u8>, String> {
     flate2::read::GzDecoder::new(archive)
         .take(limit)
         .read_to_end(&mut tar)
-        .map_err(|_| "The OpenCode archive is not a gzip'd tar".to_owned())?;
+        .map_err(|_| "The OpenRouter program's archive is not a gzip'd tar".to_owned())?;
     let files = tar::read(&tar, MAX_BINARY).map_err(|r| r.0)?;
     match files.as_slice() {
         [program] if program.path == "opencode" => Ok(program.bytes.clone()),
-        _ => Err("The OpenCode archive does not hold exactly one OpenCode program".to_owned()),
+        _ => Err("The OpenRouter program's archive does not hold exactly one program".to_owned()),
     }
 }
 
@@ -101,7 +101,7 @@ pub fn version_run(image: &str) -> Run {
 pub async fn qualify(runtime: &AgentRuntime, expected: &str, image: &str) -> Vec<String> {
     let process = match runtime.start(&version_run(image)).await {
         Ok(process) => process,
-        Err(failure) => return vec![format!("OpenCode did not start: {}", failure.message())],
+        Err(failure) => return vec![format!("OpenRouter's program did not start: {}", failure.message())],
     };
     process.close_input().await;
     drop(process.stderr());
@@ -115,7 +115,7 @@ pub async fn qualify(runtime: &AgentRuntime, expected: &str, image: &str) -> Vec
     if String::from_utf8_lossy(&version).contains(expected) {
         Vec::new()
     } else {
-        vec!["OpenCode reported another version".to_owned()]
+        vec!["OpenRouter's program reported another version".to_owned()]
     }
 }
 
@@ -137,7 +137,7 @@ pub fn plan(runtime: &AgentRuntime, env: &Env, recipes: &Recipes) -> Option<Harn
     let Some(libraries) = build.libraries else {
         return Some(HarnessPlan::waiting(
             image,
-            "Set WORDPERCH_OPENCODE_GLIBC to the C library OpenCode links",
+            "Set WORDPERCH_OPENCODE_GLIBC to the C library its program links",
         ));
     };
     let trust =

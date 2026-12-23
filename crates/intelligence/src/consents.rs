@@ -23,8 +23,8 @@ const KNOWN: [Known; 2] = [
         id: "openrouter",
         label: "OpenRouter",
         recipients: &["openrouter.ai"],
-        data_handling: "The passages go through OpenCode to OpenRouter and the one endpoint WordPerch names. Your key \
-                        stays in your vault on this server and never enters OpenCode.",
+        data_handling: "The passages go through the AI sandbox on this server to OpenRouter and the one endpoint WordPerch names. Your key \
+                        stays in your vault on this server and never enters the sandbox.",
         cost: "With Free models only on, WordPerch checks that the endpoint's every price is zero before sending. \
                Turned off, a zero-retention endpoint answers from your own credits, within the limits you set. A key \
                without a credit limit is refused.",

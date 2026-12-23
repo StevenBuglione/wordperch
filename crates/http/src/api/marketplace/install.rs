@@ -3,13 +3,14 @@ use std::time::{Duration, SystemTime};
 
 use wordperch_agents::updates::Outcome;
 use wordperch_contract::types::{
-    AgentDownloadApproval, MarketplaceGet, MarketplaceItem, MarketplaceProgram, PluginChangeHow,
+    AgentDownloadApproval, MarketplaceGet, MarketplaceItem, MarketplaceProgram, PluginChangeHow, PluginUpdateKind,
 };
 use wordperch_intelligence_api::settings::{Change, OpenCodeChange, SettingsCalls as _};
 use wordperch_plugins_api::market::{Market as _, Setup, SetupState};
 use wordperch_store::now;
 
 use super::items::{self, Known, NO_SANDBOX, Programs};
+use super::updates::{self, rows::Row};
 use super::{Plugins, conflict, not_found, refused};
 use crate::api::Api;
 use crate::api::account::Stop;
@@ -36,14 +37,21 @@ pub(super) async fn get<S: Services>(
     } else if let Some(brought) = &offer.item.program {
         brings(&programs, brought, wanted)?;
     }
+    let runs = |program: &String| programs.known(program).is_some_and(|known| known.installed());
+    if !fresh
+        && offer.program.as_ref().is_some_and(runs)
+        && let Some(row) = updates::of_plugin(api, plugins, &programs, id).await?
+    {
+        let asked = (PluginUpdateKind::Plugin, id, &allowing(wanted, &row));
+        updates::this(api, plugins, &programs, &row, asked).await?;
+        return items::one(api, plugins, id).await;
+    }
     plugins
         .market
         .get(id, wanted, PluginChangeHow::Owner)
         .await
         .map_err(refused)?;
-    let connected = plugins.market.connectors().map_err(refused)?;
-    let connected = connected.into_iter().find(|connector| connector.plugin == id);
-    if let Some(program) = connected.map(|connector| connector.program).or(offer.program) {
+    if let Some(program) = connector_of(plugins, id)?.or(offer.program) {
         let programs = if fresh { Programs::read(api).await } else { programs };
         let order = Order {
             plugin: id,
@@ -55,6 +63,20 @@ pub(super) async fn get<S: Services>(
         begin(api, plugins, &programs, order).await?;
     }
     items::one(api, plugins, id).await
+}
+
+fn allowing(wanted: &MarketplaceGet, row: &Row) -> MarketplaceGet {
+    let more = row.plugin.as_ref().is_some_and(|plugin| !plugin.asks.is_empty());
+    MarketplaceGet {
+        allow: wanted.allow || !more,
+        ..wanted.clone()
+    }
+}
+
+fn connector_of<S: Services>(plugins: &Plugins<S>, id: &str) -> Result<Option<String>, Stop> {
+    let connected = plugins.market.connectors().map_err(refused)?;
+    let connected = connected.into_iter().find(|connector| connector.plugin == id);
+    Ok(connected.map(|connector| connector.program))
 }
 
 pub(in crate::api) async fn connect<S: Services>(
@@ -323,7 +345,10 @@ pub(super) async fn cancel<S: Services>(
     let running = setups
         .into_iter()
         .find(|setup| setup.plugin == id && setup.state == SetupState::Running);
-    if let Some(setup) = running {
+    let updating = connector_of(plugins, id)?.filter(|program| api.updating.cancel(program));
+    if let Some(program) = updating {
+        Programs::read(api).await.host.images.cancel(&program);
+    } else if let Some(setup) = running {
         let program = setup.program.clone();
         plugins
             .market
