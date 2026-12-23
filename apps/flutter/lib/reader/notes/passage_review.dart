@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/notebook.dart';
+import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -122,10 +123,7 @@ class _Waiting extends StatelessWidget {
     final w = context.words;
     final note = item['note'] as Json;
     final spot = item['spot'] as Json?;
-    final body = (note['body'] as String? ?? '').trim().replaceAll(
-      RegExp(r'\s*\n\s*'),
-      '\n',
-    );
+    final body = notePiece(note['body'] as String? ?? '');
     final chapter = spot?['chapter'];
     final accent = Tones.of(context).accent;
     return PhoneGroup([

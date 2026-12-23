@@ -289,7 +289,7 @@ class _NoteRow extends StatelessWidget {
                   ],
                 ),
                 Text(
-                  n.headline,
+                  n.brief,
                   style:
                       type(
                         tv
@@ -426,7 +426,7 @@ class _RecentNote extends StatelessWidget {
               spacing: 4,
               children: [
                 text(
-                  note.title.isEmpty ? note.headline : note.title,
+                  note.title.isEmpty ? note.brief : note.title,
                   tv
                       ? 32
                       : d.mobile

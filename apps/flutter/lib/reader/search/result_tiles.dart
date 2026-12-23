@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
+import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
@@ -313,7 +314,8 @@ class NoteMatch extends StatelessWidget {
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch, w = context.words;
     final quote = note['quote'] as String?,
-        body = note['body'] as String? ?? '';
+        words = noteWords(note['body'] as String? ?? '');
+    final body = withoutGaps(words.front), answer = withoutGaps(words.back);
     final chapter = note['chapter']?.toString() ?? '';
     final label = switch (note['kind']) {
       'highlight' => w.librarySearchYourHighlight,
@@ -366,14 +368,26 @@ class NoteMatch extends StatelessWidget {
               ).copyWith(fontStyle: FontStyle.italic),
             ),
           if (body.isNotEmpty || quote == null)
-            text(title, tv ? 28 : 17, book: quote == null, lines: 4),
+            text(
+              title,
+              tv ? 28 : 17,
+              book: quote == null,
+              lines: answer.isEmpty ? 4 : 2,
+            ),
+          if (answer.isNotEmpty)
+            text(answer, tv ? 24 : 15, color: muted, height: 1.4, lines: 2),
           text(details, tv ? 20 : 13, color: muted, lines: 1),
         ],
       ),
     );
     return note['bookId'] == null
         ? child
-        : Press('$title, $details', open, child, radius: tv ? 16 : 8);
+        : Press(
+            [title, answer, details].where((v) => v.isNotEmpty).join(', '),
+            open,
+            child,
+            radius: tv ? 16 : 8,
+          );
   }
 }
 

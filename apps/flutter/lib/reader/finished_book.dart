@@ -7,6 +7,7 @@ import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
 import '../domain/reading_pace.dart';
+import '../domain/study_entry.dart';
 import '../kit.dart';
 import 'artwork.dart';
 import 'components.dart';
@@ -320,7 +321,7 @@ class _Kept extends StatelessWidget {
   final Json note;
   @override
   Widget build(BuildContext context) {
-    final body = (note['body'] as String?) ?? '',
+    final body = notePiece((note['body'] as String?) ?? ''),
         quote = (note['quote'] as String?) ?? '';
     final tv = displayOf(context).couch;
     return Container(

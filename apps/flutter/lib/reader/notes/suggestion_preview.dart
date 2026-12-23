@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
+import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
@@ -198,7 +199,7 @@ class _Version extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    final body = note['body'] as String? ?? '';
+    final body = notePiece(note['body'] as String? ?? '');
     final chapter = note['chapter'];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../data/note_changes.dart';
 import '../../../domain/proposal/local.dart';
 import '../../../domain/proposal/validation.dart';
+import '../../../domain/study_entry.dart';
 import '../../../kit.dart';
 import '../../i18n/language.dart';
 import 'words.dart';
@@ -68,7 +69,7 @@ class ChangeCard extends StatelessWidget {
             _Compare(edit, change),
           if (anchor != null) ...[
             text(
-              w.notesProposalNewNote(prefix(anchor.headline, 60)),
+              w.notesProposalNewNote(prefix(anchor.brief, 60)),
               13,
               color: muted,
             ),
@@ -97,12 +98,12 @@ class ChangeCard extends StatelessWidget {
             ),
             text(w.notesProposalNow, 13, color: muted),
             text(
-              now.body.isEmpty ? w.notesHighlightOnly : now.body,
+              now.body.isEmpty ? w.notesHighlightOnly : noteText(now.body),
               16,
               height: 1.4,
             ),
             text(w.notesProposalWithChange, 13, color: muted),
-            MarkedText(active!.rebased!, change),
+            MarkedText(noteText(active!.rebased!), change),
             if (!busy)
               Wrap(
                 spacing: 10,
@@ -148,7 +149,7 @@ class _Compare extends StatelessWidget {
           color: muted,
         ),
         text(
-          n.body.trim().isEmpty ? w.notesHighlightOnly : n.body,
+          n.body.trim().isEmpty ? w.notesHighlightOnly : noteText(n.body),
           16,
           color: muted,
           lines: 6,
@@ -161,7 +162,7 @@ class _Compare extends StatelessWidget {
       spacing: 6,
       children: [
         text(w.notesAfter, 13, color: muted),
-        MarkedText(edit.after, change),
+        MarkedText(noteText(edit.after), change),
       ],
     );
     return LayoutBuilder(
