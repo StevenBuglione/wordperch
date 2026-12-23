@@ -46,7 +46,10 @@ case "$target" in
       export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
     fi
     platform=android ;;
-  *) platform=ios ;;
+  *)
+    platform=ios
+    # tools/dev/remote gives the Mac's bare SSH environment: no Homebrew, and no UTF-8 locale for CocoaPods.
+    export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 PATH="$PATH:/opt/homebrew/bin" ;;
 esac
 source "$root/tools/dev/flutter-stage.sh"
 if [[ $platform == android ]]; then
