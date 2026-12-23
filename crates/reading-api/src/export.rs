@@ -50,7 +50,20 @@ pub struct File {
     pub zip: bool,
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct Notebook {
+    pub archived: Option<serde_json::Value>,
+    pub pages: Vec<(String, String)>,
+}
+
 pub trait Export<D: Db> {
     fn options_checked(this: &Options) -> Result<Options, D::Failure>;
-    fn export(db: &D::Conn, principal: &str, name: &str, now: i64, options: &Options) -> Result<File, D::Failure>;
+    fn export(
+        db: &D::Conn,
+        principal: &str,
+        name: &str,
+        now: i64,
+        options: &Options,
+        notebook: Notebook,
+    ) -> Result<File, D::Failure>;
 }

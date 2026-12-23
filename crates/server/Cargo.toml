@@ -40,6 +40,7 @@ wordperch-net = { path = "../net" }
 wordperch-notify = { path = "../notify" }
 wordperch-plugins = { path = "../plugins" }
 wordperch-music = { path = "../music" }
+wordperch-notebook = { path = "../notebook" }
 wordperch-speech = { path = "../speech" }
 wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

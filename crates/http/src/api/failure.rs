@@ -37,7 +37,6 @@ fn notebook(code: &str) -> Option<u16> {
         "invalid_notebook" | "invalid_notebook_block" | "notebook_too_many_operations" | "notebook_place_required" => {
             422
         }
-        "notebook_unavailable" => 503,
         _ => return None,
     })
 }

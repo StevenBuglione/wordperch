@@ -23,7 +23,7 @@ pub(in crate::api) const BOOK: &str = "work-lantern";
 pub(in crate::api) const OTHER_BOOK: &str = "work-river";
 pub(in crate::api) const ANN: &str = "r1";
 pub(in crate::api) const BOB: &str = "r2";
-const ORIGIN: &str = "https://books.test";
+pub(in crate::api) const ORIGIN: &str = "https://books.test";
 
 pub(in crate::api) struct World {
     pub(in crate::api) api: Arc<Api<Tested>>,
@@ -33,7 +33,7 @@ pub(in crate::api) struct World {
     _state: tempfile::TempDir,
 }
 
-fn cookie_of(reader: &str) -> String {
+pub(in crate::api) fn cookie_of(reader: &str) -> String {
     if reader == ANN { "A" } else { "B" }.repeat(43)
 }
 
