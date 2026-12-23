@@ -28,6 +28,7 @@ class StageRun extends ChangeNotifier {
   StageTouch? next;
   bool opened = false;
   StagePicture? kept;
+  static const _surely = 12;
   double _words = 0;
   int _drawn = 0;
   final said = ValueNotifier<String>('');
@@ -49,7 +50,8 @@ class StageRun extends ChangeNotifier {
         answer != null &&
         show.looking == null &&
         _drawn != now &&
-        !_reel.awaits(now);
+        !_reel.awaits(now) &&
+        (!speaking || wordsIn(answer!.text) >= _surely);
   }
 
   bool get stopped => answer?.stopped ?? false;

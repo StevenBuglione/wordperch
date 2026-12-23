@@ -1,6 +1,6 @@
 # The live stage
 
-What a live conversation shows while it talks ([#247](https://github.com/StevenBuglione/wordperch/issues/247)). The screen is a stage and the voice is the narrator. This page is the contract between whatever makes the pictures and the app that draws them. It's a prototype in the chat preview.
+What a live conversation shows while it talks ([#247](https://github.com/StevenBuglione/wordperch/issues/247)). The screen is a stage and the voice is the narrator. This page is the contract between whatever makes the pictures and the app that draws them. The chat preview plays it with sample conversations. The app shows only what the reader's own book and voice produce.
 
 ## Two sources of pictures
 
@@ -127,12 +127,22 @@ A chart of a place, in a box 100 wide and 130 high. It fills the screen, and the
 
 A quantity that grows, with one point for each thing counted. The crowd spreads from the middle of the screen, the oldest at the center and the newest round of growth at the edge in the cover's second color. Past 3,000 points the view pulls back and each point stands for ten times as many, and the picture always says how many that is. When `kept` falls, the lost ones dim and those left are drawn bright in front of them, with both numbers written out. The control stays out of sight while a question is open, so the reader guesses first.
 
-`line` (optional, the quoted sentence it grew from), `one` and `many` (what is counted), `start`, `every` (the time one round takes), `unit` (what time is counted in), `end`, `time` (where the clock is), `control` (`{id, label, value, min, max, step}`), `kept` (0 to 1, the share that survives; it may be tiny, such as 2 in 19 million), `hidden` (boolean, holds the count back while the reader predicts). After `time`, the count is `start × (control ÷ 2) ^ (time ÷ every)`. The app calculates it, so the reader's hand never waits for a model.
+`line` (optional, the quoted sentence it grew from), `one` and `many` (what is counted), `start`, `every` (the time one round takes), `unit` (what time is counted in), `end`, `time` (where the clock is), `control` (`{id, label, value, min, max, step, per}`, where `per` is how many share the number: 2 for the young of each pair, otherwise 1), `kept` (0 to 1, the share that survives; it may be tiny, such as 2 in 19 million), `hidden` (boolean, holds the count back while the reader predicts). After `time`, the count is `start × (control ÷ per) ^ (time ÷ every)`, and without a control it doubles each round. An agent that gives no time gets the whole run, or the start while a question is open. The app calculates it, so the reader's hand never waits for a model.
 
 ### Any kind
 
 `ask`: `{text, choices: [{id, text}]}`, or `null`.
 
+## What the call screen adds
+
+- **An answer without a picture shows its words.** With nothing on the stage they fill the screen. Over an earlier picture they run as a caption under it, whether or not captions are on.
+- **What two people share.** Under two names the known book says "Both in 4 chapters". It says "Never in the same chapter so far" only when every chapter either of them is in is known.
+- **Spoken actions.** The line at the bottom left, where the source stands, says what was done and offers Undo for eight seconds. A question about an action offers Save and Don't. A call from a chat offers bookmarks, notes and undo. Moving through the book and reading aloud aren't offered there.
+- **No AI account needed to talk.** Talk stands beside "Connect an AI account" when a voice is ready.
+- **The edges.** Nothing is painted behind the clock, the orb or its panel. Spoken words run to both edges, and the screen tells the clock how light it is.
+
 ## What stays in the chat
 
-When a call ends, its last six pictures go into the chat after its words, as a message part `{type: "moments", items: [...]}`. Each item holds `surface`, `plain`, `source`, `chapter`, `quote`, `by` (the agent's name) and `messages`, one `createSurface` with the picture as it was last shown and no open question. The app hands them to `saveTalk` and draws them from the same catalog, still. They aren't stored by the server yet: only the preview keeps them.
+The server saves the words as they are heard, and with each answer up to six of the pictures the voice reached, as message parts of type `card` and kind `picture`. The app draws them from the same catalog, still. A picture is kept as that answer left it, without its open question, so a control the reader moved later doesn't change it. A line quoted more than once in an answer is kept once, at its longest. An answer that played to its end is saved whole. One that was cut off ends at the last word heard.
+
+For a voice whose call wasn't saved, the app hands the words and the pictures to `saveTalk` when the call ends.

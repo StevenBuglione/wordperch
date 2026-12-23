@@ -58,7 +58,7 @@ class _CountPictureState extends State<CountPicture>
   late double each = widget.control?.value ?? 2;
   double time = 0, pace = 0;
   double kept = 0, veil = 0;
-  bool holding = false;
+  bool holding = false, fresh = true;
 
   double get wanted => math.log((widget.kept ?? 1).clamp(1e-12, 1.0));
 
@@ -80,6 +80,11 @@ class _CountPictureState extends State<CountPicture>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (fresh && StageScope.of(context).settled) {
+      time = widget.time;
+      kept = wanted;
+    }
+    fresh = false;
     if (!StageScope.of(context).still && !turn.isAnimating) {
       turn.repeat().ignore();
     }
