@@ -101,6 +101,35 @@ async fn thinking_is_recorded_only_as_far_as_the_reader_may_see_it() {
 }
 
 #[tokio::test]
+async fn a_dropped_thought_takes_the_sentences_that_lean_on_it_out_of_the_records() {
+    develops(&[ANN]);
+    let (world, thread) = reading(ANN).await;
+    let prose = " Slowly the grey water went on under the old bridge and out to the sea.".repeat(40);
+    world
+        .db
+        .execute(
+            "UPDATE reading_resource SET text=text||? WHERE edition_id='e1'",
+            [prose],
+        )
+        .unwrap();
+    let steps = vec![
+        think(&[
+            "Mara walks by the stones. ",
+            "Perhaps Thaddeus has the letter. He hid it twice. ",
+            "His cousin knows. ",
+            "Mara walks past them. ",
+        ]),
+        say(&[ANSWER]),
+    ];
+    world.ask(ANN, &thread, QUESTION, steps).await;
+    let (lines, disk) = kept(&world, ANN).await;
+    let thinking = events(&lines, "development", "thinking");
+    let told = thinking[0]["message"].as_str().unwrap();
+    assert!(told.contains(SHOWN) && told.contains("Mara walks past them."), "{told}");
+    absent(&disk, &["Thaddeus", "hid it twice", "His cousin"]);
+}
+
+#[tokio::test]
 async fn an_everyday_answer_counts_its_steps_and_thinking_without_a_word() {
     develops(&[ANN]);
     let (world, thread) = reading(BOB).await;

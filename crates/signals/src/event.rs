@@ -2,7 +2,7 @@ use std::panic::Location;
 use std::time::Duration;
 
 use crate::hub::Development;
-use crate::record::{Record, Severity};
+use crate::record::{Record, Reporter, Severity};
 use crate::trace::Trace;
 use crate::word::{Id, Label, Name};
 
@@ -282,6 +282,40 @@ impl Tool<'_> {
                     .content(development, "gen_ai.tool.call.result", self.result),
             );
         }
+    }
+}
+
+#[derive(Debug)]
+pub struct AgentTool<'a> {
+    pub reader: &'a str,
+    pub tool: Label,
+    pub outcome: Outcome,
+    pub reason: Option<Label>,
+    pub took: Duration,
+}
+
+pub const AGENT: &str = "agent";
+
+impl From<AgentTool<'_>> for Record {
+    fn from(event: AgentTool<'_>) -> Self {
+        crate::metric::observe("wordperch.tool.duration", event.tool, event.outcome, event.took);
+        let mut record = Record::everyday("agent_tool")
+            .with("gen_ai.operation.name", Label::new("execute_tool"))
+            .with("gen_ai.tool.name", event.tool)
+            .with("wordperch.outcome", event.outcome.label())
+            .maybe("error.type", event.reason)
+            .severity(match event.outcome {
+                Outcome::Refused => Severity::Info,
+                outcome => outcome.severity(),
+            })
+            .span(event.took);
+        record.stored =
+            event.outcome != Outcome::Done || event.took >= SLOW || crate::development(event.reader).is_some();
+        record.reporter = Some(Reporter {
+            reader: event.reader.into(),
+            device: AGENT.into(),
+        });
+        record
     }
 }
 
