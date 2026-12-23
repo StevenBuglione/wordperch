@@ -5,6 +5,7 @@ mod history;
 mod migrate;
 mod migration;
 pub mod replace;
+mod sealed;
 pub mod snapshot;
 mod store;
 pub mod writes;
@@ -18,6 +19,7 @@ pub use history::SchemaReport;
 pub use migrate::{Connected, Folders, MigrateError, Migrated, Migrator, SCHEMA_LOCK, migrate};
 pub use migration::{Migration, SchemaVersion, checksum, migrations};
 pub use rusqlite::{self, Connection, Transaction};
+pub use sealed::{holds_sealed_data, sealed_columns};
 pub use store::{BUSY_TIMEOUT, DATABASE_FILE, Store, StoreOptions, UPGRADE_COPY};
 
 use workspace_hack as _;

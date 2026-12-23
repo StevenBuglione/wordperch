@@ -12,6 +12,8 @@ pub use wordperch_accounts_api::admin_trust::{
     Proof, REFUSED_SECONDS, Trusted, Waiting,
 };
 
+use wordperch_accounts_api::passkeys::Confirmed;
+
 use crate::devices::Kind;
 use crate::{Error, Result, local, owner, secret_token, token_shaped};
 
@@ -156,10 +158,32 @@ fn trust(tx: &Transaction<'_>, person: &Person, with_secret: bool, now: i64) -> 
     Ok(secret)
 }
 
+pub fn confirm_password(store: &Store, token: Option<&str>, password: &str, now: i64) -> Result<Confirmed> {
+    let (person, kept) = store.read(|db| {
+        let person = person(db, token, now)?;
+        let kept: Option<String> = db
+            .query_row_cached(
+                "SELECT password_hash FROM reader_account WHERE principal_id=?",
+                [&person.principal],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok::<_, Error>((person, kept.ok_or(Error::Failure("admin_needs_password"))?))
+    })?;
+    if password.len() > 1024 || !wordperch_crypto::password::matches(password, Some(&kept)) {
+        return Err(proof::WRONG);
+    }
+    Ok(Confirmed {
+        principal: person.principal,
+        session: person.session,
+    })
+}
+
 pub fn link(
     tx: &Transaction<'_>,
     owner: Option<&str>,
     token: Option<&str>,
+    confirmed: &Confirmed,
     with_secret: bool,
     now: i64,
 ) -> Result<Option<String>> {
@@ -167,6 +191,9 @@ pub fn link(
         return Err(Error::Failure("owner_required"));
     }
     let person = person(tx, token, now)?;
+    if !proof::fresh(confirmed, &person) {
+        return Err(proof::WRONG);
+    }
     if !is_admin(tx, &person.principal)? {
         let added = tx.execute(
             "INSERT INTO admin_account(singleton,principal_id,linked_at) VALUES(1,?,?) ON CONFLICT DO NOTHING",

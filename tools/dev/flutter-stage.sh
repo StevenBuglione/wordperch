@@ -21,3 +21,6 @@ else
 fi
 args=(--no-pub --build-name="$version" --build-number="$build" --target=lib/native_main.dart
       --dart-define="WORDPERCH_VERSION=$version" --dart-define="WORDPERCH_BUILD=$build")
+if [[ ${WORDPERCH_STORE_BUILD:-} == true ]]; then
+  args+=(--dart-define=WORDPERCH_STORE_BUILD=true)
+fi

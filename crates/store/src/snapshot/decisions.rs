@@ -27,7 +27,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 122] = [
+const AS_IN_THE_BACKUP: [&str; 127] = [
     "agent_activity",
     "ai_book_policy",
     "ai_message",
@@ -101,12 +101,15 @@ const AS_IN_THE_BACKUP: [&str; 122] = [
     "offline_original",
     "oidc_group_permission",
     "oidc_pending",
+    "plugin_change",
     "plugin_installation",
+    "plugin_previous",
     "plugin_reader_choice",
     "plugin_registry",
     "plugin_registry_install",
     "plugin_registry_key",
     "plugin_storage",
+    "plugin_version_choice",
     "reader_account",
     "reader_book_mark",
     "reader_book_rating",
@@ -120,8 +123,10 @@ const AS_IN_THE_BACKUP: [&str; 122] = [
     "reader_invitation",
     "reader_note",
     "reader_note_absorbed",
+    "reader_note_place",
     "reader_note_revision",
     "reader_oidc_identity",
+    "reader_open_edition",
     "reader_passkey",
     "reader_permission",
     "reader_preference",

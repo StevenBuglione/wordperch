@@ -50,6 +50,7 @@ fn refusals(code: &str) -> Option<u16> {
         | "permission_denied"
         | "admin_device_not_trusted"
         | "admin_proof_rejected"
+        | "account_password_needed"
         | "loan_age_limit"
         | "lending_off"
         | "agent_changes_off"

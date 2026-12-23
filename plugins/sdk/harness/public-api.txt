@@ -28,6 +28,8 @@ checks::async fn an_action_wordperch_did_not_offer_is_never_proposed (agent : & 
 checks::async fn an_unfinished_declined_or_unrelated_turn_proposes_nothing (agent : & impl Agent)
 checks::async fn an_unfinished_turn_is_never_answered (agent : & impl Agent)
 checks::async fn ending_ends_once_and_nothing_arrives_after (agent : & impl Agent)
+checks::async fn talking_over_an_answer_begins_a_new_turn_before_its_own_answer (agent : & impl Agent)
+checks::const ENDLESS: & str
 checks::const LONG: & str
 checks::const PASSAGE: & str
 checks::const PAUSE: usize

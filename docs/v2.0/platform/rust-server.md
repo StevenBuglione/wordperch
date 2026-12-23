@@ -20,7 +20,7 @@ This page describes how the server behaves and why. For how to build and check i
 
 | Command | What it does |
 | --- | --- |
-| `admin init-key` | Writes a new installation key to `WORDPERCH_KEY_FILE` |
+| `admin init-key` | Writes a new installation key to `WORDPERCH_KEY_FILE`. A new server makes its own, so this is only for replacing a key that is lost for good |
 | `admin claim`, `admin recover` | Issues the owner's 43-character claim or recovery code (15 minutes), with its audit row |
 | `backup create <dir>`, `backup create-with-originals <dir>` | Writes a snapshot and prints its manifest as one line of JSON |
 | `backup verify <dir>`, `backup restore <dir> <dest>` | Checks a snapshot; restores it into a new folder |
@@ -33,15 +33,16 @@ Commands read only what they need: the state and assets folders (`WORDPERCH_STAT
 
 ### Settings
 
-The server reads `WORDPERCH_*` environment variables: the bind address and port, `WORDPERCH_BASE_PATH`, `WORDPERCH_PUBLIC_ORIGIN`, `WORDPERCH_WEB_DIR` (the Flutter web reader), the state, assets, backup and plugins folders, the key file, `WORDPERCH_KAVITA_URL` and `WORDPERCH_KAVITA_CA_FILE`, `WORDPERCH_CATALOG_PAGE_SIZE` (1 to 100, default 30), and the AI settings (`WORDPERCH_AI_PROVIDERS`, `WORDPERCH_OPENROUTER_BASE`, `WORDPERCH_MODEL_COMPARISON` and the agent settings). [Household setup](household-setup.md) and [deploy](../../../deploy/README.md) list what an install sets.
+The server reads `WORDPERCH_*` environment variables: the bind address and port, `WORDPERCH_BASE_PATH`, `WORDPERCH_PUBLIC_ORIGIN`, `WORDPERCH_WEB_DIR` (the Flutter web reader), the state, assets, backup and plugins folders, the [plugin shelf](plugin-marketplace.md#the-shelf) (`WORDPERCH_SHELF_DIR`, and `WORDPERCH_SHELF_ENABLED` for items that are off by default), the key file, `WORDPERCH_KAVITA_URL` and `WORDPERCH_KAVITA_CA_FILE`, `WORDPERCH_CATALOG_PAGE_SIZE` (1 to 100, default 30), and the AI settings (`WORDPERCH_AI_PROVIDERS`, `WORDPERCH_OPENROUTER_BASE`, `WORDPERCH_MODEL_COMPARISON` and the agent settings). [Household setup](household-setup.md) and [deploy](../../../deploy/README.md) list what an install sets.
 
 ### Start-up
 
 1. Migrate the database ([Storage keeps its format](#storage-keeps-its-format)).
-2. When a library can be served (a first library or `WORDPERCH_KAVITA_URL`, an address that parses, the installation key and a usable CA bundle), move readers' Kavita keys into their vaults and fill in missing ISBN-13s (`api/library_start.rs`). Each runs in its own transaction; a failure is logged and leaves that step's rows as they were.
-3. Mark AI tasks the last run left queued or running as failed (`server_restarted`), and remove agent containers the last run left.
-4. Check the web folder holds the Flutter reader with its assets (`wordperch_http::require_reader_client`).
-5. Listen, and start the loops: the job queue, push, automations, the hourly Home edition, the minute sweep, image updates and plugins.
+2. Make the installation key on a new server ([the rules](household-setup.md#the-encryption-key), `api/installation_key.rs`).
+3. When a library can be served (a first library or `WORDPERCH_KAVITA_URL`, an address that parses, the installation key and a usable CA bundle), move readers' Kavita keys into their vaults and fill in missing ISBN-13s (`api/library_start.rs`). Each runs in its own transaction; a failure is logged and leaves that step's rows as they were.
+4. Mark AI tasks the last run left queued or running as failed (`server_restarted`), and remove agent containers the last run left.
+5. Check the web folder holds the Flutter reader with its assets (`wordperch_http::require_reader_client`).
+6. Listen, and start the loops: the job queue, push, automations, the hourly Home edition, the minute sweep, image updates and plugins.
 
 On `SIGTERM` the server stops accepting connections, drains them for up to ten seconds and closes the plugin host.
 

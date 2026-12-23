@@ -10,13 +10,14 @@ use wordperch_library_api::source::SourceCalls as _;
 use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use axum::response::Response;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use wordperch_accounts_api::{household, kavita};
 use wordperch_core::utf16;
 use wordperch_crypto::tink::Aead;
 use wordperch_kavita_api::client::Client;
 
 use super::Api;
+use super::installation_key::{self, KeyState};
 use super::sessions::reader_profile;
 use super::support::{
     Cookie, body, cookie, cookie_first, error, failure, failure_after_private, library_failure, private_json, text,
@@ -219,7 +220,7 @@ async fn sent_credentials(request: Request) -> Result<Credentials, Response> {
     credentials(text(&bytes)?)
 }
 
-pub(super) fn signed_in_reply<S: Services, T: serde::Serialize>(
+pub(super) fn signed_in_reply<S: Services, T: Serialize>(
     api: &Api<S>,
     token: &str,
     profile: &T,
@@ -290,13 +291,28 @@ async fn owner_session<S: Services>(api: &Arc<Api<S>>, token: Option<String>) ->
     }
 }
 
+#[derive(Serialize)]
+struct SetupProgress {
+    #[serde(flatten)]
+    household: household::Progress,
+    key: KeyState,
+}
+
 pub(super) async fn setup_progress<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     let token = cookie(request.headers(), "wordperch-owner").map(str::to_owned);
     if let Err(refused) = owner_session(api, token).await {
         return refused;
     }
+    let key = api.config.key_file.clone();
     let progress = api
-        .db(|store| store.write(|tx| S::AccountsHousehold::progress(tx)))
+        .db(move |store| {
+            store.write(|tx| {
+                Ok::<_, wordperch_store::Error>(SetupProgress {
+                    household: S::AccountsHousehold::progress(tx)?,
+                    key: installation_key::state(key.as_deref(), tx)?,
+                })
+            })
+        })
         .await;
     progress.map_or_else(|e| failure_after_private(&e), |p| private_json(StatusCode::OK, &p))
 }
@@ -320,8 +336,16 @@ pub(super) async fn setup_change<S: Services>(api: &Arc<Api<S>>, request: Reques
     let Ok(change) = serde_json::from_str::<household::Change>(text) else {
         return error(StatusCode::BAD_REQUEST, "invalid_setup_change");
     };
+    let key = api.config.key_file.clone();
     let progress = api
-        .db(move |store| store.write(|tx| S::AccountsHousehold::change(tx, &change)))
+        .db(move |store| {
+            store.write(|tx| {
+                Ok::<_, wordperch_store::Error>(SetupProgress {
+                    household: S::AccountsHousehold::change(tx, &change)?,
+                    key: installation_key::state(key.as_deref(), tx)?,
+                })
+            })
+        })
         .await;
     progress.map_or_else(|e| failure_after_private(&e), |p| private_json(StatusCode::OK, &p))
 }

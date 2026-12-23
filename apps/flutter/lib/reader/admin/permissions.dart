@@ -159,11 +159,12 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
           Text(context.words.clientKavitaCouldNotListTheseLibrariesThe),
         section(context.words.adminPermissionsAllowed),
         for (final permission in accessRights.entries)
-          OwnerToggle(
-            title: permission.value,
-            value: rights[permission.key] != false,
-            onChanged: (v) => put(permission.key, v),
-          ),
+          if (!displayOf(context).mobile || permission.key != 'intelligence')
+            OwnerToggle(
+              title: permission.value,
+              value: rights[permission.key] != false,
+              onChanged: (v) => put(permission.key, v),
+            ),
         section(context.words.adminPermissionsLimits),
         for (final option in limitOptions.entries)
           if (displayOf(context).readerChrome)

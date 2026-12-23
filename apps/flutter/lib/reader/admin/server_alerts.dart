@@ -14,10 +14,13 @@ import 'phone_style.dart';
 import 'place.dart';
 import 'server_update.dart';
 
+enum AlertCheck { looking, clear, failed }
+
 class ServerAlerts extends StatefulWidget {
-  const ServerAlerts(this.api, {required this.open, super.key});
+  const ServerAlerts(this.api, {required this.open, this.calm, super.key});
   final Api api;
   final ValueChanged<OwnerPlace> open;
+  final Widget Function(AlertCheck check)? calm;
 
   @override
   State<ServerAlerts> createState() => _ServerAlertsState();
@@ -28,6 +31,7 @@ class _ServerAlertsState extends State<ServerAlerts> {
 
   List<ServerAlert> _alerts = const [];
   Timer? _timer;
+  AlertCheck _check = AlertCheck.looking;
   bool _busy = false;
   int _turn = 0;
 
@@ -49,11 +53,21 @@ class _ServerAlertsState extends State<ServerAlerts> {
     try {
       final data = await widget.api.get(Operation.serverAlerts);
       if (!mounted || turn != _turn) return;
-      setState(() => _alerts = ServerAlert.all(data));
+      setState(() {
+        _alerts = ServerAlert.all(data);
+        _check = AlertCheck.clear;
+      });
     } on ApiFailure catch (e) {
       if (e.signedOut || e.status == 403) return;
-    } on Object catch (_) {}
+      _missed(turn);
+    } on Object catch (_) {
+      _missed(turn);
+    }
     if (mounted && turn == _turn) _timer = Timer(_pause, _look);
+  }
+
+  void _missed(int turn) {
+    if (mounted && turn == _turn) setState(() => _check = AlertCheck.failed);
   }
 
   Future<void> _during(Future<void> Function() work) async {
@@ -93,7 +107,9 @@ class _ServerAlertsState extends State<ServerAlerts> {
 
   @override
   Widget build(BuildContext context) {
-    if (_alerts.isEmpty) return const SizedBox.shrink();
+    if (_alerts.isEmpty) {
+      return widget.calm?.call(_check) ?? const SizedBox.shrink();
+    }
     return PhoneOwnerStyle(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

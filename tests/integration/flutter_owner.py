@@ -22,13 +22,38 @@ def verify(browser, width, height):
             page.wait_for_function("""name => [...document.querySelectorAll('flt-semantics')].some(
                 node => (node.getAttribute('aria-label') || node.innerText || '').includes(name))""", arg=text)
 
+        phone = width < 600
+        advanced = {"Sign-in": "Company sign-in and groups", "AI and X-Ray": "AI programs and services", "Jobs": "Activity",
+                    "API keys": "API keys", "Custom plugins": "Custom plugins", "Settings": "Server details"}
+        places = {"Readers and devices": "People", "Settings": "Server settings"}
+
         def visit(section, label):
-            if section != "Libraries":
+            if not phone:
+                if section != "Libraries":
+                    click(page, "Back")
+                click(page, "Server settings" if section == "Settings" else section)
+                see(label)
+                return
+            name = advanced.get(section, places.get(section, section))
+            inner = page.get_by_role("button", name=re.compile(f"^{re.escape(name)}( [0-9]|$)")).first
+            for _ in range(3):
+                if inner.count():
+                    break
+                if section in advanced and button(page, "Advanced").count():
+                    click(page, "Advanced")
+                    break
                 click(page, "Back")
-            click(page, "Server settings" if section == "Settings" else section)
+                page.wait_for_timeout(600)
+            inner.click()
+            page.wait_for_timeout(350)
             see(label)
 
-        see("System health")
+        see("People" if phone else "System health")
+        if phone:
+            see("Finish setting up your server")
+            click(page, "I’m done")
+            expect(button(page, "I’m done")).to_have_count(0)
+            assert wp.request("admin/setup", session=owner)[0]["dismissed"] is True
         visit("Libraries", "Review new library")
         visit("Readers and devices", "Invite a WordPerch reader")
         click(page, "Permissions")
@@ -45,25 +70,50 @@ def verify(browser, width, height):
         permissions = admin(f"readers/{reader}/permissions")["permissions"]
         assert permissions["download"] is False and permissions["metadata"] is True
         visit("Sign-in", "Add provider")
-        visit("Home", "Freeze Home")
-        freeze = page.get_by_role("switch", name="Freeze Home")
-        expect(freeze).not_to_be_checked()
-        freeze.click()
-        expect(freeze).to_be_checked()
-        assert wp.request("admin/home", session=owner)[0]["frozen"] is not None
-        visit("AI and X-Ray", "Allow readers to connect their own Claude plan")
-        visit("Plugins", "Install plugin")
-        see("Add registry")
-        visit("Jobs", "Back up now")
+        if not phone:
+            visit("Home", "Freeze Home")
+            freeze = page.get_by_role("switch", name="Freeze Home")
+            expect(freeze).not_to_be_checked()
+            freeze.click()
+            expect(freeze).to_be_checked()
+            assert wp.request("admin/home", session=owner)[0]["frozen"] is not None
+        visit("AI and X-Ray", "Add or remove an AI")
+        visit("Plugins", "ChatGPT")
+        if phone:
+            see("open Advanced, then Custom plugins")
+            visit("Custom plugins", "Install plugin")
+            see("Add registry")
+        else:
+            page.get_by_role("button", name=re.compile("^Custom plugins")).first.click()
+            see("Install plugin")
+            see("Add registry")
+            click(page, "Back")
+            see("Plugin updates")
+        if phone:
+            visit("Backups", "Back up now")
+            click(page, "Back")
+            page.get_by_role("button", name=re.compile("^Updates")).first.click()
+            see("This server")
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(700)
+            visit("Jobs", "Activity")
+        else:
+            visit("Jobs", "Backups")
         visit("API keys", "Make key")
-        visit("Feedback", "No feedback yet.")
-        visit("Settings", "Offline copies")
-        copies = page.get_by_role("button", name=re.compile(r"^Offline copies"))
-        copies.click()
-        limit = page.get_by_role("checkbox", name="10 GB", exact=True)
-        limit.or_(button(page, "10 GB")).first.click()
-        expect(copies).to_have_accessible_name(re.compile(r"10 GB"))
-        assert admin("settings")["offlineCacheGb"] == 10
+        if phone:
+            visit("Settings", "System health")
+            visit("Readers and devices", "Messages from readers")
+            click(page, "Messages from readers")
+            see("No feedback yet.")
+        else:
+            visit("Feedback", "No feedback yet.")
+            visit("Settings", "Offline copies")
+            copies = page.get_by_role("button", name=re.compile(r"^Offline copies"))
+            copies.click()
+            limit = page.get_by_role("checkbox", name="10 GB", exact=True)
+            limit.or_(button(page, "10 GB")).first.click()
+            expect(copies).to_have_accessible_name(re.compile(r"10 GB"))
+            assert admin("settings")["offlineCacheGb"] == 10
         guest = browser.new_page(viewport={"width": width, "height": height})
         guest.goto(wp.origin + "/reader/?invite=synthetic-code")
         accessible(guest)

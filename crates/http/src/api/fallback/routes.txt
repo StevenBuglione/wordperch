@@ -103,6 +103,26 @@ health
             (method:POST) *
             {id}
               (method:DELETE) *
+        marketplace
+          (method:GET) *
+          {id}
+            (method:DELETE) *
+            get
+              (method:POST) *
+            cancel
+              (method:POST) *
+        plugin-updates
+          (method:GET) *
+          (method:PUT) *
+          (method:POST) *
+          {kind}
+            {id}
+              update
+                (method:POST) *
+              later
+                (method:POST) *
+              back
+                (method:POST) *
         plugin-developer
           (method:PUT) *
         plugin-registries

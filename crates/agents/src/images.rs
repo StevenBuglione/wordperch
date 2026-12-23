@@ -52,6 +52,7 @@ impl LedgerEntry {
 pub trait ImageLedger: Send + Sync {
     fn get(&self, program: &str) -> Option<LedgerEntry>;
     fn put(&self, program: &str, entry: LedgerEntry) -> Result<(), Error>;
+    fn remove(&self, program: &str) -> Result<(), Error>;
 }
 
 #[derive(Debug, Default)]
@@ -71,6 +72,14 @@ impl ImageLedger for MemoryLedger {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(program.to_owned(), entry);
+        Ok(())
+    }
+
+    fn remove(&self, program: &str) -> Result<(), Error> {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(program);
         Ok(())
     }
 }
@@ -99,6 +108,12 @@ impl FileLedger {
         let text = std::fs::read_to_string(&self.file).map_err(|e| Error::refused(e.to_string()))?;
         serde_json::from_str(&text).map_err(|e| Error::refused(e.to_string()))
     }
+
+    pub fn programs(&self) -> Vec<String> {
+        let _guard = self.lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let entries = self.read().unwrap_or_default();
+        entries.into_iter().map(|(program, _)| program).collect()
+    }
 }
 
 impl ImageLedger for FileLedger {
@@ -121,6 +136,15 @@ impl ImageLedger for FileLedger {
             );
         }
         crate::files::replace(&self.file, serde_json::Value::Object(next).to_string().as_bytes())
+    }
+
+    fn remove(&self, program: &str) -> Result<(), Error> {
+        let _guard = self.lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut all = self.read()?;
+        if all.remove(program).is_none() {
+            return Ok(());
+        }
+        crate::files::replace(&self.file, serde_json::Value::Object(all).to_string().as_bytes())
     }
 }
 
@@ -481,6 +505,12 @@ impl RecipeImages {
         };
         self.ledger.put(program, next)?;
         Ok(previous)
+    }
+
+    pub async fn forget(&self, program: &str) -> Result<(), Error> {
+        self.ledger.remove(program)?;
+        self.prune(program, &[]).await;
+        Ok(())
     }
 
     async fn discard(&self, image: &str) {

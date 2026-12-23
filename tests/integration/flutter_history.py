@@ -99,7 +99,18 @@ def verify(browser, width, height):
             click(page, "Clear")
             page.wait_for_function("localStorage.getItem('wordperch.search.recent') === null")
             page.goto(reader + "#/settings/accessibility")
-            expect(page.get_by_role("heading", name="Accessibility")).to_be_visible()
+            phone = page.viewport_size["width"] < 600
+            expect(page.get_by_role("heading", name="Theme & text" if phone else "Accessibility")).to_be_visible()
+            if phone:
+                solid = page.get_by_role("switch", name="Reduce transparency", exact=False)
+                solid.click()
+                expect(solid).to_be_checked()
+                page.reload()
+                accessible(page)
+                expect(solid).to_be_checked()
+                assert not errors, errors
+                print(browser.browser_type.name, "deep links, Back, Forward, overlay, tabs, display setting and reload passed", flush=True)
+                return
             bold = page.get_by_role("switch", name="Bold text", exact=False)
             loose = page.get_by_role("checkbox", name="Loose", exact=True)
             bold.click()

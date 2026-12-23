@@ -4,6 +4,7 @@ import 'conversation.dart';
 extension SpokenStatus on Conversation {
   String status(ReaderStrings w) => switch (phase) {
     TalkPhase.connecting => w.studyVoiceConnecting(account),
+    TalkPhase.ready when muted && canSpeak => w.voiceMuted,
     TalkPhase.ready when lines.isEmpty =>
       canSpeak ? w.studyVoiceReadySpeak : w.studyVoiceReadyType,
     TalkPhase.ready =>
@@ -15,6 +16,8 @@ extension SpokenStatus on Conversation {
     TalkPhase.connecting || TalkPhase.ready => '',
     TalkPhase.listening => w.studyVoiceListening,
     TalkPhase.thinking => w.studyVoiceThinking,
+    TalkPhase.answering when continuous && microphoneOpen && agent.interrupts =>
+      w.voiceAnsweringLive,
     TalkPhase.answering =>
       playing ? w.studyVoiceAnsweringAloud : w.studyVoiceAnswering,
     TalkPhase.timedOut =>
@@ -31,6 +34,12 @@ extension SpokenStatus on Conversation {
     },
     TalkPhase.ended => w.studyVoiceEnded,
   };
+
+  String privacy(ReaderStrings w) => microphoneDenied
+      ? w.phoneVoiceClear
+      : continuous
+      ? w.voiceLivePrivacy
+      : w.phoneVoicePrivacy;
 
   String? goes(ReaderStrings w) =>
       agent.destination.isEmpty ? null : w.voiceGoes(agent.destination);

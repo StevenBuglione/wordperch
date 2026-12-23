@@ -1,0 +1,97 @@
+{
+  "format": 1,
+  "items": [
+    {
+      "id": "wordperch-codex",
+      "file": "wordperch-codex.wasm",
+      "category": "AI",
+      "icon": "chatgpt",
+      "name": "ChatGPT",
+      "summary": "Ask about your books with your ChatGPT plan",
+      "gets": [
+        "Explanations, chats, recaps and quizzes from ChatGPT",
+        "Live voice conversations about what you're reading"
+      ],
+      "know": [
+        "It uses your own ChatGPT plan. WordPerch charges nothing.",
+        "Only the person who installs it can use it for now, until OpenAI says how other people's accounts may run on a shared server."
+      ],
+      "sees": [
+        "Your question and the passages it needs",
+        "What you say, in live voice"
+      ]
+    },
+    {
+      "id": "wordperch-claude",
+      "file": "wordperch-claude.wasm",
+      "category": "AI",
+      "icon": "claude",
+      "name": "Claude",
+      "summary": "Ask about your books with your Claude plan",
+      "gets": [
+        "Explanations, chats, recaps and quizzes from Claude"
+      ],
+      "know": [
+        "Each reader signs in with their own Claude account. WordPerch charges nothing."
+      ],
+      "sees": [
+        "Your question and the passages it needs"
+      ]
+    },
+    {
+      "id": "wordperch-opencode",
+      "file": "wordperch-opencode.wasm",
+      "category": "AI",
+      "icon": "openrouter",
+      "name": "OpenRouter / API keys",
+      "summary": "Free and paid models with your own key",
+      "gets": [
+        "Explanations, chats, recaps and quizzes from many models",
+        "Free models that never spend from your key"
+      ],
+      "know": [
+        "Each reader adds their own OpenRouter key.",
+        "Free models may keep and use what you send to improve their service."
+      ],
+      "sees": [
+        "Your question and the passages it needs"
+      ]
+    },
+    {
+      "id": "wordperch-stump",
+      "file": "wordperch-stump.wasm",
+      "category": "LIBRARIES",
+      "icon": "stump",
+      "name": "Stump",
+      "summary": "Read the books on your Stump server",
+      "gets": [
+        "Your Stump library beside your other books"
+      ],
+      "know": [
+        "It works with Stump 0.1.16 and needs a personal API key from it.",
+        "Add the library under Libraries once this is installed."
+      ],
+      "sees": [
+        "The books and folders on the Stump server you connect"
+      ]
+    },
+    {
+      "id": "openlibrary",
+      "file": "openlibrary.wasm",
+      "category": "BOOK_DETAILS",
+      "icon": "open_library",
+      "name": "Open Library",
+      "summary": "Publication years, subjects and page counts",
+      "gets": [
+        "Suggested details for books that are missing them",
+        "First publication year, subjects and page count on a book's page"
+      ],
+      "know": [
+        "It is free and needs no account."
+      ],
+      "sees": [
+        "The titles and authors of your books, which it sends to openlibrary.org"
+      ]
+    }
+  ]
+}

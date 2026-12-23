@@ -6,6 +6,9 @@
 #[path = "sessions/local.rs"]
 mod standalone;
 
+#[path = "sessions/setup.rs"]
+mod setup;
+
 use rusqlite::{Connection, params};
 use wordperch_accounts::owner::{self, Claim};
 use wordperch_accounts::{display, reader};
@@ -444,42 +447,6 @@ fn a_kavita_key_is_relinked_for_the_same_account_and_unlinked_with_every_session
     ));
     let missing = store.write(|tx| kavita::unlink(tx, &grant.id, &handle, now));
     assert!(matches!(missing, Err(Error::Failure("credential_not_found"))));
-}
-
-#[test]
-fn setup_tracks_the_household() {
-    use wordperch_accounts::household::{self, Change};
-    let (_dir, store) = store();
-    let states = |p: &household::Progress| p.steps.iter().map(|s| s.state).collect::<Vec<_>>();
-    let progress = store.read(household::progress).unwrap();
-    assert_eq!(states(&progress), ["done", "todo", "todo", "todo", "todo"]);
-    assert_eq!(progress.next, Some("library"));
-    let change = |step: Option<&str>, action: &str| {
-        let change = Change {
-            step: step.map(str::to_owned),
-            action: action.to_owned(),
-        };
-        store.write(|tx| household::change(tx, &change))
-    };
-    let skipped = change(Some("library"), "skip").unwrap();
-    assert_eq!(states(&skipped), ["done", "skipped", "skipped", "skipped", "skipped"]);
-    assert!(change(Some("owner"), "skip").is_err());
-    assert!(change(Some("invite"), "done").is_err());
-    library(&store);
-    let resumed = change(Some("library"), "resume").unwrap();
-    assert_eq!(states(&resumed), ["done", "done", "todo", "todo", "todo"]);
-    let seen = change(Some("preview"), "done").unwrap();
-    assert_eq!(seen.next, Some("invite"));
-    let stored: String = store
-        .read(|db| {
-            Ok::<_, wordperch_accounts::Error>(db.query_row(
-                "SELECT value FROM server_setting WHERE name='setup_progress'",
-                [],
-                |r| r.get(0),
-            )?)
-        })
-        .unwrap();
-    assert_eq!(stored, r#"{"skipped":[],"seen":["preview"],"dismissed":false}"#);
 }
 
 fn recorded_kavita_key() -> (wordperch_crypto::tink::Aead, serde_json::Value) {

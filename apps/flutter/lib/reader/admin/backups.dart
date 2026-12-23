@@ -15,8 +15,9 @@ import 'phone_style.dart';
 import 'restore_progress.dart';
 
 class BackupsPage extends StatefulWidget {
-  const BackupsPage(this.api, {super.key});
+  const BackupsPage(this.api, {this.framed = true, super.key});
   final Api api;
+  final bool framed;
 
   static Future<void> open(BuildContext context, Api api) =>
       Navigator.of(context).push<void>(
@@ -248,24 +249,28 @@ class _BackupsPageState extends State<BackupsPage> {
   ], title: context.words.backupsSaved);
 
   @override
-  Widget build(BuildContext context) =>
-      PhoneOwnerStyle(
-        child: PhoneSettingsPage(
-          _watch == null
-              ? context.words.backupsTitle
-              : context.words.backupsRestoring,
-          [
-            Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 760),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: _content(),
+  Widget build(BuildContext context) => !widget.framed
+      ? Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _content(),
+        )
+      : PhoneOwnerStyle(
+          child: PhoneSettingsPage(
+            _watch == null
+                ? context.words.backupsTitle
+                : context.words.backupsRestoring,
+            [
+              Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: _content(),
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-      );
+            ],
+          ),
+        );
 }

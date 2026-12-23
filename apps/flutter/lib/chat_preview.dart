@@ -1,0 +1,363 @@
+import 'dart:async';
+import 'dart:js_interop';
+
+import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'data/device_storage.dart';
+import 'data/reading_settings.dart';
+import 'domain/chat_attachment.dart';
+import 'reader/application.dart';
+import 'reader/composer/desk.dart';
+import 'reader/composer/dock.dart';
+import 'reader/composer/extras.dart';
+import 'reader/composer/page.dart';
+import 'reader/device_style.dart';
+import 'reader/listen_view.dart';
+import 'reader/live/talk.dart';
+import 'reader/voice/live.dart';
+import 'reader/voice/talk.dart';
+import 'reader/workspace_control.dart';
+import 'speech/speaker.dart';
+import 'speech/speech_input.dart';
+import 'studio/chat_preview/frame.dart';
+import 'studio/chat_preview/live.dart';
+import 'studio/chat_preview/server.dart';
+import 'studio/chat_preview/speech.dart';
+import 'studio/library.dart';
+import 'studio/sample_chapter.dart';
+import 'studio/speech.dart';
+
+@JS('wpPreview')
+external set _drive(JSFunction command);
+
+Future<void> main() => runZoned(
+  _start,
+  zoneValues: {Speaker: SampleNarrator.new, SpeechInput: PreviewSpeech.new},
+);
+
+Future<void> _start() async {
+  final query = Uri.base.queryParameters;
+  final storage = DeviceStorage({
+    'welcomed': '1',
+    'ui.language': 'en',
+    if (query['theme'] == 'paper') 'mode': 'PAPER',
+  });
+  await storage.isolate(() async {
+    WidgetsFlutterBinding.ensureInitialized();
+    final style = DeviceStyle(await ReadingSettings.open(null));
+    final library = StudioLibrary('standard');
+    final server = ChatPreviewState();
+    late final ChatPreviewClient client;
+    final look = PreviewLook(
+      width: double.tryParse(query['w'] ?? '') ?? 402,
+      height: double.tryParse(query['h'] ?? '') ?? 874,
+      scale: double.tryParse(query['scale'] ?? '') ?? 1,
+      still: query['motion'] == 'reduced',
+    );
+    final app = GlobalKey();
+    final api = library.open(
+      tv: false,
+      wrap: (inner) => client = ChatPreviewClient(
+        inner,
+        server,
+        library.books,
+        cover: query['cover'],
+      ),
+    );
+    final talks = PreviewTalks(() => library.books);
+    final steps = PreviewSteps(app, server, client, talks, style, look);
+    runApp(
+      PreviewFrame(
+        look: look,
+        bare: query.containsKey('frame'),
+        style: style,
+        paper: () => style.settings.appearance == Appearance.paper,
+        steps: steps.all,
+        child: ListenableBuilder(
+          listenable: style,
+          child: ChatExtras(
+            pick: previewFile,
+            thinking: ValueNotifier(ThinkingLevel.balanced),
+            saveTalk: client.saveTalk,
+            child: VoiceScope(
+              talks.create,
+              audio: PreviewSound.new,
+              child: ReaderApplication(
+                api,
+                key: app,
+                style: style,
+                startPath: const ['ask'],
+                navigate: (_) {},
+              ),
+            ),
+          ),
+          builder: (_, child) => child!,
+        ),
+      ),
+    );
+    await steps.settled();
+    if (query['state'] case final String name) await steps.show(name);
+    final show = Zone.current.bindUnaryCallback<Future<void>, String>(
+      steps.show,
+    );
+    _drive = ((JSString name) => show(name.toDart).toJS).toJS;
+  });
+}
+
+Future<ChatAttachment?> previewFile({required bool photo}) async =>
+    ChatAttachment(
+      kind: photo ? AttachmentKind.photo : AttachmentKind.file,
+      title: photo ? 'Photo' : 'Reading list.pdf',
+    );
+
+class PreviewSteps {
+  PreviewSteps(
+    this.root,
+    this.server,
+    this.client,
+    this.talks,
+    this.style,
+    this.look,
+  );
+  final ChatPreviewClient client;
+  final PreviewTalks talks;
+  final GlobalKey root;
+  final ChatPreviewState server;
+  final DeviceStyle style;
+  final PreviewLook look;
+
+  static const names = {
+    'new': 'New chat',
+    'conversation': 'A conversation',
+    'answering': 'Answering',
+    'context': 'With a passage',
+    'next': 'Next question waiting',
+    'listening': 'While listening',
+    'unsent': 'Not sent',
+    'offline': 'Offline',
+    'unconnected': 'No AI account',
+    'talk': 'Talk',
+    'talkListening': 'Talk while listening',
+    'live-connecting': 'Connecting',
+    'live-listening': 'Listening',
+    'live-thinking': 'Thinking',
+    'live-speaking': 'Speaking',
+    'live-interrupted': 'Interrupted',
+    'live-muted': 'Muted',
+    'live-reconnecting': 'Reconnecting',
+    'live-lost': 'Connection lost',
+    'live-denied': 'No microphone',
+    'live-turns': 'A voice that takes turns',
+    'live-asks': 'First time with a voice',
+  };
+
+  List<PreviewStep> get all => [
+    for (final entry in names.entries)
+      (title: entry.value, run: () => unawaited(show(entry.key))),
+    (
+      title: 'Light or dark',
+      run: () => style.change(
+        (s) => s.chooseAppearance(
+          s.appearance == Appearance.paper ? Appearance.dark : Appearance.paper,
+        ),
+      ),
+    ),
+    (
+      title: 'Text size',
+      run: () => look.change(
+        scale: look.scale == 1
+            ? 1.35
+            : look.scale < 1.5
+            ? 2
+            : 1,
+      ),
+    ),
+    (
+      title: 'Smaller phone',
+      run: () => look.change(
+        width: look.width == 402 ? 360 : 402,
+        height: look.width == 402 ? 800 : 874,
+      ),
+    ),
+    (title: 'Reduced motion', run: () => look.change(still: !look.still)),
+  ];
+
+  ChatDesk? get desk {
+    ChatDesk? found;
+    void visit(Element element) {
+      if (element.widget case final ChatPage page) found = page.desk;
+      if (found == null) element.visitChildren(visit);
+    }
+
+    root.currentContext?.visitChildElements(visit);
+    return found;
+  }
+
+  T? _find<T>(bool Function(Element element) wanted, T Function(Element) take) {
+    T? found;
+    void visit(Element element) {
+      if (found != null) return;
+      if (wanted(element)) {
+        found = take(element);
+        return;
+      }
+      element.visitChildren(visit);
+    }
+
+    root.currentContext?.visitChildElements(visit);
+    return found;
+  }
+
+  WorkspaceControl? get workspace => _find(
+    (element) =>
+        element is StatefulElement && element.state is WorkspaceControl,
+    (element) => (element as StatefulElement).state as WorkspaceControl,
+  );
+
+  ChatDock? get dock => _find(
+    (element) => element.widget is ChatDock,
+    (element) => element.widget as ChatDock,
+  );
+
+  LiveTalk? get talking => switch (dock?.live) {
+    final now? when now.on.value => now,
+    _ => null,
+  };
+
+  void talk() => dock?.talk?.call();
+
+  Future<void> listen() async {
+    await settled();
+    final chat = desk;
+    final book = dock?.live?.subject ?? chat?.chat.book;
+    final app = workspace;
+    if (chat == null || book == null || app == null) return;
+    if (app.reading == null) app.listen(book);
+    for (var i = 0; i < 80 && app.reading == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final view = _find(
+        (element) => element.widget is ListenView,
+        (element) => (element as StatefulElement).state,
+      );
+      if (view is! Minimizable || i < 16) continue;
+      (view as Minimizable).minimize();
+      break;
+    }
+    for (var i = 0; i < 60 && app.reading == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    final player = app.reading?.player;
+    if (player != null && !player.canPause) player.toggle();
+    app.showChat();
+  }
+
+  Future<void> settled() async {
+    for (var i = 0; i < 100; i++) {
+      final ready = desk;
+      if (ready != null && ready.chat.models != null && ready.book != null) {
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+  }
+
+  Future<void> show(String name) async {
+    if (name.startsWith('pace')) {
+      timeDilation = double.parse(name.substring(4));
+      return;
+    }
+    final chat = desk;
+    if (chat == null) return;
+    if (talking case final now?) {
+      await now.end();
+      now.gone();
+    }
+    talks
+      ..hold = null
+      ..opened = 0;
+    if (name.startsWith('live-')) {
+      final state = name.substring(5);
+      final turns = state == 'turns';
+      client
+        ..speaker = turns ? 'home' : 'chatgpt'
+        ..allow(yes: state != 'asks');
+      talks.hold = PreviewHold.values.asNameMap()[state];
+      workspace?.showChat();
+      chat.fresh();
+      await dock?.live?.findVoices();
+      talk();
+      final next = switch (state) {
+        'muted' => LivePhase.listening,
+        'reconnecting' => LivePhase.ended,
+        _ => null,
+      };
+      if (next == null) return;
+      for (var i = 0; i < 80; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        final now = talking;
+        if (now?.phase != next) continue;
+        return state == 'muted' ? now?.toggleMute() : now?.tryAgain();
+      }
+      return;
+    }
+    client
+      ..speaker = 'chatgpt'
+      ..allow(yes: true);
+    await dock?.live?.findVoices();
+    workspace?.showChat();
+    if (chat.chat.responding) await chat.chat.stop();
+    chat.focus.unfocus();
+    if (server.offline || !server.connected) {
+      server.change(offline: false, connected: true);
+      chat.reachable = true;
+      await chat.chat.refreshModels();
+    }
+    chat.clear();
+    if (!name.toLowerCase().endsWith('listening')) {
+      workspace?.stopListening();
+    }
+    switch (name) {
+      case 'talk':
+        chat.fresh();
+        talk();
+      case 'talkListening':
+        chat.fresh();
+        await listen();
+        talk();
+      case 'listening':
+        chat.fresh();
+        await listen();
+        await chat.open('crossing');
+      case 'conversation':
+        await chat.open('crossing');
+      case 'answering':
+        chat.fresh();
+        await chat.send(words: 'Why does the old map matter?');
+      case 'context':
+        chat
+          ..fresh()
+          ..attach(ChatAttachment.quote(riverLine, book: 'test', chapter: 1))
+          ..focus.requestFocus();
+      case 'next':
+        chat.fresh();
+        await chat.send(words: 'Why does the old map matter?');
+        await chat.send(words: 'And who made the second one?');
+      case 'unsent':
+        await chat.open('crossing');
+        server.change(fails: true);
+        await chat.send(words: 'Did Jory know about the door?');
+      case 'offline':
+        await chat.open('crossing');
+        server.change(offline: true);
+        chat.write('Did Jory know about the door?');
+        chat.reachable = false;
+      case 'unconnected':
+        chat.fresh();
+        server.change(connected: false);
+        await chat.chat.refreshModels();
+      default:
+        chat.fresh();
+    }
+  }
+}

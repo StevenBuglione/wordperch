@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/release.dart';
 import '../data/wordperch_accounts.dart';
-import '../kit.dart';
 import 'accessibility.dart';
 import 'account_enrollment.dart';
 import 'account_preferences.dart';
@@ -16,13 +15,10 @@ import 'download_controls.dart';
 import 'i18n/language.dart';
 import 'i18n/language_picker.dart';
 import 'inbox.dart';
-import 'intelligence/accounts.dart';
 import 'library_session.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
-import 'pairing.dart';
 import 'passkey_settings.dart';
 import 'pending_notes.dart';
-import 'primary_bar.dart';
 import 'provider_sign_in.dart';
 import 'reader_exit.dart';
 import 'session_host.dart';
@@ -30,12 +26,13 @@ import 'settings/frame.dart';
 import 'settings/heading.dart';
 import 'settings/item.dart';
 import 'settings/menu.dart';
-import 'settings/phone_rows.dart';
+import 'settings/phone_settings.dart';
 import 'settings/reading.dart';
 import 'settings/summary.dart';
 import 'settings/version.dart';
 import 'settings/voice.dart';
 import 'shelves.dart';
+import 'slots.dart';
 import 'tab_settings.dart';
 import 'typefaces.dart';
 
@@ -65,15 +62,17 @@ class _ReaderSettingsState extends State<ReaderSettings> {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => displayOf(context).mobile
+      ? PhoneSettings(session, initial: widget.initial)
+      : _wide(context);
+
+  Widget _wide(BuildContext context) {
     final w = context.words;
     final style = StyleScope.of(context);
     final personal = !session.api.isDisplay;
     final asks = session.reader.canAsk && !session.offline;
     final name = session.reader.name;
-    final phone = displayOf(context).mobile;
-    Widget group(List<Widget> rows, {String? footer}) =>
-        phone ? PhoneGroup(rows, footer: footer) : Column(children: rows);
+    Widget group(List<Widget> rows) => Column(children: rows);
 
     SettingsSection simple(
       String id,
@@ -85,12 +84,10 @@ class _ReaderSettingsState extends State<ReaderSettings> {
       id,
       title,
       icon,
-      phone
-          ? PhoneSettingsPage(title, children)
-          : PreferencePage(
-              title,
-              ListView(padding: const EdgeInsets.all(12), children: children),
-            ),
+      PreferencePage(
+        title,
+        ListView(padding: const EdgeInsets.all(12), children: children),
+      ),
       summary: summary,
     );
     return FutureBuilder(
@@ -112,9 +109,6 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                 w.settingsSectionReading,
                 Icons.menu_book_outlined,
                 ReadingSettingsPage(
-                  focusProfile: displayOf(context).mobile
-                      ? session.focusProfile
-                      : null,
                   fonts: session.fonts,
                   downloads: session.downloads,
                 ),
@@ -140,7 +134,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                 'intelligence',
                 w.settingsSectionIntelligence,
                 Icons.auto_awesome_outlined,
-                IntelligenceAccounts(session),
+                aiAccountsPage(session),
                 summary: w.settingsIntelligenceSummary,
                 location: const ReaderLocation([
                   'settings',
@@ -195,21 +189,21 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                 group([
                   SettingsItem(
                     w.settingsAiLog,
-                    detail: phone ? null : w.settingsAiLogNote,
+                    detail: w.settingsAiLogNote,
                     disclose: true,
                     onTap: () => openPreference<void>(
                       context,
                       ReadingLog(session.account),
                     ),
                   ),
-                ], footer: w.settingsAiLogNote),
+                ]),
               ]),
             if (personal)
               SettingsSection(
                 'devices',
                 w.settingsSectionDevices,
                 Icons.devices_rounded,
-                DevicesPage(session),
+                devicesPage(session),
                 summary: facts.devices?.toString() ?? '',
                 location: const ReaderLocation([
                   'settings',
@@ -224,7 +218,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
               'notifications',
               w.settingsSectionNotifications,
               Icons.notifications_none_rounded,
-              SyncedPreferences(session, open: widget.open),
+              SyncedPreferences(session),
               summary: w.appTabInbox,
             ),
             if (style != null)
@@ -261,26 +255,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                 summary: w.settingsYourLibraries,
               ),
             simple('account', w.settingsAccount, Icons.person_outline, [
-              if (phone)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 30),
-                  child: Column(
-                    children: [
-                      ExcludeSemantics(child: AccountPortrait(name, 86)),
-                      const SizedBox(height: 10),
-                      text(
-                        name,
-                        27,
-                        bold: true,
-                        tracking: -.5,
-                        align: TextAlign.center,
-                      ),
-                      text(w.clientReadingAccount, 18, color: muted),
-                    ],
-                  ),
-                )
-              else
-                SettingsItem(name, detail: w.clientReadingAccount),
+              SettingsItem(name, detail: w.clientReadingAccount),
               if (session.access.browser) ProviderSignIn(session.access),
               if (style == null) ...[
                 group([

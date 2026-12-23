@@ -51,6 +51,23 @@ pub struct SignedInDevice {
 pub struct SignedInDevices {
     #[wire(description = "This device first, then the most recently used")]
     pub devices: Vec<SignedInDevice>,
+    #[wire(
+        description = "Whether signing out all the others takes the account password. A device that may open administration doesn't need it."
+    )]
+    pub password_to_sign_out_others: bool,
+}
+
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SignOutOthers {
+    #[serde(default)]
+    #[wire(
+        optional,
+        nullable,
+        max_length = 1024,
+        description = "The account password, when passwordToSignOutOthers says it is needed"
+    )]
+    pub password: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
@@ -97,6 +114,12 @@ pub struct HouseholdDevices {
     pub devices: Vec<HouseholdDevice>,
 }
 
+impl std::fmt::Debug for SignOutOthers {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SignOutOthers").finish_non_exhaustive()
+    }
+}
+
 pub(super) fn register(registry: &mut crate::wire::Registry) {
     registry.include::<DeviceName>();
     registry.include::<HouseholdDevice>();
@@ -106,4 +129,5 @@ pub(super) fn register(registry: &mut crate::wire::Registry) {
     registry.include::<SignedInDevice>();
     registry.include::<SignedInDeviceKind>();
     registry.include::<SignedInDevices>();
+    registry.include::<SignOutOthers>();
 }

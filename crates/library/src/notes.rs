@@ -84,21 +84,30 @@ pub fn book_of(db: &Connection, note: &str) -> Result<String> {
         .ok_or(Error::Failure("note_not_found"))
 }
 
-pub fn newest_edition(db: &Connection, book: &str, principal: &str) -> rusqlite::Result<Option<String>> {
-    let latest = db
-        .query_row_cached(
-            "SELECT c.edition_id FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
-             WHERE c.principal_id=? AND e.series_id=? ORDER BY (e.text_version = 'wp-pdf-text-1'), c.saved_at DESC LIMIT 1",
-            [principal, book],
-            |r| r.get(0),
-        )
-        .optional()?;
-    if latest.is_some() {
-        return Ok(latest);
+fn opened_edition(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Option<String>> {
+    db.query_row_cached(
+        "SELECT edition_id FROM reader_open_edition WHERE principal_id=?1
+           AND (book_id=?2 OR book_id IN (SELECT alias FROM work_alias WHERE work_id=?2))
+         ORDER BY opened_at DESC LIMIT 1",
+        [principal, book],
+        |r| r.get(0),
+    )
+    .optional()
+}
+
+pub fn edition_for(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Option<String>> {
+    let canonical = crate::works::canonical(db, book)?;
+    let book = canonical.as_str();
+    if let Some(opened) = opened_edition(db, principal, book)? {
+        return Ok(Some(opened));
     }
     db.query_row_cached(
-        "SELECT e.id FROM reading_edition e WHERE e.series_id=? ORDER BY (e.text_version = 'wp-pdf-text-1'), e.rowid DESC LIMIT 1",
-        [book],
+        "SELECT e.id FROM reading_edition e
+         LEFT JOIN reading_checkpoint c ON c.edition_id = e.id AND c.principal_id = ?1
+         WHERE e.series_id = ?2 OR e.series_id IN (SELECT alias FROM work_alias WHERE work_id = ?2)
+         ORDER BY (e.text_version = 'wp-pdf-text-1'), (c.revision IS NOT NULL) DESC, c.saved_at DESC, e.rowid DESC
+         LIMIT 1",
+        [principal, book],
         |r| r.get(0),
     )
     .optional()
@@ -158,6 +167,26 @@ fn valid_offsets(units: &[u16], start: usize, end: usize) -> bool {
     start <= end && end <= units.len() && boundary(start) && boundary(end)
 }
 
+pub(crate) fn remember(db: &Connection, note: &str) -> Result<()> {
+    db.execute(
+        "INSERT INTO reader_note_place(note_id, edition_id, href, start_offset, end_offset, quote, chapter)
+         SELECT n.id, n.edition_id, n.href, n.start_offset, n.end_offset, n.quote, n.chapter
+         FROM reader_note n JOIN reading_edition e ON e.id=n.edition_id WHERE n.id=?
+         ON CONFLICT(note_id, edition_id) DO UPDATE SET href=excluded.href, start_offset=excluded.start_offset,
+            end_offset=excluded.end_offset, quote=excluded.quote, chapter=excluded.chapter",
+        [note],
+    )?;
+    Ok(())
+}
+
+fn forget_place(db: &Connection, note: &str, edition: &str) -> Result<()> {
+    db.execute(
+        "DELETE FROM reader_note_place WHERE note_id=? AND edition_id=?",
+        [note, edition],
+    )?;
+    Ok(())
+}
+
 pub fn place(db: &Connection, principal: &str, note: &str, edition: &str, spot: &Place, now: i64) -> Result<Note> {
     owned(db, principal, note)?;
     let text = section(db, edition, &spot.href)?.ok_or(Error::Failure("invalid_note"))?;
@@ -174,6 +203,8 @@ pub fn place(db: &Connection, principal: &str, note: &str, edition: &str, spot: 
         return Err(Error::Failure("invalid_note"));
     }
     let chapter = chapter(db, edition, &spot.href)?;
+    remember(db, note)?;
+    forget_place(db, note, edition)?;
     db.execute(
         "UPDATE reader_note SET edition_id=?, href=?, start_offset=?, end_offset=?, quote=COALESCE(?, quote), chapter=?, placement=NULL, updated_at=?
          WHERE id=?",
@@ -188,6 +219,13 @@ pub fn place(db: &Connection, principal: &str, note: &str, edition: &str, spot: 
 
 pub fn leave(db: &Connection, principal: &str, note: &str) -> Result<()> {
     owned(db, principal, note)?;
+    if let Some(edition) = edition_for(db, principal, &book_of(db, note)?)? {
+        forget_place(db, note, &edition)?;
+        db.execute(
+            "INSERT INTO reader_note_place(note_id, edition_id) VALUES(?,?)",
+            [note, &edition],
+        )?;
+    }
     db.execute("UPDATE reader_note SET placement='left' WHERE id=?", [note])?;
     Ok(())
 }
@@ -220,20 +258,6 @@ pub fn validate(input: &Input) -> Result<()> {
 
 pub fn section_length(db: &Connection, edition: &str, href: &str) -> rusqlite::Result<Option<usize>> {
     Ok(section(db, edition, href)?.map(|text| utf16::utf16_len(&text)))
-}
-
-pub fn edition_for(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Option<String>> {
-    db.query_row_cached(
-        "SELECT e.id FROM reading_edition e
-         LEFT JOIN edition_metadata m ON m.edition_id = e.id
-         LEFT JOIN reading_checkpoint c ON c.edition_id = e.id AND c.principal_id = ?
-         WHERE e.series_id = ?
-         ORDER BY (e.text_version = 'wp-pdf-text-1'), (c.revision IS NOT NULL) DESC, e.rowid DESC
-         LIMIT 1",
-        [principal, book],
-        |r| r.get(0),
-    )
-    .optional()
 }
 
 pub fn has_edition(db: &Connection, book: &str) -> rusqlite::Result<bool> {

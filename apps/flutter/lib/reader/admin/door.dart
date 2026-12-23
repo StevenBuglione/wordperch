@@ -13,6 +13,7 @@ import '../components.dart';
 import '../devices/approval_prompt.dart';
 import '../devices/words.dart';
 import '../i18n/language.dart';
+import '../lock/scope.dart';
 import '../phone_sign_in.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
@@ -28,6 +29,7 @@ class AdminEntrance extends StatefulWidget {
 
 class _AdminEntrance extends State<AdminEntrance> {
   late final door = AdminDoor(widget.access.api);
+  late final _lock = AppLockScope.of(context);
   AdminAccess? access;
   BiometricKind kind = BiometricKind.none;
   Timer? next;
@@ -48,6 +50,7 @@ class _AdminEntrance extends State<AdminEntrance> {
   }
 
   Future<void> load() async {
+    final lock = _lock;
     AdminAccess? found;
     var biometric = BiometricKind.none;
     try {
@@ -68,6 +71,7 @@ class _AdminEntrance extends State<AdminEntrance> {
     if (waiting != null) {
       follow();
     } else if (found != null && found.trusted && found.deviceSecret) {
+      await lock?.whenOpen();
       await open();
     }
   }
@@ -176,6 +180,7 @@ class _AdminEntrance extends State<AdminEntrance> {
       access = await door.access();
       return null;
     });
+    await _lock?.whenOpen();
     if (mounted && access?.trusted == true) await open();
   }
 

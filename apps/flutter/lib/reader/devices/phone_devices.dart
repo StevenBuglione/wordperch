@@ -14,6 +14,7 @@ import '../library_session.dart';
 import '../settings/heading.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
+import 'approval_prompt.dart';
 import 'connect_tv.dart';
 import 'phone_device.dart';
 import 'words.dart';
@@ -28,7 +29,7 @@ class PhoneDevices extends StatefulWidget {
 
 class _PhoneDevices extends State<PhoneDevices> {
   late final service = Devices(widget.session.api);
-  late Future<List<SignedInDevice>> devices = service.mine();
+  late Future<SignedInDevices> devices = service.mine();
   bool busy = false;
 
   @override
@@ -61,23 +62,40 @@ class _PhoneDevices extends State<PhoneDevices> {
     refresh();
   }
 
-  Future<void> signOutOthers() async {
+  Future<void> signOutOthers({required bool withPassword}) async {
     if (busy) return;
     final w = context.words;
-    final agreed = await ownerDecision(
-      context,
-      w.devicesSignOutOthersAsk,
-      w.devicesSignOutOthersNote,
-      w.devicesSignOutOthersDo,
-      destructive: true,
-    );
-    if (agreed != true || !mounted) return;
+    String? password;
+    if (withPassword) {
+      password = await adminPassword(
+        context,
+        title: w.devicesSignOutOthersAsk,
+        detail: w.devicesSignOutOthersNote,
+        ok: w.devicesSignOutOthersDo,
+      );
+      if (password == null) return;
+    } else {
+      final agreed = await ownerDecision(
+        context,
+        w.devicesSignOutOthersAsk,
+        w.devicesSignOutOthersNote,
+        w.devicesSignOutOthersDo,
+        destructive: true,
+      );
+      if (agreed != true) return;
+    }
+    if (!mounted) return;
     setState(() => busy = true);
     try {
-      await service.signOutOthers();
+      await service.signOutOthers(password: password);
       if (mounted) toast(context, w.devicesSignedOutOthers);
     } on Object catch (e) {
-      if (mounted) toast(context, humanError(e));
+      if (mounted) {
+        toast(context, switch (e) {
+          ApiFailure(code: 'admin_proof_rejected') => w.adminDoorWrongPassword,
+          _ => humanError(e),
+        });
+      }
     }
     if (!mounted) return;
     busy = false;
@@ -109,7 +127,7 @@ class _PhoneDevices extends State<PhoneDevices> {
       Pending(
         devices,
         (all) {
-          final found = DeviceGroups(all);
+          final found = DeviceGroups(all.devices);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -137,7 +155,11 @@ class _PhoneDevices extends State<PhoneDevices> {
                   SettingsItem(
                     w.devicesSignOutOthers,
                     action: SettingAction.destructive,
-                    onTap: busy ? null : signOutOthers,
+                    onTap: busy
+                        ? null
+                        : () => signOutOthers(
+                            withPassword: all.passwordToSignOutOthers,
+                          ),
                   ),
                 ], footer: w.devicesSignOutOthersNote),
             ],

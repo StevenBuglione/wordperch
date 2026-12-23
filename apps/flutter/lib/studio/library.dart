@@ -43,7 +43,10 @@ class StudioLibrary {
   final printed = PrintedSamples();
   final String state;
   final covers = Covers();
-  late final notes = SampleNotebook(state == 'empty' || state == 'unshared');
+  late final notes = SampleNotebook(
+    state == 'empty' || state == 'unshared',
+    carried: state == 'edition',
+  );
   final chats = SampleChats();
   final _reading = SampleReadingActions();
   final _owner = SampleOwner();
@@ -59,7 +62,9 @@ class StudioLibrary {
       ? {}
       : {'minutesPerDay': 15, 'booksPerYear': 12, 'revision': 1};
 
-  final _places = <String, Json>{};
+  late final _places = <String, Json>{
+    if (state == 'edition') 'test': {'href': 'b', 'offset': 0, 'revision': 1},
+  };
   final _talk = SampleTalk();
   late final _organize = SampleBookLists(books, _places);
   var _failed = false;
@@ -133,12 +138,14 @@ class StudioLibrary {
     };
   }
 
-  Api open({required bool tv}) => fixture(
-    tv: tv,
-    strict: false,
-    intercept: handle,
-    ask: state != 'restricted',
-  );
+  Api open({required bool tv, http.Client Function(http.Client)? wrap}) =>
+      fixture(
+        wrap: wrap,
+        tv: tv,
+        strict: false,
+        intercept: handle,
+        ask: state != 'restricted',
+      );
 
   Future<http.Response?> handle(http.Request r) async {
     final path = r.url.path
@@ -257,6 +264,7 @@ class StudioLibrary {
           paired: _display.paired,
           reading: sampleBooks.first.title,
         ),
+        'passwordToSignOutOthers': !_devices.trusted,
       });
     }
     if (!tv && !_signedOut && path == 'me/devices/sample-tv') {
@@ -298,7 +306,12 @@ class StudioLibrary {
             : http.Response('{"code":"invalid_plugin"}', 422);
       }
       if (path == 'admin/libraries/inbox' && r.method == 'POST') {
-        return jsonReply(_owner.folders.upload(r.bodyBytes.length));
+        return jsonReply(
+          _owner.folders.upload(
+            r.url.queryParameters['name'] ?? 'Sample.epub',
+            r.bodyBytes.length,
+          ),
+        );
       }
       final result = _owner.reply(
         r.method,
@@ -493,7 +506,19 @@ class StudioLibrary {
         },
         'settings': _preferences,
         'revision': _revision,
-        'models': <Json>[],
+        'models': <Json>[
+          if (state == 'owner')
+            for (final name in ['Claude Opus', 'Claude Haiku'])
+              {
+                'id': 'account:sample-${name.split(' ').last.toLowerCase()}',
+                'label': name,
+                'service': 'Claude',
+                'destination': 'anthropic',
+                'billing': 'claude-plan',
+                'status': 'ready',
+                'tasks': ['explain', 'ask', 'recap', 'quiz', 'xray', 'word'],
+              },
+        ],
       });
     }
     if (path.startsWith('me/ai/')) {
@@ -782,7 +807,12 @@ class StudioLibrary {
       'sourceSha256': 'sample-$i',
       'textVersion': '1',
     };
-    if (path.endsWith('/prepare')) return jsonReply(copy);
+    if (path.endsWith('/prepare')) {
+      return jsonReply({
+        ...copy,
+        if (state.startsWith('edition')) 'placeNotice': 'another_edition',
+      });
+    }
     if (path.endsWith('/markup')) {
       final href = request.url.queryParameters['href'];
       final section = href?.length == 1 ? 'abc'.indexOf(href!) : -1;

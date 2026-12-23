@@ -1,12 +1,9 @@
 use std::collections::BTreeSet;
 
-use crate::readers::FACTS;
+use crate::readers::facts;
 
 pub(crate) fn checked() -> BTreeSet<String> {
-    FACTS
-        .iter()
-        .flat_map(|fact| tables_read_by(fact.sql(u64::MAX)))
-        .collect()
+    facts().flat_map(|fact| tables_read_by(fact.sql(u64::MAX))).collect()
 }
 
 fn tables_read_by(sql: &str) -> Vec<String> {

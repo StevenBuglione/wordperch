@@ -27,25 +27,26 @@ class OwnerJobs extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (displayOf(context).readerChrome)
-          OwnerAction(
-            context.words.backupsTitle,
-            Icons.download_outlined,
-            () async {
-              await BackupsPage.open(context, api);
-              await page.reload();
-            },
-          )
-        else
-          OwnerAction(
-            backing
-                ? context.words.adminBackupQueued
-                : context.words.adminBackUpNow,
-            Icons.download_outlined,
-            backing || page.busy
-                ? null
-                : () => page.send(Operation.startBackupJob),
-          ),
+        if (!displayOf(context).mobile)
+          if (displayOf(context).readerChrome)
+            OwnerAction(
+              context.words.backupsTitle,
+              Icons.download_outlined,
+              () async {
+                await BackupsPage.open(context, api);
+                await page.reload();
+              },
+            )
+          else
+            OwnerAction(
+              backing
+                  ? context.words.adminBackupQueued
+                  : context.words.adminBackUpNow,
+              Icons.download_outlined,
+              backing || page.busy
+                  ? null
+                  : () => page.send(Operation.startBackupJob),
+            ),
         for (final group in groups.entries)
           if (group.value.isNotEmpty || group.key == 'Running and waiting') ...[
             section(group.key),

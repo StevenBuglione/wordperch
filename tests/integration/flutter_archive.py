@@ -36,7 +36,11 @@ def verify(engine, width, height):
             page.goto("about:blank")
             page.goto(wp.origin + "/reader/#/settings")
             accessible(page)
-            choose("Privacy")
+            if width < 600:
+                choose("^Account")
+                choose("^Your data")
+            else:
+                choose("Privacy")
             choose("Export your data")
             original = download()
             with ZipFile(BytesIO(original)) as archive:

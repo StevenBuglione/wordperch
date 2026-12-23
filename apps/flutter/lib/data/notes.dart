@@ -22,6 +22,7 @@ class Annotation {
       revision = note['revision'] as int? ?? 1;
   final String id, bookId, href, quote, body;
   final String? placement;
+  bool get anchoredHere => placement == null;
   final int start, end, revision;
   final int? chapter;
   bool matches(String resource) => anchorQuote(resource, start, end) == quote;

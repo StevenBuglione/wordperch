@@ -15,6 +15,15 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     }
 
     #[inline]
+    fn read_since(db: &Connection, millis: i64) -> Result<bool> {
+        Ok(db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM reading_evidence_writer WHERE last_recorded_ms>=?)",
+            [millis],
+            |row| row.get(0),
+        )?)
+    }
+
+    #[inline]
     fn set_goals(db: &Connection, principal: &str, change: &GoalsChange, now: i64) -> Result<Goals> {
         super::set_goals(db, principal, change, now)
     }

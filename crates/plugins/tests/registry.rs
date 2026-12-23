@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex};
 use serde_json::json;
 use tempfile::TempDir;
 use wordperch_plugins::registry::wire::{InstallRequest, RegistryInput};
-use wordperch_plugins::registry::{Error, Failure, Host, Installed, ListingFields, PackageManifest, Registries};
+use wordperch_plugins::registry::{
+    Consent, Error, Failure, Host, Installed, ListingFields, PackageManifest, Registries,
+};
 use wordperch_store::{Connection, DATABASE_FILE, Store, migrations};
 use wordperch_testkit::registry::{Entry, Registry, Signing};
 
@@ -74,6 +76,7 @@ impl Host for FakeHost {
         package: Vec<u8>,
         permissions: Vec<String>,
         _reviewed: bool,
+        _: Consent,
     ) -> impl Future<Output = Result<Installed, Failure>> + Send {
         std::future::ready(self.install_now(&package, permissions))
     }

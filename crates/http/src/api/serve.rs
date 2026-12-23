@@ -7,8 +7,8 @@ use super::table::admits;
 use super::{
     Api, Respelled, account, admin_access, admission, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask,
     assistant, automations, backups, books, catalog, covers, detail, display, home, jobs, keys, library_setup, limit,
-    mcp, metadata, oidc, opds, owner, plugins, push, readers, reading, reading_apps, script_keys, sessions, setup,
-    sign_in, signed_in, speech, study, study_ops, updates, voice,
+    marketplace, mcp, metadata, oidc, opds, owner, plugins, push, readers, reading, reading_apps, script_keys,
+    sessions, setup, sign_in, signed_in, speech, study, study_ops, updates, voice,
 };
 use crate::Services;
 
@@ -57,15 +57,15 @@ impl<S: Services> Api<S> {
         }
         let signs_in = route.signs_in();
         let reply = match route {
-            Route::Setup(route) => self.setup(request, route, ready).await,
-            Route::Devices(route) => Ok(self.devices(request, route).await),
-            Route::Keys(route) => Ok(self.keys(request, route).await),
-            Route::SignIn(route) => Ok(self.sign_in(request, route).await),
-            Route::SignedIn(route) => Ok(signed_in::serve(self, request, route).await),
-            Route::AdminAccess(route) => Ok(admin_access::serve(self, request, route).await),
-            Route::Library(route) => self.library(request, route).await,
-            Route::Linked(route) => self.linked(request, route).await,
-            Route::Assisted(route) => self.assisted(request, route).await,
+            Route::Setup(route) => Box::pin(self.setup(request, route, ready)).await,
+            Route::Devices(route) => Ok(Box::pin(self.devices(request, route)).await),
+            Route::Keys(route) => Ok(Box::pin(self.keys(request, route)).await),
+            Route::SignIn(route) => Ok(Box::pin(self.sign_in(request, route)).await),
+            Route::SignedIn(route) => Ok(Box::pin(signed_in::serve(self, request, route)).await),
+            Route::AdminAccess(route) => Ok(Box::pin(admin_access::serve(self, request, route)).await),
+            Route::Library(route) => Box::pin(self.library(request, route)).await,
+            Route::Linked(route) => Box::pin(self.linked(request, route)).await,
+            Route::Assisted(route) => Box::pin(self.assisted(request, route)).await,
         }?;
         if let Some(token) = signs_in.then(|| signed_in::issued::<S>(&reply)).flatten() {
             signed_in::welcome(self, &told, token).await;
@@ -170,6 +170,7 @@ impl<S: Services> Api<S> {
             Linked::Push(route) => push::serve(self, request, route).await,
             Linked::Automations(route) => automations::serve(self, request, route).await,
             Linked::Plugins(route) => plugins::serve(self, request, route).await,
+            Linked::Marketplace(route) => marketplace::serve(self, request, route).await,
             Linked::Agents(route) => agents::serve(self, request, route).await,
             Linked::Speech(route) => speech::serve(self, request, route).await,
             Linked::Backups(route) => backups::serve(self, request, route).await,

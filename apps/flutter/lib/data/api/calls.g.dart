@@ -1352,8 +1352,8 @@ final class ApiCalls {
     return _decode(() => SignedInDevices.fromJson(_json(reply) as Json));
   }
 
-  Future<void> signOutMyOtherDevices({String? reader}) async {
-    await api.call(Operation.signOutMyOtherDevices, reader: reader);
+  Future<void> signOutMyOtherDevices({required SignOutOthers body, String? reader}) async {
+    await api.call(Operation.signOutMyOtherDevices, body: body.toJson(), reader: reader);
   }
 
   Future<void> renameMyDevice({required String id, required DeviceName body, String? reader}) async {
@@ -1993,6 +1993,55 @@ final class ApiCalls {
     return _decode(() => PluginInfo.fromJson(_json(reply) as Json));
   }
 
+  Future<Marketplace> getMarketplace({String? reader}) async {
+    final reply = await api.call(Operation.getMarketplace, reader: reader);
+    return _decode(() => Marketplace.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> removeMarketplaceItem({required String id, String? signIns, String? reader}) async {
+    await api.call(Operation.removeMarketplaceItem, path: {'id': id}, query: {'signIns': ?signIns}, reader: reader);
+  }
+
+  Future<MarketplaceItem> getMarketplaceItem({required String id, required MarketplaceGet body, String? reader}) async {
+    final reply = await api.call(Operation.getMarketplaceItem, path: {'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => MarketplaceItem.fromJson(_json(reply) as Json));
+  }
+
+  Future<MarketplaceItem> cancelMarketplaceItem({required String id, String? reader}) async {
+    final reply = await api.call(Operation.cancelMarketplaceItem, path: {'id': id}, reader: reader);
+    return _decode(() => MarketplaceItem.fromJson(_json(reply) as Json));
+  }
+
+  Future<PluginUpdates> getPluginUpdates({String? reader}) async {
+    final reply = await api.call(Operation.getPluginUpdates, reader: reader);
+    return _decode(() => PluginUpdates.fromJson(_json(reply) as Json));
+  }
+
+  Future<PluginUpdates> setPluginUpdates({required PluginUpdatesChange body, String? reader}) async {
+    final reply = await api.call(Operation.setPluginUpdates, body: body.toJson(), reader: reader);
+    return _decode(() => PluginUpdates.fromJson(_json(reply) as Json));
+  }
+
+  Future<PluginUpdatesStarted> updateAllPlugins({String? reader}) async {
+    final reply = await api.call(Operation.updateAllPlugins, reader: reader);
+    return _decode(() => PluginUpdatesStarted.fromJson(_json(reply) as Json));
+  }
+
+  Future<PluginUpdates> updatePlugin({required String kind, required String id, required MarketplaceGet body, String? reader}) async {
+    final reply = await api.call(Operation.updatePlugin, path: {'kind': kind, 'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => PluginUpdates.fromJson(_json(reply) as Json));
+  }
+
+  Future<PluginUpdates> postponePluginUpdate({required String kind, required String id, required PluginUpdateLater body, String? reader}) async {
+    final reply = await api.call(Operation.postponePluginUpdate, path: {'kind': kind, 'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => PluginUpdates.fromJson(_json(reply) as Json));
+  }
+
+  Future<PluginUpdates> goBackPluginUpdate({required String kind, required String id, String? reader}) async {
+    final reply = await api.call(Operation.goBackPluginUpdate, path: {'kind': kind, 'id': id}, reader: reader);
+    return _decode(() => PluginUpdates.fromJson(_json(reply) as Json));
+  }
+
   Future<Home> readerHome({String? query, int? wpm, int? utcOffset, String? reader}) async {
     final reply = await api.call(Operation.readerHome, query: {'query': ?query, 'wpm': ?wpm?.toString(), 'utcOffset': ?utcOffset?.toString()}, reader: reader);
     return _decode(() => Home.fromJson(_json(reply) as Json));
@@ -2586,6 +2635,15 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.adminPluginEnable, 200) => PluginInfo.fromJson(json as Json),
     (Operation.adminPluginDisable, 200) => PluginInfo.fromJson(json as Json),
     (Operation.adminPluginSettings, 200) => PluginInfo.fromJson(json as Json),
+    (Operation.getMarketplace, 200) => Marketplace.fromJson(json as Json),
+    (Operation.getMarketplaceItem, 202) => MarketplaceItem.fromJson(json as Json),
+    (Operation.cancelMarketplaceItem, 200) => MarketplaceItem.fromJson(json as Json),
+    (Operation.getPluginUpdates, 200) => PluginUpdates.fromJson(json as Json),
+    (Operation.setPluginUpdates, 200) => PluginUpdates.fromJson(json as Json),
+    (Operation.updateAllPlugins, 202) => PluginUpdatesStarted.fromJson(json as Json),
+    (Operation.updatePlugin, 202) => PluginUpdates.fromJson(json as Json),
+    (Operation.postponePluginUpdate, 200) => PluginUpdates.fromJson(json as Json),
+    (Operation.goBackPluginUpdate, 200) => PluginUpdates.fromJson(json as Json),
     (Operation.readerHome, 200) => Home.fromJson(json as Json),
     (Operation.readerAuthors, 200) => Authors.fromJson(json as Json),
     (Operation.readerAuthorDetail, 200) => AuthorDetail.fromJson(json as Json),

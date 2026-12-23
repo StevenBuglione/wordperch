@@ -20,10 +20,11 @@ admin_trust::trait AdminTrust< D : Db >::fn access (db : & D :: Conn , token : O
 admin_trust::trait AdminTrust< D : Db >::fn account (db : & D :: Conn) -> Result < Option < String > , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn approvers (db : & D :: Conn , now : i64) -> Result < Vec < (String , [u8 ; 32]) > , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn ask (tx : & D :: Tx < '_ > , token : Option < & str > , now : i64) -> Result < Approval , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn confirm_password (store : & D :: Store , token : Option < & str > , password : & str , now : i64 ,) -> Result < Confirmed , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn decide (store : & D :: Store , token : Option < & str > , id : & str , decision : Decision < '_ > , now : i64 ,) -> Result < Option < [u8 ; 32] > , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn distrust (tx : & D :: Tx < '_ > , id : & str , now : i64) -> Result < () , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn finish (tx : & D :: Tx < '_ > , token : Option < & str > , id : & str , with_secret : bool , now : i64 ,) -> Result < Option < String > , D :: Failure >
-admin_trust::trait AdminTrust< D : Db >::fn link (tx : & D :: Tx < '_ > , owner : Option < & str > , token : Option < & str > , with_secret : bool , now : i64 ,) -> Result < Option < String > , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn link (tx : & D :: Tx < '_ > , owner : Option < & str > , token : Option < & str > , confirmed : & Confirmed , with_secret : bool , now : i64 ,) -> Result < Option < String > , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn linked_accounts (db : & D :: Conn) -> Result < Vec < String > , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn open (store : & D :: Store , token : Option < & str > , proof : Proof < '_ > , new_secret : bool , now : i64 ,) -> Result < Opened , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn trusted (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Vec < Trusted > , D :: Failure >
@@ -85,7 +86,7 @@ display::trait Display< D : Db >::fn revoke (db : & D :: Tx < '_ > , user : & st
 display::trait Display< D : Db >::fn sign_out (db : & D :: Tx < '_ > , token : & str) -> Result < () , D :: Failure >
 household::# [derive (Debug , Clone , Default , Serialize , Deserialize)] pub struct Found { # [serde (default)] pub libraries : Vec < String > , # [serde (default)] pub books : i32 , # [serde (default)] pub titles : Vec < String > , }
 household::# [derive (Debug , Deserialize)] # [serde (deny_unknown_fields)] pub struct Change { # [serde (default)] pub step : Option < String > , pub action : String , }
-household::# [derive (Debug , Serialize)] pub struct Progress { pub steps : Vec < Step > , pub next : Option < & 'static str > , pub found : Option < Found > , pub readers : i64 , pub invitations : i64 , pub dismissed : bool , pub finished : bool , }
+household::# [derive (Debug , Serialize)] pub struct Progress { pub steps : Vec < Step > , pub next : Option < & 'static str > , pub ai : & 'static str , pub found : Option < Found > , pub readers : i64 , pub invitations : i64 , pub dismissed : bool , pub finished : bool , }
 household::# [derive (Debug , Serialize)] pub struct Step { pub id : & 'static str , pub state : & 'static str , }
 household::trait Household< D : Db >
 household::trait Household< D : Db >::fn change (tx : & D :: Tx < '_ > , change : & Change) -> Result < Progress , D :: Failure >
@@ -348,7 +349,9 @@ vault::trait Vault< D : Db >::fn link_labelled (tx : & D :: Tx < '_ > , aead : &
 vault::trait Vault< D : Db >::fn mark_used (tx : & D :: Tx < '_ > , principal : & str , slot : Slot , now : i64) -> Result < () , D :: Failure >
 vault::trait Vault< D : Db >::fn needs_relink (tx : & D :: Tx < '_ > , principal : & str , slot : Slot , now : i64) -> Result < () , D :: Failure >
 vault::trait Vault< D : Db >::fn opened (db : & D :: Conn , aead : & Aead , principal : & str , slot : Slot , now : i64 ,) -> Result < Option < (Zeroizing < String > , bool) > , D :: Failure >
+vault::trait Vault< D : Db >::fn providers (db : & D :: Conn , kind : & str) -> Result < Vec < String > , D :: Failure >
 vault::trait Vault< D : Db >::fn remove (tx : & D :: Tx < '_ > , principal : & str , handle : & str , now : i64) -> Result < () , D :: Failure >
+vault::trait Vault< D : Db >::fn remove_every (tx : & D :: Tx < '_ > , kind : & str , provider : & str , now : i64) -> Result < usize , D :: Failure >
 vault::trait Vault< D : Db >::fn replace_if (tx : & D :: Tx < '_ > , aead : & Aead , principal : & str , slot : Slot , swap : Swap < '_ > , now : i64 ,) -> Result < bool , D :: Failure >
 vault::trait Vault< D : Db >::fn slot_of (db : & D :: Conn , principal : & str , handle : & str) -> Result < Option < (String , String) > , D :: Failure >
 vault::trait Vault< D : Db >::fn statuses (db : & D :: Conn , principal : & str , now : i64) -> Result < Vec < Status > , D :: Failure >

@@ -99,9 +99,16 @@ pub trait AdminTrust<D: Db> {
         tx: &D::Tx<'_>,
         owner: Option<&str>,
         token: Option<&str>,
+        confirmed: &Confirmed,
         with_secret: bool,
         now: i64,
     ) -> Result<Option<String>, D::Failure>;
+    fn confirm_password(
+        store: &D::Store,
+        token: Option<&str>,
+        password: &str,
+        now: i64,
+    ) -> Result<Confirmed, D::Failure>;
     fn unlink(tx: &D::Tx<'_>, now: i64) -> Result<(), D::Failure>;
     fn open(
         store: &D::Store,

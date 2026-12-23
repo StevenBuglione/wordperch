@@ -52,6 +52,7 @@ const scenes = <String, Entry>{
   'note': ('Write', 'Open a note', ['notebook']),
   'editor': ('Write', 'Edit a note', ['notebook']),
   'draft': ('Write', 'Finish a draft', ['finish-note', 'desk']),
+  'placeNotes': ('Write', 'Review passages', ['place-notes', 'test']),
   'versions': ('Write', 'Revision history', ['note-history', 'n']),
   'profile': ('Manage', 'Account menu', []),
   'quick': ('Manage', 'Quick settings', []),
@@ -80,6 +81,8 @@ const scenes = <String, Entry>{
   'adminKeys': ('Administration', 'API keys', ['admin', 'keys']),
   'adminFeedback': ('Administration', 'Feedback', ['admin', 'feedback']),
   'adminSettings': ('Administration', 'Settings', ['admin', 'settings']),
+  'adminBackups': ('Administration', 'Backups', ['admin', 'backups']),
+  'adminAdvanced': ('Administration', 'Advanced', ['admin', 'advanced']),
   'components': ('Design system', 'Components', []),
 };
 const states = {
@@ -94,6 +97,8 @@ const states = {
   'offline': 'Library offline',
   'long': 'Long title',
   'missing': 'No cover art',
+  'edition': 'Another edition of a book',
+  'editionStart': 'Another edition without the chapter',
   'owner': 'Sample owner',
   'restricted': 'Ask restricted',
   'trustedPhone': 'Phone that opens Your server',

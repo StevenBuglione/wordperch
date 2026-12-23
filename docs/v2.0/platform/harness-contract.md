@@ -94,6 +94,10 @@ installation to answer, and tests these limits with a stand-in for Podman.
 [`crates/plugins/tests/harness_contract.rs`](../../../crates/plugins/tests/harness_contract.rs) has the translator that
 misbehaves on request.
 
+### Where WordPerch's own connectors are
+
+The Claude, Codex and OpenCode translators ship as reviewed packages on the [shelf](plugin-marketplace.md#the-shelf), not in the server binary. One runs only while its plugin is installed and on.
+
 ### Who may add a program
 
 - A plugin WordPerch didn't sign runs only while the owner's **developer plugins** setting is on. Turning it off stops

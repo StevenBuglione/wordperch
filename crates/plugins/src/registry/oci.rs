@@ -6,6 +6,8 @@ use super::wire::{Catalog, CatalogEntry};
 use super::{Failure, MAX_PACKAGE};
 
 pub const CATALOG: &str = "application/vnd.wordperch.plugin.catalog.v1+json";
+pub const BLOCKED: &str = "application/vnd.wordperch.plugin.blocked.v1+json";
+const BLOCKED_TAG: &str = "blocked";
 const WASM: &str = "application/wasm";
 const WASM_CONFIG: &str = "application/vnd.wasm.config.v0+json";
 const MAX_CATALOG: u64 = 1024 * 1024;
@@ -24,6 +26,12 @@ pub(super) struct Opened {
 pub(super) struct Download {
     pub package: Vec<u8>,
     pub sha256: String,
+    pub signed_by: String,
+}
+
+#[derive(Debug)]
+pub(super) struct BlockedList {
+    pub body: Vec<u8>,
     pub signed_by: String,
 }
 
@@ -71,6 +79,28 @@ impl Oci {
             return Err(refuse("The registry lists more than 500 packages."));
         }
         Ok(Opened { catalog, signed_by })
+    }
+
+    pub(super) async fn blocked(&self, address: &str, keys: &Keys) -> Result<Option<BlockedList>, Failure> {
+        let refuse = |detail: &str| Failure::new("block_list_refused", 422, detail);
+        let at = Self::address(address)
+            .and_then(|at| Self::address(&format!("{}/{}:{BLOCKED_TAG}", at.registry(), at.repository())))
+            .ok_or_else(|| refuse("The registry's address isn't valid."))?;
+        let artifact = match self.0.open(&at).await {
+            Err(Problem::Answered(404)) => return Ok(None),
+            opened => opened.map_err(failure)?,
+        };
+        let signed_by = artifact
+            .signer(keys)
+            .await
+            .map_err(failure)?
+            .ok_or_else(|| refuse("The block list isn't signed by a key you trust for this registry."))?;
+        let layer = artifact
+            .only_layer()
+            .filter(|layer| layer.media_type == BLOCKED)
+            .ok_or_else(|| refuse("The block list is in a format this server doesn't know."))?;
+        let body = artifact.blob(layer, MAX_CATALOG).await.map_err(failure)?;
+        Ok(Some(BlockedList { body, signed_by }))
     }
 
     pub(super) async fn package(&self, address: &str, entry: &CatalogEntry, keys: &Keys) -> Result<Download, Failure> {

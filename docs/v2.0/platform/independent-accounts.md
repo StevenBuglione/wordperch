@@ -6,7 +6,7 @@ A reader can use WordPerch without a library connection. The installation owner 
 
 ## First reader
 
-1. Claim the installation with the one-time owner code. In setup choose **Create a WordPerch account**. For another reader open **Administration → Readers → Invite a WordPerch reader**. The named invitation expires in an hour and works once. Send its username and code privately.
+1. Claim the installation with the one-time owner code. On a phone, [setup](household-setup.md#on-a-phone) creates your account next. In a wider browser choose **Create a WordPerch account**. For another reader open **Administration → Readers → Invite a WordPerch reader**. The named invitation expires in an hour and works once. Send its username and code privately.
 2. Choose **I have an invitation**. Enter the username, invitation code and a unique password of at least 15 characters. Usernames accept 3–64 ASCII letters, numbers, periods, hyphens and underscores. Case is ignored.
 3. Save the recovery code with the username in your password manager. Confirm you saved it. Open Notebook immediately or connect to an available library. A disconnected reader keeps the same personal workspace. Book content requires an active grant.
 4. On a supported browser, choose **Passkeys** and confirm the password to add a discoverable passkey. Use the same HTTPS address when returning. Localhost works for development. Installed clients without an associated web origin use the other available methods. TV keeps the pairing flow.

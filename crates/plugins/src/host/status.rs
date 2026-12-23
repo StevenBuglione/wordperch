@@ -6,12 +6,24 @@ use wordperch_contract::types::{
 };
 
 use super::Entry;
+use crate::blocks::Blocks;
 use crate::manifest::declared::{Payer, SINCE_MINOR, SignIn};
 use crate::manifest::{KeyUse, Manifest, SettingSpec, SettingType};
 use crate::package::Package;
 use crate::reviewed::{DEVELOPER_OFF, shipped};
 use crate::service::{ADDRESS, CERTIFICATE, KEY};
 use crate::state::Record;
+
+pub(crate) struct Standing {
+    pub(super) developer: bool,
+    pub(super) blocks: Blocks,
+}
+
+impl Standing {
+    pub(crate) fn blocked(&self, package: &Package) -> Option<String> {
+        self.blocks.package(package)
+    }
+}
 
 pub(super) fn file_of(entry: &Entry) -> &str {
     match entry {
@@ -23,8 +35,11 @@ pub(super) fn reviewed(package: &Package, record: Option<&Record>) -> bool {
     shipped(&package.sha256) || record.and_then(|record| record.reviewed.as_deref()) == Some(package.sha256.as_str())
 }
 
-pub(super) fn blocker(package: &Package, record: Option<&Record>, developer: bool) -> Option<PluginStatus> {
-    if !developer && !reviewed(package, record) {
+pub(super) fn blocker(package: &Package, record: Option<&Record>, standing: &Standing) -> Option<PluginStatus> {
+    if standing.blocked(package).is_some() {
+        return Some(PluginStatus::Disabled);
+    }
+    if !standing.developer && !reviewed(package, record) {
         return Some(PluginStatus::Disabled);
     }
     let manifest = &package.manifest;
@@ -101,7 +116,7 @@ pub(super) fn missing_settings(manifest: &Manifest, record: Option<&Record>) -> 
     service.chain(own).collect()
 }
 
-pub(super) fn data(manifest: &Manifest) -> Option<PluginData> {
+pub(crate) fn data(manifest: &Manifest) -> Option<PluginData> {
     manifest.data.as_ref().map(|data| PluginData {
         sends: data.sends.clone(),
         to: data.to.clone(),
@@ -150,6 +165,7 @@ pub(super) fn unreadable(id: &str, file: &str, status: PluginStatus, problem: &s
         reviewed: None,
         declares: None,
         runs: None,
+        blocked: None,
     }
 }
 
@@ -159,7 +175,7 @@ pub(super) fn info(
     record: Option<&Record>,
     loaded: &HashMap<String, String>,
     failures: &HashMap<String, (String, String)>,
-    developer: bool,
+    standing: &Standing,
 ) -> PluginInfo {
     let manifest = &package.manifest;
     let failure = failures
@@ -168,23 +184,26 @@ pub(super) fn info(
         .map(|(_, problem)| problem.clone());
     let status = if package.pinned() {
         if record.and_then(|r| r.setting(super::providers::PIN)) == Some(package.sha256.as_str()) {
-            blocker(package, record, developer).unwrap_or(PluginStatus::Active)
+            blocker(package, record, standing).unwrap_or(PluginStatus::Active)
         } else {
             PluginStatus::AwaitingApproval
         }
     } else if manifest.voice.is_some() {
-        blocker(package, record, developer).unwrap_or(PluginStatus::Active)
+        blocker(package, record, standing).unwrap_or(PluginStatus::Active)
     } else if loaded.get(&manifest.id) == Some(&package.sha256) {
         PluginStatus::Active
     } else if failure.is_some() {
         PluginStatus::Failed
     } else {
-        blocker(package, record, developer).unwrap_or(PluginStatus::Failed)
+        blocker(package, record, standing).unwrap_or(PluginStatus::Failed)
     };
     let missing = missing_settings(manifest, record);
     let reviewed = reviewed(package, record);
-    let refused = (!developer && !reviewed).then(|| DEVELOPER_OFF.to_owned());
-    let problem = refused
+    let refused = (!standing.developer && !reviewed).then(|| DEVELOPER_OFF.to_owned());
+    let blocked = standing.blocked(package);
+    let problem = blocked
+        .clone()
+        .or(refused)
         .or(failure)
         .or_else(|| (!missing.is_empty()).then(|| format!("Set {} first.", missing.join(", "))));
     let settings = service_settings(manifest)
@@ -225,5 +244,6 @@ pub(super) fn info(
         reviewed: Some(reviewed),
         declares: declares(manifest),
         runs: super::harnesses::program(package, reviewed),
+        blocked,
     }
 }

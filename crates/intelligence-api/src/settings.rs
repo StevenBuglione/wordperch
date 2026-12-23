@@ -218,6 +218,7 @@ pub fn endpoint_tag(tag: &str) -> bool {
 pub trait SettingsCalls<D: Db, I: Hosts<D>> {
     fn codex_operator(db: &D::Conn) -> Result<Option<String>, D::Failure>;
     fn read(db: &D::Conn, providers: &Providers) -> Result<Body, D::Failure>;
+    fn chosen_providers(db: &D::Conn) -> Result<Vec<String>, D::Failure>;
     fn reader_open_code(db: &D::Conn) -> Result<ReaderOpenCode, D::Failure>;
     fn write<C: Config<D>>(tx: &D::Tx<'_>, change: &Change, reader: Option<&str>, now: i64)
     -> Result<bool, D::Failure>;

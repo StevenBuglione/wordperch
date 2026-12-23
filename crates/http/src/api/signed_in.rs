@@ -18,8 +18,8 @@ use wordperch_accounts_api::local::Local as _;
 use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_accounts_api::reader::{Grant, Reader as _};
 use wordperch_contract::types::{
-    DeviceName, HouseholdDevice, HouseholdDevices, PushTestResult, SessionState, SessionStatus, SignedInDevice,
-    SignedInDeviceKind, SignedInDevices,
+    DeviceName, HouseholdDevice, HouseholdDevices, PushTestResult, SessionState, SessionStatus, SignOutOthers,
+    SignedInDevice, SignedInDeviceKind, SignedInDevices,
 };
 use wordperch_crypto::tokens::verifier;
 use wordperch_library_api::inbox::{Inbox as _, Post};
@@ -27,9 +27,11 @@ use wordperch_notify_api::push::{Message, Push as _};
 use wordperch_reading_api::inbox::Inbox;
 use wordperch_reading_api::remote::Remote as _;
 use wordperch_store::{Error, now};
+use zeroize::Zeroizing;
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, no_content, ok, owner_session, untrusted};
+use super::admin_access::{confirmed, password_guards};
 use super::sign_in::READER_COOKIE;
 use super::support::{cookie, error, header};
 use crate::Services;
@@ -86,7 +88,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::List => list(api, &call.parts).await,
         Route::Rename(id) => rename(api, &mut call, id).await,
         Route::End(id) => end(api, &call.parts, id).await,
-        Route::EndOthers => end_others(api, &call.parts).await,
+        Route::EndOthers => end_others(api, &mut call).await,
         Route::Test(id) => test(api, &call.parts, id).await,
         Route::Session => session(api, &call.parts).await,
         Route::Household(reader) => household(api, &call.parts, reader).await,
@@ -157,19 +159,24 @@ fn shown<S: Services>(
 
 async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = session_token::<S>(parts)?;
-    let devices = api
+    let handle = Arc::clone(api);
+    let found = api
         .db(move |store| {
-            store.read(|db| {
+            let devices = store.read(|db| {
                 let now = now();
                 let grant = person::<S>(db, &token, now)?;
                 S::AccountsDevices::list(db, &grant.id, Some(&grant.digest), now)?
                     .into_iter()
                     .map(|device| shown::<S>(db, &grant.id, device, now))
                     .collect::<wordperch_store::Result<Vec<_>>>()
+            })?;
+            Ok(SignedInDevices {
+                devices,
+                password_to_sign_out_others: password_guards(&handle, store, &token)?,
             })
         })
         .await?;
-    Ok(ok(&SignedInDevices { devices }))
+    Ok(ok(&found))
 }
 
 async fn rename<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
@@ -214,9 +221,15 @@ async fn end<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Resul
     })
 }
 
-async fn end_others<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    sent_origin(api, parts)?;
-    let token = session_token::<S>(parts)?;
+async fn end_others<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
+    sent_origin(api, &call.parts)?;
+    let token = session_token::<S>(&call.parts)?;
+    let SignOutOthers { password } = call.json(4_000, "invalid_device_request").await?;
+    let (handle, held) = (Arc::clone(api), token.clone());
+    if api.db(move |store| password_guards(&handle, store, &held)).await? {
+        let password = password.ok_or(Stop::Fail(Error::Failure("account_password_needed")))?;
+        confirmed(api, &token, Zeroizing::new(password)).await?;
+    }
     let (reader, ended) = api
         .db(move |store| {
             store.write(|tx| {

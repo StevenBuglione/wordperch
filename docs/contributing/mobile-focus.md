@@ -15,7 +15,7 @@ Open **Focus** in WordPerch Studio on iPhone (402 × 874), Android phone (360 ×
 | Intermediate | 300–600 | 350 |
 | Expert | 600–1,200 | 750 |
 
-Grades set the ruler range only. The default is still 350 WPM. The endpoints meet so a small adjustment can cross a boundary without skipping a speed. An explicit **Settings → Accessibility → Top speed** limit shortens the ruler and removes unavailable grades. Read aloud retains its existing ceiling. At 1,200 WPM, a single ordinary word has a 50 ms interval. Existing options for punctuation pauses and multiword phrases still apply.
+Grades set the ruler range only. The default is still 350 WPM. The endpoints meet so a small adjustment can cross a boundary without skipping a speed. An explicit **Settings → Accessibility → Top speed** limit, set on a tablet or the web, shortens the ruler and removes unavailable grades. Read aloud retains its existing ceiling. At 1,200 WPM, a single ordinary word has a 50 ms interval. Existing options for punctuation pauses and multiword phrases still apply.
 
 ## Themes and guides
 
@@ -24,7 +24,7 @@ Grades set the ruler range only. The default is still 350 WPM. The endpoints mee
 3. Under Colors try an accent and a progress color. Choose **Match theme** to remove the override. A custom color with inadequate contrast is adjusted for rendering. Brightness is a separate final adjustment, so very low values will intentionally reduce contrast.
 4. Use **Save a Copy** to keep a named variation. Further edits apply to the selected theme. Reset restores the preset values and keeps the name. Delete is available only for named copies. It returns to the underlying preset.
 5. Close the sheet. Confirm that playback stays paused on the same word. Tap to play. Slide up or down near the left edge for brightness or the right edge for speed. Swipe horizontally for a sentence. Pause, choose two or three words at once and resume. Pairs remain centered. Triples can highlight and anchor the middle word. Read aloud continues to use one word.
-6. Open **Settings → Reading → Focus Appearance** outside the book. It uses the same controls with a sample passage. Check large type, high contrast, reduced motion, rotation and swipe dismissal. Check that the Page theme and Listen controls remain unchanged.
+6. Open **Settings → Theme & text → Focus theme** outside the book. It uses the same controls with a sample passage. Check large type, high contrast, reduced motion, rotation and swipe dismissal. Check that the Page theme and Listen controls remain unchanged.
 
 ## Ownership and boundaries
 

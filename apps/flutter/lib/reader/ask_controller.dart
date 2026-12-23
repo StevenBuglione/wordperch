@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
@@ -93,6 +94,7 @@ class AskController extends ChangeNotifier {
   final Conversations remote;
   final draft = TextEditingController();
   ChatModels? _catalog;
+  ChatModels? get models => _catalog;
   ModelId? _picked;
   Model? get selected => _picked == null
       ? _catalog?.forThread(thread, mode: mode)
@@ -186,6 +188,7 @@ class AskController extends ChangeNotifier {
     String op,
     Json? context,
     Json? selection,
+    List<Json> extra,
   })?
   _last;
   void _publish() {
@@ -303,6 +306,7 @@ class AskController extends ChangeNotifier {
   Future<void> send({
     required Future<bool> Function() consent,
     String? question,
+    List<Json> extra = const [],
   }) async {
     final model = selected;
     final prompt = (question ?? draft.text).trim();
@@ -342,7 +346,8 @@ class AskController extends ChangeNotifier {
           old.text == prompt &&
           old.model.id == model.id &&
           mapEquals(old.context, attachment) &&
-          mapEquals(old.selection, passage);
+          mapEquals(old.selection, passage) &&
+          const DeepCollectionEquality().equals(old.extra, extra);
       final op = same ? old.op : const Uuid().v4();
       _last = (
         id: id,
@@ -351,11 +356,13 @@ class AskController extends ChangeNotifier {
         op: op,
         context: attachment,
         selection: passage,
+        extra: extra,
       );
       final version = _changes;
       final sent = await remote.send(id, prompt, op, model, [
         ?attachment,
         ?passage,
+        ...extra,
       ]);
       if (_closed) return;
       _last = null;

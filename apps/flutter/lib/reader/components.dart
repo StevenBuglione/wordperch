@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
+import '../data/marketplace.dart' show PluginRefusal;
 import '../data/offline/storage.dart';
 import '../domain/ai_problems.dart';
+import '../domain/chosen_files.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/glass_notice.dart';
@@ -20,7 +22,12 @@ String humanError(Object e) {
   if (e is StorageFailure) {
     return 'Couldn’t save this change. Check device storage and try again.';
   }
+  if (e is FilesRefused) return e.reason;
+  if (e is PluginRefusal) return e.detail;
   if (e is ApiFailure) {
+    if (e.code == 'not_in_this_app') {
+      return 'Do this on your server’s web page.';
+    }
     if (aiProblem(e.code) case final String problem) return problem;
     if (e.code == 'reading_app_limit') {
       return 'You have 20 reading apps. Revoke one you no longer use first.';
@@ -36,6 +43,16 @@ String humanError(Object e) {
     if (e.code == 'lending_off') {
       return 'Your server’s owner has turned lending off.';
     }
+    if (e.code == 'installation_key_required') {
+      return 'Your server can’t open its key. Its messages say what to fix.';
+    }
+    if (e.code == 'file_exists') {
+      return 'A book with this file name is already there.';
+    }
+    if (e.code == 'unexpected_file_type') {
+      return 'That file won’t work here. Choose a different one.';
+    }
+    if (e.status == 413) return 'That file is too large.';
     if (e.libraryRejected) {
       return 'The library declined this key. Check the account or enter a new key.';
     }

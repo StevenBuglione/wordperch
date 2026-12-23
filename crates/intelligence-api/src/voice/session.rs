@@ -55,6 +55,7 @@ pub struct Talk<D: Db, I: Hosts<D>> {
     pub voice: Option<String>,
     pub actions: Vec<String>,
     pub numbered: bool,
+    pub live: bool,
     pub limits: Limits,
 }
 

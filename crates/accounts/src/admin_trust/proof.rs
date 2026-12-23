@@ -1,11 +1,12 @@
 use rusqlite::{OptionalExtension as _, Transaction, params};
+use wordperch_accounts_api::passkeys::Confirmed;
 use wordperch_crypto::{password, tokens::verifier_matches};
 use wordperch_store::{CachedReads as _, Store};
 
 use super::{LOCKED_SECONDS, MAX_FAILURES, NOT_TRUSTED, Person, Proof, trusted_admin};
 use crate::{Error, Result, token_shaped};
 
-const WRONG: Error = Error::Failure("admin_proof_rejected");
+pub(super) const WRONG: Error = Error::Failure("admin_proof_rejected");
 
 #[derive(PartialEq)]
 struct Known {
@@ -55,6 +56,10 @@ fn count_attempt(tx: &Transaction<'_>, person: &Person, now: i64) -> Result<()> 
     Ok(())
 }
 
+pub(super) fn fresh(confirmed: &Confirmed, person: &Person) -> bool {
+    confirmed.principal == person.principal && confirmed.session == person.session
+}
+
 fn holds(proof: Proof<'_>, known: &Known, person: &Person) -> bool {
     match proof {
         Proof::Password(given) => {
@@ -67,7 +72,7 @@ fn holds(proof: Proof<'_>, known: &Known, person: &Person) -> bool {
                     .as_deref()
                     .is_some_and(|kept| verifier_matches(given, kept))
         }
-        Proof::Passkey(confirmed) => confirmed.principal == person.principal && confirmed.session == person.session,
+        Proof::Passkey(confirmed) => fresh(confirmed, person),
     }
 }
 

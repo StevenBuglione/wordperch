@@ -1,5 +1,6 @@
 import '../data/api.dart';
 import 'sample_folders.dart';
+import 'sample_market.dart';
 import 'sample_plugins.dart';
 import 'sample_upkeep.dart';
 
@@ -10,6 +11,7 @@ Object ownerData(String name) => switch (name) {
     'books': 13,
     'readers': 2,
     'devices': 1,
+    'pluginsWaiting': 1,
     'health': {'memoryPercent': 30},
   },
   'admin/libraries' => <String, dynamic>{
@@ -20,6 +22,8 @@ Object ownerData(String name) => switch (name) {
         'first': true,
         'name': 'Kavita',
         'location': 'https://example.test',
+        'kind': 'Kavita',
+        'state': 'connected',
       },
       for (final id in ['b', 'c'])
         {
@@ -29,6 +33,7 @@ Object ownerData(String name) => switch (name) {
           'kind': id == 'b' ? 'Kavita' : 'Sample provider',
           'state': id == 'b' ? 'connected' : 'unavailable',
           'readerAccounts': true,
+          'first': false,
           'linkedReaders': id == 'b' ? 1 : 0,
           'books': id == 'b' ? 42 : null,
           'accounts': true,
@@ -46,6 +51,15 @@ Object ownerData(String name) => switch (name) {
     'readers': <Json>[
       {'id': 'user', 'name': 'A reader', 'active': true},
     ],
+  },
+  'admin/readers/user/permissions' => <String, dynamic>{
+    'permissions': <String, dynamic>{
+      'download': true,
+      'upload': true,
+      'metadata': true,
+      'intelligence': true,
+    },
+    'setBy': 'owner',
   },
   'admin/sign-in' => <String, dynamic>{
     'source': 'environment',
@@ -103,6 +117,7 @@ Object ownerData(String name) => switch (name) {
 
 class SampleOwner {
   final plugins = SamplePlugins();
+  final market = SampleMarket();
   final folders = SampleFolders();
   final upkeep = SampleUpkeep();
   String? _match;
@@ -114,6 +129,11 @@ class SampleOwner {
   int get _now => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   Object? reply(String method, String path, Object? input) {
+    if (path == 'admin/setup' && method == 'POST') {
+      final action = input is Json ? input['action'] : null;
+      if (action != 'dismiss' && action != 'resume') return null;
+      return _page(path)..['dismissed'] = action == 'dismiss';
+    }
     if (path == 'admin/works/matches' && method == 'GET') {
       const pair = {
         'a': {
@@ -151,7 +171,12 @@ class SampleOwner {
     if (path == 'admin/account-invitations' && method == 'POST') {
       return {'code': 'x' * 43, 'expiresAt': _now + 3600};
     }
+    if (path.startsWith('admin/marketplace') ||
+        path.startsWith('admin/plugin-updates')) {
+      return market.reply(method, path, input);
+    }
     if (path.startsWith('admin/plugins') ||
+        path == 'admin/plugin-developer' ||
         path.startsWith('admin/plugin-registries')) {
       return plugins.reply(method, path, input);
     }
@@ -311,6 +336,7 @@ class SampleOwner {
         'id': 'backup-${++_number}',
         'kind': 'backup',
         'title': 'Sample backup',
+        'finishedAt': _now,
         'state': 'done',
       });
     } else {

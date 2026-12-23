@@ -8,6 +8,7 @@ import '../../data/biometrics.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../devices/approval_prompt.dart';
 import '../devices/words.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
@@ -16,7 +17,13 @@ import '../settings/phone_rows.dart';
 import 'decision.dart';
 
 class AdminDevicesCard extends StatefulWidget {
-  const AdminDevicesCard(this.api, {required this.child, super.key});
+  const AdminDevicesCard(
+    this.api, {
+    required this.child,
+    this.list = true,
+    super.key,
+  });
+  final bool list;
   final Api api;
   final Widget child;
   @override
@@ -62,15 +69,22 @@ class _AdminDevicesCard extends State<AdminDevicesCard> {
   Future<void> link() async {
     if (busy) return;
     final w = context.words;
+    if (access?.password != true) {
+      toast(context, w.adminLinkNeedsPassword);
+      return;
+    }
+    final password = await adminPassword(context);
+    if (password == null || !mounted) return;
     setState(() => busy = true);
     try {
-      final kept = await door.link();
+      final kept = await door.link(password);
       if (mounted) {
         toast(context, kept ? w.adminLinkDone : w.adminLinkPasswordOnly);
       }
     } on Object catch (e) {
       if (mounted) {
         toast(context, switch (e) {
+          ApiFailure(code: 'admin_proof_rejected') => w.adminDoorWrongPassword,
           ApiFailure(code: 'admin_needs_password') => w.adminLinkNeedsPassword,
           ApiFailure(code: 'admin_linked_elsewhere') => w.adminLinkElsewhere,
           _ => humanError(e),
@@ -90,7 +104,7 @@ class _AdminDevicesCard extends State<AdminDevicesCard> {
       key: const ValueKey('overview'),
       child: widget.child,
     );
-    if (!ready) {
+    if (!ready || !offer && !widget.list) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [overview],
@@ -106,6 +120,7 @@ class _AdminDevicesCard extends State<AdminDevicesCard> {
             disclosure: false,
             onTap: busy ? null : link,
           ),
+        if (widget.list)
         PhoneRow(
           w.adminTrustedDevices,
           leading: const PreferenceIcon('devices', Icons.phone_iphone),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/marketplace.dart' show storeBuild;
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
@@ -19,7 +20,11 @@ class ContainerStatus extends StatelessWidget {
     Operation.adminAgentRuntime,
     (c, data, page) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [AgentPrograms(data, page), SandboxActivity(data, page)],
+      children: [
+        if (!storeBuild && !displayOf(c).readerChrome)
+          AgentPrograms(data, page),
+        SandboxActivity(data, page),
+      ],
     ),
     poll: const Duration(seconds: 1),
     pollWhile: installingAny,

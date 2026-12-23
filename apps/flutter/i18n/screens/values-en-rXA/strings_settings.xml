@@ -44,8 +44,6 @@
     <string name="settings_open_on">⟦Öþéñ öñ ŏñ⟧</string>
     <string name="settings_show_labels">⟦Šĥöŵ ļåƀéļš ŏñé⟧</string>
     <string name="settings_arrange_tabs">⟦Åŕŕåñĝé ţåƀš ŏñé⟧</string>
-    <string name="settings_resume_tab">⟦Ŕéšûɱé îñ ţĥé ţåƀ ƀåŕ ŏñé ţŵ⟧</string>
-    <string name="settings_ask_beside_resume">⟦Åšķ ƀéšîđé Ŕéšûɱé ŏñé ţ⟧</string>
     <string name="settings_series_authors_tabs">⟦Šéŕîéš åñđ Åûţĥöŕš ŏñé ţ⟧</string>
     <string name="settings_ask_shortcut">⟦Åšķ šĥöŕţçûţ ŏñé⟧</string>
     <string name="settings_player">⟦Þļåýéŕ ŏñ⟧</string>
@@ -113,16 +111,12 @@
     <string name="settings_unpair_title">⟦Ûñþåîŕ %1$s? ŏñ⟧</string>
     <string name="settings_unpair_body">⟦Ţĥîš ŢṼ ŵîļļ ļöšé åççéšš ţö ýöûŕ ļîƀŕåŕý ûñţîļ ýöû þåîŕ îţ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
     <string name="settings_connect_tv">⟦Çöññéçţ å ŢṼ ŏñé⟧</string>
-    <string name="settings_inbox">⟦Îñƀöх ŏñ⟧</string>
     <string name="settings_open_inbox">⟦Öþéñ ýöûŕ Îñƀöх ŏñé⟧</string>
     <string name="settings_what_reaches_you">⟦Ŵĥåţ ŕéåçĥéš ýöû ŏñé ţ⟧</string>
     <string name="settings_what_reaches_you_note">⟦Îñƀöх öñļý ķééþš ñéŵš ŵîţĥöûţ åñ åļéŕţ. Öƒƒ đöéšñ'ţ ķééþ îţ åţ åļļ. Ţĥé åþþ îçöñ ñéʋéŕ šĥöŵš å çöûñţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šé⟧</string>
-    <string name="settings_reading_reminder">⟦Ŕéåđîñĝ ŕéɱîñđéŕ ŏñé ţ⟧</string>
     <string name="settings_reminder_phones">⟦%1$s, þĥöñéš åñđ ţåƀļéţš ŏñé ţŵ⟧</string>
-    <string name="settings_reading_reminder_note">⟦Å ñûđĝé éåçĥ đåý öñ ýöûŕ þĥöñéš åñđ ţåƀļéţš, šķîþþéđ öñ đåýš ýöû'ʋé åļŕéåđý ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
     <string name="settings_quiet">⟦Ǫûîéţ ŏñ⟧</string>
     <string name="settings_quiet_hours">⟦Ǫûîéţ ĥöûŕš ŏñé⟧</string>
-    <string name="settings_quiet_hours_note">⟦Ɓý éåçĥ đéʋîçé'š öŵñ çļöçķ. Éʋéŕýţĥîñĝ ŵåîţš îñ ýöûŕ Îñƀöх ûñţîļ ţĥéý éñđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧</string>
     <string name="settings_hold_alerts">⟦Ĥöļđ åļéŕţš ŵĥîļé Î'ɱ ŕéåđîñĝ ŏñé ţŵŏ ţ⟧</string>
     <string name="settings_hold_alerts_note">⟦Ñöţĥîñĝ îñţéŕŕûþţš å šéššîöñ, öñ åñý đéʋîçé. Îţ ŵåîţš ûñţîļ ýöû šţöþ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧</string>
     <string name="settings_test_alert">⟦Šéñđ å ţéšţ åļéŕţ ŏñé ţ⟧</string>

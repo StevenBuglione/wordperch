@@ -17,6 +17,7 @@ import 'now_playing.dart';
 import 'player_pull.dart';
 import 'reading_dock.dart';
 import 'reading_session.dart';
+import 'workspace_control.dart';
 
 class ListenView extends StatefulWidget {
   const ListenView(
@@ -46,7 +47,9 @@ class ListenView extends StatefulWidget {
   State<ListenView> createState() => _ListenView();
 }
 
-class _ListenView extends State<ListenView> with WidgetsBindingObserver {
+class _ListenView extends State<ListenView>
+    with WidgetsBindingObserver
+    implements Minimizable {
   late final player = widget.resume ?? ListenController(widget.reader);
   Object? announced;
   void announce() {
@@ -63,6 +66,7 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
     });
   }
 
+  @override
   void minimize() {
     widget.minimize?.call(player);
   }

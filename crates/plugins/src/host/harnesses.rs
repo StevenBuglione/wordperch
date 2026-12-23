@@ -60,14 +60,22 @@ fn supplied(package: &Package, reviewed: bool) -> Option<Supplied> {
     })
 }
 
+struct Approved {
+    program: String,
+    supplied: Option<Supplied>,
+    package: Package,
+}
+
 impl Host {
-    fn approved_harnesses(&self) -> Vec<(Supplied, Package)> {
-        let developer = self.developer().is_ok_and(|setting| setting.on);
+    fn approved_harnesses(&self) -> Vec<Approved> {
+        let Ok(standing) = self.standing() else {
+            return Vec::new();
+        };
         let known: Vec<Package> = lock(&self.0.shared)
             .known
             .iter()
             .filter_map(super::Entry::package)
-            .filter(|package| supply(package).is_some())
+            .filter(|package| package.manifest.harness.is_some())
             .cloned()
             .collect();
         known
@@ -75,11 +83,23 @@ impl Host {
             .filter_map(|package| {
                 let record = state::record(&self.0.services.store, &package.manifest.id).ok()??;
                 let current = record.setting(PIN) == Some(package.sha256.as_str());
-                if !current || blocker(&package, Some(&record), developer).is_some() {
+                if !current || blocker(&package, Some(&record), &standing).is_some() {
                     return None;
                 }
                 let reviewed = super::status::reviewed(&package, Some(&record));
-                Some((supplied(&package, reviewed)?, package))
+                let supplied = supplied(&package, reviewed);
+                let program = match &supplied {
+                    Some(supplied) => supplied.id.clone(),
+                    None if reviewed && describes_no_program(&package) => {
+                        package.manifest.harness.as_ref()?.program.clone()
+                    }
+                    None => return None,
+                };
+                Some(Approved {
+                    program,
+                    supplied,
+                    package,
+                })
             })
             .collect()
     }
@@ -87,20 +107,44 @@ impl Host {
     pub fn supplied_programs(&self) -> Vec<Arc<Supplied>> {
         self.approved_harnesses()
             .into_iter()
-            .map(|(supplied, _)| Arc::new(supplied))
+            .filter_map(|approved| approved.supplied.map(Arc::new))
             .collect()
+    }
+
+    pub fn connected_programs(&self) -> Vec<String> {
+        self.approved_harnesses()
+            .into_iter()
+            .filter(|approved| approved.supplied.is_none())
+            .map(|approved| approved.program)
+            .collect()
+    }
+
+    pub fn connected(&self) -> Vec<(String, String, String)> {
+        self.approved_harnesses()
+            .into_iter()
+            .map(|approved| {
+                let manifest = approved.package.manifest;
+                (manifest.id, manifest.name, approved.program)
+            })
+            .collect()
+    }
+
+    pub(crate) fn program_of(&self, plugin: &str) -> Option<String> {
+        self.connected()
+            .into_iter()
+            .find_map(|(id, _, program)| (id == plugin).then_some(program))
     }
 
     pub async fn harness(&self, program: &str) -> Result<Arc<Loaded>, Fault> {
         let approved = self.approved_harnesses();
-        let digests: Vec<String> = approved.iter().map(|(supplied, _)| supplied.sha256.clone()).collect();
-        let (supplied, package) = approved
+        let digests: Vec<String> = approved.iter().map(|one| one.package.sha256.clone()).collect();
+        let Approved { package, .. } = approved
             .into_iter()
-            .find(|(supplied, _)| supplied.id == program)
+            .find(|approved| approved.program == program)
             .ok_or(Fault::Unloaded)?;
         let mut held = self.0.harnesses.lock().await;
         held.retain(|digest, _| digests.contains(digest));
-        if let Some(kept) = held.get(&supplied.sha256) {
+        if let Some(kept) = held.get(&package.sha256) {
             return Ok(Arc::clone(kept));
         }
         let mut manifest = package.manifest;
@@ -108,7 +152,7 @@ impl Host {
         let translator = Translator::of(self.0.engine.clone(), &package.component, Bounds::default())
             .map_err(|_| Fault::Unloaded)?;
         let ready = loaded(manifest, spec, translator).await?;
-        held.insert(supplied.sha256, Arc::clone(&ready));
+        held.insert(package.sha256, Arc::clone(&ready));
         Ok(ready)
     }
 }

@@ -7,6 +7,7 @@ export 'api/models.g.dart'
         HouseholdDevice,
         SignedInDevice,
         SignedInDeviceKind,
+        SignedInDevices,
         TrustedAdminDevice,
         TrustedAdminDevices;
 
@@ -14,14 +15,14 @@ class Devices {
   Devices(Api api) : _calls = ApiCalls(api);
   final ApiCalls _calls;
 
-  Future<List<SignedInDevice>> mine() async =>
-      (await _calls.listMyDevices()).devices;
+  Future<SignedInDevices> mine() => _calls.listMyDevices();
   Future<void> rename(String id, String name) => _calls.renameMyDevice(
     id: id,
     body: DeviceName(name_: name),
   );
   Future<void> signOut(String id) => _calls.signOutMyDevice(id: id);
-  Future<void> signOutOthers() => _calls.signOutMyOtherDevices();
+  Future<void> signOutOthers({String? password}) =>
+      _calls.signOutMyOtherDevices(body: SignOutOthers(password: password));
   Future<bool> test(String id) async =>
       (await _calls.testMyDevice(id: id)).sent;
 

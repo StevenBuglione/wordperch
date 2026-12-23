@@ -3,6 +3,7 @@
 mod support {
     pub(crate) mod keys;
     pub(crate) mod router;
+    pub(crate) mod shelf;
 }
 
 mod contract {

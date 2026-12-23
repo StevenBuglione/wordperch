@@ -197,6 +197,11 @@ pub(crate) const BUILT: &[Allowed] = &[
         "a table from `KEPT_TODAY` and the columns both databases have for it",
     ),
     allow(
+        "crates/store/src/sealed.rs",
+        "holds_sealed_data",
+        "each table and condition in `SEALED`, a list in the code",
+    ),
+    allow(
         "crates/store/src/snapshot/reset.rs",
         "reset",
         "one `DELETE` per table in `CLEARED`, a list in the code",

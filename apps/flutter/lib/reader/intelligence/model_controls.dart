@@ -21,11 +21,12 @@ class ModelControls extends StatefulWidget {
     this.store, {
     this.account,
     this.byFeature = false,
+    this.overview = true,
     super.key,
   });
   final ReadingModels store;
   final AiAccount? account;
-  final bool byFeature;
+  final bool byFeature, overview;
   @override
   State<ModelControls> createState() => _ModelControlsState();
 }
@@ -171,6 +172,8 @@ class _ModelControlsState extends State<ModelControls> {
                       title: context.words.settingsModelOverrides,
                       note: context.words.settingsModelOverridesNote,
                     )
+                  : widget.account == null && !widget.overview
+                  ? const SizedBox.shrink()
                   : widget.account == null
                   ? ModelOverview(
                       state,
@@ -217,39 +220,41 @@ class _ModelControlsState extends State<ModelControls> {
             ConsentRow(Spending(store.api, store.reader), account.id),
           ]),
         if (option != null && tasks.isNotEmpty) ...[
-          SettingsList(
-            [
-              for (final key in tasks)
-                SettingsItem(
-                  readingTasks[key]!,
-                  value: state.tasks.containsKey(key)
-                      ? state.label(state.tasks[key]!)
-                      : context.words.optionsScopeDefault,
-                ),
-            ],
-            title: context.words.settingsFeatures,
-            note: option.ready
-                ? state.effective?.id == option.id
-                      ? 'Every feature uses ${account.label} unless you choose another model under By feature.'
-                      : 'Features use your default model unless you choose another under By feature.'
-                : context.words.settingsFeaturesNoteAdd,
-          ),
-          SettingsList([
-            if (tasks.any(
-              (key) => option.supports(key) && state.tasks[key] != option.id,
-            ))
-              SettingsItem(
-                'Use ${account.label} for every feature',
-                action: SettingAction.perform,
-                onTap: () => save(state.useAll(option.id)),
-              ),
-            SettingsItem(
-              context.words.settingsByFeature,
-              detail: context.words.settingsChooseModelEach,
-              disclose: true,
-              onTap: features,
+          if (!displayOf(context).mobile) ...[
+            SettingsList(
+              [
+                for (final key in tasks)
+                  SettingsItem(
+                    readingTasks[key]!,
+                    value: state.tasks.containsKey(key)
+                        ? state.label(state.tasks[key]!)
+                        : context.words.optionsScopeDefault,
+                  ),
+              ],
+              title: context.words.settingsFeatures,
+              note: option.ready
+                  ? state.effective?.id == option.id
+                        ? 'Every feature uses ${account.label} unless you choose another model under By feature.'
+                        : 'Features use your default model unless you choose another under By feature.'
+                  : context.words.settingsFeaturesNoteAdd,
             ),
-          ]),
+            SettingsList([
+              if (tasks.any(
+                (key) => option.supports(key) && state.tasks[key] != option.id,
+              ))
+                SettingsItem(
+                  'Use ${account.label} for every feature',
+                  action: SettingAction.perform,
+                  onTap: () => save(state.useAll(option.id)),
+                ),
+              SettingsItem(
+                context.words.settingsByFeature,
+                detail: context.words.settingsChooseModelEach,
+                disclose: true,
+                onTap: features,
+              ),
+            ]),
+          ],
         ] else if (account.harness == 'OpenCode')
           SettingsList([
             SettingsItem(
