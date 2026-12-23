@@ -32,7 +32,8 @@ use super::catalog::{Reader, Upstream, combined, reader};
 use super::support::{error, query as param};
 use crate::Services;
 pub(super) use authors::{AuthorRow, app_author, author_detail, author_list, authors};
-use cursor::{CURSOR_SECONDS, MAX_CURSOR, MAX_ID, context, decode, encode, int_long, url_decoder};
+pub(super) use cursor::MAX_CURSOR;
+use cursor::{CURSOR_SECONDS, MAX_ID, context, decode, encode, int_long, url_decoder};
 pub(super) use series::{SeriesGroup, app_series, missing, series, series_detail, series_groups, series_list};
 use shelf::{Lists, Owner, Shelf, Shelving, rules_query, shelf_page, split};
 

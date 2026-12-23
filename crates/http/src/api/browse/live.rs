@@ -21,10 +21,9 @@ use wordperch_store::{Error, now};
 use super::super::Api;
 use super::super::account::Stop;
 use super::super::catalog::{Reader, Upstream, library_failed, with_upstream};
-use super::{Ask, AuthorRow, CURSOR_SECONDS, SeriesGroup, Shelf, ShelfBook, context, int, int_long};
+use super::{Ask, AuthorRow, CURSOR_SECONDS, MAX_CURSOR, SeriesGroup, Shelf, ShelfBook, context, int, int_long};
 use crate::Services;
 
-const MAX_CURSOR: usize = 200;
 const WRITER_MILLIS: i64 = 6 * 60 * 60 * 1000;
 const CATALOG_TOTAL: &str = "catalog_total";
 
@@ -32,9 +31,15 @@ fn invalid() -> Stop {
     Stop::Fail(Error::Failure("invalid_catalog_cursor"))
 }
 
-fn encode<S: Services>(api: &Api<S>, reader: &Reader, scope: &str, page: i64) -> Result<String, Stop> {
+struct At {
+    page: i64,
+    last: Option<String>,
+}
+
+fn encode<S: Services>(api: &Api<S>, reader: &Reader, scope: &str, next: &At) -> Result<String, Stop> {
     let aead = api.aead().ok_or_else(crate::api::served::unavailable)?;
-    let plain = format!("{page}:{}", now() + CURSOR_SECONDS);
+    let last = next.last.as_deref().unwrap_or_default();
+    let plain = format!("{}:{}:{last}", next.page, now() + CURSOR_SECONDS);
     let sealed = aead
         .encrypt(plain.as_bytes(), &context(reader, scope))
         .map_err(|_| Stop::Fail(Error::Internal("a cursor could not be sealed")))?;
@@ -44,7 +49,7 @@ fn encode<S: Services>(api: &Api<S>, reader: &Reader, scope: &str, page: i64) ->
     ))
 }
 
-fn decode<S: Services>(api: &Api<S>, reader: &Reader, scope: &str, value: &str) -> Result<i64, Stop> {
+fn decode<S: Services>(api: &Api<S>, reader: &Reader, scope: &str, value: &str) -> Result<At, Stop> {
     let shaped = (24..=MAX_CURSOR).contains(&value.len())
         && value
             .bytes()
@@ -56,10 +61,12 @@ fn decode<S: Services>(api: &Api<S>, reader: &Reader, scope: &str, value: &str) 
     let sealed = super::url_decoder().decode(value).map_err(|_| invalid())?;
     let plain = aead.decrypt(&sealed, &context(reader, scope)).map_err(|_| invalid())?;
     let text = String::from_utf8_lossy(&plain);
-    let page = int(text.split(':').next().unwrap_or_default());
-    let deadline = int_long(text.split_once(':').map_or(&*text, |(_, after)| after));
+    let mut fields = text.splitn(3, ':');
+    let page = fields.next().and_then(int);
+    let deadline = fields.next().and_then(int_long);
+    let last = fields.next().filter(|id| !id.is_empty()).map(str::to_owned);
     match (page, deadline) {
-        (Some(page), Some(deadline)) if (2..=1000).contains(&page) && deadline > now() => Ok(page),
+        (Some(page), Some(deadline)) if (2..=1000).contains(&page) && deadline > now() => Ok(At { page, last }),
         _ => Err(invalid()),
     }
 }
@@ -126,16 +133,18 @@ pub(super) async fn kavita_shelf<S: Services>(
     bound: &str,
 ) -> Result<Shelf, Stop> {
     let scope = ask.scope(bound, "kavita");
-    let page = match cursor {
-        None => 1,
+    let At { page, last } = match cursor {
+        None => At { page: 1, last: None },
         Some(c) => decode(api, reader, &scope, c.strip_prefix("live.").unwrap_or(c))?,
     };
     let upstream = with_upstream(api, reader).await?;
-    let listed = match listed(&upstream, ask, page, api.config.catalog_page_size).await {
+    let mut listed = match listed(&upstream, ask, page, api.config.catalog_page_size).await {
         Ok(listed) => listed,
         Err(code) => return Err(library_failed(api, reader, code).await),
     };
     let total = listed.total.filter(|_| ask.query.is_empty());
+    let end = listed.rows.last().map(|r| r.id.clone()).or_else(|| last.clone());
+    unseen(&mut listed.rows, last.as_deref());
     let ids: Vec<String> = listed.rows.iter().map(|r| r.id.clone()).collect();
     let writers = writers_of(api, &upstream, &reader.connection, ids).await;
     let (r, rows, libraries) = (reader.clone(), listed.rows, upstream.libraries.clone());
@@ -146,7 +155,11 @@ pub(super) async fn kavita_shelf<S: Services>(
         remember_total(api, total).await;
     }
     let next_cursor = if listed.more && page < 1000 {
-        Some(encode(api, reader, &scope, page + 1)?)
+        let next = At {
+            page: page + 1,
+            last: end,
+        };
+        Some(encode(api, reader, &scope, &next)?)
     } else {
         None
     };
@@ -158,6 +171,12 @@ pub(super) async fn kavita_shelf<S: Services>(
         counts: None,
         syncing: None,
     })
+}
+
+fn unseen(rows: &mut Vec<SeriesRef>, last: Option<&str>) {
+    if let Some(at) = rows.iter().position(|row| Some(row.id.as_str()) == last) {
+        rows.drain(..=at);
+    }
 }
 
 struct Listed {
