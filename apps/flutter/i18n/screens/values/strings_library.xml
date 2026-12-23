@@ -354,6 +354,7 @@
     <string name="library_search_top_results">Top results</string>
     <string name="library_search_recent">Recent searches</string>
     <string name="library_search_clear">Clear</string>
+    <string name="library_search_suggestions">Suggestions</string>
     <string name="library_search_current_book">Current book</string>
     <string name="library_search_ask_book">Ask about this book</string>
     <string name="library_search_hint">Try an author’s last name or a line from your notes.</string>

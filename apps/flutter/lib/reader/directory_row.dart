@@ -10,12 +10,13 @@ class DirectoryRow extends StatelessWidget {
     this.icon,
     this.open,
     this.divider, {
+    this.compact = false,
     super.key,
   });
   final String title;
   final IconData icon;
   final VoidCallback open;
-  final bool divider;
+  final bool divider, compact;
 
   @override
   Widget build(BuildContext context) {
@@ -25,11 +26,11 @@ class DirectoryRow extends StatelessWidget {
       open,
       Row(
         children: [
-          NavigationMark(icon, tone.ink, 26),
+          NavigationMark(icon, tone.ink, compact ? 22 : 26),
           gap(16),
           Expanded(
             child: Container(
-              constraints: const BoxConstraints(minHeight: 58),
+              constraints: BoxConstraints(minHeight: compact ? 50 : 58),
               padding: const EdgeInsets.symmetric(vertical: 10),
               decoration: divider
                   ? BoxDecoration(
@@ -43,7 +44,14 @@ class DirectoryRow extends StatelessWidget {
                   : null,
               child: Row(
                 children: [
-                  Expanded(child: text(title, 20, tracking: -.4)),
+                  Expanded(
+                    child: text(
+                      title,
+                      compact ? 17 : 20,
+                      tracking: compact ? -.3 : -.4,
+                      lines: compact ? 2 : null,
+                    ),
+                  ),
                   gap(6),
                   WpGlyph(
                     Icons.chevron_right,

@@ -350,6 +350,7 @@
     <string name="library_search_top_results">Mejores resultados</string>
     <string name="library_search_recent">Búsquedas recientes</string>
     <string name="library_search_clear">Borrar</string>
+    <string name="library_search_suggestions">Sugerencias</string>
     <string name="library_search_current_book">Libro actual</string>
     <string name="library_search_ask_book">Preguntar sobre este libro</string>
     <string name="library_search_hint">Prueba con el apellido de un autor o una frase de tus notas.</string>

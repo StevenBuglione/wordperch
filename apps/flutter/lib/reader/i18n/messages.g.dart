@@ -2200,6 +2200,7 @@ class ReaderStrings {
   String get librarySearchShorter => _language == 'es' ? "Prueba con una palabra más corta o con el apellido del autor." : kDebugMode && _language == 'en-XA' ? "⟦Ţŕý å šĥöŕţéŕ ŵöŕđ, öŕ ţĥé åûţĥöŕ'š ļåšţ ñåɱé. ŏñé ţŵŏ ţĥŕéé⟧" : "Try a shorter word, or the author's last name.";
   String get librarySearchShorterAsk => _language == 'es' ? "Prueba con una palabra más corta o con el apellido del autor. O pregunta sobre ello, hasta donde vas." : kDebugMode && _language == 'en-XA' ? "⟦Ţŕý å šĥöŕţéŕ ŵöŕđ, öŕ ţĥé åûţĥöŕ'š ļåšţ ñåɱé. Öŕ åšķ åƀöûţ îţ, ûþ ţö ŵĥéŕé ýöû åŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧" : "Try a shorter word, or the author's last name. Or ask about it, up to where you are.";
   String get librarySearchStudyNote => _language == 'es' ? "Nota de estudio" : kDebugMode && _language == 'en-XA' ? "⟦Šţûđý ñöţé ŏñé⟧" : "Study note";
+  String get librarySearchSuggestions => _language == 'es' ? "Sugerencias" : kDebugMode && _language == 'en-XA' ? "⟦Šûĝĝéšţîöñš ŏñé⟧" : "Suggestions";
   String get librarySearchTopResult => _language == 'es' ? "Mejor resultado" : kDebugMode && _language == 'en-XA' ? "⟦Ţöþ ŕéšûļţ ŏñé⟧" : "Top result";
   String get librarySearchTopResults => _language == 'es' ? "Mejores resultados" : kDebugMode && _language == 'en-XA' ? "⟦Ţöþ ŕéšûļţš ŏñé⟧" : "Top results";
   String get librarySearchYourHighlight => _language == 'es' ? "Tu resaltado" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ĥîĝĥļîĝĥţ ŏñé⟧" : "Your highlight";
