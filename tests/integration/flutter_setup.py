@@ -1,10 +1,16 @@
-"""Drive a previously unclaimed, disposable WordPerch installation."""
+"""Drive a previously unclaimed, disposable WordPerch installation.
+
+A wide browser uses the web wizard. A phone uses the four-step setup, starting from the link the server prints."""
+import argparse
+from pathlib import Path
+import re
 import subprocess
+import time
 
 from playwright.sync_api import sync_playwright, expect
 
-from flutter_reader import accessible, button, click
-from intelligence_demo import ComparisonBooks, fixture_server, stop, wait_for_server
+from flutter_reader import accessible, button, click, focus_field
+from intelligence_demo import ComparisonBooks, fixture_server, sample_publication, stop, wait_for_server
 
 
 class SetupLibrary(ComparisonBooks):
@@ -70,7 +76,151 @@ def verify(browser, width, height):
             stop(process)
 
 
+def printed_link(log, process):
+    """The setup link a server nobody owns prints when it starts."""
+    for _ in range(200):
+        found = re.search(r"\S+#/setup\?code=([\w-]{43})", log.read_text())
+        if found:
+            return found[0], found[1]
+        assert process.poll() is None, "The server stopped before it printed a setup link."
+        time.sleep(.1)
+    raise AssertionError("The server printed no setup link.")
+
+
+def verify_phone(browser, screens=None, text=1):
+    with fixture_server() as (tmp, _, server, _, env, wp):
+        env.pop("WORDPERCH_KAVITA_URL")
+        env.pop("WORDPERCH_ALLOW_READER_ADMISSION")
+        subprocess.run([server, "admin", "init-key"], env=env, check=True, stderr=subprocess.DEVNULL)
+        log = tmp / "server.log"
+        with log.open("w") as output:
+            process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=output)
+        context = browser.new_context(viewport={"width": 402, "height": 874}, device_scale_factor=2,
+                                      has_touch=True)
+        page = context.new_page()
+        if text != 1:
+            page.add_init_script("addEventListener('DOMContentLoaded', () => "
+                                 f"document.documentElement.style.fontSize = '{16 * text}px')")
+        page.set_default_timeout(15000)
+        errors = []
+        page.on("pageerror", lambda e: errors.append(type(e).__name__))
+        count = 0
+
+        def shot(name):
+            nonlocal count
+            count += 1
+            if screens:
+                page.wait_for_timeout(500)
+                page.screenshot(path=screens / f"{count:02}-{name}.png")
+
+        def heading(name):
+            page.get_by_role("heading", name=name, exact=True).wait_for()
+            page.wait_for_timeout(300)
+
+        def enter(label, value):
+            focus_field(page, page.get_by_role("textbox", name=label, exact=True))
+            page.keyboard.insert_text(value)
+            page.wait_for_timeout(180)
+
+        try:
+            wait_for_server(wp, process)
+            link, code = printed_link(log, process)
+            page.goto(wp.origin + "/reader/")
+            accessible(page)
+            heading("Set up your server")
+            shot("new-server")
+
+            page.goto("about:blank")
+            page.goto(wp.origin + "/reader/" + link[link.index("#"):])
+            accessible(page)
+            heading("Become the owner")
+            assert code not in page.url, "the code stayed in the address"
+            shot("become-the-owner")
+            click(page, "Continue")
+
+            heading("Create your account")
+            enter("Username", "Alex")
+            enter("Password", "short")
+            click(page, "Continue")
+            page.get_by_text("at least 15 characters").first.wait_for()
+            shot("password-too-short")
+            enter("Password", " synthetic words only")
+            click(page, "Continue")
+            heading("Save your recovery code")
+            shot("recovery-code")
+            click(page, "I’ve saved my code")
+
+            heading("Find your books")
+            shot("find-your-books")
+            click(page, "Finish later")
+            button(page, "Continue setup").wait_for()
+            page.get_by_text("Carry on setting up to add your books").first.wait_for()
+            shot("finished-later")
+            click(page, "Continue setup")
+            heading("Set up your server")
+            page.reload()
+            accessible(page)
+            heading("Set up your server")
+            shot("resumed")
+            click(page, "Continue")
+
+            heading("Find your books")
+            with page.expect_file_chooser() as chooser:
+                page.get_by_role("button", name=re.compile("^Add from this device")).click()
+            chooser.value.set_files([
+                {"name": "Harbour.epub", "mimeType": "application/epub+zip", "buffer": sample_publication()},
+                {"name": "Holiday.jpg", "mimeType": "image/jpeg", "buffer": b"synthetic"},
+            ])
+            heading("1 book found")
+            page.get_by_text("Couldn’t add Holiday.jpg").first.wait_for()
+            shot("books-found")
+            click(page, "Continue")
+
+            heading("Connect an AI")
+            shot("connect-an-ai")
+            click(page, "Continue")
+
+            heading("Invite people")
+            shot("invite-people")
+            enter("Username", "Robin")
+            click(page, "Make an invitation")
+            heading("An invitation for Robin")
+            shot("invitation")
+            click(page, "Continue")
+
+            heading("Your server is ready")
+            shot("ready")
+            click(page, "Start reading")
+            page.get_by_role("heading", name="Your server is ready").wait_for(state="detached")
+            page.wait_for_timeout(2500)
+            shot("signed-in")
+            assert button(page, "Continue setup").count() == 0
+            assert not errors, errors
+            print(browser.browser_type.name, f"phone setup at {text}x text: owner, account, books, resume and invitation passed", flush=True)
+        except Exception:
+            if screens:
+                page.screenshot(path=screens / "failed.png")
+            raise
+        finally:
+            context.close()
+            stop(process)
+
+
 if __name__ == "__main__":
-    with sync_playwright() as pw, pw.chromium.launch() as chrome, pw.webkit.launch() as webkit:
-        verify(chrome, 1440, 900)
-        verify(webkit, 402, 874)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--screens", type=Path, help="Save a screenshot of every phone step here")
+    parser.add_argument("--phone-only", action="store_true", help="Skip the web wizard and WebKit")
+    args = parser.parse_args()
+    large = args.screens and args.screens / "large-text"
+    if args.screens:
+        large.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as pw:
+        with pw.chromium.launch() as chrome:
+            verify_phone(chrome, args.screens)
+            verify_phone(chrome, large, text=2)
+            if not args.phone_only:
+                verify(chrome, 1440, 900)
+        if not args.phone_only:
+            with pw.webkit.launch() as webkit:
+                verify_phone(webkit)
+                verify(webkit, 1280, 800)

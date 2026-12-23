@@ -29,6 +29,7 @@ pub fn for_session(db: &Connection, token: Option<&str>, now: i64) -> Result<Opt
 }
 
 pub const CODE_SECONDS: i64 = 15 * 60;
+pub const CODE_ATTEMPTS: i64 = 10;
 
 pub fn issue(db: &Transaction<'_>, recovery: bool, now: i64) -> Result<String> {
     let claimed = name(db)?.is_some();
@@ -48,6 +49,28 @@ pub fn issue(db: &Transaction<'_>, recovery: bool, now: i64) -> Result<String> {
     )?;
     audit(db, if recovery { "recovery-issued" } else { "claim-issued" }, now)?;
     Ok(token)
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum FirstStart {
+    Owned,
+    CodeWaiting,
+    Issued(String),
+}
+
+pub fn first_start(db: &Transaction<'_>, now: i64) -> Result<FirstStart> {
+    if name(db)?.is_some() {
+        return Ok(FirstStart::Owned);
+    }
+    let waiting = db.query_row_cached(
+        "SELECT EXISTS(SELECT 1 FROM bootstrap_challenge WHERE singleton=1 AND recovery=0 AND expiry>? AND attempts<?)",
+        params![now, CODE_ATTEMPTS],
+        |row| row.get::<_, bool>(0),
+    )?;
+    if waiting {
+        return Ok(FirstStart::CodeWaiting);
+    }
+    issue(db, false, now).map(FirstStart::Issued)
 }
 
 pub fn claim(db: &Transaction<'_>, token: &str, name: &str, stay: Stay, now: i64) -> Result<Claim> {
@@ -72,7 +95,7 @@ pub fn claim(db: &Transaction<'_>, token: &str, name: &str, stay: Stay, now: i64
     if expiry <= now {
         return Ok(Claim::Invalid);
     }
-    if attempts >= 10 {
+    if attempts >= CODE_ATTEMPTS {
         return Ok(Claim::RateLimited);
     }
     if !wordperch_crypto::tokens::verifier_matches(token, &stored) {

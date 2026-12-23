@@ -13285,6 +13285,7 @@ final class SetupProgress {
   const SetupProgress({
     required this.steps,
     this.next,
+    this.ai,
     this.found,
     this.readers,
     this.invitations,
@@ -13295,6 +13296,7 @@ final class SetupProgress {
   factory SetupProgress.fromJson(Json json) => SetupProgress(
     steps: switch (json['steps']) { final v? => [for (final e in v as List) SetupStep.fromJson(e as Json)], _ => throw const FormatException('steps') },
     next: switch (json['next']) { null => null, final v => v as String },
+    ai: switch (json['ai']) { null => null, final v => v as Object },
     found: switch (json['found']) { null => null, final v => SetupFound.fromJson(v as Json) },
     readers: switch (json['readers']) { null => null, final v => (v as num).toInt() },
     invitations: switch (json['invitations']) { null => null, final v => (v as num).toInt() },
@@ -13304,6 +13306,7 @@ final class SetupProgress {
 
   final List<SetupStep> steps;
   final String? next;
+  final Object? ai;
   final SetupFound? found;
   final int? readers;
   final int? invitations;
@@ -13313,6 +13316,7 @@ final class SetupProgress {
   Json toJson() => {
     'steps': [for (final e in steps) e.toJson()],
     if (next != null) 'next': next!,
+    if (ai != null) 'ai': ai!,
     if (found != null) 'found': found!.toJson(),
     if (readers != null) 'readers': readers!,
     if (invitations != null) 'invitations': invitations!,

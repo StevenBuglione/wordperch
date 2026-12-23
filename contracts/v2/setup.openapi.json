@@ -6752,7 +6752,7 @@
       },
       "post": {
         "operationId": "changeSetup",
-        "description": "Skip a step, mark Preview done, take a skipped step back up, or say setup is finished.",
+        "description": "Skip a step, mark Preview done, take a skipped step back up, or say setup is finished. Connecting an AI can be skipped too.",
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SetupChange"}}}
@@ -14194,7 +14194,7 @@
         "type": "object",
         "required": ["action"],
         "properties": {
-          "step": {"enum": ["library", "preview", "invite", "read", null]},
+          "step": {"enum": ["library", "preview", "ai", "invite", "read", null]},
           "action": {"enum": ["skip", "done", "resume", "dismiss"]}
         }
       },
@@ -14213,6 +14213,10 @@
         "properties": {
           "steps": {"type": "array", "items": {"$ref": "#/components/schemas/SetupStep"}},
           "next": {"type": ["string", "null"], "description": "The first step neither done nor skipped."},
+          "ai": {
+            "enum": ["done", "skipped", "todo"],
+            "description": "Connecting an AI, which is optional and never holds up the other steps."
+          },
           "found": {"oneOf": [{"$ref": "#/components/schemas/SetupFound"}, {"type": "null"}]},
           "readers": {"type": "integer"},
           "invitations": {"type": "integer"},

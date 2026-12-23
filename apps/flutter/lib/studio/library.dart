@@ -43,7 +43,10 @@ class StudioLibrary {
   final printed = PrintedSamples();
   final String state;
   final covers = Covers();
-  late final notes = SampleNotebook(state == 'empty' || state == 'unshared');
+  late final notes = SampleNotebook(
+    state == 'empty' || state == 'unshared',
+    carried: state == 'edition',
+  );
   final chats = SampleChats();
   final _reading = SampleReadingActions();
   final _owner = SampleOwner();
@@ -59,7 +62,9 @@ class StudioLibrary {
       ? {}
       : {'minutesPerDay': 15, 'booksPerYear': 12, 'revision': 1};
 
-  final _places = <String, Json>{};
+  late final _places = <String, Json>{
+    if (state == 'edition') 'test': {'href': 'b', 'offset': 0, 'revision': 1},
+  };
   final _talk = SampleTalk();
   late final _organize = SampleBookLists(books, _places);
   var _failed = false;
@@ -298,7 +303,12 @@ class StudioLibrary {
             : http.Response('{"code":"invalid_plugin"}', 422);
       }
       if (path == 'admin/libraries/inbox' && r.method == 'POST') {
-        return jsonReply(_owner.folders.upload(r.bodyBytes.length));
+        return jsonReply(
+          _owner.folders.upload(
+            r.url.queryParameters['name'] ?? 'Sample.epub',
+            r.bodyBytes.length,
+          ),
+        );
       }
       final result = _owner.reply(
         r.method,
@@ -782,7 +792,12 @@ class StudioLibrary {
       'sourceSha256': 'sample-$i',
       'textVersion': '1',
     };
-    if (path.endsWith('/prepare')) return jsonReply(copy);
+    if (path.endsWith('/prepare')) {
+      return jsonReply({
+        ...copy,
+        if (state.startsWith('edition')) 'placeNotice': 'another_edition',
+      });
+    }
     if (path.endsWith('/markup')) {
       final href = request.url.queryParameters['href'];
       final section = href?.length == 1 ? 'abc'.indexOf(href!) : -1;

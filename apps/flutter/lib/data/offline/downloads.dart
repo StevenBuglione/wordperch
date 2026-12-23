@@ -33,7 +33,10 @@ class Downloads {
       final copy = await Editions(api).prepare(book.id);
       if (copy.layout == 'pdf-scan') throw const ApiFailure(422, 'scan');
       final place = await _optional(Progress(api, copy.id, reader).current);
-      final data = await _base(book, copy, place);
+      final data = {
+        ...await _base(book, copy, place),
+        'placeNotice': ?copy.placeNotice,
+      };
       final kept = copy.layout == 'comic'
           ? await _comic(book, copy, data, pixels, progress)
           : await _text(copy, data, copy.chapters, progress);

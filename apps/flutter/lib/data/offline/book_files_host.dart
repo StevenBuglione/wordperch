@@ -41,4 +41,9 @@ class DeviceFiles implements BookFiles {
     final file = await _file(name);
     if (await file.exists()) await file.delete();
   }
+
+  Future<void> clear() async {
+    final saved = Directory('${(await _support).path}/saved');
+    if (await saved.exists()) await saved.delete(recursive: true);
+  }
 }

@@ -178,6 +178,13 @@ class NoteDetail extends StatelessWidget {
                               color: muted,
                               lines: 1,
                             ),
+                            if (note.elsewhere)
+                              text(
+                                w.notesAnchoredElsewhere,
+                                tv ? 21 : 14,
+                                color: muted,
+                                lines: 2,
+                              ),
                             if (queue != null && queue.contains(note.id))
                               Semantics(
                                 container: true,
@@ -423,7 +430,7 @@ class NoteContent extends StatelessWidget {
                   action(
                     n.unplaced
                         ? w.notesPlaceIt
-                        : n.note['href'] == null
+                        : n.elsewhere || n.note['href'] == null
                         ? w.notesOpenBook
                         : w.notesReadPassage,
                     Icons.menu_book_outlined,
