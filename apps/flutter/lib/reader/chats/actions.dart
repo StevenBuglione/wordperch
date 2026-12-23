@@ -7,6 +7,7 @@ import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/haptics.dart';
+import '../../ui/lifted_menu.dart';
 import '../../ui/swipe_row.dart';
 import '../i18n/language.dart';
 import 'ask_words.dart';
@@ -22,6 +23,7 @@ class ChatActions extends StatelessWidget {
     required this.opened,
     required this.label,
     required this.child,
+    this.tucked = false,
     super.key,
   });
   final ChatRooms rooms;
@@ -29,6 +31,7 @@ class ChatActions extends StatelessWidget {
   final VoidCallback open;
   final ValueNotifier<Object?> opened;
   final String label;
+  final bool tucked;
   final Widget child;
 
   void run(BuildContext context, ChatChange change) {
@@ -49,11 +52,11 @@ class ChatActions extends StatelessWidget {
   Future<void> menu(BuildContext context) async {
     Haptics.press();
     final w = context.words;
-    final choice = await showGlassMenu<ChatChange>(
+    final choice = await showLiftedMenu<ChatChange>(
       context,
       dismiss: w.commonClose,
-      width: 230,
-      origin: AlignmentDirectional.bottomStart,
+      width: 250,
+      lifted: child,
       items: [
         GlassMenuItem(
           ChatChange.pin,
@@ -110,6 +113,7 @@ class ChatActions extends StatelessWidget {
       },
       child: SwipeRow(
         opened: opened,
+        tucked: tucked,
         actions: [
           (
             label: names[ChatChange.pin]!,

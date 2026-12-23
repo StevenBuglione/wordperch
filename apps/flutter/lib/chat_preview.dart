@@ -243,6 +243,8 @@ class PreviewSteps {
     if (chat == null) return;
     if (chat.chat.responding) await chat.chat.stop();
     chat.focus.unfocus();
+    final host = _find((element) => element.widget is ChatStage, (e) => e);
+    if (host != null) Navigator.of(host).popUntil((route) => route.isFirst);
     if (server.offline || !server.connected) {
       server.change(offline: false, connected: true);
       chat.reachable = true;

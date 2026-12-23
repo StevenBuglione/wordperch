@@ -20,8 +20,10 @@ class SwipeRow extends StatefulWidget {
     required this.actions,
     required this.opened,
     required this.child,
+    this.tucked = false,
     super.key,
   });
+  final bool tucked;
   final List<SwipeAction> actions;
   final ValueNotifier<Object?> opened;
   final Widget child;
@@ -142,9 +144,8 @@ class _SwipeRowState extends State<SwipeRow>
                       ),
                     ),
                   ),
-                ClipRect(
-                  clipper: const _Column(),
-                  clipBehavior: bare ? Clip.none : Clip.hardEdge,
+                _Tuck(
+                  widget.tucked ? x : 0,
                   child: Transform.translate(
                     offset: Offset(bare ? 0 : -x, 0),
                     child: IgnorePointer(ignoring: !bare, child: child),
@@ -207,13 +208,41 @@ class _SwipeRowState extends State<SwipeRow>
   }
 }
 
+class _Tuck extends StatelessWidget {
+  const _Tuck(this.pulled, {required this.child});
+  final double pulled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = (pulled / 28).clamp(0.0, 1.0);
+    return ClipRect(
+      clipper: _Column(14 * (1 - t)),
+      clipBehavior: t == 0 ? Clip.none : Clip.hardEdge,
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (box) => LinearGradient(
+          colors: [
+            Colors.white.withValues(alpha: 1 - t),
+            Colors.white.withValues(alpha: 1 - t * .55),
+            Colors.white,
+          ],
+          stops: const [0, .5, 1],
+        ).createShader(Rect.fromLTWH(0, 0, 40, box.height)),
+        child: child,
+      ),
+    );
+  }
+}
+
 class _Column extends CustomClipper<Rect> {
-  const _Column();
+  const _Column(this.spill);
+  final double spill;
 
   @override
   Rect getClip(Size size) =>
-      Rect.fromLTRB(-14, -8, size.width + 14, size.height + 8);
+      Rect.fromLTRB(-spill, -8, size.width + 14, size.height + 8);
 
   @override
-  bool shouldReclip(_Column oldClipper) => false;
+  bool shouldReclip(_Column oldClipper) => oldClipper.spill != spill;
 }

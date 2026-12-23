@@ -59,12 +59,14 @@ class ChatLine extends StatelessWidget {
     this.chat,
     this.now, {
     this.leading = false,
+    this.timed = true,
+    this.snug = false,
     this.words = '',
     super.key,
   });
   final SavedChat chat;
   final DateTime now;
-  final bool leading;
+  final bool leading, timed, snug;
   final String words;
 
   static String label(BuildContext context, SavedChat chat, DateTime now) => [
@@ -92,7 +94,11 @@ class ChatLine extends StatelessWidget {
         : FoundWords(
             chat.found ?? chat.said ?? '',
             words,
-            size: leading ? 18 : 16.5,
+            size: leading
+                ? 18
+                : snug
+                ? 16
+                : 16.5,
             lines: leading
                 ? 2
                 : large
@@ -112,7 +118,11 @@ class ChatLine extends StatelessWidget {
                 ChatTitle(
                   chat.id,
                   chatName(context, chat),
-                  size: leading ? 20 : 17,
+                  size: leading
+                      ? 20
+                      : snug
+                      ? 16
+                      : 17,
                   weight: leading ? FontWeight.w700 : FontWeight.w600,
                   lines: leading || large ? 2 : 1,
                 ),
@@ -123,23 +133,16 @@ class ChatLine extends StatelessWidget {
                 padding: EdgeInsetsDirectional.only(start: 8, top: 3),
                 child: WpGlyph(Icons.push_pin, size: 14, color: muted),
               ),
+            if (timed && !large)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 10, top: 3),
+                child: time,
+              ),
           ],
         ),
         gap(leading ? 5 : 2),
-        if (leading || large) ...[
-          said,
-          gap(leading ? 6 : 3),
-          time,
-        ] else
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            spacing: 12,
-            children: [
-              Expanded(child: said),
-              time,
-            ],
-          ),
+        said,
+        if (large) ...[gap(3), time],
       ],
     );
   }

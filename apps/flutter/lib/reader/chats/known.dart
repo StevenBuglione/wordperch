@@ -139,17 +139,20 @@ class _KnownState extends State<_Known> {
     return ListView(
       controller: widget.scroll,
       padding: EdgeInsets.fromLTRB(
-        22,
+        8,
         6,
-        22,
+        8,
         28 + MediaQuery.viewPaddingOf(context).bottom,
       ),
       children: [
-        text(
-          known.isEmpty ? w.aiBookKnownNone : w.aiBookKnownNote,
-          16,
-          height: 1.36,
-          color: muted,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: text(
+            known.isEmpty ? w.aiBookKnownNone : w.aiBookKnownNote,
+            16,
+            height: 1.36,
+            color: muted,
+          ),
         ),
         gap(12),
         for (final line in known)
@@ -162,7 +165,7 @@ class _KnownState extends State<_Known> {
           ),
         if (widget.later && known.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
             child: text(w.aiBookKnownLater, 16, color: muted),
           ),
         if (widget.book case final book? when known.isNotEmpty)
@@ -172,7 +175,10 @@ class _KnownState extends State<_Known> {
               w.aiBookForgetAll,
               () => unawaited(forgetAll(book)),
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 20),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 20,
+                ),
                 child: text(
                   w.aiBookForgetAll,
                   17,
@@ -190,97 +196,140 @@ class _KnownState extends State<_Known> {
 
   Widget _line(BuildContext context, KnownLine line) {
     final open = chosen == line.id;
+    final passed = chosen != null && !open;
     final tone = Tones.of(context);
+    final time = motion(context, 260);
+    return AnimatedOpacity(
+      opacity: passed ? .42 : 1,
+      duration: time,
+      child: AnimatedContainer(
+        duration: time,
+        curve: curve,
+        margin: EdgeInsets.symmetric(vertical: open ? 8 : 0),
+        padding: EdgeInsets.fromLTRB(14, open ? 14 : 10, 14, open ? 0 : 10),
+        decoration: BoxDecoration(
+          color: open ? tone.control : tone.control.withValues(alpha: 0),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              expanded: open,
+              selected: open,
+              child: Press(
+                line.words,
+                () => setState(() => chosen = open ? null : line.id),
+                SizedBox(
+                  width: double.infinity,
+                  child: text(line.words, 20, book: true, height: 1.36),
+                ),
+                grow: false,
+                radius: 10,
+              ),
+            ),
+            if (line.byReader)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: text(context.words.aiBookByYou, 14, color: muted),
+              )
+            else
+              for (final source in line.sources.take(2))
+                _source(context, source),
+            if (open) _choices(context, line),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _choices(BuildContext context, KnownLine line) {
     final w = context.words;
-    Widget act(String label, VoidCallback run, Color color) => Press(
-      label,
-      run,
+    final tone = Tones.of(context);
+    Widget act(String label, IconData icon, VoidCallback run, Color color) =>
+        Expanded(
+          child: Press(
+            label,
+            run,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 50),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: 8,
+                children: [
+                  WpGlyph(icon, size: 19, color: color),
+                  Flexible(
+                    child: text(
+                      label,
+                      17,
+                      tracking: -.2,
+                      weight: FontWeight.w500,
+                      color: color,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            grow: false,
+            radius: 14,
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        children: [
+          Divider(height: 1, color: tone.ink.withValues(alpha: .12)),
+          Row(
+            children: [
+              act(
+                w.aiBookCorrect,
+                Icons.edit_outlined,
+                () => unawaited(correct(line)),
+                tone.ink,
+              ),
+              act(
+                w.aiBookForget,
+                Icons.delete_outline,
+                () => unawaited(forget(line)),
+                Theme.of(context).colorScheme.error,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _source(BuildContext context, KnownSource source) {
+    final tone = Tones.of(context);
+    return Press(
+      context.words.aiBookFromChat(source.title),
+      () {
+        Navigator.pop(context);
+        widget.open(source.thread);
+      },
       Padding(
-        padding: const EdgeInsetsDirectional.only(end: 26, top: 12, bottom: 12),
-        child: text(label, 17, tracking: -.2, color: color),
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 7,
+          children: [
+            WpGlyph(Icons.chat_bubble_outline, size: 16, color: tone.accent),
+            Flexible(
+              child: text(
+                source.title,
+                15,
+                color: tone.accent,
+                weight: FontWeight.w500,
+                lines: 1,
+              ),
+            ),
+            WpGlyph(Icons.chevron_right, size: 13, color: tone.accent),
+          ],
+        ),
       ),
       grow: false,
       radius: 8,
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            expanded: open,
-            child: Press(
-              line.words,
-              () => setState(() => chosen = open ? null : line.id),
-              SizedBox(
-                width: double.infinity,
-                child: text(line.words, 20, book: true, height: 1.36),
-              ),
-              grow: false,
-              radius: 10,
-            ),
-          ),
-          if (line.byReader)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: text(w.aiBookByYou, 14, color: muted),
-            )
-          else
-            for (final source in line.sources.take(2))
-              Press(
-                w.aiBookFromChat(source.title),
-                () {
-                  Navigator.pop(context);
-                  widget.open(source.thread);
-                },
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 7),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 7,
-                    children: [
-                      WpGlyph(
-                        Icons.chat_bubble_outline,
-                        size: 16,
-                        color: tone.accent,
-                      ),
-                      Flexible(
-                        child: text(
-                          source.title,
-                          15,
-                          color: tone.accent,
-                          weight: FontWeight.w500,
-                          lines: 1,
-                        ),
-                      ),
-                      WpGlyph(
-                        Icons.chevron_right,
-                        size: 13,
-                        color: tone.accent,
-                      ),
-                    ],
-                  ),
-                ),
-                grow: false,
-                radius: 8,
-              ),
-          if (open)
-            Row(
-              children: [
-                act(
-                  w.aiBookCorrect,
-                  () => unawaited(correct(line)),
-                  tone.accent,
-                ),
-                act(
-                  w.aiBookForget,
-                  () => unawaited(forget(line)),
-                  Theme.of(context).colorScheme.error,
-                ),
-              ],
-            ),
-        ],
-      ),
     );
   }
 }

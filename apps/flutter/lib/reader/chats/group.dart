@@ -57,16 +57,24 @@ class ChatGroupView extends StatelessWidget {
     final shown = first && !large ? 2 : 3;
     final session = rooms.desk.session;
     final go = room == null ? () => open(group.chats.first) : () => enter(room);
-    Widget line(SavedChat chat, {bool leading = false}) => ChatActions(
+    final alone = group.books.isEmpty;
+    Widget line(SavedChat chat, int i) => ChatActions(
       rooms,
       chat,
       key: ValueKey(chat.id),
       open: () => open(chat),
       opened: opened,
+      tucked: !alone && !large,
       label: ChatLine.label(context, chat, now),
       child: Padding(
-        padding: EdgeInsets.symmetric(vertical: leading ? 4 : 6),
-        child: ChatLine(chat, now, leading: leading),
+        padding: EdgeInsets.symmetric(vertical: first && i == 0 ? 4 : 6),
+        child: ChatLine(
+          chat,
+          now,
+          leading: first && i == 0,
+          timed: alone || i > 0,
+          snug: !alone && !large,
+        ),
       ),
     );
     final caption = Press(
@@ -76,21 +84,37 @@ class ChatGroupView extends StatelessWidget {
         padding: EdgeInsets.only(bottom: first ? 4 : 2),
         child: Row(
           children: [
-            Flexible(
-              child: text(
-                bookLine(context, group.books),
-                14,
-                color: Tones.of(context).coverCaption,
-                tracking: -.1,
-                lines: 1,
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: text(
+                      bookLine(context, group.books),
+                      14,
+                      color: Tones.of(context).coverCaption,
+                      tracking: -.1,
+                      lines: 1,
+                    ),
+                  ),
+                  if (room != null) ...[
+                    gap(3),
+                    WpGlyph(
+                      Icons.chevron_right,
+                      size: 13,
+                      color: Tones.of(context).coverCaption,
+                    ),
+                  ],
+                ],
               ),
             ),
-            if (room != null) ...[
-              gap(3),
-              WpGlyph(
-                Icons.chevron_right,
-                size: 13,
-                color: Tones.of(context).coverCaption,
+            if (!large) ...[
+              gap(10),
+              text(
+                chatTime(context, group.chats.first.at, now),
+                14,
+                color: muted,
+                tracking: -.05,
+                lines: 1,
               ),
             ],
           ],
@@ -100,8 +124,7 @@ class ChatGroupView extends StatelessWidget {
       radius: 8,
     );
     final lines = [
-      for (final (i, chat) in group.chats.take(shown).indexed)
-        line(chat, leading: first && i == 0),
+      for (final (i, chat) in group.chats.take(shown).indexed) line(chat, i),
       if (many > shown && room != null)
         Press(
           w.aiChatsMore(many - shown),
@@ -119,7 +142,7 @@ class ChatGroupView extends StatelessWidget {
           radius: 8,
         ),
     ];
-    if (group.books.isEmpty) {
+    if (alone) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: lines,

@@ -283,6 +283,9 @@ class ChatPreviewClient extends http.BaseClient {
     }
     if (path == 'me/ai/threads') {
       if (request.method == 'GET') {
+        if (state.slow) {
+          await Future<void>.delayed(const Duration(milliseconds: 2600));
+        }
         final wanted = request.url.queryParameters['q'];
         final rows =
             [

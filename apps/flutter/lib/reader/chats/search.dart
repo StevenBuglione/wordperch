@@ -313,6 +313,7 @@ class ChatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const width = 46.0;
+    final large = MediaQuery.textScalerOf(context).scale(17) > 23;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
@@ -337,13 +338,28 @@ class ChatTile extends StatelessWidget {
               spacing: 2,
               children: [
                 if (chat.books.isNotEmpty)
-                  text(
-                    bookLine(context, chat.books),
-                    13.5,
-                    color: muted,
-                    lines: 1,
+                  Row(
+                    spacing: 10,
+                    children: [
+                      Expanded(
+                        child: text(
+                          bookLine(context, chat.books),
+                          14,
+                          color: muted,
+                          lines: 1,
+                        ),
+                      ),
+                      if (!large)
+                        text(
+                          chatTime(context, chat.at, now),
+                          14,
+                          color: muted,
+                          tracking: -.05,
+                          lines: 1,
+                        ),
+                    ],
                   ),
-                ChatLine(chat, now, words: words),
+                ChatLine(chat, now, words: words, timed: chat.books.isEmpty),
               ],
             ),
           ),

@@ -14,6 +14,7 @@ import '../i18n/language.dart';
 import '../phone_chrome.dart';
 import 'actions.dart';
 import 'cover.dart';
+import 'dock_edge.dart';
 import 'group.dart';
 import 'heading.dart';
 import 'known.dart';
@@ -145,9 +146,7 @@ class RoomPageState extends State<RoomPage> {
                 if (space case final found? when found.kept.isNotEmpty)
                   SliverToBoxAdapter(child: _marks(context, found)),
                 SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: PhoneChrome.clearanceOf(context) + 34,
-                  ),
+                  child: SizedBox(height: DockEdge.restOf(context)),
                 ),
               ],
             ),
@@ -171,6 +170,7 @@ class RoomPageState extends State<RoomPage> {
             ),
           ),
           Positioned(top: 6, left: 20, right: 20, child: _bar(context)),
+          const DockEdge(),
           UndoBar(rooms),
         ],
       );
