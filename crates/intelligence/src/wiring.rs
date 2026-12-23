@@ -25,15 +25,16 @@ pub fn accounts<V: Vault<Sqlite>>(
     turns: Arc<dyn Turns>,
 ) -> Accounts {
     let hosting = host.map_or_else(Hosting::unavailable, |host| Hosting::of(host, harnesses, turns));
+    let env = |name: &str| std::env::var(name).ok();
+    let trust = env("WORDPERCH_OPENCODE_TRUST_STORE").unwrap_or_else(|| TRUST_STORE.to_owned());
     let wiring = Wiring {
         store,
         aead,
-        relay: opencode::bundled_relay(hosting.runtime.clone(), TRUST_STORE.into()),
+        relay: opencode::bundled_relay(hosting.runtime.clone(), trust.into()),
         hosting,
         openrouter_api,
         keys: Keys::of::<V>(),
     };
-    let env = |name: &str| std::env::var(name).ok();
     Accounts::new(&env, wiring)
 }
 

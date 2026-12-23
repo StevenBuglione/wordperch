@@ -2,6 +2,7 @@ mod carry;
 mod foreseen;
 mod narrowed;
 mod passwords;
+mod returned;
 mod status;
 mod withdrawn;
 
@@ -20,6 +21,7 @@ use crate::snapshot::{self, Manifest, SnapshotError, is_regular};
 use crate::store::{DATABASE_FILE, UPGRADE_COPY};
 
 pub use foreseen::{Foreseen, foreseen};
+pub use returned::{applied, exchange, prepare_return};
 pub use status::{Effects, Phase, STATUS_FILE, Status, record, status};
 pub use withdrawn::{KEY_WITHDRAWN, PASSKEY_REMOVED};
 

@@ -306,12 +306,7 @@ fn install_plugin(file: &std::path::Path, grants: &[String]) -> anyhow::Result<E
     Ok(ExitCode::SUCCESS)
 }
 
-async fn serve(settings: Settings, mut stop: watch::Receiver<bool>) -> anyhow::Result<Ended> {
-    let restart = settings.api.upkeep.restart.clone();
-    let startup = wordperch_http::api::Startup::before_serving::<wordperch_server::Wired>(&settings.api);
-    let listener = listening::listen(settings.bind)
-        .await
-        .with_context(|| format!("could not listen on {}", settings.bind))?;
+fn running_release() -> Release {
     let build = std::env::var("WORDPERCH_BUILD")
         .ok()
         .and_then(|value| value.parse::<u32>().ok())
@@ -320,7 +315,25 @@ async fn serve(settings: Settings, mut stop: watch::Receiver<bool>) -> anyhow::R
         version: VERSION.trim().to_owned(),
         build,
         changelog: release::CHANGELOG.map(str::to_owned),
+        local_build: std::env::var("WORDPERCH_LOCAL_BUILD").as_deref() == Ok("1"),
     };
+    if release.local_build {
+        tracing::warn!(
+            build,
+            "this server runs a local build: nobody signed the bundle it came from"
+        );
+    }
+    release
+}
+
+async fn serve(settings: Settings, mut stop: watch::Receiver<bool>) -> anyhow::Result<Ended> {
+    let restart = settings.api.upkeep.restart.clone();
+    let startup = wordperch_http::api::Startup::before_serving::<wordperch_server::Wired>(&settings.api);
+    let listener = listening::listen(settings.bind)
+        .await
+        .with_context(|| format!("could not listen on {}", settings.bind))?;
+    let release = running_release();
+    let rehearsal = settings.api.upkeep.rehearsal;
     let public = settings.api.origins.last().cloned().unwrap_or_default();
     let reader = format!("{public}{}/reader/", settings.base);
     let (app, closer) = wordperch_http::serving::<wordperch_server::Wired>(FrontDoor {
@@ -331,7 +344,9 @@ async fn serve(settings: Settings, mut stop: watch::Receiver<bool>) -> anyhow::R
         startup,
     });
     tracing::info!(address = %settings.bind, "WordPerch is listening");
-    commands::greet_first_owner(&reader);
+    if !rehearsal {
+        commands::greet_first_owner(&reader);
+    }
     let (closing, mut told) = watch::channel(false);
     let server = axum::serve(listener, app).with_graceful_shutdown(async move {
         drop(told.wait_for(|closing| *closing).await);

@@ -11,7 +11,8 @@ use wordperch_store::{DATABASE_FILE, Folders, Store};
 pub(crate) const USAGE: &str = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin password [<username>]|admin init-key|agents check|\
 backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|\
 backup restore <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|\
-backup import-writes <writes.json>]";
+backup import-writes <writes.json>|backup before-update <directory>|\
+backup return-to <snapshot> <new-directory>]";
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Line {
@@ -28,6 +29,8 @@ pub(crate) enum Line {
     AgentsCheck,
     ExportSince(PathBuf, PathBuf),
     ImportWrites(PathBuf),
+    BeforeUpdate(PathBuf),
+    ReturnTo(PathBuf, PathBuf),
     Usage,
 }
 
@@ -42,6 +45,8 @@ impl Line {
                 Self::ExportSince(snapshot.into(), target.into())
             }
             (["backup", "import-writes", _], [_, _, file]) => Self::ImportWrites(file.into()),
+            (["backup", "before-update", _], [_, _, target]) => Self::BeforeUpdate(target.into()),
+            (["backup", "return-to", _, _], [_, _, snapshot, target]) => Self::ReturnTo(snapshot.into(), target.into()),
             (["backup", "create", _], [_, _, target]) => Self::Create(target.into()),
             (["backup", "create-with-originals", _], [_, _, target]) => Self::CreateWithOriginals(target.into()),
             (["admin", "claim"], _) => Self::Claim,
@@ -70,6 +75,8 @@ pub(crate) fn run(line: Line) -> ExitCode {
         Line::AgentsCheck => agents_check(),
         Line::ExportSince(snapshot, target) => export_since(&snapshot, &target),
         Line::ImportWrites(file) => import_writes(&file),
+        Line::BeforeUpdate(target) => before_update(&target),
+        Line::ReturnTo(snapshot, target) => return_to(&snapshot, &target),
         Line::Usage => Err(USAGE.to_owned()),
         Line::Verify(source) => snapshot::verify(&source).map(|m| Some(m.to_line())).map_err(said),
         Line::Restore(source, target) => snapshot::restore(&source, &target, wordperch_store::migrations())
@@ -145,6 +152,29 @@ fn import_writes(file: &Path) -> Result<Option<String>, String> {
     let (store, _) = store()?;
     let imported = wordperch_store::writes::import_writes(&store, file).map_err(|e| e.to_string())?;
     Ok(Some(imported.to_json()))
+}
+
+fn before_update(target: &Path) -> Result<Option<String>, String> {
+    let folders = Folders::from_env().map_err(|e| e.to_string())?;
+    let store = Store::open(folders.state.join(DATABASE_FILE)).map_err(|e| e.to_string())?;
+    let sources = snapshot::Sources {
+        assets: Some(&folders.assets),
+        earlier: Some(&folders.assets),
+    };
+    let whole = snapshot::write_from(&store, target, sources, &mut |_, _| true, &now);
+    let manifest = whole
+        .or_else(|_| snapshot::write(&store, target, None, &mut |_, _| true, &now))
+        .map_err(said)?;
+    Ok(Some(manifest.to_line()))
+}
+
+fn return_to(snapshot: &Path, target: &Path) -> Result<Option<String>, String> {
+    let folders = Folders::from_env().map_err(|e| e.to_string())?;
+    let effects = wordperch_store::replace::prepare_return(&folders.state, &folders.assets, snapshot, target)
+        .map_err(|e| e.to_string())?;
+    Ok(Some(
+        serde_json::json!({ "accessKept": effects.access_kept }).to_string(),
+    ))
 }
 
 fn now() -> String {
@@ -264,6 +294,11 @@ mod tests {
             Line::ExportSince("s".into(), "w".into())
         );
         assert_eq!(line(&["backup", "import-writes", "w"]), Line::ImportWrites("w".into()));
+        assert_eq!(line(&["backup", "before-update", "d"]), Line::BeforeUpdate("d".into()));
+        assert_eq!(
+            line(&["backup", "return-to", "s", "d"]),
+            Line::ReturnTo("s".into(), "d".into())
+        );
         for other in [
             &["backup"][..],
             &["backup", "unknown", "s"],

@@ -16161,6 +16161,10 @@
             "type": "integer",
             "description": "The household build number; one build covers the server and every app built with it",
             "minimum": 0
+          },
+          "localBuild": {
+            "type": "boolean",
+            "description": "True when the server was installed from a bundle nobody signed. Left out for every other server"
           }
         }
       },

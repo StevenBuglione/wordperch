@@ -262,6 +262,9 @@ impl<S: Services> Api<S> {
     }
 
     pub(crate) fn start(self: &Arc<Self>) {
+        if self.config.upkeep.rehearsal {
+            return;
+        }
         oidc::spawn_rounds(self);
         catalog_sync::spawn(self);
         prepare::start(self);

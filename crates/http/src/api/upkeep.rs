@@ -26,6 +26,7 @@ pub struct Upkeep {
     pub version: String,
     pub install: ServerInstall,
     pub restart: Restart,
+    pub rehearsal: bool,
 }
 
 impl Default for Upkeep {
@@ -36,6 +37,7 @@ impl Default for Upkeep {
             version: "dev".to_owned(),
             install: ServerInstall::Other,
             restart: Restart::default(),
+            rehearsal: false,
         }
     }
 }
@@ -54,6 +56,7 @@ impl Upkeep {
             version: version.to_owned(),
             install: installed(boxed, std::env::current_exe().ok().as_deref()),
             restart: Restart::default(),
+            rehearsal: raw("WORDPERCH_REHEARSAL").as_deref() == Some("1"),
         }
     }
 }

@@ -79,7 +79,7 @@ fn an_unknown_command_line_is_refused_and_touches_nothing() {
     let usage = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin password [<username>]|admin init-key|agents check|backup create \
                  <directory>|backup create-with-originals <directory>|backup verify <directory>|backup restore \
                  <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|backup import-writes \
-                 <writes.json>]";
+                 <writes.json>|backup before-update <directory>|backup return-to <snapshot> <new-directory>]";
     for line in [
         &["backup", "unknown", "snapshot"][..],
         &["admin", "claim", "now"],
@@ -182,6 +182,27 @@ fn appoint_opens_one_phone_and_prints_nothing_secret() {
         .query_row("SELECT count(*) FROM admin_approval", [], |r| r.get(0))
         .unwrap();
     assert_eq!(kept, 0, "a restored backup has no open appointment");
+}
+
+#[test]
+fn an_update_can_return_to_the_data_before_it() {
+    let install = Install::new();
+    install.ok(&["admin", "claim"]);
+    let before = install.ok(&["backup", "before-update", "before"]);
+    assert_eq!(install.ok(&["backup", "verify", "before"]), before);
+    let live = Connection::open(install.state().join("wordperch.sqlite3")).unwrap();
+    live.execute(
+        "INSERT INTO installation_audit(action, occurred_at) VALUES('after-update', 2)",
+        [],
+    )
+    .unwrap();
+    install.ok(&["backup", "return-to", "before", "ready"]);
+    let later = |db: &Connection| -> i64 {
+        let asked = "SELECT count(*) FROM installation_audit WHERE action='after-update'";
+        db.query_row(asked, [], |row| row.get(0)).unwrap()
+    };
+    let ready = Connection::open(install.root.join("ready/wordperch.sqlite3")).unwrap();
+    assert_eq!((later(&ready), later(&live)), (0, 1));
 }
 
 #[test]

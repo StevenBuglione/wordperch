@@ -15136,19 +15136,23 @@ final class ServerRelease {
   const ServerRelease({
     required this.version,
     required this.build,
+    this.localBuild,
   });
 
   factory ServerRelease.fromJson(Json json) => ServerRelease(
     version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
     build: switch (json['build']) { final v? => (v as num).toInt(), _ => throw const FormatException('build') },
+    localBuild: switch (json['localBuild']) { null => null, final v => v as bool },
   );
 
   final String version;
   final int build;
+  final bool? localBuild;
 
   Json toJson() => {
     'version': version,
     'build': build,
+    if (localBuild != null) 'localBuild': localBuild!,
   };
 }
 

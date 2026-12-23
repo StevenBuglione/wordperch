@@ -27,6 +27,7 @@ This page describes how the server behaves and why. For how to build and check i
 | `backup create <dir>`, `backup create-with-originals <dir>` | Writes a snapshot and prints its manifest as one line of JSON |
 | `backup verify <dir>`, `backup restore <dir> <dest>` | Checks a snapshot; restores it into a new folder |
 | `backup export-since <snapshot> <writes.json>`, `backup import-writes <writes.json>` | Carries a reader's writes made after a snapshot onto a restored database |
+| `backup before-update <dir>`, `backup return-to <snapshot> <dir>` | For [the server manager](server-manager.md). The first writes a snapshot with links to the originals. The second prepares that snapshot's database to take the live one's place, keeping who is signed in now and access withdrawn since |
 | `plugins install FILE --grant P,Q` | Installs a plugin package into a stopped server and approves exactly those permissions |
 | `agents check` | Reports whether this host can run the configured agent programs, as one JSON line |
 | `relay` | Runs the push relay for Apple devices (see [Push](#push)) |
@@ -35,7 +36,7 @@ Commands read only what they need: the state and assets folders (`WORDPERCH_STAT
 
 ### Settings
 
-The server reads `WORDPERCH_*` environment variables: the bind address and port, `WORDPERCH_BASE_PATH`, `WORDPERCH_PUBLIC_ORIGIN`, `WORDPERCH_WEB_DIR` (the Flutter web reader), the state, assets, backup and plugins folders, the owner's [music](background-music.md) (`WORDPERCH_MUSIC_DIR`), the [plugin shelf](plugin-marketplace.md#the-shelf) (`WORDPERCH_SHELF_DIR`, and `WORDPERCH_SHELF_ENABLED` for items that are off by default), the key file, `WORDPERCH_KAVITA_URL` and `WORDPERCH_KAVITA_CA_FILE`, `WORDPERCH_CATALOG_PAGE_SIZE` (1 to 100, default 30), and the AI settings (`WORDPERCH_AI_PROVIDERS`, `WORDPERCH_OPENROUTER_BASE`, `WORDPERCH_MODEL_COMPARISON` and the agent settings). [Household setup](household-setup.md) and [deploy](../../../deploy/README.md) list what an install sets.
+The server reads `WORDPERCH_*` environment variables: the bind address and port, `WORDPERCH_BASE_PATH`, `WORDPERCH_PUBLIC_ORIGIN`, `WORDPERCH_WEB_DIR` (the Flutter web reader), the state, assets, backup and plugins folders, the owner's [music](background-music.md) (`WORDPERCH_MUSIC_DIR`), the [plugin shelf](plugin-marketplace.md#the-shelf) (`WORDPERCH_SHELF_DIR`, and `WORDPERCH_SHELF_ENABLED` for items that are off by default), the key file, `WORDPERCH_KAVITA_URL` and `WORDPERCH_KAVITA_CA_FILE`, `WORDPERCH_CATALOG_PAGE_SIZE` (1 to 100, default 30), and the AI settings (`WORDPERCH_AI_PROVIDERS`, `WORDPERCH_OPENROUTER_BASE`, `WORDPERCH_MODEL_COMPARISON` and the agent settings). [Household setup](household-setup.md) and [deploy](../../../deploy/README.md) list what an install sets. [The server manager](server-manager.md) sets two more: `WORDPERCH_LOCAL_BUILD=1` makes the log, the release notes and `GET /api/v2/release` say that nobody signed the build, and `WORDPERCH_REHEARSAL=1` serves without starting any background work, for trying a version on a copy.
 
 ### Start-up
 

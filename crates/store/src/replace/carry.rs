@@ -17,7 +17,7 @@ pub(super) fn today(current: &Path, staged: &Path) -> rusqlite::Result<Effects> 
     let access_kept = withdrawn.complete && permissions.is_some();
     let tx = to.transaction()?;
     for table in KEPT_TODAY.iter().rev() {
-        if !columns(&tx, table)?.is_empty() {
+        if !columns(&tx, table)?.is_empty() && !columns(&from, table)?.is_empty() {
             tx.execute(&format!("DELETE FROM {table}"), [])?;
         }
     }
