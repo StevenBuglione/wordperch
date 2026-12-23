@@ -83,11 +83,15 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
 }
 
 async fn listed<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
-    let standing = api
-        .db(|store| store.read(|db| Ok(S::Jobs::standing(db, now())?)))
+    let (standing, set_aside) = api
+        .db(|store| {
+            let now = now();
+            store.read(|db| Ok((S::Jobs::standing(db, now)?, S::Jobs::set_aside(db, now)?)))
+        })
         .await?;
     Ok(ok(&t::ServerAlerts {
         alerts: standing.into_iter().map(shown).collect(),
+        set_aside: set_aside.into_iter().map(shown).collect(),
     }))
 }
 

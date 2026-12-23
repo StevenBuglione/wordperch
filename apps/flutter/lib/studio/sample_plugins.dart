@@ -23,6 +23,23 @@ class SamplePlugins {
     },
   ];
   final registries = <Json>[];
+  bool _used = true;
+  Json get _reader => {..._entry, 'on': _used};
+
+  Json? forReader(String method, String path, Json body) {
+    switch ((method, path)) {
+      case ('GET', 'me/plugins'):
+        return {
+          'plugins': [_reader],
+        };
+      case ('PUT', 'me/plugins/palette'):
+        _used = body['on'] == true;
+        return _reader;
+      default:
+        return null;
+    }
+  }
+
   int _next = 0;
   bool _developer = false;
   Json _list() => {

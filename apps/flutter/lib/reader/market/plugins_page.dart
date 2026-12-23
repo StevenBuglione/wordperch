@@ -72,7 +72,11 @@ class PluginsBody extends StatelessWidget {
     busy: (shown) => MarketplaceShelves(shown.shop).busy,
     builder: (context, shown, live) {
       final w = context.words;
-      final shelves = MarketplaceShelves(shown.shop, powers: powers);
+      final shelves = MarketplaceShelves(
+        shown.shop,
+        powers: powers,
+        listOnce: displayOf(context).mobile,
+      );
       final large = largeText(context);
       Widget row(MarketplaceItem item, {bool summary = true}) => MarketRow(
         item,

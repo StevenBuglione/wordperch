@@ -4187,9 +4187,37 @@
     "en": "Add WordPerch sign-in",
     "es": "Añadir inicio de sesión de WordPerch"
   },
+  "phoneSignOutAsk": {
+    "en": "Sign out of WordPerch?",
+    "es": "¿Cerrar sesión en WordPerch?"
+  },
+  "phoneSignOutNote": {
+    "en": "You’ll need to sign in again to read on this phone.",
+    "es": "Tendrás que iniciar sesión de nuevo para leer en este teléfono."
+  },
   "phoneSignOutEverywhere": {
     "en": "Sign out everywhere",
     "es": "Cerrar sesión en todas partes"
+  },
+  "phoneSignOutEverywhereAsk": {
+    "en": "Sign out everywhere?",
+    "es": "¿Cerrar sesión en todas partes?"
+  },
+  "phoneSignOutEverywhereNote": {
+    "en": "Every device signs out, including this one. TVs will need to be connected again.",
+    "es": "Se cerrará la sesión en todos los dispositivos, incluido este. Tendrás que volver a conectar los televisores."
+  },
+  "phonePluginAccess": {
+    "en": "Plugin access",
+    "es": "Acceso de los complementos"
+  },
+  "careSetAsideOne": {
+    "en": "1 thing set aside",
+    "es": "1 asunto aplazado"
+  },
+  "careSetAsideMany": {
+    "en": "%1$s things set aside",
+    "es": "%1$s asuntos aplazados"
   },
   "phoneAskHistory": {
     "en": "Ask history",

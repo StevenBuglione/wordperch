@@ -25,7 +25,7 @@ def verify(engine, width, height):
             for step in {"Reading apps": ["Library & downloads", "Other reading apps"],
                          "AI agents": ["AI & voice", "Other AI apps"],
                          "API keys": ["Account", "Advanced", "Your scripts"],
-                         "Plugins": ["Library & downloads", "Plugins"]}[title]:
+                         "Plugins": ["Library & downloads"]}[title]:
                 row(step).click()
 
         for title, end, field, label in [
@@ -68,8 +68,12 @@ def verify(engine, width, height):
             expect(row("Revoke " + field)).to_have_count(0)
             print(engine.name, title, "created, dismissed, refreshed and revoked", flush=True)
         settings("Plugins")
-        nothing = page.get_by_text("None yet", exact=False).or_(page.get_by_role("group", name=re.compile("^None yet")))
-        expect(nothing.first).to_be_attached()
+        if width < 600:
+            expect(row("Other reading apps")).to_be_visible()
+            expect(row("Plugin access")).to_have_count(0)
+        else:
+            nothing = page.get_by_text("None yet", exact=False).or_(page.get_by_role("group", name=re.compile("^None yet")))
+            expect(nothing.first).to_be_attached()
         assert not errors, errors
 
 

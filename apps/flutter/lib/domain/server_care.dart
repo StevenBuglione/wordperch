@@ -33,8 +33,11 @@ class ServerAlert {
   final int since;
   final ServerFix? fix;
 
-  static List<ServerAlert> all(Json data) => [
-    for (final row in items(data, 'alerts'))
+  static List<ServerAlert> all(Json data) => _read(data, 'alerts');
+  static List<ServerAlert> setAside(Json data) => _read(data, 'setAside');
+
+  static List<ServerAlert> _read(Json data, String list) => [
+    for (final row in items(data, list))
       if (known.contains(row['kind'])) ServerAlert.from(row),
   ];
 }

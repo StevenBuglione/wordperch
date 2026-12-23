@@ -5,10 +5,32 @@ import 'package:material_ui/material_ui.dart';
 import '../data/offline/platform_store.dart';
 import '../data/offline/storage.dart';
 import 'account_controls.dart';
+import 'admin/decision.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'intelligence/departure.dart';
 import 'library_session.dart';
+
+Future<bool> _agreed(BuildContext context, {required bool everywhere}) async {
+  if (displayOf(context).mobile) {
+    final w = context.words;
+    return await ownerDecision(
+          context,
+          everywhere ? w.phoneSignOutEverywhereAsk : w.phoneSignOutAsk,
+          everywhere ? w.phoneSignOutEverywhereNote : w.phoneSignOutNote,
+          w.settingsSignOut,
+          destructive: true,
+        ) ??
+        false;
+  }
+  return !everywhere ||
+      await confirmChange(
+        context,
+        'Sign out everywhere?',
+        'All reader sessions will end, including this one. Paired displays will need to be linked again.',
+        'Sign out',
+      );
+}
 
 Future<void> signOutReader(
   BuildContext context,
@@ -16,14 +38,7 @@ Future<void> signOutReader(
   VoidCallback finish, {
   bool everywhere = false,
 }) async {
-  if (everywhere &&
-      (!await confirmChange(
-            context,
-            'Sign out everywhere?',
-            'All reader sessions will end, including this one. Paired displays will need to be linked again.',
-            'Sign out',
-          ) ||
-          !context.mounted)) {
+  if (!await _agreed(context, everywhere: everywhere) || !context.mounted) {
     return;
   }
   if (!await reviewOnExit(context, session, Departure.signOut) ||

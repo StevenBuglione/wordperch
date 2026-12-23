@@ -14,10 +14,10 @@ import '../i18n/language.dart';
 import '../intelligence/model_guide.dart';
 import '../library_session.dart';
 import '../slots.dart';
+import '../speech_prompt.dart';
 import 'heading.dart';
 import 'item.dart';
 import 'phone_rows.dart';
-import 'reading_aloud.dart';
 import 'talk.dart';
 
 class PhoneAiPage extends StatelessWidget {
@@ -32,6 +32,7 @@ class PhoneAiPage extends StatelessWidget {
       if (asks) ...[
         _Models(session),
         TalkSettings(session, key: const ValueKey(PhoneSetting.voiceAgent)),
+        const SpeechAvailability(key: ValueKey(PhoneSetting.speechInput)),
       ] else
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 18, 24),
@@ -41,7 +42,6 @@ class PhoneAiPage extends StatelessWidget {
             color: muted,
           ),
         ),
-      ReadingAloud(asks: asks, key: const ValueKey(PhoneSetting.readingAloud)),
       if (asks)
         PhoneGroup([
           PhoneRow(

@@ -29,7 +29,8 @@ class ServerAlerts extends StatefulWidget {
 class _ServerAlertsState extends State<ServerAlerts> {
   static const _pause = Duration(seconds: 45);
 
-  List<ServerAlert> _alerts = const [];
+  List<ServerAlert> _alerts = const [], _setAside = const [];
+  bool _reviewing = false;
   Timer? _timer;
   AlertCheck _check = AlertCheck.looking;
   bool _busy = false;
@@ -55,6 +56,8 @@ class _ServerAlertsState extends State<ServerAlerts> {
       if (!mounted || turn != _turn) return;
       setState(() {
         _alerts = ServerAlert.all(data);
+        _setAside = ServerAlert.setAside(data);
+        _reviewing = _reviewing && _setAside.isNotEmpty;
         _check = AlertCheck.clear;
       });
     } on ApiFailure catch (e) {
@@ -107,22 +110,57 @@ class _ServerAlertsState extends State<ServerAlerts> {
 
   @override
   Widget build(BuildContext context) {
-    if (_alerts.isEmpty) {
-      return widget.calm?.call(_check) ?? const SizedBox.shrink();
-    }
+    final w = context.words;
+    final fix = _busy ? null : _fix;
+    final calm =
+        _alerts.isEmpty && (_setAside.isEmpty || _check == AlertCheck.failed);
     return PhoneOwnerStyle(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          section(context.words.careNeedsYou),
-          for (final alert in _alerts)
-            _AlertCard(
-              alert,
-              key: ValueKey(alert.id),
-              fix: _busy ? null : _fix,
-              later: _busy ? null : () => _snooze(alert),
+          if (calm) ?widget.calm?.call(_check),
+          if (_alerts.isNotEmpty) ...[
+            section(w.careNeedsYou),
+            for (final alert in _alerts)
+              _AlertCard(
+                alert,
+                key: ValueKey(alert.id),
+                fix: fix,
+                later: _busy ? null : () => _snooze(alert),
+              ),
+            gap(16),
+          ],
+          if (_setAside.isNotEmpty) ...[
+            Semantics(
+              expanded: _reviewing,
+              child: PhoneGroup([
+                PhoneRow(
+                  _setAside.length == 1
+                      ? w.careSetAsideOne
+                      : w.careSetAsideMany('${_setAside.length}'),
+                  leading: WpGlyph(
+                    Icons.schedule,
+                    size: 28,
+                    color: Tones.of(context).secondary,
+                  ),
+                  trailing: WpGlyph(
+                    _reviewing
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
+                    size: 22,
+                    color: Tones.of(context).secondary,
+                  ),
+                  disclosure: false,
+                  onTap: () => setState(() => _reviewing = !_reviewing),
+                ),
+              ]),
             ),
-          gap(16),
+            if (_reviewing) ...[
+              for (final alert in _setAside)
+                _AlertCard(alert, key: ValueKey(alert.id), fix: fix),
+              gap(16),
+            ],
+          ],
         ],
       ),
     );
@@ -158,12 +196,7 @@ String _fixLabel(ReaderStrings w, ServerFix fix) => switch (fix) {
 };
 
 class _AlertCard extends StatelessWidget {
-  const _AlertCard(
-    this.alert, {
-    required this.fix,
-    required this.later,
-    super.key,
-  });
+  const _AlertCard(this.alert, {required this.fix, this.later, super.key});
   final ServerAlert alert;
   final ValueChanged<ServerFix>? fix;
   final VoidCallback? later;
@@ -233,13 +266,14 @@ class _AlertCard extends StatelessWidget {
                         onPressed: fix == null ? null : () => fix!(action),
                         child: Text(_fixLabel(w, action)),
                       ),
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: Tones.of(context).secondary,
+                    if (later != null)
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          foregroundColor: Tones.of(context).secondary,
+                        ),
+                        onPressed: later,
+                        child: Text(w.careNotNow),
                       ),
-                      onPressed: later,
-                      child: Text(w.careNotNow),
-                    ),
                   ],
                 ),
               ],

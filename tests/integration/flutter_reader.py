@@ -23,6 +23,14 @@ def click(page, name):
     page.wait_for_timeout(350)
 
 
+def sign_out(page):
+    """Sign out from the menu or Settings. A phone asks first."""
+    click(page, "Sign out")
+    if page.viewport_size["width"] < 600:
+        page.get_by_role("button", name="Sign out", exact=True).last.click()
+        page.wait_for_timeout(350)
+
+
 def key_choice(page):
     """The sign-in page's Kavita API key button. A portrait phone keeps it behind More sign-in options."""
     size = page.viewport_size
@@ -216,7 +224,7 @@ def verify():
             else:
                 click(page, "Home")
             click(page, "Account")
-            click(page, "Sign out")
+            sign_out(page)
             expect(button(page, "Sign in")).to_be_visible()
         assert not errors, errors
         print("Chromium and WebKit passed reader, conditional save, conflict, session restore, tabs, cross-browser bookmarks, per-device speed, preferences, note handoff and sign-out.")
