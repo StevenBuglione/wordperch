@@ -3,6 +3,9 @@
     reason = "the shared helpers fail the test the way a test would"
 )]
 
+#[path = "devices/appointment.rs"]
+mod appointment;
+
 #[path = "devices/admin.rs"]
 mod admin;
 

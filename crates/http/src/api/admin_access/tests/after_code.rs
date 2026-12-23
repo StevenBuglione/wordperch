@@ -8,12 +8,12 @@ use crate::api::signed_in::tests::{From, House, PASSWORD, Reply};
 
 const TV: From<'static> = From::App("tv", "Living room");
 
-struct Kavita {
-    house: House,
-    phone: String,
+pub(super) struct Kavita {
+    pub(super) house: House,
+    pub(super) phone: String,
 }
 
-fn kavita_reader(house: &House, id: &str, name: &str, letter: &str) -> String {
+pub(super) fn kavita_reader(house: &House, id: &str, name: &str, letter: &str) -> String {
     let token = letter.repeat(43);
     house
         .db
@@ -40,13 +40,13 @@ fn kavita_reader(house: &House, id: &str, name: &str, letter: &str) -> String {
     format!("wordperch-reader={token}")
 }
 
-fn kavita() -> Kavita {
+pub(super) fn kavita() -> Kavita {
     let house = House::new();
     let phone = kavita_reader(&house, "r1", "Ada", "k");
     Kavita { house, phone }
 }
 
-fn both(reader: &str, owner: &str) -> String {
+pub(super) fn both(reader: &str, owner: &str) -> String {
     format!("{reader}; {owner}")
 }
 
@@ -55,7 +55,7 @@ fn after_code() -> Value {
 }
 
 impl Kavita {
-    async fn redeem(&self, reader: &str, letter: &str, remember: bool) -> String {
+    pub(super) async fn redeem(&self, reader: &str, letter: &str, remember: bool) -> String {
         self.redeem_from(PHONE, reader, letter, remember).await
     }
 
@@ -80,7 +80,7 @@ impl Kavita {
         self.house.call("POST", "admin/link", cookies, body).await
     }
 
-    async fn access(&self, cookies: &str) -> Value {
+    pub(super) async fn access(&self, cookies: &str) -> Value {
         self.house.call("GET", "me/admin", cookies, Value::Null).await.body
     }
 
@@ -90,7 +90,7 @@ impl Kavita {
         assert_eq!(self.house.count("SELECT count(*) FROM admin_account"), linked);
     }
 
-    fn audited(&self, action: &str) -> i64 {
+    pub(super) fn audited(&self, action: &str) -> i64 {
         self.house.count(&format!(
             "SELECT count(*) FROM installation_audit WHERE action='{action}'"
         ))

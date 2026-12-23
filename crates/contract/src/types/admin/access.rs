@@ -43,6 +43,13 @@ pub struct AdminAccess {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, description = "Whether no reading account is the admin yet")]
     pub unclaimed: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        format = "int64",
+        description = "Until when this sign-in can become the admin with a new WordPerch account, as the server computer allowed"
+    )]
+    pub appointed_until: Option<i64>,
     #[wire(description = "Whether another trusted device can approve this one")]
     pub can_ask: bool,
     #[wire(description = "Whether the account has a WordPerch password to confirm with")]
@@ -75,6 +82,38 @@ pub struct AdminTrustRequest {
     pub after_code: Option<bool>,
     #[wire(description = "Ask for a secret to keep in the device's secure storage behind Face ID or a fingerprint.")]
     pub device_secret: bool,
+}
+
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AdminAccountRequest {
+    #[wire(max_length = 64)]
+    pub username: String,
+    #[wire(format = "password", max_length = 1024)]
+    pub password: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Use the server code entered in this sign-in within the last five minutes, once, instead of an appointment"
+    )]
+    pub after_code: Option<bool>,
+    #[wire(description = "Ask for a secret to keep in the device's secure storage behind Face ID or a fingerprint.")]
+    pub device_secret: bool,
+}
+
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminAccountCreated {
+    #[wire(description = "Shown once. It resets the password if it is forgotten.")]
+    pub recovery_code: String,
+    #[serde(default)]
+    #[wire(
+        optional,
+        nullable,
+        pattern = "^[A-Za-z0-9_-]{43}$",
+        description = "Shown once. The server keeps only its verifier."
+    )]
+    pub device_secret: Option<String>,
 }
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
@@ -194,6 +233,18 @@ impl std::fmt::Debug for AdminTrustRequest {
     }
 }
 
+impl std::fmt::Debug for AdminAccountRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AdminAccountRequest").finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for AdminAccountCreated {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AdminAccountCreated").finish_non_exhaustive()
+    }
+}
+
 impl std::fmt::Debug for AdminDeviceSecret {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AdminDeviceSecret").finish_non_exhaustive()
@@ -216,6 +267,8 @@ impl std::fmt::Debug for AdminDecision {
 
 pub(super) fn register(registry: &mut crate::wire::Registry) {
     registry.include::<AdminAccess>();
+    registry.include::<AdminAccountCreated>();
+    registry.include::<AdminAccountRequest>();
     registry.include::<AdminApproval>();
     registry.include::<AdminApprovalFinish>();
     registry.include::<AdminApprovalRequest>();

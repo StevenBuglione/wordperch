@@ -27,8 +27,9 @@ fn approval(row: &Row<'_>) -> rusqlite::Result<Approval> {
 pub(super) fn of_session(db: &Connection, session: &[u8; 32], now: i64) -> Result<Option<Approval>> {
     Ok(db
         .query_row_cached(
-            "SELECT id,state,requested_at,expires_at FROM admin_approval WHERE verifier=? AND expires_at>?",
-            params![session.as_slice(), now],
+            "SELECT id,state,requested_at,expires_at FROM admin_approval
+             WHERE verifier=? AND expires_at>? AND id NOT GLOB ?",
+            params![session.as_slice(), now, super::appointment::OURS],
             approval,
         )
         .optional()?)

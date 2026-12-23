@@ -41,6 +41,46 @@ pub(super) const PATHS: &[PathItem] = &[
         }],
     },
     PathItem {
+        path: "/api/v2/me/admin/account",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "createAdminAccount",
+            summary: Some(
+                "Give the reader signed in here a WordPerch account, make it the admin and trust this device",
+            ),
+            description: None,
+            public: false,
+            parameters: &[],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::AdminAccountRequest>(),
+                }],
+            }),
+            responses: &[
+                reply(
+                    "200",
+                    "The same sign-in, now a WordPerch account, with its cookie renewed",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::AdminAccountCreated>(),
+                    }],
+                ),
+                error("401"),
+                error("403"),
+                error("409"),
+                error("413"),
+                error("415"),
+                error("422"),
+                error("429"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/me/admin/open",
         parameters: &[],
         operations: &[Operation {

@@ -13,7 +13,7 @@ use super::{NOW, PASSWORD, arrived, count, enrolled, store};
 const CODE: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const NEW_PASSWORD: &str = "A different color of paper.";
 
-fn owner_signs_in(store: &Store, recovery: bool) -> String {
+pub(super) fn owner_signs_in(store: &Store, recovery: bool) -> String {
     store
         .write(|tx| {
             tx.execute(
@@ -45,7 +45,7 @@ struct Home {
     principal: String,
 }
 
-fn confirmed(principal: &str, token: &str) -> Confirmed {
+pub(super) fn confirmed(principal: &str, token: &str) -> Confirmed {
     Confirmed {
         principal: principal.to_owned(),
         session: verifier(token),

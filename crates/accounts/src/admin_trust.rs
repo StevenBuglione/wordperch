@@ -1,3 +1,4 @@
+mod appointment;
 mod approval;
 mod proof;
 mod service;
@@ -6,10 +7,12 @@ use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tokens::verifier;
 use wordperch_store::{CachedReads as _, Store};
 
+pub(crate) use appointment::withdraw;
+pub use appointment::{Appointment, SignedInPhone, appoint, begin};
 pub use approval::{approvers, ask, decide, finish, waiting};
 pub use wordperch_accounts_api::admin_trust::{
-    APPROVAL_SECONDS, Access, Approval, ApprovalState, Decision, LOCKED_SECONDS, MAX_FAILURES, OPEN_SECONDS, Opened,
-    Proof, REFUSED_SECONDS, Trusted, Waiting,
+    APPOINTMENT_SECONDS, APPROVAL_SECONDS, Access, Approval, ApprovalState, Decision, LOCKED_SECONDS, MAX_FAILURES,
+    NewAdmin, NewAdminGrounds, NewAdminRequest, OPEN_SECONDS, Opened, Proof, REFUSED_SECONDS, Trusted, Waiting,
 };
 
 use wordperch_accounts_api::passkeys::Confirmed;
@@ -97,6 +100,7 @@ pub fn access(db: &Connection, token: Option<&str>, now: i64) -> Result<Access> 
     if !is_admin(db, &person.principal)? {
         return Ok(Access {
             password,
+            appointed_until: appointment::until(db, &person, now)?.filter(|_| !password),
             ..Access::default()
         });
     }
@@ -120,6 +124,7 @@ pub fn access(db: &Connection, token: Option<&str>, now: i64) -> Result<Access> 
         device_secret: secret == Some(true),
         can_ask: secret.is_none() && others_trusted(db, &person.session, now)?,
         approval: approval::of_session(db, &person.session, now)?,
+        appointed_until: None,
     })
 }
 
@@ -211,16 +216,21 @@ pub fn link(
         return Err(proof::WRONG);
     }
     if !is_admin(tx, &person.principal)? {
-        let added = tx.execute(
-            "INSERT INTO admin_account(singleton,principal_id,linked_at) VALUES(1,?,?) ON CONFLICT DO NOTHING",
-            params![person.principal, now],
-        )?;
-        if added != 1 {
-            return Err(Error::Failure("admin_linked_elsewhere"));
-        }
-        owner::audit(tx, "admin-account-linked", now)?;
+        make_admin(tx, &person, now)?;
     }
     trust(tx, &person, with_secret, now)
+}
+
+fn make_admin(tx: &Transaction<'_>, person: &Person, now: i64) -> Result<()> {
+    let added = tx.execute(
+        "INSERT INTO admin_account(singleton,principal_id,linked_at) VALUES(1,?,?) ON CONFLICT DO NOTHING",
+        params![person.principal, now],
+    )?;
+    if added != 1 {
+        return Err(Error::Failure("admin_linked_elsewhere"));
+    }
+    withdraw(tx)?;
+    owner::audit(tx, "admin-account-linked", now)
 }
 
 pub fn unlink(tx: &Transaction<'_>, now: i64) -> Result<()> {

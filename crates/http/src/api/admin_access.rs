@@ -9,16 +9,17 @@ use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use wordperch_accounts_api::admin_trust::{
-    self, Access, AdminTrust as _, Approval, ApprovalState, Decision, OPEN_SECONDS, Opened, Proof,
+    self, Access, AdminTrust as _, Approval, ApprovalState, Decision, NewAdminGrounds, NewAdminRequest, OPEN_SECONDS,
+    Opened, Proof,
 };
 use wordperch_accounts_api::devices::Described;
 use wordperch_accounts_api::identity::Identity as _;
 use wordperch_accounts_api::owner::Owner as _;
 use wordperch_accounts_api::passkeys::{self, Passkeys as _};
 use wordperch_contract::types::{
-    AdminAccess, AdminApproval, AdminApprovalFinish, AdminApprovalRequest, AdminApprovalRequests, AdminApprovalStatus,
-    AdminDecision, AdminDecisionChoice, AdminDeviceSecret, AdminOpenRequest, AdminTrustRequest, PasskeyChallenge,
-    PasskeyFinish, TrustedAdminDevice, TrustedAdminDevices,
+    AdminAccess, AdminAccountCreated, AdminAccountRequest, AdminApproval, AdminApprovalFinish, AdminApprovalRequest,
+    AdminApprovalRequests, AdminApprovalStatus, AdminDecision, AdminDecisionChoice, AdminDeviceSecret,
+    AdminOpenRequest, AdminTrustRequest, PasskeyChallenge, PasskeyFinish, TrustedAdminDevice, TrustedAdminDevices,
 };
 use wordperch_crypto::tokens::verifier;
 use wordperch_notify_api::push::Push as _;
@@ -27,6 +28,7 @@ use zeroize::Zeroizing;
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish as finished, no_content, ok, owner_session};
+use super::admission::signed_in_reply;
 use super::sign_in::OWNER_COOKIE;
 use super::signed_in::{Notice, device_words, kind, sent_origin, session_token};
 use super::support::{Cookie, cookie, cookie_first, error};
@@ -37,6 +39,7 @@ const INVALID: &str = "invalid_account_request";
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Access,
+    Account,
     Open,
     PasskeyChallenge,
     PasskeyOpen,
@@ -54,7 +57,8 @@ impl Route {
     pub(super) const fn proves(&self) -> bool {
         matches!(
             self,
-            Self::Open
+            Self::Account
+                | Self::Open
                 | Self::PasskeyChallenge
                 | Self::PasskeyOpen
                 | Self::Ask
@@ -68,6 +72,7 @@ impl Route {
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     Some(match (method, local) {
         (&Method::GET, "me/admin") => Route::Access,
+        (&Method::POST, "me/admin/account") => Route::Account,
         (&Method::POST, "me/admin/open") => Route::Open,
         (&Method::POST, "me/admin/passkey/challenge") => Route::PasskeyChallenge,
         (&Method::POST, "me/admin/passkey/open") => Route::PasskeyOpen,
@@ -88,6 +93,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let mut call = Call { parts, body };
     let result = match route {
         Route::Access => access(api, &call.parts).await,
+        Route::Account => account(api, &mut call).await,
         Route::Open => open(api, &mut call).await,
         Route::PasskeyChallenge => passkey_challenge(api, &call.parts).await,
         Route::PasskeyOpen => passkey_open(api, &mut call).await,
@@ -142,6 +148,7 @@ async fn access<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respons
                     device_secret,
                     can_ask,
                     approval: asked,
+                    appointed_until,
                 } = S::AccountsAdminTrust::access(db, Some(&token), now)?;
                 let open = S::AccountsOwner::for_session(db, owner.as_deref(), now)?.is_some();
                 let unclaimed = S::AccountsAdminTrust::account(db)?.is_none();
@@ -153,6 +160,7 @@ async fn access<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respons
                     can_link,
                     after_code: Some(can_link && entered_here(&handle, owner.as_deref(), &token, now)),
                     unclaimed: Some(unclaimed),
+                    appointed_until: appointed_until.filter(|_| passwords),
                     can_ask,
                     password: password && passwords,
                     passkey: passkey && passwords,
@@ -473,6 +481,63 @@ async fn link<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respons
         })
         .await?;
     Ok(ok(&AdminDeviceSecret { device_secret }))
+}
+
+async fn account<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
+    let origin = sent_origin(api, &call.parts)?;
+    let token = session_token::<S>(&call.parts)?;
+    let owner = owner_cookie(&call.parts);
+    let AdminAccountRequest {
+        username,
+        password,
+        after_code,
+        device_secret: with_secret,
+    } = call.json(4_000, INVALID).await?;
+    let password = Zeroizing::new(password);
+    let after_code = after_code.unwrap_or_default();
+    let permit = Arc::clone(&api.password_slots)
+        .try_acquire_owned()
+        .map_err(|_| Stop::Reply(error(StatusCode::TOO_MANY_REQUESTS, "request_rate_limited")))?;
+    let (handle, session) = (Arc::clone(api), token.clone());
+    let made = api
+        .db(move |store| {
+            let _permit = permit;
+            let now = now();
+            if !passwords_allowed(&handle, store)? {
+                return Err(Error::Failure("permission_denied"));
+            }
+            let confirmed = if after_code {
+                let here = entered_here(&handle, owner.as_deref(), &session, now);
+                let reader = store.read(|db| S::AccountsAdminTrust::redeemer(db, Some(&session), now))?;
+                Some(reader.filter(|_| here).ok_or(Error::Failure("admin_code_needed"))?)
+            } else {
+                None
+            };
+            let grounds = confirmed
+                .as_ref()
+                .map_or(NewAdminGrounds::Appointed, |confirmed| NewAdminGrounds::Code {
+                    owner: owner.as_deref(),
+                    confirmed,
+                });
+            let request = NewAdminRequest {
+                token: &session,
+                grounds,
+                username: &username,
+                password: &password,
+                with_secret,
+            };
+            let made = S::AccountsAdminTrust::begin(store, request, now)?;
+            if let (true, Some(owner)) = (after_code, owner.as_deref()) {
+                drop(handle.redeemed.take(&verifier(owner), &verifier(&session), now));
+            }
+            Ok(made)
+        })
+        .await?;
+    let created = AdminAccountCreated {
+        recovery_code: made.recovery_code,
+        device_secret: made.device_secret,
+    };
+    Ok(signed_in_reply(api, &token, &created, &origin))
 }
 
 async fn unlink<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {

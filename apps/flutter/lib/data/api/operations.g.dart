@@ -291,6 +291,7 @@ enum Operation {
   adminReaderDevices('GET', '/api/v2/admin/readers/{id}/devices'),
   adminSignOutReaderDevice('DELETE', '/api/v2/admin/readers/{id}/devices/{device}'),
   adminAccess('GET', '/api/v2/me/admin'),
+  createAdminAccount('POST', '/api/v2/me/admin/account'),
   openAdmin('POST', '/api/v2/me/admin/open'),
   adminPasskeyChallenge('POST', '/api/v2/me/admin/passkey/challenge'),
   openAdminWithPasskey('POST', '/api/v2/me/admin/passkey/open'),

@@ -119,6 +119,7 @@ pub fn claim(db: &Transaction<'_>, token: &str, name: &str, stay: Stay, now: i64
         db.execute("DELETE FROM admin_session", [])?;
         db.execute("DELETE FROM admin_account", [])?;
         db.execute("DELETE FROM account_invitation", [])?;
+        crate::admin_trust::withdraw(db)?;
     }
     let session = secret_token()?;
     db.execute(

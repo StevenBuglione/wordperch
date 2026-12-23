@@ -1,25 +1,36 @@
+admin_trust::# [derive (Clone , Copy)] pub enum NewAdminGrounds < 'a > { Appointed , Code { owner : Option < & 'a str > , confirmed : & 'a Confirmed , } , }
 admin_trust::# [derive (Clone , Copy)] pub enum Proof < 'a > { Password (& 'a str) , DeviceSecret (& 'a str) , Passkey (& 'a Confirmed) , }
+admin_trust::# [derive (Clone , Copy)] pub struct NewAdminRequest < 'a > { pub token : & 'a str , pub grounds : NewAdminGrounds < 'a > , pub username : & 'a str , pub password : & 'a str , pub with_secret : bool , }
 admin_trust::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum ApprovalState { Waiting , Approved , Refused , }
 admin_trust::# [derive (Debug , Clone , Copy)] pub enum Decision < 'a > { Approve (Proof < 'a >) , Refuse , SignOut , }
-admin_trust::# [derive (Debug , Clone , PartialEq , Eq , Default)] # [expect (clippy :: struct_excessive_bools , reason = "each is an independent fact the app shows")] pub struct Access { pub linked : bool , pub trusted : bool , pub password : bool , pub passkey : bool , pub device_secret : bool , pub can_ask : bool , pub approval : Option < Approval > , }
+admin_trust::# [derive (Debug , Clone , PartialEq , Eq , Default)] # [expect (clippy :: struct_excessive_bools , reason = "each is an independent fact the app shows")] pub struct Access { pub linked : bool , pub trusted : bool , pub password : bool , pub passkey : bool , pub device_secret : bool , pub can_ask : bool , pub approval : Option < Approval > , pub appointed_until : Option < i64 > , }
 admin_trust::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Approval { pub id : String , pub state : ApprovalState , pub requested_at : i64 , pub expires_at : i64 , }
 admin_trust::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Trusted { pub id : String , pub name : Option < String > , pub kind : Kind , pub trusted_at : i64 , pub last_active_at : Option < i64 > , pub current : bool , }
 admin_trust::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Waiting { pub id : String , pub device : Option < String > , pub kind : Kind , pub account : String , pub requested_at : i64 , pub expires_at : i64 , }
+admin_trust::const APPOINTMENT_SECONDS: i64
 admin_trust::const APPROVAL_SECONDS: i64
 admin_trust::const LOCKED_SECONDS: i64
 admin_trust::const MAX_FAILURES: i64
 admin_trust::const OPEN_SECONDS: i64
 admin_trust::const REFUSED_SECONDS: i64
+admin_trust::impl NewAdmin : std :: fmt :: Debug
+admin_trust::impl NewAdmin::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+admin_trust::impl NewAdminGrounds < '_ > : std :: fmt :: Debug
+admin_trust::impl NewAdminGrounds < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+admin_trust::impl NewAdminRequest < '_ > : std :: fmt :: Debug
+admin_trust::impl NewAdminRequest < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 admin_trust::impl Opened : std :: fmt :: Debug
 admin_trust::impl Opened::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 admin_trust::impl Proof < '_ > : std :: fmt :: Debug
 admin_trust::impl Proof < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+admin_trust::pub struct NewAdmin { pub recovery_code : String , pub device_secret : Option < String > , }
 admin_trust::pub struct Opened { pub session : String , pub device_secret : Option < String > , }
 admin_trust::trait AdminTrust< D : Db >
 admin_trust::trait AdminTrust< D : Db >::fn access (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Access , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn account (db : & D :: Conn) -> Result < Option < String > , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn approvers (db : & D :: Conn , now : i64) -> Result < Vec < (String , [u8 ; 32]) > , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn ask (tx : & D :: Tx < '_ > , token : Option < & str > , now : i64) -> Result < Approval , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn begin (store : & D :: Store , request : NewAdminRequest < '_ > , now : i64) -> Result < NewAdmin , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn confirm_password (store : & D :: Store , token : Option < & str > , password : & str , now : i64 ,) -> Result < Confirmed , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn decide (store : & D :: Store , token : Option < & str > , id : & str , decision : Decision < '_ > , now : i64 ,) -> Result < Option < [u8 ; 32] > , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn distrust (tx : & D :: Tx < '_ > , id : & str , now : i64) -> Result < () , D :: Failure >
@@ -189,6 +200,7 @@ local::trait Local< D : Db >::fn login (store : & D :: Store , username : & str 
 local::trait Local< D : Db >::fn profile (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Grant , D :: Failure >
 local::trait Local< D : Db >::fn recover (store : & D :: Store , username : & str , code : & str , password : & str , now : i64) -> Result < String , D :: Failure >
 local::trait Local< D : Db >::fn revoke (tx : & D :: Tx < '_ > , token : & str , now : i64) -> Result < String , D :: Failure >
+local::trait Local< D : Db >::fn username (db : & D :: Conn , reader : & str) -> Result < Option < String > , D :: Failure >
 macro accounts_contract
 oidc::# [derive (Clone , PartialEq , Eq)] pub struct Identity { pub issuer : String , pub subject : String , pub role : Option < & 'static str > , pub sid : Option < String > , pub refresh_token : Option < String > , pub email : Option < String > , pub groups : Vec < String > , }
 oidc::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Failure (pub & 'static str) ;
@@ -280,7 +292,7 @@ provider_sessions::trait ProviderSessions< D : Db >::fn record (db : & D :: Tx <
 provider_sessions::trait ProviderSessions< D : Db >::fn rejected (db : & D :: Tx < '_ > , id : & str) -> Result < () , D :: Failure >
 provider_sessions::trait ProviderSessions< D : Db >::fn unrefreshable (db : & D :: Tx < '_ > , id : & str) -> Result < () , D :: Failure >
 reader::# [derive (Debug , Clone)] pub struct Grant { pub id : String , pub name : String , pub digest : [u8 ; 32] , pub fence : Vec < u8 > , pub renew : bool , pub display : bool , pub key : bool , pub key_libraries : Option < Vec < String > > , }
-reader::# [derive (Debug , Serialize)] pub struct Profile { pub id : String , pub name : String , pub role : & 'static str , # [serde (rename = "libraryAvailable" , skip_serializing_if = "Option::is_none")] pub library_available : Option < bool > , # [serde (rename = "wordPerchAccount" , skip_serializing_if = "Option::is_none")] pub word_perch_account : Option < bool > , pub permissions : ReaderPermissions , }
+reader::# [derive (Debug , Serialize)] pub struct Profile { pub id : String , pub name : String , pub role : & 'static str , # [serde (rename = "libraryAvailable" , skip_serializing_if = "Option::is_none")] pub library_available : Option < bool > , # [serde (rename = "wordPerchAccount" , skip_serializing_if = "Option::is_none")] pub word_perch_account : Option < bool > , # [serde (skip_serializing_if = "Option::is_none")] pub username : Option < String > , pub permissions : ReaderPermissions , }
 reader::const COOKIE_SECONDS: i64
 reader::impl Grant::fn session (& self) -> Result < [u8 ; 32] , wordperch_core :: db :: Internal >
 reader::trait Reader< D : Db >
