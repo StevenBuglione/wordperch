@@ -125,7 +125,7 @@ fn stopping_drops_what_nobody_has_seen() {
     stage.hear(1, "He keeps it.", true);
     assert_eq!(stage.take(), Vec::<Value>::new());
     stage.hear(2, "Jory", false);
-    stage.called(2, "show", &held("keeps the key"));
+    stage.called(2, ("c", "show"), &held("keeps the key"));
     stage.stopped();
     stage.hear(2, " keeps the key.", true);
     assert_eq!(stage.take(), Vec::<Value>::new(), "a stopped answer shows nothing more");
@@ -134,14 +134,14 @@ fn stopping_drops_what_nobody_has_seen() {
 #[test]
 fn a_voices_own_picture_takes_the_moment_of_its_word_and_never_shows_without_it() {
     let mut stage = stage();
-    stage.called(1, "show", &held("keeps the key"));
+    stage.called(1, ("c", "show"), &held("keeps the key"));
     stage.sounds(1, 48_000);
     stage.hear(1, "Well, he keeps the", false);
     assert_eq!(stage.take(), Vec::<Value>::new());
     stage.sounds(1, 48_000);
     stage.hear(1, " key close.", false);
     assert_eq!(cues(&stage.take()), [("agent-key", 1, 9, 1_000)]);
-    stage.called(2, "show", &held("forgets the key"));
+    stage.called(2, ("c", "show"), &held("forgets the key"));
     stage.hear(2, "He lost it.", true);
     stage.hear(3, "He forgets the key.", true);
     assert_eq!(
@@ -445,4 +445,60 @@ fn a_whole_picture_stays_small() {
         assert!(event.to_string().len() <= LARGEST_EVENT);
         assert!(event["plain"].as_str().is_some_and(|plain| !plain.is_empty()));
     }
+}
+
+fn asks(words: &str, text: &str) -> String {
+    json!({"picture": "key", "text": text, "choices": ["Mara", "Jory"], "words": words}).to_string()
+}
+
+#[test]
+fn a_question_in_any_language_is_shown() {
+    for text in [
+        "¿Cuántas llaves hay?",
+        "Wie viele?",
+        "Кто его взял?",
+        "Whose key is it?",
+    ] {
+        let mut stage = stage();
+        stage.called(1, ("c", "show"), &held("keeps the key"));
+        stage.called(1, ("d", "ask"), &asks("now tell me", text));
+        stage.hear(1, "He keeps the key. Now tell me.", true);
+        assert_eq!(data(&stage.take()[1])["ask"]["text"], text);
+        assert_eq!(stage.refused(), [], "{text}");
+    }
+}
+
+#[test]
+fn a_refused_question_or_picture_is_told_to_the_voice_once() {
+    let told = |stage: &mut Stage| -> Vec<(String, bool)> {
+        let refused = stage.refused().into_iter();
+        refused.map(|one| (one.call, one.asks)).collect()
+    };
+    let mut stage = stage();
+    stage.called(1, ("c", "show"), &held("keeps the key"));
+    stage.hear(1, "He keeps the key.", false);
+    assert_eq!(stage.refused(), []);
+    stage.called(1, ("d", "ask"), &asks("now tell me", "¿Quién ahogó a Corin?"));
+    let refused = stage.refused();
+    assert!(
+        refused[0].asks && refused[0].words.contains("Ask it aloud"),
+        "before its words are heard: {refused:?}"
+    );
+    stage.called(1, ("e", "show"), &web("is Corin’s son"));
+    assert_eq!(told(&mut stage), [("e".to_owned(), false)]);
+    stage.called(1, ("f", "ask"), &asks("words nobody says", "Who has it?"));
+    stage.called(1, ("g", "ask"), &asks("", ""));
+    assert_eq!(told(&mut stage), []);
+    stage.hear(1, "He keeps the key. That's all.", true);
+    assert_eq!(told(&mut stage), [("f".to_owned(), true)]);
+    assert_eq!(told(&mut stage), [], "once");
+}
+
+#[test]
+fn an_answer_that_was_stopped_has_nothing_refused() {
+    let mut stage = stage();
+    stage.called(1, ("c", "show"), &held("keeps the key"));
+    stage.stopped();
+    stage.hear(1, "He", true);
+    assert_eq!(stage.refused(), []);
 }

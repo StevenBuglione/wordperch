@@ -3,6 +3,7 @@ use wordperch_store::{Error, Result};
 
 use crate::assistant;
 use crate::providers::formats::KNOWN;
+use wordperch_intelligence_api::voice::session::Ahead;
 
 mod board;
 pub mod choices;
@@ -149,6 +150,21 @@ pub fn passage<C: crate::Config>(db: &Connection, reader: &str, book: &str, href
     Ok(char::decode_utf16(kept.iter().copied())
         .map(|c| c.unwrap_or('?'))
         .collect())
+}
+
+pub fn ahead<C: crate::Config>(db: &Connection, reader: &str, edition: &str) -> Result<Ahead> {
+    let reach = <C::Evidence as wordperch_reading_api::evidence::Evidence<wordperch_store::Sqlite>>::confirmed_reach(
+        db, reader, edition,
+    )?;
+    let sections: Vec<(String, String)> = db
+        .prepare("SELECT href, text FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
+        .query_map([edition], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let place = reach.place();
+    let place = place
+        .as_ref()
+        .map(|p| (p.href.as_str(), if p.whole { i32::MAX } else { p.offset }));
+    Ok(stage::ahead(&sections, place))
 }
 
 #[cfg(test)]

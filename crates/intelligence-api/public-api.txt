@@ -856,12 +856,13 @@ voice::fn string (object : & Map < String , Value > , name : & str) -> Option < 
 voice::fn whole (object : & Map < String , Value > , name : & str) -> Option < i32 >
 voice::session::# [derive (Clone)] pub struct Reading { pub href : String , pub offset : i32 , pub until : Option < i32 > , pub tracked : bool , pub signed_in : std :: sync :: Arc < dyn Fn () -> bool + Send + Sync > , }
 voice::session::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Limits { pub max : i64 , pub idle : i64 , pub listen : i64 , }
+voice::session::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ahead { pub names : std :: collections :: HashSet < String > , pub capital_nouns : bool , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Incoming { Text (String) , Binary (Vec < u8 >) , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Outgoing { Text (String) , Binary (Vec < u8 >) , Close (u16 , String) , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Unheard { Limit (& 'static str) , Failed (Failure) , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Trial { pub answer : String , pub spoken : bool , pub millis : u64 , }
 voice::session::# [derive (Debug , Clone)] pub struct Question { pub id : String , pub text : String , pub aloud : Aloud , pub over : std :: sync :: Arc < std :: sync :: atomic :: AtomicBool > , }
-voice::session::# [expect (clippy :: struct_excessive_bools , reason = "each flag is one independent thing the app asked for")] pub struct Talk < D : Db , I : Hosts < D > > { pub id : String , pub known : Option < String > , pub saves : Option < Saves < D , I > > , pub tasks : std :: sync :: Arc < I :: Tasks > , pub agent : std :: sync :: Arc < dyn VoiceAgent > , pub backing : Option < std :: sync :: Arc < dyn Backing > > , pub reader : String , pub book : Option < String > , pub title : String , pub passage : String , pub read : Option < Scope > , pub thread : Option < String > , pub earlier : Vec < EarlierMessage > , pub model : Option < String > , pub shows : bool , pub spoken : bool , pub language : String , pub voice : Option < String > , pub actions : Vec < String > , pub floor : Floor , pub numbered : bool , pub reading : Reading , pub live : bool , pub limits : Limits , }
+voice::session::# [expect (clippy :: struct_excessive_bools , reason = "each flag is one independent thing the app asked for")] pub struct Talk < D : Db , I : Hosts < D > > { pub id : String , pub known : Option < String > , pub saves : Option < Saves < D , I > > , pub tasks : std :: sync :: Arc < I :: Tasks > , pub agent : std :: sync :: Arc < dyn VoiceAgent > , pub backing : Option < std :: sync :: Arc < dyn Backing > > , pub reader : String , pub book : Option < String > , pub title : String , pub passage : String , pub read : Option < Scope > , pub ahead : Ahead , pub thread : Option < String > , pub earlier : Vec < EarlierMessage > , pub model : Option < String > , pub shows : bool , pub spoken : bool , pub language : String , pub voice : Option < String > , pub actions : Vec < String > , pub floor : Floor , pub numbered : bool , pub reading : Reading , pub live : bool , pub limits : Limits , }
 voice::session::const INTERNAL: u16
 voice::session::const NORMAL: u16
 voice::session::const POLICY: u16
@@ -890,6 +891,7 @@ voice::session::trait Wire::fn recv (& mut self) -> impl std :: future :: Future
 voice::session::trait Wire::fn send (& self , frame : Outgoing) -> impl std :: future :: Future < Output = () > + Send
 voice::session::trait Wire::fn text (& self , value : & serde_json :: Value) -> impl std :: future :: Future < Output = () > + Send
 voice::trait VoiceCalls< D : Db , I : Hosts < D > >
+voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn ahead < C : Config < D > > (db : & D :: Conn , reader : & str , edition : & str) -> Result < session :: Ahead , D :: Failure >
 voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn passage < C : Config < D > > (db : & D :: Conn , reader : & str , book : & str , href : & str , offset : i32 ,) -> Result < String , D :: Failure >
 voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn receipt (db : & D :: Conn , reader : & str , id : & str , now : i64) -> Result < Receipt , D :: Failure >
 voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn undo < C : Config < D > > (db : & D :: Conn , reader : & str , id : & str , now : i64) -> Result < Receipt , D :: Failure >

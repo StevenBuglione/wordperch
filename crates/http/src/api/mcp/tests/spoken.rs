@@ -7,8 +7,8 @@ use wordperch_harness_api::{Conversation, Input, Output, WorkState};
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::providers::turns::{ToolFn, Turn, Turns as _};
 use wordperch_intelligence_api::rules::scope::Scope;
-use wordperch_intelligence_api::voice::session::{Incoming, Limits, Outgoing, Reading, SessionCalls as _, Wire};
-use wordperch_intelligence_api::voice::{self, Opening};
+use wordperch_intelligence_api::voice::session::{Ahead, Incoming, Limits, Outgoing, Reading, SessionCalls as _, Wire};
+use wordperch_intelligence_api::voice::{self, Opening, VoiceCalls as _};
 use wordperch_voice_api::{Abilities, About, Behind, Codes, Opened, Payer, Pending, Refusal, Talking, VoiceAgent};
 
 use super::*;
@@ -193,6 +193,10 @@ fn scope(db: &rusqlite::Connection, book: &str) -> Scope {
     <Tested as Services>::AiScope::read_scope::<crate::Ports<Tested>>(db, "r1", "e1", book).unwrap()
 }
 
+fn ahead(db: &rusqlite::Connection) -> Ahead {
+    <Tested as Services>::AiVoice::ahead::<crate::Ports<Tested>>(db, "r1", "e1").unwrap()
+}
+
 impl<W: Stage> Spoken<W> {
     async fn saving(world: W, thread: Option<&str>) -> Self {
         let mut asked = json!({"type": "open", "bookId": LANTERN, "numbered": true, "live": true, "saves": true});
@@ -213,6 +217,7 @@ impl<W: Stage> Spoken<W> {
         let (open, mut opened) = mpsc::unbounded_channel();
         let agent = Mouth::new(world.api(), lines, say, open, alone);
         let read = book.map(|book| scope(world.db(), book));
+        let ahead = book.map_or_default(|_| ahead(world.db()));
         let place = read.as_ref().and_then(|read| read.up_to);
         let past = match &asked {
             Some(asked) => Some(
@@ -237,6 +242,7 @@ impl<W: Stage> Spoken<W> {
             title: book.map_or_else(String::new, |_| "The Lantern".into()),
             passage: String::new(),
             read,
+            ahead,
             saves,
             thread,
             earlier,

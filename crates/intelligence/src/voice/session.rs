@@ -249,6 +249,7 @@ impl Live<'_> {
                 Next::Stopped => Some("stopped"),
                 Next::Waited => self.waited(socket, idle_until, end_at).await,
             };
+            self.board.tell_refused(talking).await;
             self.save::<C>(socket).await;
             if let Some(ending) = ending {
                 return ending;
@@ -497,7 +498,7 @@ impl Live<'_> {
             let state = helper.begin(call, arguments);
             return self.worked(socket, state).await;
         }
-        self.board.called(answer, name, arguments);
+        self.board.called(answer, (&call, name), arguments);
         self.show(socket).await;
         None
     }

@@ -70,7 +70,12 @@ If a step fails, stop and note the step and the time. Never copy the words into 
 
 - **Nothing here has run with a real account.** Only a live check can say how the voice words what the agent found, when it says it is looking, whether the tools connect while it talks, and how quickly it stops.
 - A voice says no times for single words, so a picture's moment is estimated from the share of the sound that was heard.
-- Names are found by their capital letter. German nouns can be mistaken for names, names in Chinese, Japanese and Korean aren't found, and a spoiler written in lower case isn't caught. English question words such as How are never taken for names, so a question can open with one.
+- Names are found by their capital letter. A capitalised word the reader hasn't met is refused in two cases:
+  - It looks like a name in the unread part of this book: there it always has a capital, or it has one inside sentences more often than not.
+  - It has a capital inside a sentence, and the book isn't in a language that capitalises every noun, such as German. WordPerch takes a book for one of those when at least one word in eight inside its sentences has a capital.
+- A capital that only opens a sentence tells nothing by itself, so a question can open with any word in any language. No list of words is used. The unread part is only compared with. It is never sent to a voice or an agent.
+- In German, a noun that so far appears only in the unread part is refused like a name. A name from outside this book, such as one from its sequel, passes when it opens a text, and anywhere in a German book. Names in Chinese, Japanese and Korean aren't found, and a spoiler written in lower case isn't caught.
+- Nothing is refused without a sign. An agent gets the reason as its tool's result. A voice that draws for itself is told, too. For a question, WordPerch also lets it speak, so it asks aloud, at most twice in a row and never over the reader. For a picture it is only told, because it is already answering in words.
 - Very early in a book most names are still new to WordPerch, so more pictures are refused.
 - A control the reader moved keeps their value, even if they later ask aloud for another.
 - A conversation about no book has no pictures, no actions and no book tools.
