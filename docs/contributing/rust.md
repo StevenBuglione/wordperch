@@ -92,6 +92,8 @@ RUST_MIN_FREE_GB=20                       # refuse to build on a fuller disk
 
 `tools/dev/flutter-gate` runs it, so the main gate checks every `main` commit on the builder.
 
+Its perf lane counts the server's instructions per request: `rust-gate perf-run` on the fixture library, against this processor's baseline, and `rust-gate large-run` on a generated library of 20,000 books, against each path's ceiling. `rust-gate large-time` checks the same library against its [budgets in milliseconds](../v2.0/platform/large-libraries.md#budgets). Run that one by hand on an idle machine.
+
 `tools/dev/rust-gate check` stops before the release build. Use it in a task lane before handing work over: the main gate builds what ships for every `main` commit anyway.
 
 The plugin packages and the plugin kit check (`nix build .#plugin-fixtures` and `.#plugin-kit-templates`) share `.#guest-libraries`, every crate of `plugins/Cargo.lock` compiled once. Only a plugin manifest or the lock rebuilds it, so a change to a plugin or the SDK compiles only the plugins.

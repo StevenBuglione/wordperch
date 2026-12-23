@@ -7,9 +7,9 @@ use super::routes::{Assisted, Devices, Keys, Library, Linked, Route, Setup, Sign
 use super::table::admits;
 use super::{
     Api, Respelled, account, admin_access, admission, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask,
-    assistant, automations, backups, books, catalog, covers, detail, display, home, jobs, keys, library_setup, limit,
-    marketplace, mcp, metadata, music, oidc, opds, owner, plugins, push, readers, reading, reading_apps, script_keys,
-    sessions, setup, sign_in, signed_in, speech, study, study_ops, updates, voice,
+    assistant, automations, backups, books, catalog, compress, covers, detail, display, home, jobs, keys,
+    library_setup, limit, marketplace, mcp, metadata, music, oidc, opds, owner, plugins, push, readers, reading,
+    reading_apps, script_keys, sessions, setup, sign_in, signed_in, speech, study, study_ops, updates, voice,
 };
 use crate::Services;
 
@@ -62,7 +62,26 @@ impl<S: Services> Api<S> {
             signed_in::seen(self, &told).await;
         }
         let signs_in = route.signs_in();
-        let reply = match route {
+        let shrinks = compress::readable(&route).then(|| crate::reader::accepts_gzip(request.headers()));
+        let reply = self.answered(request, route, ready).await?;
+        if let Some(token) = signs_in.then(|| signed_in::issued::<S>(&reply)).flatten() {
+            signed_in::welcome(self, &told, token).await;
+        }
+        let reply = script_keys::logged(self, key, reply);
+        let reply = compress::reply(reply, shrinks).await;
+        Ok(match bucket {
+            Some(headers) => limit::with_headers(reply, &headers),
+            None => reply,
+        })
+    }
+
+    async fn answered(
+        self: &Arc<Self>,
+        request: Request,
+        route: Route,
+        ready: Option<admission::Ready<S::KavitaClient>>,
+    ) -> Reply {
+        match route {
             Route::Setup(route) => Box::pin(self.setup(request, route, ready)).await,
             Route::Devices(route) => Ok(Box::pin(self.devices(request, route)).await),
             Route::Keys(route) => Ok(Box::pin(self.keys(request, route)).await),
@@ -72,15 +91,7 @@ impl<S: Services> Api<S> {
             Route::Library(route) => Box::pin(self.library(request, route)).await,
             Route::Linked(route) => Box::pin(self.linked(request, route)).await,
             Route::Assisted(route) => Box::pin(self.assisted(request, route)).await,
-        }?;
-        if let Some(token) = signs_in.then(|| signed_in::issued::<S>(&reply)).flatten() {
-            signed_in::welcome(self, &told, token).await;
         }
-        let reply = script_keys::logged(self, key, reply);
-        Ok(match bucket {
-            Some(headers) => limit::with_headers(reply, &headers),
-            None => reply,
-        })
     }
 
     async fn setup(

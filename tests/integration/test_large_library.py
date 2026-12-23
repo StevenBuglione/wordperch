@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""The large-library gate names each path that is over its ceiling (#77)."""
+import pathlib
+import sys
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "tools/dev"), str(ROOT / "tests/integration")]
+import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
+import unittest  # noqa: E402
+
+from large_library import CEILINGS, over  # noqa: E402
+
+
+class Ceilings(unittest.TestCase):
+    def paths(self, **changed):
+        at = {path: {"instructions": instructions, "kavita_calls": calls}
+              for path, (instructions, calls) in CEILINGS.items()}
+        for path, more in changed.items():
+            at[path] = {**at[path], **more}
+        return at
+
+    def test_a_path_at_its_ceiling_passes(self):
+        self.assertEqual(over(self.paths()), [])
+
+    def test_a_path_above_it_is_named_with_what_it_took(self):
+        most, calls = CEILINGS["home"]
+        found = over(self.paths(home={"instructions": most + 1}, resume={"kavita_calls": 9}))
+        self.assertEqual(len(found), 2)
+        self.assertIn(f"home: {most + 1:,} instructions per request", found[0])
+        self.assertIn("resume: 9 kavita calls per request", found[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

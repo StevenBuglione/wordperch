@@ -19,6 +19,8 @@ wordperch-folders-api = { path = "../folders-api" }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
 base64 = "0.23"
 bytes = "1"
+# Long JSON replies (#77), with the zlib the rest of the server uses.
+flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] }
 # The voice socket's two halves (M8 slice 8).
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 getrandom = "0.4"

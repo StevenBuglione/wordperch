@@ -1,4 +1,5 @@
 mod lookup;
+mod order;
 mod rules;
 mod service;
 mod terms;
@@ -7,13 +8,13 @@ mod totals;
 use std::collections::HashMap;
 use wordperch_store::CachedReads as _;
 
-use rusqlite::types::{Value, ValueRef};
 use rusqlite::{Connection, Row};
 use wordperch_core::utf16;
 
 use super::sync::sql_list;
 use super::text;
 pub use lookup::{book, book_by_copy, series_of, writers_of};
+use order::{COPY, Direction, Part, Sql, key_read, order_of};
 pub use rules::rule_condition;
 pub use terms::{fts_query, search_terms, surname_key};
 pub use totals::{keep_series_total, series_total};
@@ -144,137 +145,6 @@ fn read_book(r: &Row<'_>, age: usize) -> rusqlite::Result<Book> {
         writers,
         age_rating: r.get(age)?,
     })
-}
-
-fn key_value(this: &Key) -> Value {
-    match this {
-        Key::Int(n) => Value::Integer(*n),
-        Key::Real(n) => Value::Real(*n),
-        Key::Text(t) => Value::Text(t.clone()),
-    }
-}
-
-fn key_read(value: ValueRef<'_>) -> rusqlite::Result<Key> {
-    Ok(match value {
-        ValueRef::Integer(n) => Key::Int(n),
-        ValueRef::Real(n) => Key::Real(n),
-        ValueRef::Text(t) => Key::Text(String::from_utf8_lossy(t).into_owned()),
-        ValueRef::Null | ValueRef::Blob(_) => {
-            return Err(rusqlite::Error::InvalidColumnType(
-                0,
-                "an order key".into(),
-                value.data_type(),
-            ));
-        }
-    })
-}
-
-#[derive(Debug, Default, Clone)]
-struct Sql {
-    text: String,
-    args: Vec<Value>,
-}
-
-impl Sql {
-    fn add(&mut self, sql: &str, values: impl IntoIterator<Item = Key>) -> &mut Self {
-        self.text.push_str(sql);
-        self.args.extend(values.into_iter().map(|k| key_value(&k)));
-        self
-    }
-
-    fn text(&mut self, sql: &str) -> &mut Self {
-        self.add(sql, [])
-    }
-
-    fn part(&mut self, p: &Part) -> &mut Self {
-        self.add(&p.sql, p.args.iter().cloned())
-    }
-
-    fn after(&mut self, parts: &[Part], after: &[Key]) {
-        self.text(" AND (");
-        for (i, p) in parts.iter().enumerate() {
-            if i > 0 {
-                self.text(" OR ");
-            }
-            self.text("(");
-            for (j, prior) in parts.iter().enumerate().take(i) {
-                self.part(prior);
-                self.add(" IS ? AND ", after.get(j).cloned());
-            }
-            self.part(p);
-            self.add(if p.descending { " < ?" } else { " > ?" }, after.get(i).cloned());
-            self.text(")");
-        }
-        self.text(")");
-    }
-}
-
-#[derive(Debug, Clone)]
-struct Part {
-    sql: String,
-    descending: bool,
-    args: Vec<Key>,
-}
-
-fn part(sql: &str) -> Part {
-    Part {
-        sql: sql.to_owned(),
-        descending: false,
-        args: Vec::new(),
-    }
-}
-
-fn down(sql: &str) -> Part {
-    Part {
-        descending: true,
-        ..part(sql)
-    }
-}
-
-fn order_of(sort: &str, rank: Option<Part>, collection: Option<&str>) -> Vec<Part> {
-    let place = || {
-        vec![
-            part("length(b.upstream_series)"),
-            part("b.upstream_series"),
-            part("b.position"),
-            part("b.connection_id"),
-        ]
-    };
-    let parts = match sort {
-        "title" => [vec![part("b.sort_title")], place()].concat(),
-        "author" => [
-            vec![
-                part("(b.author_key IS NULL)"),
-                part("COALESCE(b.author_key, '')"),
-                part("b.sort_title"),
-            ],
-            place(),
-        ]
-        .concat(),
-        "series" => vec![
-            part("b.position"),
-            part("COALESCE(b.number, 0)"),
-            part("b.connection_id"),
-            part("b.upstream_series"),
-        ],
-        "shelf" => vec![
-            Part {
-                sql: "COALESCE((SELECT k.position FROM reader_shelf_book k WHERE k.shelf_id=? AND k.book_id=b.book_id), 2147483647)".into(),
-                descending: false,
-                args: vec![Key::Text(collection.unwrap_or_default().to_owned())],
-            },
-            part("b.book_id"),
-            part("b.connection_id"),
-        ],
-        _ => vec![
-            down("s.added_at"),
-            down("length(b.upstream_series)"),
-            down("b.upstream_series"),
-            part("b.position"),
-            part("b.connection_id"),
-        ],
-    };
-    rank.into_iter().chain(parts).collect()
 }
 
 fn marks(n: usize) -> String {
@@ -443,7 +313,7 @@ fn rank_of(query: &Query) -> Option<Part> {
     let prefix = text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_") + "%";
     Some(Part {
         sql: "CASE WHEN lower(b.title)=? THEN 0 WHEN lower(b.title) LIKE ? ESCAPE '\\' THEN 1 WHEN lower(s.name) LIKE ? ESCAPE '\\' THEN 2 ELSE 3 END".into(),
-        descending: false,
+        direction: Direction::Up,
         args: vec![Key::Text(text), Key::Text(prefix.clone()), Key::Text(prefix)],
     })
 }
@@ -459,7 +329,7 @@ fn page_keys(
     for p in parts {
         page.text(", ").part(p);
     }
-    page.text(&format!(" {JOINED} WHERE "));
+    page.text(&format!(", {COPY} {JOINED} WHERE "));
     page.text.push_str(&condition.text);
     page.args.extend(condition.args.iter().cloned());
     if let Some(after) = &query.after {
@@ -471,7 +341,7 @@ fn page_keys(
             page.text(", ");
         }
         page.part(p);
-        if p.descending {
+        if p.direction == Direction::Down {
             page.text(" DESC");
         }
     }
@@ -480,7 +350,7 @@ fn page_keys(
     let mut rows = statement.query(rusqlite::params_from_iter(&page.args))?;
     let mut keys = Vec::new();
     while let Some(r) = rows.next()? {
-        let key = (0..parts.len())
+        let key = (0..=parts.len())
             .map(|i| key_read(r.get_ref(i + 1)?))
             .collect::<rusqlite::Result<Vec<_>>>()?;
         keys.push((r.get(0)?, key));
