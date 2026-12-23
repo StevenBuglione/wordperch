@@ -357,7 +357,7 @@ The owner chose to keep the Antigravity connection in their Google Account after
 
 #### Antigravity's live voice
 
-On December 22, 2026 the owner decided that WordPerch may start Antigravity's voice by typing its command into the program's own terminal, for the owner's account only. No live run has happened yet.
+On December 22, 2026 the owner decided that WordPerch may start Antigravity's voice by typing its command into the program's own terminal, for the owner's account only. That day the owner signed in to the real program with `agy login --no-browser`, which worked. Voice didn't start, because the program first showed two pages that WordPerch didn't know. It now answers both. Voice itself hasn't run yet.
 
 **What Google offers.** Checked with CLI 1.5.29, in Bubblewrap with no network and no account, and against Google's documentation and release notes up to 1.6.2.
 
@@ -369,16 +369,25 @@ On December 22, 2026 the owner decided that WordPerch may start Antigravity's vo
 
 **Who may use it.** The server enforces this, not the screen.
 
-* It is off by default and separate from Antigravity chat. The owner turns it on under **Admin › AI and X-Ray › Live voice**, after agreeing to the three points in the manifest.
+* It is off by default and separate from Antigravity chat. The owner turns it on under **AI programs and services › Live voice** in their server settings, after agreeing to the three points in the manifest.
 * The reader account that turned it on is the only one that can talk. Every other reader and administrator is refused. Turning it off, or signing out, ends a conversation that is running.
 * WordPerch has no stronger record of who owns the server than its administrator sessions. The first administrator to turn it on therefore holds it until it's turned off. If the ChatGPT operator is set, only that reader can turn it on.
 * One account has one conversation at a time, and chat waits until it ends.
+
+**Google's first pages.** A new profile shows a color page and then "Terms of Service & Data Use". Neither can be skipped with a documented setting: Google's [settings schema](https://antigravity.google/schemas/v1/settings.json) says `enableTelemetry` is no longer read, because the choice is saved with the Google account.
+
+* WordPerch keeps the program's default color.
+* The second page has "help improve Antigravity" **ticked** in advance. WordPerch asks the owner in the app instead, with the switch off, and links to Google's terms and privacy policy. It then makes the page match that answer. See [how it checks the page](../platform/harness-contract.md#a-question-the-vendor-asks).
+* The choice applies everywhere the owner uses Antigravity, and the app says so beside the switch. If the page doesn't appear, the account already has an answer, and the app says it's managed in their Google Antigravity settings.
+* Only the ticked page has been seen. How it looks unticked, how a selected button looks and what comes after it are unknown. If they differ from what WordPerch expects, voice doesn't start.
+* Google documents no separate voice consent for the CLI. If one appears, it's an unknown screen and voice stops there.
 
 **Where this goes beyond the interfaces Google's terms name.** The terms permit "supported interfaces" and name ACP, headless mode, MCP servers, rules and hooks as examples. They don't mention any of these:
 
 | What WordPerch does | Why it's needed |
 | --- | --- |
-| Types `/voice live` and `/voice stop` into the terminal. Nothing else can be typed. | No other interface starts voice. |
+| Types `/voice live` and `/voice stop` into the terminal. No other text can be typed. | No other interface starts voice. |
+| Answers the color page and the terms page with Enter and arrow keys, as the owner chose in the app | No setting answers them, and nobody can reach the terminal. |
 | Reads the terminal's progress signal and three exact phrases from the screen | The documented status line doesn't say whether voice is on. |
 | Stands in for `parec` and `paplay`, so the sound comes from the reader's phone | The container has no sound card. |
 | Stands in for `sh`, only to receive the documented status line command | The container has no shell. |
@@ -389,7 +398,7 @@ These parts use documented interfaces: the settings file, the status line, `AGY_
 
 **Tools.** The interactive session gets the same WordPerch address, token, permission rules and book as a chat turn. `read_passage` gives it the passage on the reader's screen, so no book text is typed into the terminal. Offline, the signed-out program connected to the tools and listed them in interactive mode. Whether it calls them while talking is unproven.
 
-**What a new version could break.** The command, the three phrases, the status line's field names, the transcript's fields and the sound tools' names. The plugin accepts only the pinned version. If the program doesn't answer within 10 seconds, the conversation ends with a plain message.
+**What a new version could break.** The command, the two first pages, the three phrases, the status line's field names, the transcript's fields and the sound tools' names. The plugin accepts only the pinned version. If the program doesn't answer within 10 seconds, the conversation ends with a plain message.
 
 **The alternative.** Google's [Live API](https://aistudio.google.com/docs/live-api/capabilities) is a supported interface for the same kind of voice, with the owner's own API key and no terminal. On December 22, 2026 `gemini-live-1` [cost](https://aistudio.google.com/docs/pricing) about $0.005 a minute for sound in and $0.018 for sound out. It has a free tier whose data Google uses to improve its products; the paid tier's isn't. It supports function calling, interruption and transcripts of both sides, over a WebSocket, for up to 15 minutes. It would be a [voice agent plugin](../platform/voice-agents.md) with its own translator, because its messages differ from the realtime format WordPerch already speaks. It doesn't use the Antigravity plan or agent.
 

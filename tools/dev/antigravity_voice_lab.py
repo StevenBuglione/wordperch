@@ -8,7 +8,8 @@ says, so it exercises what WordPerch would run. The passage and the tools are ma
     python3 -I tools/dev/antigravity_voice_lab.py --check      # the real program, signed out, no network
     python3 -I tools/dev/antigravity_voice_lab.py --talk       # THE OWNER ONLY: microphone, account and Google
 
-Sign in first with antigravity_explain_lab.py --sign-in, and sign out with its --sign-out.
+The owner tries the voice in the app, which needs none of this. Here, sign in first with
+antigravity_explain_lab.py --sign-in, and sign out with its --sign-out.
 """
 import array
 import base64
@@ -174,7 +175,7 @@ def build(lab):
 class Conversation:
     """One run of the helper. `source` yields 24 kHz pieces, `sink` takes them."""
 
-    def __init__(self, lab, profile, harness, clock, pretend=False):
+    def __init__(self, lab, profile, harness, clock, answer=None, pretend=None):
         self.clock, self.lab = clock, lab
         about = {k: v for k, v in harness["terminal"].items() if k not in ("environment", "files", "rules")}
         program = [lab.binary, *harness["conversation"]["arguments"]]
@@ -183,11 +184,12 @@ class Conversation:
                  "--setenv", "TERM", "xterm-256color"]
         for name, value in harness["terminal"].get("environment", {}).items():
             extra += ["--setenv", name, value]
-        if pretend:
+        about["answer"] = answer
+        if pretend is not None:
             about["version"] = "9.9.9"
             program = ["/bin/talkerstub"]
             extra += ["--ro-bind", str(lab.root / "talkerstub"), "/bin/talkerstub",
-                      "--setenv", "TALKER_STATUS", about["status"]["command"],
+                      "--setenv", "TALKER_MODE", pretend, "--setenv", "TALKER_STATUS", about["status"]["command"],
                       "--setenv", "TALKER_TRANSCRIPT", "/lab/brain/transcript.jsonl"]
         whole = lab.command(profile)
         at = whole.index("/bin/relay", len(whole) - 5)
@@ -196,6 +198,7 @@ class Conversation:
         self.lock = threading.Lock()
         self.voice, self.over = threading.Event(), threading.Event()
         self.states, self.pieces, self.words, self.why = [], 0, 0, None
+        self.passed = []
         self.play = lambda pcm: None
         threading.Thread(target=self.read, daemon=True).start()
 
@@ -222,13 +225,30 @@ class Conversation:
                     self.order(do="press", key="start")
                 self.states.append(event.get("state"))
             if kind == "failed":
-                self.why = event.get("why")
+                self.why = " at ".join(filter(None, [event.get("why"), event.get("line")]))
+            if kind in ("page", "answered"):
+                self.passed.append(event.get("line"))
             self.clock(json.dumps({k: v for k, v in event.items() if v not in (None, "", False)})[:600])
+            if kind == "failed":
+                self.over.set()
             if kind == "speaking" and not event.get("on"):
                 self.pieces = 0
             if kind == "voice":
                 (self.voice if event["on"] else self.over).set()
         self.over.set()
+
+    def starts(self, patience):
+        """Waits for the voice and says what it waits for. The helper itself ends a start at an unknown screen."""
+        said, until = None, time.monotonic() + patience
+        while not self.voice.is_set():
+            need(not self.over.is_set(), "voice did not start: " + (self.why or "the program ended"))
+            state, page = (self.states or ["nothing yet"])[-1], (self.passed or ["none"])[-1]
+            waiting = f"waiting for the voice. The program says: {state}. Last page answered: {page}"
+            need(time.monotonic() < until, "voice did not start in time, " + waiting)
+            if waiting != said:
+                self.clock(waiting)
+                said = waiting
+            time.sleep(.2)
 
     def close(self):
         with self.lock, contextlib.suppress(OSError):
@@ -257,14 +277,18 @@ def laboratory(offline):
 
 
 def step_rehearse():
-    """A pretend program answers a tone with the same tone."""
+    """A pretend program asks Google's first questions, then answers a tone with the same tone."""
     with laboratory(True) as (lab, harness, _tools, clock), tempfile.TemporaryDirectory(dir=lab.root) as scratch:
         settings(Path(scratch), harness)
-        talk = Conversation(lab, Path(scratch), harness, clock, pretend=True)
+        lost = Conversation(lab, Path(scratch), harness, clock, answer=False, pretend="first-run:another")
+        need(lost.over.wait(30) and lost.why.startswith("unknown_page"), "an unknown screen did not end the start")
+        lost.close()
+        talk = Conversation(lab, Path(scratch), harness, clock, answer=False, pretend="first-run:")
         heard = []
         talk.play = heard.append
         try:
-            need(talk.voice.wait(15), "the pretend program never listened")
+            talk.starts(30)
+            need(talk.passed == ["colors", "terms"], "the first pages were not answered")
             samples = [int(12000 * math.sin(2 * math.pi * 440 * n / RATE)) for n in range(RATE * 3 // 5)]
             sound = array.array("h", samples).tobytes() + bytes(RATE * 2)
             for at in range(0, len(sound), PIECE):
@@ -292,6 +316,17 @@ def step_check():
         print("Check passed: state reported, tools listed in the interactive program, nothing was typed.")
 
 
+def harness_question():
+    """The owner's own answer to Google's question. Nothing is assumed: only yes allows it."""
+    question = json.loads(MANIFEST.read_text())["harness"]["supply"]["question"]
+    print("\n" + "\n".join(question["points"]))
+    for link in question["links"]:
+        print(f"  {link['label']}: {link['address']}")
+    choice = question["choice"]
+    print(f"{choice['label']}: {choice['about']} {choice['reach']}")
+    return input("Type yes to allow that, or press Enter to leave it off: ").strip().lower() == "yes"
+
+
 def step_talk():
     """The owner's own account, microphone and speaker."""
     for player in ("pw-record", "pw-cat"):
@@ -299,14 +334,16 @@ def step_talk():
     print("This uses your own Antigravity account and allowance, and sends your voice to Google.")
     print("WordPerch starts voice by typing a command. Google's terms don't mention that way.")
     need(input("Type TALK to start: ").strip() == "TALK", "nothing was started")
+    choice = harness_question()
     profile = private_profile()
     form = ["--rate", str(RATE), "--channels", "1", "--format", "s16", "-"]
     with laboratory(False) as (lab, harness, tools, clock):
         settings(profile, harness)
-        talk = Conversation(lab, profile, harness, clock)
+        talk = Conversation(lab, profile, harness, clock, answer=choice)
         speaker = listener = None
+        stopped = None
         try:
-            need(talk.voice.wait(45), "voice did not start: " + (talk.why or "no reason given"))
+            talk.starts(60)
             speaker = subprocess.Popen(["pw-cat", "--playback", *form], stdin=subprocess.PIPE)
 
             def play(pcm):
@@ -324,6 +361,8 @@ def step_talk():
             print("Press Enter to interrupt an answer. Type q and Enter to finish.\n", flush=True)
             while not talk.over.is_set() and input().strip() != "q":
                 talk.order(do="hush")
+        except (Stop, KeyboardInterrupt, EOFError) as stop:
+            stopped = str(stop) or "you stopped it"
         finally:
             for sound in (listener, speaker):
                 if sound:
@@ -332,11 +371,12 @@ def step_talk():
             rest(profile, harness)
             private_profile()
         print("\nResults")
+        print("  first pages answered:          ", ", ".join(talk.passed) or "none were shown")
         print("  tools listed while interactive:", "tools/list" in tools.methods)
         print("  passage read while talking:    ", "read_passage" in tools.used)
         print("  picture shown while talking:   ", "show_picture" in tools.used)
         print("  transcript lines:              ", talk.words)
-        print("  ended because:                 ", talk.why or "you finished")
+        print("  ended because:                 ", stopped or talk.why or "you finished")
         lab.proxy.report()
         lab.errors()
 

@@ -628,6 +628,8 @@ These install results still hold, because they concern the binary, not a run:
 | Live voice: sound both ways, stop, crash and interruption | Stand-in program only | The helper's own tests, `tools/dev/antigravity_voice_lab.py --rehearse`, and the plugin's `voice_agent_checks` |
 | Live voice: only the owner's account, only after agreeing | Enforced and tested with a stand-in engine | `voice_is_off_until_the_owner_agrees_and_then_theirs_alone`, `turning_voice_off_ends_the_conversation_that_is_running` |
 | Live voice: the interactive program loads WordPerch's tools and permission rules | Seen in the real program, signed out, no network | `tools/dev/antigravity_voice_lab.py --check` |
+| Sign-in with `agy login --no-browser` and a pasted code | Worked with the owner's account in the lab, December 22, 2026 | `tools/dev/antigravity_explain_lab.py --sign-in` |
+| Live voice: Google's first pages are answered as the owner chose, and an unknown page ends the start | Stand-in program only, with the real pages' words | `pages_test.go` in the helper, `antigravity_question.rs` |
 | Live voice: a real conversation, tools used while talking, a picture on request | **Unproven** | Needs the [owner's live test](#the-owners-live-voice-test) |
 
 Still to do, each with the owner's approval and account:
@@ -643,7 +645,20 @@ Still to do, each with the owner's approval and account:
 
 #### The owner's live voice test
 
-Only the owner runs this, with their own account, after saying yes to that run. It uses the installed Nix copy of CLI 1.5.29, so nothing is downloaded. That copy is a different build of 1.5.29 from the one the plugin pins. The passage and the tools are made up. No sound is kept.
+Only the owner runs this, with their own account, after saying yes to that run. **It happens in the app on their phone and needs no terminal:** install, agree, sign in, answer Google's question, turn on voice, talk and sign out.
+
+1. In **Settings › Plugins › Antigravity**, read Google's terms and tap **Install**. The server downloads Google's program, about 117 MB. The item appears only where `WORDPERCH_SHELF_ENABLED` names `wordperch-antigravity`, which `tools/release/preview` sets for WordPerch Preview.
+2. In **Settings › AI & voice › AI accounts › Antigravity**, tap **Connect**, agree, sign in at Google, copy the code, come back and tap **Paste code**.
+3. Answer Google's question. **Help improve Antigravity** is off unless you turn it on.
+4. In **Settings › your server › AI programs and services › Live voice**, turn on Antigravity's voice, then pick it in **Settings › AI & voice › Voice**.
+5. Open a book and talk. Ask who has something on the page, then ask for a picture. Tap to interrupt an answer.
+6. In **AI accounts › Antigravity**, tap **Sign out**. A running talk ends.
+
+If voice doesn't start, the app says why. The server's log names the page and the check that failed.
+
+#### The same test in the lab
+
+For a developer, when the app's message isn't enough. It uses the installed Nix copy of CLI 1.5.29, so nothing is downloaded. That copy is a different build of 1.5.29 from the one the plugin pins. The passage and the tools are made up. No sound is kept.
 
 ```bash
 nix shell nixpkgs#go -c python3 -I tools/dev/antigravity_voice_lab.py --rehearse
@@ -655,11 +670,11 @@ nix shell nixpkgs#go -c python3 -I tools/dev/antigravity_explain_lab.py --sign-o
 
 The first two need no account. In `--talk`:
 
-1. Type `TALK`, then wait for "Talk now".
+1. Type `TALK`, answer Google's question, then wait for "Talk now". It prints what it waits for, and stops at an unknown page.
 2. Ask "Who has the key?" The answer should name Jory, and `tool read_passage` should appear.
 3. Ask "Show me a picture of the river." `PICTURE SHOWN` should appear while the voice is on.
 4. Ask for a long answer and press Enter while it speaks. The sound should stop at once.
-5. Ask one more question, then type `q` and press Enter.
+5. Ask one more question, then type `q` and press Enter. Ctrl-C also ends it and prints the results.
 
 Keep the printed output. It answers what no offline check can:
 
@@ -672,7 +687,7 @@ Keep the printed output. It answers what no offline check can:
 | Which hosts does voice need? | The `network` lines. The plugin's list has four. A new one must be added and reviewed. |
 | Does voice go through the sandbox's proxy? | If voice starts and no host is listed for it, or it can't connect, it doesn't |
 
-The lab allows every Google host and prints them, while the container allows only the listed four. A test in WordPerch itself comes after this one. It needs Google's own archive, which is a separate download and a separate yes.
+The lab allows every Google host and prints them, while the container allows only the listed four. WordPerch itself uses Google's own archive, which the owner approved for WordPerch Preview only.
 
 ## Rehearse upgrades and voice interruptions
 
