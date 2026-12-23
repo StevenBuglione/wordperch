@@ -6,6 +6,7 @@ import '../settings/phone_choice.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
 import 'details.dart';
+import 'update_steps.dart';
 
 class OwnerSettings extends StatelessWidget {
   const OwnerSettings(this.api, {super.key});
@@ -63,6 +64,7 @@ class OwnerSettings extends StatelessWidget {
                 ),
               ),
             ], title: w.adminServer),
+            UpdateSteps(api),
             PhoneGroup([
               PhoneToggle(
                 w.adminCoversToggle,
@@ -115,6 +117,7 @@ class OwnerSettings extends StatelessWidget {
             Text('Version ${overview["version"]}'),
             Text('Kavita · ${overview["kavitaOrigin"] ?? "Not connected"}'),
           ]),
+          UpdateSteps(api),
           section(context.words.adminSigningIn),
           OwnerToggle(
             title: context.words.adminCoversToggle,
