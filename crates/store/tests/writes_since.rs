@@ -111,6 +111,10 @@ fn counts(list: &[(&str, usize)]) -> Counts {
     list.iter().map(|(name, count)| ((*name).to_owned(), *count)).collect()
 }
 
+fn each_once(names: &[&str]) -> Counts {
+    names.iter().map(|name| ((*name).to_owned(), 1)).collect()
+}
+
 #[test]
 fn writes_after_a_snapshot_survive_a_rollback() {
     let run = rollback();
@@ -141,13 +145,7 @@ fn writes_after_a_snapshot_survive_a_rollback() {
     assert_eq!(result.skipped, counts(&[("notes: its book is not on this server", 1)]));
     assert_eq!(
         result.removed,
-        counts(&[
-            ("notes", 1),
-            ("drafts", 1),
-            ("bookmarks", 1),
-            ("book marks", 1),
-            ("music choices", 1),
-        ])
+        each_once(&["notes", "drafts", "bookmarks", "book marks", "music choices"])
     );
 
     let promoted = open(&run.promoted);

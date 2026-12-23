@@ -60,6 +60,49 @@ fn every_format_tells_its_tags_and_length() -> Outcome<()> {
     Ok(())
 }
 
+fn with_frames(frames: &[(&str, &str)]) -> std::io::Result<Vec<u8>> {
+    let mut body = Vec::new();
+    for (name, text) in frames {
+        body.extend(name.as_bytes());
+        body.extend(u32::try_from(text.len() + 1).unwrap_or_default().to_be_bytes());
+        body.extend([0, 0, 0]);
+        body.extend(text.as_bytes());
+    }
+    let size = body.len();
+    let mut song = b"ID3\x03\x00\x00".to_vec();
+    song.extend([21, 14, 7, 0].map(|shift| u8::try_from((size >> shift) & 0x7f).unwrap_or_default()));
+    song.extend(body);
+    let plain = fs::read(tone("mp3"))?;
+    let size = plain.iter().skip(6).take(4);
+    let size = size.fold(0, |size, byte| (size << 7) | usize::from(*byte));
+    song.extend(plain.iter().skip(10 + size));
+    Ok(song)
+}
+
+#[test]
+fn the_year_is_when_it_was_recorded_and_never_a_day_and_month() -> Outcome<()> {
+    let dir = tempfile::tempdir()?;
+    let mut songs = Vec::new();
+    for (name, frames) in [
+        (
+            "both",
+            &[("TYER", "1999"), ("TDRL", "2011-02-03"), ("TDAT", "0506")][..],
+        ),
+        ("released", &[("TDRL", "2011-02-03")]),
+        ("day", &[("TDAT", "0506"), ("TRCK", "0"), ("TIT2", "  ")]),
+    ] {
+        let path = dir.path().join(format!("{name}.mp3"));
+        fs::write(&path, with_frames(frames)?)?;
+        songs.push(path);
+    }
+    let read = tags(&helper(), songs)?;
+    let years: Vec<_> = read.iter().flatten().map(|tags| tags.year).collect();
+    assert_eq!(years, [Some(1999), Some(2011), None]);
+    let last = read[2].as_ref().ok_or("a readable song")?;
+    assert_eq!((last.number, last.title.as_deref()), (None, None));
+    Ok(())
+}
+
 #[test]
 fn a_song_is_known_by_its_bytes_and_read_from_an_open_file() -> Outcome<()> {
     let dir = tempfile::tempdir()?;
@@ -125,6 +168,57 @@ fn a_tag_that_claims_to_be_huge_is_refused() -> Outcome<()> {
     let mp3 = dir.path().join("huge.mp3");
     fs::write(&mp3, b"ID3\x04\x00\x00\x7f\x7f\x7f\x7fTIT2\x7f\x7f\x7f\x7f\x00\x00")?;
     assert_eq!(tags(&helper(), vec![path, mp3])?, [None, None]);
+    Ok(())
+}
+
+fn wave(chunks: &[(&[u8; 4], u32, &[u8])]) -> Vec<u8> {
+    let mut bytes = b"RIFF\xff\xff\xff\xffWAVE".to_vec();
+    for (name, claimed, body) in chunks {
+        bytes.extend(*name);
+        bytes.extend(claimed.to_le_bytes());
+        bytes.extend(*body);
+    }
+    bytes
+}
+
+#[test]
+fn a_wave_file_is_read_for_its_info_wherever_it_stands() -> Outcome<()> {
+    let dir = tempfile::tempdir()?;
+    let form = b"\x01\x00\x01\x00\x40\x1f\x00\x00\x80\x3e\x00\x00\x02\x00\x10\x00";
+    let sound = vec![0; 32_000];
+    let info = b"INFOINAM\x05\x00\x00\x00Dusk\0\0ITRK\x03\x00\x00\x007/9\0ICRD\x04\x00\x00\x001987";
+    let torn = [info.as_slice(), b"IART\xff\xff\xff\x7fNo"].concat();
+    let size = u32::try_from(info.len())?;
+    let form = (b"fmt ", 16, form.as_slice());
+    let data = (b"data", 32_000, sound.as_slice());
+    let mut songs = Vec::new();
+    for (name, chunks) in [
+        ("after", vec![form, data, (b"LIST", size, info)]),
+        ("before", vec![form, (b"LIST", size, info), data]),
+        ("torn", vec![form, data, (b"LIST", size + 10, &torn)]),
+        ("broken", vec![form, (b"LIST", size + 10, &torn), data]),
+        ("huge", vec![form, data, (b"LIST", 0xffff_fff0, info)]),
+        ("other", vec![form, (b"LIST", 12, b"adtlINAM\0\0\0\0"), data]),
+        ("alone", vec![form, (b"LIST", 0xffff_fff0, b"INFOINAM\xf0\xff\xff\xef")]),
+    ] {
+        let path = dir.path().join(format!("{name}.wav"));
+        fs::write(&path, wave(&chunks))?;
+        songs.push(path);
+    }
+    let mut read = Vec::new();
+    for song in songs {
+        read.extend(tags(&helper(), vec![song])?);
+    }
+    let told: Vec<_> = read
+        .iter()
+        .map(|tags| {
+            tags.as_ref()
+                .map(|tags| (tags.title.as_deref(), tags.number, tags.year, tags.seconds))
+        })
+        .collect();
+    let dusk = Some((Some("Dusk"), Some(7), Some(1987), Some(2)));
+    let untold = Some((None, None, None, Some(2)));
+    assert_eq!(told, [dusk, dusk, dusk, None, dusk, untold, None]);
     Ok(())
 }
 

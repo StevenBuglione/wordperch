@@ -70,7 +70,7 @@ impl<S: Services> Api<S> {
     }
 
     pub(super) async fn running_plugins(self: &Arc<Self>) -> Option<Plugins<S>> {
-        match self.plugins.0.get_or_try_init(|| build(self)).await {
+        match self.plugins.0.get_or_try_init(|| Box::pin(build(self))).await {
             Ok(plugins) => Some(plugins.clone()),
             Err(why) => {
                 tracing::warn!("the plugin host could not be built: {why}");

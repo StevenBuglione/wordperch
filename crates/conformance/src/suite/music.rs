@@ -192,7 +192,12 @@ fn listed(listener: &Listener<'_>) -> anyhow::Result<()> {
         "not every tone is listed"
     );
     let albums = listener.items("view=albums")?;
-    ensure!(albums.len() == 1, "{albums:?}");
+    let mut lengths: Vec<u64> = albums
+        .iter()
+        .filter_map(|album| album.at("details").at("seconds").as_u64())
+        .collect();
+    lengths.sort_unstable();
+    ensure!(lengths == [2, 10], "{albums:?}");
     let evening = listener.items("view=playlists")?;
     let inside = text(evening.first().context("no playlist")?, "id")?;
     let inside = listener.items(&format!("view=inside&inside={inside}"))?;
@@ -204,7 +209,8 @@ fn listed(listener: &Listener<'_>) -> anyhow::Result<()> {
         first.at("details").at("seconds") == 2 && first.at("details").at("year") == 2024,
         "{first}"
     );
-    let album = text(albums.first().context("no album")?, "id")?;
+    let tagged = albums.iter().find(|album| album.at("details").at("seconds") == 10);
+    let album = text(tagged.context("no album")?, "id")?;
     let cover = listener
         .get(&format!("{OWN}/items/{album}/artwork?size=64"))?
         .expect(200)?;
@@ -253,7 +259,7 @@ fn streamed(listener: &Listener<'_>) -> anyhow::Result<()> {
         "audio/mp4",
         "audio/mpeg",
         "audio/ogg",
-        "audio/ogg",
+        "audio/ogg; codecs=opus",
         "audio/wav",
     ];
     ensure!(kinds == expected, "{kinds:?}");

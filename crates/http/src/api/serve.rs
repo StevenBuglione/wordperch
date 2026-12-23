@@ -179,7 +179,7 @@ impl<S: Services> Api<S> {
             Linked::Marketplace(route) => marketplace::serve(self, request, route).await,
             Linked::Agents(route) => agents::serve(self, request, route).await,
             Linked::Speech(route) => speech::serve(self, request, route).await,
-            Linked::Music(route) => music::serve(self, request, route).await,
+            Linked::Music(route) => Box::pin(music::serve(self, request, route)).await,
             Linked::Backups(route) => backups::serve(self, request, route).await,
             Linked::Alerts(route) => alerts::serve(self, request, route).await,
             Linked::Update(updates::Route) => updates::serve(self, request).await,
