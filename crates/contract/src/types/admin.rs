@@ -1,6 +1,7 @@
 mod agents;
 mod home;
 mod libraries;
+mod marketplace;
 mod plugins;
 mod readers;
 mod server;
@@ -24,6 +25,12 @@ pub use libraries::{
     SourceReplacementPreview, SourceReplacementPreviewArchived, SourceReplacementResult, WorkMatches,
     WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem, WorkMatchesLinksItemLink,
     WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
+};
+pub use marketplace::{
+    Marketplace, MarketplaceCategory, MarketplaceGet, MarketplaceItem, MarketplaceProgram, MarketplaceProgress,
+    MarketplaceState, MarketplaceStep, MarketplaceStepName, MarketplaceStepState, MarketplaceUnread, PluginChange,
+    PluginChangeHow, PluginUpdate, PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates,
+    PluginUpdatesChange, PluginUpdatesStarted,
 };
 pub use plugins::{
     PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange, PluginInfo, PluginList,

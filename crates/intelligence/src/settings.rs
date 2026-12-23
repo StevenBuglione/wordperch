@@ -6,6 +6,7 @@ pub use wordperch_intelligence_api::settings::ReaderOpenCode;
 pub use wordperch_intelligence_api::settings::is_free_model;
 pub use wordperch_intelligence_api::settings::route_model_allowed;
 pub use wordperch_intelligence_api::settings::{AiOptions, Body, Change, DEFAULT_FREE_MODEL};
+use wordperch_intelligence_api::threads::ACCOUNT_PREFIX;
 use wordperch_store::Result;
 
 const SIGN_IN_COVERS: &str = "sign_in_covers";
@@ -80,6 +81,29 @@ pub fn codex_voice(db: &Connection) -> Result<Option<String>> {
         return Ok(None);
     };
     Ok((strict_bool(value(db, CODEX_VOICE)?.as_deref()) == Some(true)).then_some(operator))
+}
+
+pub fn chosen_providers(db: &Connection) -> Result<Vec<String>> {
+    let mut chosen = std::collections::BTreeSet::new();
+    if strict_bool(value(db, CLAUDE_READERS)?.as_deref()) == Some(true) {
+        chosen.insert("claude".to_owned());
+    }
+    if codex_operator(db)?.is_some() {
+        chosen.insert("codex".to_owned());
+    }
+    if reader_open_code(db)?.on {
+        chosen.insert("openrouter".to_owned());
+    }
+    let mut choices = db.prepare(
+        "SELECT choice->>'$.account' FROM ai_thread WHERE json_valid(choice)
+         UNION SELECT one.value->>'$.account' FROM ai_preference,
+         json_each(CASE WHEN json_valid(settings) THEN settings ELSE '{}' END, '$.chatFavorites') one",
+    )?;
+    let accounts = choices.query_map([], |row| row.get::<_, Option<String>>(0))?;
+    for account in accounts {
+        chosen.extend(account?.and_then(|account| account.strip_prefix(ACCOUNT_PREFIX).map(str::to_owned)));
+    }
+    Ok(chosen.into_iter().collect())
 }
 
 pub fn reader_open_code(db: &Connection) -> Result<ReaderOpenCode> {

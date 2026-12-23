@@ -150,6 +150,7 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
                 Some("native") => true,
                 Some(_) => anyhow::bail!("WORDPERCH_KAVITA_ADAPTER must be wasm or native"),
             },
+            shelf: wordperch_plugins::shelf::source(&raw),
         },
         upkeep: Upkeep::read(&raw, VERSION.trim()),
     })

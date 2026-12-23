@@ -290,7 +290,9 @@ vault::trait Vault< D : Db >::fn link_labelled (tx : & D :: Tx < '_ > , aead : &
 vault::trait Vault< D : Db >::fn mark_used (tx : & D :: Tx < '_ > , principal : & str , slot : Slot , now : i64) -> Result < () , D :: Failure >
 vault::trait Vault< D : Db >::fn needs_relink (tx : & D :: Tx < '_ > , principal : & str , slot : Slot , now : i64) -> Result < () , D :: Failure >
 vault::trait Vault< D : Db >::fn opened (db : & D :: Conn , aead : & Aead , principal : & str , slot : Slot , now : i64 ,) -> Result < Option < (Zeroizing < String > , bool) > , D :: Failure >
+vault::trait Vault< D : Db >::fn providers (db : & D :: Conn , kind : & str) -> Result < Vec < String > , D :: Failure >
 vault::trait Vault< D : Db >::fn remove (tx : & D :: Tx < '_ > , principal : & str , handle : & str , now : i64) -> Result < () , D :: Failure >
+vault::trait Vault< D : Db >::fn remove_every (tx : & D :: Tx < '_ > , kind : & str , provider : & str , now : i64) -> Result < usize , D :: Failure >
 vault::trait Vault< D : Db >::fn replace_if (tx : & D :: Tx < '_ > , aead : & Aead , principal : & str , slot : Slot , swap : Swap < '_ > , now : i64 ,) -> Result < bool , D :: Failure >
 vault::trait Vault< D : Db >::fn slot_of (db : & D :: Conn , principal : & str , handle : & str) -> Result < Option < (String , String) > , D :: Failure >
 vault::trait Vault< D : Db >::fn statuses (db : & D :: Conn , principal : & str , now : i64) -> Result < Vec < Status > , D :: Failure >

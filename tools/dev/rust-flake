@@ -18,12 +18,11 @@ mkdir -p "$stage"
 files=(flake.nix flake.lock)
 if [[ $kind == source ]]; then
   files+=(Cargo.toml Cargo.lock .cargo/config.toml VERSION crates tools/board xtask plugins/wit plugins/kavita/wordperch-kavita.wasm
-    plugins/harnesses/opencode/wordperch-opencode.wasm
-    plugins/harnesses/codex/wordperch-codex.wasm
-    plugins/harnesses/claude/wordperch-claude.wasm
     plugins/voice-agents/realtime/wordperch-realtime.wasm
     # The digests of the packages this repository builds, which run without the developer setting (#309).
     plugins/fixtures/SHA256SUMS
+    # The plugin shelf (#316): its catalog, plugins/shelf/blocked.json and links to packages, which are added below.
+    plugins/shelf
     # What a plugin declares, which the host and the SDK read from one file.
     plugins/sdk/rust/src/manifest/declared.rs
     plugins/sdk/rust/src/manifest/harness.rs
@@ -35,6 +34,9 @@ if [[ $kind == source ]]; then
     plugins/voice-agents/realtime/src/service.rs
     # The agent runtime's Go helpers, which the server package carries (#268).
     tools/dev/opencode/go.mod tools/dev/opencode/{egress,prepare,claudelaunch,relay,tools,bridge})
+  while read -r package; do
+    files+=("$(realpath --relative-to="$repo" "$package")")
+  done < <(find "$repo/plugins/shelf" -type l -name '*.wasm')
 elif [[ $kind == plugins ]]; then
   files+=(VERSION plugins/Cargo.toml plugins/Cargo.lock plugins/wit plugins/sdk plugins/fixtures
     plugins/samples plugins/open-library/{Cargo.toml,plugin.json,src}

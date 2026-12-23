@@ -17,6 +17,8 @@ mod hello_talk;
 mod samples;
 #[path = "intelligence_voice/sessions.rs"]
 mod sessions;
+#[path = "support/shelf.rs"]
+mod shelf;
 #[path = "intelligence_voice/world.rs"]
 mod world;
 

@@ -67,6 +67,16 @@ impl Installs {
     }
 
     pub fn start(self: &Arc<Self>, program: &str) -> Install {
+        self.running(&mut self.programs(), program)
+    }
+
+    pub fn start_queued(self: &Arc<Self>, program: &str) -> Option<Install> {
+        let mut programs = self.programs();
+        let queued = programs.get(program).is_some_and(|entry| entry.queued);
+        queued.then(|| self.running(&mut programs, program))
+    }
+
+    fn running(self: &Arc<Self>, programs: &mut BTreeMap<String, Entry>, program: &str) -> Install {
         let (stop, stopped) = watch::channel(false);
         let running = Running {
             phase: Phase::Waiting,
@@ -76,7 +86,7 @@ impl Installs {
             queued: false,
             running: Some(running),
         };
-        self.programs().insert(program.to_owned(), entry);
+        programs.insert(program.to_owned(), entry);
         Install {
             installs: Arc::clone(self),
             program: program.to_owned(),
