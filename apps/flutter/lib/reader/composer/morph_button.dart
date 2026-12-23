@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
-import '../../ui/leaves.dart';
 import '../../ui/morph_mark.dart';
 
 class MorphButton extends StatefulWidget {
@@ -9,7 +8,6 @@ class MorphButton extends StatefulWidget {
     this.shape, {
     required this.label,
     required this.run,
-    required this.colors,
     this.enabled = true,
     this.size = 36,
     super.key,
@@ -17,7 +15,6 @@ class MorphButton extends StatefulWidget {
   final MorphShape shape;
   final String label;
   final VoidCallback run;
-  final LeafColors colors;
   final bool enabled;
   final double size;
 
@@ -53,8 +50,6 @@ class _MorphButtonState extends State<MorphButton>
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
-    final colors = widget.colors;
-    double live(MorphShape shape) => shape == MorphShape.live ? 1 : 0;
     return Press(
       widget.label,
       widget.enabled ? widget.run : () {},
@@ -65,9 +60,7 @@ class _MorphButtonState extends State<MorphButton>
           animation: morph,
           builder: (context, _) {
             final t = Curves.easeInOutCubicEmphasized.transform(morph.value);
-            final glow = live(from) + (live(widget.shape) - live(from)) * t;
             final pulse = 1 + .07 * (1 - (2 * morph.value - 1).abs());
-            Color fill(Color tint) => Color.lerp(tone.ink, tint, glow)!;
             return Transform.scale(
               scale: pulse,
               child: Container(
@@ -76,11 +69,7 @@ class _MorphButtonState extends State<MorphButton>
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [fill(colors.start), fill(colors.end)],
-                  ),
+                  color: tone.ink,
                 ),
                 child: SizedBox.square(
                   dimension: widget.size * .66,
@@ -89,13 +78,9 @@ class _MorphButtonState extends State<MorphButton>
                       from,
                       widget.shape,
                       t,
-                      Color.lerp(
-                        tone.isDark || tone == Tones.contrast
-                            ? const Color(0xff101012)
-                            : tone.canvas,
-                        Colors.white,
-                        glow,
-                      )!,
+                      tone == Tones.paper
+                          ? Colors.white
+                          : const Color(0xff101012),
                     ),
                   ),
                 ),

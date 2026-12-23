@@ -31,6 +31,7 @@ class PreviewLook extends ChangeNotifier {
 class PreviewFrame extends StatelessWidget {
   const PreviewFrame({
     required this.look,
+    required this.style,
     required this.paper,
     required this.steps,
     required this.child,
@@ -38,6 +39,7 @@ class PreviewFrame extends StatelessWidget {
     super.key,
   });
   final PreviewLook look;
+  final Listenable style;
   final ValueGetter<bool> paper;
   final List<PreviewStep> steps;
   final bool bare;
@@ -47,7 +49,7 @@ class PreviewFrame extends StatelessWidget {
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.ltr,
     child: ListenableBuilder(
-      listenable: look,
+      listenable: Listenable.merge([look, style]),
       child: child,
       builder: (context, app) {
         final view = MediaQuery.of(context);

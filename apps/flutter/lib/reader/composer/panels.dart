@@ -9,18 +9,16 @@ import '../../data/edition.dart';
 import '../../data/highlights.dart';
 import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
+import '../../ui/cover_tint.dart';
 import '../../ui/haptics.dart';
-import '../../ui/leaves.dart';
 import '../../ui/wp_glyph.dart';
 import '../chat/phone_sheet.dart';
 import '../chat/pick_book.dart';
 import '../components.dart';
 import 'chips.dart';
-import 'composer.dart';
 import 'copy.dart';
 import 'desk.dart';
-
-typedef PickFile = Future<ChatAttachment?> Function({required bool photo});
+import 'extras.dart';
 
 class ComposerPanels extends StatelessWidget {
   const ComposerPanels(
@@ -31,7 +29,7 @@ class ComposerPanels extends StatelessWidget {
   });
   final ChatDesk desk;
   final ValueNotifier<ComposerPanel> panel;
-  final LeafColors colors;
+  final CoverTint colors;
 
   void close() => panel.value = ComposerPanel.none;
 
@@ -123,7 +121,7 @@ class ComposerPanels extends StatelessWidget {
           .map((id) => all.where((m) => m.id == id).firstOrNull)
           .whereType<Model>(),
       ...all.where((m) => !recent.contains(m.id)),
-    ].where((m) => m.enabled && m.matches([term])).take(6).toList();
+    ].where((m) => m.enabled && m.matches([term])).take(4).toList();
     if (found.isEmpty) return null;
     return PanelGlass(
       ListView(
@@ -254,17 +252,6 @@ class PanelLine extends StatelessWidget {
   }
 }
 
-class ChatFiles extends InheritedWidget {
-  const ChatFiles({required this.pick, required super.child, super.key});
-  final PickFile pick;
-
-  static PickFile? of(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<ChatFiles>()?.pick;
-
-  @override
-  bool updateShouldNotify(ChatFiles old) => old.pick != pick;
-}
-
 class _AddMenu extends StatelessWidget {
   const _AddMenu(this.desk, this.close);
   final ChatDesk desk;
@@ -276,7 +263,7 @@ class _AddMenu extends StatelessWidget {
     final book = desk.chat.book?.id ?? desk.chat.thread?['book'] as String?;
     final title = desk.chat.contextTitle;
     final model = desk.chat.selected;
-    final files = ChatFiles.of(context);
+    final files = ChatExtras.of(context)?.pick;
     final navigator = Navigator.of(context).context;
     Widget icon(IconData mark) => WpGlyph(mark, size: 21, color: tone.ink);
     void then(Future<void> Function() open) {

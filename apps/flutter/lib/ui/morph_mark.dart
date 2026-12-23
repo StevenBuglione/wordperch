@@ -28,15 +28,11 @@ class _MorphPainter extends CustomPainter {
   static const _count = 5;
   static final _shapes = <MorphShape, List<_Stroke>>{
     MorphShape.live: [
-      _page(-1, 18.6, 9),
-      _page(-1, 13, 6.3),
-      (
-        a: const Offset(9.2, 7),
-        b: const Offset(12, 9.2),
-        c: const Offset(14.8, 7),
-      ),
-      _page(1, 13, 6.3),
-      _page(1, 18.6, 9),
+      _bar(4.2, 5),
+      _bar(8.1, 11.5),
+      _bar(12, 17),
+      _bar(15.9, 9),
+      _bar(19.8, 5),
     ],
     MorphShape.send: [
       _line(5.9, 11.2, 12, 5.1),
@@ -51,7 +47,7 @@ class _MorphPainter extends CustomPainter {
     ],
   };
   static const _weights = {
-    MorphShape.live: 1.8,
+    MorphShape.live: 2.3,
     MorphShape.send: 2.2,
     MorphShape.stop: 2.6,
   };
@@ -62,11 +58,8 @@ class _MorphPainter extends CustomPainter {
     c: Offset(cx, cy),
   );
 
-  static _Stroke _page(double side, double spine, double reach) => (
-    a: Offset(12, spine),
-    b: Offset(12 + side * reach * .42, spine - reach * .56),
-    c: Offset(12 + side * reach, spine - reach * .3),
-  );
+  static _Stroke _bar(double x, double tall) =>
+      _line(x, 12 - tall / 2, x, 12 + tall / 2);
 
   @override
   void paint(Canvas canvas, Size size) {

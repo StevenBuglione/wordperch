@@ -57,4 +57,42 @@ abstract final class ChatCopy {
   static const explain = 'Explain';
   static const explainHint = 'In plain words';
   static const models = 'Models';
+  static const faster = 'Faster';
+  static const balanced = 'Balanced';
+  static const deeper = 'Deeper';
+  static const thinkingLevel = 'How long to think';
+  static const signIn = 'Sign in';
+  static const addAccount = 'Add an account';
+  static String allFrom(String account, int count) =>
+      'All $count from $account';
+  static const findModel = 'Find a model';
+  static const noModel = 'No model matches that';
+  static const backToBook = 'Back to the book';
+  static const pauseReading = 'Pause reading aloud';
+  static const playReading = 'Continue reading aloud';
+  static const back = 'Back';
+  static const latest = 'Latest';
+  static const connecting = 'Connecting';
+  static const liveListening = 'Listening';
+  static const thinking = 'Thinking';
+  static const speaking = 'Speaking';
+  static const goAhead = 'Go ahead';
+  static const micOff = 'Muted';
+  static const reconnecting = 'Reconnecting';
+  static const ended = 'Ended';
+  static const micDenied = 'The microphone is off. You can type instead.';
+  static const lost = 'The connection dropped';
+  static const mute = 'Mute';
+  static const unmute = 'Unmute';
+  static const captions = 'Captions';
+  static const typeInstead = 'Type instead';
+  static const end = 'End';
+  static const keepReading = 'Keep reading';
+  static const interrupt = 'Interrupt';
+  static const expand = 'Open the conversation';
+  static const voices = 'Voices';
+  static const yourVoice = 'Voice';
+  static String goesTo(String place) => 'Your voice goes to $place';
+  static String talked(int minutes) =>
+      minutes < 1 ? 'Talked for less than a minute' : 'Talked for $minutes min';
 }

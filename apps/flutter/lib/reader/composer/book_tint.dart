@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui/cover_colors.dart';
-import '../../ui/leaves.dart';
+import '../../ui/cover_tint.dart';
 import '../../ui/tones.dart';
 import '../library_session.dart';
 
@@ -12,27 +12,19 @@ const _plain = (
   HSLColor.fromAHSL(1, 192, .6, .66),
 );
 
-LeafColors _tuned((HSLColor, HSLColor) pair, {required bool light}) {
+CoverTint _tuned((HSLColor, HSLColor) pair, {required bool light}) {
   Color tune(HSLColor color, double shift) => color
       .withSaturation(color.saturation.clamp(.34, light ? .7 : .82))
       .withLightness(light ? .40 + shift : .60 + shift)
       .toColor();
-  return LeafColors(tune(pair.$1, 0), tune(pair.$2, light ? .04 : .07), light);
-}
-
-extension LeafSurface on LeafColors {
-  LeafColors get filled {
-    Color deep(Color color, double lightness) =>
-        HSLColor.fromColor(color).withLightness(lightness).toColor();
-    return LeafColors(deep(start, .33), deep(end, .43), light);
-  }
+  return CoverTint(tune(pair.$1, 0), tune(pair.$2, light ? .04 : .07), light);
 }
 
 class BookTint extends StatefulWidget {
   const BookTint(this.session, this.book, this.builder, {super.key});
   final LibrarySession session;
   final String? book;
-  final Widget Function(BuildContext context, LeafColors colors) builder;
+  final Widget Function(BuildContext context, CoverTint colors) builder;
 
   @override
   State<BookTint> createState() => _BookTintState();
@@ -75,8 +67,8 @@ class _BookTintState extends State<BookTint> {
   }
 
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<LeafColors?>(
-    tween: _LeafTween(
+  Widget build(BuildContext context) => TweenAnimationBuilder<CoverTint?>(
+    tween: _CoverTween(
       end: _tuned(colors, light: Tones.of(context) == Tones.paper),
     ),
     duration: MediaQuery.disableAnimationsOf(context)
@@ -86,10 +78,10 @@ class _BookTintState extends State<BookTint> {
   );
 }
 
-class _LeafTween extends Tween<LeafColors?> {
-  _LeafTween({super.end});
+class _CoverTween extends Tween<CoverTint?> {
+  _CoverTween({super.end});
   @override
-  LeafColors? lerp(double t) => begin == null || end == null
+  CoverTint? lerp(double t) => begin == null || end == null
       ? end ?? begin
-      : LeafColors.lerp(begin!, end!, t);
+      : CoverTint.lerp(begin!, end!, t);
 }

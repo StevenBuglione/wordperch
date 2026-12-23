@@ -9,17 +9,13 @@ import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
 import '../../speech/speech_input.dart';
 import '../../ui/haptics.dart';
-import '../../ui/ink_line.dart';
-import '../../ui/leaves.dart';
+import '../../ui/level_bars.dart';
 import '../../ui/morph_mark.dart';
 import '../../ui/wp_glyph.dart';
-import 'book_tint.dart';
 import 'chips.dart';
 import 'copy.dart';
 import 'desk.dart';
 import 'morph_button.dart';
-
-enum ComposerPanel { none, add, actions, models }
 
 class ComposerShape {
   const ComposerShape({
@@ -54,14 +50,12 @@ class Composer extends StatefulWidget {
     this.desk, {
     required this.width,
     required this.settled,
-    required this.colors,
     required this.panel,
     required this.talk,
     super.key,
   });
   final ChatDesk desk;
   final double width, settled;
-  final LeafColors colors;
   final ValueNotifier<ComposerPanel> panel;
   final VoidCallback? talk;
 
@@ -85,6 +79,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
     super.initState();
     desk
       ..addListener(_refresh)
+      ..moved.addListener(_left)
       ..draft.addListener(_typed);
     speech.words.addListener(_refresh);
   }
@@ -93,11 +88,16 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
   void dispose() {
     desk
       ..removeListener(_refresh)
+      ..moved.removeListener(_left)
       ..draft.removeListener(_typed);
     speech.dispose();
     settle.dispose();
     scroll.dispose();
     super.dispose();
+  }
+
+  void _left() {
+    if (dictating) cancelDictation();
   }
 
   void _refresh() {
@@ -213,6 +213,13 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
     final showBook =
         title != null && (desk.focus.hasFocus || desk.attachments.isNotEmpty);
     return [
+      for (final item in desk.attachments)
+        AttachmentChip(
+          item,
+          desk.session,
+          key: ObjectKey(item),
+          remove: () => desk.detach(item),
+        ),
       if (showBook)
         ContextChip(
           key: const ValueKey('book'),
@@ -220,13 +227,6 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
           scope: desk.chapter == null ? null : ChatCopy.upTo(desk.chapter!),
           leading: book == null ? null : CoverThumb(desk.session, book, 26),
           remove: desk.answering ? null : () => desk.useBook(null),
-        ),
-      for (final item in desk.attachments)
-        AttachmentChip(
-          item,
-          desk.session,
-          key: ObjectKey(item),
-          remove: () => desk.detach(item),
         ),
     ];
   }
@@ -434,12 +434,14 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
         if (chips.isNotEmpty)
           SizedBox(
             height: ContextChip.heightOf(context) + 14,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
-              itemCount: chips.length,
-              separatorBuilder: (_, _) => gap(6),
-              itemBuilder: (_, i) => chips[i],
+            child: SideFade(
+              ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
+                itemCount: chips.length,
+                separatorBuilder: (_, _) => gap(6),
+                itemBuilder: (_, i) => chips[i],
+              ),
             ),
           ),
         if (dictating && words.isNotEmpty)
@@ -625,7 +627,6 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
         MorphButton(
           shape,
           size: 36,
-          colors: widget.colors.filled,
           enabled: shape != MorphShape.send || ready && !desk.offline,
           label: switch (shape) {
             MorphShape.live => ChatCopy.talk,
@@ -662,7 +663,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
           liveRegion: true,
           child: SizedBox(
             height: 40,
-            child: InkLine(level: speech.level, color: Tones.of(context).ink),
+            child: LevelBars(level: speech.level, color: Tones.of(context).ink),
           ),
         ),
       ),

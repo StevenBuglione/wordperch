@@ -5,7 +5,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
-import '../../ui/leaves.dart';
+import '../../ui/cover_tint.dart';
 import '../../ui/navigation_mark.dart';
 import '../../ui/phone_tab_fold.dart';
 import '../../ui/wp_glyph.dart';
@@ -51,7 +51,7 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
     vsync: this,
     value: widget.desk.focus.hasFocus ? 1 : 0,
   );
-  final panel = ValueNotifier(ComposerPanel.none);
+  ValueNotifier<ComposerPanel> get panel => desk.panel;
   double goal = 1;
   bool focused = false;
   ChatDesk get desk => widget.desk;
@@ -79,7 +79,6 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
       ..focus.removeListener(_settle);
     sway.dispose();
     wide.dispose();
-    panel.dispose();
     super.dispose();
   }
 
@@ -152,7 +151,7 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
     double side,
     double width,
     double settled,
-    LeafColors colors,
+    CoverTint colors,
   ) {
     final v = sway.value;
     final present = ((v - away) / -away).clamp(0.0, 1.0);
@@ -243,7 +242,7 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
                                 desk,
                                 width: math.max(compose, width - 58),
                                 settled: settled,
-                                colors: colors,
+
                                 panel: panel,
                                 talk: widget.talk,
                               ),

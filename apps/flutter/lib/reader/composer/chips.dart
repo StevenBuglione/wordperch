@@ -188,3 +188,54 @@ class AttachmentChip extends StatelessWidget {
     );
   }
 }
+
+class SideFade extends StatefulWidget {
+  const SideFade(this.child, {this.reach = 26, super.key});
+  final Widget child;
+  final double reach;
+
+  @override
+  State<SideFade> createState() => _SideFadeState();
+}
+
+class _SideFadeState extends State<SideFade> {
+  double before = 0, after = 0;
+
+  bool measured(ScrollMetrics at) {
+    final start = (at.extentBefore / widget.reach).clamp(0.0, 1.0);
+    final end = (at.extentAfter / widget.reach).clamp(0.0, 1.0);
+    if (start == before && end == after) return false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        before = start;
+        after = end;
+      });
+    });
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      NotificationListener<ScrollMetricsNotification>(
+        onNotification: (note) => measured(note.metrics),
+        child: NotificationListener<ScrollUpdateNotification>(
+          onNotification: (note) => measured(note.metrics),
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (area) {
+              final edge = (widget.reach / area.width).clamp(0.0, .4);
+              final ltr = Directionality.of(context) == TextDirection.ltr;
+              final left = ltr ? before : after, right = ltr ? after : before;
+              Color shade(double away) =>
+                  Colors.black.withValues(alpha: 1 - away);
+              return LinearGradient(
+                colors: [shade(left), Colors.black, Colors.black, shade(right)],
+                stops: [0, edge, 1 - edge, 1],
+              ).createShader(area);
+            },
+            child: widget.child,
+          ),
+        ),
+      );
+}

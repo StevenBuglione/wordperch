@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../data/free_models.dart';
 import '../../kit.dart';
-import '../chat/model_menu.dart';
 import '../chat/phone_sheet.dart';
 import '../chat/terms.dart';
 import '../intelligence/accounts.dart';
@@ -13,6 +12,8 @@ import '../library_session.dart';
 import 'copy.dart';
 import 'desk.dart';
 import 'dock.dart';
+import 'extras.dart';
+import 'model_picker.dart';
 import 'page.dart';
 
 class ChatHub {
@@ -48,15 +49,17 @@ class ChatHub {
   Future<void> models() async {
     if (desk.chat.busy) return;
     desk.focus.unfocus();
-    var connecting = false;
-    final model = await openModels(
+    final models = desk.chat.models;
+    if (models == null) return desk.chat.refreshModels();
+    final picked = await pickModel(
       context,
-      desk.chat.remote,
+      models,
       desk.chat.selected?.id,
-      loaded: desk.chat.catalog,
-      connect: () => connecting = true,
+      thinking: ChatExtras.of(context)?.thinking,
     );
-    if (connecting) return connect();
+    if (picked == null) return;
+    if (picked.connect) return connect();
+    final model = picked.model;
     if (model == null || model.free && !await consent()) return;
     await desk.chat.choose(model);
   }

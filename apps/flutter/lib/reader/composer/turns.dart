@@ -11,8 +11,8 @@ import '../../domain/chat_answer.dart';
 import '../../domain/chat_attachment.dart';
 import '../../domain/wire_values.dart' show items;
 import '../../kit.dart';
-import '../../ui/leaf_mark.dart';
-import '../../ui/leaves.dart';
+import '../../ui/cover_tint.dart';
+import '../../ui/shimmer.dart';
 import '../../ui/wp_glyph.dart';
 import '../chat/answer_text.dart';
 import '../chat/phone_passage.dart';
@@ -30,7 +30,7 @@ class Turns extends StatefulWidget {
     super.key,
   });
   final ChatDesk desk;
-  final LeafColors colors;
+  final CoverTint colors;
   final double top, bottom;
 
   @override
@@ -173,7 +173,7 @@ class _TurnsState extends State<Turns> {
           child: Center(
             child: GlassSurface(
               child: circle(
-                'Latest',
+                ChatCopy.latest,
                 Icons.arrow_downward,
                 latest,
                 flat: true,
@@ -326,7 +326,7 @@ class _Pending extends StatefulWidget {
   final String? id;
   final TaskFeed? feed;
   final Listenable refresh;
-  final LeafColors colors;
+  final CoverTint colors;
 
   @override
   State<_Pending> createState() => _PendingState();
@@ -411,17 +411,12 @@ class _PendingState extends State<_Pending>
                   liveRegion: true,
                   label: label,
                   excludeSemantics: true,
-                  child: Row(
-                    children: [
-                      LeafMark(colors: widget.colors, size: const Size(42, 30)),
-                      gap(10),
-                      Expanded(
-                        child: text(label, 16, color: muted, tracking: -.1),
-                      ),
-                    ],
-                  ),
+                  child: Shimmer(text(label, 17, tracking: -.15)),
                 )
-              : SizedBox(width: double.infinity, child: AnswerText(body, 17)),
+              : SizedBox(
+                  width: double.infinity,
+                  child: AnswerText(body, 20, book: true),
+                ),
         ),
       );
     },
@@ -495,7 +490,7 @@ class Answer extends StatelessWidget {
                   ),
               child: SizedBox(
                 width: double.infinity,
-                child: AnswerText(body, 17),
+                child: AnswerText(body, 20, book: true),
               ),
             ),
           if (problem != null)

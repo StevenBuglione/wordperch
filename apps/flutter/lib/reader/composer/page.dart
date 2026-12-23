@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
+import '../../ui/paper_glow.dart';
 import '../../ui/scroll_edge.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
@@ -26,6 +27,7 @@ class ChatPage extends StatelessWidget {
     required this.models,
     required this.safeBottom,
     this.back,
+    this.playing,
     super.key,
   });
   final ChatDesk desk;
@@ -33,6 +35,7 @@ class ChatPage extends StatelessWidget {
   final ValueChanged<bool>? toggleHistory;
   final VoidCallback models;
   final VoidCallback? back;
+  final Widget? playing;
   final double safeBottom;
 
   @override
@@ -69,6 +72,8 @@ class ChatPage extends StatelessWidget {
                       navigation: true,
                       dim: .18,
                     ),
+                    if (tone == Tones.paper && desk.book != null)
+                      PaperGlow(colors),
                     AnimatedOpacity(
                       opacity: desk.empty ? .12 : .86,
                       duration: motion(context, 600),
@@ -117,6 +122,7 @@ class ChatPage extends StatelessWidget {
                 desk,
                 models: models,
                 back: back,
+                playing: playing,
                 showHistory: toggleHistory == null
                     ? null
                     : () {
@@ -170,7 +176,14 @@ class ChatPage extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header(this.desk, {required this.models, this.showHistory, this.back});
+  const _Header(
+    this.desk, {
+    required this.models,
+    this.showHistory,
+    this.back,
+    this.playing,
+  });
+  final Widget? playing;
   final ChatDesk desk;
   final VoidCallback models;
   final VoidCallback? showHistory, back;
@@ -190,7 +203,7 @@ class _Header extends StatelessWidget {
           if (back case final leave?)
             GlassSurface(
               child: circle(
-                'Back',
+                ChatCopy.back,
                 Icons.arrow_back_ios_new,
                 leave,
                 flat: true,
@@ -262,7 +275,10 @@ class _Header extends StatelessWidget {
                     ),
                   ),
           ),
-          if (desk.empty && account != null)
+          if (playing case final now?) ...[now, if (!desk.empty) gap(8)],
+          if (desk.empty && playing != null)
+            const SizedBox.shrink()
+          else if (desk.empty && account != null)
             account
           else
             GlassSurface(

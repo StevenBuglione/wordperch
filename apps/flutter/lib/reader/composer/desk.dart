@@ -11,6 +11,10 @@ import '../../domain/chat_attachment.dart';
 import '../ask_controller.dart';
 import '../library_session.dart';
 
+enum ComposerPanel { none, add, actions, models }
+
+enum ThinkingLevel { faster, balanced, deeper }
+
 class Outgoing {
   Outgoing(this.text, this.attachments, this.action);
   final String text;
@@ -45,6 +49,8 @@ class ChatDesk extends ChangeNotifier {
   final height = ValueNotifier<double>(50);
   final writing = ValueNotifier<bool>(true);
   final sent = ValueNotifier<int>(0);
+  final moved = ValueNotifier<int>(0);
+  final panel = ValueNotifier(ComposerPanel.none);
   late final _drafts = ChatDrafts(
     platformStore(),
     ownerKey(session.api.server, session.reader.id, display: false),
@@ -181,6 +187,7 @@ class ChatDesk extends ChangeNotifier {
   }
 
   void clear() {
+    panel.value = ComposerPanel.none;
     draft.clear();
     attachments = const [];
     _keep();
@@ -263,7 +270,9 @@ class ChatDesk extends ChangeNotifier {
 
   void fresh([CatalogBook? book]) {
     if (chat.busy) return;
+    panel.value = ComposerPanel.none;
     _keep();
+    moved.value++;
     final keep = book ?? chat.book;
     _key = '';
     queue = const [];
@@ -277,7 +286,9 @@ class ChatDesk extends ChangeNotifier {
 
   Future<void> open(String id) async {
     if (chat.busy) return;
+    panel.value = ComposerPanel.none;
     _keep();
+    moved.value++;
     _key = id;
     queue = const [];
     outgoing = null;
@@ -296,6 +307,8 @@ class ChatDesk extends ChangeNotifier {
     height.dispose();
     writing.dispose();
     sent.dispose();
+    moved.dispose();
+    panel.dispose();
     super.dispose();
   }
 }

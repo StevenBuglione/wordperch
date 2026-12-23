@@ -22,6 +22,7 @@ import 'collection_chrome.dart';
 import 'components.dart';
 import 'composer/dock.dart';
 import 'composer/hub.dart';
+import 'composer/listening_capsule.dart';
 import 'composer/page.dart';
 import 'composer/switch.dart';
 import 'desktop_escape.dart';
@@ -56,6 +57,7 @@ import 'shelf_player.dart';
 import 'shelves.dart';
 import 'tablet_sidebar.dart';
 import 'tv_link.dart';
+import 'workspace_control.dart';
 import 'workspace_frame.dart';
 import 'workspace_links.dart';
 
@@ -81,7 +83,16 @@ class Workspace extends StatefulWidget {
   State<Workspace> createState() => _Workspace();
 }
 
-class _Workspace extends State<Workspace> {
+class _Workspace extends State<Workspace> implements WorkspaceControl {
+  @override
+  ListeningItem? get reading => listening.item;
+  @override
+  void listen(CatalogBook book) => unawaited(read(book, null, null, true));
+  @override
+  void stopListening() => unawaited(listening.finish());
+  @override
+  void showChat() => tab(Destination.ask);
+
   late final session = LibrarySession(widget.access, widget.reader);
   Timer? watcher;
   static const _inbox = MethodChannel('wordperch/inbox');
@@ -889,13 +900,24 @@ class _Workspace extends State<Workspace> {
         person,
       ),
     ),
-    Destination.ask when newChatOn(context) => ChatPage(
-      hub.desk,
-      active: selected == Destination.ask,
-      history: showingHistory,
-      toggleHistory: showHistory,
-      models: () => unawaited(hub.models()),
-      safeBottom: widget.safeBottom,
+    Destination.ask when newChatOn(context) => ListenableBuilder(
+      listenable: listening,
+      builder: (context, _) => ChatPage(
+        hub.desk,
+        active: selected == Destination.ask,
+        history: showingHistory,
+        toggleHistory: showHistory,
+        models: () => unawaited(hub.models()),
+        playing: switch (listening.item) {
+          null => null,
+          final item => ListeningCapsule(
+            session,
+            item,
+            () => unawaited(read(item.book, null, null, true)),
+          ),
+        },
+        safeBottom: widget.safeBottom,
+      ),
     ),
     Destination.ask => AskWorkspace(
       session,

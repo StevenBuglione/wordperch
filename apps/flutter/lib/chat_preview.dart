@@ -9,10 +9,12 @@ import 'data/reading_settings.dart';
 import 'domain/chat_attachment.dart';
 import 'reader/application.dart';
 import 'reader/composer/desk.dart';
+import 'reader/composer/extras.dart';
 import 'reader/composer/page.dart';
-import 'reader/composer/panels.dart';
 import 'reader/device_style.dart';
+import 'reader/listen_view.dart';
 import 'reader/voice/talk.dart';
+import 'reader/workspace_control.dart';
 import 'speech/speaker.dart';
 import 'speech/speech_input.dart';
 import 'studio/chat_preview/frame.dart';
@@ -59,12 +61,14 @@ Future<void> _start() async {
       PreviewFrame(
         look: look,
         bare: query.containsKey('frame'),
+        style: style,
         paper: () => style.settings.appearance == Appearance.paper,
         steps: steps.all,
         child: ListenableBuilder(
           listenable: style,
-          child: ChatFiles(
+          child: ChatExtras(
             pick: previewFile,
+            thinking: ValueNotifier(ThinkingLevel.balanced),
             child: VoiceScope(
               sampleConversation,
               audio: SampleAudio.new,
@@ -109,6 +113,7 @@ class PreviewSteps {
     'answering': 'Answering',
     'context': 'With a passage',
     'next': 'Next question waiting',
+    'listening': 'While listening',
     'unsent': 'Not sent',
     'offline': 'Offline',
     'unconnected': 'No AI account',
@@ -156,6 +161,52 @@ class PreviewSteps {
     return found;
   }
 
+  T? _find<T>(bool Function(Element element) wanted, T Function(Element) take) {
+    T? found;
+    void visit(Element element) {
+      if (found != null) return;
+      if (wanted(element)) {
+        found = take(element);
+        return;
+      }
+      element.visitChildren(visit);
+    }
+
+    root.currentContext?.visitChildElements(visit);
+    return found;
+  }
+
+  WorkspaceControl? get workspace => _find(
+    (element) =>
+        element is StatefulElement && element.state is WorkspaceControl,
+    (element) => (element as StatefulElement).state as WorkspaceControl,
+  );
+
+  Future<void> listen() async {
+    final chat = desk;
+    final book = chat?.chat.book;
+    final app = workspace;
+    if (chat == null || book == null || app == null) return;
+    if (app.reading != null) return;
+    app.listen(book);
+    for (var i = 0; i < 80; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final view = _find(
+        (element) => element.widget is ListenView,
+        (element) => (element as StatefulElement).state,
+      );
+      if (view is! Minimizable || i < 16) continue;
+      (view as Minimizable).minimize();
+      break;
+    }
+    for (var i = 0; i < 60 && app.reading == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    final player = app.reading?.player;
+    if (player != null && !player.canPause) player.toggle();
+    app.showChat();
+  }
+
   Future<void> settled() async {
     for (var i = 0; i < 100; i++) {
       final ready = desk;
@@ -181,7 +232,12 @@ class PreviewSteps {
       await chat.chat.refreshModels();
     }
     chat.clear();
+    if (name != 'listening') workspace?.stopListening();
     switch (name) {
+      case 'listening':
+        chat.fresh();
+        await listen();
+        await chat.open('crossing');
       case 'conversation':
         await chat.open('crossing');
       case 'answering':
