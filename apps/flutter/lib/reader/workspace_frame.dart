@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/phone_tab_fold.dart';
 import '../ui/scroll_value.dart';
 import 'artwork.dart';
 import 'components.dart';
@@ -12,6 +13,7 @@ import 'library_session.dart';
 import 'phone_bar.dart';
 import 'phone_chrome.dart';
 import 'portrait_dock.dart';
+import 'side_button.dart';
 
 class WorkspaceFrame extends StatelessWidget {
   const WorkspaceFrame({
@@ -33,10 +35,12 @@ class WorkspaceFrame extends StatelessWidget {
     required this.toggleSidebar,
     this.player,
     this.chatBar,
+    this.side,
   });
   final LibrarySession session;
   final ScrollController homeScroll;
   final double safeBottom;
+  final DockButton? side;
   final Destination selected;
   final bool expandedNote, searching, sidebar;
   final Widget nav, body, account, activity;
@@ -228,13 +232,18 @@ class WorkspaceFrame extends StatelessWidget {
                             : 690,
                       ),
                       child: d.mobile
-                          ? ScrollingPhoneBar(
-                              nav: nav,
-                              dest: selected,
-                              searching: searching,
-                              search: search,
-                              back: leaveSearch,
-                              player: playing,
+                          ? SideButton(
+                              side,
+                              (beside, fold) => ScrollingPhoneBar(
+                                nav: nav,
+                                dest: selected,
+                                searching: searching,
+                                search: search,
+                                back: leaveSearch,
+                                player: playing,
+                                beside: beside,
+                                fold: fold,
+                              ),
                             )
                           : playing!(0),
                     ),

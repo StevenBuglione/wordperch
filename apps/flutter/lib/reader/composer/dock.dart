@@ -13,6 +13,7 @@ import '../dock_scroll.dart';
 import '../i18n/language.dart';
 import '../live/talk.dart';
 import '../portrait_dock.dart';
+import '../side_button.dart';
 import 'book_tint.dart';
 import 'composer.dart';
 import 'desk.dart';
@@ -30,8 +31,10 @@ class ChatDock extends StatefulWidget {
     required this.talk,
     this.live,
     this.player,
+    this.side,
     super.key,
   });
+  final DockButton? side;
   final ChatDesk desk;
   final bool active, labels;
   final double safeBottom;
@@ -52,7 +55,11 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
     vsync: this,
     lowerBound: away,
     upperBound: 1,
-    value: widget.active ? 1 : away,
+    value: widget.active
+        ? 1
+        : widget.side == null
+        ? away
+        : 0,
   );
   late final wide = AnimationController(
     vsync: this,
@@ -93,7 +100,7 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
   }
 
   double get _goal => !widget.active
-      ? away
+      ? (widget.side == null ? away : 0)
       : desk.writing.value || widget.alone
       ? 1
       : 0;
@@ -321,7 +328,10 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
                           height: 50 - 2 * folded,
                           child: Opacity(
                             opacity: 1 - turn * 2,
-                            child: WriteButton(desk, widget.live),
+                            child: switch (widget.side) {
+                              final side? when !widget.active => SideMark(side),
+                              _ => WriteButton(desk, widget.live),
+                            },
                           ),
                         ),
                     ],

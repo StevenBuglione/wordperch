@@ -10,6 +10,7 @@ import 'answers.dart';
 import 'cards.dart';
 import 'chats.dart';
 import 'covers.dart';
+import 'memory.dart';
 
 enum SampleHistory { none, one, many }
 
@@ -45,6 +46,7 @@ class ChatPreviewClient extends http.BaseClient {
   final String? cover;
   final ChatPreviewState state;
   final List<Json> books;
+  final memory = SampleMemory();
   final _threads = <String, Json>{};
   final _messages = <String, List<Json>>{};
   final _tasks = <String, Json>{};
@@ -398,6 +400,21 @@ class ChatPreviewClient extends http.BaseClient {
       if (path.endsWith('/cancel')) await _stop(id);
       return _reply(_tasks[id] ?? {}, _tasks[id] == null ? 404 : 200);
     }
+    if (path.startsWith('me/ai/books/')) return _space(request, path);
+    if (path.startsWith('me/ai/known/')) {
+      final id = path.split('/')[3];
+      if (state.failNext) return _reply({'code': 'unavailable'}, 503);
+      Json? line;
+      if (request.method == 'DELETE') {
+        memory.forget(id);
+      } else {
+        line = memory.correct(id, body['text'] as String);
+      }
+      _tell({'type': 'space', 'book': 'test'});
+      return line == null
+          ? http.StreamedResponse(const Stream.empty(), 204)
+          : _reply(line);
+    }
     if (path == 'me/ai/models') {
       return _reply({
         'accounts': state.connected ? _accounts : <Json>[],
@@ -415,9 +432,12 @@ class ChatPreviewClient extends http.BaseClient {
           await Future<void>.delayed(const Duration(milliseconds: 2600));
         }
         final wanted = request.url.queryParameters['q'];
+        final about = request.url.queryParameters['book'];
         final rows =
             [
-              for (final row in _threads.values)
+              for (final row in _threads.values.where(
+                (row) => about == null || row['book'] == about,
+              ))
                 if (wanted == null)
                   row
                 else if (_found(row, wanted) case final hit?)
@@ -471,6 +491,27 @@ class ChatPreviewClient extends http.BaseClient {
       return _reply({'thread': _threads[id], 'messages': _messages[id]});
     }
     return inner.send(request);
+  }
+
+  http.StreamedResponse _space(http.BaseRequest request, String path) {
+    final book = path.split('/')[3];
+    if (state.failNext) return _reply({'code': 'unavailable'}, 503);
+    if (request.method == 'DELETE') {
+      memory.forgetAll();
+      _tell({'type': 'space', 'book': book});
+      return http.StreamedResponse(const Stream.empty(), 204);
+    }
+    return _reply(
+      memory.space(book, _title(book), [
+        for (final row in _threads.values)
+          if (row['book'] == book) row,
+      ]),
+    );
+  }
+
+  void learn() {
+    memory.learn();
+    _tell({'type': 'space', 'book': 'test'});
   }
 
   String? _found(Json row, String words) {

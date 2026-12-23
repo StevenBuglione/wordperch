@@ -172,7 +172,7 @@ class _TurnsState extends State<Turns> {
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: EdgeInsets.fromLTRB(
                   20,
-                  widget.top + status,
+                  widget.top + 14 + status,
                   20,
                   widget.bottom + 20,
                 ),

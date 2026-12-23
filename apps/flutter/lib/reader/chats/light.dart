@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../kit.dart';
+import '../../ui/ground.dart';
 import '../../ui/paper_glow.dart';
 import '../artwork.dart';
 import '../composer/book_tint.dart';
@@ -26,8 +27,8 @@ class RoomLight extends StatelessWidget {
       left: 0,
       right: 0,
       child: IgnorePointer(
-        child: ColoredBox(
-          color: canvas,
+        child: ToneGround(
+          canvas,
           child: id == null
               ? null
               : AnimatedSwitcher(

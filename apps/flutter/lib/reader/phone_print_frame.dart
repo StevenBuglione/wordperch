@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import '../ui/ground.dart';
 import 'chat/phone_passage.dart';
 import 'i18n/language.dart';
 import 'phone_print_strip.dart';
@@ -60,8 +61,8 @@ class PhonePrintFrame extends StatelessWidget {
         ),
       ),
     );
-    return ColoredBox(
-      color: phoneCanvas,
+    return ToneGround(
+      phoneCanvas,
       child: ToneScope(
         Tones.of(context) == Tones.contrast ? Tones.contrast : Tones.phoneDark,
         child: Stack(

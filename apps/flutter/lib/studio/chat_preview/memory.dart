@@ -1,9 +1,9 @@
 import '../../data/api.dart';
-import '../../domain/chat_memory.dart';
-import '../../reader/chats/memory.dart';
 import 'cards.dart';
 
-class SampleSpaces extends BookSpaces {
+class SampleMemory {
+  final _off = <String>{};
+  int _learned = 0;
   var _known = <Json>[
     _line(
       'map',
@@ -36,100 +36,92 @@ class SampleSpaces extends BookSpaces {
     'text': words,
     'kind': 'view',
     'byReader': false,
+    'createdAt': 1,
+    'updatedAt': 1,
     'sources': [
       {'thread': thread, 'message': 'answer', 'title': title},
     ],
   };
 
-  @override
-  Future<BookSpace?> read(String book) async {
-    if (book != 'test') return BookSpace({'book': book});
+  Json space(String book, String title, List<Json> chats) {
     final now = DateTime.now().millisecondsSinceEpoch;
-    return BookSpace({
+    final known = book == 'test';
+    return {
       'book': book,
-      'title': 'The River Gate',
-      'ai': true,
-      'chatCount': 3,
+      'title': title,
+      'ai': !_off.contains(book),
+      'chats': _off.contains(book) ? <Json>[] : chats.take(50).toList(),
+      'chatCount': chats.length,
       'laterChats': 0,
-      'known': _known,
-      'laterKnown': 1,
+      'archivedChats': 0,
+      'known': known && !_off.contains(book) ? _known : <Json>[],
+      'laterKnown': known ? 1 : 0,
       'highlights': {
-        'count': 12,
+        'count': known ? 12 : 0,
         'newest': [
-          {
-            'id': 'h1',
-            'quote':
-                'The bridge had been there on every map her mother drew, and it was not there now.',
-            'chapter': 1,
-            'updatedAt': now - 7200000,
-          },
+          if (known)
+            _mark(
+              'h1',
+              'The bridge had been there on every map her mother drew, and it was not there now.',
+              '',
+              now - 7200000,
+            ),
         ],
       },
       'notes': {
-        'count': 3,
+        'count': known ? 3 : 0,
         'newest': [
-          {
-            'id': 'n1',
-            'quote': 'A bell rang from the water, though no boat was near.',
-            'text': 'Same bell as the opening page?',
-            'chapter': 1,
-            'updatedAt': now - 3600000,
-          },
+          if (known)
+            _mark(
+              'n1',
+              'A bell rang from the water, though no boat was near.',
+              'Same bell as the opening page?',
+              now - 3600000,
+            ),
         ],
       },
-      'cardsDue': sampleCards.due,
-      'hasRecap': true,
-      'hasQuiz': true,
-    });
+      'cardsDue': known ? sampleCards.due : 0,
+      'hasRecap': known,
+      'hasQuiz': known,
+    };
   }
 
-  @override
-  Future<void> forget(String id) async {
-    _known = [
-      for (final line in _known)
-        if (line['id'] != id) line,
-    ];
-    notifyListeners();
-  }
+  static Json _mark(String id, String quote, String words, int at) => {
+    'id': id,
+    'quote': quote,
+    'text': words,
+    'chapter': 1,
+    'href': 'one.xhtml',
+    'start': 0,
+    'end': quote.length,
+    'updatedAt': at,
+  };
 
-  @override
-  Future<void> forgetAll(String book) async {
-    _known = [];
-    notifyListeners();
-  }
+  void turnOff(String book, {required bool off}) =>
+      off ? _off.add(book) : _off.remove(book);
 
-  @override
-  Future<void> correct(String id, String words) async {
+  void learn() => _known = [
+    _line(
+      'learned-${++_learned}',
+      'You think the ferryman knew about the lower gate all along.',
+      'crossing',
+      'The missing bridge',
+    ),
+    ..._known,
+  ];
+
+  void forget(String id) => _known = [
+    for (final line in _known)
+      if (line['id'] != id) line,
+  ];
+
+  void forgetAll() => _known = [];
+
+  Json? correct(String id, String words) {
     _known = [
       for (final line in _known)
         line['id'] == id ? {...line, 'text': words, 'byReader': true} : line,
     ];
-    notifyListeners();
+    return _known.where((line) => line['id'] == id).firstOrNull;
   }
 }
-
-const sampleProject = ChatProject(
-  id: 'water',
-  name: 'Books about water',
-  goal: 'Compare how each one uses the sea',
-  books: [
-    (id: 'v1', title: 'The Last Light'),
-    (id: 'test', title: 'The River Gate'),
-    (id: 'v3', title: 'A World of Tides'),
-  ],
-  chats: {'three-mysteries', 'lamp', 'moon', 'crossing', 'estuary'},
-  known: [
-    KnownLine.of(
-      'sea',
-      'All three open with someone waiting for the water to change.',
-      sources: [
-        (thread: 'three-mysteries', title: 'Three mysteries by the water'),
-      ],
-    ),
-    KnownLine.of(
-      'tide',
-      'You want the real science of tides beside the two stories.',
-      sources: [(thread: 'moon', title: 'Why there are two tides a day')],
-    ),
-  ],
-);

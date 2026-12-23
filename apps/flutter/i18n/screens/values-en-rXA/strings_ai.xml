@@ -241,10 +241,9 @@
     <string name="ai_book_correct">⟦Çöŕŕéçţ ŏñ⟧</string>
     <string name="ai_book_correct_title">⟦Ŵĥåţ šĥöûļđ îţ šåý? ŏñé ţŵ⟧</string>
     <string name="ai_book_forget">⟦Ƒöŕĝéţ ŏñ⟧</string>
-    <string name="ai_book_forget_body">⟦Ţĥé çĥåţ îţ çåɱé ƒŕöɱ ŵöñ’ţ ƀé ļéåŕñéđ ƒŕöɱ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
+    <string name="ai_book_forget_body">⟦Ţĥé ǫûéšţîöñ îţ çåɱé ƒŕöɱ ŵöñ’ţ ƀé ļéåŕñéđ ƒŕöɱ åĝåîñ. Ţĥîš çåñ’ţ ƀé ûñđöñé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
     <string name="ai_book_from_chat">⟦Ƒŕöɱ ýöûŕ çĥåţ, %1$s ŏñé ţ⟧</string>
     <string name="ai_book_people">⟦Ŵĥö’š ŵĥö ŏñé⟧</string>
-    <string name="ai_project_first">⟦Çĥåţš îñ ţĥîš þŕöĵéçţ ķñöŵ åƀöûţ éåçĥ öţĥéŕ åñđ îţš ƀööķš. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
     <string name="ai_chats_more">⟦%1$s ɱöŕé ŏñ⟧</string>
     <plurals name="ai_chats_more_drafts">
         <item quantity="one">⟦%1$d đŕåƒţ ŏñ⟧</item>
@@ -268,10 +267,15 @@
     <string name="ai_chats_mark_unread">⟦Ṁåŕķ åš ûñŕéåđ ŏñé⟧</string>
     <string name="ai_chats_mark_read">⟦Ṁåŕķ åš ŕéåđ ŏñé⟧</string>
     <string name="ai_book_forget_all">⟦Ƒöŕĝéţ éʋéŕýţĥîñĝ åƀöûţ ţĥîš ƀööķ ŏñé ţŵŏ ţĥ⟧</string>
-    <string name="ai_book_forget_all_title">⟦Ƒöŕĝéţ éʋéŕýţĥîñĝ? ŏñé ţ⟧</string>
+    <string name="ai_book_forget_all_title">⟦Ƒöŕĝéţ éʋéŕýţĥîñĝ åƀöûţ ţĥîš ƀööķ? ŏñé ţŵŏ ţĥ⟧</string>
     <string name="ai_book_by_you">⟦Çöŕŕéçţéđ ƀý ýöû ŏñé ţ⟧</string>
     <string name="ai_book_known_later">⟦Ṁöŕé ŵîļļ šĥöŵ åš ýöû ŕéåđ öñ. ŏñé ţŵŏ ţ⟧</string>
     <string name="ai_book_marks">⟦Ĥîĝĥļîĝĥţš åñđ ñöţéš ŏñé ţŵ⟧</string>
     <string name="ai_book_chapter">⟦Çĥåþţéŕ %1$s ŏñ⟧</string>
-    <string name="ai_book_forget_all_body">⟦Ţĥé çĥåţš åƀöûţ ţĥîš ƀööķ ŵöñ’ţ ƀé ļéåŕñéđ ƒŕöɱ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧</string>
+    <string name="ai_book_forget_all_body">⟦Ñöţĥîñĝ šåîđ îñ ţĥéšé çĥåţš šö ƒåŕ ŵîļļ ƀé ļéåŕñéđ ƒŕöɱ åĝåîñ. Ţĥé çĥåţš šţåý, åñđ ñéŵ ǫûéšţîöñš çåñ ţéåçĥ ŴöŕđÞéŕçĥ šöɱéţĥîñĝ ñéŵ. Ţĥîš çåñ’ţ ƀé ûñđöñé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñîñé ţ⟧</string>
+    <string name="ai_book_forget_all_action">⟦Ƒöŕĝéţ éʋéŕýţĥîñĝ ŏñé ţ⟧</string>
+    <string name="ai_book_waits_online">⟦Ŵĥåţ ŴöŕđÞéŕçĥ ŕéɱéɱƀéŕš åƀöûţ ţĥîš ƀööķ ŵîļļ ƀé ĥéŕé ŵĥéñ ýöû’ŕé ƀåçķ öñļîñé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
+    <string name="ai_book_stale">⟦Ýöû’ŕé öƒƒļîñé. Ţĥîš îš ŵĥåţ ŵåš ĥéŕé ƀéƒöŕé. ŏñé ţŵŏ ţĥŕéé⟧</string>
+    <string name="ai_book_ai_off">⟦ÅÎ îš öƒƒ ƒöŕ ţĥîš ƀööķ. ŴöŕđÞéŕçĥ îšñ’ţ ûšîñĝ îţš çĥåţš öŕ ŕéɱéɱƀéŕîñĝ åñýţĥîñĝ ñéŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
+    <string name="ai_book_correct_refused">⟦Ŵŕîţé öñé šéñţéñçé öƒ 8 ţö 200 çĥåŕåçţéŕš. ŏñé ţŵŏ ţĥŕéé⟧</string>
 </resources>

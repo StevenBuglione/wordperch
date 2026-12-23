@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
@@ -12,32 +13,51 @@ import '../../domain/chat_memory.dart';
 import '../../domain/chat_shelf.dart';
 import '../components.dart' show humanError;
 import '../composer/desk.dart';
+import '../i18n/language.dart';
+import 'memory.dart';
 
-sealed class ChatRoom {
+abstract class ChatRoom {
   const ChatRoom();
+  Object get key;
+  String get name;
+  List<ChatVolume> get books;
+  String? get goal => null;
+  bool holds(SavedChat chat);
+  List<KnownLine> get known => const [];
+  String none(ReaderStrings words);
 }
 
 class BookRoom extends ChatRoom {
   const BookRoom(this.id, this.title);
   final String id, title;
-}
 
-class ProjectRoom extends ChatRoom {
-  const ProjectRoom(this.project);
-  final ChatProject project;
+  @override
+  Object get key => ('book', id);
+  @override
+  String get name => title;
+  @override
+  List<ChatVolume> get books => [(id: id, title: title)];
+  @override
+  bool holds(SavedChat chat) => chat.about(id);
+  @override
+  String none(ReaderStrings words) => words.aiBookFirst;
 }
 
 class ChatRooms extends ChangeNotifier {
   ChatRooms(this.desk) {
     _events = desk.session.activity?.conversation.listen(_heard);
     desk.addListener(_arrived);
+    memory.addListener(_publish);
     unawaited(_recall());
   }
 
   static const undoFor = Duration(seconds: 6);
   static const tellFor = Duration(seconds: 4);
 
+  static const listed = 200;
+
   final ChatDesk desk;
+  late final memory = BookMemory(remote, desk.session.activity?.conversation);
   Conversations get remote => desk.chat.remote;
   StreamSubscription<Json>? _events;
   Timer? _soon, _undoing, _telling;
@@ -60,6 +80,14 @@ class ChatRooms extends ChangeNotifier {
   int _drafts = 0;
 
   List<SavedChat>? get chats => chatsIn(null);
+
+  int more(String? book, {required int held, required int shown}) {
+    if (book == null || (_loaded?.length ?? 0) < listed) return held - shown;
+    memory.want(book);
+    final hidden = removed?.about(book) ?? false ? 1 : 0;
+    final all = (memory.of(book)?.chatCount ?? 0) - hidden;
+    return math.max(held, all) - shown;
+  }
 
   List<SavedChat>? chatsIn(ChatRoom? place) => _loaded == null
       ? null
@@ -198,6 +226,15 @@ class ChatRooms extends ChangeNotifier {
     final turn = ++_asked;
     try {
       final rows = await remote.history();
+      if (rows.length >= listed) {
+        if (room case BookRoom(:final id)) {
+          final held = {for (final row in rows) row['id']};
+          rows.addAll([
+            for (final row in await remote.history(book: id))
+              if (!held.contains(row['id'])) row,
+          ]);
+        }
+      }
       if (_closed || turn != _asked) return;
       final next = savedChats(rows);
       _compare(next);
@@ -211,8 +248,7 @@ class ChatRooms extends ChangeNotifier {
   }
 
   Future<List<SavedChat>> find(String words) async => [
-    for (final chat in savedChats(await remote.history(words: words)))
-      _marked(chat),
+    for (final chat in savedChats(await remote.find(words))) _marked(chat),
   ];
 
   Future<void> _free() async {
@@ -267,6 +303,11 @@ class ChatRooms extends ChangeNotifier {
   void enter(ChatRoom next) {
     room = next;
     through = false;
+    if (next case BookRoom(:final id)) {
+      memory.watching = id;
+      unawaited(memory.load(id));
+      if ((_loaded?.length ?? 0) >= listed) unawaited(load());
+    }
     seat();
     _publish();
   }
@@ -275,9 +316,10 @@ class ChatRooms extends ChangeNotifier {
     switch (room) {
       case final BookRoom next:
         unawaited(_sit(next));
-      case ProjectRoom():
-        desk.fresh();
       case null:
+        return;
+      default:
+        desk.fresh();
     }
   }
 
@@ -292,6 +334,7 @@ class ChatRooms extends ChangeNotifier {
   void leave() {
     if (room == null) return;
     room = null;
+    memory.watching = null;
     through = false;
     desk.focus.unfocus();
     unawaited(settle());
@@ -382,6 +425,9 @@ class ChatRooms extends ChangeNotifier {
     _telling?.cancel();
     unawaited(_events?.cancel());
     desk.removeListener(_arrived);
+    memory
+      ..removeListener(_publish)
+      ..dispose();
     super.dispose();
   }
 }

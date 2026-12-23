@@ -4,6 +4,7 @@ import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/cover_light.dart';
+import '../ui/ground.dart';
 import 'book_route.dart';
 import 'collection_chrome.dart';
 import 'device_style.dart';
@@ -203,17 +204,25 @@ class CoverImage extends StatelessWidget {
               );
             }
             session.rememberCover(id, provider);
+            final shown = Grounded(
+              PictureGround(
+                provider,
+                provider.imageProvider,
+                Size(width, height ?? width / .675),
+              ),
+              child: child,
+            );
             if (!reveal ||
                 sync ||
                 previous != null ||
                 MediaQuery.disableAnimationsOf(context)) {
-              return child;
+              return shown;
             }
             return TweenAnimationBuilder<double>(
               duration: const Duration(milliseconds: 210),
               tween: Tween(begin: 0, end: 1),
               curve: Curves.easeOut,
-              child: child,
+              child: shown,
               builder: (_, opacity, image) => opacity == 1
                   ? image!
                   : Stack(
@@ -254,8 +263,8 @@ class BookLight extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      ColoredBox(
-        color: navigation
+      ToneGround(
+        navigation
             ? Tones.of(context).navigationCanvas
             : Tones.of(context).canvas,
       ),

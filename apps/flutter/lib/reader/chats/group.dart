@@ -59,6 +59,8 @@ class ChatGroupView extends StatelessWidget {
         : (wide * .25).clamp(84.0, 104.0);
     final face = group.face;
     final lead = face.lead;
+    final shown = 1 + face.pinned.length;
+    final rest = rooms.more(book, held: shown + face.rest, shown: shown);
     final session = rooms.desk.session;
     final alone = group.books.isEmpty;
     final go = room == null ? () => open(lead) : () => enter(room);
@@ -135,7 +137,7 @@ class ChatGroupView extends StatelessWidget {
       radius: 8,
     );
     final more = [
-      w.aiChatsMore(face.rest),
+      w.aiChatsMore(rest),
       if (face.drafts > 0) w.aiChatsMoreDrafts(face.drafts, face.drafts),
       if (face.unread > 0) w.aiChatsMoreUnread(face.unread, face.unread),
     ];
@@ -153,7 +155,7 @@ class ChatGroupView extends StatelessWidget {
               child: PinnedLine(chat),
             ),
           ),
-        if (face.rest > 0)
+        if (rest > 0)
           Press(
             more.join(', '),
             room == null ? spreadOut : go,

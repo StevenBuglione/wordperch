@@ -188,10 +188,7 @@ class ChatStageState extends State<ChatStage> {
             ),
             if (room != null)
               Pane(
-                ValueKey(switch (room) {
-                  BookRoom(:final id) => ('book', id),
-                  ProjectRoom(:final project) => ('project', project.id),
-                }),
+                ValueKey(room.key),
                 RoomPage(
                   rooms,
                   room,

@@ -20,6 +20,7 @@ import 'book_route.dart';
 import 'chat/ask_workspace.dart';
 import 'chats/rooms.dart';
 import 'chats/stage.dart';
+import 'climb.dart';
 import 'collection_chrome.dart';
 import 'components.dart';
 import 'composer/dock.dart';
@@ -159,9 +160,14 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   ChatRooms? _rooms;
   ChatRooms get rooms => _rooms ??= ChatRooms(hub.desk);
 
-  void selectTab(Destination next) {
-    if (newChat && next == Destination.ask && selected == next) {
-      if (!showingHistory) hub.desk.writing.value = true;
+  void selectTab(Destination next, {bool climbs = true}) {
+    final again = selected == next && !session.api.isDisplay;
+    if (newChat && next == Destination.ask && again && !showingHistory) {
+      hub.desk.writing.value = true;
+      return;
+    }
+    if (again && !search.searching) {
+      if (climbs) climb(context);
       return;
     }
     if (next == Destination.library && search.searching) {
@@ -245,7 +251,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
 
   final pageStack = GlobalKey();
   ReaderLocation? removedBook;
-  bool inspectingNote = false;
+  bool inspectingNote = false, notebookBusy = false;
   final notebookKey = GlobalKey<NotebookPageState>();
   void openStudyNote({bool due = false, SavedTarget? saved}) {
     setHighlights(false);
@@ -567,7 +573,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       selected: selected,
       select: (next) {
         returnToShelf();
-        selectTab(next);
+        selectTab(next, climbs: false);
       },
       searching: selected == Destination.library && search.searching,
       search: () {
@@ -993,6 +999,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
                   setState(() => inspectingNote = value);
                 }
               },
+              busy: (value) {
+                if (mounted && value != notebookBusy) {
+                  setState(() => notebookBusy = value);
+                }
+              },
               library: () => tab(Destination.library),
               hasBook: lastBook != null,
               details: open,
@@ -1075,6 +1086,20 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           ),
       ],
     );
+    final side =
+        d.mobile &&
+            !d.short &&
+            selected == Destination.notebook &&
+            !highlights &&
+            !notebookBusy &&
+            !session.api.isDisplay
+        ? (
+            title: context.words.notesNewNote,
+            icon: Icons.edit_square,
+            open: () => unawaited(notebookKey.currentState?.createNote()),
+            selected: false,
+          )
+        : null;
     final frame = WorkspaceFrame(
       homeScroll: homeScroll,
       session: session,
@@ -1096,12 +1121,14 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       toggleSidebar: () => setState(() => sidebar = !sidebar),
       player: player?.atCollapse,
       back: back,
+      side: side,
       chatBar: chats && newChatOn(context)
           ? (dock) => ListenableBuilder(
               listenable: Listenable.merge([rooms, hub.desk, calling]),
               builder: (context, _) => ChatDock(
                 hub.desk,
                 player: player?.atCollapse,
+                side: side,
                 active: selected == Destination.ask,
                 labels: prefs.enabled('labels'),
                 safeBottom: widget.safeBottom,

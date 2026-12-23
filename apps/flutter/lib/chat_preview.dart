@@ -9,7 +9,6 @@ import 'data/device_storage.dart';
 import 'data/reading_settings.dart';
 import 'domain/chat_attachment.dart';
 import 'reader/application.dart';
-import 'reader/chats/memory.dart';
 import 'reader/chats/page.dart';
 import 'reader/chats/room_page.dart';
 import 'reader/chats/rooms.dart';
@@ -31,7 +30,7 @@ import 'speech/speech_input.dart';
 import 'studio/chat_preview/chats.dart';
 import 'studio/chat_preview/frame.dart';
 import 'studio/chat_preview/live.dart';
-import 'studio/chat_preview/memory.dart';
+import 'studio/chat_preview/project.dart';
 import 'studio/chat_preview/server.dart';
 import 'studio/chat_preview/speech.dart';
 import 'studio/library.dart';
@@ -94,15 +93,12 @@ Future<void> _start() async {
             child: VoiceScope(
               talks.create,
               audio: PreviewSound.new,
-              child: SpaceScope(
-                SampleSpaces(),
-                child: ReaderApplication(
-                  api,
-                  key: app,
-                  style: style,
-                  startPath: const ['ask'],
-                  navigate: (_) {},
-                ),
+              child: ReaderApplication(
+                api,
+                key: app,
+                style: style,
+                startPath: const ['ask'],
+                navigate: (_) {},
               ),
             ),
           ),
@@ -150,6 +146,11 @@ class PreviewSteps {
     'begun': 'Chats, with an unsent new chat',
     'space': 'A book’s space',
     'known': 'What WordPerch remembers',
+    'learned': 'Something new is remembered',
+    'space-new': 'A book without chats',
+    'space-offline': 'A book, offline',
+    'space-failed': 'A book that won’t load',
+    'space-off': 'A book with AI off',
     'search': 'Search chats',
     'one': 'One chat',
     'idle': 'Chats, no book being read',
@@ -355,7 +356,8 @@ class PreviewSteps {
       chat.reachable = true;
       await chat.chat.refreshModels();
     }
-    server.change(slow: name == 'loading');
+    server.change(slow: name == 'loading', fails: false);
+    client.memory.turnOff('test', off: false);
     server.history = switch (name) {
       'none' => SampleHistory.none,
       'one' => SampleHistory.one,
@@ -396,7 +398,12 @@ class PreviewSteps {
       'return',
       'begun',
       'space',
+      'space-new',
+      'space-offline',
+      'space-failed',
+      'space-off',
       'known',
+      'learned',
       'search',
       'one',
       'idle',
@@ -430,6 +437,22 @@ class PreviewSteps {
           ..field.text = 'water';
       case 'space':
         _enter(const BookRoom('test', 'The River Gate'));
+      case 'space-new':
+        _enter(const BookRoom('v6', 'The Winter Orchard'));
+      case 'space-offline':
+        server.change(offline: true);
+        chat.reachable = false;
+        _enter(const BookRoom('test', 'The River Gate'));
+      case 'space-failed':
+        server.change(fails: true);
+        _enter(const BookRoom('test', 'The River Gate'));
+      case 'space-off':
+        client.memory.turnOff('test', off: true);
+        _enter(const BookRoom('test', 'The River Gate'));
+      case 'learned':
+        _enter(const BookRoom('test', 'The River Gate'));
+        await Future<void>.delayed(const Duration(milliseconds: 1400));
+        client.learn();
       case 'known':
         _enter(const BookRoom('test', 'The River Gate'));
         await Future<void>.delayed(const Duration(milliseconds: 700));
@@ -438,7 +461,7 @@ class PreviewSteps {
           (element) => (element as StatefulElement).state as RoomPageState,
         )?.showWhatIsKnown();
       case 'project':
-        _enter(const ProjectRoom(sampleProject));
+        _enter(const SampleProject());
       case 'talk':
         chat.fresh();
         talk();

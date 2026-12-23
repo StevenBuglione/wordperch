@@ -13,10 +13,10 @@ class Conversations {
   const Conversations(this.api, this.reader);
   final Api api;
   final String reader;
-  Future<List<Json>> history({String? words}) async => items(
+  Future<List<Json>> history({String? book}) async => items(
     await api.get(
       Operation.listReaderAiThreads,
-      query: {'q': ?words},
+      query: {'book': ?book},
       reader: reader,
     ),
     'threads',

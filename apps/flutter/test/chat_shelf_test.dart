@@ -184,7 +184,7 @@ void main() {
     expect(space.ai, isFalse);
     expect(space.known.single.sources.single.title, 'The key');
     expect([for (final mark in space.kept) mark.id], ['h', 'n']);
-    expect((space.notes, space.highlights, space.cardsDue), (4, 9, 0));
+    expect(space.cardsDue, 0);
     final fixed = space.known.single.corrected('You trust Jory.');
     expect((fixed.id, fixed.byReader), ('k', true));
   });

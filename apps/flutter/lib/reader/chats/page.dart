@@ -134,25 +134,23 @@ class ChatsPageState extends State<ChatsPage> {
               child: ChatSearchBar(
                 search,
                 enabled: !empty,
-                title: RidingTitle(
-                  SharedPiece(
-                    'chats',
-                    size: 36,
-                    flight: (context, t, _, _) => FittedBox(
-                      alignment: AlignmentDirectional.centerStart,
-                      fit: BoxFit.scaleDown,
-                      child: Opacity(
-                        opacity: (1 - t * 1.5).clamp(0.0, 1.0),
-                        child: PhoneTitle(
-                          context.words.appTabChats,
-                          landscape: false,
-                        ),
+                title: SharedPiece(
+                  'chats',
+                  size: 36,
+                  flight: (context, t, _, _) => FittedBox(
+                    alignment: AlignmentDirectional.centerStart,
+                    fit: BoxFit.scaleDown,
+                    child: Opacity(
+                      opacity: (1 - t * 1.5).clamp(0.0, 1.0),
+                      child: PhoneTitle(
+                        context.words.appTabChats,
+                        landscape: false,
                       ),
                     ),
-                    child: PhoneTitle(
-                      context.words.appTabChats,
-                      landscape: false,
-                    ),
+                  ),
+                  child: PhoneTitle(
+                    context.words.appTabChats,
+                    landscape: false,
                   ),
                 ),
               ),

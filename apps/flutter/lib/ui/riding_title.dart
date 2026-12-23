@@ -44,8 +44,9 @@ class _Ride extends InheritedWidget {
 }
 
 class RidingTitle extends StatelessWidget {
-  const RidingTitle(this.child, {super.key});
+  const RidingTitle(this.child, {this.hold = 0, super.key});
   final Widget child;
+  final double hold;
 
   static const gone = 96.0;
 
@@ -56,10 +57,13 @@ class RidingTitle extends StatelessWidget {
     return ValueListenableBuilder(
       valueListenable: ride.offset,
       child: child,
-      builder: (context, offset, child) => Transform.translate(
-        offset: Offset(0, -offset.clamp(-double.infinity, gone)),
-        child: Visibility.maintain(visible: offset < gone, child: child!),
-      ),
+      builder: (context, offset, child) {
+        final ridden = offset * (1 - hold);
+        return Transform.translate(
+          offset: Offset(0, -ridden.clamp(-double.infinity, gone)),
+          child: Visibility.maintain(visible: ridden < gone, child: child!),
+        );
+      },
     );
   }
 }

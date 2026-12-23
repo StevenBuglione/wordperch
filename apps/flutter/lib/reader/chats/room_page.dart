@@ -23,6 +23,8 @@ import 'memory.dart';
 import 'rooms.dart';
 import 'search.dart';
 import 'undo.dart';
+import 'waiting.dart';
+import 'words.dart';
 
 class RoomPage extends StatefulWidget {
   const RoomPage(
@@ -44,51 +46,35 @@ class RoomPage extends StatefulWidget {
 class RoomPageState extends State<RoomPage> {
   final scroll = ScrollController();
   final opened = ValueNotifier<Object?>(null);
-  BookSpaces? spaces;
-  BookSpace? space;
   bool all = false;
   String? placed;
   static const few = 5;
   ChatRooms get rooms => widget.rooms;
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final next = SpaceScope.of(context);
-    if (next == spaces) return;
-    spaces?.removeListener(_recall);
-    spaces = next?..addListener(_recall);
-    _recall();
+  BookMemory get memory => rooms.memory;
+  String? get book => switch (widget.room) {
+    BookRoom(:final id) => id,
+    _ => null,
+  };
+  BookSpace? get space => memory.of(book ?? '');
+  String? get problem => memory.problem(book ?? '');
+
+  Future<void> _review(String book) async {
+    await reviewBook(context, rooms.desk.session, book);
+    await memory.load(book);
   }
 
-  void _recall() => unawaited(_load());
-
-  Future<void> _review() async {
-    if (widget.room case BookRoom(:final id)) {
-      await reviewBook(context, rooms.desk.session, id);
-      await _load();
-    }
-  }
-
-  Future<void> _load() async {
-    if (widget.room case BookRoom(:final id)) {
-      try {
-        final found = await spaces?.read(id);
-        if (mounted) setState(() => space = found);
-      } on Object catch (_) {}
-    }
+  void _again() {
+    if (book case final book?) unawaited(memory.load(book));
+    unawaited(rooms.load());
   }
 
   bool get ai => space?.ai ?? true;
 
-  List<KnownLine> get known => switch (widget.room) {
-    BookRoom() => space?.known ?? const [],
-    ProjectRoom(:final project) => project.known,
-  };
+  List<KnownLine> get known => space?.known ?? widget.room.known;
 
   @override
   void dispose() {
-    spaces?.removeListener(_recall);
     scroll.dispose();
     opened.dispose();
     super.dispose();
@@ -96,22 +82,10 @@ class RoomPageState extends State<RoomPage> {
 
   List<SavedChat> get chats => [
     for (final chat in rooms.chatsIn(widget.room) ?? const <SavedChat>[])
-      if (switch (widget.room) {
-        BookRoom(:final id) => chat.about(id),
-        ProjectRoom(:final project) => project.holds(chat),
-      })
-        chat,
+      if (widget.room.holds(chat)) chat,
   ];
 
-  List<ChatVolume> get books => switch (widget.room) {
-    BookRoom(:final id, :final title) => [(id: id, title: title)],
-    ProjectRoom(:final project) => project.books,
-  };
-
-  String get name => switch (widget.room) {
-    BookRoom(:final title) => title,
-    ProjectRoom(:final project) => project.name,
-  };
+  List<ChatVolume> get books => widget.room.books;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -145,13 +119,25 @@ class RoomPageState extends State<RoomPage> {
                   SliverToBoxAdapter(child: _subject(context)),
                   if (widget.room is BookRoom)
                     SliverToBoxAdapter(child: _tools(context)),
-                  if (known.isNotEmpty)
-                    SliverToBoxAdapter(
-                      child: KnownPassage(known, showWhatIsKnown),
+                  SliverToBoxAdapter(child: _state(context)),
+                  SliverToBoxAdapter(
+                    child: AnimatedSize(
+                      duration: motion(context, 260),
+                      curve: curve,
+                      alignment: Alignment.topCenter,
+                      child: known.isEmpty
+                          ? const SizedBox(width: double.infinity)
+                          : KnownPassage(known, showWhatIsKnown),
                     ),
-                  if (!ai)
+                  ),
+                  if (!ai || rooms.chats == null && rooms.problem != null)
                     const SliverToBoxAdapter()
-                  else if (chats.isEmpty && rooms.chats != null)
+                  else if (rooms.chats == null)
+                    const SliverPadding(
+                      padding: EdgeInsets.only(top: 34),
+                      sliver: WaitingChats(),
+                    )
+                  else if (chats.isEmpty)
                     SliverToBoxAdapter(child: _none(context))
                   else
                     ..._list(context, chats, now),
@@ -176,20 +162,94 @@ class RoomPageState extends State<RoomPage> {
   void showWhatIsKnown() => unawaited(
     showKnown(
       context,
-      spaces,
-      known,
-      book: switch (widget.room) {
-        BookRoom(:final id) => id,
-        ProjectRoom() => null,
-      },
-      later: (space?.laterKnown ?? 0) > 0,
+      memory,
+      book: book,
+      fixed: widget.room.known,
+      name: _named,
       open: _source,
     ),
   );
 
-  void _source(String chat) {
-    final found = rooms.chats?.where((c) => c.id == chat).firstOrNull;
-    if (found != null) widget.open(found);
+  SavedChat? _kept(KnownSource source) =>
+      rooms.chats?.where((chat) => chat.id == source.thread).firstOrNull;
+
+  String _named(KnownSource source) => switch (_kept(source)) {
+    final chat? => chatName(context, chat),
+    _ => source.title,
+  };
+
+  void _source(KnownSource source) => widget.open(
+    _kept(source) ??
+        SavedChat({
+          'id': source.thread,
+          'title': source.title,
+          'updatedAt': 0,
+          'book': book,
+          'bookTitle': widget.room.name,
+        }),
+  );
+
+  Widget _state(BuildContext context) {
+    final w = context.words;
+    final id = book;
+    final trouble = problem ?? (rooms.chats == null ? rooms.problem : null);
+    final (String line, String? act, VoidCallback? run) = switch (null) {
+      _ when id != null && !ai => (
+        w.aiBookAiOff,
+        w.aiBookForgetAll,
+        () => unawaited(forgetBook(context, memory, id)),
+      ),
+      _ when trouble == null => ('', null, null),
+      _ when rooms.offline => (
+        space == null ? w.aiBookWaitsOnline : w.aiBookStale,
+        null,
+        null,
+      ),
+      _ => (trouble, w.commonTryAgain, _again),
+    };
+    return AnimatedSize(
+      duration: motion(context, 260),
+      curve: curve,
+      alignment: Alignment.topCenter,
+      child: line.isEmpty
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(36, 26, 36, 0),
+              child: Column(
+                children: [
+                  Semantics(
+                    liveRegion: true,
+                    child: text(
+                      line,
+                      16,
+                      height: 1.36,
+                      align: TextAlign.center,
+                      color: Tones.of(context).coverCaption,
+                    ),
+                  ),
+                  if (act != null && run != null)
+                    Press(
+                      act,
+                      run,
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: text(
+                          act,
+                          16,
+                          weight: FontWeight.w600,
+                          align: TextAlign.center,
+                          color: ai
+                              ? Tones.of(context).accent
+                              : Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                      grow: false,
+                      radius: 12,
+                    ),
+                ],
+              ),
+            ),
+    );
   }
 
   Widget _back(BuildContext context) => GlassSurface(
@@ -204,10 +264,7 @@ class RoomPageState extends State<RoomPage> {
 
   Widget _subject(BuildContext context) {
     final session = rooms.desk.session;
-    final goal = switch (widget.room) {
-      ProjectRoom(:final project) => project.goal,
-      _ => null,
-    };
+    final goal = widget.room.goal;
     final large = MediaQuery.textScalerOf(context).scale(17) > 26;
     final width = large ? 96.0 : 134.0;
     return Padding(
@@ -218,17 +275,14 @@ class RoomPageState extends State<RoomPage> {
             books.length == 1
                 ? ChatCover(session, books.first, width)
                 : CoverSpread(session, books, width * .9),
-            switch (widget.room) {
-              BookRoom(:final id) => id,
-              ProjectRoom(:final project) => project.id,
-            },
+            book ?? '${widget.room.key}',
             lands: true,
           ),
           gap(20),
           Semantics(
             header: true,
             child: text(
-              name,
+              widget.room.name,
               25,
               weight: FontWeight.w700,
               tracking: -.6,
@@ -253,10 +307,7 @@ class RoomPageState extends State<RoomPage> {
 
   String? _place(BuildContext context) {
     final book = rooms.desk.chat.book;
-    final here = switch (widget.room) {
-      BookRoom(:final id) => id,
-      ProjectRoom() => null,
-    };
+    final here = this.book;
     if (book == null || book.id != here) return placed;
     if (book.percent <= 0) return placed = null;
     final spot = rooms.desk.session.readingSpot.value;
@@ -275,7 +326,7 @@ class RoomPageState extends State<RoomPage> {
         kind: AttachmentKind.highlight,
         title: ChatAttachment.excerpt(mark.quote),
         body: ChatAttachment.clip(mark.quote, ChatAttachment.quoteLimit),
-        book: (widget.room as BookRoom).id,
+        book: book,
         chapter: mark.chapter,
       ),
     );
@@ -289,9 +340,7 @@ class RoomPageState extends State<RoomPage> {
       children: [
         ChatHeading(
           context.words.aiBookMarks,
-          open: () => unawaited(
-            pickHighlight(context, rooms.desk, (widget.room as BookRoom).id),
-          ),
+          open: () => unawaited(pickHighlight(context, rooms.desk, book!)),
         ),
         for (final mark in found.kept.take(3))
           Press(
@@ -334,7 +383,12 @@ class RoomPageState extends State<RoomPage> {
         (w.aiBookPeople, Icons.people_outline, () => act(ChatAction.people)),
         (w.studyQuiz, Icons.help_outline, () => act(ChatAction.quiz)),
       ],
-      if (due > 0) (w.aiBookDue(due, due), Icons.style_outlined, _review),
+      if (book case final book? when due > 0)
+        (
+          w.aiBookDue(due, due),
+          Icons.style_outlined,
+          () => unawaited(_review(book)),
+        ),
     ];
     return AnimatedSize(
       duration: motion(context, 260),
@@ -393,9 +447,7 @@ class RoomPageState extends State<RoomPage> {
   Widget _none(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(44, 40, 44, 0),
     child: text(
-      widget.room is BookRoom
-          ? context.words.aiBookFirst
-          : context.words.aiProjectFirst,
+      widget.room.none(context.words),
       17,
       height: 1.36,
       color: Tones.of(context).coverCaption,
@@ -410,7 +462,7 @@ class RoomPageState extends State<RoomPage> {
   ) sync* {
     final own = widget.room is BookRoom;
     final shown = all ? chats : chats.take(few).toList();
-    final rest = chats.length - shown.length;
+    final rest = rooms.more(book, held: chats.length, shown: shown.length);
     yield SliverPadding(
       padding: const EdgeInsets.fromLTRB(20, 30, 20, 4),
       sliver: SliverToBoxAdapter(child: ChatHeading(context.words.aiBookChats)),

@@ -5,12 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/device_storage.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/application.dart';
-import 'package:wordperch_playground/reader/chats/memory.dart';
 import 'package:wordperch_playground/reader/composer/dock.dart';
 import 'package:wordperch_playground/reader/composer/switch.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
 import 'package:wordperch_playground/reader/phone_bar.dart';
-import 'package:wordperch_playground/studio/chat_preview/memory.dart';
 import 'package:wordperch_playground/studio/chat_preview/server.dart';
 import 'package:wordperch_playground/studio/library.dart';
 import 'package:wordperch_playground/ui/glass_surface.dart';
@@ -145,10 +143,7 @@ void main() {
           }
 
           await tester.pumpWidget(
-            SpaceScope(
-              SampleSpaces(),
-              child: ReaderApplication(api, style: style, navigate: (_) {}),
-            ),
+            ReaderApplication(api, style: style, navigate: (_) {}),
           );
           await settle();
           final found = <String>[];
