@@ -29,6 +29,8 @@ class LiveControls extends StatefulWidget {
     this.talk, {
     required this.tint,
     required this.orb,
+    required this.seat,
+    required this.lift,
     required this.status,
     required this.problem,
     required this.voice,
@@ -41,7 +43,8 @@ class LiveControls extends StatefulWidget {
   });
   final LiveTalk talk;
   final CoverTint tint;
-  final Rect orb;
+  final Rect orb, seat;
+  final double lift;
   final String status, voice;
   final String? problem;
   final VoidCallback? choose;
@@ -69,9 +72,13 @@ class LiveControlsState extends State<LiveControls>
   @override
   void initState() {
     super.initState();
-    if (!widget.introduce) return;
-    folding = Timer(const Duration(milliseconds: 700), () {
-      if (!mounted || !widget.foldable) return;
+    _introduce();
+  }
+
+  void _introduce() {
+    if (!widget.introduce || widget.lift < 1 || !widget.foldable) return;
+    folding = Timer(const Duration(milliseconds: 450), () {
+      if (!mounted || open || !widget.foldable) return;
       widget.met();
       show();
     });
@@ -80,6 +87,7 @@ class LiveControlsState extends State<LiveControls>
   @override
   void didUpdateWidget(LiveControls oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.lift >= 1 && oldWidget.lift < 1) _introduce();
     if (!widget.foldable) {
       if (open) hide();
     } else if (trouble && oldWidget.problem == null) {
@@ -194,8 +202,17 @@ class LiveControlsState extends State<LiveControls>
         curve: _travel,
         builder: (context, orb, _) => AnimatedBuilder(
           animation: unfold,
-          builder: (context, _) =>
-              _whole(context, box.biggest, orb!, still: still),
+          builder: (context, _) => _whole(
+            context,
+            box.biggest,
+            still || widget.lift >= 1
+                ? orb!
+                : MaterialRectCenterArcTween(
+                    begin: widget.seat,
+                    end: orb,
+                  ).lerp(widget.lift.clamp(0, 1)),
+            still: still,
+          ),
         ),
       ),
     );
@@ -247,7 +264,19 @@ class LiveControlsState extends State<LiveControls>
               behavior: HitTestBehavior.opaque,
               onTap: _toggle,
               child: Center(
-                child: LiveOrb(talk.motion, tint: widget.tint, size: orb.width),
+                child: Opacity(
+                  opacity: still
+                      ? widget.lift.clamp(0, 1)
+                      : const Interval(
+                          0,
+                          .1,
+                        ).transform(widget.lift.clamp(0, 1)),
+                  child: LiveOrb(
+                    talk.motion,
+                    tint: widget.tint,
+                    size: orb.width,
+                  ),
+                ),
               ),
             ),
           ),
