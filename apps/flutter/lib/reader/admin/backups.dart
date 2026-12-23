@@ -240,7 +240,10 @@ class _BackupsPageState extends State<BackupsPage> {
     final w = context.words;
     final accent = Tones.of(context).accent;
     final last = found.last;
-    final copying = found.storage?.on == true && displayOf(context).mobile;
+    final copying =
+        found.storage?.on == true &&
+        found.storagePlugin == null &&
+        displayOf(context).mobile;
     return PhoneGroup([
       if (_failure case final failure?) PhoneRow(failure, onTap: _look),
       PhoneRow(

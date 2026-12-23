@@ -355,11 +355,12 @@ class _Summary extends StatelessWidget {
           library['books'] != null)
         Text(
           [
-            switch (library['kind']) {
-              'managed' => 'WordPerch',
-              'folder' => 'Read-only folder',
-              final kind => kind,
-            },
+            if (_needed(library) == null)
+              switch (library['kind']) {
+                'managed' => 'WordPerch',
+                'folder' => 'Read-only folder',
+                final kind => kind,
+              },
             if (library['state'] == 'disabled') 'Paused',
             if (_needed(library) case final need?)
               partState(context.words, need)
