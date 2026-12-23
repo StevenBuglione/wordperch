@@ -72,6 +72,7 @@ mod study;
 mod study_ops;
 pub(crate) mod support;
 mod table;
+mod tidying;
 mod tv;
 mod updates;
 mod upkeep;
@@ -124,6 +125,7 @@ pub struct Plugins {
 pub struct Intelligence {
     pub ai_providers: bool,
     pub comparisons: bool,
+    pub tidying: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -267,6 +269,7 @@ impl<S: Services> Api<S> {
         jobs::spawn(self);
         alerts::spawn(self);
         updates::spawn(self);
+        tidying::spawn(self);
         study::spawn_sweep(self);
         push::spawn(self);
         automations::spawn(self);

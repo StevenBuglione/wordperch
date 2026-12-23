@@ -42,14 +42,20 @@ pub(super) async fn answer(world: &World, who: &str, method: Method, path: &str,
     Box::pin(serve(&world.api, request, route)).await.unwrap()
 }
 
-pub(super) async fn send(world: &World, who: &str, method: Method, path: &str, body: Option<&Value>) -> (u16, Value) {
+pub(in crate::api) async fn send(
+    world: &World,
+    who: &str,
+    method: Method,
+    path: &str,
+    body: Option<&Value>,
+) -> (u16, Value) {
     let reply = answer(world, who, method, path, body).await;
     let status = reply.status().as_u16();
     let bytes = axum::body::to_bytes(reply.into_body(), usize::MAX).await.unwrap();
     (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
 }
 
-pub(super) async fn get<T: DeserializeOwned>(world: &World, who: &str, path: &str) -> T {
+pub(in crate::api) async fn get<T: DeserializeOwned>(world: &World, who: &str, path: &str) -> T {
     let (status, body) = send(world, who, Method::GET, path, None).await;
     assert_eq!(status, 200, "{path}: {body}");
     serde_json::from_value(body).unwrap()

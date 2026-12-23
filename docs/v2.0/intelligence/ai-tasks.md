@@ -9,6 +9,7 @@ A task is one run that sends a reader's text, a book's text or audio to a model.
 | Task kind | Where it registers | Stop |
 |---|---|---|
 | `ask`, `explain`, `recap`, `quiz`, `compare`, `word`, `describe`, `study_prompt` | `Library.runLocal`, the one path every reader-facing model call takes. Ask, Word and Describe are titled with the question, the word or the person. | It cancels the model call on the server. Ask, Word and Describe then answer `409 ai_task_stopped` instead of dropping the request. The study stream ends with "Stopped". The receipt is settled `cancelled`. |
+| `other` | [Tidying notes](notebook.md#tidying) after a reader stops reading, titled "Tidy notes on" and the book. | It cancels the model call. Nothing is saved, and the receipt is settled `cancelled`. |
 | `prepare_books` | One background task per book in a metadata job. Each chapter is a step. | The owner stops it in Admin. The job ends partial or failed with `ai_task_stopped`. |
 | `home_edition` | Each Home rows or Home tags call, as a background task. | Stopping it falls back to the rules, as any model failure does. |
 | `talk` | One task per live voice session, with a listening or answering step. | It ends the session, as End does. |

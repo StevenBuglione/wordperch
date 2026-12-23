@@ -78,6 +78,10 @@ fn seed(db: &Connection, base: &str, keys: [(&str, i64, &[u8]); 2]) {
 
 impl World {
     pub(in crate::api) fn new() -> Self {
+        Self::set_up(|_| ())
+    }
+
+    pub(in crate::api) fn set_up(change: impl FnOnce(&mut Api<Tested>)) -> Self {
         let state = tempfile::tempdir().unwrap();
         wordperch_store::migrate(state.path(), &state.path().join("assets")).unwrap();
         let db = Connection::open(state.path().join(wordperch_store::DATABASE_FILE)).unwrap();
@@ -102,6 +106,7 @@ impl World {
             ..ShelfSource::default()
         };
         server.config.origins = vec![ORIGIN.to_owned()];
+        change(&mut server);
         let script = Arc::<Script>::default();
         let api = Arc::new_cyclic(|weak: &Weak<Api<Tested>>| {
             let desk = Arc::new(Desk(Weak::clone(weak)));
