@@ -177,7 +177,7 @@ preferences::impl Preferences::fn default () -> Self
 preferences::impl Preferences::fn encode (& self) -> String
 preferences::trait PreferencesCalls< D : Db , I : Hosts < D > >
 preferences::trait PreferencesCalls< D : Db , I : Hosts < D > >::fn read (db : & D :: Conn , reader : & str) -> Result < Stored , D :: Failure >
-providers::# [derive (Debug , Clone , Copy , PartialEq , Eq , Hash)] pub enum Problem { SignedOut , Account , Cancelled , Unavailable , Failed , SignInFailed , SignInCodeFormat , SignInSetting , Unsupported , Credit , OutcomeUnknown , Quota , }
+providers::# [derive (Debug , Clone , Copy , PartialEq , Eq , Hash)] pub enum Problem { SignedOut , Account , Cancelled , Unavailable , Failed , SignInFailed , SignInCodeFormat , SignInSetting , Unsupported , Credit , OutcomeUnknown , Quota , NotAllowed , }
 providers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum AccountStatus { SignedOut , Connected , OtherAccount , }
 providers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Disconnection { Removed , Unconfirmed , }
 providers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Surface { Web , Phone , Tablet , Desktop , Tv , }
@@ -729,7 +729,7 @@ tasks::model::thread::impl Threads::fn wire (& self , mode : Mode) -> Value
 tasks::problems::const BUDGET: & str
 tasks::problems::const BUSY: [& str ; 2]
 tasks::problems::const EMPTY: & str
-tasks::problems::const RETRYABLE: [& str ; 11]
+tasks::problems::const RETRYABLE: [& str ; 12]
 tasks::problems::const STOPPED: & str
 tasks::problems::const UNUSABLE: & str
 tasks::problems::fn explained (mut task : Task) -> Task

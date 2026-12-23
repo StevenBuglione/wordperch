@@ -379,6 +379,15 @@ async fn the_picked_voice_starts_the_call_and_a_new_pick_waits_for_the_old_call_
     let placed = booth.placed();
     let told: Vec<Value> = placed.iter().map(|files| voice_settings(files)).collect();
     let speaking: Vec<&Value> = told.iter().filter(|voice| voice.is_object()).collect();
+    for files in placed.iter().filter(|files| voice_settings(files).is_object()) {
+        let tools: Value = serde_json::from_str(&text(files, ".gemini/config/mcp_config.json")).unwrap();
+        let loaded = tools.pointer("/mcpServers/wordperch/tools").and_then(Value::as_object);
+        assert_eq!(
+            loaded.map(serde_json::Map::len),
+            Some(27),
+            "with every tool, whichever voice"
+        );
+    }
     let live = json!({"voiceMode": "live", "fullDuplex": false});
     let chosen = |name: &str| json!({"voiceMode": "live", "fullDuplex": false, "voice": name});
     assert_eq!(speaking, [&chosen("Arlo"), &chosen("Tari"), &live, &live]);

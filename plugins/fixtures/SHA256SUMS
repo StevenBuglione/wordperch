@@ -1,4 +1,4 @@
-14af091aee83439ff40dff6f109745b9f07557c4c2c72a75f151e80b861d5aff  boundary-lab/boundary-lab.wasm
+b1e3b34cdadf201f9aa104e044302516365e6247521f67a2f8f1ce1d57657c6e  boundary-lab/boundary-lab.wasm
 85a3fdccecb98e3a8b878041dabcd8a628a09ad2d6fd81ec34dce8c376283745  broken/broken.wasm
 2efe88d2b5af519beb44cc566aaceed7809d20c06d8435c0e9d93f54577fa9a8  greeter-v1/greeter-v1.wasm
 63a8f7ca9363371d1a0b7ad79f1f77109e75180ad5921abea2bd0b3efde63afc  greeter-v2/greeter-v2.wasm
@@ -11,7 +11,7 @@ acc3a942794a4d034cc942ce92ce8df09bb312c9cab6798e949fdd164795e0c9  probe/probe.wa
 706ebc01e22c99e134e0f37f846ddaa431af6feddf09c797652d61fe2c4be3d1  service-lab/service-lab.wasm
 e227c901eec9ebb207122a8fc399dc8afc85294b0b751f0cf6ad52e6881b2e88  view-lab/view-lab.wasm
 872b0c068d240b7f3d510ceacf8d13ab1ea0ed267ef464d78ffbf4a59c64f4db  ../open-library/openlibrary.wasm
-4ebee6be25ae197d2125a317d88bfe0afdba56fadf95df207547f9f78274038d  ../samples/hello-agent/hello-agent.wasm
+7ecb694d2fd19c0277adea1b47b38cb45619812084a8a90f316dd84f4e264590  ../samples/hello-agent/hello-agent.wasm
 52f668d3a89adffeb5d6ca634578053ffe3a06e7af6b77d91e064a1f2c2a2c82  ../samples/hello-assistant/hello-assistant.wasm
 98cb9f7b2e5eb4b14f5bb732b770c25a2e6b73cc4f5607918eba36a780c003c2  ../samples/hello-library-contract/hello-library-contract.wasm
 4004e3f6d382114beb2b5eeda5b9586221f2abfb11d11d9fb5e96c22be495ca7  ../samples/hello-library/hello-library.wasm
@@ -20,13 +20,13 @@ ebab429336503f12d14892c0ad3e2bbbaaf999b9feb8c52a6e70716a74fde53a  ../samples/hel
 3ee6b48813626a1e42dbe7ade1dadc86faf0ba5dd04e050e7209f987e51c7323  ../samples/hello-provider/hello-provider.wasm
 3a84a83071abe26b0e7b8cf3925bdf8924da1b4d966eb1f53096c8e4c6209b88  ../samples/hello-remote/hello-remote.wasm
 0bfee845928f96b68d1f737fd52ba8385cf4d0d083273719dc0ca93d4188006f  ../samples/hello-storage/hello-storage.wasm
-a6d6a7f118c73529835aca3294571c15253c119b86f6e0fc5f081290aa0f1a4a  ../samples/hello-talk/hello-talk.wasm
+b4d1688f09bf13b9b47bcb56c750b0416efa79ba20fd81bebd33fb25eb01d3b2  ../samples/hello-talk/hello-talk.wasm
 2ba3b7b54c1cd62f579fbaab034c94c813de843e1ee1affdae16dc8aae4fe614  ../samples/hello-voice/hello-voice.wasm
 733ba5a7e7c3c4770b15d3f865616f8eb2b2a6d10bb7a31f345b28ef4d91dcf6  ../stump/wordperch-stump.wasm
 c8fce9b0b5ff56768e7ff17c0930fe2eb6a6f321aefd1db19e6ac353777b01e8  ../s3-storage/s3-storage.wasm
 5d5ef8749953849e2dcbfe864d7668850ab7042d46c59d5dd9fe9a8d256e99c5  ../kavita/wordperch-kavita.wasm
-b03c5317e8b9493be69d25607bfc1de8a5a31ce6e4cbf9779c9cc0fb844deae4  ../harnesses/opencode/wordperch-opencode.wasm
-3a57e3fc85089acec4593511274ad9503a85b121d62e88ff625d70dfc64169f1  ../harnesses/codex/wordperch-codex.wasm
-4d02521f26e68658a7239f5306db64374d641d419d129f40ee65b944d54d84ce  ../harnesses/claude/wordperch-claude.wasm
-24f61047f7726c2897f48595de65ae90aab9024e089c9b8450c6505215521d20  ../harnesses/antigravity/wordperch-antigravity.wasm
-57eb38ac280074e7302d7e2b2399f076b90c2790c78eb29f908ce4af2514cb1f  ../voice-agents/realtime/wordperch-realtime.wasm
+5c9f022fb96c475e8b198d6b81ebccb8a2f71572c582c9d4c7204c2b1bc66289  ../harnesses/opencode/wordperch-opencode.wasm
+eadceffd37878c5df3a437e7f035f6ed1fe306c70fde1f6a767a86b2ad391b72  ../harnesses/codex/wordperch-codex.wasm
+97c58f356035c674625ce1303ff8964a1925e48baae51a7613afbc0dd9655f6f  ../harnesses/claude/wordperch-claude.wasm
+e70f4c0edc1e920052ef59237aedde7fb110cb741acabee0e53e42e70887bf79  ../harnesses/antigravity/wordperch-antigravity.wasm
+49c4fe51412e17401dabc449f28f52d370f430729f863df2ff570ea073788e09  ../voice-agents/realtime/wordperch-realtime.wasm

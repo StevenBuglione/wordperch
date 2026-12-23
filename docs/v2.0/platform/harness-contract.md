@@ -50,7 +50,7 @@ handle: func(input: input) -> list<output>;
 - **`protocol`** lists what the translator may write:
   - `NOTHING`: no input at all.
   - `PROMPT`: the request's text, once, then the end of input.
-  - `LINES`: JSON messages. Each must match one of the listed shapes, in which `$text`, `$action`, `$number`, `$id` and `$refusal`
+  - `LINES`: JSON messages. Each must match one of the listed shapes, in which `$text`, `$action`, `$number`, `$id`, `$refusal` and `$allowance`
     are the only parts that may vary, and `?` marks a field that may be left out. Sandbox, tool and MCP fields are
     fixed values here.
 - **`supply`** is for a program WordPerch doesn't ship a recipe for: its name, vendor and terms, the vendor's https
@@ -64,6 +64,19 @@ handle: func(input: input) -> list<output>;
 - **`models`**, also since 2.2, starts the program to list the models the signed-in reader may choose, with their real
   names. The list is kept for 12 hours per reader and forgotten at sign-out. Without it, readers can't choose a model for
   a `supply` program.
+
+### Allowing one of WordPerch's tools
+
+Since plugin API 2.4 (`"apiMinor": 4`), a `LINES` shape may hold `$allowance`, for a program that asks before it runs
+each tool. It stands for the program's own "allow once" choice, and the server fills in the check itself:
+
+- the request is an ACP `session/request_permission` the program just made, and the reply has its id;
+- its `toolCall` names a tool WordPerch offered for this task, as `mcp_<server>_<tool>`, or as `call_mcp_tool` with that
+  `ServerName` and `ToolName` in `rawInput`. A title is never read;
+- the request offers exactly one `allow_once` choice, and it is the one chosen. "Always allow" is never sent.
+
+Each request can be allowed once. Any other line with `$allowance` is refused like a line the manifest doesn't list, so a
+faulty translator can't let a program run a tool of its own.
 
 ### Showing what the program is thinking
 

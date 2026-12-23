@@ -83,7 +83,9 @@ These are versioned with the plugin API, but the server builds their implementat
 - 2.3 is the first minor with [background music](background-music.md) (#113),
   [shared thinking](harness-contract.md#showing-what-the-program-is-thinking) (#218) and
   [backup storage](backup-storage.md) (#326). They ship together.
-- 2.4 lets a program that talks in its terminal get the [picked voice](voice-agents.md) in its settings file (#320).
+- 2.4 lets a harness [allow one of WordPerch's own tools](harness-contract.md#allowing-one-of-wordperchs-tools) when
+  its program asks first, and lets a program that talks in its terminal get the [picked voice](voice-agents.md) in its
+  settings file (#320).
 - A new major keeps a shim for the previous major for one major, as #88 decided. Plugin API 1 had no shim: its Java
   plugins are not supported, and the host lists a leftover `.jar` as failed, with the reason.
 - Registries list each package's API range; a server installs only packages whose range includes its own version.

@@ -404,6 +404,7 @@ class LiveVoicesState extends State<LiveVoices> {
                     ),
                   ),
                 ),
+                if (chosen || step != null) gap(14),
                 if (chosen)
                   WpGlyph(Icons.check, size: 19, color: tone.accent)
                 else if (step != null)

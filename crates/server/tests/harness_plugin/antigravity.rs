@@ -37,6 +37,7 @@ pub(super) struct Account {
     revoked: bool,
     drops: bool,
     tool: Option<String>,
+    unasked: bool,
     pub(super) first: First,
     running: BTreeMap<String, Agy>,
 }
@@ -74,6 +75,7 @@ impl Program for FakeAgy {
                 let agy = Agy {
                     signed_in: account.signed_in.contains(&whose) && !account.revoked,
                     tool: account.tool.clone(),
+                    unasked: account.unasked,
                     ..Agy::default()
                 };
                 account.running.insert(whose, agy);
@@ -260,11 +262,18 @@ async fn a_chat_answers_with_wordperchs_tools_and_the_chosen_model() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_tool_that_is_not_wordperchs_ends_the_answer() {
+async fn a_tool_that_is_not_wordperchs_is_denied_and_ends_the_answer_only_if_it_ran() {
     let agy = Antigravity::signed_in().await;
     for tool in ["run_command", "delete_everything"] {
         agy.program.account().tool = Some(tool.into());
-        assert_eq!(agy.problem().await, Problem::Failed, "{tool}");
+        agy.program.account().unasked = false;
+        let answer = agy.provider.run(question()).await.unwrap();
+        let Draft::Prose { text, .. } = answer.draft else {
+            panic!("{:?}", answer.draft);
+        };
+        assert_eq!(text, ANSWER, "{tool}");
+        agy.program.account().unasked = true;
+        assert_eq!(agy.problem().await, Problem::NotAllowed, "{tool}");
     }
 }
 
