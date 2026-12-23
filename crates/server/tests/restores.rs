@@ -16,6 +16,9 @@ use wordperch_store::replace::{Phase, STAGED, Status, record};
 use wordperch_store::rusqlite::Connection;
 use wordperch_store::{DATABASE_FILE, snapshot};
 
+#[path = "restores/access.rs"]
+mod access;
+
 const BOOK: &[u8] = b"A synthetic book";
 const LATER_BOOK: &[u8] = b"A synthetic book added later";
 const READER: &str = "readerreaderreaderreaderreaderreaderreader1";

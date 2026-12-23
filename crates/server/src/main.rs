@@ -243,7 +243,7 @@ fn migrate_store() -> Result<(), String> {
     let folders = wordperch_store::Folders::from_env().map_err(|error| error.to_string())?;
     let start = || open_store(&folders);
     let (outcome, migrated) = Restoration::new(&folders.state, &folders.assets).open(&start)?;
-    tell_restore(outcome);
+    tell_restore(outcome, &folders.state);
     let version = migrated
         .version
         .as_ref()
@@ -255,10 +255,16 @@ fn migrate_store() -> Result<(), String> {
     Ok(())
 }
 
-fn tell_restore(outcome: Outcome) {
+fn tell_restore(outcome: Outcome, state: &std::path::Path) {
     match outcome {
         Outcome::Nothing => {}
-        Outcome::Restored => tracing::info!("the server now runs with the restored backup"),
+        Outcome::Restored => {
+            tracing::info!("the server now runs with the restored backup");
+            let effects = wordperch_store::replace::status(state).and_then(|found| found.effects);
+            if effects.is_some_and(|effects| !effects.access_kept) {
+                tracing::warn!("what was revoked since that backup could not be read, so some access may be back");
+            }
+        }
         Outcome::Failed(why) => tracing::warn!(why, "the backup was not restored; the server keeps what it had"),
     }
 }

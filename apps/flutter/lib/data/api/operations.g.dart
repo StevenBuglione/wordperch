@@ -340,6 +340,7 @@ enum Operation {
   startBackupJob('POST', '/api/v2/admin/jobs/backup'),
   controlJob('POST', '/api/v2/admin/jobs/{id}/{action}'),
   serverBackups('GET', '/api/v2/admin/backups'),
+  serverBackupEffects('GET', '/api/v2/admin/backups/{name}'),
   deleteServerBackup('DELETE', '/api/v2/admin/backups/{name}'),
   restoreServerBackup('POST', '/api/v2/admin/backups/{name}/restore'),
   serverAlerts('GET', '/api/v2/admin/alerts'),

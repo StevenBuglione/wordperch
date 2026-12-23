@@ -33,6 +33,14 @@ impl Phase {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Effects {
+    pub access_kept: bool,
+    pub passwords: Option<Vec<String>>,
+    pub passkeys: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Status {
     pub backup: String,
     #[serde(rename = "state")]
@@ -40,6 +48,8 @@ pub struct Status {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
     pub at: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effects: Option<Effects>,
 }
 
 impl Status {
@@ -49,6 +59,7 @@ impl Status {
             phase,
             reason: reason.map(str::to_owned),
             at: crate::now(),
+            effects: None,
         }
     }
 }

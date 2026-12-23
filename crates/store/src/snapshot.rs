@@ -309,7 +309,7 @@ pub fn inspect(path: &Path) -> Result<i32, SnapshotError> {
     version.ok_or(SnapshotError::Check("The snapshot has no WordPerch migrations."))
 }
 
-fn open_immutable(path: &Path) -> Result<Connection, SnapshotError> {
+pub(crate) fn open_immutable(path: &Path) -> Result<Connection, SnapshotError> {
     let absolute = std::path::absolute(path)?;
     let mut uri = String::from("file:");
     for c in absolute.to_string_lossy().chars() {

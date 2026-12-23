@@ -64,6 +64,25 @@ String fileSize(int bytes) {
   return '${size.toStringAsFixed(digits)} ${units[unit]}';
 }
 
+typedef NamedPeople = ({String names, int more});
+
+NamedPeople namedPeople(List<String> people, {int most = 5}) {
+  final shown = people.length > most + 1 ? most : people.length;
+  return (names: people.take(shown).join(', '), more: people.length - shown);
+}
+
+class SignInChanges {
+  const SignInChanges({this.passwords, this.passkeys});
+
+  SignInChanges.from(Json? effects)
+    : passwords = (effects?['passwords'] as List?)?.cast<String>(),
+      passkeys = (effects?['passkeys'] as List?)?.cast<String>();
+
+  static const none = SignInChanges(passwords: [], passkeys: []);
+
+  final List<String>? passwords, passkeys;
+}
+
 enum RestoreStage { preparing, restarting, slow, done, failed }
 
 class RestoreWatch {
@@ -77,6 +96,8 @@ class RestoreWatch {
   RestoreStage stage = RestoreStage.preparing;
   DateTime? _lost;
   String? advice;
+  bool accessUnknown = false;
+  SignInChanges changes = SignInChanges.none;
 
   bool get ended => stage == RestoreStage.done || stage == RestoreStage.failed;
 
@@ -91,6 +112,9 @@ class RestoreWatch {
         stage = RestoreStage.restarting;
       case 'done':
         stage = RestoreStage.done;
+        final kept = restore['accessKept'] as bool?;
+        accessUnknown = kept == false;
+        if (kept != null) changes = SignInChanges.from(restore);
       case 'failed':
         stage = RestoreStage.failed;
         advice = restore['advice'] as String?;

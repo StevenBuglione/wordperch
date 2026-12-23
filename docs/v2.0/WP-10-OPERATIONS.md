@@ -27,7 +27,19 @@ On a phone, the owner opens **Jobs → Backups**, picks a backup and chooses **R
 3. It restarts in place, swaps the prepared copy in and starts from it.
 4. If any step fails, or the restored database can't start, the previous data goes back and the page says so in plain words. A power cut between steps ends the same way: the next start finishes the swap or undoes it.
 
-Unlike `wordperch backup restore`, this keeps everyone signed in, paired TVs paired and alerts arriving. Signed-in devices keep their names, and a device someone signed out stays signed out. The account linked for administration and the devices it trusts stay as they are today, so trust removed since the backup doesn't come back. A device still waiting for approval asks again. A reader who isn't in the backup is signed out, and so is any owner session their device opened. The owner's sign-in stays today's if the backup has no owner. Everything else returns to the backup, including passwords, API keys and app passwords. **One that was changed or revoked after that backup works again**, so revoke it again after restoring. The job queue starts empty.
+Unlike `wordperch backup restore`, this keeps everyone signed in, paired TVs paired and alerts arriving. Signed-in devices keep their names, and a device someone signed out stays signed out. The account linked for administration and the devices it trusts stay as they are today, so trust removed since the backup doesn't come back. A device still waiting for approval asks again. A reader who isn't in the backup is signed out, and so is any owner session their device opened. The owner's sign-in stays today's if the backup has no owner. Everything else returns to the backup. The job queue starts empty.
+
+**Access that was taken away stays away.** The server compares today's database with the backup and keeps the stricter of the two:
+
+- An API key, agent token or reading-app password that was revoked stays revoked, and so does one that was deleted with its reader's profile.
+- A passkey that was removed stays removed, whether its reader removed it or it went when they used their recovery code.
+- An agent token that may only read in either one may only read afterwards. Its reader can let it make changes again.
+- A reader keeps the smaller set of libraries, downloads, uploads, metadata edits, AI use and request limits. A reading app and an API key reach only what their reader may, so they narrow with it. A key's own scopes and libraries never change after it's made.
+- Group rules for single sign-on are today's, each narrowed by the backup's rule for the same group. If the server has no group rules today, the backup's return.
+
+The server remembers keys, passkeys and read-only tokens that the restored backup never had, so restoring another backup later doesn't revive them either. Undoing a restore brings back reader permissions and group rules as they were before it. A profile deleted or a passkey removed by a build older than this one left no record, so those return. If the server can't read part of what was taken away, it keeps the rest, the restore goes on, and the finished page says so. If it can't read today's sign-ins, it restores nothing and keeps what it had.
+
+**Passwords go back.** They return to the backup with their recovery codes. The page names the people whose password is different, and those with a passkey that stays removed, before the owner confirms and again when the restore is done. Someone without a passkey signs in with the password from the backup or its recovery code. The owner stays signed in, and `wordperch admin recover` still works on the server itself. If a password was changed because someone else knew it, it needs changing again.
 
 Use the command line when the live database is too damaged for the server to start or back up.
 
@@ -65,7 +77,7 @@ A whole recovery needs six separate pieces. Each backup format leaves out someth
 | Kavita's config volume, taken while Kavita is stopped | `kavita.db` with accounts, auth keys, libraries, grants, progress and the install ID, plus `appsettings.json` with its token key and port, covers and logs | The book files and the program |
 | Kavita's media and program | The library folders at their original absolute paths, and the pinned image or its `/kavita` program files | Kavita's state |
 
-`wordperch backup restore` always drops owner, reader and display sessions, the names of signed-in devices, the account linked for administration and its trusted devices, pending pairings, voice bookmark turns, shared-reading receipts and local provider grants. It also pauses metadata schedules and holds queued study and metadata jobs for review. The owner runs `wordperch admin recover`, then links their reading account again. Readers sign in again with their Kavita keys and need no new invitation. Displays pair again.
+`wordperch backup restore` always drops owner, reader and display sessions, the names of signed-in devices, the account linked for administration and its trusted devices, pending pairings, voice bookmark turns, shared-reading receipts and local provider grants. It also pauses metadata schedules and holds queued study and metadata jobs for review. The owner runs `wordperch admin recover`, then links their reading account again. Readers sign in again with their Kavita keys and need no new invitation. Displays pair again. It has no live database to compare with, so **a key or app password revoked after the backup works again**. Revoke it again.
 
 [`tests/integration/offhost_restore.py`](../../tests/integration/offhost_restore.py) rehearses all of this with synthetic content:
 
