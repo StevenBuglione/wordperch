@@ -123,6 +123,12 @@ def read(server):
     return server.until(ready, "the plugin to read the folder")
 
 
+def listed(server):
+    """What the Plugins page shows for the plugin."""
+    found = next(i for i in server.call("admin/marketplace")["items"] if i["id"] == PLUGIN)
+    return found["state"], found.get("installed")
+
+
 def named(value):
     return json.loads(json.dumps(value).replace('"server"', f'"{PLUGIN}"'))
 
@@ -205,11 +211,14 @@ def rehearse(arg, found, tmp, logs):
         recent = server.call("admin/plugin-updates")["recent"]
         check("the plugin is in the recent changes", [(c["id"], c["how"], c.get("from")) for c in recent][:1]
               == [(PLUGIN, "AUTOMATIC", None)], recent)
+        check("the Plugins page lists it as installed", listed(server)[0] == "INSTALLED" and listed(server)[1], listed(server))
         server.call(f"admin/plugins/{PLUGIN}/disable", "POST")
+        check("the Plugins page says it is off", listed(server)[0] == "OFF", listed(server))
         check("turned off, there is no music", server.call("me/music", cookie="reader_cookie")["sources"] == [])
         server.call(f"admin/plugins/{PLUGIN}/enable", "POST")
         carried_over(server, book, was)
-        server.call(f"admin/plugins/{PLUGIN}?deleteData=true", "DELETE")
+        server.call(f"admin/marketplace/{PLUGIN}?signIns=delete", "DELETE")
+        check("the Plugins page offers it again", listed(server) == ("GET", None), listed(server))
         check("removed, there is no music", server.call("me/music", cookie="reader_cookie")["sources"] == [])
     with start(plain, arg.new, WORDPERCH_SHELF_DIR=None) as server:
         time.sleep(3)

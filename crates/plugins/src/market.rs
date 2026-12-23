@@ -332,7 +332,7 @@ impl Market {
             let installed = self.host.info(&id).map_err(failure)?;
             let missing = installed.is_none_or(|info| info.status == PluginStatus::AwaitingApproval);
             let shelved = packages.iter().find(|shelved| shelved.manifest.id == id);
-            if missing && !self.move_in(&id, shelved).await? {
+            if missing && !self.moved_in(&id, shelved).await {
                 continue;
             }
             versions::adopted(&self.store, &id)?;
@@ -343,11 +343,19 @@ impl Market {
         Ok(adopted)
     }
 
-    async fn move_in(&self, id: &str, shelved: Option<&Shelved>) -> Result<bool, Error> {
+    async fn moved_in(&self, id: &str, shelved: Option<&Shelved>) -> bool {
         let Some(shelved) = shelved else {
             tracing::warn!(id, "a part of the server isn't on the shelf; trying again next start");
-            return Ok(false);
+            return false;
         };
+        let moved = self.move_in(shelved).await;
+        if let Err(why) = &moved {
+            tracing::warn!(id, %why, "a part of the server could not become a plugin; trying again next start");
+        }
+        moved.is_ok()
+    }
+
+    async fn move_in(&self, shelved: &Shelved) -> Result<(), Error> {
         let how = PluginChangeHow::Automatic;
         let info = self
             .host
@@ -361,8 +369,7 @@ impl Market {
             from: None,
             to: info.version,
             how,
-        })?;
-        Ok(true)
+        })
     }
 
     pub async fn adopt(&self, programs: &[String]) -> Result<Vec<String>, Error> {

@@ -1,8 +1,9 @@
 # Background music while reading
 
 **Part of [#113](https://github.com/StevenBuglione/wordperch/issues/113).** A reader can have music under their book.
-It comes from music files the owner already has, or from a plugin. WordPerch has no account with a music service and no
-plugin for one.
+All of it comes from plugins. The server has no music source of its own: files the owner already has are played by the
+[Music files](#the-music-files-plugin) plugin ([#337](https://github.com/StevenBuglione/wordperch/issues/337)). WordPerch
+has no account with a music service and no plugin for one.
 
 This page covers the server, the contract, the plugin kit and [the phone app](#in-the-app). Tablets, computers and TVs
 have no music screens yet.
@@ -14,15 +15,15 @@ have no music screens yet.
 | Who makes the sound | The device being read on | Another app or device, such as a speaker |
 | What the source does | Sends the audio | Takes commands: play, pause and so on |
 | Who has the buttons | The app's own player | The app, for the commands the source declares |
-| Examples | The owner's files, [`hello-music`](../../../plugins/samples/hello-music) | [`hello-remote`](../../../plugins/samples/hello-remote) |
+| Examples | [Music files](../../../plugins/music-files), [`hello-music`](../../../plugins/samples/hello-music) | [`hello-remote`](../../../plugins/samples/hello-remote) |
 
 A source may do both. The API says which, so an app has no code for a particular service.
 
 ## The contract
 
-[`crates/music-api`](../../../crates/music-api) is the contract. The owner's files
-([`crates/music`](../../../crates/music)) and every plugin ([`crates/plugins`](../../../crates/plugins)) pass the same
-tests, `music_contract!`.
+[`crates/music-api`](../../../crates/music-api) is the contract. Every plugin passes the same tests, `music_contract!`,
+through [`crates/plugins`](../../../crates/plugins). [`crates/music`](../../../crates/music) keeps who may listen and
+where each reader's music plays. Nothing in the server names one source.
 
 Every source has the **required part**: list and search, find one item again, how it plays, what it declares, and one
 set of failures (not signed in, not found, can't play, not supported, busy, unreachable, destination gone, failed).
@@ -60,29 +61,84 @@ running it.
 changed record breaks every plugin that uses it. A component that lacks an interface is simply a source without that
 capability.
 
-## The owner's files
+## The Music files plugin
 
-The owner mounts their music read-only and names it with `WORDPERCH_MUSIC_DIR` (`music-files` in the state folder when it
-isn't set). In Admin they choose folders at the top of it, or all of it. Nothing outside can be named, and WordPerch never
-writes there.
+[`plugins/music-files`](../../../plugins/music-files) is installed, updated, turned off and removed like any other plugin.
+It ships on the shelf, so the owner gets it under **Plugins** or from **Music**. Turned off or removed, no file plays
+anywhere. It asks for two permissions: `folders:read` and `storage`. It can't use the network.
+
+**Folders.** The owner mounts their files read-only and names the place with `WORDPERCH_SHARED_DIR` (`music-files` in the
+state folder when it isn't set; `WORDPERCH_MUSIC_DIR` still works). They choose folders at the top of it, or all of it,
+under **Music** or on the plugin's own page. The choice is for that one plugin. See [folders for any
+plugin](#folders-for-any-plugin).
 
 **What counts.** MP3, M4A (AAC or ALAC), FLAC, WAV, Ogg Vorbis and Opus, and M3U and M3U8 playlists. Files are sent as
 they are: nothing is converted. Not every device plays every format, and the API gives each track's type so an app can say so.
 
-**Scanning** runs in the background: 3 seconds after the start, every minute, and at once when the owner asks or adds a
-folder. A round reads for at most 30 seconds, and the next one follows a second later while work is left.
+**Looking for music** runs in the background: at the start, every minute, and at once when the owner asks or adds a
+folder. A round reads for about 15 seconds, and the next one follows a second later while work is left.
 
-- A scan first lists names, sizes and dates, then reads the tags of what is new or changed. A track keeps its id when
+- A round first lists names, sizes and dates, then reads the tags of what is new or changed. A track keeps its id when
   its file moves within the folder, so a reader's choice still works. A changed file stays in the lists but doesn't play
   until it has been read again.
 - A playlist is listed once a song in it can be played.
 - A folder that is unreachable or suddenly empty keeps what was known, and the owner sees why. An unplugged disk doesn't
   empty the library.
-- A damaged file is counted as unplayable and isn't tried again until it changes.
+- A damaged file is counted and isn't tried again until it changes.
 - An album is one album artist and title within one folder. Tracks that don't name an album artist, such as most WAV
   files, make an album of their own. Two copies of a file are two tracks.
 - Covers come from the file, or from `cover`, `folder` or `front` beside it. They are drawn at the size asked for and
   aren't stored.
+- At most 100,000 tracks and 5,000 playlists in one folder. A playlist file is at most 1 MiB and 10,000 lines.
+
+**Its index** is in the host's [`records`](#an-index-for-any-plugin), not in the plugin's memory or key-value store.
+Kept as one value, 20,000 tracks fit in a plugin's 16 MiB, but 50,000 didn't.
+
+### Moving from the built-in music
+
+Before #337 the server read the files itself. Migration V124 moves an installation that has a music folder:
+
+- the folders, who may listen, and what each reader chose for books and chapters now name the plugin. Tracks, albums and
+  playlists keep their ids;
+- at the next start the server installs the plugin from the shelf, once, with exactly the two permissions above, because
+  they cover only the folders the owner had already chosen. **Plugins → Updates** shows it under recent changes;
+- the plugin reads each file again. What the server knew stays in the old tables until every folder has been read without
+  a problem.
+
+If the shelf can't be read, there is no music, the choices stay, and the server tries again at the next start. A plugin
+the owner removes stays removed. An installation without a music folder gets nothing until the owner asks.
+
+An older build doesn't open a database with this migration, as with [every migration](../WP-10-OPERATIONS.md#what-an-upgrade-keeps).
+To go back, restore the backup from before the upgrade with its own build.
+
+## Folders for any plugin
+
+Three interfaces of plugin API 2.4 let anyone write a plugin that works from files. None of them is about music alone.
+[`hello-folder`](../../../plugins/samples/hello-folder) is a small complete example: it plays the audio files of one folder.
+
+| Interface | Permission | Gives |
+| --- | --- | --- |
+| `folders` | `folders:read` | The folders the owner chose for this plugin: list, look up and read their files, and tell the owner how far it is |
+| `audio-files` | `folders:read` | What an audio file says about itself, and its cover, read by the server's own sandboxed helper |
+| `records` | `storage` | Ordered, searchable lists for an index too large for the plugin's memory |
+
+The manifest says what the owner chooses. The app draws the page from it, so the plugin has no screen of its own:
+
+```json
+"permissions": ["folders:read", "storage"],
+"folders": { "label": "Music folders", "help": "Choose folders with MP3, M4A, FLAC, WAV, Ogg or Opus files." }
+```
+
+- **Only what was chosen, and only reading.** A plugin gets an id and a name for each folder, and paths inside it. It never
+  gets the server's own path, there is no call that writes, and WASI stays off. A folder chosen for one plugin doesn't
+  exist for another.
+- **Staying inside.** Every open starts from the chosen folder and goes down one name at a time, and refuses a symbolic
+  link at each step. Hidden names, control characters, devices and pipes are skipped.
+- **The file must still be the same.** Each file has a stamp made of its device, inode, size, date and change time.
+  Reading compares all of them, and again while it reads. The change time can't be set by hand, so a file made to look
+  like the old one is caught too.
+- A plugin with `folders:read` has a schedule for looking. The host runs it at once after a change to the folders, and
+  again after a second for as long as the plugin reports files waiting.
 
 **Tags are untrusted input.** They are read as PDFs and comics are, in `wordperch-content-helper`: a process of its own
 with an empty environment and limits on memory, CPU time, time and output. It reads them with
@@ -92,33 +148,32 @@ is halved until only the guilty file is left. `lofty` reads more kinds of tag, b
 unmaintained, so `cargo deny` refuses it. Symphonia drops the tags of a WAV file after reading them, so
 `crates/content-helper/src/audio/wave.rs` reads its `INFO` list. An ID3 tag inside a WAV file isn't read.
 
-**Staying inside the folder.** Every open starts from the chosen folder and goes down one name at a time, and refuses a
-symbolic link at each step. Hidden names, control characters, devices and pipes are skipped.
-
 **Hard links are read like any other file**, because many download programs keep music that way. A hard link can point at
 any file on the same disk and nothing about it says so. Three things make that safe: the owner chooses the folder, the
-mount is read-only, and a file is listed and sent only once the helper has read that very file as audio.
-
-- The scan keeps the device, inode, size, date and change time of the file the helper read. Each time a track is played
-  the server opens the file and compares all of them. If one differs, the answer is 429 `music_busy` until the next scan
-  has read it. The change time can't be set by hand, so a file made to look like the old one is caught too.
-- A file that isn't audio is counted as unplayable, whatever its name. Only the count is shown.
-- A playlist's own text is never sent, and one that names no playable song isn't listed. A `cover`, `folder` or `front`
-  picture is only ever sent as the helper redraws it.
-- Making another hard link to a song changes its change time, and a disk can get another device number after a restart.
-  The next scan then reads those files again.
+mount is read-only, and the Music files plugin lists and sends a file only once the helper has read that very file as
+audio. If a stamp differs, the answer is 429 `music_busy` until the plugin has read the file again. Making another hard link
+to a song changes its change time, and a disk can get another device number after a restart. The next look then reads those
+files again.
 
 | Limit | Value |
 | --- | --- |
-| Chosen folders | 20 |
+| Folders chosen for one plugin | 20 |
 | Depth and path | 32 folders, 2,048 bytes |
 | Names looked at in one folder | 250,000 |
-| Tracks, playlists in one folder | 100,000 and 5,000 |
-| A playlist file | 1 MiB, 10,000 lines |
+| Files open at once in one call | 8, read 64 KiB at a time |
 | Text from a tag | 300 characters |
 | Files in one helper | 64, with 512 MiB of memory and 30 seconds |
 | Covers drawn at once | 2 |
 | Listeners at once, every source together | 64 |
+
+### An index for any plugin
+
+`records` holds named lists. Each entry has an id, a place in the order, words to search and a value. `write` makes up to
+5,000 changes together or none of them. `page` reads on from the entry before, and `search` finds entries that hold every
+word. A plugin keeps at most 1,500,000 entries.
+
+It is for an index the plugin can make again. It isn't put back when an update goes back to the version before, and
+settings or anything a reader made belong in `storage`.
 
 ## Streaming
 
@@ -142,7 +197,7 @@ book is private from AI. A test plays through a private book and an open one, an
 
 - No `music` interface has a parameter for any of these. A test lists every parameter, so adding one needs a decision.
 - The server compares chapters itself. The plugin hears only "play this" or "pause".
-- A plugin that provides `background-music` may ask only for `storage` and `network:` permissions, and provides nothing
+- A plugin that provides `background-music` may ask only for `storage`, `folders:read` and `network:` permissions, and provides nothing
   else. Without this it could also ask for `events:chapter.completed` or `library:read`, or read aloud, and learn the
   book that way. It can't have a view on a book or in the reader either.
 - The service still sees **when** a track starts. Someone who gives each chapter its own track lets the service see when
@@ -195,7 +250,7 @@ read offline means no control, no row and no further request.
 | The API, covers and ranges | [`lib/data/music_shelf.dart`](../../../apps/flutter/lib/data/music_shelf.dart), [`track_stream.dart`](../../../apps/flutter/lib/data/track_stream.dart) |
 | The phone's own player | [`lib/speech/native_music.dart`](../../../apps/flutter/lib/speech/native_music.dart), `MusicBridge.swift`, `MusicBridge.kt` and `MusicService.kt` |
 | When music plays for the open book | [`lib/reader/music/reading_music.dart`](../../../apps/flutter/lib/reader/music/reading_music.dart) |
-| Screens, shared with Studio | [`lib/reader/music`](../../../apps/flutter/lib/reader/music), [`lib/reader/admin/music.dart`](../../../apps/flutter/lib/reader/admin/music.dart) |
+| Screens, shared with Studio | [`lib/reader/music`](../../../apps/flutter/lib/reader/music), [`lib/reader/admin/music.dart`](../../../apps/flutter/lib/reader/admin/music.dart), [`plugin_folders.dart`](../../../apps/flutter/lib/reader/admin/plugin_folders.dart) |
 
 **When it plays.** `ReadingMusic` keeps one wish (the reader wants music) and a set of reasons to hold it. Music sounds
 only with the wish and no reason left.
@@ -232,6 +287,9 @@ cd my-music
 wordperch-plugin test
 ```
 
+To play from files instead, start from [`hello-folder`](../../../plugins/samples/hello-folder) and read [folders for any
+plugin](#folders-for-any-plugin).
+
 The template streams from a small stand-in music server and passes every check as made. Its `AGENTS.md` explains each step. In
 `plugin.json`, `music` says what the plugin can do:
 
@@ -258,34 +316,41 @@ file from any byte without holding it in the plugin's memory. There is no comman
 
 ## Verification
 
-- `music_contract!` runs on the owner's files with real generated files, and on plugins with none of the capabilities,
+- `music_contract!` runs on the Music files plugin with real generated files, and on plugins with none of the capabilities,
   with each one alone and with all of them.
-- `crates/music/src/tests` covers symbolic links, hard links, swapped files, damaged files, odd names, copies, playlists and
-  20,000 tracks. `crates/content-helper/tests/audio.rs` reads every format.
+- `crates/plugins/tests/music_files.rs` covers symbolic links, hard links, swapped files, damaged files, odd names, copies
+  and playlists. `crates/plugins/tests/folders.rs` checks every limit and refusal of the new interfaces with a plugin that
+  tries to get around them. `crates/store/tests/data_migrations.rs` checks the move from the built-in music.
+  `crates/content-helper/tests/audio.rs` reads every format.
 - `crates/http/src/api/music/tests` covers access, ranges, dropped listeners, destinations and chapter changes.
 - The conformance suite does the same against a running server with the real helper, and with the controlling sample.
 - `apps/flutter/test/reading_music_test.dart` runs every row of the two tables above against a stand-in player. Beside it,
   `track_stream_test.dart` cuts and changes files, `native_music_test.dart` checks the phone's channel, and
   `music_pages_test.dart` goes through the screens in English and Spanish at 200% text.
-- `tests/integration/flutter_music.py` runs the app's own code against a real server: it adds a folder as the owner, picks an
-  album, plays it and compares every byte with the file, then loses access.
+- `tests/integration/flutter_music.py` runs the app's own code against a real server: it gets the plugin and
+  adds a folder as the owner, picks an album, plays it and compares every byte with the file, then loses access.
+- `tests/integration/music_files_upgrade.py` moves an installation from the last server with built-in music to this one,
+  with both real servers. It is run by hand.
 - `tests/integration/flutter_music_apple.py` plays generated tones in an iPhone simulator, from the same server through a
   tunnel. It is run by hand on the Mac, and its first lines say how. It reads the real player, its volume, the lock screen's
   information and the audio session while the app plays, pauses, goes to the next track, reads aloud, is interrupted, has a
   live voice conversation and closes the book. It passed on December 23, 2026 on iOS 26.5.
 - `tests/integration/music_scan.py` measures a large folder. It is run by hand.
 
-On December 23, 2026 it read 20,000 generated tracks (491 MiB, three in four with a cover) on a 32-thread build machine:
+On December 23, 2026 it compared the last server with built-in music and this one, in turn, on a shared 32-thread build
+machine that was busy with other work. Both read the same 20,000 generated tracks (491 MiB, three in four with a cover):
 
-| Measured | Result |
-| --- | --- |
-| Every tag read, from choosing the folder | 2.1 s |
-| The server's memory | 166 MiB before, 178 MiB at most |
-| One helper's memory | 8 MiB at most |
-| A scan that finds nothing new | 0.10 s |
-| First page of tracks, albums, search | 0.4 ms, 2.7 ms, 10 ms |
+| Measured | Built in | Plugin |
+| --- | --- | --- |
+| Every tag read, from choosing the folder | 9.3 s | 8.0 s |
+| A look that finds nothing new | 0.18 s | 0.24 s |
+| First page of tracks | 2.0 ms | 2.5 ms |
+| Albums | 8.8 ms | 2.0 ms |
+| A search that finds one song, or many | 25 ms, 33 ms | 14 ms, 3.7 ms |
+| Start of a stream | 0.7 ms | 2.6 ms |
 
-The files had just been written, so they came from the disk's cache. A slow disk or a network share will take longer.
+The other load moves the first row most: in the round before, the two took 62 s and 45 s. The files had just been written,
+so they came from the disk's cache. A slow disk or a network share will take longer.
 
 **Not verified:** a real music service or speaker, a music folder on a network disk, sound from a real phone (the lock
 screen's own buttons, phone calls, headphones, a live voice conversation with the microphone, long playback with the screen

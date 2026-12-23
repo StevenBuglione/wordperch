@@ -455,6 +455,42 @@ async fn a_part_of_the_server_in_use_becomes_a_plugin_once_and_the_owner_can_see
     assert_eq!(shop.lab.host.info(FILES).unwrap(), None, "a removed one stays removed");
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_part_that_cannot_move_yet_never_holds_up_another() {
+    let mut shop = Shop::new();
+    let wordperch = Registry::start(Vec::new()).unwrap();
+    shop.trust(&wordperch);
+    let market = shop.stocked("1.0.0", LAB_PERMISSIONS);
+    let list = serde_json::json!({"versions": [{"plugin": LAB, "version": "1.0.0", "reason": "It lost notes."}]});
+    shop.block(1, &list, Some(&wordperch));
+    market.refresh_blocks().await.unwrap();
+    let catalog = shop.shelf.path().join(CATALOG_FILE);
+    let read = |path: &Path| -> serde_json::Value { serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap() };
+    let shipped = read(&repository().join(CATALOG_FILE));
+    let files = shipped["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["id"] == FILES)
+        .unwrap();
+    let mut both = read(&catalog);
+    both["items"].as_array_mut().unwrap().push(files.clone());
+    std::fs::write(&catalog, both.to_string()).unwrap();
+    let name = files["file"].as_str().unwrap();
+    std::fs::copy(repository().join(name), shop.shelf.path().join(name)).unwrap();
+    let waits = "INSERT INTO server_setting(name, value) VALUES('plugins.adopt.' || ?, 'waiting')";
+    for id in [LAB, FILES] {
+        let set = |tx: &rusqlite::Transaction<'_>| -> wordperch_store::Result<usize> { Ok(tx.execute(waits, [id])?) };
+        shop.lab.store.write(set).unwrap();
+    }
+    assert_eq!(market.adopt_waiting().await.unwrap(), [FILES]);
+    assert_eq!(shop.lab.host.info(FILES).unwrap().unwrap().status, PluginStatus::Active);
+    assert_eq!(shop.lab.host.info(LAB).unwrap(), None);
+    shop.block(2, &serde_json::json!({}), Some(&wordperch));
+    market.refresh_blocks().await.unwrap();
+    assert_eq!(market.adopt_waiting().await.unwrap(), [LAB]);
+}
+
 #[tokio::test]
 async fn a_package_left_from_before_a_restore_is_taken_over_by_the_next_upgrade() {
     let shop = Shop::new();

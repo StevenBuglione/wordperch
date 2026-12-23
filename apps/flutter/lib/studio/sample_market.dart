@@ -61,6 +61,19 @@ class SampleMarket {
       'state': 'INSTALLED',
       'installed': '1.0.0',
     },
+    {
+      ..._plain(
+        'wordperch-music-files',
+        'music',
+        'Music files',
+        'OTHER',
+        'Play your own music while you read',
+        gets: ['Albums, playlists and songs from folders on your server'],
+        know: ['It plays MP3, M4A, FLAC, WAV, Ogg and Opus files.'],
+      ),
+      'state': 'INSTALLED',
+      'installed': '1.0.0',
+    },
   ];
   final _reads = <String, int>{};
   bool _automatic = false;
@@ -94,6 +107,16 @@ class SampleMarket {
     },
   ];
   final _recent = <Json>[
+    {
+      'kind': 'PLUGIN',
+      'id': 'wordperch-music-files',
+      'name': 'Music files',
+      'icon': 'music',
+      'to': '1.0.0',
+      'how': 'AUTOMATIC',
+      'at': 1798020000,
+      'canGoBack': false,
+    },
     {
       'kind': 'PLUGIN',
       'id': 'wordperch-stump',
