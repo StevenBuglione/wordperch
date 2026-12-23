@@ -195,6 +195,7 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
                     ),
                     if (!short && progress > 0)
                       ClipRect(
+                        clipBehavior: progress < 1 ? Clip.hardEdge : Clip.none,
                         child: Align(
                           alignment: AlignmentDirectional.centerEnd,
                           widthFactor: progress,
