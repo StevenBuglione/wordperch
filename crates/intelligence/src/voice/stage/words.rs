@@ -9,6 +9,21 @@ pub(super) struct Word {
     pub(super) said: String,
     pub(super) plain: String,
     pub(super) sound: usize,
+    pub(super) opens: bool,
+}
+
+impl Word {
+    pub(super) fn capital(&self) -> bool {
+        self.said.chars().nth(1).is_some() && self.said.starts_with(char::is_uppercase)
+    }
+
+    pub(super) fn shouted(&self) -> bool {
+        self.capital() && !self.said.contains(char::is_lowercase)
+    }
+}
+
+const fn joins(c: char) -> bool {
+    matches!(c, ' ' | '\u{a0}' | ',' | ';' | '-')
 }
 
 const fn quote(c: char) -> bool {
@@ -36,6 +51,7 @@ pub(super) fn words(text: &str) -> Vec<Word> {
     let mut out = Vec::new();
     let mut word = String::new();
     let (mut at, mut begins) = (0, 0);
+    let mut opens = true;
     for c in text.chars().chain([' ']) {
         if inside(c) || (quote(c) && !word.is_empty()) {
             if word.is_empty() {
@@ -50,8 +66,12 @@ pub(super) fn words(text: &str) -> Vec<Word> {
                 plain: plain(&said),
                 said,
                 sound: 0,
+                opens,
             });
             word.clear();
+            opens = !joins(c);
+        } else {
+            opens |= !joins(c);
         }
         at += c.len_utf16();
     }
