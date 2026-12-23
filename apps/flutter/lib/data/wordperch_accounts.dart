@@ -62,6 +62,13 @@ class WordPerchAccounts {
     return result.code;
   }
 
+  Future<({String username, String code})> code(String readerId) async {
+    final made = await _calls.inviteAccount(
+      body: wire.AccountInvitationRequest(readerId: readerId),
+    );
+    return (username: made.username ?? '', code: made.code);
+  }
+
   Future<String> enroll(String username, String password, String code) async {
     final result = await _calls.enrollAccount(
       body: wire.AccountEnrollment(

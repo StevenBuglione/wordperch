@@ -556,9 +556,9 @@
     <string name="setup_phone_password_short">Elige una contraseña más larga, de al menos 15 caracteres.</string>
     <string name="setup_phone_name_rule">Usa de 3 a 64 letras, números, puntos, guiones bajos o guiones, sin espacios.</string>
     <string name="setup_phone_name_taken">Ese nombre de usuario ya existe. Elige otro.</string>
-    <string name="setup_phone_save_code">Guarda tu código de recuperación</string>
-    <string name="setup_phone_save_code_about">Lo necesitarás si olvidas tu contraseña. No se volverá a mostrar.</string>
-    <string name="setup_phone_saved_code">He guardado mi código</string>
+    <string name="setup_phone_save_code">Guarda tu contraseña y el código</string>
+    <string name="setup_phone_save_code_about">Guárdalos en un lugar seguro. El código te permite volver a entrar si olvidas la contraseña. No se volverán a mostrar.</string>
+    <string name="setup_phone_saved_code">Ya los guardé</string>
     <string name="setup_phone_books">Encuentra tus libros</string>
     <string name="setup_phone_books_about">¿Dónde están tus libros? Puedes añadir más sitios después.</string>
     <string name="setup_phone_books_device">Añadir desde este dispositivo</string>

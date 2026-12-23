@@ -49,7 +49,9 @@ Future<void> main() => runZoned(
       'newOwner',
       'appointed',
     }.contains(Uri.base.queryParameters['state']))
-      Biometrics: SampleFace(),
+      Biometrics: SampleFace()
+    else if (Uri.base.queryParameters['state'] == 'facePhone')
+      Biometrics: SampleFace(known: 'k' * 43),
   },
 );
 

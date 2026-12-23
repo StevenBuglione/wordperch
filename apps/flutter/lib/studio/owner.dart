@@ -50,6 +50,7 @@ Object ownerData(String name) => switch (name) {
   'admin/readers' => <String, dynamic>{
     'readers': <Json>[
       {'id': 'user', 'name': 'A reader', 'active': true},
+      {'id': 'sam', 'name': 'Sam', 'active': true, 'wordPerchAccount': true},
     ],
   },
   'admin/readers/user/permissions' => <String, dynamic>{
@@ -187,7 +188,11 @@ class SampleOwner {
       return {};
     }
     if (path == 'admin/account-invitations' && method == 'POST') {
-      return {'code': 'x' * 43, 'expiresAt': _now + 3600};
+      return {
+        'code': 'x' * 43,
+        'expiresAt': _now + 3600,
+        if (input is Json && input['username'] == null) 'username': 'sam',
+      };
     }
     if (path.startsWith('admin/marketplace') ||
         path.startsWith('admin/plugin-updates')) {

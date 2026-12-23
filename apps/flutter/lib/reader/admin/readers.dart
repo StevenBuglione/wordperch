@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/reader_link.dart';
@@ -7,6 +10,7 @@ import '../i18n/language.dart';
 import '../settings/heading.dart';
 import 'card.dart';
 import 'common.dart';
+import 'decision.dart';
 import 'household_devices.dart';
 import 'permissions.dart';
 import 'person_ai.dart';
@@ -130,6 +134,44 @@ Future<void> inviteAccount(
   if (again == true && context.mounted) await inviteAccount(context, page);
 }
 
+Future<void> giveSignInCode(
+  BuildContext context,
+  OwnerSectionState page,
+  Json reader,
+) async {
+  final w = context.words;
+  final sure = await ownerDecision(
+    context,
+    w.readerCodeAsk(reader['name']),
+    w.readerCodeReplaces,
+    w.readerCodeMake,
+    destructive: true,
+  );
+  if (sure != true || !context.mounted) return;
+  late ({String username, String code}) made;
+  final created = await page.change(() async {
+    made = await WordPerchAccounts(page.api).code(reader['id'] as String);
+  });
+  if (!created || !context.mounted) return;
+  await ownerReceipt(
+    context,
+    title: w.readerCodeFor(made.username),
+    secondary: w.setupCopy,
+    copy: () => unawaited(
+      Clipboard.setData(ClipboardData(text: '${made.username}\n${made.code}')),
+    ),
+    content: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        Text(w.readerCodeHow),
+        SelectableText(made.code),
+        Text(w.readerCodeOnce),
+      ],
+    ),
+  );
+}
+
 class OwnerReaders extends StatelessWidget {
   const OwnerReaders(this.api, {super.key});
   final Api api;
@@ -211,6 +253,11 @@ class OwnerReaders extends StatelessWidget {
                         TextButton(
                           onPressed: () => inviteAccount(c, page, r),
                           child: const Text('Invite to WordPerch'),
+                        ),
+                      if (r['wordPerchAccount'] == true && r['active'] == true)
+                        TextButton(
+                          onPressed: () => giveSignInCode(c, page, r),
+                          child: Text(context.words.readerCodeMake),
                         ),
                       TextButton(
                         onPressed: () => openPreference<void>(

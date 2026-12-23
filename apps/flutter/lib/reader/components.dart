@@ -62,6 +62,9 @@ String humanError(Object e) {
     if (e.code == 'upstream_unavailable') {
       return 'The library is offline. Try again in a moment.';
     }
+    if (e.code == 'admin_account_protected') {
+      return 'This is the admin’s own account. Change its password in Settings.';
+    }
     if (e.signedOut) return 'Sign in again to continue.';
     if (e.status == 403) return 'This account doesn’t have access.';
     if (e.status == 429) return 'Please wait a moment before trying again.';

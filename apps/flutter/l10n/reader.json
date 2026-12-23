@@ -4276,8 +4276,8 @@
     "es": "Ha pasado demasiado tiempo y no ha cambiado nada. Vuelve a empezar en el equipo del servidor."
   },
   "finishAccountSaveFirst": {
-    "en": "Save your recovery code first",
-    "es": "Guarda antes tu código de recuperación"
+    "en": "Save your password and code first",
+    "es": "Guarda antes tu contraseña y el código"
   },
   "accountSignsInAs": {
     "en": "WordPerch account: %1$s",
@@ -5290,5 +5290,121 @@
   "focusTurnEnd": {
     "en": "The End",
     "es": "Fin"
+  },
+  "newPassword": {
+    "en": "New password",
+    "es": "Contraseña nueva"
+  },
+  "currentPassword": {
+    "en": "Current password",
+    "es": "Contraseña actual"
+  },
+  "passwordShow": {
+    "en": "Show password",
+    "es": "Mostrar contraseña"
+  },
+  "passwordHide": {
+    "en": "Hide password",
+    "es": "Ocultar contraseña"
+  },
+  "passwordCopy": {
+    "en": "Copy password",
+    "es": "Copiar contraseña"
+  },
+  "recoveryCopy": {
+    "en": "Copy recovery code",
+    "es": "Copiar código de recuperación"
+  },
+  "saveCopyAll": {
+    "en": "Copy everything",
+    "es": "Copiar todo"
+  },
+  "choosePasswordTitle": {
+    "en": "Choose a new password",
+    "es": "Elige una contraseña nueva"
+  },
+  "choosePasswordAbout": {
+    "en": "You stay signed in here. Your other devices and TVs are signed out.",
+    "es": "Tu sesión sigue abierta aquí. Se cierra en tus otros dispositivos y televisores."
+  },
+  "choosePasswordPasskeys": {
+    "en": "You stay signed in here. Your other devices and TVs are signed out, and your passkeys are removed.",
+    "es": "Tu sesión sigue abierta aquí. Se cierra en tus otros dispositivos y televisores, y se quitan tus llaves de acceso."
+  },
+  "choosePasswordWith": {
+    "en": "Continue with %1$s",
+    "es": "Continuar con %1$s"
+  },
+  "choosePasswordSave": {
+    "en": "Change password",
+    "es": "Cambiar contraseña"
+  },
+  "choosePasswordKnown": {
+    "en": "Use your current password",
+    "es": "Usar tu contraseña actual"
+  },
+  "choosePasswordUnproven": {
+    "en": "This phone couldn’t confirm it’s you. Use your current password.",
+    "es": "Este teléfono no pudo confirmar que eres tú. Usa tu contraseña actual."
+  },
+  "forgottenPassword": {
+    "en": "Forgot your password?",
+    "es": "¿Olvidaste tu contraseña?"
+  },
+  "forgottenRecovery": {
+    "en": "Use your recovery code",
+    "es": "Usar tu código de recuperación"
+  },
+  "forgottenRecoveryNote": {
+    "en": "The one you saved with your password",
+    "es": "El que guardaste con tu contraseña"
+  },
+  "forgottenCode": {
+    "en": "Use a code from the admin",
+    "es": "Usar un código del administrador"
+  },
+  "forgottenCodeNote": {
+    "en": "They can make one for you",
+    "es": "Puede crear uno para ti"
+  },
+  "forgottenAdmin": {
+    "en": "A phone that opens Your server with Face ID or a fingerprint can choose a new password without the old one.",
+    "es": "Un teléfono que abre Tu servidor con Face ID o una huella puede elegir una contraseña nueva sin la anterior."
+  },
+  "returnTitle": {
+    "en": "Use your code",
+    "es": "Usa tu código"
+  },
+  "returnAbout": {
+    "en": "Enter the username and code from your admin, then choose a password. Your notes and reading progress are still here.",
+    "es": "Escribe el nombre de usuario y el código de tu administrador, y elige una contraseña. Tus notas y tu progreso de lectura siguen aquí."
+  },
+  "returnCode": {
+    "en": "One-time code",
+    "es": "Código de un solo uso"
+  },
+  "readerCodeMake": {
+    "en": "New sign-in code",
+    "es": "Nuevo código de inicio de sesión"
+  },
+  "readerCodeAsk": {
+    "en": "Make a new sign-in code for %1$s?",
+    "es": "¿Crear un nuevo código de inicio de sesión para %1$s?"
+  },
+  "readerCodeReplaces": {
+    "en": "With it they choose a new password, which you never see. Their other devices are signed out, and their passkeys and old recovery code stop working. Their books, notes and progress stay.",
+    "es": "Con él eligen una contraseña nueva, que tú nunca ves. Se cierra su sesión en sus otros dispositivos, y sus llaves de acceso y su código de recuperación anterior dejan de funcionar. Sus libros, notas y progreso se quedan."
+  },
+  "readerCodeFor": {
+    "en": "Code for %1$s",
+    "es": "Código para %1$s"
+  },
+  "readerCodeHow": {
+    "en": "On the sign-in page, they choose “I have an invitation” and enter this username and code.",
+    "es": "En la página de inicio de sesión, eligen «Tengo una invitación» y escriben este nombre de usuario y el código."
+  },
+  "readerCodeOnce": {
+    "en": "Share it privately. It works once, for one hour.",
+    "es": "Compártelo en privado. Funciona una vez, durante una hora."
   }
 }

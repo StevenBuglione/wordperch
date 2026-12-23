@@ -519,6 +519,25 @@ final phonePages = <PhonePage>[
     await t.tap('Create account');
   }, state: 'appointed'),
   _settings('Account', ['Account']),
+  PhonePage('A new password with Face ID', (t) async {
+    await t.visit(['settings']);
+    await t.steps(['Account', 'Password']);
+  }, state: 'facePhone'),
+  PhonePage('Save the new password', (t) async {
+    await t.visit(['settings']);
+    await t.steps(['Account', 'Password']);
+    await t.tester.enterText(find.byType(TextField).last, 'river lamp barge 9');
+    await t.tester.pump();
+    await t.tap('Continue with your face');
+  }, state: 'facePhone'),
+  PhonePage('A new password with the current one', (t) async {
+    await t.visit(['settings']);
+    await t.steps(['Account', 'Password']);
+  }, state: 'trustedPhone'),
+  PhonePage('A forgotten password', (t) async {
+    await t.visit(['settings']);
+    await t.steps(['Account', 'Password', 'Forgot your password?']);
+  }, state: 'account'),
   _settings('Your data', ['Account', 'Your data']),
   _settings('Account, Advanced', ['Account', 'Advanced']),
   _settings('Automations', [

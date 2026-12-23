@@ -64,12 +64,12 @@ def check(browser, wp, invitation):
     page.get_by_role("textbox", name="Invitation code", exact=True).wait_for()
     assert invitation not in page.url and "invite=" not in page.url
     secret = "Six blue lanterns by the sea."
-    for label, value in [("Username", "Alex"), ("New WordPerch password", secret)]:
+    for label, value in [("Username", "Alex"), ("New password", secret)]:
         enter(page, page.get_by_role("textbox", name=label, exact=True), value)
     with page.expect_response(lambda r: r.url.endswith("/auth/enroll")) as enrolled:
         click(page, "Accept invitation")
     recovery = enrolled.value.json()["recoveryCode"]
-    click(page, "I’ve saved my code")
+    click(page, "I’ve saved them")
     button(page, "Open Notebook").wait_for()
     click(page, "Passkeys")
     enter(page, page.get_by_role("textbox", name="WordPerch password", exact=True), secret)
@@ -84,12 +84,12 @@ def check(browser, wp, invitation):
     button(page, "Use a passkey").wait_for()
     click(page, "Reset password")
     changed = "Three umbrellas in the park."
-    for label, value in [("Username", "Alex"), ("Recovery code", recovery), ("New WordPerch password", changed)]:
+    for label, value in [("Username", "Alex"), ("Recovery code", recovery), ("New password", changed)]:
         enter(page, page.get_by_role("textbox", name=label, exact=True), value)
     with page.expect_response(lambda r: r.url.endswith("/auth/recover")) as recovered:
         click(page, "Reset password")
     assert recovered.value.status == 200, recovered.value.status
-    click(page, "I’ve saved my code")
+    click(page, "I’ve saved them")
     button(page, "Use a passkey").wait_for()
     with page.expect_response(lambda r: r.url.endswith("/auth/passkeys/authenticate")) as gone:
         click(page, "Use a passkey")

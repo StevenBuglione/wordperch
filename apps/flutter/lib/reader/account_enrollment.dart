@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,13 +10,15 @@ import '../domain/account_rules.dart';
 import '../kit.dart';
 import 'components.dart';
 import 'i18n/language.dart';
+import 'password_field.dart';
 import 'phone_sign_in.dart';
 import 'session_host.dart';
 import 'settings/heading.dart';
 import 'settings/phone_rows.dart';
 import 'settings/route.dart';
+import 'setup/recovery_receipt.dart';
 
-enum EnrollmentKind { owner, invitation, upgrade, recover }
+enum EnrollmentKind { owner, invitation, upgrade, code, recover }
 
 Future<void> openEnrollment(
   BuildContext context,
@@ -94,7 +98,6 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
           : await accounts.enroll(username, secret, proof);
       if (!mounted) return;
       TextInput.finishAutofillContext();
-      password.clear();
       code.clear();
       setState(() => savedCode = replacement);
     } on Object catch (error) {
@@ -127,6 +130,7 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
       EnrollmentKind.owner => 'Create your account',
       EnrollmentKind.invitation => 'Accept invitation',
       EnrollmentKind.upgrade => 'Add WordPerch sign-in',
+      EnrollmentKind.code => context.words.returnTitle,
       EnrollmentKind.recover => 'Reset password',
     };
     final message = switch (widget.kind) {
@@ -136,14 +140,25 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
         'Use the username and invitation code the server owner shared with you.',
       EnrollmentKind.upgrade =>
         'Enter the invitation for this reader. You’ll keep your books, notes and reading progress.',
+      EnrollmentKind.code => context.words.returnAbout,
       EnrollmentKind.recover =>
         'Use the code you saved. This will sign you out on all devices and disconnect paired displays.',
     };
-    final receipt = savedCode;
+    if (savedCode case final receipt?) {
+      return PopScope(
+        canPop: false,
+        child: RecoveryReceipt(
+          name.text.trim(),
+          password.text,
+          receipt,
+          saved: () => SessionHost.finish(context),
+        ),
+      );
+    }
     return PopScope(
-      canPop: !busy && receipt == null,
+      canPop: !busy,
       child: _EnrollmentFrame(
-        back: !busy && receipt == null,
+        back: !busy,
         (context) => SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: flowInsets(context, const EdgeInsets.all(24)),
@@ -157,94 +172,63 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
                   children: [
                     Semantics(
                       header: true,
-                      child: text(
-                        receipt == null ? title : 'Save your recovery code',
-                        30,
-                        bold: true,
-                        tracking: -.7,
-                      ),
+                      child: text(title, 30, bold: true, tracking: -.7),
                     ),
                     gap(12),
-                    if (receipt != null) ...[
-                      const Text(
-                        'Save this code with your username in a password manager. It works once and won’t be shown again.',
+                    Text(message),
+                    gap(20),
+                    PhoneGroup([
+                      TextField(
+                        controller: name,
+                        enabled: !busy,
+                        autocorrect: false,
+                        autofillHints: const [AutofillHints.username],
+                        textInputAction: TextInputAction.next,
+                        decoration: phoneCredential(
+                          context,
+                          context.words.settingsUsername,
+                        ),
                       ),
-                      gap(22),
-                      SelectableText(
-                        name.text.trim(),
-                        style: type(17, weight: FontWeight.w600),
-                      ),
-                      gap(10),
-                      SelectableText(receipt, style: type(19)),
-                      gap(32),
-                      PhoneSignInButton(
-                        busy: false,
-                        label: 'I’ve saved my code',
-                        submit: () => SessionHost.finish(context),
-                      ),
-                    ] else ...[
-                      Text(message),
-                      gap(20),
-                      PhoneGroup([
+                      if (!owner)
                         TextField(
-                          controller: name,
+                          controller: code,
                           enabled: !busy,
+                          obscureText: true,
                           autocorrect: false,
-                          autofillHints: const [AutofillHints.username],
+                          enableSuggestions: false,
+                          autofillHints: null,
                           textInputAction: TextInputAction.next,
                           decoration: phoneCredential(
                             context,
-                            context.words.settingsUsername,
+                            switch (widget.kind) {
+                              EnrollmentKind.recover => 'Recovery code',
+                              EnrollmentKind.code => context.words.returnCode,
+                              _ => 'Invitation code',
+                            },
                           ),
                         ),
-                        if (!owner)
-                          TextField(
-                            controller: code,
-                            enabled: !busy,
-                            obscureText: true,
-                            autocorrect: false,
-                            enableSuggestions: false,
-                            autofillHints: null,
-                            textInputAction: TextInputAction.next,
-                            decoration: phoneCredential(
-                              context,
-                              recovering ? 'Recovery code' : 'Invitation code',
-                            ),
-                          ),
-                        TextField(
-                          controller: password,
-                          enabled: !busy,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          obscureText: true,
-                          autofillHints: const [AutofillHints.newPassword],
-                          onSubmitted: (_) => submit(),
-                          decoration: phoneCredential(
-                            context,
-                            'New WordPerch password',
-                          ),
-                        ),
-                      ]),
-                      gap(10),
-                      text(
-                        'Use at least 15 characters. Choose a unique password.',
-                        15,
-                        color: tone.secondary,
+                      PasswordField(
+                        password,
+                        label: context.words.newPassword,
+                        enabled: !busy,
+                        onSubmitted: () => unawaited(submit()),
                       ),
-                      if (problem case final error?) ...[
-                        gap(8),
-                        Semantics(
-                          liveRegion: true,
-                          child: text(error, 16, color: tone.notice),
-                        ),
-                      ],
-                      gap(20),
-                      PhoneSignInButton(
-                        busy: busy,
-                        label: title,
-                        submit: submit,
+                    ]),
+                    gap(10),
+                    text(
+                      'Use at least 15 characters. Choose a unique password.',
+                      15,
+                      color: tone.secondary,
+                    ),
+                    if (problem case final error?) ...[
+                      gap(8),
+                      Semantics(
+                        liveRegion: true,
+                        child: text(error, 16, color: tone.notice),
                       ),
                     ],
+                    gap(20),
+                    PhoneSignInButton(busy: busy, label: title, submit: submit),
                   ],
                 ),
               ),

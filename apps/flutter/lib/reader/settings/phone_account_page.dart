@@ -19,6 +19,7 @@ import '../primary_bar.dart';
 import '../provider_sign_in.dart';
 import '../reader_exit.dart';
 import '../session_host.dart';
+import 'choose_password.dart';
 import 'heading.dart';
 import 'phone_data.dart';
 import 'phone_rows.dart';
@@ -43,6 +44,18 @@ class PhoneAccountPage extends StatelessWidget {
     final account = session.reader.wordPerchAccount;
     final online = !session.offline;
     final protection = [
+      if (online && account)
+        PhoneRow(
+          w.settingsPassword,
+          key: const ValueKey(PhoneSetting.password),
+          onTap: () => unawaited(
+            choosePassword(
+              context,
+              session.access,
+              session.reader.username ?? name,
+            ),
+          ),
+        ),
       if (online && account && WordPerchAccounts(session.api).passkeys)
         PhoneRow(
           w.phonePasskeys,

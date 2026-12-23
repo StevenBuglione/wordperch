@@ -146,9 +146,9 @@ def verify_phone(browser, screens=None, text=1):
             shot("password-too-short")
             enter("Password", " synthetic words only")
             click(page, "Continue")
-            heading("Save your recovery code")
+            heading("Save your password and code")
             shot("recovery-code")
-            click(page, "I’ve saved my code")
+            click(page, "I’ve saved them")
 
             heading("Find your books")
             shot("find-your-books")
@@ -235,7 +235,7 @@ def verify_missing_key(browser, screens=None):
                 page.keyboard.insert_text(value)
                 page.wait_for_timeout(180)
             click(page, "Continue")
-            click(page, "I’ve saved my code")
+            click(page, "I’ve saved them")
             page.get_by_text("couldn’t save the key").first.wait_for()
             if screens:
                 page.wait_for_timeout(500)
