@@ -41,8 +41,8 @@ Json _agent(
 };
 
 class SampleTalk {
-  SampleTalk({bool owner = false}) {
-    if (owner) agents.add(ownerVoice.agent);
+  SampleTalk({bool ownersVoice = false}) {
+    if (ownersVoice) agents.add(ownerVoice.agent);
   }
   final ownerVoice = SampleOwnerVoice();
   final agents = <Json>[

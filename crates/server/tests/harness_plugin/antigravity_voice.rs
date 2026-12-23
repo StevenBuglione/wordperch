@@ -311,6 +311,8 @@ async fn voice_is_off_until_the_owner_agrees_and_then_theirs_alone() {
         0,
         "only an owner is told it can be turned on"
     );
+    assert_eq!(booth.waiting(ANN, true).await, 0, "the account's own points come first");
+    booth.agree();
     assert_eq!(booth.waiting(ANN, true).await, 1);
     assert_eq!(booth.refused(ANN).await, Some(OFF), "being told turns nothing on");
     let allow = |reader: &str, version: &str| booth.accounts.allow_owner_voice(&booth.id, reader, version);
@@ -320,7 +322,6 @@ async fn voice_is_off_until_the_owner_agrees_and_then_theirs_alone() {
         "voice_agent_not_found"
     );
     allow(ANN, &shown.version).unwrap();
-    booth.agree();
     booth.answer(false).unwrap();
     assert_eq!(booth.refused(ANN).await, None);
     assert_eq!((booth.waiting(ANN, true).await, booth.waiting(BOB, true).await), (0, 0));

@@ -37,7 +37,7 @@ class SampleOwnerVoice {
     'name': _name,
     'destination': 'Google',
     'provider': 'Google',
-    'account': 'sample-antigravity',
+    'account': 'wordperch-antigravity',
     'paidBy': 'READER',
     'languages': <String>[],
     'voices': [
@@ -48,6 +48,7 @@ class SampleOwnerVoice {
           if (name == 'Fola') 'description': 'Clear and friendly',
         },
     ],
+    'voice': 'Fola',
     'samples': false,
     'typed': false,
     'interrupts': true,

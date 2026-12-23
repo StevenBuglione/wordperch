@@ -175,7 +175,7 @@ class ChatPreviewClient extends http.BaseClient {
     'interrupts': interrupts,
     'actions': <String>[],
     'problem': ?problem,
-    if (problem != null) 'account': id,
+    if (provider != null) 'account': id,
   };
 
   final _agents = <Json>[
@@ -183,7 +183,7 @@ class ChatPreviewClient extends http.BaseClient {
       'chatgpt',
       'ChatGPT',
       'OpenAI',
-      'chatgpt',
+      'ChatGPT',
       _speakers([
         ('Marin', 'Warm and unhurried'),
         ('Cedar', 'Low and steady'),

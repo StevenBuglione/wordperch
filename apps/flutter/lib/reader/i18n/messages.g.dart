@@ -5661,7 +5661,7 @@ class ReaderStrings {
   String get talkSetUpNote => _language == 'es' ? "Conecta un servicio de voz o añade un complemento de agente de voz. Después, cada lector podrá elegir aquí." : kDebugMode && _language == 'en-XA' ? "⟦Çöññéçţ å ʋöîçé šéŕʋîçé öŕ åđđ å ʋöîçé åĝéñţ þļûĝîñ. Ţĥéñ éʋéŕý ŕéåđéŕ çåñ çĥööšé ƒŕöɱ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "Connect a voice service or add a voice agent plugin. Then every reader can choose from here.";
   String get talkThisServer => _language == 'es' ? "En este servidor" : kDebugMode && _language == 'en-XA' ? "⟦Öñ ţĥîš šéŕʋéŕ ŏñé⟧" : "On this server";
   String get talkTitle => _language == 'es' ? "Hablar sobre tu libro" : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ åƀöûţ ýöûŕ ƀööķ ŏñé ţŵ⟧" : "Talk about your book";
-  String get talkTurnOnNote => _language == 'es' ? "Desactivada. Lee unos puntos para activarla." : kDebugMode && _language == 'en-XA' ? "⟦Öƒƒ. Ŕéåđ å ƒéŵ þöîñţš ţö ţûŕñ îţ öñ. ŏñé ţŵŏ ţĥŕ⟧" : "Off. Read a few points to turn it on.";
+  String get talkTurnOnNote => _language == 'es' ? "Desactivada hasta que aceptes" : kDebugMode && _language == 'en-XA' ? "⟦Öƒƒ ûñţîļ ýöû åĝŕéé ŏñé ţŵ⟧" : "Off until you agree";
   String get talkVoice => _language == 'es' ? "Voz" : kDebugMode && _language == 'en-XA' ? "⟦Ṽöîçé ŏñ⟧" : "Voice";
   String get thinkingAChapterDoing => _language == 'es' ? "Leyendo un capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ å çĥåþţéŕ ŏñé ţ⟧" : "Reading a chapter";
   String get thinkingAChapterDone => _language == 'es' ? "Leyó un capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ å çĥåþţéŕ ŏñé⟧" : "Read a chapter";

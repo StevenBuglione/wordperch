@@ -157,6 +157,7 @@ class _LiveAgreementState extends State<LiveAgreement> {
         asked.account.question?.vendor ?? asked.account.label,
       ),
     ),
+    gap(10),
     AccountQuestion(
       asked.accounts,
       asked.account,

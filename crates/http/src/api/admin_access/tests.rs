@@ -119,16 +119,17 @@ async fn administration_stays_closed_to_everyone_else() {
     assert_eq!(elsewhere.body["code"], "admin_linked_elsewhere");
 }
 
-async fn owns(house: &House, cookies: &str) -> bool {
+async fn owns(house: &House, name: &str, cookies: &str) -> bool {
     let sent = Request::builder()
         .uri("/api/v2/me/voice/agents")
         .header(header::COOKIE, cookies)
         .body(())
         .unwrap();
     let (parts, ()) = sent.into_parts();
-    let reader = crate::api::ai_accounts::reader(&house.server, &parts, false)
-        .await
-        .unwrap_or_else(|_| panic!("{cookies}"));
+    let reader: String = house
+        .db
+        .query_row("SELECT id FROM library_reader WHERE name=?", [name], |row| row.get(0))
+        .unwrap();
     crate::api::voice::private::owns(&house.server, &parts, &reader)
         .await
         .unwrap_or_else(|_| panic!("{reader}"))
@@ -138,9 +139,9 @@ async fn owns(house: &House, cookies: &str) -> bool {
 async fn an_administrator_is_offered_the_owners_voice_after_their_session_has_ended() {
     let home = linked().await;
     let bob = home.house.enroll("bob", From::App("phone", "Bob")).await;
-    assert!(owns(&home.house, &home.phone).await);
-    assert!(!owns(&home.house, &bob).await);
-    assert!(owns(&home.house, &format!("{bob}; {}", home.house.owner)).await);
+    assert!(owns(&home.house, "ada", &home.phone).await);
+    assert!(!owns(&home.house, "bob", &bob).await);
+    assert!(owns(&home.house, "bob", &format!("{bob}; {}", home.house.owner)).await);
 
     let turn_on = json!({ "on": true, "agreed": "any" });
     let refused = home

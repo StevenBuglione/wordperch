@@ -5296,8 +5296,8 @@
     "es": "Fin"
   },
   "talkTurnOnNote": {
-    "en": "Off. Read a few points to turn it on.",
-    "es": "Desactivada. Lee unos puntos para activarla."
+    "en": "Off until you agree",
+    "es": "Desactivada hasta que aceptes"
   },
   "talkAlsoTurnOn": {
     "en": "You can turn on %1$s too",
