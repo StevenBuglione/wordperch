@@ -3,7 +3,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use rusty_opus::{Application, OpusDecoder, OpusEncoder};
+use rusty_opus::{Application, OpusEncoder};
 use str0m::change::{SdpAnswer, SdpPendingOffer};
 use str0m::channel::ChannelId;
 use str0m::media::{Direction, MediaKind, Mid};
@@ -15,11 +15,13 @@ use tokio::task::JoinHandle;
 use wordperch_harness_api::{Failure, Output, Problem};
 
 mod driver;
+mod sound;
 mod state;
 #[cfg(test)]
 mod tests;
 
 use driver::Driver;
+use sound::Ear;
 use state::{Answers, Turns};
 
 const SAMPLE_RATE: i32 = 24_000;
@@ -134,10 +136,7 @@ impl PendingWebRtc {
             .accept_answer(self.pending, answer)
             .map_err(|_| Failure::new(Problem::Failed, "could not accept voice answer"))?;
         let encoder = Box::new(build_encoder()?);
-        let decoder = Box::new(
-            OpusDecoder::new(SAMPLE_RATE, 1)
-                .map_err(|_| Failure::new(Problem::Failed, "could not start voice decoder"))?,
-        );
+        let ear = Ear::new()?;
         let (cmd_tx, cmd_rx) = mpsc::channel(COMMAND_QUEUE);
         let (out_tx, out_rx) = mpsc::channel(OUTPUT_QUEUE);
         let (ready_tx, ready_rx) = oneshot::channel();
@@ -148,7 +147,7 @@ impl PendingWebRtc {
             mid: self.mid,
             expected_channel: self.channel,
             encoder,
-            decoder,
+            ear,
             cmd: cmd_rx,
             out: out_tx,
             ready: Some(ready_tx),

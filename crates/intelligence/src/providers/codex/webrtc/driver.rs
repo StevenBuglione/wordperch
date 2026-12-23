@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
-use rusty_opus::{OpusDecoder, OpusEncoder};
+use rusty_opus::OpusEncoder;
 use serde_json::Value;
 use str0m::channel::ChannelId;
 use str0m::media::{Frequency, MediaTime, Mid, Pt};
@@ -12,10 +12,11 @@ use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot};
 use wordperch_harness_api::{Failure, Outcome, Output, Problem};
 
+use super::sound::Ear;
 use super::state::{Answers, Turns, catch_up, nested_str, take_utf16, to_i16};
 use super::{
-    CHANNEL_LABEL, Command, FIRST_CHUNK_BYTES, FLUSH_IDLE, FRAME_SAMPLES, MAX_DECODE_SAMPLES, MAX_TEXT, MAX_UDP,
-    READY_GRACE, RTP_FRAME_STEP, SILENCE_PEAK, STREAM_CHUNK_BYTES,
+    CHANNEL_LABEL, Command, FIRST_CHUNK_BYTES, FLUSH_IDLE, FRAME_SAMPLES, MAX_TEXT, MAX_UDP, READY_GRACE,
+    RTP_FRAME_STEP, SILENCE_PEAK, STREAM_CHUNK_BYTES,
 };
 
 enum DrainStep {
@@ -31,7 +32,7 @@ pub(super) struct Driver {
     pub(super) mid: Mid,
     pub(super) expected_channel: ChannelId,
     pub(super) encoder: Box<OpusEncoder>,
-    pub(super) decoder: Box<OpusDecoder>,
+    pub(super) ear: Ear,
     pub(super) cmd: mpsc::Receiver<Command>,
     pub(super) out: mpsc::Sender<Output>,
     pub(super) ready: Option<oneshot::Sender<Result<(), Failure>>>,
@@ -215,7 +216,7 @@ impl Driver {
                 self.handle_oai_event(text).await
             }
             Event::MediaData(media) => {
-                self.handle_media(&media.data).await;
+                self.handle_media(**media.seq_range.start(), &media.data).await;
                 true
             }
             _ => true,
@@ -332,20 +333,14 @@ impl Driver {
         drop(self.out.send(Output::Answer { answer, text, last }).await);
     }
 
-    async fn handle_media(&mut self, packet: &[u8]) {
-        if packet.is_empty() {
+    async fn handle_media(&mut self, number: u64, packet: &[u8]) {
+        let sound = self.ear.hear(number, packet);
+        if sound.is_empty() {
             return;
         }
-        let mut decoded = [0.0f32; MAX_DECODE_SAMPLES];
-        let Ok(samples) = self.decoder.decode(packet, MAX_DECODE_SAMPLES, &mut decoded) else {
-            return;
-        };
-        let Some(slice) = decoded.get(..samples) else {
-            return;
-        };
-        let mut pcm = Vec::with_capacity(samples * 2);
+        let mut pcm = Vec::with_capacity(sound.len() * 2);
         let mut peak: i16 = 0;
-        for &sample in slice {
+        for sample in sound {
             let value = to_i16(sample);
             peak = peak.max(value.saturating_abs());
             pcm.extend_from_slice(&value.to_le_bytes());
