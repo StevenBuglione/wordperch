@@ -1,3 +1,4 @@
+mod accounts;
 mod admission;
 mod agent_tokens;
 mod agents;
@@ -381,9 +382,8 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         404,
     )?;
     cx.pace("reader-sign-in", 1)?;
-    let empty = cx.client.post(As::Nobody, "/api/v2/auth/kavita", &json!({"key": ""}))?;
-    ensure!(empty.status >= 400, "an empty key signed in: {}", empty.status);
-    text(empty.json()?, "code")?;
+    let empty = cx.client.post(As::Nobody, accounts::SIGN_IN, &json!({}))?;
+    refused(&empty, 422, "invalid_account_request")?;
     Ok(())
 }
 
@@ -496,12 +496,7 @@ fn owner_only(cx: &Context<'_>) -> anyhow::Result<()> {
 }
 
 fn sessions(cx: &Context<'_>) -> anyhow::Result<()> {
-    cx.pace("reader-sign-in", 1)?;
-    let signed = cx
-        .client
-        .post(As::Nobody, "/api/v2/auth/kavita", &json!({"key": "synthetic-reader"}))?
-        .expect(200)?;
-    let cookie = cookie(&signed, "wordperch-reader")?;
+    let cookie = cx.sign_in("reader")?;
     cx.client.get(As::Cookie(&cookie), "/api/v2/me")?.expect(200)?;
     cx.client
         .send(Method::POST, As::Cookie(&cookie), "/api/v2/auth/logout", None, &[])?

@@ -1,5 +1,6 @@
 use crate::Services;
 use wordperch_accounts_api::kavita::Kavita as _;
+use wordperch_accounts_api::local::Local as _;
 use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::source::SourceCalls as _;
 
@@ -17,12 +18,21 @@ pub(super) fn before_serving<S: Services>(config: &ApiConfig) {
             return;
         }
     };
+    end_replaced_sessions::<S>(&store);
     let Some((aead, connection)) = served::<S>(config, &store) else {
         return;
     };
     move_keys::<S>(&store, &aead);
     if let Some(connection) = connection {
         fill_isbns::<S>(&store, &connection);
+    }
+}
+
+fn end_replaced_sessions<S: Services>(store: &wordperch_store::Store) {
+    match store.write(S::AccountsLocal::end_replaced_sessions) {
+        Ok(0) => {}
+        Ok(ended) => tracing::info!(ended, "ended sign-ins that a WordPerch account has replaced"),
+        Err(error) => tracing::warn!(%error, "replaced sign-ins could not be ended"),
     }
 }
 

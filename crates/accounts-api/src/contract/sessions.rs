@@ -3,11 +3,13 @@ use std::ops::Deref;
 
 use wordperch_core::db::Db;
 
-use super::{DAY, ELSEWHERE, NOW, OTHER, OWNER, READER, SOURCE, held, refused, some};
+use super::{
+    DAY, ELSEWHERE, NOW, OTHER, OWNER, READER, SOURCE, UNFINISHED, held, owner_session, reader_session, refused, some,
+};
 use crate::Common;
-use crate::invitations::Invitations;
 use crate::keys::{Input, Keys};
-use crate::oidc_sign_in::OidcSignIn;
+use crate::local::Local;
+use crate::outside::OutsideIdentity;
 use crate::owner::{Claim, Owner, SESSION_SECONDS, Stay};
 use crate::reader::Reader;
 
@@ -25,14 +27,14 @@ where
     D: Db,
     D::Tx<'c>: Deref<Target = D::Conn>,
     D::Failure: Debug,
-    A: Reader<D> + OidcSignIn<D>,
+    A: Reader<D> + OutsideIdentity<D>,
 {
     let db: &D::Conn = tx;
     assert_eq!(
         held("active connection", <A as Reader<D>>::active_connection(db))?.as_deref(),
         Some(SOURCE)
     );
-    let token = held("session", <A as OidcSignIn<D>>::reader_session(tx, READER, NOW))?;
+    let token = reader_session::<D, A>(tx, READER)?;
     let grant = held("grant", <A as Reader<D>>::grant(db, Some(&token), SOURCE, NOW))?;
     assert_eq!((grant.id.as_str(), grant.name.as_str()), (READER, "Ada"));
     assert_eq!((grant.key, grant.display, grant.renew), (false, false, false));
@@ -253,70 +255,49 @@ where
     D: Db,
     D::Tx<'c>: Deref<Target = D::Conn>,
     D::Failure: Debug,
-    A: Invitations<D> + Owner<D> + OidcSignIn<D> + Common<D> + crate::local::Local<D>,
+    A: Owner<D> + Common<D> + Local<D>,
 {
     let db: &D::Conn = tx;
     assert_eq!(held("owner", <A as Owner<D>>::name(db))?.as_deref(), Some(OWNER));
     refused(
-        "independent enrollment needs an owner",
-        <A as crate::local::Local<D>>::invite(tx, None, "Newcomer", None, NOW),
+        "an invitation without an owner session",
+        <A as Local<D>>::invite(tx, None, Some("Newcomer"), None, NOW),
         "owner_required",
     )?;
     refused(
         "no profile without a credential",
-        <A as crate::local::Local<D>>::profile(db, None, NOW),
+        <A as Local<D>>::profile(db, None, NOW),
         "sign_in_required",
     )?;
-    refused(
-        "invite without an owner session",
-        <A as Invitations<D>>::invite(tx, None, SOURCE, "Newcomer", NOW),
-        "owner_required",
-    )?;
     assert_eq!(
         held(
-            "claim",
-            <A as Owner<D>>::claim(tx, &"c".repeat(43), "Other", Stay::Brief, NOW)
+            "a wrong code",
+            <A as Owner<D>>::claim(tx, &"w".repeat(43), "Other", Stay::Brief, NOW)
         )?,
-        Claim::Unavailable
+        Claim::Invalid
     );
-    let session = some(
-        "owner session",
-        held("owner session", <A as OidcSignIn<D>>::owner_session(tx, NOW))?,
-    )?;
-    assert_eq!(
-        held(
-            "owner for session",
-            <A as Owner<D>>::for_session(db, Some(&session), NOW)
-        )?
-        .as_deref(),
-        Some(OWNER)
-    );
-    assert_eq!(
-        held(
-            "expired owner session",
-            <A as Owner<D>>::for_session(db, Some(&session), NOW + SESSION_SECONDS)
-        )?,
-        None
-    );
+    let session = owner_session::<D, A>(tx)?;
+    let owner = |now: i64| held("owner", <A as Owner<D>>::for_session(db, Some(&session), now));
+    assert_eq!(owner(NOW)?.as_deref(), Some(OWNER));
+    assert_eq!(owner(NOW + SESSION_SECONDS)?, None);
     assert_eq!(
         held("no owner session", <A as Owner<D>>::for_session(db, None, NOW))?,
         None
     );
-    let first = held(
-        "invite",
-        <A as Invitations<D>>::invite(tx, Some(&session), SOURCE, "Newcomer", NOW),
-    )?;
+    let invite =
+        |name: Option<&str>, reader: Option<&str>| <A as Local<D>>::invite(tx, Some(&session), name, reader, NOW);
+    let first = held("invite", invite(Some("Newcomer"), None))?;
     assert!(first.expires_at > NOW);
     assert!(<A as Common<D>>::token_shaped(&first.code));
-    let second = held(
-        "invite again",
-        <A as Invitations<D>>::invite(tx, Some(&session), SOURCE, "Newcomer", NOW + 1),
-    )?;
+    let second = held("invite again", invite(Some("Newcomer"), None))?;
     assert_ne!(first.code, second.code);
+    refused("a newcomer without a name", invite(None, None), "invalid_account_name")?;
     refused(
-        "invite on another connection",
-        <A as Invitations<D>>::invite(tx, Some(&session), ELSEWHERE, "Newcomer", NOW),
-        "source_changed",
+        "a reader without a username yet",
+        invite(None, Some(UNFINISHED)),
+        "invalid_account_name",
     )?;
+    assert_eq!(held("a reader's own name", invite(None, Some(READER)))?.username, "ada");
+    refused("nobody", invite(Some("someone"), Some("nobody")), "reader_not_found")?;
     Ok(())
 }

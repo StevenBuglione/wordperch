@@ -113,7 +113,6 @@ pub(super) mod tests {
             key_file: Some(key_file),
             kavita_url: kavita_url.map(str::to_owned),
             kavita_ca: None,
-            admit_readers: false,
             catalog_page_size: 30,
             boot: "b".repeat(16),
             push: crate::PushOptions::read(&|_| None, "").unwrap(),

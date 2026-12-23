@@ -8,7 +8,7 @@ use base64::Engine as _;
 use serde_json::Value;
 use tokio::sync::Mutex;
 
-use crate::identity::{OidcSettings, endpoint, normal_email, primitive_content};
+use crate::identity::{OidcSettings, endpoint, primitive_content};
 use jwt::{Object, text};
 use wordperch_core::utf16;
 
@@ -266,7 +266,6 @@ impl Client {
                 .filter(|s| !s.is_empty() && utf16::utf16_len(s) <= 255)
                 .map(str::to_owned),
             refresh_token: refresh_token(&body),
-            email: verified_email(&claims),
             groups,
         })
     }
@@ -403,13 +402,6 @@ fn refresh_token(body: &Object) -> Option<String> {
     text(body, "refresh_token")
         .filter(|t| !t.is_empty() && utf16::utf16_len(t) <= 4096)
         .map(str::to_owned)
-}
-
-fn verified_email(claims: &Object) -> Option<String> {
-    let verified = claims.get("email_verified").and_then(primitive_content).as_deref() == Some("true");
-    let email = text(claims, "email").filter(|_| verified)?;
-    let email = utf16::trim(email).to_lowercase();
-    normal_email(&email).map(|_| email)
 }
 
 #[cfg(test)]

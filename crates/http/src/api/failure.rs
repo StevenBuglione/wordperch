@@ -126,6 +126,9 @@ fn missing(code: &str) -> Option<u16> {
 fn conflicts(code: &str) -> Option<u16> {
     Some(match code {
         "account_exists"
+        | "admin_account_protected"
+        | "last_sign_in_method"
+        | "library_account_in_use"
         | "device_notifications_off"
         | "invitation_limit"
         | "display_pairing_pending"

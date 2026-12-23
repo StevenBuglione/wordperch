@@ -143,7 +143,7 @@ fn appoint_opens_one_phone_and_prints_nothing_secret() {
     db.execute("UPDATE installation SET owner='Fixture Owner'", []).unwrap();
     install.refused(
         appoint,
-        "Nobody reads here yet. Sign in to the WordPerch app on a phone, then run this again.",
+        "Nobody reads here yet. Open the WordPerch app on a phone and set up this server there.",
     );
     db.execute_batch(
         "INSERT INTO library_reader(id,name,key_ciphertext,active,key_in_vault) VALUES('r1','Ada',x'01',1,1);

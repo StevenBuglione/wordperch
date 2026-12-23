@@ -277,6 +277,8 @@ health
         methods
           (method:GET) *
       me
+        account
+          (method:POST) *
         devices
           (method:GET) *
           sign-out-others

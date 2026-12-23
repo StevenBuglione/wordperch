@@ -251,42 +251,6 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         ],
     },
     PathItem {
-        path: "/api/v2/admin/reader-invitations",
-        parameters: &[],
-        operations: &[Operation {
-            method: Method::Post,
-            id: "inviteReader",
-            summary: None,
-            description: None,
-            public: false,
-            parameters: &[],
-            body: Some(Body {
-                required: true,
-                content: &[Media {
-                    media_type: "application/json",
-                    schema: Schema::of::<t::InviteReaderRequest>(),
-                }],
-            }),
-            responses: &[
-                reply(
-                    "201",
-                    "Owner-issued single-use reader invitation",
-                    &[Media {
-                        media_type: "application/json",
-                        schema: Schema::of::<t::ReaderInvitation>(),
-                    }],
-                ),
-                error("403"),
-                error("409"),
-                error("413"),
-                error("415"),
-                error("422"),
-                error("503"),
-            ],
-            display: Display::No,
-        }],
-    },
-    PathItem {
         path: "/api/v2/admin/library",
         parameters: &[],
         operations: &[Operation {

@@ -51,7 +51,7 @@ pub(crate) fn person(db: &Connection, token: Option<&str>, now: i64) -> Result<P
     })
 }
 
-fn is_admin(db: &Connection, principal: &str) -> Result<bool> {
+pub(crate) fn is_admin(db: &Connection, principal: &str) -> Result<bool> {
     Ok(db.query_row_cached(
         "SELECT EXISTS(SELECT 1 FROM admin_account WHERE principal_id=?)",
         [principal],
@@ -166,13 +166,7 @@ fn trust(tx: &Transaction<'_>, person: &Person, with_secret: bool, now: i64) -> 
 pub fn confirm_password(store: &Store, token: Option<&str>, password: &str, now: i64) -> Result<Confirmed> {
     let (person, kept) = store.read(|db| {
         let person = person(db, token, now)?;
-        let kept: Option<String> = db
-            .query_row_cached(
-                "SELECT password_hash FROM reader_account WHERE principal_id=?",
-                [&person.principal],
-                |row| row.get(0),
-            )
-            .optional()?;
+        let kept = local::ways::password(db, &person.principal)?;
         Ok::<_, Error>((person, kept.ok_or(Error::Failure("admin_needs_password"))?))
     })?;
     if password.len() > 1024 || !wordperch_crypto::password::matches(password, Some(&kept)) {

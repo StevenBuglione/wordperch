@@ -47,9 +47,8 @@ pub use plugins::{
 pub use readers::{
     AdminCredential, AdminCredentialKind, AdminCredentialState, AdminDevice, AdminReader, AdminReaders, ApiKey,
     ApiKeyCreated, ApiKeyInput, ApiKeyInputScopesItem, ApiKeyLibrary, ApiKeyList, ApiKeyUse, Approval, CuratorGrant,
-    CuratorGrantUpdate, GroupPermission, IdentitySetup, IdentitySetupChange, InviteReaderRequest, PasswordSignInChange,
-    ReaderInvitation, ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem, ReaderSignInEmail,
-    ReaderUsage,
+    CuratorGrantUpdate, GroupPermission, IdentitySetup, IdentitySetupChange, ReaderInvitation, ReaderPermissions,
+    ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem, ReaderUsage,
 };
 pub use server::{
     AdminOverview, FeedbackChange, FeedbackChangeState, FeedbackList, FeedbackReply, ServerHealth, ServerJob,

@@ -1,4 +1,5 @@
 use axum::extract::Request;
+use axum::http::StatusCode;
 use axum::response::Response;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -6,10 +7,10 @@ use std::sync::Arc;
 use super::routes::{Assisted, Devices, Keys, Library, Linked, Route, Setup, SignIn};
 use super::table::admits;
 use super::{
-    Api, Respelled, account, admin_access, admission, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask,
-    assistant, automations, backups, books, catalog, compress, covers, detail, display, home, jobs, keys,
-    library_setup, limit, marketplace, mcp, metadata, music, oidc, opds, owner, plugins, push, readers, reading,
-    reading_apps, script_keys, sessions, setup, sign_in, signed_in, speech, study, study_ops, updates, voice,
+    Api, Respelled, account, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant,
+    automations, backups, books, catalog, compress, covers, detail, display, home, jobs, keys, library_setup, limit,
+    marketplace, mcp, metadata, music, oidc, opds, owner, plugins, push, readers, reading, reading_apps, script_keys,
+    sessions, setup, setup_progress, sign_in, signed_in, speech, study, study_ops, updates, voice,
 };
 use crate::Services;
 
@@ -47,12 +48,7 @@ impl<S: Services> Api<S> {
         if !admits(&route, &request) {
             return Err(request);
         }
-        let ready = if route.kavita_sign_in() {
-            Some(admission::prepare(self).await)
-        } else {
-            None
-        };
-        let bucket = match self.bucket(&route, ready.is_some()).map(limit::Bucket::spend) {
+        let bucket = match self.bucket(&route).map(limit::Bucket::spend) {
             Some(limit::Spend::Allowed(headers)) => Some(headers),
             Some(limit::Spend::Refused(reply)) => return Ok(script_keys::logged(self, key, reply)),
             None => None,
@@ -63,7 +59,7 @@ impl<S: Services> Api<S> {
         }
         let signs_in = route.signs_in();
         let shrinks = compress::readable(&route).then(|| crate::reader::accepts_gzip(request.headers()));
-        let reply = self.answered(request, route, ready).await?;
+        let reply = self.answered(request, route).await?;
         if let Some(token) = signs_in.then(|| signed_in::issued::<S>(&reply)).flatten() {
             signed_in::welcome(self, &told, token).await;
         }
@@ -75,14 +71,9 @@ impl<S: Services> Api<S> {
         })
     }
 
-    async fn answered(
-        self: &Arc<Self>,
-        request: Request,
-        route: Route,
-        ready: Option<admission::Ready<S::KavitaClient>>,
-    ) -> Reply {
+    async fn answered(self: &Arc<Self>, request: Request, route: Route) -> Reply {
         match route {
-            Route::Setup(route) => Box::pin(self.setup(request, route, ready)).await,
+            Route::Setup(route) => Box::pin(self.setup(request, route)).await,
             Route::Devices(route) => Ok(Box::pin(self.devices(request, route)).await),
             Route::Keys(route) => Ok(Box::pin(self.keys(request, route)).await),
             Route::SignIn(route) => Ok(Box::pin(self.sign_in(request, route)).await),
@@ -94,28 +85,16 @@ impl<S: Services> Api<S> {
         }
     }
 
-    async fn setup(
-        self: &Arc<Self>,
-        request: Request,
-        route: Setup,
-        ready: Option<admission::Ready<S::KavitaClient>>,
-    ) -> Reply {
+    async fn setup(self: &Arc<Self>, request: Request, route: Setup) -> Reply {
         match route {
             Setup::Status => setup::status(self).await,
             Setup::Claim => Ok(setup::claim(self, request).await),
             Setup::Me => Ok(sessions::me(self, request).await),
             Setup::Logout => Ok(sessions::logout(self, request).await),
             Setup::Capabilities => Ok(sessions::capabilities(self, request).await),
-            Setup::KavitaSignIn => {
-                let ready = match ready {
-                    Some(ready) => ready,
-                    None => admission::prepare(self).await,
-                };
-                Ok(admission::sign_in(self, request, ready).await)
-            }
-            Setup::Invite => admission::invite(self, request).await,
-            Setup::Progress => Ok(admission::setup_progress(self, request).await),
-            Setup::Change => Ok(admission::setup_change(self, request).await),
+            Setup::Retired => Ok(super::support::error(StatusCode::GONE, "app_update_required")),
+            Setup::Progress => Ok(setup_progress::show(self, request).await),
+            Setup::Change => Ok(setup_progress::change(self, request).await),
         }
     }
 
@@ -154,7 +133,6 @@ impl<S: Services> Api<S> {
             SignIn::Admin => sign_in::admin(self, request).await,
             SignIn::AdminSave => sign_in::save(self, request).await,
             SignIn::AdminRemove => sign_in::remove(self, request).await,
-            SignIn::AdminPassword => sign_in::password(self, request).await,
             SignIn::AdminGroups => sign_in::groups(self, request).await,
             SignIn::Methods => sign_in::methods(self).await,
         }

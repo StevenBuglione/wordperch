@@ -4,11 +4,11 @@ use serde_json::{Value, json};
 
 use super::annotations::pair_tv;
 use super::opds::{basic, feed, get, links, password};
-use super::{Context, Scenario, cookie, nth, refused, text};
+use super::{Context, Scenario, nth, refused, text};
 use crate::client::As;
 use crate::json::Lookup as _;
 
-const LIVE: &str = "synthetic-third";
+const LIVE: &str = "third";
 const HELD: &str = "5ef04000-0000-4000-8000-000000000001";
 
 pub(super) fn scenarios() -> Vec<Scenario> {
@@ -32,12 +32,7 @@ fn reader(cx: &Context<'_>) -> anyhow::Result<String> {
     if let Some(session) = cx.state.get("live") {
         return Ok(session);
     }
-    cx.pace("reader-sign-in", 1)?;
-    let signed = cx
-        .client
-        .post(As::Nobody, "/api/v2/auth/kavita", &json!({ "key": LIVE }))?
-        .expect(200)?;
-    let session = cookie(&signed, "wordperch-reader")?;
+    let session = cx.sign_in(LIVE)?;
     cx.state.set("live", session.clone());
     Ok(session)
 }

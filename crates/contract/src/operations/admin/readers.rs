@@ -146,50 +146,6 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         ],
     },
     PathItem {
-        path: "/api/v2/admin/readers/{id}/sign-in",
-        parameters: &[Parameter {
-            name: "id",
-            location: Location::Path,
-            required: Some(true),
-            description: None,
-            deprecated: false,
-            schema: Schema::Json(r#"{"type": "string", "format": "uuid"}"#),
-        }],
-        operations: &[Operation {
-            method: Method::Put,
-            id: "setReaderSignInEmail",
-            summary: Some("Sets or clears the email the owner expects this reader to sign in with at the provider"),
-            description: None,
-            public: false,
-            parameters: &[],
-            body: Some(Body {
-                required: true,
-                content: &[Media {
-                    media_type: "application/json",
-                    schema: Schema::of::<t::ReaderSignInEmail>(),
-                }],
-            }),
-            responses: &[
-                reply(
-                    "200",
-                    "The reader's permissions page",
-                    &[Media {
-                        media_type: "application/json",
-                        schema: Schema::of::<t::ReaderPermissionsPage>(),
-                    }],
-                ),
-                error("400"),
-                error("403"),
-                error("404"),
-                error("409"),
-                error("413"),
-                error("415"),
-                error("422"),
-            ],
-            display: Display::No,
-        }],
-    },
-    PathItem {
         path: "/api/v2/admin/readers/{id}/sign-in/oidc",
         parameters: &[Parameter {
             name: "id",
@@ -300,38 +256,6 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 display: Display::No,
             },
         ],
-    },
-    PathItem {
-        path: "/api/v2/admin/sign-in/password",
-        parameters: &[],
-        operations: &[Operation {
-            method: Method::Put,
-            id: "setPasswordSignIn",
-            summary: Some("Turns Kavita password and key sign-in on or off; off needs a provider"),
-            description: None,
-            public: false,
-            parameters: &[],
-            body: Some(Body {
-                required: true,
-                content: &[Media {
-                    media_type: "application/json",
-                    schema: Schema::of::<t::PasswordSignInChange>(),
-                }],
-            }),
-            responses: &[
-                reply(
-                    "200",
-                    "Sign-in as now set up",
-                    &[Media {
-                        media_type: "application/json",
-                        schema: Schema::of::<t::IdentitySetup>(),
-                    }],
-                ),
-                error("403"),
-                error("409"),
-            ],
-            display: Display::No,
-        }],
     },
     PathItem {
         path: "/api/v2/admin/sign-in/groups",

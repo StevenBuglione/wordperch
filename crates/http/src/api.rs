@@ -5,7 +5,6 @@
 
 mod account;
 mod admin_access;
-mod admission;
 mod agents;
 mod ai;
 mod ai_accounts;
@@ -63,6 +62,7 @@ mod serve;
 mod served;
 mod sessions;
 mod setup;
+mod setup_progress;
 mod shared;
 mod sign_in;
 mod signed_in;
@@ -99,7 +99,6 @@ pub struct ApiConfig {
     pub key_file: Option<PathBuf>,
     pub kavita_url: Option<String>,
     pub kavita_ca: Option<PathBuf>,
-    pub admit_readers: bool,
     pub catalog_page_size: u32,
     pub boot: String,
     pub push: wordperch_notify_api::sender::Options,

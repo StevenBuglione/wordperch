@@ -137,7 +137,6 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
         kavita_ca: var("WORDPERCH_KAVITA_CA_FILE")
             .filter(|v| !v.trim().is_empty())
             .map(PathBuf::from),
-        admit_readers: var("WORDPERCH_ALLOW_READER_ADMISSION").is_some_and(|v| v == "true"),
         catalog_page_size: var("WORDPERCH_CATALOG_PAGE_SIZE")
             .and_then(|v| v.parse::<i32>().ok())
             .map_or(30, |n| n.clamp(1, 100).unsigned_abs()),

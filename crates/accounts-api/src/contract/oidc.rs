@@ -5,13 +5,13 @@ use wordperch_core::db::Db;
 use wordperch_crypto::{Aead, Keyset, aad};
 
 use super::{
-    CHECK, CONFIRMED, EMAIL, INACTIVE, ISSUER, NOW, OTHER, OWNER, READER, SIGN_IN, SOURCE, SUBJECT, held, identity,
+    CHECK, CONFIRMED, ISSUER, NOW, OTHER, READER, SIGN_IN, SOURCE, SUBJECT, UNFINISHED, held, identity, reader_session,
     refused, some,
 };
 use crate::identity::{Change, Environment, Identity, SecretChange};
-use crate::oidc::Logout;
+use crate::oidc::{Identity as Who, Logout};
 use crate::oidc_sign_in::{OidcSignIn, PENDING_SECONDS, Started};
-use crate::owner::Owner;
+use crate::outside::{Linking, Opening, OutsideIdentity};
 use crate::owner_readers::OwnerReaders;
 use crate::provider_sessions::{ProviderSessions, SignIn};
 use crate::reader::Reader;
@@ -78,79 +78,38 @@ where
     Ok(())
 }
 
-pub fn a_provider_identity_links_to_one_reader<'c, D, A>(tx: &D::Tx<'c>) -> Result<(), String>
+pub fn a_provider_identity_opens_only_the_account_it_was_linked_to<'c, D, A>(tx: &D::Tx<'c>) -> Result<(), String>
 where
     D: Db,
     D::Tx<'c>: Deref<Target = D::Conn>,
     D::Failure: Debug,
-    A: OidcSignIn<D> + OwnerReaders<D>,
+    A: OutsideIdentity<D> + OwnerReaders<D>,
 {
     let db: &D::Conn = tx;
-    let ada = identity(SUBJECT, None, &["readers", "admins"]);
-    assert!(held(
-        "link",
-        <A as OidcSignIn<D>>::link(tx, READER, &ada, "reader", NOW)
-    )?);
-    assert!(!held(
-        "link to another reader",
-        <A as OidcSignIn<D>>::link(tx, OTHER, &ada, "reader", NOW)
-    )?);
+    let ada = identity(SUBJECT, &["readers", "admins"]);
+    let link = |reader: &str, who: &Who| held("link", <A as OutsideIdentity<D>>::link(tx, reader, who, "reader", NOW));
+    let open = |who: &Who| held("open", <A as OutsideIdentity<D>>::open(tx, who, "reader", NOW + 1));
+    assert!(matches!(open(&ada)?, Opening::NotLinked));
+    assert_eq!(link(READER, &ada)?, Linking::Linked);
+    assert_eq!(link(OTHER, &ada)?, Linking::InUse);
+    assert_eq!(link(UNFINISHED, &identity("subject-cy", &[]))?, Linking::AccountNeeded);
     assert!(held("linked", <A as OwnerReaders<D>>::oidc_linked(db, READER))?);
     assert!(!held("other linked", <A as OwnerReaders<D>>::oidc_linked(db, OTHER))?);
-    assert_eq!(
-        held(
-            "reader for",
-            <A as OidcSignIn<D>>::reader_for(tx, &ada, "reader", NOW + 1)
-        )?
-        .as_deref(),
-        Some(READER)
-    );
-    assert_eq!(
-        held("link of", <A as OidcSignIn<D>>::link_of(db, READER, ISSUER))?,
-        Some((NOW, Some(NOW + 1)))
-    );
+    assert!(matches!(open(&ada)?, Opening::Opened { principal, .. } if principal == READER));
+    let link_of = |issuer: &str| held("link of", <A as OutsideIdentity<D>>::link_of(db, READER, issuer));
+    assert_eq!(link_of(ISSUER)?, Some((NOW, Some(NOW + 1))));
     assert_eq!(
         held("last groups", <A as OwnerReaders<D>>::last_groups(db, READER))?,
         ["admins", "readers"]
     );
-    assert!(held(
-        "set email",
-        <A as OwnerReaders<D>>::set_sign_in_email(tx, OTHER, Some(EMAIL), NOW)
-    )?);
-    let bo = identity("subject-bo", Some(EMAIL), &[]);
-    assert_eq!(
-        held(
-            "reader by email",
-            <A as OidcSignIn<D>>::reader_for(tx, &bo, "reader", NOW)
-        )?
-        .as_deref(),
-        Some(OTHER)
-    );
-    let stranger = identity("subject-stranger", None, &[]);
-    assert_eq!(
-        held(
-            "a stranger",
-            <A as OidcSignIn<D>>::reader_for(tx, &stranger, "reader", NOW)
-        )?,
-        None
-    );
-    held("unlink", <A as OidcSignIn<D>>::unlink(tx, READER))?;
-    assert_eq!(
-        held(
-            "link of after unlink",
-            <A as OidcSignIn<D>>::link_of(db, READER, ISSUER)
-        )?,
-        None
-    );
-    assert!(!held(
-        "linked after unlink",
-        <A as OwnerReaders<D>>::oidc_linked(db, READER)
-    )?);
-    refused(
-        "a session for an inactive reader",
-        <A as OidcSignIn<D>>::reader_session(tx, INACTIVE, NOW),
-        "oidc_reader_inactive",
-    )?;
+    let elsewhere = Who {
+        issuer: "https://another.example.test".to_owned(),
+        ..ada.clone()
+    };
+    assert!(matches!(open(&elsewhere)?, Opening::NotLinked));
+    held("unlink", <A as OutsideIdentity<D>>::unlink(tx, READER))?;
+    assert_eq!(link_of(ISSUER)?, None);
+    assert!(matches!(open(&ada)?, Opening::NotLinked));
     Ok(())
 }
 
@@ -159,11 +118,11 @@ where
     D: Db,
     D::Tx<'c>: Deref<Target = D::Conn>,
     D::Failure: Debug,
-    A: ProviderSessions<D> + OidcSignIn<D> + Reader<D>,
+    A: ProviderSessions<D> + OutsideIdentity<D> + Reader<D>,
 {
     let db: &D::Conn = tx;
-    let token = held("session", <A as OidcSignIn<D>>::reader_session(tx, READER, NOW))?;
-    let ada = identity(SUBJECT, None, &[]);
+    let token = reader_session::<D, A>(tx, READER)?;
+    let ada = identity(SUBJECT, &[]);
     held(
         "record",
         <A as ProviderSessions<D>>::record(
@@ -172,9 +131,8 @@ where
                 id: SIGN_IN,
                 identity: &ada,
                 role: "reader",
-                principal: Some(READER),
-                reader_token: Some(&token),
-                owner_token: None,
+                principal: READER,
+                token: &token,
                 sealed: None,
             },
             NOW,
@@ -215,25 +173,20 @@ where
     D: Db,
     D::Tx<'c>: Deref<Target = D::Conn>,
     D::Failure: Debug,
-    A: ProviderSessions<D> + OidcSignIn<D> + Reader<D> + Owner<D>,
+    A: ProviderSessions<D> + OutsideIdentity<D> + Reader<D>,
 {
     let db: &D::Conn = tx;
-    let token = held("session", <A as OidcSignIn<D>>::reader_session(tx, READER, NOW))?;
-    let owner = some(
-        "owner session",
-        held("owner session", <A as OidcSignIn<D>>::owner_session(tx, NOW))?,
-    )?;
+    let token = reader_session::<D, A>(tx, READER)?;
     held(
         "record",
         <A as ProviderSessions<D>>::record(
             tx,
             SignIn {
                 id: SIGN_IN,
-                identity: &identity(SUBJECT, None, &[]),
+                identity: &identity(SUBJECT, &[]),
                 role: "administrator",
-                principal: Some(READER),
-                reader_token: Some(&token),
-                owner_token: Some(&owner),
+                principal: READER,
+                token: &token,
                 sealed: Some(SEALED),
             },
             NOW,
@@ -258,21 +211,10 @@ where
             SEALED.to_vec()
         )]
     );
-    assert_eq!(
-        held("owner", <A as Owner<D>>::for_session(db, Some(&owner), NOW + CHECK))?.as_deref(),
-        Some(OWNER)
-    );
     held(
         "confirm as a reader",
         <A as ProviderSessions<D>>::confirmed(tx, SIGN_IN, "reader", None, NOW + CHECK, CONFIRMED),
     )?;
-    assert_eq!(
-        held(
-            "owner after the role changed",
-            <A as Owner<D>>::for_session(db, Some(&owner), NOW + CHECK)
-        )?,
-        None
-    );
     assert_eq!(due(NOW + CHECK)?, NOTHING_DUE);
     let grant = |now: i64| <A as Reader<D>>::grant(db, Some(&token), SOURCE, now);
     held("grant inside the renewed window", grant(NOW + CHECK + CONFIRMED - 1))?;
@@ -333,17 +275,7 @@ where
     let aead = held("key", held("keyset", Keyset::generate())?.aead())?;
     let key = Some(&aead);
     let blank = held("setup", <A as Identity<D>>::setup(db, &env, key))?;
-    assert_eq!(
-        (blank.source, blank.password_sign_in, blank.has_secret),
-        (None, true, false)
-    );
-    assert_eq!(
-        held(
-            "password off without a provider",
-            <A as Identity<D>>::set_password_sign_in(tx, &env, key, false)
-        )?,
-        Err("oidc_required")
-    );
+    assert_eq!((blank.source, blank.has_secret), (None, false));
     save_provider::<D, A>(tx, &env, &aead)?;
     let settings = some(
         "provider",
@@ -365,38 +297,11 @@ where
     let saved = held("setup after save", <A as Identity<D>>::setup(db, &env, None))?;
     assert_eq!((saved.source, saved.has_secret), (Some("admin"), true));
     assert_eq!(saved.issuer.as_deref(), Some(ISSUER));
-    held(
-        "password off",
-        held(
-            "password off",
-            <A as Identity<D>>::set_password_sign_in(tx, &env, key, false),
-        )?,
-    )?;
-    assert!(!held(
-        "password sign-in",
-        <A as Identity<D>>::password_sign_in(db, &env, key)
-    )?);
-    assert_eq!(
-        held("remove without password sign-in", <A as Identity<D>>::remove(tx, &env))?,
-        Err("password_sign_in_required")
-    );
-    held(
-        "password on",
-        held(
-            "password on",
-            <A as Identity<D>>::set_password_sign_in(tx, &env, key, true),
-        )?,
-    )?;
     held("remove", held("remove", <A as Identity<D>>::remove(tx, &env))?)?;
     assert!(held("provider after remove", <A as Identity<D>>::provider(db, &env, key))?.is_none());
     assert_eq!(
         held("setup after remove", <A as Identity<D>>::setup(db, &env, key))?.source,
         None
     );
-    assert_eq!(
-        <A as Identity<D>>::normal_email(" Ada@Example.TEST ").as_deref(),
-        Some(EMAIL)
-    );
-    assert_eq!(<A as Identity<D>>::normal_email("a@b"), None);
     Ok(())
 }

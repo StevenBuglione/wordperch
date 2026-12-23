@@ -4,7 +4,7 @@ use wordperch_crypto::{password, tokens::verifier_matches};
 use wordperch_store::{CachedReads as _, Store};
 
 use super::{LOCKED_SECONDS, MAX_FAILURES, NOT_TRUSTED, Person, Proof, trusted_admin};
-use crate::{Error, Result, token_shaped};
+use crate::{Error, Result, local, token_shaped};
 
 pub(super) const WRONG: Error = Error::Failure("admin_proof_rejected");
 
@@ -15,13 +15,7 @@ struct Known {
 }
 
 fn known(tx: &Transaction<'_>, person: &Person) -> Result<Known> {
-    let password = tx
-        .query_row_cached(
-            "SELECT password_hash FROM reader_account WHERE principal_id=?",
-            [&person.principal],
-            |row| row.get(0),
-        )
-        .optional()?;
+    let password = local::ways::password(tx, &person.principal)?;
     let secret = tx.query_row_cached(
         "SELECT secret_verifier FROM admin_trusted_device WHERE verifier=?",
         [person.session.as_slice()],

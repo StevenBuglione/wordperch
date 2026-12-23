@@ -5,18 +5,22 @@ pub mod sessions;
 
 use std::fmt::Debug;
 
+use wordperch_core::db::Db;
+
 use crate::oidc::Identity;
+use crate::outside::{Linking, Opening, OutsideIdentity};
+use crate::owner::{Claim, Owner, Stay};
 
 const SOURCE: &str = "source";
 const ELSEWHERE: &str = "elsewhere";
 const ORIGIN: &str = "https://library.invalid";
 const READER: &str = "reader";
 const OTHER: &str = "other";
-const INACTIVE: &str = "inactive";
+const UNFINISHED: &str = "unfinished";
 const OWNER: &str = "Owner";
 const ISSUER: &str = "https://id.example.test";
 const SUBJECT: &str = "subject-ada";
-const EMAIL: &str = "ada@example.test";
+pub const CODE: &str = "ccccccccccccccccccccccccccccccccccccccccccc";
 const SIGN_IN: &str = "sign-in";
 const NOW: i64 = 1_000_000;
 const DAY: i64 = 86_400;
@@ -41,15 +45,47 @@ fn some<T>(step: &str, value: Option<T>) -> Result<T, String> {
     value.ok_or_else(|| format!("{step}: nothing came back"))
 }
 
-fn identity(subject: &str, email: Option<&str>, groups: &[&str]) -> Identity {
+fn identity(subject: &str, groups: &[&str]) -> Identity {
     Identity {
         issuer: ISSUER.to_owned(),
         subject: subject.to_owned(),
         role: None,
         sid: Some("sid-1".to_owned()),
         refresh_token: None,
-        email: email.map(str::to_owned),
         groups: groups.iter().map(|g| (*g).to_owned()).collect(),
+    }
+}
+
+fn reader_session<D, A>(tx: &D::Tx<'_>, reader: &str) -> Result<String, String>
+where
+    D: Db,
+    D::Failure: Debug,
+    A: OutsideIdentity<D>,
+{
+    let who = Identity {
+        issuer: "https://sessions.example.test".to_owned(),
+        ..identity(reader, &[])
+    };
+    let linked = held("link", <A as OutsideIdentity<D>>::link(tx, reader, &who, "reader", NOW))?;
+    assert_eq!(linked, Linking::Linked);
+    match held("open", <A as OutsideIdentity<D>>::open(tx, &who, "reader", NOW))? {
+        Opening::Opened { principal, token } => {
+            assert_eq!(principal, reader);
+            Ok(token)
+        }
+        other @ (Opening::NotLinked | Opening::AccountNeeded) => Err(format!("no session: {other:?}")),
+    }
+}
+
+fn owner_session<D, A>(tx: &D::Tx<'_>) -> Result<String, String>
+where
+    D: Db,
+    D::Failure: Debug,
+    A: Owner<D>,
+{
+    match held("claim", <A as Owner<D>>::claim(tx, CODE, OWNER, Stay::Brief, NOW))? {
+        Claim::Success(session) => Ok(session),
+        other @ (Claim::Invalid | Claim::Unavailable | Claim::RateLimited) => Err(format!("no owner: {other:?}")),
     }
 }
 
@@ -73,7 +109,7 @@ macro_rules! accounts_contract {
         $crate::accounts_contract!(@check $db, $accounts, $fresh, $begin,
             sessions::an_invitation_needs_an_owner_session);
         $crate::accounts_contract!(@check $db, $accounts, $fresh, $begin,
-            permissions::the_owner_lists_readers_and_their_sign_in_emails);
+            permissions::the_owner_lists_every_reader);
         $crate::accounts_contract!(@check $db, $accounts, $fresh, $begin,
             permissions::permissions_come_from_groups_until_the_owner_sets_them);
         $crate::accounts_contract!(@check $db, $accounts, $fresh, $begin,
@@ -81,7 +117,7 @@ macro_rules! accounts_contract {
         $crate::accounts_contract!(@check $db, $accounts, $fresh, $begin,
             oidc::a_pending_sign_in_is_taken_once_with_its_binding);
         $crate::accounts_contract!(@check $db, $accounts, $fresh, $begin,
-            oidc::a_provider_identity_links_to_one_reader);
+            oidc::a_provider_identity_opens_only_the_account_it_was_linked_to);
         $crate::accounts_contract!(@check $db, $accounts, $fresh, $begin,
             oidc::a_provider_logout_ends_its_sign_ins);
         $crate::accounts_contract!(@check $db, $accounts, $fresh, $begin,

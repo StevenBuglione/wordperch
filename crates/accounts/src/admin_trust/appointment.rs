@@ -197,8 +197,7 @@ pub fn begin(store: &Store, request: NewAdminRequest<'_>, now: i64) -> Result<Ne
     store.write(|tx| {
         let person = person(tx, token, now)?;
         may_start(tx, &person, request.grounds, now)?;
-        account.open(tx, &person.principal, now)?;
-        local::adopt(tx, &person.session, now)?;
+        account.open(tx, &person.principal, Some(&person.session), now)?;
         let device_secret = match request.grounds {
             NewAdminGrounds::Appointed => {
                 make_admin(tx, &person, now)?;

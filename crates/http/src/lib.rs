@@ -161,12 +161,12 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type AccountsDisplay: wordperch_accounts_api::display::Display<wordperch_store::Sqlite>;
     type AccountsHousehold: wordperch_accounts_api::household::Household<wordperch_store::Sqlite>;
     type AccountsIdentity: wordperch_accounts_api::identity::Identity<wordperch_store::Sqlite>;
-    type AccountsInvitations: wordperch_accounts_api::invitations::Invitations<wordperch_store::Sqlite>;
     type AccountPasskeys: wordperch_accounts_api::passkeys::Passkeys<wordperch_store::Sqlite>;
     type AccountsLocal: wordperch_accounts_api::local::Local<wordperch_store::Sqlite>;
     type AccountsKavita: wordperch_accounts_api::kavita::Kavita<wordperch_store::Sqlite>;
     type AccountsKeys: wordperch_accounts_api::keys::Keys<wordperch_store::Sqlite>;
     type AccountsOidcSignIn: wordperch_accounts_api::oidc_sign_in::OidcSignIn<wordperch_store::Sqlite>;
+    type AccountsOutside: wordperch_accounts_api::outside::OutsideIdentity<wordperch_store::Sqlite>;
     type AccountsOwner: wordperch_accounts_api::owner::Owner<wordperch_store::Sqlite>;
     type AccountsOwnerReaders: wordperch_accounts_api::owner_readers::OwnerReaders<wordperch_store::Sqlite>;
     type AccountsPermissions: wordperch_accounts_api::permissions::Permissions<wordperch_store::Sqlite>;
@@ -324,12 +324,12 @@ impl Services for Tested {
     type AccountsDisplay = wordperch_accounts::Accounts;
     type AccountsHousehold = wordperch_accounts::Accounts;
     type AccountsIdentity = wordperch_accounts::Accounts;
-    type AccountsInvitations = wordperch_accounts::Accounts;
     type AccountPasskeys = wordperch_accounts::passkeys::Authenticator;
     type AccountsLocal = wordperch_accounts::Accounts;
     type AccountsKavita = wordperch_accounts::Accounts;
     type AccountsKeys = wordperch_accounts::Accounts;
     type AccountsOidcSignIn = wordperch_accounts::Accounts;
+    type AccountsOutside = wordperch_accounts::Accounts;
     type AccountsOwner = wordperch_accounts::Accounts;
     type AccountsOwnerReaders = wordperch_accounts::Accounts;
     type AccountsPermissions = wordperch_accounts::Accounts;

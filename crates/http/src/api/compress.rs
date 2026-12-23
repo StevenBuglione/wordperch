@@ -206,8 +206,7 @@ mod tests {
         let display = false;
         for plain in [
             Route::Setup(Setup::Claim),
-            Route::Setup(Setup::KavitaSignIn),
-            Route::Setup(Setup::Invite),
+            Route::Setup(Setup::Retired),
             Route::Devices(Devices::PairingCreate),
             Route::Devices(Devices::PairingExchange("a".into())),
             Route::Keys(Keys::ReaderCreate),

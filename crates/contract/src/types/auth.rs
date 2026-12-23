@@ -16,31 +16,11 @@ pub struct SignInMethods {
     #[wire(optional)]
     pub word_perch: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[wire(optional, description = "Always false: a library no longer signs anyone in")]
     pub kavita: Option<bool>,
     #[serde(default)]
     #[wire(optional, nullable)]
     pub oidc: Option<OidcMethod>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase")]
-#[wire(
-    description = "A Kavita API key, or a Kavita username and password that the server exchanges for the key once and does not keep."
-)]
-pub struct SignInRequest {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
-    pub key: Option<String>,
-    #[serde(default)]
-    #[wire(optional, nullable, max_length = 128)]
-    pub username: Option<String>,
-    #[serde(default)]
-    #[wire(optional, nullable, format = "password", max_length = 256)]
-    pub password: Option<String>,
-    #[serde(default)]
-    #[wire(optional, nullable, pattern = "^[A-Za-z0-9_-]{43}$")]
-    pub invitation: Option<String>,
 }
 
 #[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -71,12 +51,18 @@ pub struct PasskeyFinish {
 #[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AccountInvitationRequest {
-    #[wire(min_length = 3, max_length = 64)]
-    pub username: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(
         optional,
-        description = "Existing reader who must also prove control of their active session"
+        min_length = 3,
+        max_length = 64,
+        description = "Left out for a reader who already has a username"
+    )]
+    pub username: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "The existing reader this code opens, with everything they have"
     )]
     pub reader_id: Option<String>,
 }
@@ -89,6 +75,15 @@ pub struct AccountEnrollment {
     pub password: String,
     #[wire(pattern = "^[A-Za-z0-9_-]{43}$")]
     pub invitation: String,
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AccountFinish {
+    #[wire(min_length = 3, max_length = 64)]
+    pub username: String,
+    #[wire(format = "password", min_length = 15)]
+    pub password: String,
 }
 
 #[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -122,6 +117,12 @@ pub struct AccountRecoveryCode {
 impl std::fmt::Debug for AccountInvitationRequest {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AccountInvitationRequest").finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for AccountFinish {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AccountFinish").finish_non_exhaustive()
     }
 }
 
