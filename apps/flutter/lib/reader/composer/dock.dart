@@ -9,6 +9,7 @@ import '../../ui/cover_tint.dart';
 import '../../ui/navigation_mark.dart';
 import '../../ui/phone_tab_fold.dart';
 import '../../ui/wp_glyph.dart';
+import '../live/talk.dart';
 import '../portrait_dock.dart';
 import 'book_tint.dart';
 import 'composer.dart';
@@ -25,6 +26,7 @@ class ChatDock extends StatefulWidget {
     required this.labels,
     required this.safeBottom,
     required this.talk,
+    this.live,
     super.key,
   });
   final ChatDesk desk;
@@ -33,6 +35,7 @@ class ChatDock extends StatefulWidget {
   final List<DockButton> tabs;
   final Widget? Function(double presence) dock;
   final VoidCallback? talk;
+  final LiveTalk? live;
   bool get alone => tabs.isEmpty;
 
   @override
@@ -160,6 +163,7 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
     final height = desk.height.value;
     final low = math.min(50.0, height);
     final grown = lerpDouble(50, height, turn)!;
+    widget.live?.buttonShown.value = widget.active && v > .8;
     final compose = lerpDouble(50, width - 58 + 58 * focus, turn)!;
     final bottom = lerpDouble(6, 0, focus * turn)!;
     final dock = v <= 0 ? widget.dock(1 - present) : null;
@@ -245,6 +249,7 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
 
                                 panel: panel,
                                 talk: widget.talk,
+                                live: widget.live,
                               ),
                             ),
                           ),

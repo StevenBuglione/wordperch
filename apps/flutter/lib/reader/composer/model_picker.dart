@@ -16,9 +16,26 @@ Future<PickedModel?> pickModel(
   ChatModels models,
   ModelId? current, {
   ValueNotifier<ThinkingLevel>? thinking,
-}) => Navigator.of(
-  context,
-).push(_PickerRoute(models, current, thinking, reduced: motion(context, 1)));
+  Listenable? leaving,
+}) async {
+  final navigator = Navigator.of(context);
+  final route = _PickerRoute(
+    models,
+    current,
+    thinking,
+    reduced: motion(context, 1),
+  );
+  void leave() {
+    if (route.isActive) navigator.removeRoute(route);
+  }
+
+  leaving?.addListener(leave);
+  try {
+    return await navigator.push(route);
+  } finally {
+    leaving?.removeListener(leave);
+  }
+}
 
 class _PickerRoute extends PopupRoute<PickedModel> {
   _PickerRoute(

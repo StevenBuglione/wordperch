@@ -9,15 +9,19 @@ import 'data/reading_settings.dart';
 import 'domain/chat_attachment.dart';
 import 'reader/application.dart';
 import 'reader/composer/desk.dart';
+import 'reader/composer/dock.dart';
 import 'reader/composer/extras.dart';
 import 'reader/composer/page.dart';
 import 'reader/device_style.dart';
 import 'reader/listen_view.dart';
+import 'reader/live/session.dart';
+import 'reader/live/talk.dart';
 import 'reader/voice/talk.dart';
 import 'reader/workspace_control.dart';
 import 'speech/speaker.dart';
 import 'speech/speech_input.dart';
 import 'studio/chat_preview/frame.dart';
+import 'studio/chat_preview/live.dart';
 import 'studio/chat_preview/server.dart';
 import 'studio/chat_preview/speech.dart';
 import 'studio/library.dart';
@@ -45,6 +49,7 @@ Future<void> _start() async {
     final style = DeviceStyle(await ReadingSettings.open(null));
     final library = StudioLibrary('standard');
     final server = ChatPreviewState();
+    late final ChatPreviewClient client;
     final look = PreviewLook(
       width: double.tryParse(query['w'] ?? '') ?? 402,
       height: double.tryParse(query['h'] ?? '') ?? 874,
@@ -54,7 +59,7 @@ Future<void> _start() async {
     final app = GlobalKey();
     final api = library.open(
       tv: false,
-      wrap: (inner) => ChatPreviewClient(inner, server, library.books),
+      wrap: (inner) => client = ChatPreviewClient(inner, server, library.books),
     );
     final steps = PreviewSteps(app, server, style, look);
     runApp(
@@ -69,6 +74,8 @@ Future<void> _start() async {
           child: ChatExtras(
             pick: previewFile,
             thinking: ValueNotifier(ThinkingLevel.balanced),
+            live: (opening) =>
+                steps.live = PreviewLive(client, opening, voice: 'Marin'),
             child: VoiceScope(
               sampleConversation,
               audio: SampleAudio.new,
@@ -106,6 +113,7 @@ class PreviewSteps {
   final ChatPreviewState server;
   final DeviceStyle style;
   final PreviewLook look;
+  PreviewLive? live;
 
   static const names = {
     'new': 'New chat',
@@ -117,6 +125,15 @@ class PreviewSteps {
     'unsent': 'Not sent',
     'offline': 'Offline',
     'unconnected': 'No AI account',
+    'talk': 'Talk',
+    'talkListening': 'Talk while listening',
+    'live-connecting': 'Connecting',
+    'live-listening': 'Listening',
+    'live-thinking': 'Thinking',
+    'live-speaking': 'Speaking',
+    'live-interrupted': 'Interrupted',
+    'live-muted': 'Muted',
+    'live-reconnecting': 'Reconnecting',
   };
 
   List<PreviewStep> get all => [
@@ -182,6 +199,18 @@ class PreviewSteps {
     (element) => (element as StatefulElement).state as WorkspaceControl,
   );
 
+  ChatDock? get dock => _find(
+    (element) => element.widget is ChatDock,
+    (element) => element.widget as ChatDock,
+  );
+
+  LiveTalk? get talking => switch (dock?.live) {
+    final now? when now.session != null => now,
+    _ => null,
+  };
+
+  void talk() => dock?.talk?.call();
+
   Future<void> listen() async {
     final chat = desk;
     final book = chat?.chat.book;
@@ -224,6 +253,21 @@ class PreviewSteps {
     }
     final chat = desk;
     if (chat == null) return;
+    if (name.startsWith('live-')) {
+      final phase = LivePhase.values.byName(name.substring(5));
+      if (talking == null) {
+        workspace?.showChat();
+        chat.fresh();
+        talk();
+      }
+      live?.hold(phase);
+      return;
+    }
+    if (talking case final now?) {
+      await now.end();
+      now.gone();
+    }
+    workspace?.showChat();
     if (chat.chat.responding) await chat.chat.stop();
     chat.focus.unfocus();
     if (server.offline || !server.connected) {
@@ -232,8 +276,17 @@ class PreviewSteps {
       await chat.chat.refreshModels();
     }
     chat.clear();
-    if (name != 'listening') workspace?.stopListening();
+    if (!name.toLowerCase().endsWith('listening')) {
+      workspace?.stopListening();
+    }
     switch (name) {
+      case 'talk':
+        chat.fresh();
+        talk();
+      case 'talkListening':
+        chat.fresh();
+        await listen();
+        talk();
       case 'listening':
         chat.fresh();
         await listen();

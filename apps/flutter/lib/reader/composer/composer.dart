@@ -12,6 +12,8 @@ import '../../ui/haptics.dart';
 import '../../ui/level_bars.dart';
 import '../../ui/morph_mark.dart';
 import '../../ui/wp_glyph.dart';
+import '../live/stage.dart';
+import '../live/talk.dart';
 import 'chips.dart';
 import 'copy.dart';
 import 'desk.dart';
@@ -52,12 +54,14 @@ class Composer extends StatefulWidget {
     required this.settled,
     required this.panel,
     required this.talk,
+    this.live,
     super.key,
   });
   final ChatDesk desk;
   final double width, settled;
   final ValueNotifier<ComposerPanel> panel;
   final VoidCallback? talk;
+  final LiveTalk? live;
 
   @override
   State<Composer> createState() => ComposerState();
@@ -82,6 +86,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
       ..moved.addListener(_left)
       ..draft.addListener(_typed);
     speech.words.addListener(_refresh);
+    widget.live?.addListener(_refresh);
   }
 
   @override
@@ -90,6 +95,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
       ..removeListener(_refresh)
       ..moved.removeListener(_left)
       ..draft.removeListener(_typed);
+    widget.live?.removeListener(_refresh);
     speech.dispose();
     settle.dispose();
     scroll.dispose();
@@ -259,6 +265,12 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
   void _send() {
     if (!desk.hasDraft || desk.offline) return;
     Haptics.press();
+    if (widget.live case final live?
+        when live.active && desk.attachments.isEmpty) {
+      live.session!.type(desk.draft.text.trim());
+      desk.clear();
+      return;
+    }
     unawaited(desk.send());
   }
 
@@ -462,6 +474,9 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
   }
 
   String get _hint {
+    if (widget.live case final live? when live.active) {
+      return liveStatus(live.session!);
+    }
     if (desk.offline) return ChatCopy.offline;
     if (desk.answering) return ChatCopy.answering;
     if (desk.chat.messages.isNotEmpty) return ChatCopy.followUp;
@@ -599,7 +614,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
               child: child,
             ),
           ),
-          child: switch (second) {
+          child: switch ((widget.live?.active ?? false) ? '' : second) {
             'mic' => FutureBuilder<bool>(
               key: const ValueKey('mic'),
               future: canDictate,
@@ -626,6 +641,8 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
         gap(3),
         MorphButton(
           shape,
+          key: widget.live?.talkButton,
+          motion: (widget.live?.active ?? false) ? widget.live!.motion : null,
           size: 36,
           enabled: shape != MorphShape.send || ready && !desk.offline,
           label: switch (shape) {

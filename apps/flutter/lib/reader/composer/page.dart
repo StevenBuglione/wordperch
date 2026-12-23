@@ -6,7 +6,6 @@ import '../../data/catalog.dart';
 import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
 import '../../ui/paper_glow.dart';
-import '../../ui/scroll_edge.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
 import '../chat/chats.dart';
@@ -112,7 +111,7 @@ class ChatPage extends StatelessWidget {
                 left: 0,
                 right: 0,
                 height: edge.top + header + 14,
-                child: const ScrollEdge(top: true, shade: .3, topPlateau: .5),
+                child: _HeaderFade(tone.navigationCanvas),
               ),
             Positioned(
               top: 6,
@@ -172,6 +171,28 @@ class ChatPage extends StatelessWidget {
         ),
       );
     },
+  );
+}
+
+class _HeaderFade extends StatelessWidget {
+  const _HeaderFade(this.page);
+  final Color page;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            for (final cover in const [1.0, .96, .8, .42, .12, 0.0])
+              page.withValues(alpha: cover),
+          ],
+          stops: const [0, .5, .66, .82, .93, 1],
+        ),
+      ),
+    ),
   );
 }
 

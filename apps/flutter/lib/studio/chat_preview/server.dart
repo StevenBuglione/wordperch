@@ -5,7 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../data/api.dart';
+import '../../reader/live/session.dart';
 import 'answers.dart';
+
+typedef PreviewTurn = ({bool reader, String words, String? cited});
 
 class ChatPreviewState extends ChangeNotifier {
   bool _offline = false, _connected = true, failNext = false, _slow = false;
@@ -117,6 +120,77 @@ class ChatPreviewClient extends http.BaseClient {
     },
   ];
 
+  static List<Json> _speakers(List<(String, String)> voices) => [
+    for (final (name, about) in voices)
+      {
+        'id': name.toLowerCase(),
+        'name': name,
+        'description': about,
+        'language': 'en',
+      },
+  ];
+
+  static Json _agent(
+    String id,
+    String name,
+    String place,
+    String? provider,
+    List<Json> voices, {
+    String? problem,
+  }) => {
+    'id': id,
+    'name': name,
+    'destination': place,
+    'provider': ?provider,
+    'paidBy': 'READER',
+    'allowed': true,
+    'languages': <String>[],
+    'voices': voices,
+    'voice': voices.firstOrNull?['id'],
+    'samples': true,
+    'typed': true,
+    'interrupts': true,
+    'actions': <String>[],
+    'problem': ?problem,
+    if (problem != null) 'account': id,
+  };
+
+  final _agents = <Json>[
+    _agent(
+      'chatgpt',
+      'ChatGPT',
+      'OpenAI',
+      'chatgpt',
+      _speakers([
+        ('Marin', 'Warm and unhurried'),
+        ('Cedar', 'Low and steady'),
+        ('Coral', 'Bright and quick'),
+        ('Sage', 'Calm and precise'),
+        ('Verse', 'Lively, with a dry edge'),
+      ]),
+    ),
+    _agent(
+      'home',
+      'Home voice',
+      'your server',
+      null,
+      _speakers([('Alto', 'Clear and light'), ('Bass', 'Deep and slow')]),
+    ),
+  ];
+  String _speaker = 'chatgpt';
+
+  Future<http.StreamedResponse> _voices(http.BaseRequest request) async {
+    final parts = request.url.pathSegments;
+    final id = parts.last;
+    final agent = _agents.where((a) => a['id'] == id).firstOrNull;
+    if (agent != null && request is http.Request && request.body.isNotEmpty) {
+      final change = jsonDecode(request.body) as Json;
+      agent['voice'] = change['voice'] ?? agent['voice'];
+      if (change['chosen'] == true) _speaker = id;
+    }
+    return _reply({'agents': _agents, 'chosen': _speaker});
+  }
+
   int get _now => DateTime.now().millisecondsSinceEpoch;
 
   void _seed() {
@@ -215,6 +289,12 @@ class ChatPreviewClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = request.url.path.replaceFirst('/api/v2/', '');
+    if (path.startsWith('me/voice/agents') && !path.endsWith('/sample')) {
+      return _voices(request);
+    }
+    if (path.endsWith('/sample') && path.startsWith('me/voice/')) {
+      return http.StreamedResponse(Stream.value(List.filled(148000, 0)), 200);
+    }
     if (!path.startsWith('me/ai/')) return inner.send(request);
     if (state.offline) throw http.ClientException('offline', request.url);
     final raw = request is http.Request && request.body.isNotEmpty
@@ -414,17 +494,40 @@ class ChatPreviewClient extends http.BaseClient {
     _tell({'type': 'task', 'task': _tasks[task]});
   }
 
-  void addTurns(String id, List<({bool reader, String words})> turns) {
-    if (!_messages.containsKey(id)) return;
+  String saveTalk(
+    LiveOpening opening,
+    List<PreviewTurn> turns,
+    Duration spent,
+  ) {
+    final book = books.where((b) => b['id'] == opening.book).firstOrNull;
+    final id = opening.thread ?? 'chat-${++_sequence}';
+    final rows = _messages[id] ??= [];
+    _threads[id] ??= {
+      'id': id,
+      'mode': 'ask',
+      'title': _titled(turns.first.words),
+      'book': ?book?['id'],
+      'bookTitle': ?book?['title'],
+      'choice': _recent.first,
+      'createdAt': _now,
+    };
     for (final turn in turns) {
-      final row = _message(
-        id,
-        turn.reader ? 'reader' : 'assistant',
-        turn.words,
+      rows.add(
+        _message(
+          id,
+          turn.reader ? 'reader' : 'assistant',
+          turn.words,
+          cited: turn.cited,
+        ),
       );
-      _messages[id]!.add(row);
-      _tell({'type': 'message', 'message': row});
     }
+    _threads[id] = {
+      ..._threads[id]!,
+      'updatedAt': _now,
+      'messages': rows.length,
+    };
+    _tell({'type': 'thread', 'thread': _threads[id]});
+    return id;
   }
 
   Future<void> _stop(String task) async {

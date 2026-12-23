@@ -85,6 +85,7 @@ abstract final class ChatCopy {
   static const mute = 'Mute';
   static const unmute = 'Unmute';
   static const captions = 'Captions';
+  static const type = 'Type';
   static const typeInstead = 'Type instead';
   static const end = 'End';
   static const keepReading = 'Keep reading';

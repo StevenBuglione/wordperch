@@ -132,7 +132,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   Destination? searchOrigin;
   bool sidebar = false;
   ChatHub? _hub;
-  ChatHub get hub => _hub ??= ChatHub(context, session, rememberChat);
+  ChatHub get hub => _hub ??= ChatHub(
+    context,
+    session,
+    opened: rememberChat,
+    listening: listening,
+    read: (book) => unawaited(read(book)),
+  );
 
   void selectTab(Destination next) {
     if (newChat && next == Destination.ask && selected == next) {
@@ -1060,6 +1066,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
               safeBottom: widget.safeBottom,
               dock: dock,
               talk: hub.talk,
+              live: hub.live,
               tabs: [
                 for (final item in Destination.visible(
                   prefs,
