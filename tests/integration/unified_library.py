@@ -90,6 +90,7 @@ def upstream(name):
 
 
 def add(wp, owner, server):
+    wp.add_plugin("wordperch-kavita", owner)
     body = {
         "provider": "kavita",
         "location": f"http://127.0.0.1:{server.server_port}",
