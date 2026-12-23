@@ -704,7 +704,7 @@ class _ReplyState extends State<_Reply> with SingleTickerProviderStateMixin {
                 clipBehavior: Clip.none,
                 child: SizedBox(
                   width: double.infinity,
-                  child: AnswerText(body, 20, book: true),
+                  child: AnswerText(body, 20, book: true, arriving: true),
                 ),
               ),
             ),
