@@ -181,10 +181,11 @@ themselves, and tools can't act in them. **Codex Talk proposes nothing.** It act
 
 ## Consent
 
-The reader sees the agent's name and where their voice goes before a talk opens. For the owner's service and for plugins
-they must agree first. The agreement covers one destination: a new address asks again. They can take it back under
-**Voice options**. Codex needs no second question, because the reader signed in to that account themselves. The screen
-still names it and says where the audio goes.
+The reader sees the agent's name and where their voice goes before a talk opens. The owner's service has no name of its
+own, so it is called "Home voice". Its address appears only where the screen says where the voice goes. For the owner's
+service and for plugins they must agree first. The agreement covers one destination: a new address asks again. They can
+take it back under **Voice options**. Codex needs no second question, because the reader signed in to that account
+themselves. The screen still names it and says where the audio goes.
 
 Readers set Talk up in **Settings › Voice and chats**, and can change it under **Voice options** during a talk:
 

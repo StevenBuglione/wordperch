@@ -12,6 +12,7 @@ use crate::Intelligence;
 use crate::harness::Talk;
 
 pub const SERVER: &str = "server";
+const UNNAMED: &str = "Home voice";
 const REPLY: Duration = Duration::from_secs(30);
 const MONOGRAM: &str = "V";
 
@@ -148,10 +149,9 @@ impl Connect for Intelligence {
             };
             abilities.voices = chosen.voices.iter().map(named).collect();
         }
-        let host = service.host();
         let payer = if key.is_some() { Payer::Owner } else { Payer::Nobody };
         Ok(Arc::new(Remote {
-            about: about(SERVER, host.clone(), host, None, payer),
+            about: about(SERVER, UNNAMED.to_owned(), service.host(), None, payer),
             abilities,
             format: format.clone(),
             dial: Arc::new(Entrance {
