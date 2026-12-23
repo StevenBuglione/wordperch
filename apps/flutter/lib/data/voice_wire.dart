@@ -20,6 +20,7 @@ export 'api/models.g.dart'
         VoiceEnded,
         VoiceHeard,
         VoiceListen,
+        VoiceMute,
         VoiceOpen,
         VoiceOutcome,
         VoicePerformed,
@@ -27,6 +28,7 @@ export 'api/models.g.dart'
         VoiceReplies,
         VoiceServerMessage,
         VoiceSpeaking,
+        VoiceSpeech,
         VoiceStopped,
         VoiceText,
         VoiceUnclear;

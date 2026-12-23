@@ -65,11 +65,17 @@ pub struct VoiceOpen {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub tracked: Option<bool>,
+    #[wire(
+        description = "Asks for one continuous conversation: the microphone stays open from `listen` until `mute`, and the reader interrupts by talking. Needs `numbered`. A server that can do it says `live` in `connected`."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub live: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[wire(
-    description = "Opens one listening window: only then is the reader's speech passed on. It closes when their words are heard in full, on `cancel`, or after 30 seconds."
+    description = "Passes the reader's speech on from now. In a `live` conversation that lasts until `mute`. Otherwise it is one listening window, which closes when their words are heard in full, on `cancel`, or after 30 seconds."
 )]
 pub struct VoiceListen {
     #[wire(constant = "listen")]
@@ -87,9 +93,20 @@ pub struct VoiceText {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
-#[wire(description = "Closes the listening window and silences the answer under way.")]
+#[wire(
+    description = "Silences the answer under way. It also closes the listening window, except in a `live` conversation."
+)]
 pub struct VoiceCancel {
     #[wire(constant = "cancel")]
+    pub r#type: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "Stops passing the reader's speech on in a `live` conversation, until the next `listen`. The answer under way goes on, and what the reader had already said is still answered."
+)]
+pub struct VoiceMute {
+    #[wire(constant = "mute")]
     pub r#type: String,
 }
 
@@ -123,6 +140,21 @@ pub struct VoiceConnected {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub actions: Option<Vec<String>>,
+    #[wire(description = "Present when the app asked for a continuous conversation and this is one.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub live: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "The reader started to talk. Nothing more comes of `answer` or any before it, so the app silences it at once and drops what it hasn't played. `answer` is 0 before the first one. Sent only in a `live` conversation, once for each turn."
+)]
+pub struct VoiceSpeech {
+    #[wire(constant = "speech")]
+    pub r#type: String,
+    pub turn: i64,
+    pub answer: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -180,6 +212,12 @@ pub struct VoiceHeard {
     pub r#type: String,
     pub text: String,
     pub r#final: bool,
+    #[wire(
+        description = "The turn these words belong to, in a `live` conversation. The words of one turn can arrive after the reader has started the next."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub turn: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -386,6 +424,7 @@ voice_union! {
         "listen" => Listen(VoiceListen),
         "text" => Text(VoiceText),
         "cancel" => Cancel(VoiceCancel),
+        "mute" => Mute(VoiceMute),
         "replies" => Replies(VoiceChooseReplies),
         "end" => End(VoiceEnd),
         "place" => Place(VoiceAt),
@@ -402,6 +441,7 @@ voice_union! {
         "answer" => Answer(VoiceAnswer),
         "speaking" => Speaking(VoiceSpeaking),
         "stopped" => Stopped(VoiceStopped),
+        "speech" => Speech(VoiceSpeech),
         "action" => Action(VoiceAction),
         "question" => Question(VoiceQuestion),
         "unclear" => Unclear(VoiceUnclear),

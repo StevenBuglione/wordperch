@@ -104,6 +104,7 @@ impl CodexProvider {
             provider: self.clone(),
             abilities: Abilities {
                 typed: true,
+                interrupts: true,
                 voices: voices.unwrap_or_default(),
                 ..Abilities::default()
             },

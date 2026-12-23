@@ -428,6 +428,15 @@ fn answered(booth: &Booth<'_>) -> anyhow::Result<()> {
         "{frames}"
     );
     ensure!(frames.at(1).at("answer") == 1, "{frames}");
+    if let Some(fields) = open.as_object_mut() {
+        fields.insert("live".into(), json!(true));
+    }
+    let live = booth.say(&open, 4)?;
+    let frames = live.json()?.at("frames");
+    ensure!(
+        *frames.at(0) == json!({"type": "connected", "numbered": true, "actions": ["bookmark"], "live": true}),
+        "{frames}"
+    );
     if let Some(agent) = open.get_mut("agent") {
         *agent = json!("nobody");
     }

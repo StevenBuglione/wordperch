@@ -17,10 +17,14 @@ mod delay;
 mod hello_talk;
 #[path = "intelligence_voice/keeping.rs"]
 mod keeping;
+#[path = "intelligence_voice/live.rs"]
+mod live;
 #[path = "intelligence_voice/samples.rs"]
 mod samples;
 #[path = "intelligence_voice/sessions.rs"]
 mod sessions;
+#[path = "intelligence_voice/together.rs"]
+mod together;
 #[path = "intelligence_voice/world.rs"]
 mod world;
 

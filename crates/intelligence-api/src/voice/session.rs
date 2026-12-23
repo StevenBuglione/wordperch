@@ -73,6 +73,7 @@ pub struct Talk<D: Db, I: Hosts<D>> {
     pub actions: Vec<String>,
     pub numbered: bool,
     pub reading: Reading,
+    pub live: bool,
     pub limits: Limits,
 }
 

@@ -217,6 +217,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
             tracked: open.tracked,
             signed_in: Arc::new(signed_in),
         },
+        live: open.live,
         limits: voice::session::Limits::default(),
     };
     S::AiVoiceSession::talk::<Ports<S>>(talk, socket).await;

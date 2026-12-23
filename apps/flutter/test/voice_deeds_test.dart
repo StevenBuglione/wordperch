@@ -186,6 +186,30 @@ void main() {
     },
   );
 
+  test('everything goes quiet before the book is read aloud', () async {
+    final order = <String>[];
+    deeds
+      ..detach()
+      ..attach(
+        (message) => order.add(message.toJson()['type'] as String),
+        hands.place,
+        quiet: () => order.add('quiet, reading: ${hands.playing}'),
+      );
+    await deeds.perform(move('m1'), wanted: true);
+    expect(order, ['performed']);
+    await deeds.perform(
+      const VoiceAction(action: 'continue', id: 'm2'),
+      wanted: true,
+    );
+    await deeds.perform(move('m3', play: true), wanted: true);
+    expect(order.skip(1), [
+      'quiet, reading: false',
+      'performed',
+      'quiet, reading: true',
+      'performed',
+    ]);
+  });
+
   test('a note is saved only when the server says so', () async {
     askNote();
     expect(deeds.latest?.words, 'Mara lied');

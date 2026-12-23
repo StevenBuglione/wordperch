@@ -38,10 +38,16 @@ class VoiceDeeds extends ChangeNotifier {
   Future<void> _work = Future.value();
   Future<void> settled = Future.value();
   VoidCallback? onPlaying;
+  VoidCallback? _quiet;
   bool readsOn = false;
 
-  void attach(void Function(VoiceClientMessage) send, ReaderPlace opened) {
+  void attach(
+    void Function(VoiceClientMessage) send,
+    ReaderPlace opened, {
+    VoidCallback? quiet,
+  }) {
     _send = send;
+    _quiet = quiet;
     _told = opened;
     _watch?.cancel();
     _watch = Timer.periodic(const Duration(seconds: 1), (_) => _follow());
@@ -50,7 +56,7 @@ class VoiceDeeds extends ChangeNotifier {
 
   void detach() {
     if (_send == null) return;
-    _send = null;
+    _send = _quiet = null;
     _watch?.cancel();
     unawaited(hands.refreshMarks());
     final deed = latest;
@@ -146,14 +152,19 @@ class VoiceDeeds extends ChangeNotifier {
         hands.pause();
         return true;
       case 'continue':
-        return hands.play();
+        return _readAloud();
     }
     final to = action.place;
     if (to == null) return false;
     final resume = hands.playing || action.play == true;
     if (!await hands.go((href: to.href, offset: to.offset))) return false;
-    if (resume) await hands.play();
+    if (resume) await _readAloud();
     return true;
+  }
+
+  Future<bool> _readAloud() {
+    _quiet?.call();
+    return hands.play();
   }
 
   void answer({required bool yes}) {

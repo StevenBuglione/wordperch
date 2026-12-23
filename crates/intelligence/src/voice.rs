@@ -110,6 +110,7 @@ mod tests {
             actions: Vec::new(),
             numbered: false,
             tracked: false,
+            live: false,
         })
     }
 
@@ -151,6 +152,22 @@ mod tests {
             (Some("hello-talk"), "en-GB")
         );
         assert_eq!((open.actions, open.numbered), (vec!["bookmark".to_owned()], true));
+    }
+
+    #[test]
+    fn a_continuous_conversation_needs_numbered_answers() {
+        for (asked, live) in [
+            (r#""numbered":true,"live":true"#, true),
+            (r#""live":true"#, false),
+            (r#""numbered":true"#, false),
+            (r#""numbered":true,"live":"true""#, false),
+        ] {
+            let first = format!(r#"{{"type":"open","bookId":"b1",{asked}}}"#);
+            let Opening::Open(open) = opening(Some(&first)) else {
+                panic!("opens")
+            };
+            assert_eq!(open.live, live, "{asked}");
+        }
     }
 
     #[test]

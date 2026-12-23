@@ -105,6 +105,52 @@
         {
           "type": "session.update",
           "session": {
+            "type": "realtime",
+            "instructions": "$text",
+            "tools?": [
+              {
+                "type": "function",
+                "name": "bookmark",
+                "description": "$text",
+                "parameters": {
+                  "type": "object",
+                  "properties": {}
+                }
+              },
+              "$many"
+            ],
+            "output_modalities": [
+              "audio"
+            ],
+            "audio": {
+              "input": {
+                "format": {
+                  "type": "audio/pcm",
+                  "rate": 24000
+                },
+                "transcription": {
+                  "model": "whisper-1"
+                },
+                "turn_detection": {
+                  "type": "semantic_vad",
+                  "eagerness": "auto",
+                  "create_response": true,
+                  "interrupt_response": true
+                }
+              },
+              "output": {
+                "format": {
+                  "type": "audio/pcm",
+                  "rate": 24000
+                },
+                "voice?": "$text"
+              }
+            }
+          }
+        },
+        {
+          "type": "session.update",
+          "session": {
             "instructions": "$text",
             "tools?": [
               {
@@ -130,6 +176,39 @@
             },
             "turn_detection": {
               "type": "server_vad"
+            }
+          }
+        },
+        {
+          "type": "session.update",
+          "session": {
+            "instructions": "$text",
+            "tools?": [
+              {
+                "type": "function",
+                "name": "bookmark",
+                "description": "$text",
+                "parameters": {
+                  "type": "object",
+                  "properties": {}
+                }
+              },
+              "$many"
+            ],
+            "modalities": [
+              "audio",
+              "text"
+            ],
+            "voice?": "$text",
+            "input_audio_format": "pcm16",
+            "output_audio_format": "pcm16",
+            "input_audio_transcription": {
+              "model": "whisper-1"
+            },
+            "turn_detection": {
+              "type": "server_vad",
+              "create_response": true,
+              "interrupt_response": true
             }
           }
         },
@@ -167,6 +246,12 @@
         {
           "type": "response.cancel",
           "response_id?": "$text"
+        },
+        {
+          "type": "conversation.item.truncate",
+          "item_id": "$text",
+          "content_index": "$number",
+          "audio_end_ms": "$number"
         }
       ]
     }

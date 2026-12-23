@@ -697,9 +697,9 @@ usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn set_privacy (db : & D ::
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn summary < C : Config < D > > (db : & D :: Conn , reader : & str , now : i64) -> Result < Summary , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn usage (db : & D :: Conn , reader : & str , now : i64) -> Result < Vec < Receipt > , D :: Failure >
 voice::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Opening { Open (Open) , Denied (& 'static str , & 'static str) , Dropped , }
-voice::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Open { pub book : String , pub href : String , pub offset : i32 , pub until : Option < i32 > , pub spoken : bool , pub agent : Option < String > , pub language : String , pub actions : Vec < String > , pub numbered : bool , pub tracked : bool , }
 voice::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Place { pub href : String , pub offset : i32 , }
 voice::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Receipt { pub id : String , pub kind : String , pub target : String , pub undone : bool , pub undoable : bool , }
+voice::# [expect (clippy :: struct_excessive_bools , reason = "the wire format's own fields")] # [derive (Debug , Clone , PartialEq , Eq)] pub struct Open { pub book : String , pub href : String , pub offset : i32 , pub until : Option < i32 > , pub spoken : bool , pub agent : Option < String > , pub language : String , pub actions : Vec < String > , pub numbered : bool , pub tracked : bool , pub live : bool , }
 voice::const MAX_HREF: usize
 voice::const MAX_OFFSET: i32
 voice::const NONE: & str
@@ -732,7 +732,7 @@ voice::session::impl Limits::fn default () -> Self
 voice::session::impl Reading : std :: fmt :: Debug
 voice::session::impl Reading::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 voice::session::pub struct Sample < D : Db , I : Hosts < D > > { pub tasks : std :: sync :: Arc < I :: Tasks > , pub agent : std :: sync :: Arc < dyn VoiceAgent > , pub reader : String , pub voice : Option < String > , pub language : String , }
-voice::session::pub struct Talk < D : Db , I : Hosts < D > > { pub tasks : std :: sync :: Arc < I :: Tasks > , pub agent : std :: sync :: Arc < dyn VoiceAgent > , pub reader : String , pub book : String , pub title : String , pub passage : String , pub spoken : bool , pub language : String , pub voice : Option < String > , pub actions : Vec < String > , pub numbered : bool , pub reading : Reading , pub limits : Limits , }
+voice::session::pub struct Talk < D : Db , I : Hosts < D > > { pub tasks : std :: sync :: Arc < I :: Tasks > , pub agent : std :: sync :: Arc < dyn VoiceAgent > , pub reader : String , pub book : String , pub title : String , pub passage : String , pub spoken : bool , pub language : String , pub voice : Option < String > , pub actions : Vec < String > , pub numbered : bool , pub reading : Reading , pub live : bool , pub limits : Limits , }
 voice::session::trait SessionCalls< D : Db , I : Hosts < D > >
 voice::session::trait SessionCalls< D : Db , I : Hosts < D > >::fn deny (socket : & impl Wire , code : & str , words : & str) -> impl Future < Output = () > + Send
 voice::session::trait SessionCalls< D : Db , I : Hosts < D > >::fn sample < C : Config < D > > (sample : Sample < D , I > , tell : impl FnOnce (Result < Vec < u8 > , Unheard >) + Send ,) -> impl Future < Output = () > + Send

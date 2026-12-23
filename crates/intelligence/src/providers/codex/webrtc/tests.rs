@@ -291,3 +291,63 @@ async fn loopback_webrtc_roundtrips_audio_transcripts_and_interrupt() {
     session.close().await;
     remote_task.abort();
 }
+
+async fn heard(session: &mut WebRtcSession, whole: bool) -> Vec<Output> {
+    let mut before = Vec::new();
+    loop {
+        match next_output(session).await {
+            Some(Output::Heard { last, .. }) if last == whole => return before,
+            Some(output) => before.push(output),
+            None => return before,
+        }
+    }
+}
+
+async fn sounding(session: &mut WebRtcSession) -> u32 {
+    for _ in 0..16 {
+        if let Some(Output::Audio { answer, .. }) = next_output(session).await {
+            return answer;
+        }
+    }
+    0
+}
+
+#[tokio::test]
+async fn talking_over_an_answer_drops_the_rest_of_it_and_the_next_one_is_heard() {
+    let pending = PendingWebRtc::prepare_at(Some(IpAddr::V4(Ipv4Addr::LOCALHOST)))
+        .await
+        .unwrap();
+    let (remote, answer_sdp) = RemotePeer::accept(pending.offer()).await;
+    let (event_tx, event_rx) = mpsc::channel(16);
+    let (tone_tx, tone_rx) = mpsc::channel(32);
+    let (peak_tx, _peaks) = mpsc::channel(16);
+    let remote_task = tokio::spawn(remote.run(event_rx, tone_rx, peak_tx));
+    let mut session = pending
+        .connect(&answer_sdp, Vec::new(), Duration::from_secs(5))
+        .await
+        .unwrap();
+    let say = async |event: serde_json::Value| event_tx.send(event.to_string()).await.unwrap();
+    let tones = async |count: usize| {
+        for _ in 0..count {
+            tone_tx.send(sine_frame()).await.unwrap();
+        }
+    };
+
+    say(json!({"type": "turn.done", "turn": {"role": "user", "transcript": "Tell me."}})).await;
+    heard(&mut session, true).await;
+    tones(4).await;
+    assert_eq!(sounding(&mut session).await, 1);
+
+    say(json!({"type": "input_transcript.added", "item": {"text": "Wait"}})).await;
+    heard(&mut session, false).await;
+    tones(6).await;
+    say(json!({"type": "turn.done", "turn": {"role": "assistant", "transcript": "Old."}})).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    say(json!({"type": "turn.done", "turn": {"role": "user", "transcript": "Wait, who?"}})).await;
+    assert_eq!(heard(&mut session, true).await, [], "nothing of the old answer");
+    tones(4).await;
+    assert_eq!(sounding(&mut session).await, 2);
+
+    session.close().await;
+    remote_task.abort();
+}

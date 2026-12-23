@@ -223,6 +223,16 @@ pub(crate) struct Device {
     pub(crate) session: tokio::task::JoinHandle<()>,
 }
 
+fn unmoved() -> Reading {
+    Reading {
+        href: "c1.xhtml".into(),
+        offset: 0,
+        until: None,
+        tracked: false,
+        signed_in: Arc::new(|| true),
+    }
+}
+
 impl World {
     pub(crate) fn folder(&self) -> &std::path::Path {
         self.dir.path()
@@ -240,14 +250,7 @@ impl World {
     }
 
     pub(crate) fn talk_with(&self, agent: Arc<dyn VoiceAgent>, reader: &str, limits: Limits, numbered: bool) -> Device {
-        let reading = Reading {
-            href: "c1.xhtml".into(),
-            offset: 0,
-            until: None,
-            tracked: false,
-            signed_in: Arc::new(|| true),
-        };
-        self.talk_reading(agent, reader, limits, numbered, reading)
+        self.talk_reading(agent, reader, limits, numbered, unmoved())
     }
 
     pub(crate) fn talk_reading(
@@ -256,6 +259,25 @@ impl World {
         reader: &str,
         limits: Limits,
         numbered: bool,
+        reading: Reading,
+    ) -> Device {
+        self.conversation(agent, reader, limits, (numbered, false), reading)
+    }
+
+    pub(crate) fn live_with(&self, agent: Arc<dyn VoiceAgent>, limits: Limits) -> Device {
+        self.conversation(agent, "ann", limits, (true, true), unmoved())
+    }
+
+    pub(crate) fn live_reading(&self, agent: Arc<dyn VoiceAgent>, reading: Reading) -> Device {
+        self.conversation(agent, "ann", Limits::default(), (true, true), reading)
+    }
+
+    fn conversation(
+        &self,
+        agent: Arc<dyn VoiceAgent>,
+        reader: &str,
+        limits: Limits,
+        (numbered, live): (bool, bool),
         reading: Reading,
     ) -> Device {
         let (to, incoming) = mpsc::channel(16);
@@ -273,6 +295,7 @@ impl World {
             actions: wordperch_harness_api::ACTIONS.map(str::to_owned).to_vec(),
             numbered,
             reading,
+            live,
             limits,
         };
         let session = tokio::spawn(async move {

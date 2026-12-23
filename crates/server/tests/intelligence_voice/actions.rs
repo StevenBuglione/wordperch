@@ -79,39 +79,80 @@ fn every() -> Vec<String> {
     ACTIONS.map(str::to_owned).to_vec()
 }
 
+fn scripted() -> (mpsc::UnboundedSender<Output>, Arc<dyn VoiceAgent>) {
+    let (agent, lines) = mpsc::unbounded_channel();
+    let named = |name: &str| name.to_owned();
+    let about = About {
+        id: named("scripted"),
+        name: named("Scripted"),
+        label: named("Scripted voice"),
+        monogram: named("S"),
+        destination: named("nowhere"),
+        supplier: None,
+        connects: None,
+        kept: None,
+        payer: Payer::Nobody,
+        asks: false,
+        route: named("scripted"),
+        provider: named("scripted"),
+        account: None,
+        sign_in: None,
+        codes: Codes::default(),
+    };
+    let abilities = Abilities {
+        actions: every(),
+        ..Abilities::default()
+    };
+    let voice = Scripted {
+        about,
+        abilities,
+        lines: std::sync::Mutex::new(Some(lines)),
+    };
+    (agent, Arc::new(voice))
+}
+
 impl Session {
     pub(crate) async fn open(world: &World, reader: &str, reading: Reading) -> Self {
-        let (agent, lines) = mpsc::unbounded_channel();
-        let named = |name: &str| name.to_owned();
-        let about = About {
-            id: named("scripted"),
-            name: named("Scripted"),
-            label: named("Scripted voice"),
-            monogram: named("S"),
-            destination: named("nowhere"),
-            supplier: None,
-            connects: None,
-            kept: None,
-            payer: Payer::Nobody,
-            asks: false,
-            route: named("scripted"),
-            provider: named("scripted"),
-            account: None,
-            sign_in: None,
-            codes: Codes::default(),
-        };
-        let abilities = Abilities {
-            actions: every(),
-            ..Abilities::default()
-        };
-        let voice = Scripted {
-            about,
-            abilities,
-            lines: std::sync::Mutex::new(Some(lines)),
-        };
-        let mut device = world.talk_reading(Arc::new(voice), reader, Limits::default(), true, reading);
+        let (agent, voice) = scripted();
+        let device = world.talk_reading(voice, reader, Limits::default(), true, reading);
+        Self::connected(device, agent).await
+    }
+
+    pub(crate) async fn live(world: &World, reading: Reading) -> Self {
+        let (agent, voice) = scripted();
+        Self::connected(world.live_reading(voice, reading), agent).await
+    }
+
+    async fn connected(mut device: Device, agent: mpsc::UnboundedSender<Output>) -> Self {
         assert_eq!(device.json().await["type"], "connected");
         Self { device, agent, turn: 0 }
+    }
+
+    pub(crate) fn starts(&mut self) {
+        self.turn += 1;
+        self.tells(self.turn, "", false);
+    }
+
+    fn tells(&self, turn: u32, words: &str, last: bool) {
+        let text = words.to_owned();
+        self.agent.send(Output::Heard { turn, text, last }).unwrap();
+    }
+
+    pub(crate) fn again(&self, action: &str, turn: u32) {
+        let action = action.to_owned();
+        self.agent.send(Output::Proposed { action, turn }).unwrap();
+    }
+
+    pub(crate) async fn coughs(&mut self) {
+        self.starts();
+        self.tells(self.turn, "", true);
+        assert_eq!(self.device.json().await["type"], "speech");
+        assert_eq!(self.device.json().await["text"], "");
+    }
+
+    pub(crate) async fn late(&mut self, words: &str, turn: u32) {
+        self.tells(turn, words, true);
+        assert_eq!(self.device.json().await["turn"], turn);
     }
 
     pub(crate) async fn says(&mut self, words: &str) {
@@ -120,14 +161,16 @@ impl Session {
     }
 
     pub(crate) async fn heard(&mut self, words: &str, last: bool) {
-        let (turn, text) = (self.turn, words.to_owned());
-        self.agent.send(Output::Heard { turn, text, last }).unwrap();
-        assert_eq!(self.device.json().await["type"], "heard", "{words}");
+        self.tells(self.turn, words, last);
+        let mut frame = self.device.json().await;
+        if frame["type"] == "speech" {
+            frame = self.device.json().await;
+        }
+        assert_eq!(frame["type"], "heard", "{words}");
     }
 
     pub(crate) fn proposes(&self, action: &str) {
-        let (action, turn) = (action.to_owned(), self.turn);
-        self.agent.send(Output::Proposed { action, turn }).unwrap();
+        self.again(action, self.turn);
     }
 
     pub(crate) async fn asks(&mut self, words: &str, action: &str) -> Value {

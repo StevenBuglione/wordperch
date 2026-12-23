@@ -20,6 +20,7 @@ pub struct Receipt {
     pub undoable: bool,
 }
 
+#[expect(clippy::struct_excessive_bools, reason = "the wire format's own fields")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Open {
     pub book: String,
@@ -32,6 +33,7 @@ pub struct Open {
     pub actions: Vec<String>,
     pub numbered: bool,
     pub tracked: bool,
+    pub live: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,6 +68,7 @@ pub fn opening(frame: Option<&str>) -> Opening {
         Some(Value::Object(_) | Value::Array(_)) => return Opening::Dropped,
         Some(value) => primitive(Some(value)).and_then(|v| int_or_null(&v)).unwrap_or(-1),
     };
+    let numbered = open.get("numbered") == Some(&Value::Bool(true));
     Opening::Open(Open {
         book,
         href: string(&open, "href").unwrap_or_default(),
@@ -75,8 +78,9 @@ pub fn opening(frame: Option<&str>) -> Opening {
         agent: short(string(&open, "agent")),
         language: short(string(&open, "language")).unwrap_or_default(),
         actions: named(open.get("actions")),
-        numbered: open.get("numbered") == Some(&Value::Bool(true)),
+        numbered,
         tracked: open.get("tracked") == Some(&Value::Bool(true)),
+        live: numbered && open.get("live") == Some(&Value::Bool(true)),
     })
 }
 

@@ -1,3 +1,4 @@
+mod playback;
 mod session;
 mod turns;
 
@@ -17,6 +18,7 @@ use wordperch_harness::{
     Translator,
 };
 
+use playback::Playback;
 use session::{refusal, setup};
 use turns::{Answers, Hearing};
 
@@ -38,6 +40,7 @@ struct Realtime {
     stage: Stage,
     answers: Answers,
     hearing: Hearing,
+    playback: Playback,
 }
 
 fn text<'a>(message: &'a Value, at: &str) -> &'a str {
@@ -67,6 +70,7 @@ impl Translator for Realtime {
             stage: Stage::Greeting,
             answers: Answers::default(),
             hearing: Hearing::default(),
+            playback: Playback::default(),
         })
     }
 
@@ -79,6 +83,7 @@ impl Translator for Realtime {
             }
             Input::Audio(pcm) if self.stage == Stage::Talking => {
                 self.answers.asks();
+                self.playback.passes(pcm.len());
                 replies.send(&json!({"type": "input_audio_buffer.append", "audio": STANDARD.encode(pcm)}));
             }
             Input::Text(question) if self.stage == Stage::Talking => self.typed(&question, replies),
@@ -105,7 +110,18 @@ impl Realtime {
         if let Some(cancel) = self.answers.interrupt() {
             replies.send(&cancel);
         }
+        self.playback.forget();
         self.hearing.interrupt();
+    }
+
+    fn talked_over(&mut self, item: &str, replies: &mut Replies) {
+        if !self.hearing.starts(item, replies) {
+            return;
+        }
+        self.answers.talked_over();
+        if let Some(cut) = self.playback.cut() {
+            replies.send(&cut);
+        }
     }
 
     fn told(&mut self, message: &Value, replies: &mut Replies) {
@@ -122,7 +138,9 @@ impl Realtime {
             }
             (Stage::Greeting | Stage::Settling, "error") => replies.fail(refusal(message, true)),
             (Stage::Talking, "error") => {
-                self.answers.unasked();
+                if !session::already_over(message) {
+                    self.answers.unasked();
+                }
                 if session::ends(message) {
                     replies.fail(refusal(message, false));
                 }
@@ -135,10 +153,13 @@ impl Realtime {
     fn event(&mut self, kind: &str, message: &Value, replies: &mut Replies) {
         let item = text(message, "/item_id");
         match kind {
-            "input_audio_buffer.speech_started" => self.hearing.starts(item),
+            "input_audio_buffer.speech_started" => self.talked_over(item, replies),
             "input_audio_buffer.committed" => {
-                if self.hearing.waits(item) {
-                    self.answers.expect();
+                self.talked_over(item, replies);
+                self.hearing.waits();
+                self.answers.expect();
+                if let Some(cancel) = self.answers.still_going() {
+                    replies.send(&cancel);
                 }
             }
             "conversation.item.input_audio_transcription.delta" => {
@@ -158,6 +179,8 @@ impl Realtime {
                 let answer = self.answers.number(text(message, "/response_id"));
                 if let (Some(answer), 1..=MOST_SOUND) = (answer, sound.len()) {
                     let pcm = self.answers.whole(sound);
+                    let part = message.get("content_index").and_then(Value::as_u64);
+                    self.playback.sounds(item, part.unwrap_or_default(), pcm.len());
                     self.hearing.after(turns::sound(answer, pcm), replies);
                 }
             }
@@ -195,6 +218,7 @@ impl Realtime {
 
     fn finished(&mut self, message: &Value, replies: &mut Replies) {
         let failed = text(message, "/response/status") == "failed";
+        self.answers.over(text(message, "/response/id"));
         let Some(done) = self.answers.done(text(message, "/response/id")) else {
             return;
         };

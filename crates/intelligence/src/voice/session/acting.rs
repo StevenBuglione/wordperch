@@ -135,8 +135,11 @@ impl<'a> Acting<'a> {
     }
 
     pub(super) fn heard<C: crate::Config>(&mut self, turn: u32, text: &str, last: bool) -> Vec<Value> {
-        self.gate.heard(turn, last);
-        if !last {
+        if last && text.trim().is_empty() {
+            self.gate.unheard(turn);
+            return Vec::new();
+        }
+        if !self.gate.heard(turn, last) {
             return Vec::new();
         }
         text.clone_into(&mut self.said);

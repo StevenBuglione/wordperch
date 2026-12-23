@@ -60,7 +60,10 @@ Conversation sampleConversation(VoiceAgentInfo agent, VoiceDeeds? deeds) =>
 class SampleAudio implements VoiceAudio {
   Timer? _playing;
   @override
-  Future<bool> hear(void Function(Uint8List) chunk) async => true;
+  Future<bool> hear(
+    void Function(Uint8List) chunk, {
+    void Function()? lost,
+  }) async => true;
   @override
   void stopHearing() {}
   @override

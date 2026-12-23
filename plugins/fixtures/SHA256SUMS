@@ -24,4 +24,4 @@ cc4d1bb395179119e28b9f2d0fc019cc22c2ffe25035122befbe699b08f8df7f  ../samples/hel
 a07ebb2cd181d1f87850e11946c596de665c29060ffdff6672a015306f108cb4  ../harnesses/opencode/wordperch-opencode.wasm
 05e492d32610c39bc433bccc6950155583eaf20b982361b1f61ffb14bd3fe83f  ../harnesses/codex/wordperch-codex.wasm
 bc30d28ccebb6a7e28efc906c8e5851400ba19b5091714c2b72b0ab256377a5e  ../harnesses/claude/wordperch-claude.wasm
-8a96e9efc9d51297fa98d0b84b89c1a8270d34529e79b325d4b72a601b4821a1  ../voice-agents/realtime/wordperch-realtime.wasm
+292c61c1dfc4abbe8e3f0fa002c6aa97ce2f5451246e80a81a9e073564a354b0  ../voice-agents/realtime/wordperch-realtime.wasm
