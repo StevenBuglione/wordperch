@@ -316,11 +316,13 @@ fn a_page_that_stops_the_start_is_named_without_what_it_shows() {
 fn the_server_hears_whether_google_asked_its_question() {
     let asked = |bench: &Bench<Antigravity>| {
         let outputs = bench.outputs.iter();
-        let kept = outputs.filter_map(|one| match one {
-            Output::Question(passed) => Some(*passed),
-            _ => None,
-        });
-        kept.collect::<Vec<_>>()
+        let mut kept = Vec::new();
+        for one in outputs {
+            if let Output::Question(passed) = one {
+                kept.push(*passed);
+            }
+        }
+        kept
     };
     assert_eq!(asked(&ready()), [false]);
     let mut bench = Bench::<Antigravity>::open(&spec(), talk());
