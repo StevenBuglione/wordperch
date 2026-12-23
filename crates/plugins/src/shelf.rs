@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -7,6 +7,7 @@ use wordperch_contract::types::MarketplaceCategory;
 use wordperch_plugins_api::market::ShelfSource;
 use wordperch_plugins_api::registry::Failure;
 
+use crate::host::Called;
 use crate::manifest::Manifest;
 use crate::{package, reviewed};
 
@@ -164,6 +165,17 @@ impl Shelf {
     pub fn entry(&self, id: &str) -> Option<Entry> {
         let (_, catalog) = self.catalog().ok()?;
         catalog.items.into_iter().find(|entry| entry.id == id)
+    }
+
+    pub(crate) fn called(&self) -> HashMap<String, Called> {
+        let items = self.catalog().map_or_else(|_| Vec::new(), |(_, catalog)| catalog.items);
+        items
+            .into_iter()
+            .map(|entry| {
+                let (name, summary) = (entry.name, entry.summary);
+                (entry.id, Called { name, summary })
+            })
+            .collect()
     }
 
     pub fn package(&self, id: &str) -> Result<Shelved, Failure> {

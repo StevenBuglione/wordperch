@@ -12,6 +12,15 @@ use std::future::Future;
 use wordperch_core::db::Db;
 use wordperch_core::utf16;
 
+pub const CHATGPT_CHOOSES: &str = "ChatGPT's choice";
+
+pub fn shown(model: &str) -> &str {
+    match model {
+        "Codex" | "Codex's choice" => CHATGPT_CHOOSES,
+        named => named,
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModelOption {
     pub id: String,
@@ -323,7 +332,7 @@ pub fn account(option: &ModelOption) -> ModelAccount {
         hint: hint(&option.status),
         ..Model::named(
             &option.label,
-            option.label.strip_suffix(":free").unwrap_or(&option.label),
+            shown(option.label.strip_suffix(":free").unwrap_or(&option.label)),
             free,
             free.then_some("free"),
         )
