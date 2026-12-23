@@ -111,7 +111,13 @@ async fn dispatch<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Route)
     };
     match route {
         Route::List | Route::Remove(_) | Route::Get(_) | Route::Cancel(_) => shop(api, &plugins, call, route).await,
-        _ => update(api, &plugins, call, route).await,
+        Route::Updates
+        | Route::SetUpdates
+        | Route::UpdateAll
+        | Route::Update(..)
+        | Route::Later(..)
+        | Route::Back(..)
+        | Route::NoSuchKind => update(api, &plugins, call, route).await,
     }
 }
 
@@ -155,7 +161,13 @@ async fn shop<S: Services>(
             private(reply.headers_mut());
             reply
         }
-        _ => return Err(not_found()),
+        Route::Updates
+        | Route::SetUpdates
+        | Route::UpdateAll
+        | Route::Update(..)
+        | Route::Later(..)
+        | Route::Back(..)
+        | Route::NoSuchKind => return Err(not_found()),
     })
 }
 
@@ -189,7 +201,9 @@ async fn update<S: Services>(
             updates::back(api, plugins, kind, &id).await?;
             private_json(ok, &updates::list(api, plugins).await?)
         }
-        _ => return Err(not_found()),
+        Route::NoSuchKind | Route::List | Route::Remove(_) | Route::Get(_) | Route::Cancel(_) => {
+            return Err(not_found());
+        }
     })
 }
 

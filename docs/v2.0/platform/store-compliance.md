@@ -28,7 +28,7 @@ A build for a store is made with `--dart-define=WORDPERCH_STORE_BUILD=true`. Tha
 - **Open in browser** opens the Plugins page of the owner's own server. It names no plugin and no price;
 - the code that asks the server to install or update refuses before sending anything.
 
-Every other build, such as one the owner installs on their own phone, has all of it. No build script passes the setting yet, because no store build has been made. **Whoever makes one must pass it.**
+Every other build, such as one the owner installs on their own phone, has all of it. `WORDPERCH_STORE_BUILD=true tools/dev/flutter-native android` (or `iphone`) passes the setting. Nothing sets it by default, because no store build has been made. **Whoever makes one must set it.**
 
 ## The rules
 

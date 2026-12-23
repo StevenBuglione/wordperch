@@ -29,7 +29,7 @@ impl Images {
 
     pub fn cancel(&self, program: &str) {
         if let Self::Managed { updates, .. } = self {
-            updates.installs().cancel(program);
+            updates.cancel(program);
         }
     }
 
@@ -51,7 +51,7 @@ impl Images {
         let Self::Managed { updates, .. } = self else {
             return;
         };
-        updates.installs().cancel(program);
+        updates.cancel(program);
         if updates.installable(program) {
             self.request(program);
         }

@@ -67,6 +67,7 @@ pub struct UpdateRecord {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Ask {
     Owner,
+    Queued,
     Idle,
     Tick,
 }
@@ -187,8 +188,20 @@ impl ImageUpdates {
         record.is_some_and(|record| record.outcome == Outcome::Updated)
     }
 
-    pub async fn forget(&self, program: &str) -> Result<(), Error> {
+    fn unask(&self, program: &str) {
+        self.asked
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(program);
+    }
+
+    pub fn cancel(&self, program: &str) {
+        self.unask(program);
         self.installs.cancel(program);
+    }
+
+    pub async fn forget(&self, program: &str) -> Result<(), Error> {
+        self.cancel(program);
         let _turn = self.turn.lock().await;
         self.records
             .lock()
@@ -203,7 +216,7 @@ impl ImageUpdates {
 
     fn asked(&self, program: &str, ask: Ask, busy: bool) -> bool {
         let mut asked = self.asked.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let wanted = ask == Ask::Owner || asked.contains(program);
+        let wanted = matches!(ask, Ask::Owner | Ask::Queued) || asked.contains(program);
         if wanted && busy {
             asked.insert(program.to_owned());
         } else {
@@ -258,7 +271,7 @@ impl ImageUpdates {
             return;
         }
         match self.plan(program) {
-            Some(plan) => drop(self.check(&plan, (self.clock)(), Ask::Owner).await),
+            Some(plan) => drop(self.check(&plan, (self.clock)(), Ask::Queued).await),
             None => self.installs.settle(program),
         }
     }
@@ -270,7 +283,15 @@ impl ImageUpdates {
         let waits =
             !asked && ask == Ask::Tick && self.only_when_allowed && self.images.current(&program).await.is_some();
         let held = !asked && self.images.held(&program).as_ref() == Some(&plan.recipe.revision);
-        let install = self.installs.start(&program);
+        let install = if ask == Ask::Queued {
+            let Some(install) = self.installs.start_queued(&program) else {
+                self.unask(&program);
+                return None;
+            };
+            install
+        } else {
+            self.installs.start(&program)
+        };
         let (next, record) = if busy {
             let image = self.images.current(&program).await;
             (

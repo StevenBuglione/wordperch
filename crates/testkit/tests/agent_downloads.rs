@@ -403,3 +403,14 @@ fn a_program_asked_for_twice_installs_once_and_can_be_queued_again() {
     assert_eq!(installs.phases(), BTreeMap::from([("claude".into(), Phase::Waiting)]));
     assert_eq!(installs.finished(), 1);
 }
+
+#[test]
+fn an_install_cancelled_before_it_starts_never_starts() {
+    let installs = Arc::new(Installs::default());
+    installs.queue("claude");
+    installs.cancel("claude");
+    assert!(installs.start_queued("claude").is_none());
+    assert!(installs.phases().is_empty());
+    installs.queue("claude");
+    assert!(installs.start_queued("claude").is_some());
+}
