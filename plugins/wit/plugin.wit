@@ -1,4 +1,4 @@
-// WordPerch plugin API 2.3 (#269, #309, #113): the contract between the server's plugin host (crates/plugins, wasmtime)
+// WordPerch plugin API 2.4 (#269, #309, #113, #326): the contract between the server's plugin host (crates/plugins, wasmtime)
 // and a plugin, a WebAssembly component built for wasm32-unknown-unknown with the wordperch-plugin SDK. This folder is
 // the source of truth: the host's and the SDK's bindings are generated from it, and nothing else defines the ABI.
 //
@@ -11,8 +11,8 @@
 // - Each (plugin, caller) pair gets its own instance: a reader (a display acts as its reader), the owner, or the plugin
 //   itself for calls with no caller (schedules, metadata lookups, hooks).
 // - A minor only adds. The package keeps its name, so a plugin built for 2.0 loads unchanged, and a contract added later
-//   (`service`, `media`, `speech`, `music` and each `music-*`) is optional: the host uses it when the manifest declares
-//   it.
+//   (`service`, `media`, `speech`, `music`, each `music-*`, `storage-service` and `backup-storage`) is optional: the host
+//   uses it when the manifest declares it.
 // - Text that is JSON on the wire (endpoint bodies, view trees) stays JSON here. Everything else is typed.
 package wordperch:plugin@2.0.0;
 
@@ -167,6 +167,57 @@ interface media {
 
     /// GETs `path` from the byte `offset` on.
     open: func(path: string, offset: u64) -> result<opened, service-error>;
+}
+
+/// The storage the owner entered for backup copies (API 2.4), for a plugin that provides `backup-storage`. Needs
+/// `network:service`. The host adds the address, the bucket and the key or signature, and shows the plugin none of them.
+/// While the host asks about one file, it refuses every request about another.
+interface storage-service {
+    use service.{service-error};
+
+    /// Encrypted bytes the host holds. A plugin passes them on and can't read them.
+    resource content {
+        size: func() -> u64;
+    }
+
+    /// Where the host wants a file's bytes. A plugin points an answer at it and can't read what arrives.
+    resource receiver {
+        /// The most bytes it takes.
+        size: func() -> u64;
+    }
+
+    enum method { get, head, put, post, delete }
+
+    record request {
+        method: method,
+        /// The file's name, exactly as the host gave it, or empty for the bucket itself. Not encoded.
+        name: string,
+        /// Not encoded either. Names that belong to a signature are refused.
+        query: list<tuple<string, string>>,
+        content-type: option<string>,
+        /// The first byte and how many, for a part of a file.
+        range: option<tuple<u64, u64>>,
+    }
+
+    record answer {
+        status: u16,
+        /// The `ETag` header, quotes included.
+        tag: option<string>,
+        /// The short code in a refusal, such as `SlowDown`. The rest of a refusal stays with the host, because services
+        /// repeat what was signed in it.
+        code: option<string>,
+        /// Seconds, when the service said when to try again.
+        retry-after: option<u32>,
+        /// At most 4 MiB, and empty for a refusal and for `receive`.
+        body: list<u8>,
+    }
+
+    /// Sends a small body of the plugin's own, such as the list of a file's parts. At most 1 MiB.
+    send: func(request: request, body: list<u8>) -> result<answer, service-error>;
+    /// Sends the host's bytes as the body.
+    send-content: func(request: request, content: borrow<content>) -> result<answer, service-error>;
+    /// Asks for bytes and gives them to the host. A refusal gives it nothing.
+    receive: func(request: request, into: borrow<receiver>) -> result<answer, service-error>;
 }
 
 /// Books in the server's library, as far as `library:read` allows.
@@ -541,6 +592,71 @@ interface music-destinations {
     choose: func(id: string) -> result<_, music-failure>;
 }
 
+/// Keeps named files on a storage service (API 2.4). The files are WordPerch's backup copies, already encrypted. The host
+/// decides when to send, checks what arrived, chooses what to delete and restores. A plugin only stores, reads, lists and
+/// deletes the files it is asked about. Names are letters, digits, `-`, `.`, `_` and `/`, at most 512 characters.
+interface backup-storage {
+    use storage-service.{content, receiver};
+
+    /// Why a call failed, in what the owner can do about it.
+    variant storage-failure {
+        /// The service refused the key, or the key may not do this.
+        key-refused,
+        /// The storage is full.
+        no-space,
+        /// There is no such file, or no such upload.
+        not-found,
+        /// The service asked to slow down, with the seconds to wait when it said.
+        busy(option<u32>),
+        /// The service didn't answer.
+        unreachable,
+        /// Anything else, in a short sentence for the owner.
+        failed(string),
+    }
+
+    record stored {
+        name: string,
+        size: u64,
+        /// When it was written, in seconds since 1970 UTC, when the service says.
+        changed: option<s64>,
+    }
+
+    record page {
+        files: list<stored>,
+        /// What to pass as `after` for the next page, or none at the end.
+        next: option<string>,
+    }
+
+    /// An upload that was never finished.
+    record upload {
+        name: string,
+        id: string,
+    }
+
+    /// Stores one whole file, and replaces a file of that name.
+    put: func(name: string, content: borrow<content>) -> result<_, storage-failure>;
+
+    /// Starts sending a file in parts and returns the service's name for the upload. Nothing is listed or readable under
+    /// `name` until `finish`.
+    begin: func(name: string) -> result<string, storage-failure>;
+    /// Sends one part and returns its receipt. Parts count from 1, and all but the last are 8 MiB. Sending the same part
+    /// again replaces it.
+    add: func(name: string, upload: string, part: u32, content: borrow<content>) -> result<string, storage-failure>;
+    /// Joins the parts, in order, into the file.
+    finish: func(name: string, upload: string, receipts: list<string>) -> result<_, storage-failure>;
+    /// Throws an upload's parts away. A finished file of that name stays, and an upload that is gone already is fine.
+    give-up: func(name: string, upload: string) -> result<_, storage-failure>;
+    /// The uploads under `prefix` that were never finished, or none when the service can't list them.
+    unfinished: func(prefix: string) -> result<list<upload>, storage-failure>;
+
+    /// Reads `length` bytes from `offset`, or fewer at the end of the file.
+    read: func(name: string, offset: u64, length: u64, into: borrow<receiver>) -> result<_, storage-failure>;
+    /// The files whose names start with `prefix`, at most `limit` to a page.
+    files: func(prefix: string, after: option<string>, limit: u32) -> result<page, storage-failure>;
+    /// Deletes one file. One that is gone already is fine.
+    delete: func(name: string) -> result<_, storage-failure>;
+}
+
 /// A WordPerch plugin. Every export is required; the SDK supplies empty ones for what a plugin doesn't contribute.
 world wordperch-plugin {
     import log;
@@ -626,6 +742,20 @@ world music-control-host {
 
 world music-destinations-host {
     export music-destinations;
+}
+
+/// What a plugin that provides `backup-storage` adds to `sdk`.
+world backup-storage-plugin {
+    import service;
+    import storage-service;
+    export backup-storage;
+}
+
+/// What the host adds for a plugin that provides `backup-storage`, next to `wordperch-plugin`.
+world backup-storage-host {
+    import service;
+    import storage-service;
+    export backup-storage;
 }
 
 /// A plugin with `testing`, for the server's own fixtures.

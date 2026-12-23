@@ -28,6 +28,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "aead-stream"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a901e5bcd15b4a9555a8f17a608d28ef92cf77bc4aa3b4a0c1a3fce1a9cc0bac"
+dependencies = [
+ "aead",
+]
+
+[[package]]
 name = "aes"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6097,6 +6106,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-backup-storage"
+version = "0.0.0"
+dependencies = [
+ "rusqlite",
+ "wordperch-backup-storage-api",
+ "wordperch-store",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-backup-storage-api"
+version = "0.0.0"
+dependencies = [
+ "bytes",
+ "thiserror 2.0.21",
+ "wordperch-core",
+ "workspace-hack",
+]
+
+[[package]]
 name = "wordperch-board"
 version = "0.0.0"
 dependencies = [
@@ -6193,6 +6222,7 @@ dependencies = [
 name = "wordperch-crypto"
 version = "0.0.0"
 dependencies = [
+ "aead-stream",
  "aes-gcm",
  "argon2 0.5.3",
  "base64 0.23.1",
@@ -6602,6 +6632,7 @@ name = "wordperch-plugins"
 version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
+ "bytes",
  "futures-util",
  "regex",
  "reqwest",
@@ -6619,6 +6650,7 @@ dependencies = [
  "wasmtime",
  "webpki-roots",
  "wordperch-artifacts",
+ "wordperch-backup-storage-api",
  "wordperch-contract",
  "wordperch-core",
  "wordperch-crypto",

@@ -137,12 +137,12 @@ fn accepted_place(address: &str) -> Result<&str, ServiceError> {
             "Enter the storage address with https://, such as https://s3.example.com.",
         ));
     }
-    base(address).map(|_| address).map_err(|error| match error {
-        ServiceError::Refused(reason) if reason.contains("isn't valid") => {
-            refused("The storage address isn't valid. Enter it like https://s3.example.com.")
-        }
-        other => other,
-    })
+    if address.parse::<Url>().is_err() {
+        return Err(refused(
+            "The storage address isn't valid. Enter it like https://s3.example.com.",
+        ));
+    }
+    base(address).map(|_| address)
 }
 
 fn tls(ca: Option<&str>) -> Result<rustls::ClientConfig, ServiceError> {

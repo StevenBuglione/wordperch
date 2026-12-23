@@ -78,6 +78,7 @@ pub(crate) struct State {
     pub(crate) deadline: Instant,
     pub(crate) table: ResourceTable,
     pub(crate) open: usize,
+    pub(crate) backups: Option<crate::running::Turned>,
 }
 
 fn trap(message: impl Into<String>) -> wasmtime::Error {

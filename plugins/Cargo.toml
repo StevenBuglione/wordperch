@@ -10,7 +10,7 @@
 # with the fixtures'.
 [workspace]
 resolver = "3"
-members = ["stump", "kavita", "fixtures/*", "open-library", "samples/*", "sdk/rust", "sdk/library", "sdk/harness", "sdk/cli", "harnesses/opencode", "harnesses/codex", "harnesses/claude", "harnesses/antigravity", "voice-agents/realtime"]
+members = ["stump", "s3-storage", "kavita", "fixtures/*", "open-library", "samples/*", "sdk/rust", "sdk/library", "sdk/harness", "sdk/cli", "harnesses/opencode", "harnesses/codex", "harnesses/claude", "harnesses/antigravity", "voice-agents/realtime"]
 
 [workspace.package]
 version = "0.0.0"

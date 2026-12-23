@@ -14,6 +14,7 @@ pub const MAX_ANSWER: usize = 4 * 1024 * 1024;
 pub const MAX_CONTENT: usize = 16 * 1024 * 1024;
 const MAX_REFUSAL: usize = 64 * 1024;
 const LONGEST_CODE: usize = 64;
+const WORTH_A_THREAD: usize = 256 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Signs {
@@ -184,7 +185,7 @@ impl Storage {
         if path.is_empty() { "/".to_owned() } else { path }
     }
 
-    fn request(&self, asked: &Asked<'_>, now: i64) -> Result<reqwest::RequestBuilder, ServiceError> {
+    fn request(&self, asked: &Asked<'_>, payload: &str, now: i64) -> Result<reqwest::RequestBuilder, ServiceError> {
         if !asked.name.is_empty() && !valid_name(asked.name) {
             return Err(refused("That isn't a name a backup file can have."));
         }
@@ -209,8 +210,8 @@ impl Storage {
             outgoing = outgoing.header(name, value);
         }
         if let Some(signer) = &self.signer {
-            let (payload, stamp) = (digest_of(&asked.body), stamp(now));
-            headers.push(("x-amz-content-sha256".to_owned(), payload.clone()));
+            let stamp = stamp(now);
+            headers.push(("x-amz-content-sha256".to_owned(), payload.to_owned()));
             headers.push(("x-amz-date".to_owned(), stamp.clone()));
             let mut signed = headers.clone();
             signed.push(("host".to_owned(), self.host()));
@@ -220,7 +221,7 @@ impl Storage {
                     path: &path,
                     query: asked.query,
                     headers: &signed,
-                    payload: &payload,
+                    payload,
                 },
                 &stamp,
             );
@@ -250,7 +251,12 @@ impl Storage {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |elapsed| i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX));
-        let outgoing = self.request(&asked, now)?;
+        let payload = if self.signer.is_some() {
+            digest(asked.body.clone()).await?
+        } else {
+            String::new()
+        };
+        let outgoing = self.request(&asked, &payload, now)?;
         let sends = !asked.body.is_empty();
         let outgoing = if sends || matches!(asked.verb, Verb::Put | Verb::Post) {
             outgoing.body(asked.body)
@@ -269,6 +275,15 @@ impl Storage {
         .await
         .map_err(|_| ServiceError::Timeout)?
     }
+}
+
+async fn digest(body: Bytes) -> Result<String, ServiceError> {
+    if body.len() < WORTH_A_THREAD {
+        return Ok(digest_of(&body));
+    }
+    tokio::task::spawn_blocking(move || digest_of(&body))
+        .await
+        .map_err(|_| ServiceError::Failed("The server is stopping.".into()))
 }
 
 async fn told(mut response: Response, most: usize) -> Result<Told, ServiceError> {

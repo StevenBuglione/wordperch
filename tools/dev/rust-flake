@@ -24,6 +24,7 @@ if [[ $kind == source ]]; then
     # The plugin shelf (#316): its catalog, plugins/shelf/blocked.json and links to packages, which are added below.
     plugins/shelf
     # What a plugin declares, which the host and the SDK read from one file.
+    plugins/sdk/rust/src/manifest/backup.rs
     plugins/sdk/rust/src/manifest/declared.rs
     plugins/sdk/rust/src/manifest/harness.rs
     plugins/sdk/rust/src/manifest/music.rs

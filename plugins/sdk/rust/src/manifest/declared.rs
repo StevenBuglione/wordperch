@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use super::backup::BackupStorageSpec;
 use super::harness::HarnessSpec;
 use super::music::MusicSpec;
 use super::voice::{MODEL_SETTING, VoiceSpec};
@@ -9,18 +10,21 @@ const TEXT: &str = "text:read";
 pub const SINCE_MINOR: i32 = 1;
 const PROGRAM_FILES_SINCE: i32 = 2;
 const MUSIC_SINCE: i32 = 3;
+const BACKUPS_SINCE: i32 = 4;
 
 pub const LIBRARY: &str = "library";
 pub const AGENT_HARNESS: &str = "agent-harness";
 pub const READING_ALOUD: &str = "reading-aloud";
 pub const VOICE_AGENT: &str = "voice-agent";
 pub const BACKGROUND_MUSIC: &str = "background-music";
-pub const CONTRACTS: [(&str, u32); 5] = [
+pub const BACKUP_STORAGE: &str = "backup-storage";
+pub const CONTRACTS: [(&str, u32); 6] = [
     (LIBRARY, 1),
     (AGENT_HARNESS, 1),
     (READING_ALOUD, 1),
     (VOICE_AGENT, 1),
     (BACKGROUND_MUSIC, 1),
+    (BACKUP_STORAGE, 1),
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -97,6 +101,7 @@ pub struct Declared<'a> {
     pub harness: Option<&'a HarnessSpec>,
     pub voice: Option<&'a VoiceSpec>,
     pub music: Option<&'a MusicSpec>,
+    pub backup_storage: Option<&'a BackupStorageSpec>,
     pub settings: &'a [&'a str],
 }
 
@@ -181,6 +186,7 @@ impl Declared<'_> {
         match (self.service, asks) {
             (Some(service), true) => service.problems(&mut out),
             (Some(_), false) => out.push(format!("service needs the '{SERVICE}' permission")),
+            (None, true) if self.backup_storage.is_some() => {}
             (None, true) => out.push(format!("'{SERVICE}' needs a service section that names the service")),
             (None, false) => {}
         }
@@ -200,7 +206,28 @@ impl Declared<'_> {
         self.harnessed(&mut out);
         self.voiced(&mut out);
         self.musical(&mut out);
+        self.stored(&mut out);
         out
+    }
+
+    fn stored(&self, out: &mut Vec<String>) {
+        let provides = self.provides.iter().any(|one| one.contract == BACKUP_STORAGE);
+        if self.api_minor < BACKUPS_SINCE && (provides || self.backup_storage.is_some()) {
+            out.push("backupStorage and 'backup-storage' need \"apiMinor\": 4".into());
+        }
+        match (provides, self.backup_storage) {
+            (true, None) => {
+                out.push("backup-storage needs a backupStorage section that says how requests are signed".into());
+            }
+            (false, Some(_)) => out.push("backupStorage needs 'backup-storage' in provides".into()),
+            (true, Some(_)) | (false, None) => {}
+        }
+        let alone = self.provides.len() == 1 && self.permissions == [SERVICE] && self.service.is_none();
+        if provides && !(alone && self.settings.is_empty()) {
+            out.push(format!(
+                "a storage plugin asks for '{SERVICE}' only, has no service section or settings and provides nothing else, because the owner enters the storage's address and key with the backups"
+            ));
+        }
     }
 
     fn musical(&self, out: &mut Vec<String>) {

@@ -66,6 +66,21 @@ WordPerch deletes a file only if all of these are true:
 The copies kept follow the rule for local nightly backups: the newest seven, and one for each of the four weeks before. To remove a copy, the record goes first, so a half-removed copy stops counting as one. Anything unfinished is left alone for two days.
 As a last guard, the plugin host lets the storage plugin touch only the one file name WordPerch asked about, inside `wordperch-backups/`, in the owner's bucket.
 
+## The storage contract
+
+Storage is a plugin contract, `backup-storage`, new in plugin API 2.4. S3 is its first plugin and is built into the server from [`plugins/s3-storage`](../../../plugins/s3-storage). WordPerch keeps everything that matters for safety: the schedule, the encryption, the checks, which copies to keep, and the restore.
+
+| A storage plugin does | WordPerch does |
+|---|---|
+| Stores a file whole, or in 8 MiB parts that only become a file at `finish` | Encrypts first, and hands over a handle the plugin can pass on but not read |
+| Gives an upload up, and lists the ones never finished | Decides when, and never continues a file with the same key after a restart |
+| Reads a range, lists by prefix, deletes one file | Allows a request only about the file it asked for, inside `wordperch-backups/`, with a method that fits the question |
+| Tells failures apart: key refused, no space, not found, busy, unreachable | Waits, tries again and tells the owner |
+
+**The host signs.** Each request goes to the address and bucket the owner entered. The host builds the URL, adds AWS Signature Version 4 and sends it, following no redirect. A plugin gives a method, a name and a query. It never gets the key, the address or the signature, can't add `X-Amz-` fields, and is told only the status and short code of a refusal, because services repeat what was signed in the rest. The signing is checked against [Amazon's published examples](https://docs.aws.amazon.com/AmazonS3/latest/API/sig-v4-header-based-auth.html), and by a stand-in server with its own implementation. A plugin with `"signs": "KEY"` gets the owner's key added as a bearer token instead.
+
+To write one, run `wordperch-plugin new backup-storage my-storage` and follow the `AGENTS.md` it makes. [`hello-storage`](../../../plugins/samples/hello-storage) is a small example.
+
 ## When something fails
 
 | Failure | What the owner sees | What the server does |
