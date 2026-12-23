@@ -223,7 +223,7 @@ fn scaled(mut image: RgbImage, width: u32, height: u32) -> RgbImage {
     image::imageops::resize(&image, width, height, FilterType::Triangle)
 }
 
-fn on_white(source: &DynamicImage) -> RgbImage {
+pub(crate) fn on_white(source: &DynamicImage) -> RgbImage {
     let rgba = source.to_rgba8();
     RgbImage::from_fn(rgba.width(), rgba.height(), |x, y| {
         let [r, g, b, a] = rgba.get_pixel(x, y).0;
@@ -235,7 +235,7 @@ fn on_white(source: &DynamicImage) -> RgbImage {
     })
 }
 
-fn encode(image: &RgbImage) -> Result<Vec<u8>, ComicError> {
+pub(crate) fn encode(image: &RgbImage) -> Result<Vec<u8>, ComicError> {
     use image::ImageEncoder as _;
     let mut out = Vec::new();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 88)

@@ -317,6 +317,9 @@ class BookLight extends StatelessWidget {
                         detailsScroll: detailsScroll,
                         immediate: immediate,
                         spotlight: spotlight,
+                        ground: navigation && mobile
+                            ? Tones.of(context).navigationCanvas
+                            : base,
                       ),
                     );
                   },

@@ -8,7 +8,7 @@ pub use crate::bindings::wordperch::plugin::service::{Answer, Message, ServiceEr
 use crate::test_host::service as host;
 
 #[derive(Debug)]
-pub struct Incoming(host::Incoming);
+pub struct Incoming(pub(crate) host::Incoming);
 
 #[derive(Debug)]
 pub struct Session(host::Session);

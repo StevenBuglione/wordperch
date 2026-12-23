@@ -113,10 +113,15 @@ fn about() -> About {
 
 impl Scene {
     async fn begin() -> Self {
+        Self::opened(true).await
+    }
+
+    async fn opened(helped: bool) -> Self {
         let world = library().await;
         run(
             &world.store,
             "UPDATE reading_resource SET text='Chapter One' || char(10) || 'Mara rowed to the lighthouse' WHERE href='c1.xhtml';
+             UPDATE reading_resource SET text='Chapter Three' || char(10) || 'Corin drowned' WHERE href='c3.xhtml';
              UPDATE reading_block SET end_utf16=40 WHERE id='p2';
              DELETE FROM reading_block WHERE id='p3';
              UPDATE confirmed_reading_range SET end_utf16=40 WHERE href='c1.xhtml';",
@@ -142,7 +147,11 @@ impl Scene {
             said: say,
             opened: open,
         });
-        let mut device = world.helped(agent, Arc::<Desk>::clone(&desk), reading(0));
+        let mut device = if helped {
+            world.helped(agent, Arc::<Desk>::clone(&desk), reading(0))
+        } else {
+            world.shown(agent, reading(0))
+        };
         let offered = opened.recv().await.unwrap();
         assert_eq!(device.json().await["type"], "connected");
         Self {
@@ -162,10 +171,14 @@ impl Scene {
     }
 
     fn calls(&self, answer: u32, call: &str, arguments: &Value) {
+        self.uses("ask_agent", answer, call, arguments);
+    }
+
+    fn uses(&self, name: &str, answer: u32, call: &str, arguments: &Value) {
         let called = Output::Called {
             answer,
             call: call.into(),
-            name: "ask_agent".into(),
+            name: name.into(),
             arguments: arguments.to_string(),
         };
         self.voice.send(called).unwrap();
@@ -241,6 +254,34 @@ async fn the_owners_voice_asks_the_readers_agent_and_says_its_answer() {
         .tools
         .call("show", &picture("Mara rowed to the lighthouse"));
     assert_eq!(late.unwrap_err().reason, "stopped", "a finished turn can't draw");
+}
+
+#[tokio::test]
+async fn a_question_shows_or_is_asked_aloud_and_one_with_a_name_ahead_is_only_warned_about() {
+    let mut scene = Scene::opened(false).await;
+    let ask = |text: &str| json!({"picture": "page", "text": text, "choices": ["Dos", "Tres"]});
+    let page = json!({"picture": "page", "kind": "passage", "quote": "Mara rowed to the lighthouse"});
+    scene.uses("show", 1, "call-1", &page);
+    scene.uses("ask", 1, "call-2", &ask("¿Cuántas noches?"));
+    scene.until("show").await;
+    let shown = scene.until("show").await;
+    let question = &shown["messages"][0]["createSurface"]["dataModel"]["ask"]["text"];
+    assert_eq!(question, "¿Cuántas noches?");
+    scene.uses("ask", 1, "call-3", &ask("¿Corin lo sabía?"));
+    let told = tokio::time::timeout(Duration::from_secs(10), scene.said.recv()).await;
+    let Input::Noticed(note) = told.unwrap().unwrap() else {
+        panic!("a name ahead never makes the voice speak");
+    };
+    assert!(note.contains("don't hint at it"), "{note}");
+    assert!(
+        !note.contains("Corin") && !note.contains("drowned") && !note.contains("aloud"),
+        "{note}"
+    );
+    let gone = json!({"picture": "gone", "text": "¿Cuántas noches?"});
+    scene.uses("ask", 1, "call-4", &gone);
+    let (call, text) = scene.returned().await;
+    assert_eq!(call, "call-4", "the one that was shown is never returned");
+    assert!(text.contains("Ask it aloud"), "{text}");
 }
 
 #[tokio::test]

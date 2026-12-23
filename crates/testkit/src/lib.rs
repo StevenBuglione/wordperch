@@ -5,6 +5,7 @@ pub mod engine;
 mod expected;
 pub mod library;
 pub mod mcp;
+pub mod music;
 #[cfg(feature = "provider-contract")]
 pub mod provider;
 pub mod registry;

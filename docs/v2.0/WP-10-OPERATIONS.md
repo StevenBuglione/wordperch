@@ -60,7 +60,7 @@ Each new alert also goes once to the inbox of the reading account linked for adm
 
 An alert goes away when its cause does. **Not now** hides one for three days.
 
-Once a day the server asks GitHub's public list of WordPerch releases whether a newer version exists. The request carries nothing about the installation, only the generic name `wordperch`. GitHub sees the internet address it comes from, as with any request. `WORDPERCH_UPDATE_CHECK=off` stops it, and `WORDPERCH_UPDATE_URL` points it at a mirror with the same format. The server never updates itself.
+Once a day the server asks GitHub's public list of WordPerch releases whether a newer version exists. The request carries nothing about the installation, only the generic name `wordperch`. GitHub sees the internet address it comes from, as with any request. `WORDPERCH_UPDATE_CHECK=off` stops it, and `WORDPERCH_UPDATE_URL` points it at a mirror with the same format. The server never updates itself. **Your server → Updates** says that a newer version is out and that the person who installed the server updates it. The exact steps for this kind of install are in **Advanced → Server details**, and only while there is a newer version.
 
 Back up the encryption key separately. Keep the original Kavita media and configuration, additional assets and recovery credentials available. A WordPerch snapshot alone cannot rebuild those services. See the [development install](../../deploy/README.md) for volume and transport details.
 

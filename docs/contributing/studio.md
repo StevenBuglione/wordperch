@@ -84,7 +84,7 @@ For the 402 × 874 **iPhone** choose **Author** and **Large library**, then pres
 
 On **iPhone** at 402 × 874, select **Search** and press **Play** for **Find a book by author**. Follow Mae Linden to The Harbour novels. Step 7 opens the current book from the cover stack. Step 9 opens the first volume from its row. Compare the gold and teal light of The River Gate with the blue light of The Last Light. Pause on either book and drag the cover past the Back button to inspect the chapter list. Back returns through the series and author to the same matches. The last step clears the query while keeping Search open. Try the edge gesture by hand on the series page. Reverse the swipe before release to keep the series open. A full swipe should reveal the author without moving the tabs.
 
-On the same iPhone choose **Ask about a book → Recap and test yourself**. Press **Play**. Watch the title, centered playback control and chapter cue as the recap advances. The second moment should be there when you return from the highlighted passage and again when you finish the quiz. Try a short drag, cancel it and then swipe across the text in both directions. [Review the study sequence](studio-review.md#iphone-recap-and-quiz).
+On the same iPhone choose **Ask about a book → Recap and test yourself**. Press **Play**. The recap arrives as an answer in the chat. The tour opens its passage, returns to the same chat, asks for a quiz and answers the first question. To see what a reader without an AI account gets, set **Library** to **No AI account**: the page says so and offers to connect one. The [earlier recap player](studio-review.md#iphone-recap-and-quiz) is no longer part of the app’s Ask page.
 
 On the 402 × 874 iPhone, run **Explain selection → Keep a question open**. Look for the blue sentence about the river above the sheet. After Save, compare the sentence and your unsent question with the view before you opened the note. Minimize Ask and check that the page returns to its original position.
 
@@ -102,7 +102,7 @@ Open **Listen** on the portrait iPhone. Tap **1×** and choose **1.5×**. The ch
 
 In **Phone landscape**, check that Listen folds toward the player beside the tabs. Try cancelling a downward pull and swiping up from the jacket. In **Page controls**, change to Focus, adjust speed and return to Page. Open a selected passage, ask a follow-up and minimize it. The page should reclaim the full width. **Open** brings back the draft and its source. Entering text gives the conversation room above the keyboard. **Catch me up** shows the recap beside its evidence. Try both swiping and using the previous and next buttons.
 
-To check the narrow phone by hand, tap Search and enter `Mae`. Open the author, go back to the results and clear the query. The same text field should still have focus. Open **Quiz feedback** after a wrong answer and compare the passage and next action at both sizes. The [review record](studio-review.md#360--800-portrait-phone) separates design comparisons from browser checks.
+To check the narrow phone by hand, tap Search and enter `Mae`. Open the author, go back to the results and clear the query. The same text field should still have focus. Open **Quiz answer** and check that the reply and the next question fit at both sizes. The [review record](studio-review.md#360--800-portrait-phone) separates design comparisons from browser checks.
 
 ### Review the portrait iPad
 
@@ -141,8 +141,8 @@ The [portrait tablet record](studio-review.md#800--1280-android-tablet) describe
 Choose **Android landscape** (1280 × 800) and **Read from Home**. Keep an eye on the cover as the book opens and Listen collapses. When you return to Home the same book should still be centered in the available space.
 
 - In **Library**, play **Navigate without losing your place**. Home shares the screen with the open sidebar. Collapse it and check that Search returns to the same shelf. Open Details and dismiss the floating sidebar without closing the book.
-- In **Ask about a book**, play **Recap and test yourself**. Compare the recap with the passage beside it. Give a wrong answer. The explanation belongs under the question and the choices should stay still. Open the cited passage, return and advance to the next question.
-- To try a rotation, open **Catch me up**, change the scope, length and perspective, then switch to the portrait Android tablet and back. Repeat with a graded quiz and a draft passage question. Use the same running session.
+- In **Ask about a book**, play **Recap and test yourself**. Open the cited passage and return to the recap. The quiz and its reply should continue in the same chat.
+- To try a rotation, ask for a recap, then switch to the portrait Android tablet and back. Repeat with an answered quiz question and a draft passage question. Use the same running session.
 - In **Page controls**, reverse a turn before release and try a full turn. In **Chapter debrief**, check that you can save a passage or return to the book without opening another menu.
 
 The [landscape Android record](studio-review.md#1280--800-android-landscape) lists the comparison sources and gaps.
@@ -153,7 +153,7 @@ Choose **Small landscape** (1024 × 600) and play **Read from Home**. Look for t
 
 - In **Book details**, play **Explore the book** or tap the author's name. Follow the series heading. Compare the reading position with the volume list. Pull the top of the sheet down to return to the author and tap outside to return to the chapter list.
 - In **Page controls**, turn a spread and tap to bring back the tools. Open **X-Ray**, visit a person and return to the same passage. Start a follow-up in **Explain selection**, minimize it and check the draft when you reopen it.
-- In **Ask about a book**, choose **Catch me up**. All three sets of choices and the full Recap button should fit at standard text size. Open the second moment and its passage, then return and try the quiz.
+- In **Ask about a book**, press the plus button and choose **Catch me up**. Send the request, open the passage under the answer, then return and try the quiz.
 - Switch to **Highlights** and check the single heading above search. Try **Home** with 200% text and confirm the reading position wraps above Resume.
 
 The [small tablet record](studio-review.md#1024--600-small-landscape) separates touch behavior from a desktop browser at the same width.
@@ -201,7 +201,7 @@ For a manual pass, start at Home with the Home tab focused. In the simulated TV 
 1. Press Down and select Resume. Select again for the page controls. Move left from Contents to expand the modes and left again to Listen. Select it. Check the centered Play button before starting audio.
 2. From Play, press Down twice to reach the modes. Move right four times to X-Ray on the standard sample. Select it, then select a person. Go back twice. The first press returns to the guide and the second restores focus on X-Ray above the same chapter.
 3. Try **Focus reading** for speed changes and the black playback view. Use **Revisit a note** to follow a saved note to its passage. Private editing and administration require a personal display.
-4. In **Ask about a book**, press Select twice for the default recap. Return to **Ask about a book**, then press Right and Select to start a quiz. Choose an answer. Check that focus moves to **Next question** while the evidence appears below the question. **Read passage** opens the source.
+4. In **Ask about a book**, select **Ask about The River Gate** and type a recap or quiz request. Check that focus reaches the answer and the follow-up box, and that the answer names its chapter.
 5. Open **Sign in** and try **New code**. The disposable pairing screen uses a sample address and cannot link a real device.
 
 The [TV review record](studio-review.md#1920--1080-tv) separates browser input and recorded motion from physical remote qualification.
@@ -218,7 +218,7 @@ Opening **Notebook** selects **Organize notes**. Play opens the menu, selects a 
 
 Opening **Open a note** selects **Review and trace a note**. Play switches to Practice, reveals the answer, resets the prompt, opens the source, returns, filters by tag, clears the filter and reopens the original note. In manual review, slide across the Note, Explain and Practice control. Lift to select or cancel the gesture to leave the current tab alone.
 
-Opening **Ask** selects **Prepare a question**. Play uses the plus button, stages a recap for the suggested book, checks the model, returns to the draft, opens history and closes it. The tour leaves the draft unsent. Take over to change the book, remove its context, pull either chooser down or drag the history drawer to the left. A short drag springs back. The waveform appears when dictation is available. It enters text in the composer and does not start a live voice session.
+Opening **Ask** selects **Prepare a question**. On a phone, Play opens the book chooser, writes a question about the suggested book, checks the model, returns to the draft, visits the Chats tab and comes back. In landscape it uses the plus button and the history drawer. The tour leaves the draft unsent. Take over to change the book, remove its context, pull either chooser down or drag the history drawer to the left. A short drag springs back. The waveform appears when dictation is available. It enters text in the composer and does not start a live voice session.
 
 Opening **Account menu** selects **Explore settings**. The 11 steps open Quick settings, return to Account and open the full Settings sheet. The tour visits Theme & text → Text size and Notifications, closes each without changing anything and returns to the shelf. To try a change yourself, select a size in Theme & text and check the preview above it. For manual review, use the bell for Inbox and the sliders for Quick settings. Try a short swipe to the right inside Quick settings, then a long one. Open Settings and select Theme & text. Swipe from the leading edge to return, then pull down on the Settings heading to dismiss. Check that an interrupted gesture keeps the current page.
 
@@ -274,7 +274,7 @@ The browser holds accepted images as tab-local files. Their bytes, paths and nam
 
 ### Other workflows
 
-In **Ask about a book**, open the saved conversation, inspect its chapter citation, then return to Chats. Try sending a follow-up or choosing a different sample model. Explanations, quiz grading and recaps use checked study responses. The samples are illustrative and never contact an inference service. The conversations reset with the reader.
+In **Ask about a book**, open the saved conversation, inspect its chapter citation, then return to Chats. Try sending a follow-up or choosing a different sample model. Recaps, quizzes and their replies are written samples. The samples are illustrative and never contact an inference service. The conversations reset with the reader.
 
 In **Revisit a note**, select the saved bridge note. TV goes to its passage, while personal screens show the note or its companion pane. Try **Finish a draft** with sample text, then use Save. Open **Revision history** to inspect the earlier version and use the restore confirmation. These actions run the real editor and history controllers against per-session data.
 

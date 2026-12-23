@@ -15,7 +15,8 @@ pub use session::{Message, Session};
 mod session;
 
 pub const MAX_SENT: usize = 1024 * 1024;
-pub const MAX_RECEIVED: usize = 64 * 1024 * 1024;
+pub const MAX_RECEIVED: u64 = 64 * 1024 * 1024;
+pub const MAX_MEDIA: u64 = 4 * 1024 * 1024 * 1024;
 pub const PART: usize = 64 * 1024;
 const CONNECT: Duration = Duration::from_secs(10);
 const ANSWER: Duration = Duration::from_secs(60);
@@ -248,15 +249,20 @@ impl Service {
         if !request.body.is_empty() {
             outgoing = outgoing.body(request.body);
         }
-        let response = timeout(ANSWER, outgoing.send())
-            .await
-            .map_err(|_| ServiceError::Timeout)?
-            .map_err(|error| failure(&error))?;
-        accepted(&response)?;
-        Ok(Incoming {
-            response,
-            received: 0,
-            rest: Vec::new(),
+        answered(outgoing, MAX_RECEIVED).await
+    }
+
+    pub async fn media(&self, path: &str, offset: u64) -> Result<Media, ServiceError> {
+        let mut outgoing = self.request(Method::GET, path)?;
+        if offset > 0 {
+            outgoing = outgoing.header(reqwest::header::RANGE, format!("bytes={offset}-"));
+        }
+        let incoming = answered(outgoing, MAX_MEDIA).await?;
+        let (start, length) = extent(&incoming, offset)?;
+        Ok(Media {
+            start,
+            length,
+            incoming,
         })
     }
 
@@ -264,6 +270,42 @@ impl Service {
         let key = self.key.as_ref().and_then(|(_, value)| value.to_str().ok());
         let key = key.map(|text| Zeroizing::new(text.trim_start_matches("Bearer ").to_owned()));
         Session::open(self.request(Method::GET, path)?, key).await
+    }
+}
+
+async fn answered(outgoing: reqwest::RequestBuilder, most: u64) -> Result<Incoming, ServiceError> {
+    let response = timeout(ANSWER, outgoing.send())
+        .await
+        .map_err(|_| ServiceError::Timeout)?
+        .map_err(|error| failure(&error))?;
+    accepted(&response)?;
+    Ok(Incoming {
+        response,
+        received: 0,
+        most,
+        rest: Vec::new(),
+    })
+}
+
+fn extent(incoming: &Incoming, offset: u64) -> Result<(u64, Option<u64>), ServiceError> {
+    let ranged = incoming.response.headers().get(reqwest::header::CONTENT_RANGE);
+    let ranged = ranged.and_then(|value| value.to_str().ok()?.strip_prefix("bytes "));
+    match incoming.status() {
+        206 => {
+            let (span, whole) = ranged.and_then(|range| range.split_once('/')).unwrap_or_default();
+            let start = span.split_once('-').and_then(|(start, _)| start.trim().parse().ok());
+            if start != Some(offset) {
+                return Err(ServiceError::Failed(
+                    "The service sent another part of the file than the one asked for.".into(),
+                ));
+            }
+            Ok((offset, whole.trim().parse().ok()))
+        }
+        416 => {
+            let whole = ranged.and_then(|range| range.strip_prefix("*/")?.trim().parse().ok());
+            Ok((whole.unwrap_or(offset), whole))
+        }
+        _ => Ok((0, incoming.response.content_length())),
     }
 }
 
@@ -301,8 +343,16 @@ fn failure(error: &reqwest::Error) -> ServiceError {
 #[derive(Debug)]
 pub struct Incoming {
     response: Response,
-    received: usize,
+    received: u64,
+    most: u64,
     rest: Vec<u8>,
+}
+
+#[derive(Debug)]
+pub struct Media {
+    pub start: u64,
+    pub length: Option<u64>,
+    pub incoming: Incoming,
 }
 
 impl Incoming {
@@ -328,9 +378,12 @@ impl Incoming {
             let Some(chunk) = self.response.chunk().await.map_err(|error| failure(&error))? else {
                 return Ok(None);
             };
-            self.received = self.received.saturating_add(chunk.len());
-            if self.received > MAX_RECEIVED {
-                return Err(ServiceError::Failed("The answer is larger than 64 MiB.".into()));
+            self.received = self
+                .received
+                .saturating_add(u64::try_from(chunk.len()).unwrap_or(u64::MAX));
+            if self.received > self.most {
+                let most = self.most / (1024 * 1024);
+                return Err(ServiceError::Failed(format!("The answer is larger than {most} MiB.")));
             }
             self.rest = chunk.into();
         }

@@ -68,7 +68,7 @@ fn the_kit_refuses_unknown_missing_and_mistyped_fields() {
     assert_eq!(
         check(unknown).1.problems,
         [
-            "unknown fields 'color', 'icon'; the fields are id, name, version, api, apiMinor, description, author, permissions, settings, provides, service, data, reads, harness, voice"
+            "unknown fields 'color', 'icon'; the fields are id, name, version, api, apiMinor, description, author, permissions, settings, provides, service, data, reads, harness, voice, music"
         ]
     );
     assert_eq!(
@@ -171,7 +171,9 @@ fn a_plugin_says_which_contract_service_and_data_it_uses() {
     );
     assert_eq!(
         aloud(|m| m["provides"] = json!([{"contract": "singing", "version": 1}])),
-        ["unknown contract 'singing'; the contracts are library, agent-harness, reading-aloud, voice-agent"]
+        [
+            "unknown contract 'singing'; the contracts are library, agent-harness, reading-aloud, voice-agent, background-music"
+        ]
     );
     assert_eq!(
         aloud(|m| m["permissions"] = json!(["network:service"])),
@@ -307,4 +309,37 @@ fn a_voice_plugin_names_its_path_and_messages_and_asks_for_nothing_else() {
         manifest(|m| m["voice"] = serde_json::Value::Null),
         ["voice-agent needs a voice section that names its path and messages"]
     );
+}
+
+#[test]
+fn a_music_plugin_can_ask_for_nothing_that_tells_what_is_read() {
+    use serde_json::json;
+    let changed = |field: &str, value: serde_json::Value| {
+        let sample = include_str!("../../../samples/hello-music/plugin.json");
+        let mut json: serde_json::Value = serde_json::from_str(sample).expect("the sample");
+        json[field] = value;
+        problems(&json.to_string())
+    };
+    let fine = json!(["network:service", "network:music.example.com", "storage"]);
+    assert_eq!(changed("permissions", fine), Vec::<String>::new());
+    let refused = "a music plugin asks for 'storage' and 'network:' permissions only, and provides nothing else, because it never learns what is read";
+    for permission in [
+        "library:read",
+        "text:read",
+        "library:provide",
+        "library:write",
+        "events:chapter.completed",
+        "events:book.finished",
+        "events:note.created",
+    ] {
+        assert_eq!(
+            changed("permissions", json!(["network:service", permission])),
+            [refused],
+            "{permission}"
+        );
+    }
+    for contract in ["library", "agent-harness", "reading-aloud", "voice-agent"] {
+        let both = json!([{"contract": "background-music", "version": 1}, {"contract": contract, "version": 1}]);
+        assert!(changed("provides", both).iter().any(|one| one == refused), "{contract}");
+    }
 }

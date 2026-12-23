@@ -5,9 +5,11 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../domain/store_build.dart';
 import '../domain/wire_values.dart' show ApiFailure, Json;
 import 'api/operations.g.dart';
 import 'personal.dart';
+import 'store_rules.dart';
 import 'voice_native.dart' if (dart.library.js_interop) 'voice_browser.dart';
 import 'voice_wire.dart';
 
@@ -65,6 +67,7 @@ class Api {
     this.timeout = const Duration(seconds: 30),
     this.device,
     this.uploadTimeout = const Duration(minutes: 10),
+    this.powers = const PluginPowers(),
   }) : personal = isDisplay ? null : personal,
        _client = client,
        _cookies = cookies {
@@ -84,6 +87,7 @@ class Api {
   final SessionCookies? _cookies;
   final Duration timeout, uploadTimeout;
   final Future<Map<String, String>>? device;
+  final PluginPowers powers;
   bool _closed = false;
   void Function()? onUnauthorized;
   final _inFlight = <Completer<void>>{};
@@ -160,6 +164,9 @@ class Api {
     int limit = 32 * 1024 * 1024,
   }) async {
     if (_closed) throw const ApiFailure(0, 'cancelled');
+    if (powers.store && leftOutOfStores.contains(op)) {
+      throw const ApiFailure(403, 'not_in_this_app');
+    }
     if (isDisplay) op = forDisplay(op);
     final uri = address(op, path: path, query: query);
     final abort = cancellation ?? Completer<void>();

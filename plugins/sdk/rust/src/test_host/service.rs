@@ -14,6 +14,7 @@ pub struct ServiceAnswer {
     path: String,
     answer: Result<(Answer, Vec<Vec<u8>>), ServiceError>,
     ending: Option<ServiceError>,
+    whole_only: bool,
 }
 
 impl ServiceAnswer {
@@ -28,6 +29,7 @@ impl ServiceAnswer {
             path: path.to_owned(),
             answer: Ok((answer, parts.iter().map(|part| part.to_vec()).collect())),
             ending: None,
+            whole_only: false,
         }
     }
 
@@ -44,6 +46,12 @@ impl ServiceAnswer {
         if let Ok((answer, _)) = &mut self.answer {
             answer.retry_after = Some(seconds);
         }
+        self
+    }
+
+    #[must_use]
+    pub fn only_from_the_start(mut self) -> Self {
+        self.whole_only = true;
         self
     }
 
@@ -213,6 +221,44 @@ pub(crate) fn send(request: &Request) -> Result<Incoming, ServiceError> {
             },
         })
     })
+}
+
+pub(super) fn part(path: &str, from: u64) -> Result<(u64, Option<u64>, Incoming), ServiceError> {
+    let request = Request {
+        method: "GET".to_owned(),
+        path: path.to_owned(),
+        content_type: None,
+        body: Vec::new(),
+    };
+    let incoming = send(&request)?;
+    let whole_only = current(|state| {
+        let mut answers = state.service.answers.iter();
+        answers.any(|one| one.method == "GET" && one.path == path && one.whole_only)
+    });
+    if incoming.answer.status != 200 {
+        return Ok((0, None, incoming));
+    }
+    let whole = incoming.parts.take().into_iter().flatten().collect::<Vec<u8>>();
+    let length = u64::try_from(whole.len()).unwrap_or(u64::MAX);
+    let start = if whole_only { 0 } else { from.min(length) };
+    let rest = whole
+        .get(usize::try_from(start).unwrap_or(usize::MAX)..)
+        .unwrap_or_default();
+    let parts = rest.chunks(LARGEST_PART).map(<[u8]>::to_vec).collect();
+    let status = match (start, start == length) {
+        (0, _) => 200,
+        (_, true) => 416,
+        (_, false) => 206,
+    };
+    let incoming = Incoming {
+        answer: Answer {
+            status,
+            ..incoming.answer
+        },
+        parts: RefCell::new(parts),
+        ending: incoming.ending,
+    };
+    Ok((start, Some(length), incoming))
 }
 
 pub(crate) fn connect(path: &str) -> Result<Session, ServiceError> {

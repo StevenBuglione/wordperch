@@ -5,11 +5,15 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/chat_answer.dart';
+import '../domain/study_shortcuts.dart';
 import '../reader/annotation_editor.dart';
 import '../reader/book_material.dart';
 import '../reader/chat/composer.dart';
+import '../reader/chat/message.dart';
 import '../reader/chat/phone_passage.dart';
 import '../reader/collection_page.dart';
+import '../reader/composer/turns.dart';
 import '../reader/focus/appearance_controls.dart';
 import '../reader/focus/pace_ruler.dart';
 import '../reader/focus/pace_scale.dart';
@@ -64,6 +68,12 @@ class Driver {
       if (node.widget case TickerMode(enabled: false)) return;
       if (node.widget case Offstage(offstage: true)) return;
       if (node.widget case Visibility(visible: false)) return;
+      if (node.widget case FadeTransition(
+        :final opacity,
+        alwaysIncludeSemantics: true,
+      ) when opacity.isDismissed) {
+        return;
+      }
       elements.add(node);
       if (node case MultiChildRenderObjectElement(
         renderObject: RenderIndexedStack(:final index),
@@ -88,7 +98,18 @@ class Driver {
       if (w is Semantics &&
           w.properties.onTap != null &&
           w.properties.label != null) {
-        found.putIfAbsent(w.properties.label!, () => e);
+        final label = w.properties.label!;
+        found.putIfAbsent(label, () => e);
+        final part = switch (label) {
+          _ when label.startsWith('Choose a model, ') => '@model',
+          _ when label.startsWith('Cited passage, ') => '@cited',
+          _ when label.startsWith('The missing bridge, ') => '@bridgeChat',
+          _ when label.startsWith('Quiz me on ') => '@quizStarter',
+          _ when label == 'Choose a book' || label.endsWith(', Another book') =>
+            '@book',
+          _ => null,
+        };
+        if (part != null) found.putIfAbsent(part, () => e);
         if (e.findAncestorWidgetOfExactType<PhoneQuestionBar>() != null &&
             w.child is Tooltip) {
           found['@restoreQuestion'] = e;
@@ -142,6 +163,13 @@ class Driver {
               e.findAncestorWidgetOfExactType<PhoneMoment>() != null)) {
         found[w.tooltip!] = e;
       }
+      final answer = switch (w) {
+        Answer(:final message) || AssistantTurn(:final message) => message,
+        _ => null,
+      };
+      if (answer != null) {
+        found['answer:${bodyText(answer).split('\n').first}'] = e;
+      }
       if (w is ChatComposer) found['@questionComposer'] = e;
       if (w is ChatComposer && w.controller.draft.text == followUpDraft) {
         found['@questionDraft'] = e;
@@ -183,6 +211,15 @@ class Driver {
   }
 
   Future<void> _tap(String label) async {
+    for (var attempt = 0; attempt < 12; attempt++) {
+      final point = await _reach(label);
+      if (point != null) return _tapPoint(point);
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+    }
+    throw StateError('Control is covered or outside the viewport');
+  }
+
+  Future<Offset?> _reach(String label) async {
     late Element element;
     for (var frame = 0; frame < 4; frame++) {
       element = await _wait(label);
@@ -199,11 +236,34 @@ class Driver {
     final hit = HitTestResult();
     final binding = WidgetsBinding.instance;
     binding.hitTestInView(hit, point, View.of(element).viewId);
-    if (!hit.path.any((entry) => entry.target == render)) {
-      throw StateError('Control is covered or outside the viewport');
-    }
-    await _tapPoint(point);
+    return hit.path.any((entry) => entry.target == render) ? point : null;
   }
+
+  bool get _asking => controls.containsKey('@questionComposer');
+
+  Future<void> _write(String words) async {
+    final draft = TextEditingValue(
+      text: words,
+      selection: TextSelection.collapsed(offset: words.length),
+    );
+    if (controls['@questionComposer']?.widget
+        case final ChatComposer composer) {
+      composer.controller.draft.value = draft;
+    } else {
+      final input = await _wait('@input');
+      ((input as StatefulElement).state as EditableTextState)
+          .updateEditingValue(draft);
+    }
+    await WidgetsBinding.instance.endOfFrame;
+  }
+
+  Future<void> _say(String words) async {
+    await _write(words);
+    await _tap('Send');
+  }
+
+  Future<void> _settled() =>
+      Future<void>.delayed(const Duration(milliseconds: 520));
 
   Future<void> _tapPoint(Offset point) async {
     final binding = WidgetsBinding.instance;
@@ -332,46 +392,43 @@ class Driver {
       }
       return;
     }
-    if (scene == 'recapSetup' ||
-        scene == 'recapStory' ||
-        scene == 'quiz' ||
-        scene == 'quizReview') {
-      await _wait('Catch me up');
-      await Future<void>.delayed(const Duration(milliseconds: 510));
-      if (scene.startsWith('quiz')) {
-        await perform(
-          'Quiz me|text:Quiz me',
-          'text:What is Mara tracing on the map?',
-        );
-        if (scene == 'quizReview') {
-          await _tap('text:Ferry routes');
-        }
-      } else {
-        await perform('Catch me up', 'Recap');
-        if (scene == 'recapStory') await _tap('Recap');
+    if (const {'recapStory', 'quiz', 'quizReview'}.contains(scene)) {
+      await _wait('@model');
+      await Future<void>.delayed(const Duration(milliseconds: 660));
+      if (scene == 'recapStory') {
+        return perform('@catchUp', '@cited|text:The River Gate · Chapter 1');
+      }
+      await perform('@quizMe', 'answer:First question.');
+      if (scene == 'quizReview') {
+        await perform('@quizReply', 'answer:That’s right.');
       }
       return;
     }
     if (scene == 'models' || scene == 'picker') {
       await _wait('@model');
       await Future<void>.delayed(const Duration(milliseconds: 660));
-      await _tap(scene == 'picker' ? 'Choose a book' : '@model');
+      await _tap(scene == 'picker' ? '@book' : '@model');
       return;
     }
     if (scene == 'account' || scene.startsWith('connect')) {
-      final service = scene == 'connectKey' ? 'OpenRouter' : 'ChatGPT';
+      final service = scene == 'connectKey'
+          ? 'text:OpenRouter'
+          : 'text:ChatGPT|text:ChatGPT · Codex';
       if (preset(display()).mobile) {
         await _wait('row:AI accounts');
         await Future<void>.delayed(const Duration(milliseconds: 510));
         await _tap('row:AI accounts');
       }
-      await _wait('text:$service');
+      await _wait(service);
       await Future<void>.delayed(const Duration(milliseconds: 510));
-      await _tap('text:$service');
+      await _tap(service);
       if (scene != 'account') {
-        await _wait('text:Connect');
+        if (display() == 'tv' && scene == 'connectKey') return;
+        const connect =
+            'text:Connect|text:Sign in|text:Add key|text:Scan to sign in';
+        await _wait(connect);
         await Future<void>.delayed(const Duration(milliseconds: 510));
-        await _tap('text:Connect');
+        await _tap(connect);
       }
       return;
     }
@@ -393,7 +450,7 @@ class Driver {
       'mode': 'Reading mode',
       'askPane': tv ? 'Ask about this page' : 'Ask',
       'person': 'X-Ray',
-      'talk': 'Ask',
+      'talk': 'Talk',
       'chapters': 'Contents',
       'display': 'Display',
       'xray': 'X-Ray',
@@ -410,7 +467,6 @@ class Driver {
       await _tap(target);
       await Future<void>.delayed(const Duration(milliseconds: 430));
       if (scene == 'person') await _tap('text:Mara');
-      if (scene == 'talk') await _tap('Talk');
     }
   }
 
@@ -490,6 +546,38 @@ class Driver {
         await _tap(action == '@paceUp' ? 'Faster|@speed' : 'Slower');
       case '@explain' when !tv:
         await explainSelection();
+      case '@catchUp':
+        if (tv) {
+          await _say(CatchUpAsk.recap.prompt);
+        } else if (_asking) {
+          await _tap('@book');
+          await _settled();
+          await _tap('Catch me up');
+          await _settled();
+          await _tap('Send');
+        } else {
+          await _tap('Catch me up');
+        }
+      case '@quizMe':
+        if (controls.containsKey('@quizStarter')) {
+          await _tap('@quizStarter');
+        } else {
+          await _say(CatchUpAsk.quiz.prompt);
+        }
+      case '@quizReply':
+        await _say('One was for the pilot and one was for the keeper.');
+      case '@draftQuestion':
+        if (_asking) {
+          await _tap('Catch me up');
+        } else {
+          await _tap('The River Gate');
+          await _settled();
+          await _write(followUpDraft);
+        }
+      case '@keepModel' when !_asking:
+        await _tap('text:Reading companion');
+      case '@resumeDraft':
+        await _tap(_asking ? 'Close' : 'Write a question');
       case '@followUp' when !tv:
         final composer = await _wait('@questionComposer');
         _recording?.begin();
@@ -657,7 +745,7 @@ class Driver {
           await Future<void>.delayed(const Duration(milliseconds: 440));
         }
         await _tap('Library');
-      case '@back':
+      case '@back' || '@keepModel':
         _recording?.begin();
         final route = controls.values.first;
         if (!await Navigator.maybePop(route)) {
@@ -677,6 +765,9 @@ class Driver {
             break;
           }
         }
+      case '@center'
+          when controls.containsKey('@page') && controls.containsKey(expect):
+        break;
       case '@center':
         await _tap('@focus|@page');
       case '@start':
@@ -796,8 +887,12 @@ class Driver {
     switch (parts.first) {
       case 'accessSwitch':
         final element = await _wait('@accessSwitch');
+        final view = Scrollable.maybeOf(element)?.position;
+        final before = view?.pixels;
         await Scrollable.ensureVisible(element, alignment: .5);
-        await WidgetsBinding.instance.endOfFrame;
+        if (view?.pixels != before) {
+          await WidgetsBinding.instance.endOfFrame;
+        }
         final render = element.findRenderObject()! as RenderBox;
         final point = render.localToGlobal(render.size.center(Offset.zero));
         return jsonEncode({
@@ -937,12 +1032,12 @@ class Driver {
           throw StateError('Select a phone, tablet or wide browser layout');
         }
         final (action, expected) = switch (parts.last) {
-          'books' => ('Choose a book', 'Catch me up'),
-          'prompt' => ('Catch me up', 'Send'),
-          'models' => ('@model', 'text:Model for this chat'),
-          'resume' => ('@back', 'Send'),
+          'books' => ('@book', 'Catch me up'),
+          'prompt' => ('@draftQuestion', 'Send'),
+          'models' => ('@model', 'text:Swift'),
+          'resume' => ('@keepModel', 'Send'),
           'history' => ('All chats', 'text:Chats'),
-          'return' => ('Close', 'Send'),
+          'return' => ('@resumeDraft', 'Send'),
           _ => throw StateError('Unknown draft action'),
         };
         await perform(action, expected);

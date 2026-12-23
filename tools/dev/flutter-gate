@@ -5,10 +5,12 @@
 # Independent checks run side by side, each in its own lane with its own log:
 #   rust     the binaries the comparison runs first, then tools/dev/rust-gate's checks
 #   ship     the Rust server that ships (stable LLVM, fat LTO), the slowest single build
-#   flutter  Flutter review checks, then the Android app (both work in apps/flutter)
+#   flutter  Flutter review checks, then the Android app, then the checks of a built server and web reader
+#            (tools/dev/rust-gate server-run). All work in apps/flutter
 #   reader   the web reader (built from its own staged copy of the app)
 #   compare  the conformance suite on two Rust servers, compared (tools/dev/rust-gate conformance-run): it starts as
 #            soon as the comparison's binaries and the reader exist, while the Rust checks and the shipping build run
+#   files    the Python, Node and Go tests, and the check that no test file is left out (tools/dev/test-files)
 #   perf     the server's instructions per reader request against the recorded baseline (tools/dev/perf-compare)
 # Each lane's log is printed whole once every lane has finished, in that order, so the main gate's log reads as before.
 set -euo pipefail
@@ -46,21 +48,23 @@ lane() {
 
 # A lane marks a stage done with a file the comparison lane waits for.
 mark() { printf 'touch %q' "$work/$1.ready"; }
-lanes=(rust ship flutter reader compare perf)
+lanes=(rust ship flutter reader compare files perf)
 lane rust "tools/dev/rust-gate conformance-build" "$(mark binaries)" "tools/dev/rust-gate check"
 lane ship "tools/dev/rust-gate ship"
-lane flutter "tools/dev/flutter-review check" "tools/dev/flutter-native android"
 lane reader tools/dev/flutter-reader "$(mark reader)"
-# Waits for what the comparison needs; gives up when the lane that would make it has failed.
+lane files "tools/dev/test-files run"
+# Waits for what the comparison and the server checks need; gives up when the lane that would make it has failed.
 await() {
   local needed=$1 owner=$2
   until [[ -e $work/$needed.ready ]]; do
-    [[ $(cat "$work/$owner.status" 2>/dev/null) =~ ^[1-9] ]] && { echo "compare: lane $owner failed" >&2; return 1; }
+    [[ $(cat "$work/$owner.status" 2>/dev/null) =~ ^[1-9] ]] && { echo "await: lane $owner failed" >&2; return 1; }
     sleep 2
   done
 }
 export work
 export -f await
+lane flutter "tools/dev/flutter-review check" "tools/dev/flutter-native android" \
+  "await binaries rust && await reader reader" "tools/dev/rust-gate server-run"
 lane compare "await binaries rust && await reader reader" "tools/dev/rust-gate conformance-run"
 lane perf "await binaries rust && await reader reader" "tools/dev/rust-gate perf-run"
 wait

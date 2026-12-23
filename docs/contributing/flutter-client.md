@@ -455,6 +455,8 @@ tools/dev/flutter-reader
 python3 tests/integration/flutter_contract.py
 ```
 
+The main gate runs the last one too, through `tools/dev/rust-gate server-run`.
+
 The probe launches an isolated server with a temporary database, synthetic upstream and generated multi-block book. It checks sign-in and restart, catalog, chapter verification, idempotent writes, stale progress, reading evidence, note revisions and logout. It requires no household configuration or external service account.
 
 The API client in `apps/flutter/lib/data/api/` (operations, the paired-display mapping, models and typed calls) is generated from the contract, which is generated from the Rust wire types. After an intentional API change, run `tools/dev/cargo xtask contract` and then `tools/dev/cargo xtask dart`. `tools/dev/rust-gate` checks both byte for byte. See [Rust development](rust.md#the-contract-and-the-dart-client). Keep adapters small and test actual responses through the server, including errors and empty replies.
@@ -484,7 +486,7 @@ Run `node --test tests/integration/app_assets.test.mjs` and `python3 tests/integ
 
 Build the Flutter reader and run `python3 tests/integration/flutter_startup.py` to measure the signed-in Home control, the click into Page and resource transfer in fresh and reused browser contexts. The service worker is disabled for these samples to isolate the HTTP cache. Use `--engine firefox` or `--engine webkit` for the other engines. These loopback timings include browser automation overhead. They do not measure device frame times.
 
-On Linux, `python3 tests/integration/flutter_motion.py --sizes phone tablet web --runs 3` measures scrolling through 61 synthetic titles, opening Details and Page, starting and pausing Focus, opening the editor, typing, resizing and saving. The test checks the submitted note after resizing. It needs Chromium and Playwright.
+On Linux, `python3 tests/integration/flutter_motion.py --sizes phone tablet web --runs 3` measures scrolling through 61 synthetic titles (`--books` makes a larger library), opening Details and Page, starting and pausing Focus, opening the editor, typing, resizing and saving. The test checks the submitted note after resizing. It needs Chromium and Playwright.
 
 The table shows medians of three runs in Chromium 156 on Linux with software graphics, on a shared build machine. Home measures time until the signed-in Start control appears. Page starts at the click. Transfer counts use the browser resource timing API with service workers blocked. Memory is the largest observed single renderer RSS high-water mark across the interaction sequence.
 

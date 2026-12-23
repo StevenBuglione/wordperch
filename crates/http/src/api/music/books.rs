@@ -1,0 +1,197 @@
+use std::sync::Arc;
+
+use axum::http::request::Parts;
+use axum::response::Response;
+use wordperch_contract::types::{
+    BookMusic, BookMusicChange, BookMusicSet, ChapterMusic, MusicChapterChange, MusicChoice, MusicChoiceKind,
+    MusicFollowed,
+};
+use wordperch_music_api::{Command, Kind as ItemKind, LONGEST_ID};
+use wordperch_reading_api::music::{BookMusic as _, Choice, Chosen, Kind, Part};
+use wordperch_store::{Error, now};
+
+use super::player::Player;
+use super::{Found, everyone, one, refused};
+use crate::Services;
+use crate::api::Api;
+use crate::api::account::{Call, Stop, ok, trusted, untrusted};
+use crate::api::book::{checked_edition, in_edition, with_book};
+use crate::api::catalog::Reader;
+use crate::api::reading::{param, signed_in};
+
+fn invalid() -> Stop {
+    Stop::Fail(Error::Failure("invalid_music_choice"))
+}
+
+fn shown(choice: Choice, sources: &[Found]) -> MusicChoice {
+    let kept = |text: String| (!text.is_empty()).then_some(text);
+    MusicChoice {
+        available: choice.kind == Kind::None || sources.iter().any(|found| found.id == choice.source),
+        kind: match choice.kind {
+            Kind::Album => MusicChoiceKind::Album,
+            Kind::Playlist => MusicChoiceKind::Playlist,
+            Kind::Track => MusicChoiceKind::Track,
+            Kind::None => MusicChoiceKind::None,
+        },
+        source: kept(choice.source),
+        item: kept(choice.item),
+        title: kept(choice.title),
+    }
+}
+
+async fn answer<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: String,
+    edition: Option<String>,
+) -> Result<Response, Stop> {
+    let chosen = in_edition(api, reader, move |db, user, _| {
+        S::ReadingMusic::chosen(db, user, &book, edition.as_deref())
+    })
+    .await?;
+    let sources = everyone(api, &reader.grant.id).await?;
+    let chapters = chosen.chapters.into_iter().map(|(href, choice)| ChapterMusic {
+        href,
+        music: shown(choice, &sources),
+    });
+    Ok(ok(&BookMusic {
+        on: chosen.on,
+        chapters: chapters.collect(),
+        book: chosen.book.map(|choice| shown(choice, &sources)),
+    }))
+}
+
+pub(super) async fn chosen<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
+    let reader = signed_in(api, parts, false, true).await?;
+    answer(api, &reader, book, param(parts, "edition")).await
+}
+
+async fn picked<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &str,
+    change: &BookMusicChange,
+) -> Result<Option<Option<Choice>>, Stop> {
+    let Some(set) = change.set else {
+        return Ok(None);
+    };
+    let asked = (change.source.as_deref(), change.item.as_deref());
+    match (set, asked) {
+        (BookMusicSet::None, (None, None)) => Ok(Some(Some(Choice::silence()))),
+        (BookMusicSet::Nothing, (None, None)) => Ok(Some(None)),
+        (BookMusicSet::Music, (Some(source), Some(item))) if (1..=LONGEST_ID).contains(&item.len()) => {
+            let found = one(api, reader, source).await?;
+            let item = found.source.find(item).await.map_err(|failure| refused(&failure))?;
+            Ok(Some(Some(Choice {
+                kind: match item.kind {
+                    ItemKind::Album => Kind::Album,
+                    ItemKind::Playlist => Kind::Playlist,
+                    ItemKind::Track => Kind::Track,
+                },
+                source: found.id,
+                item: item.id,
+                title: item.title,
+            })))
+        }
+        _ => Err(invalid()),
+    }
+}
+
+pub(super) async fn set<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String) -> Result<Response, Stop> {
+    if !trusted(api, &call.parts) {
+        return Err(untrusted());
+    }
+    let change: BookMusicChange = call.json(1024 * 1024, "invalid_music_choice").await?;
+    let reader = signed_in(api, &call.parts, false, true).await?;
+    if change.chapters.is_some() && (change.edition.is_none() || change.set.is_none()) {
+        return Err(invalid());
+    }
+    with_book(api, &reader, &book).await?;
+    let picked = picked(api, &reader.grant.id, &change).await?;
+    let (work, edition) = (book.clone(), change.edition.clone());
+    in_edition(api, &reader, move |db, user, _| {
+        if let Some(choice) = picked {
+            let part = match (&change.edition, &change.chapters) {
+                (Some(edition), Some(hrefs)) => Part::Chapters { edition, hrefs },
+                _ => Part::Book,
+            };
+            S::ReadingMusic::choose(db, user, &work, part, choice.as_ref(), now())?;
+        }
+        if let Some(on) = change.on {
+            S::ReadingMusic::switch(db, user, &work, on, now())?;
+        }
+        Ok(())
+    })
+    .await?;
+    answer(api, &reader, book, edition).await
+}
+
+fn wanted(choice: Option<&Choice>) -> Option<&Choice> {
+    choice.filter(|choice| choice.kind != Kind::None)
+}
+
+async fn moved<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &str,
+    before: Option<&Choice>,
+    after: Option<&Choice>,
+) -> Result<bool, Stop> {
+    if let Some(before) = wanted(before)
+        && let Ok(found) = one(api, reader, &before.source).await
+    {
+        let found = &found;
+        let player = Player { api, reader, found };
+        if player.plays_elsewhere().await? {
+            if !player.now().await?.playing {
+                return Ok(false);
+            }
+            if wanted(after).is_none_or(|after| after.source != before.source) {
+                player.tell(&Command::Pause).await?;
+            }
+        }
+    }
+    let Some(after) = wanted(after) else {
+        return Ok(false);
+    };
+    let found = &one(api, reader, &after.source).await?;
+    let player = Player { api, reader, found };
+    if !player.plays_elsewhere().await? {
+        return Ok(false);
+    }
+    if player.place().await?.is_some_and(|place| place.lost) {
+        return Err(refused(&wordperch_music_api::Failure::DestinationGone));
+    }
+    player.tell(&Command::Play(after.item.clone())).await?;
+    Ok(true)
+}
+
+fn same(a: Option<&Choice>, b: Option<&Choice>) -> bool {
+    match (wanted(a), wanted(b)) {
+        (Some(a), Some(b)) => a.source == b.source && a.item == b.item,
+        (a, b) => a.is_none() && b.is_none(),
+    }
+}
+
+pub(super) async fn follow<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String) -> Result<Response, Stop> {
+    if !trusted(api, &call.parts) {
+        return Err(untrusted());
+    }
+    let change: MusicChapterChange = call.json(16_384, "invalid_music_request").await?;
+    let reader = signed_in(api, &call.parts, false, true).await?;
+    checked_edition(api, &reader, &change.edition, false).await?;
+    let edition = change.edition;
+    let chosen = in_edition(api, &reader, move |db, user, _| {
+        S::ReadingMusic::chosen(db, user, &book, Some(&edition))
+    })
+    .await?;
+    let chosen = if chosen.on { chosen } else { Chosen::default() };
+    let (before, after) = (chosen.at(&change.from), chosen.at(&change.to));
+    let changed = !same(before, after);
+    let who = &reader.grant.id;
+    let started = changed && moved(api, who, before, after).await?;
+    let sources = everyone(api, who).await?;
+    Ok(ok(&MusicFollowed {
+        music: after.cloned().map(|choice| shown(choice, &sources)),
+        changed,
+        started,
+    }))
+}

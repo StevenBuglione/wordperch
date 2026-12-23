@@ -42,6 +42,7 @@ mod lists;
 mod marketplace;
 mod mcp;
 mod metadata;
+mod music;
 mod oidc;
 mod opds;
 mod owner;
@@ -106,6 +107,7 @@ pub struct ApiConfig {
     pub ai: wordperch_intelligence_api::settings::AiOptions,
     pub intelligence: Intelligence,
     pub plugins: Plugins,
+    pub music: PathBuf,
     pub upkeep: Upkeep,
 }
 
@@ -173,6 +175,7 @@ pub struct Api<S: Services> {
     plugins: plugins::Held<S>,
     updating: marketplace::Updating,
     speech: speech::Held,
+    music: music::State,
     voice: voice::Held,
     queue: jobs::Queue,
     backups: backups::State,
@@ -206,6 +209,7 @@ impl<S: Services> Api<S> {
             floor: wordperch_intelligence_api::voice::acts::Floor::default(),
             identity: sign_in::Identity::default(),
             speech: speech::Held::default(),
+            music: music::State::default(),
             voice: voice::Held::default(),
             exports: export::Tickets::default(),
             library_setup: tokio::sync::Mutex::new(()),
@@ -269,6 +273,7 @@ impl<S: Services> Api<S> {
         marketplace::start(self);
         home::spawn(self);
         catalog::native::start(self);
+        music::start(self);
     }
 
     pub(crate) fn owns(&self, request: &Request) -> bool {

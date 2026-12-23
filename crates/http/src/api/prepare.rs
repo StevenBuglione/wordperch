@@ -5,7 +5,7 @@ mod eviction;
 mod files;
 mod format;
 mod pages;
-mod ranges;
+pub(in crate::api) mod ranges;
 pub(super) mod routes;
 
 use std::collections::{HashMap, HashSet};

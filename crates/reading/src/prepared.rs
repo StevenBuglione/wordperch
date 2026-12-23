@@ -79,7 +79,7 @@ fn texts(db: &Connection, edition: &str) -> Result<Vec<(String, String)>> {
         .collect::<rusqlite::Result<_>>()?)
 }
 
-struct Others<'a> {
+pub(crate) struct Others<'a> {
     db: &'a Connection,
     read: HashMap<String, Vec<(String, String)>>,
 }
@@ -92,7 +92,7 @@ impl<'a> Others<'a> {
         }
     }
 
-    fn section(&mut self, from: &str, href: &str) -> Result<Option<String>> {
+    pub(crate) fn section(&mut self, from: &str, href: &str) -> Result<Option<String>> {
         if !self.read.contains_key(from) {
             let read = texts(self.db, from)?;
             self.read.insert(from.to_owned(), read);
@@ -157,6 +157,7 @@ pub fn carry_places<L: wordperch_reading_api::library::Library<wordperch_store::
     let texts = Texts::new(sections);
     let mut others = Others::new(db);
     let mut moved = carry_bookmarks::<L>(db, principal, book, edition, &texts, &mut others)?;
+    crate::music::carry(db, principal, book, edition, &texts, &mut others)?;
     let own: Option<(i64, bool)> = db
         .query_row_cached(
             "SELECT COALESCE(saved_at, 0), section_only FROM reading_checkpoint WHERE principal_id=? AND edition_id=?",

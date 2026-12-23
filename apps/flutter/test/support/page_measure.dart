@@ -50,7 +50,7 @@ bool _isBar(Widget widget) =>
 bool _isHeld(Widget widget) =>
     widget is PinnedHeaderSliver || widget is SliverPersistentHeader;
 
-bool _paints(Widget widget) => switch (widget) {
+bool paintsOver(Widget widget) => switch (widget) {
   ColoredBox(:final color) => color.a > 0,
   DecoratedBox() || BackdropFilter() || ShaderMask() || RawImage() => true,
   PhysicalModel(:final color) || PhysicalShape(:final color) => color.a > 0,
@@ -150,7 +150,7 @@ class PageMeasure {
       element.findAncestorWidgetOfExactType<GlassSurface>() != null;
 
   void _band(Element element, Widget widget) {
-    if (!_paints(widget) || !_current(element)) return;
+    if (!paintsOver(widget) || !_current(element)) return;
     final place = placeOf(element);
     if (place == null || !_screen.overlaps(place)) return;
     if (place.width < _screen.width - 32) return;

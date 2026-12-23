@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../domain/marketplace.dart' show storeBuild;
 import '../i18n/language.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
@@ -19,7 +18,7 @@ class OwnerAdvanced extends StatelessWidget {
     children: [
       PhoneGroup([
         for (final place in OwnerPlace.inAdvanced)
-          if (!storeBuild || place != OwnerPlace.customPlugins)
+          if (api.powers.develop || place != OwnerPlace.customPlugins)
             PlaceRow(place, open),
       ], indent: 62),
       _UsualHome(api),

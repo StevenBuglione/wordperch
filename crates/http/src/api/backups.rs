@@ -1,3 +1,5 @@
+mod nightly;
+
 use std::io;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -8,10 +10,9 @@ use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use serde::Serialize;
-use wordperch_accounts_api::owner::Owner as _;
 use wordperch_contract::types as t;
-use wordperch_jobs_api::backup::{self, Clock, Origin, Plan, Saved};
-use wordperch_jobs_api::{Backup as _, Queue as _, ServerJob, Submission};
+use wordperch_jobs_api::backup::{self, Origin, Plan, Saved};
+use wordperch_jobs_api::{Backup as _, Queue as _, ServerJob};
 use wordperch_store::replace::{self, Phase, Restoration, Status};
 use wordperch_store::{Error, Store, now};
 
@@ -19,6 +20,8 @@ use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, owner, owner_session, trusted, untrusted};
 use super::support::{error, private_json};
 use crate::Services;
+
+pub(super) use nightly::queue as queue_nightly;
 
 const NIGHTLY_LOOK: Duration = Duration::from_secs(60);
 
@@ -317,54 +320,6 @@ fn prepare<S: Services>(api: &Api<S>, store: &Store, name: &str) -> Result<(), &
         return Err("restore_write_failed");
     }
     Ok(())
-}
-
-pub(super) async fn queue_nightly<S: Services>(api: &Arc<Api<S>>) {
-    if !api.config.upkeep.nightly_backups || !api.backups.time_to_look() {
-        return;
-    }
-    let directory = api.config.backups.clone();
-    let up = i64::try_from(api.started.elapsed().as_secs()).unwrap_or(i64::MAX);
-    let queued = api
-        .db(move |store| {
-            let now = now();
-            let local = now + i64::from(wordperch_core::java::system_offset(now));
-            let clock = Clock {
-                now,
-                hour: local.rem_euclid(86_400) / 3_600,
-                up,
-            };
-            if !S::Jobs::due(&S::Jobs::list_saved(&directory), clock) {
-                return Ok(false);
-            }
-            let id = wordperch_store::uuid()?;
-            store.write(|tx| submit_nightly::<S>(tx, &id, now))
-        })
-        .await;
-    if let Err(error) = queued {
-        tracing::warn!(%error, "The nightly backup could not be queued");
-    }
-}
-
-fn submit_nightly<S: Services>(tx: &rusqlite::Transaction<'_>, id: &str, now: i64) -> wordperch_store::Result<bool> {
-    let owned = S::AccountsOwner::name(tx)?.is_some();
-    let busy = S::Jobs::open_state(tx, backup::KIND, backup::SUBJECT)?.is_some();
-    let wanted = S::Jobs::wants(tx, backup::KIND, backup::NIGHTLY_SUBJECT, backup::NIGHTLY_REST, now)?;
-    if !owned || busy || !wanted {
-        return Ok(false);
-    }
-    S::Jobs::submit(
-        tx,
-        Submission {
-            id,
-            kind: backup::KIND,
-            subject: backup::NIGHTLY_SUBJECT,
-            title: backup::NIGHTLY_TITLE,
-            principal: None,
-        },
-        now,
-    )?;
-    Ok(true)
 }
 
 #[cfg(test)]

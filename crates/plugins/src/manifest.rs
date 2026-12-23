@@ -8,15 +8,19 @@ pub mod declared;
 mod harness {
     pub(super) use wordperch_harness_api::HarnessSpec;
 }
+#[path = "../../../plugins/sdk/rust/src/manifest/music.rs"]
+mod music;
 mod voice {
     pub(super) use wordperch_harness_api::{MODEL_SETTING, VoiceSpec};
 }
 
 pub use wordperch_harness_api::{HarnessSpec, MODEL_SETTING, VoiceSpec};
 
+pub use music::{MusicCapability, MusicControl, MusicList, MusicPlays, MusicSpec};
+
 pub use declared::{
-    AGENT_HARNESS, CONTRACTS, DataUse, Declared, KeyHeader, KeyUse, Payer, Provided, READING_ALOUD, SERVICE,
-    ServiceSpec, SignIn, VOICE_AGENT, network_host,
+    AGENT_HARNESS, BACKGROUND_MUSIC, CONTRACTS, DataUse, Declared, KeyHeader, KeyUse, Payer, Provided, READING_ALOUD,
+    SERVICE, ServiceSpec, SignIn, VOICE_AGENT, network_host,
 };
 
 pub const API_MAJOR: i32 = 2;
@@ -87,6 +91,8 @@ pub struct Manifest {
     pub harness: Option<HarnessSpec>,
     #[serde(default)]
     pub voice: Option<VoiceSpec>,
+    #[serde(default)]
+    pub music: Option<MusicSpec>,
     #[serde(default)]
     pub main: Option<serde_json::Value>,
 }
@@ -189,6 +195,7 @@ impl Manifest {
             reads: &self.reads,
             harness: self.harness.as_ref(),
             voice: self.voice.as_ref(),
+            music: self.music.as_ref(),
             settings,
         }
     }

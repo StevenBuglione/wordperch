@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/reader_exports.dart';
+import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -33,18 +34,29 @@ class _OriginalFile extends State<OriginalFile> {
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    child: ListTile(
-      leading: busy
-          ? const SizedBox.square(
-              dimension: 22,
-              child: CircularProgressIndicator(),
-            )
-          : const WpGlyph(Icons.file_download_outlined),
-      title: Text(context.words.libraryBookDownloadOriginal),
-      subtitle: Text(context.words.libraryBookOriginalNote),
-      onTap: busy ? null : download,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final w = context.words, d = displayOf(context);
+    final phone = d.mobile && !d.short;
+    final mark = busy
+        ? const SizedBox.square(
+            dimension: 22,
+            child: CircularProgressIndicator(),
+          )
+        : const WpGlyph(Icons.file_download_outlined);
+    return Semantics(
+      container: true,
+      child: ListTile(
+        contentPadding: phone ? EdgeInsets.zero : null,
+        leading: phone ? null : mark,
+        trailing: phone ? mark : null,
+        title: phone
+            ? text(w.libraryBookDownloadOriginal, 16)
+            : Text(w.libraryBookDownloadOriginal),
+        subtitle: phone
+            ? text(w.libraryBookOriginalNote, 14, color: muted)
+            : Text(w.libraryBookOriginalNote),
+        onTap: busy ? null : download,
+      ),
+    );
+  }
 }

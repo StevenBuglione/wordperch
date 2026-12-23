@@ -1,3 +1,4 @@
+mod audio;
 mod comic;
 mod pdf;
 
@@ -66,6 +67,8 @@ fn run(job: Job) -> Reply {
             extracted,
             output,
         } => comic::render(&path, page, width, extracted.as_deref(), &output),
+        Job::AudioTags { files } => audio::tags(&files),
+        Job::AudioCover { from, size, output } => audio::cover(&from, size, &output),
     }
 }
 
@@ -83,10 +86,15 @@ fn serve() -> Result<Reply, String> {
     if request.protocol != PROTOCOL {
         return Err(format!("protocol {} is not {PROTOCOL}", request.protocol));
     }
-    let code = if matches!(request.job, Job::ComicRead { .. } | Job::ComicRender { .. }) {
-        "invalid_comic"
-    } else {
-        "invalid_pdf"
+    let code = match &request.job {
+        Job::ComicRead { .. } | Job::ComicRender { .. } => "invalid_comic",
+        Job::AudioTags { .. } | Job::AudioCover { .. } => "invalid_audio",
+        Job::Echo { .. }
+        | Job::Limits
+        | Job::Pdfium
+        | Job::PdfRead { .. }
+        | Job::PdfWords { .. }
+        | Job::PdfRender { .. } => "invalid_pdf",
     };
     Ok(std::panic::catch_unwind(AssertUnwindSafe(|| run(request.job)))
         .unwrap_or_else(|_| Reply::Failed { code: code.into() }))

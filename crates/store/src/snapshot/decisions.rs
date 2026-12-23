@@ -34,7 +34,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 130] = [
+const AS_IN_THE_BACKUP: [&str; 137] = [
     "agent_activity",
     "ai_book_hidden",
     "ai_book_policy",
@@ -100,6 +100,11 @@ const AS_IN_THE_BACKUP: [&str; 130] = [
     "metadata_schedule_item",
     "metadata_schedule_occurrence",
     "metadata_unbound_import",
+    "music_access",
+    "music_folder",
+    "music_playlist",
+    "music_playlist_entry",
+    "music_track",
     "note_draft",
     "note_operation",
     "note_search_fts",
@@ -133,6 +138,8 @@ const AS_IN_THE_BACKUP: [&str; 130] = [
     "reader_font",
     "reader_inbox_item",
     "reader_invitation",
+    "reader_music",
+    "reader_music_book",
     "reader_note",
     "reader_note_absorbed",
     "reader_note_place",

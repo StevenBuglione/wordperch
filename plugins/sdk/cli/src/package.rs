@@ -9,7 +9,7 @@ pub const MAX_PACKAGE: usize = 64 * 1024 * 1024;
 pub const MAX_MANIFEST: usize = 64 * 1024;
 pub const PACKAGE: &str = "wordperch:plugin";
 pub const VERSION: &str = "2.0.0";
-pub const IMPORTS: [&str; 9] = [
+pub const IMPORTS: [&str; 11] = [
     "types",
     "log",
     "clock",
@@ -19,6 +19,8 @@ pub const IMPORTS: [&str; 9] = [
     "http",
     "library",
     "service",
+    "media",
+    "music-types",
 ];
 pub const FIXTURE_IMPORT: &str = "testing";
 pub const EXPORTS: [&str; 7] = [
@@ -122,18 +124,34 @@ pub fn inspect(bytes: &[u8], fixture: bool) -> Inspection {
             found.report.problems.push(problem);
         }
     }
-    for name in EXPORTS.map(interface) {
-        if !found.exports.contains(&name) {
-            found.report.problems.push(format!(
-                "The component doesn't export {name}; the wordperch-plugin SDK supplies every export."
-            ));
-        }
-    }
+    let missing = EXPORTS
+        .map(interface)
+        .into_iter()
+        .filter(|name| !found.exports.contains(name))
+        .map(|name| format!("The component doesn't export {name}; the wordperch-plugin SDK supplies every export."));
+    let missing: Vec<String> = missing.collect();
+    found.report.problems.extend(missing);
+    let unplayable = music_problems(&found);
+    found.report.problems.extend(unplayable);
     if let Some(manifest) = &found.manifest {
         let advice = permission_advice(manifest, &found.imports);
         found.report.advice.extend(advice);
     }
     found
+}
+
+fn music_problems(found: &Inspection) -> Vec<String> {
+    let music = found.manifest.iter().filter_map(|manifest| manifest.music.as_ref());
+    music
+        .flat_map(manifest::MusicSpec::interfaces)
+        .map(interface)
+        .filter(|name| !found.exports.contains(name))
+        .map(|name| {
+            format!(
+                "plugin.json declares music the component can't play: it doesn't export {name}. Name every part in export!, such as export!(MyMusic, music, stream)."
+            )
+        })
+        .collect()
 }
 
 fn harness_problems(found: &Inspection) -> Vec<String> {
@@ -248,6 +266,7 @@ fn permission_advice(manifest: &Manifest, imports: &[String]) -> Vec<String> {
             "network:<host>",
         ),
         ("service", manifest.asks(manifest::SERVICE), manifest::SERVICE),
+        ("media", manifest.asks(manifest::SERVICE), manifest::SERVICE),
     ];
     needs
         .iter()

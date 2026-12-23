@@ -44,7 +44,7 @@ Device differences:
 
 - **TV.** The TV draws on a fixed 1920-unit canvas, so the system text size doesn't change the player. A remote moves between controls instead of tapping, and Select plays or pauses.
 - **TV mode changes.** Page to Focus starts at the top paragraph on screen, not a word inside it. A round trip without scrolling keeps the exact word.
-- **Phone.** Page shows its toolbar after a tap. Desktop and tablet show it all the time.
+- **Phone.** Page opens with its toolbar. Scrolling down or turning a page hides it, and a tap brings it back. Desktop and tablet show it all the time.
 - **Large-text footer.** At 2× text on a portrait phone, Listen's "time left" footer can still shorten with an ellipsis. The essential controls don't.
 
 Physical checks stay with #4 (phones), #5 (Android TV remote) and #6 (iPhone Safari).

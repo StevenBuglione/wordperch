@@ -21,7 +21,7 @@ fn package(path: &str) -> Arc<[u8]> {
 }
 
 fn kept(name: &str) -> Arc<[u8]> {
-    package(&format!("tests/kept/{name}-api-2.2.wasm"))
+    package(&format!("tests/earlier/{name}-2.2.wasm"))
 }
 
 fn todays(name: &str) -> Arc<[u8]> {

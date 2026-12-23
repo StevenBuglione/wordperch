@@ -160,7 +160,7 @@ class MarketRow extends StatelessWidget {
   const MarketRow(
     this.item,
     this.open, {
-    this.powers = const PluginPowers(),
+    required this.powers,
     this.summary = true,
     super.key,
   });

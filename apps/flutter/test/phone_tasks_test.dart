@@ -75,7 +75,7 @@ void main() {
       planted(
         'lib/reader/admin/plugins.dart',
         (code) => code.replaceFirst(
-          'case final Json developer when powers.develop)',
+          'case final Json developer when api.powers.develop)',
           'case final Json developer when kIsWeb)',
         ),
       ),

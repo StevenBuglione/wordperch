@@ -37,7 +37,8 @@ pub fn parse(text: &str) -> Result<Incoming> {
         + archive.places.len()
         + archive.marks.len()
         + archive.ratings.len()
-        + archive.chapters.len();
+        + archive.chapters.len()
+        + archive.music.len();
     if archive.format != FORMAT || archive.version != 1 || count > MAX_ITEMS {
         return Err(invalid());
     }
@@ -115,13 +116,13 @@ pub fn place(db: &Connection, edition: &str, same_file: bool, anchor: &Anchor, w
 }
 
 #[derive(Default)]
-struct Tally {
+pub(crate) struct Tally {
     report: Report,
     missing: Vec<String>,
 }
 
 impl Tally {
-    fn missing(&mut self, title: &str) {
+    pub(crate) fn missing(&mut self, title: &str) {
         if !self.missing.iter().any(|t| t == title) {
             self.missing.push(title.to_owned());
         }
@@ -131,7 +132,7 @@ impl Tally {
         self.report.unplaced.push(utf16::take(quote, 80).into_owned());
     }
 
-    fn counted(&mut self, added: usize, count: fn(&mut Report) -> &mut i32) {
+    pub(crate) fn counted(&mut self, added: usize, count: fn(&mut Report) -> &mut i32) {
         if added > 0 {
             *count(&mut self.report) += 1;
         } else {
@@ -154,6 +155,7 @@ pub fn restore<L: wordperch_reading_api::library::Library<wordperch_store::Sqlit
     restore_marks(db, principal, archive, here, now, &mut tally)?;
     restore_chapters(db, principal, archive, here, now, &mut tally)?;
     restore_time(db, principal, archive, here, now, &mut tally)?;
+    crate::music::restore(db, principal, archive, here, now, &mut tally)?;
     restore_goals(db, principal, archive, now, &mut tally)?;
     restore_shelves::<L>(db, principal, archive, now, &mut tally)?;
     let Tally { mut report, missing } = tally;

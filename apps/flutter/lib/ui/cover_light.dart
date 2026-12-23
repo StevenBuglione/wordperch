@@ -20,6 +20,7 @@ class CoverLight extends StatefulWidget {
     this.immersive = false,
     this.spotlight = false,
     this.immediate = false,
+    this.ground = base,
   }) : art = null;
   const CoverLight.fromArt(this.art, this.size, this.dim, {super.key})
     : colorSource = null,
@@ -29,6 +30,7 @@ class CoverLight extends StatefulWidget {
       spotlight = false,
       immediate = false,
       tile = null,
+      ground = base,
       image = null;
   final ImageProvider? image;
   final CustomPainter? art;
@@ -39,6 +41,7 @@ class CoverLight extends StatefulWidget {
   final bool immersive, spotlight, immediate;
   final Size size;
   final double dim;
+  final Color ground;
 
   @override
   State<CoverLight> createState() => _CoverLight();
@@ -66,6 +69,7 @@ class _CoverLight extends State<CoverLight> {
         old.spotlight != widget.spotlight ||
         old.tile != widget.tile ||
         old.dim != widget.dim ||
+        old.ground != widget.ground ||
         old.art != widget.art ||
         old.size != widget.size) {
       _load();
@@ -160,7 +164,7 @@ class _CoverLight extends State<CoverLight> {
       final composed = ui.PictureRecorder();
       final layer = Canvas(composed);
       final spot = widget.spotlight;
-      final ground = spot ? phoneCanvas : const Color(0xff0a0a0b);
+      final ground = spot ? phoneCanvas : widget.ground;
       layer.drawColor(ground, BlendMode.src);
       layer.drawImageRect(
         blur,
@@ -261,26 +265,28 @@ class _CoverLight extends State<CoverLight> {
                     stops: [0, .31, .64, 1],
                   ),
                 ]
-              : const [
+              : [
                   LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Color(0x440a0a0b),
-                      Color(0x160a0a0b),
-                      Color(0xfa060607),
-                      Color(0xff0a0a0b),
+                      const Color(0x440a0a0b),
+                      const Color(0x160a0a0b),
+                      ground == base
+                          ? const Color(0xfa060607)
+                          : ground.withValues(alpha: .98),
+                      ground,
                     ],
-                    stops: [0, .34, .7, 1],
+                    stops: const [0, .34, .7, 1],
                   ),
                   LinearGradient(
                     colors: [
-                      Color(0x700a0a0b),
-                      Color(0x000a0a0b),
-                      Color(0x000a0a0b),
-                      Color(0x700a0a0b),
+                      ground.withAlpha(0x70),
+                      ground.withAlpha(0),
+                      ground.withAlpha(0),
+                      ground.withAlpha(0x70),
                     ],
-                    stops: [0, .44, .56, 1],
+                    stops: const [0, .44, .56, 1],
                   ),
                 ]) {
         layer.drawRect(frame, Paint()..shader = gradient.createShader(frame));

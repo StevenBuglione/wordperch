@@ -12,7 +12,7 @@ const pairing = (() => {
     'Follow a connection':['person','person','person','reader'],
     'Talk about the crossing':['talk','talk','talk','talk','talk','talk','reader'],
     'Edit and revisit a note':['editor','editor','editor','note','versions','versions','versions','note','reader','note'],
-    'Recap and test yourself':['recapSetup','recapSetup','recapStory','recapStory','reader','recapStory','quiz','quizReview','reader','quizReview','quiz','quizReview','quiz','quizReview','quizReview','recapStory'],
+    'Recap and test yourself':['recapStory','source','recapStory','quiz','quizReview'],
     'Keep a question open':['source','selection','selection','conversation','selection','reader','selection','source','passageDraft','passageDraft','selection','reader'],
     'Read with X-Ray':['pageMore','controls','xray','xray','person','xray','reader','controls','mode','focusIdle','focusIdle','focusIdle','xray','focusIdle','focus','focusIdle','mode','reader'],
     'Explore a large catalogue':['author','series','details','series','series','details','bookInformation','details','details','series','author','author'],

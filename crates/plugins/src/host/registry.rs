@@ -95,6 +95,7 @@ impl registry::Host for Host {
             reads: Vec::new(),
             harness: None,
             voice: None,
+            music: None,
             main: None,
         }
         .problems()

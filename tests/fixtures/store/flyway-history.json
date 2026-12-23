@@ -101,6 +101,7 @@
     {"installed_rank": 99, "version": "104", "description": "book space", "type": "SQL", "script": "V104__book_space.sql", "checksum": -602425133, "success": true},
     {"installed_rank": 100, "version": "107", "description": "reader ai answers", "type": "SQL", "script": "V107__reader_ai_answers.sql", "checksum": -1621605959, "success": true},
     {"installed_rank": 101, "version": "108", "description": "voice saves", "type": "SQL", "script": "V108__voice_saves.sql", "checksum": -523000989, "success": true},
-    {"installed_rank": 102, "version": "109", "description": "private since", "type": "SQL", "script": "V109__private_since.sql", "checksum": -1536753991, "success": true}
+    {"installed_rank": 102, "version": "109", "description": "private since", "type": "SQL", "script": "V109__private_since.sql", "checksum": -1536753991, "success": true},
+    {"installed_rank": 103, "version": "110", "description": "background music", "type": "SQL", "script": "V110__background_music.sql", "checksum": 1542680981, "success": true}
   ]
 }

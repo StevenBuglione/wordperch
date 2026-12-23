@@ -1,6 +1,7 @@
 mod boundaries;
 mod chats;
 mod memory;
+mod music;
 mod page;
 mod places;
 mod restores;

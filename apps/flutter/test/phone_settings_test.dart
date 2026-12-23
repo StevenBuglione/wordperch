@@ -53,7 +53,7 @@ const placeFiles = {
     '$admin/plugins.dart',
   ],
   OwnerPlace.jobs: ['$admin/jobs.dart'],
-  OwnerPlace.settings: ['$admin/details.dart'],
+  OwnerPlace.settings: ['$admin/details.dart', '$admin/update_steps.dart'],
 };
 
 const plainFiles = [
@@ -85,6 +85,7 @@ const plainFiles = [
 
 final jargon = RegExp(
   r'registr(?:y|ies|o)\b|recipe|receta|harness|container|contenedor|'
+  r'docker|podman|\bnix\b|'
   r'operator|operador|opencode|kavita key|clave de kavita|oidc|webhook',
   caseSensitive: false,
 );
@@ -280,14 +281,16 @@ void main() {
     final found = [
       for (final path in files)
         for (final text in shownText(path).entries)
-          if (text.key != 'updateHowContainer' && jargon.hasMatch(text.value))
-            '$path: ${text.key}',
+          if (jargon.hasMatch(text.value)) '$path: ${text.key}',
     ];
     expect(found, isEmpty);
-    expect(
-      shownText('$admin/plugin_registry.dart').values.any(jargon.hasMatch),
-      isTrue,
-    );
+    for (final technical in ['plugin_registry', 'update_steps']) {
+      expect(
+        shownText('$admin/$technical.dart').values.any(jargon.hasMatch),
+        isTrue,
+        reason: technical,
+      );
+    }
     expect(
       shownText('$settings/phone_ai.dart').keys,
       containsAll(['phoneAiVoice', 'phoneSpoilersNote']),

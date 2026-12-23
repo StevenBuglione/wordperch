@@ -65,7 +65,14 @@ fn a_plugin_made_alone_brings_everything_it_needs() {
     let names: Vec<_> = kinds().expect("kinds").into_iter().map(|kind| kind.name).collect();
     assert_eq!(
         names,
-        ["agent-harness", "assistant", "library", "provider", "reading-aloud"]
+        [
+            "agent-harness",
+            "assistant",
+            "background-music",
+            "library",
+            "provider",
+            "reading-aloud"
+        ]
     );
     for kind in &names {
         let made = make(&order(kind, &format!("my-{kind}"), alone(&folder, None))).expect("made");
@@ -186,7 +193,7 @@ fn what_would_break_the_build_is_refused_with_a_reason() {
             "widget",
             "ok-name",
             "plugins",
-            "the kinds are agent-harness, assistant, library",
+            "the kinds are agent-harness, assistant, background-music, library",
         ),
         ("library", "ok-name", "../elsewhere", "inside the repository"),
         ("library", "ok-name", "plugins/../..", "inside the repository"),

@@ -7,17 +7,21 @@ use wordperch_voice_api::Unmet;
 use draw::{draw, edge, passage, unmet};
 use known::{Known, Subject};
 use picture::{Cue, Kind, Picture};
+use refused::Refused;
 use words::{Said, Word, words};
 
+pub(super) use ahead::ahead;
 pub(super) use book::Book;
 pub(super) use tools::{HOW, tools};
 
+mod ahead;
 mod asked;
 mod book;
 mod check;
 mod draw;
 mod known;
 mod picture;
+mod refused;
 #[cfg(test)]
 mod tests;
 mod tools;
@@ -39,6 +43,7 @@ struct Surface {
 #[derive(Debug)]
 struct Held {
     words: Vec<Word>,
+    call: String,
     tool: String,
     fields: Map<String, Value>,
 }
@@ -70,6 +75,15 @@ pub(super) struct Stage {
     looking: Option<i64>,
     made: usize,
     out: Vec<Value>,
+    refused: Vec<Refused>,
+}
+
+#[derive(Debug)]
+struct Drawn {
+    id: String,
+    asked: Map<String, Value>,
+    moved: Option<f64>,
+    picture: Picture,
 }
 
 fn text(fields: &Map<String, Value>, key: &str) -> String {
@@ -143,6 +157,15 @@ impl Stage {
         std::mem::take(&mut self.out)
     }
 
+    pub(super) fn refused(&mut self) -> Vec<Refused> {
+        std::mem::take(&mut self.refused)
+    }
+
+    fn refuse(&mut self, asked: (&str, &str), fields: Option<&Map<String, Value>>, unmet: &Unmet) {
+        let refused = refused::refused(self.book.as_ref(), asked, fields, unmet);
+        self.refused.push(refused);
+    }
+
     fn surface(&self, id: &str) -> Option<&Surface> {
         self.surfaces.iter().find(|one| one.id == id)
     }
@@ -199,7 +222,11 @@ impl Stage {
         self.answer.said.hear(text, last);
         self.release();
         if last {
-            self.answer.held.clear();
+            for held in std::mem::take(&mut self.answer.held) {
+                let unsaid = "Your answer never had the words it was to appear with.";
+                let unmet = unmet("words_not_said", unsaid);
+                self.refuse((&held.call, &held.tool), Some(&held.fields), &unmet);
+            }
         }
         self.know(last);
     }
@@ -269,26 +296,47 @@ impl Stage {
         }
     }
 
-    pub(super) fn called(&mut self, answer: u32, tool: &str, arguments: &str) {
-        if !self.turn_to(answer) || self.answer.asked >= MOST_ASKED {
+    pub(super) fn called(&mut self, answer: u32, (call, tool): (&str, &str), arguments: &str) {
+        if !self.turn_to(answer) || self.answer.asked > MOST_ASKED {
             return;
         }
         self.answer.asked += 1;
-        let Ok(mut fields) = tools::fields(arguments) else {
-            return;
+        let mut fields = match tools::fields(arguments) {
+            Ok(fields) => fields,
+            Err(unmet) => return self.refuse((call, tool), None, &unmet),
         };
+        if self.answer.asked > MOST_ASKED {
+            let unmet = unmet("too_many", "One answer can't show any more.");
+            return self.refuse((call, tool), Some(&fields), &unmet);
+        }
         let spoken = fields.remove("words").and_then(|said| said.as_str().map(words));
         match spoken.filter(|words| !words.is_empty()) {
             Some(words) => {
+                if !self.awaited(&fields)
+                    && let Err(unmet) = self.drawn(tool, fields.clone())
+                {
+                    return self.refuse((call, tool), Some(&fields), &unmet);
+                }
                 self.answer.held.push(Held {
                     words,
+                    call: call.to_owned(),
                     tool: tool.to_owned(),
                     fields,
                 });
                 self.release();
             }
-            None => drop(self.draw(tool, fields, None)),
+            None => {
+                if let Err(unmet) = self.draw(tool, fields.clone(), None) {
+                    self.refuse((call, tool), Some(&fields), &unmet);
+                }
+            }
         }
+    }
+
+    fn awaited(&self, fields: &Map<String, Value>) -> bool {
+        let picture = named(&text(fields, "picture")).ok();
+        let held = |held: &Held| named(&text(&held.fields, "picture")).ok() == picture;
+        picture.is_some() && self.answer.held.iter().any(held)
     }
 
     fn release(&mut self) {
@@ -304,7 +352,9 @@ impl Stage {
                 at,
                 sound,
             };
-            drop(self.draw(&held.tool, held.fields, Some(cue)));
+            if let Err(unmet) = self.draw(&held.tool, held.fields.clone(), Some(cue)) {
+                self.refuse((&held.call, &held.tool), Some(&held.fields), &unmet);
+            }
         }
         self.answer.held = waiting;
     }
@@ -315,7 +365,7 @@ impl Stage {
         self.draw(tool, fields, None)
     }
 
-    fn draw(&mut self, tool: &str, mut fields: Map<String, Value>, cue: Option<Cue>) -> Result<String, Unmet> {
+    fn drawn(&self, tool: &str, mut fields: Map<String, Value>) -> Result<Drawn, Unmet> {
         let id = named(&text(&fields, "picture"))?;
         fields.remove("picture");
         let there = self.surface(&id);
@@ -342,6 +392,21 @@ impl Stage {
             ));
         };
         let picture = draw(book, &asked, moved)?;
+        Ok(Drawn {
+            id,
+            asked,
+            moved,
+            picture,
+        })
+    }
+
+    fn draw(&mut self, tool: &str, fields: Map<String, Value>, cue: Option<Cue>) -> Result<String, Unmet> {
+        let Drawn {
+            id,
+            asked,
+            moved,
+            picture,
+        } = self.drawn(tool, fields)?;
         let up = self
             .up
             .as_deref()

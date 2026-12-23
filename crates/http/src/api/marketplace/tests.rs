@@ -121,9 +121,24 @@ impl World {
     }
 
     async fn at(home: Home, smoke: SmokeFn) -> Self {
-        let vendor = Vendor::start();
+        let recipes = vendor::open(home.state.path());
+        Self::following(home, Vendor::start(), smoke, recipes).await
+    }
+
+    async fn reviewed() -> Self {
+        let (home, vendor) = (Home::new(), Vendor::start());
+        let recipes = vendor::open_reviewed(home.state.path(), &vendor);
+        Self::following(home, vendor, passing(), recipes).await
+    }
+
+    async fn following(
+        home: Home,
+        vendor: Vendor,
+        smoke: SmokeFn,
+        recipes: wordperch_agents::recipes::book::Recipes,
+    ) -> Self {
         vendor.publish("9.0.0", &sha256(PROGRAM));
-        let (engine, host) = vendor::hosted(home.state.path(), &vendor, smoke).await;
+        let (engine, host) = vendor::hosted_with(home.state.path(), &vendor, smoke, recipes).await;
         let host = Arc::new(host);
         let server = home.server(Some(shelf()), Some(Arc::clone(&host)));
         Self {
