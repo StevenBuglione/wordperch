@@ -87,6 +87,25 @@ void main() {
     expect(longEnoughPassword('  ${'a' * 14}  '), isFalse);
   });
 
+  test('a reader’s name becomes a username the server takes', () {
+    const names = {
+      'Ada': 'ada',
+      'Ada Lovelace': 'ada.lovelace',
+      'José Ñandú': 'jose.nandu',
+      'O’Brien & Sons': 'obrien.sons',
+      ' .ada_reads. ': 'ada_reads',
+      'Al': 'al.reader',
+      '读者': 'reader',
+      '': 'reader',
+    };
+    for (final MapEntry(key: name, value: made) in names.entries) {
+      expect(suggestedUsername(name), made);
+    }
+    for (final name in [...names.keys, 'Æ' * 80, '${'a' * 63}. b']) {
+      expect(validUsername(suggestedUsername(name)), isTrue, reason: name);
+    }
+  });
+
   test('a missing server key is told apart from a lost one', () {
     ServerKey read(String? key) => ServerKey.read({'key': ?key});
     expect(read('ready'), ServerKey.ready);

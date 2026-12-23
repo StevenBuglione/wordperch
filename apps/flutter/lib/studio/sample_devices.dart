@@ -25,6 +25,8 @@ class SampleDevices {
   late bool asking = state == 'approval';
   late bool open = state == 'owner';
   late final bool newOwner = state == 'newOwner';
+  late final bool appointed = state == 'appointed';
+  String? username;
   bool asked = false, redeemed = false, _keepsSecret = false;
   static final int _now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
   static final notice = <String, dynamic>{
@@ -97,17 +99,28 @@ class SampleDevices {
           'open': open,
           'canLink': open && !linked,
           'canAsk': linked && !trusted,
-          'password': !newOwner,
+          'password': username != null || !newOwner && !appointed,
           'passkey': false,
           'deviceSecret': _keepsSecret,
           'afterCode': redeemed && !linked,
-          'unclaimed': !linked && (newOwner || state == 'owner'),
+          'unclaimed': !linked && (newOwner || appointed || state == 'owner'),
+          if (appointed && !linked) 'appointedUntil': _now + 3600,
           if (asked) 'approval': _approval,
         };
       case ('POST', 'me/admin/open') when trusted:
         if (body['password'] == 'wrong') return null;
         open = true;
         return <String, dynamic>{};
+      case ('POST', 'me/admin/account') when !linked:
+        if (!appointed && !redeemed) return null;
+        username = body['username'] as String?;
+        linked = trusted = true;
+        redeemed = false;
+        _keepsSecret = body['deviceSecret'] == true;
+        return <String, dynamic>{
+          'recoveryCode': 'Studio-only-recovery-code-do-not-use-000000',
+          if (_keepsSecret) 'deviceSecret': 'k' * 43,
+        };
       case ('POST', 'me/admin/request') when linked && !trusted:
         asked = true;
         return _approval;

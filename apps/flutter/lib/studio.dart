@@ -40,9 +40,15 @@ Future<void> main() => runZoned(
     Speaker: SampleNarrator.new,
     Dictation: SampleDictation.new,
     MusicOutput: SampleOutput.new,
-    if (Uri.base.queryParameters case {'state': 'newOwner', 'face': 'off'})
+    if (Uri.base.queryParameters case {
+      'state': 'newOwner' || 'appointed',
+      'face': 'off',
+    })
       Biometrics: const NoBiometrics()
-    else if (Uri.base.queryParameters['state'] == 'newOwner')
+    else if (const {
+      'newOwner',
+      'appointed',
+    }.contains(Uri.base.queryParameters['state']))
       Biometrics: SampleFace(),
   },
 );

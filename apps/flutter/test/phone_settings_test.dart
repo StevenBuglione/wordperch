@@ -140,6 +140,17 @@ void main() {
     expect(taken.asksInHelp, isTrue);
   });
 
+  test('a phone chosen on the server computer finishes its account first', () {
+    const chosen = ServerStanding(unclaimed: true, appointed: true);
+    expect(chosen.finishes, isTrue);
+    expect(rows(chosen), everyone);
+    expect(chosen.asksInHelp, isFalse);
+    expect(
+      const ServerStanding(linked: true, appointed: true).finishes,
+      isFalse,
+    );
+  });
+
   test('every setting is mounted once, on the page of its own row', () {
     final mounted = <String, List<String>>{};
     for (final path in readerSources()) {

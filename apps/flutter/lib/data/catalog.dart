@@ -12,10 +12,12 @@ class ReaderIdentity {
       role = data['role'] as String,
       libraryAvailable = data['libraryAvailable'] != false,
       wordPerchAccount = data['wordPerchAccount'] == true,
+      username = data['username'] as String?,
       permissions = Map.unmodifiable(
         data['permissions'] as Json? ?? const <String, dynamic>{},
       );
   final String id, name, role;
+  final String? username;
   final bool libraryAvailable, wordPerchAccount;
   final Json permissions;
   bool get canAsk => permissions['intelligence'] != false;

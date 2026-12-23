@@ -66,6 +66,7 @@ class Access {
       open: open ?? false,
       linked: held?.linked ?? false,
       unclaimed: held?.unclaimed ?? false,
+      appointed: held?.appointedUntil != null,
     );
   }
 

@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/admin_door.dart';
 import '../../domain/settings_map.dart';
 import '../activity_page.dart';
+import '../admin/new_account.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
@@ -125,7 +127,24 @@ class _PhoneSettingsState extends State<PhoneSettings> {
         reduced: MediaQuery.disableAnimationsOf(context),
       ),
     );
+    if (row.administers) await session.refreshReader();
     if (mounted && (row.administers || row == SettingsRow.help)) {
+      await _stand();
+    }
+  }
+
+  Future<void> finishAccount() async {
+    final result = await openNewAccount(
+      context,
+      AdminDoor(session.api),
+      session.reader.name,
+    );
+    if (result == NewAccountResult.made) await session.refreshReader();
+    if (!mounted) return;
+    if (result == NewAccountResult.made) {
+      setState(() => standing = const ServerStanding(linked: true));
+      await open(SettingsRow.server);
+    } else {
       await _stand();
     }
   }
@@ -161,6 +180,19 @@ class _PhoneSettingsState extends State<PhoneSettings> {
       future: summary,
       builder: (context, facts) {
         return PhoneSettingsPage(w.settingsTitle, [
+          if (standing.finishes)
+            PhoneGroup([
+              PhoneRow(
+                w.finishAccountTitle,
+                emphasis: true,
+                leading: PreferenceIcon(
+                  SettingsRow.server.name,
+                  Icons.person_add_alt_1_outlined,
+                ),
+                subtitle: w.finishAccountRow,
+                onTap: () => unawaited(finishAccount()),
+              ),
+            ], elevated: sheet),
           PhoneGroup([
             PhoneRow(
               SettingsRow.account.title(w),

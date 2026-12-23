@@ -3,11 +3,13 @@ class ServerStanding {
     this.open = false,
     this.linked = false,
     this.unclaimed = false,
+    this.appointed = false,
   });
-  final bool open, linked, unclaimed;
+  final bool open, linked, unclaimed, appointed;
 
   bool get manages => open || linked;
-  bool get invited => !manages && unclaimed;
+  bool get finishes => appointed && !linked;
+  bool get invited => !manages && unclaimed && !finishes;
   bool get asksInHelp => !manages && !unclaimed;
 }
 
