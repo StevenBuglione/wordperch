@@ -47,13 +47,22 @@ class _StudyModelsState extends State<StudyModels> {
     query: {if (widget.highlight) 'book': study.book},
   );
   Future<void> settings() async {
+    final privacy = GlobalKey();
     await showPage<void>(
       context,
       Subpage.flowing(
         context.words.settingsIntelligenceSummary,
         (context) => ListView(
           padding: flowInsets(context, const EdgeInsets.all(20)),
-          children: [ModelControls(store)],
+          children: [
+            if (widget.highlight && !study.api.isDisplay)
+              BookPrivacySwitch(
+                BookPrivacy(study.api, study.reader, study.book),
+                grouped: true,
+                key: privacy,
+              ),
+            ModelControls(store),
+          ],
         ),
       ),
     );
@@ -152,7 +161,9 @@ class _StudyModelsState extends State<StudyModels> {
             },
           ),
         );
-        if (!mounted || id == null) return;
+        if (!mounted) return;
+        if (private) setState(() => future = load());
+        if (id == null) return;
         if (id == 'settings') return settings();
         if (compare) {
           widget.compare!(state.find(id)!);
