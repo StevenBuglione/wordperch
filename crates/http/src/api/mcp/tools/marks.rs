@@ -2,7 +2,6 @@ use serde_json::{Map, Value};
 use std::sync::Arc;
 use wordperch_core::utf16;
 use wordperch_library_api::bookmarks::Bookmarks as _;
-use wordperch_library_api::events::Events as _;
 use wordperch_library_api::notes::Notes as _;
 use wordperch_mcp_api::tokens::Tokens as _;
 use wordperch_reading_api::evidence::Evidence as _;
@@ -16,7 +15,7 @@ use wordperch_store::Error;
 use super::super::super::Api;
 use super::super::super::book::{in_edition, with_book_titled};
 use super::super::super::catalog::scheduled;
-use super::{Fail, failure, find_read, is_high_surrogate, unit};
+use super::{Fail, failure, find_read, is_high_surrogate, open_to_ai, unit};
 use crate::Services;
 
 pub(super) async fn create_note<S: Services>(
@@ -38,9 +37,7 @@ pub(super) async fn create_note<S: Services>(
     let title = with_book_titled(api, &reader, &book).await?;
     let access = access.clone();
     let made = in_edition(api, &reader, move |db, principal, now| {
-        if S::LibraryEvents::private_book(db, principal, &book)? {
-            return Err(Error::Failure("book_private_from_ai"));
-        }
+        open_to_ai::<S>(db, principal, &book)?;
         let edition = S::LibraryNotes::edition_for(db, principal, &book)?.ok_or(Error::Failure("passage_not_read"))?;
         let (href, start, end) =
             find_read::<S>(db, principal, &edition, &text)?.ok_or(Error::Failure("passage_not_read"))?;
@@ -93,6 +90,7 @@ pub(super) async fn bookmark<S: Services>(
     let title = with_book_titled(api, &reader, &book).await?;
     let access = access.clone();
     let mark = in_edition(api, &reader, move |db, principal, now| {
+        open_to_ai::<S>(db, principal, &book)?;
         let edition =
             S::LibraryNotes::edition_for(db, principal, &book)?.ok_or(Error::Failure("reading_place_required"))?;
         let (href, offset) = match quote {
@@ -105,9 +103,6 @@ pub(super) async fn bookmark<S: Services>(
                 let text = utf16::trim(&quote);
                 if !(4..=1000).contains(&utf16::utf16_len(text)) {
                     return Err(Error::Failure("invalid_bookmark"));
-                }
-                if S::LibraryEvents::private_book(db, principal, &book)? {
-                    return Err(Error::Failure("book_private_from_ai"));
                 }
                 let (href, start, _) =
                     find_read::<S>(db, principal, &edition, text)?.ok_or(Error::Failure("passage_not_read"))?;

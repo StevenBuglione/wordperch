@@ -19,7 +19,7 @@ use super::super::super::Api;
 use super::super::super::account::Stop;
 use super::super::super::book::with_book;
 use super::super::super::catalog::{Reader, combined, scheduled};
-use super::{Fail, failure};
+use super::{Fail, failure, open_to_ai};
 use crate::Services;
 
 pub(super) fn agent_note(note: &notes::Note, title: Option<String>) -> Value {
@@ -113,14 +113,6 @@ pub(super) async fn titles<S: Services>(
         .await?)
 }
 
-pub(super) fn recent<S: Services>(
-    db: &Connection,
-    principal: &str,
-    limit: i32,
-) -> wordperch_store::Result<Vec<notes::Note>> {
-    S::LibraryNotebook::recent_notes(db, principal, limit)
-}
-
 pub(super) async fn notes_of<S: Services>(
     api: &Arc<Api<S>>,
     access: &AgentAccess,
@@ -156,17 +148,15 @@ pub(super) fn kept_notes<S: Services>(
     limit: i32,
     words: bool,
 ) -> wordperch_store::Result<Vec<notes::Note>> {
-    let rows = match book {
-        Some(book) => S::LibraryNotes::for_book(db, principal, book)?,
-        None => recent::<S>(db, principal, (limit * 4).min(400))?,
-    };
-    let mut kept = Vec::new();
-    for note in rows {
-        if (!words || !utf16::is_blank(&note.body)) && !S::LibraryEvents::private_book(db, principal, &note.book_id)? {
-            kept.push(note);
+    let mut rows = match book {
+        Some(book) => {
+            open_to_ai::<S>(db, principal, book)?;
+            S::LibraryNotes::for_book(db, principal, book)?
         }
-    }
-    Ok(kept)
+        None => S::LibraryNotebook::recent_notes(db, principal, (limit * 4).min(400))?,
+    };
+    rows.retain(|note| !words || !utf16::is_blank(&note.body));
+    Ok(rows)
 }
 
 pub(super) fn distinct<'a>(ids: impl Iterator<Item = &'a String>) -> Vec<String> {

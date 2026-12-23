@@ -23,6 +23,10 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             run: changes,
         },
         Scenario {
+            name: "an agent never hears of a private book",
+            run: private_book,
+        },
+        Scenario {
             name: "MCP refuses revoked tokens and readers without AI",
             run: refusals,
         },
@@ -429,6 +433,58 @@ fn changes(cx: &Context<'_>) -> anyhow::Result<()> {
         "invalid_bookmark",
     )?;
     cx.client.get(cx.reader(), AGENTS)?.expect(200)?;
+    Ok(())
+}
+
+fn private_book(cx: &Context<'_>) -> anyhow::Result<()> {
+    cx.pace("agents", 20)?;
+    let (editor, _) = token(cx, true)?;
+    let book = json!({"book_id": cx.book});
+    let title = result(&call(cx, &editor, "get_book", &book)?)?.at("title").clone();
+    let path = format!("/api/v2/me/books/{}/intelligence", cx.book);
+    let change = |revision: i64, on: bool| {
+        let change = json!({"revision": revision, "private": on});
+        cx.client.put(cx.reader(), &path, &change)
+    };
+    let mut revision = 0;
+    while change(revision, true)?.status == 409 {
+        ensure!(revision < 20, "the book's privacy never changed");
+        revision += 1;
+    }
+    let mut told = Vec::new();
+    for tool in [
+        "get_book",
+        "get_reading_position",
+        "list_notes",
+        "list_highlights",
+        "add_bookmark",
+    ] {
+        told.push((tool, call(cx, &editor, tool, &book)?));
+    }
+    let section = json!({"book_id": cx.book, "section": 0});
+    told.push(("get_passage", call(cx, &editor, "get_passage", &section)?));
+    let note = json!({"book_id": cx.book, "quote": "words nobody wrote here", "note": "x"});
+    told.push(("create_note", call(cx, &editor, "create_note", &note)?));
+    let mut listed = vec![call(cx, &editor, "search_library", &json!({"query": title}))?];
+    for tool in ["search_library", "list_notes", "list_highlights", "get_study_cards"] {
+        listed.push(call(cx, &editor, tool, &json!({}))?);
+    }
+    change(revision + 1, false)?.expect(200)?;
+    for (tool, reply) in &told {
+        failed(reply, "book_private_from_ai").with_context(|| (*tool).to_owned())?;
+        let words = reply.json()?.at("result").to_string();
+        let named = title.as_str().is_some_and(|title| words.contains(title));
+        ensure!(!named, "{tool} names a private book: {words}");
+    }
+    for reply in &listed {
+        let shown = result(reply)?.to_string();
+        ensure!(
+            !shown.contains(&format!("\"{}\"", cx.book)),
+            "a private book is listed: {shown}"
+        );
+    }
+    let shelf = result(&call(cx, &editor, "search_library", &json!({"query": title}))?)?;
+    ensure!(shelf.to_string().contains(cx.book), "the book is back: {shelf}");
     Ok(())
 }
 

@@ -109,6 +109,7 @@ Object ownerData(String name) => switch (name) {
         'reason':
             "The company's terms don't mention starting this voice from WordPerch, so only the person who runs this server can use it.",
         'points': [
+          'While you talk, your voice goes to the company. WordPerch saves what you both say in your chat, but never the sound.',
           'WordPerch starts the voice by typing a command into the program for you.',
           'The company could suspend your access because of it.',
           'People at the company may review what you say and the answers.',

@@ -34,6 +34,23 @@ pub(in crate::api) struct Asked {
     pub(in crate::api) known: Option<String>,
     pub(in crate::api) earlier: Vec<String>,
     pub(in crate::api) names: Vec<String>,
+    pub(in crate::api) whole: String,
+}
+
+fn whole(request: &TaskRequest) -> String {
+    let texts = [
+        &request.locator,
+        &request.question,
+        &request.about,
+        &request.known,
+        &request.book,
+        &request.subject,
+        &request.word,
+    ];
+    format!(
+        "{texts:?} {:?} {:?} {:?}",
+        request.passages, request.earlier, request.study
+    )
 }
 
 #[derive(Debug, Default)]
@@ -96,6 +113,7 @@ impl AccountProvider for Scripted {
                 known: request.known.clone(),
                 earlier: request.earlier.iter().map(|turn| turn.text.clone()).collect(),
                 names: opened.names.clone(),
+                whole: whole(&request),
             });
             let mut text = String::new();
             let steps: Vec<Step> = self.script.steps.lock().unwrap().drain(..).collect();

@@ -651,7 +651,7 @@ Only the owner runs this, with their own account, after saying yes to that run. 
 1. In **Settings › Your server › Plugins › Antigravity**, read Google's terms and tap **Install**. If Settings has no **Your server**, open the reader's address with `#/setup` at the end, tap **Continue** and paste a code from `wordperch admin recover`. It lasts 15 minutes and is the only step outside the app. The server downloads Google's program, about 117 MB. The item appears only where `WORDPERCH_SHELF_ENABLED` names `wordperch-antigravity`, which `tools/release/preview` sets for WordPerch Preview.
 2. On the same page, tap **Sign in**, agree, sign in at Google, copy the code, come back and tap **Paste code**.
 3. Answer Google's question. **Help improve Antigravity** is off unless you turn it on.
-4. In **Settings › Your server › Advanced › AI programs and services**, under **Live voice**, turn on Antigravity's voice, then pick it in **Settings › AI & voice › Voice**.
+4. In **Settings › Your server › Advanced › AI programs and services**, under **Live voice**, turn on Antigravity's voice and agree to the four points. The first says your voice goes to Google. Then tap **Antigravity** in **Settings › AI & voice › Voice**. That selects it at once and asks nothing more.
 5. Open a book and talk. Ask who has something on the page, then ask for a picture. Tap to interrupt an answer.
 6. In **Settings › AI & voice › AI accounts › Antigravity**, tap **Sign out**. A running talk ends.
 

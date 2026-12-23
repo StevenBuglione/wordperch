@@ -1,6 +1,6 @@
 mod service;
 
-use rusqlite::{Connection, OptionalExtension as _, params};
+use rusqlite::{Connection, params};
 pub use wordperch_library_api::events::{BOOK_FINISHED, CHAPTER_COMPLETED, Event};
 use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
@@ -101,13 +101,9 @@ fn primitive(value: &serde_json::Value) -> Option<String> {
 }
 
 pub fn private_book(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<bool> {
-    Ok(db
-        .query_row_cached(
-            "SELECT private FROM ai_book_policy WHERE principal_id=? AND book_id=?",
-            [principal, book],
-            |r| r.get::<_, Option<i64>>(0),
-        )
-        .optional()?
-        .flatten()
-        .is_some_and(|p| p != 0))
+    db.query_row_cached(
+        "SELECT EXISTS (SELECT 1 FROM ai_private_book WHERE principal_id=? AND book_id=?)",
+        [principal, book],
+        |r| r.get(0),
+    )
 }

@@ -49,7 +49,7 @@ impl<W: Stage> Spoken<W> {
         tools.map(|tool| tool["name"].as_str().unwrap().to_owned()).collect()
     }
 
-    async fn ends(mut self) -> W {
+    pub(super) async fn ends(mut self) -> W {
         self.app(json!({"type": "end"})).await;
         self.until("ended").await;
         self.world
@@ -164,7 +164,7 @@ async fn a_talk_that_isnt_saved_is_never_offered_what_it_cant_do() {
 }
 
 #[derive(Debug)]
-struct Heard(Asked);
+pub(super) struct Heard(Asked);
 
 impl LiveTools for Heard {
     fn offered(&self) -> Vec<LiveTool> {
@@ -186,7 +186,7 @@ impl LiveTools for Heard {
     fn opened(&self, _: i64) {}
 }
 
-fn put(world: &Space, thread: &str, id: &str, text: &str) -> Arc<Heard> {
+pub(super) fn put(world: &Space, thread: &str, id: &str, text: &str) -> Arc<Heard> {
     let sql = "INSERT INTO ai_message(id,thread_id,principal_id,role,parts,text,created_at,seq)
         VALUES(?1,?2,'r1','reader',?3,?4,1,(SELECT coalesce(max(seq),0)+1 FROM ai_message WHERE thread_id=?2))";
     let parts = json!([{"type": "text", "text": text}]).to_string();

@@ -1,8 +1,8 @@
 use rusqlite::Connection;
 use wordperch_store::{Error, Result};
 
+use crate::assistant;
 use crate::providers::formats::KNOWN;
-use crate::{assistant, usage};
 
 mod board;
 pub mod choices;
@@ -120,7 +120,7 @@ pub fn context(title: &str, passage: &str) -> String {
 }
 
 pub fn passage<C: crate::Config>(db: &Connection, reader: &str, book: &str, href: &str, offset: i32) -> Result<String> {
-    if usage::privacy(db, reader, book)?.private {
+    if crate::gate::privacy(db, reader, Some(book))?.1 {
         return Err(Error::Failure("book_private"));
     }
     let edition =

@@ -338,6 +338,7 @@
     "ownerOnly": {
       "reason": "Google's terms don't mention starting Antigravity's voice this way, so only the person who runs this server can use it, with their own account.",
       "points": [
+        "While you talk, your voice goes to Google. WordPerch saves what you both say in your chat, but never the sound.",
         "WordPerch starts Antigravity's voice by typing its voice command into the program for you. Google's terms don't mention this way of using it.",
         "Google could suspend your access to Antigravity because of it.",
         "People at Google may review what you say and the answers. Google asks you separately whether it may also use them to improve Antigravity."

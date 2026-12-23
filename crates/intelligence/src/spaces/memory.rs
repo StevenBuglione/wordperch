@@ -12,7 +12,7 @@ use wordperch_intelligence_api::spaces::{
 use wordperch_store::{CachedReads as _, Error, Result};
 
 use super::places::{fence, here, place_of};
-use super::{TITLED, book_of};
+use super::{TELLS_PRIVATE, TITLED, book_of};
 
 type Spot = (i32, i32);
 
@@ -435,7 +435,9 @@ pub(super) fn follow(db: &Connection, question: &str, answer: &str, now: i64) ->
 
 pub fn kept_out(db: &Connection, thread: &str) -> Result<HashSet<String>> {
     Ok(db
-        .prepare_cached("SELECT id FROM ai_message WHERE thread_id=? AND kept_out=1")?
+        .prepare_cached(&format!(
+            "SELECT m.id FROM ai_message m WHERE m.thread_id=? AND (m.kept_out=1 OR {TELLS_PRIVATE})"
+        ))?
         .query_map([thread], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?)
 }

@@ -1,5 +1,7 @@
+use std::collections::HashSet;
 use std::sync::{Arc, Weak};
 
+use rusqlite::Connection;
 use wordperch_harness_api::{EarlierMessage, Speaker};
 use wordperch_intelligence_api::assistant::models::Choice as _;
 use wordperch_intelligence_api::providers::BoxFuture;
@@ -30,7 +32,8 @@ pub(in crate::api) struct About {
 struct Said {
     turns: Vec<Turn>,
     thread: Option<String>,
-    gone: usize,
+    gone: HashSet<String>,
+    private_since: Option<i64>,
 }
 
 struct Asking<S: Services> {
@@ -79,6 +82,9 @@ pub(in crate::api) async fn helper<S: Services>(
     let reader = catalog::reader(api, Some(token.to_owned()), false).await.ok()?;
     let routes = running::routes_for(api, &reader.grant.id).await.ok()?;
     let known = routes.iter().map(|route| ModelChoice::account(route.choice_id()));
+    let who = reader.grant.id.clone();
+    let private_since = api.db(move |store| store.read(|db| S::AiSpaces::private_since(db, &who)));
+    let private_since = private_since.await.ok()?;
     let mut tried: Vec<String> = Vec::new();
     for choice in picks.into_iter().chain(known) {
         if tried.contains(&choice.account) {
@@ -94,7 +100,8 @@ pub(in crate::api) async fn helper<S: Services>(
             let said = Said {
                 turns: said.collect(),
                 thread: about.thread.clone(),
-                gone: 0,
+                gone: HashSet::new(),
+                private_since,
             };
             return Some(Arc::new(Helper(Arc::new(Asking {
                 api: Arc::downgrade(api),
@@ -110,26 +117,35 @@ pub(in crate::api) async fn helper<S: Services>(
 }
 
 impl<S: Services> Asking<S> {
-    async fn without_forgotten(&self, api: &Arc<Api<S>>, said: &mut Said) {
-        let Some(thread) = said.thread.clone().filter(|_| self.about.saves) else {
-            return;
+    async fn without_what_is_gone(&self, api: &Arc<Api<S>>, said: &mut Said) {
+        let thread = said.thread.clone().filter(|_| self.about.saves);
+        let reader = self.reader.clone();
+        let saved = move |db: &Connection, thread: String| {
+            let gone = S::AiSpaces::kept_out(db, &thread)?;
+            let mut messages = S::AiThreads::messages(db, &thread)?;
+            messages.retain(|message| !gone.contains(&message.id));
+            Ok::<_, Error>((gone, messages))
         };
-        let before = said.gone;
         let read = api.db(move |store| {
             store.read(|db| {
-                let gone = S::AiSpaces::kept_out(db, &thread)?;
-                let mut messages = S::AiThreads::messages(db, &thread)?;
-                messages.retain(|message| !gone.contains(&message.id));
-                Ok::<_, Error>((gone.len(), messages))
+                let private_since = S::AiSpaces::private_since(db, &reader)?;
+                let saved = thread.map(|thread| saved(db, thread)).transpose()?;
+                Ok::<_, Error>((private_since, saved))
             })
         });
-        match read.await {
-            Ok((gone, _)) if gone == before => {}
-            Ok((gone, messages)) => {
+        let Ok((private_since, saved)) = read.await else {
+            said.turns.clear();
+            return;
+        };
+        let newly_private = private_since > said.private_since;
+        said.private_since = private_since;
+        match saved {
+            Some((gone, messages)) if newly_private || gone != said.gone => {
                 said.gone = gone;
                 said.turns = recalled(&messages, false, None);
             }
-            Err(_) => said.turns.clear(),
+            None if newly_private => said.turns.retain(|turn| turn.by_reader),
+            Some(_) | None => {}
         }
     }
 
@@ -138,7 +154,7 @@ impl<S: Services> Asking<S> {
         let api = self.api.upgrade().ok_or_else(String::new)?;
         let reader = catalog::reader(&api, Some(self.token.clone()), false).await;
         let reader = reader.map_err(|stop| why(&stop))?;
-        self.without_forgotten(&api, &mut said).await;
+        self.without_what_is_gone(&api, &mut said).await;
         let tools = Arc::clone(&question.aloud.tools);
         let (id, text, over) = (question.id.clone(), question.text.clone(), Arc::clone(&question.over));
         let left_out = said.turns.len().saturating_sub(MOST_SAID);

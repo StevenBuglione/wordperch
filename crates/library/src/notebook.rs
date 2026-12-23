@@ -306,10 +306,11 @@ pub fn note_counts(db: &Connection, principal: &str, book: &str) -> Result<Vec<(
 pub fn recent_notes(db: &Connection, principal: &str, limit: i32) -> Result<Vec<Note>> {
     Ok(db
         .prepare_cached(
-            "SELECT id, book_id, chapter, quote, body, created_at, updated_at FROM reader_note WHERE principal_id=?
-             AND (updated_at < ? OR (updated_at = ? AND id > ?)) ORDER BY updated_at DESC, id LIMIT ?",
+            "SELECT id, book_id, chapter, quote, body, created_at, updated_at FROM reader_note WHERE principal_id=?1
+             AND book_id NOT IN (SELECT book_id FROM ai_private_book WHERE principal_id=?1)
+             ORDER BY updated_at DESC, id LIMIT ?2",
         )?
-        .query_map(params![principal, i64::MAX, i64::MAX, "", limit], |r| {
+        .query_map(params![principal, limit], |r| {
             Ok(Note {
                 id: r.get(0)?,
                 book_id: r.get(1)?,
@@ -333,7 +334,9 @@ pub fn cards(db: &Connection, principal: &str, due: bool, limit: i32, now: i64) 
         .prepare_cached(
             "SELECT n.id, n.book_id, n.chapter, n.quote, n.body, c.streak, c.due_at FROM ai_card_review c
              JOIN reader_note n ON n.id=c.note_id AND n.principal_id=c.principal_id
-             WHERE c.principal_id=? AND (? = 0 OR c.due_at<=?) ORDER BY c.due_at, n.id LIMIT ?",
+             WHERE c.principal_id=?1 AND (?2 = 0 OR c.due_at<=?3)
+             AND n.book_id NOT IN (SELECT book_id FROM ai_private_book WHERE principal_id=?1)
+             ORDER BY c.due_at, n.id LIMIT ?4",
         )?
         .query_map(params![principal, i32::from(due), now, (limit * 4).min(400)], |r| {
             Ok((
