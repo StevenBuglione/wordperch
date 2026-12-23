@@ -73,7 +73,10 @@ class _Copyable extends StatelessWidget {
       children: [
         text(label, PhoneType.row),
         gap(2),
-        SelectableText(value, style: type(PhoneType.detail, color: muted)),
+        SelectableText(
+          value,
+          style: type(PhoneType.detail, color: Tones.of(context).secondary),
+        ),
       ],
     ),
   );

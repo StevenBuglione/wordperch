@@ -77,9 +77,18 @@ def verify(browser, width, height):
             freeze.click()
             expect(freeze).to_be_checked()
             assert wp.request("admin/home", session=owner)[0]["frozen"] is not None
-        visit("AI and X-Ray", "Allow readers to connect their own Claude plan")
-        visit("Custom plugins" if phone else "Plugins", "Install plugin")
-        see("Add registry")
+        visit("AI and X-Ray", "Add or remove an AI")
+        visit("Plugins", "ChatGPT")
+        if phone:
+            see("open Advanced, then Custom plugins")
+            visit("Custom plugins", "Install plugin")
+            see("Add registry")
+        else:
+            page.get_by_role("button", name=re.compile("^Custom plugins")).first.click()
+            see("Install plugin")
+            see("Add registry")
+            click(page, "Back")
+            see("Plugin updates")
         if phone:
             visit("Backups", "Back up now")
             click(page, "Back")
