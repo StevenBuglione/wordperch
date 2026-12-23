@@ -71,8 +71,17 @@ NamedPeople namedPeople(List<String> people, {int most = 5}) {
   return (names: people.take(shown).join(', '), more: people.length - shown);
 }
 
-List<String>? changedPasswords(Json? effects) =>
-    (effects?['passwords'] as List?)?.cast<String>();
+class SignInChanges {
+  const SignInChanges({this.passwords, this.passkeys});
+
+  SignInChanges.from(Json? effects)
+    : passwords = (effects?['passwords'] as List?)?.cast<String>(),
+      passkeys = (effects?['passkeys'] as List?)?.cast<String>();
+
+  static const none = SignInChanges(passwords: [], passkeys: []);
+
+  final List<String>? passwords, passkeys;
+}
 
 enum RestoreStage { preparing, restarting, slow, done, failed }
 
@@ -87,8 +96,8 @@ class RestoreWatch {
   RestoreStage stage = RestoreStage.preparing;
   DateTime? _lost;
   String? advice;
-  bool keysUnknown = false, passwordsUnknown = false;
-  List<String> passwords = const [];
+  bool accessUnknown = false;
+  SignInChanges changes = SignInChanges.none;
 
   bool get ended => stage == RestoreStage.done || stage == RestoreStage.failed;
 
@@ -103,11 +112,9 @@ class RestoreWatch {
         stage = RestoreStage.restarting;
       case 'done':
         stage = RestoreStage.done;
-        final kept = restore['keysKeptRevoked'] as bool?;
-        final changed = changedPasswords(restore);
-        keysUnknown = kept == false;
-        passwordsUnknown = kept != null && changed == null;
-        passwords = changed ?? const [];
+        final kept = restore['accessKept'] as bool?;
+        accessUnknown = kept == false;
+        if (kept != null) changes = SignInChanges.from(restore);
       case 'failed':
         stage = RestoreStage.failed;
         advice = restore['advice'] as String?;

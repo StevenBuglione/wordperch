@@ -12,6 +12,7 @@ import 'agent_program_row.dart';
 import 'backup_details.dart';
 import 'common.dart';
 import 'phone_style.dart';
+import 'restore_decision.dart';
 import 'restore_progress.dart';
 
 class BackupsPage extends StatefulWidget {
@@ -109,16 +110,16 @@ class _BackupsPageState extends State<BackupsPage> {
     await _look();
   }
 
-  Future<List<String>?> _passwords(SavedBackup backup) async {
+  Future<SignInChanges> _changes(SavedBackup backup) async {
     setState(() => _busy = true);
     try {
       final reply = await widget.api.call(
         Operation.serverBackupEffects,
         path: {'name': backup.name},
       );
-      return changedPasswords(reply.object);
+      return SignInChanges.from(reply.object);
     } on Object {
-      return null;
+      return const SignInChanges();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -136,15 +137,13 @@ class _BackupsPageState extends State<BackupsPage> {
     final date = _date(backup.at);
     switch (choice) {
       case BackupChoice.restore:
-        final passwords = await _passwords(backup);
+        final changes = await _changes(backup);
         if (!mounted) return;
-        if (await confirm(
-              context,
-              w.backupsRestoreTitle,
-              restoreWarning(w, date, passwords),
-              w.backupsRestoreConfirm,
-            ) &&
-            mounted) {
+        final agreed = await showPanel<bool>(
+          context,
+          RestoreDecision(restoreWarning(w, date, changes)),
+        );
+        if (agreed == true && mounted) {
           await _send(Operation.restoreServerBackup, backup: backup);
         }
       case BackupChoice.delete:

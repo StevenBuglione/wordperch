@@ -4360,16 +4360,20 @@ final class AutomationTestResult {
 final class BackupEffects {
   const BackupEffects({
     required this.passwords,
+    required this.passkeys,
   });
 
   factory BackupEffects.fromJson(Json json) => BackupEffects(
     passwords: switch (json['passwords']) { null => null, final v => [for (final e in v as List) e as String] },
+    passkeys: switch (json['passkeys']) { null => null, final v => [for (final e in v as List) e as String] },
   );
 
   final List<String>? passwords;
+  final List<String>? passkeys;
 
   Json toJson() => {
     'passwords': passwords == null ? null : passwords!,
+    'passkeys': passkeys == null ? null : passkeys!,
   };
 }
 
@@ -13256,8 +13260,9 @@ final class RestoreStatus {
     required this.at,
     this.reason,
     this.advice,
-    this.keysKeptRevoked,
+    this.accessKept,
     this.passwords,
+    this.passkeys,
   });
 
   factory RestoreStatus.fromJson(Json json) => RestoreStatus(
@@ -13266,8 +13271,9 @@ final class RestoreStatus {
     at: switch (json['at']) { final v? => (v as num).toInt(), _ => throw const FormatException('at') },
     reason: switch (json['reason']) { null => null, final v => v as String },
     advice: switch (json['advice']) { null => null, final v => v as String },
-    keysKeptRevoked: switch (json['keysKeptRevoked']) { null => null, final v => v as bool },
+    accessKept: switch (json['accessKept']) { null => null, final v => v as bool },
     passwords: switch (json['passwords']) { null => null, final v => [for (final e in v as List) e as String] },
+    passkeys: switch (json['passkeys']) { null => null, final v => [for (final e in v as List) e as String] },
   );
 
   final String backup;
@@ -13275,8 +13281,9 @@ final class RestoreStatus {
   final int at;
   final String? reason;
   final String? advice;
-  final bool? keysKeptRevoked;
+  final bool? accessKept;
   final List<String>? passwords;
+  final List<String>? passkeys;
 
   Json toJson() => {
     'backup': backup,
@@ -13284,8 +13291,9 @@ final class RestoreStatus {
     'at': at,
     if (reason != null) 'reason': reason!,
     if (advice != null) 'advice': advice!,
-    if (keysKeptRevoked != null) 'keysKeptRevoked': keysKeptRevoked!,
+    if (accessKept != null) 'accessKept': accessKept!,
     if (passwords != null) 'passwords': passwords!,
+    if (passkeys != null) 'passkeys': passkeys!,
   };
 }
 

@@ -6,7 +6,7 @@ use super::reset::{ADDED_TODAY, CLEARED, KEPT_TODAY};
 use crate::migrate::migrate;
 use crate::store::DATABASE_FILE;
 
-const CHANGED_BY_A_RESTORE: [&str; 11] = [
+const CHANGED_BY_A_RESTORE: [&str; 14] = [
     "ai_card_action",
     "ai_card_review",
     "ai_operation",
@@ -15,6 +15,9 @@ const CHANGED_BY_A_RESTORE: [&str; 11] = [
     "installation_audit",
     "metadata_job",
     "metadata_schedule",
+    "oidc_group_permission",
+    "reader_passkey",
+    "reader_permission",
     "reading_app_password",
     "server_job",
     "study_prompt_job",
@@ -27,7 +30,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 127] = [
+const AS_IN_THE_BACKUP: [&str; 124] = [
     "agent_activity",
     "ai_book_policy",
     "ai_message",
@@ -99,7 +102,6 @@ const AS_IN_THE_BACKUP: [&str; 127] = [
     "note_suggestion",
     "offline_access",
     "offline_original",
-    "oidc_group_permission",
     "oidc_pending",
     "plugin_change",
     "plugin_installation",
@@ -127,8 +129,6 @@ const AS_IN_THE_BACKUP: [&str; 127] = [
     "reader_note_revision",
     "reader_oidc_identity",
     "reader_open_edition",
-    "reader_passkey",
-    "reader_permission",
     "reader_preference",
     "reader_reading_goal",
     "reader_reading_time",

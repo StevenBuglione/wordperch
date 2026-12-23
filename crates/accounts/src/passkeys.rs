@@ -3,6 +3,7 @@ use std::fmt;
 use std::sync::Mutex;
 use std::time::Duration;
 use wordperch_store::CachedReads as _;
+use wordperch_store::replace::PASSKEY_REMOVED;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde_json::Value;
@@ -86,6 +87,16 @@ fn confirm(store: &Store, token: &str, secret: &str, now: i64) -> Result<(String
         return Err(Error::Failure("permission_denied"));
     }
     Ok((reader, username))
+}
+
+pub(crate) fn remove_all(tx: &Transaction<'_>, reader: &str, now: i64) -> Result<()> {
+    tx.execute(
+        "INSERT INTO installation_audit(action,occurred_at)
+         SELECT ?||lower(hex(credential_id)),? FROM reader_passkey WHERE principal_id=?",
+        params![PASSKEY_REMOVED, now, reader],
+    )?;
+    tx.execute("DELETE FROM reader_passkey WHERE principal_id=?", [reader])?;
+    Ok(())
 }
 
 fn serialized(key: &Passkey) -> Result<String> {
@@ -314,8 +325,7 @@ impl Passkeys<Sqlite> for Authenticator {
             if subject(tx, token, now)? != id {
                 return Err(DENIED);
             }
-            tx.execute("DELETE FROM reader_passkey WHERE principal_id=?", [id])?;
-            Ok(())
+            remove_all(tx, &id, now)
         })
     }
 }

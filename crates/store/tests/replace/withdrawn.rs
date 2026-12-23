@@ -23,7 +23,7 @@ fn live(install: &Install) -> Vec<String> {
     )
 }
 
-fn back_up(install: &Install) -> PathBuf {
+pub(super) fn back_up(install: &Install) -> PathBuf {
     let folder = install.root.join(LATER);
     let store = Store::open(install.database()).unwrap();
     snapshot::write(&store, &folder, None, &mut |_, _| true, &|| {
@@ -33,7 +33,7 @@ fn back_up(install: &Install) -> PathBuf {
     folder
 }
 
-fn restore(install: &Install, backup: &Path) {
+pub(super) fn restore(install: &Install, backup: &Path) {
     install.preparing();
     Restoration::new(&install.state(), &install.assets())
         .stage(backup)
@@ -41,8 +41,13 @@ fn restore(install: &Install, backup: &Path) {
     assert_eq!(install.open(), Outcome::Restored);
 }
 
-fn effects(install: &Install) -> Effects {
+pub(super) fn effects(install: &Install) -> Effects {
     status(&install.state()).unwrap().effects.unwrap()
+}
+
+pub(super) fn foresee(install: &Install) -> Foreseen {
+    let db = Connection::open(install.database()).unwrap();
+    foreseen(&db, &install.backup()).unwrap()
 }
 
 #[test]
@@ -52,7 +57,7 @@ fn keys_and_app_passwords_revoked_since_the_backup_stay_revoked() {
     restore(&install, &install.backup());
     assert_eq!(revoked(&install), ["k-early 1", "k-leaked 7", "p-leaked 8"]);
     assert_eq!(live(&install), ["k-good", "p-good"]);
-    assert!(effects(&install).keys_kept_revoked);
+    assert!(effects(&install).access_kept);
 }
 
 #[test]
@@ -94,28 +99,29 @@ fn revocations_that_cannot_be_read_do_not_stop_a_restore_and_are_reported() {
     let install = Install::new();
     install.sql("UPDATE api_key SET revoked_at=7 WHERE id='k-leaked'; DROP TABLE reading_app_password;");
     restore(&install, &install.backup());
-    assert_eq!(live(&install), ["k-good", "k-leaked", "p-good", "p-leaked"]);
+    assert_eq!(
+        live(&install),
+        ["k-good", "p-good", "p-leaked"],
+        "what could be read still counts"
+    );
     let found = effects(&install);
-    assert!(!found.keys_kept_revoked);
+    assert!(!found.access_kept);
     assert_eq!(found.passwords, Some(vec!["Ann".to_owned()]));
 }
 
 #[test]
 fn passwords_that_cannot_be_compared_are_reported_as_unknown() {
     let install = Install::new();
-    install.sql("DROP TABLE reader_passkey; DROP TABLE reader_account;");
+    install.sql("ALTER TABLE reader_account DROP COLUMN password_hash;");
     restore(&install, &install.backup());
     assert_eq!(effects(&install).passwords, None);
-    assert!(effects(&install).keys_kept_revoked);
+    assert!(effects(&install).access_kept);
 }
 
 #[test]
 fn only_people_whose_password_differs_are_named() {
     let install = Install::new();
-    let named = |install: &Install| {
-        let db = Connection::open(install.database()).unwrap();
-        differing_passwords(&db, &install.backup()).unwrap()
-    };
+    let named = |install: &Install| foresee(install).passwords.unwrap();
     assert_eq!(
         named(&install),
         ["Ann"],
@@ -142,6 +148,7 @@ fn a_backup_from_before_passwords_existed_names_everyone_who_has_one() {
         .unwrap()
         .execute_batch("DROP TABLE reader_passkey; DROP TABLE reader_account;")
         .unwrap();
-    let db = Connection::open(install.database()).unwrap();
-    assert_eq!(differing_passwords(&db, &install.backup()).unwrap(), ["Ann", "Cal"]);
+    let found = foresee(&install);
+    assert_eq!(found.passwords.unwrap(), ["Ann", "Cal"]);
+    assert_eq!(found.passkeys, Some(Vec::new()));
 }

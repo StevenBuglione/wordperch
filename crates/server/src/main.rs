@@ -261,8 +261,8 @@ fn tell_restore(outcome: Outcome, state: &std::path::Path) {
         Outcome::Restored => {
             tracing::info!("the server now runs with the restored backup");
             let effects = wordperch_store::replace::status(state).and_then(|found| found.effects);
-            if effects.is_some_and(|effects| !effects.keys_kept_revoked) {
-                tracing::warn!("the keys revoked since that backup could not be read, so some may work again");
+            if effects.is_some_and(|effects| !effects.access_kept) {
+                tracing::warn!("what was revoked since that backup could not be read, so some access may be back");
             }
         }
         Outcome::Failed(why) => tracing::warn!(why, "the backup was not restored; the server keeps what it had"),

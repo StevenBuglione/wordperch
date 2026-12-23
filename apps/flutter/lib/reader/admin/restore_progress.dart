@@ -12,22 +12,29 @@ String _people(ReaderStrings w, List<String> people) {
   return more == 0 ? names : w.backupsPeopleMore(names, more);
 }
 
-String restoreWarning(ReaderStrings w, String date, List<String>? passwords) =>
-    [
-      w.backupsRestoreBody(date),
-      if (passwords == null)
-        w.backupsPasswordsBeforeUnknown
-      else if (passwords.isNotEmpty)
-        w.backupsPasswordsBefore(_people(w, passwords)),
-    ].join('\n\n');
+List<String> restoreWarning(
+  ReaderStrings w,
+  String date,
+  SignInChanges changes,
+) => [
+  w.backupsRestoreBody(date),
+  if (changes.passkeys case final people?)
+    if (people.isNotEmpty) w.backupsPasskeysBefore(_people(w, people)),
+  if (changes.passwords case final people?) ...[
+    if (people.isNotEmpty) w.backupsPasswordsBefore(_people(w, people)),
+  ] else
+    w.backupsPasswordsBeforeUnknown,
+];
 
 String _finished(ReaderStrings w, RestoreWatch watch) => [
   w.backupsStageDoneNote,
-  if (watch.keysUnknown) w.backupsKeysUnknown,
-  if (watch.passwordsUnknown)
-    w.backupsPasswordsAfterUnknown
-  else if (watch.passwords.isNotEmpty)
-    w.backupsPasswordsAfter(_people(w, watch.passwords)),
+  if (watch.accessUnknown) w.backupsAccessUnknown,
+  if (watch.changes.passkeys case final people?)
+    if (people.isNotEmpty) w.backupsPasskeysAfter(_people(w, people)),
+  if (watch.changes.passwords case final people?) ...[
+    if (people.isNotEmpty) w.backupsPasswordsAfter(_people(w, people)),
+  ] else
+    w.backupsPasswordsAfterUnknown,
 ].join('\n\n');
 
 class RestoreProgress extends StatelessWidget {

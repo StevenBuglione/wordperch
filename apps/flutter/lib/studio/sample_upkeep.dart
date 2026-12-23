@@ -66,8 +66,9 @@ class SampleUpkeep {
       _restore = {
         ...restore,
         'state': restore['state'] == 'preparing' ? 'restarting' : 'done',
-        'keysKeptRevoked': true,
+        'accessKept': true,
         'passwords': ['Ann', 'Bea'],
+        'passkeys': ['Bea'],
       };
     }
   }
@@ -82,6 +83,7 @@ class SampleUpkeep {
       case ('GET', ['admin', 'backups', _]):
         return {
           'passwords': ['Ann', 'Bea'],
+          'passkeys': ['Bea'],
         };
       case ('DELETE', ['admin', 'backups', final name]):
         _saved.removeWhere((b) => b['name'] == name);

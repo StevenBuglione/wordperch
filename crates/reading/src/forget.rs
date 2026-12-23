@@ -258,9 +258,9 @@ const PERSONAL: [&str; 76] = [
 fn record_withdrawn_keys(db: &Connection, principal: &str) -> rusqlite::Result<()> {
     db.execute(
         "INSERT INTO installation_audit(action,occurred_at)
-         SELECT 'key-withdrawn:'||id,unixepoch() FROM api_key WHERE principal_id=?1
-         UNION ALL SELECT 'key-withdrawn:'||id,unixepoch() FROM reading_app_password WHERE principal_id=?1",
-        [principal],
+         SELECT ?2||id,unixepoch() FROM api_key WHERE principal_id=?1
+         UNION ALL SELECT ?2||id,unixepoch() FROM reading_app_password WHERE principal_id=?1",
+        [principal, wordperch_store::replace::KEY_WITHDRAWN],
     )?;
     Ok(())
 }

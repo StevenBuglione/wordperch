@@ -1,15 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 
 use rusqlite::{Connection, OptionalExtension as _};
-
-use crate::snapshot::{SnapshotError, open_immutable};
-use crate::store::DATABASE_FILE;
-
-pub fn differing_passwords(current: &Connection, backup: &Path) -> Result<Vec<String>, SnapshotError> {
-    let then = open_immutable(&backup.join(DATABASE_FILE))?;
-    Ok(differing(current, &then)?)
-}
 
 pub(super) fn differing(current: &Connection, then: &Connection) -> rusqlite::Result<Vec<String>> {
     let earlier = hashes(then)?;
@@ -32,16 +23,19 @@ pub(super) fn differing(current: &Connection, then: &Connection) -> rusqlite::Re
     Ok(names)
 }
 
-fn hashes(db: &Connection) -> rusqlite::Result<BTreeMap<String, String>> {
-    let known = db
+pub(super) fn has_table(db: &Connection, name: &str) -> rusqlite::Result<bool> {
+    Ok(db
         .query_row(
-            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='reader_account'",
-            [],
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?",
+            [name],
             |_| Ok(()),
         )
         .optional()?
-        .is_some();
-    if !known {
+        .is_some())
+}
+
+fn hashes(db: &Connection) -> rusqlite::Result<BTreeMap<String, String>> {
+    if !has_table(db, "reader_account")? {
         return Ok(BTreeMap::new());
     }
     db.prepare("SELECT principal_id,password_hash FROM reader_account")?

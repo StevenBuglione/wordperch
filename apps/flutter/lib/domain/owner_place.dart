@@ -135,6 +135,7 @@ enum AdminTask {
   }),
   backUp(OwnerPlace.backups, {
     'serverBackups',
+    'serverBackupEffects',
     'startBackupJob',
     'restoreServerBackup',
     'deleteServerBackup',

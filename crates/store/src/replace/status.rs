@@ -35,8 +35,9 @@ impl Phase {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Effects {
-    pub keys_kept_revoked: bool,
+    pub access_kept: bool,
     pub passwords: Option<Vec<String>>,
+    pub passkeys: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

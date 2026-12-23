@@ -46,7 +46,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "serverBackupEffects",
                 summary: None,
                 description: Some(
-                    "Whose password would change if this backup were restored now, to show before the owner confirms. It needs the owner's signed-in session; an API key isn't enough.",
+                    "Whose way of signing in would change if this backup were restored now, to show before the owner confirms. It needs the owner's signed-in session; an API key isn't enough.",
                 ),
                 public: false,
                 parameters: &[],
@@ -109,7 +109,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "restoreServerBackup",
             summary: None,
             description: Some(
-                "Puts the server back to a backup. It first backs up what is there now, prepares the chosen backup while still serving, then restarts. Everyone stays signed in, and keys and app passwords revoked since the backup stay revoked. If any step fails, the server keeps what it had. It needs the owner's signed-in session; an API key isn't enough.",
+                "Puts the server back to a backup. It first backs up what is there now, prepares the chosen backup while still serving, then restarts. Everyone stays signed in, and access taken away since the backup, such as a revoked key or a removed passkey, stays away. If any step fails, the server keeps what it had. It needs the owner's signed-in session; an API key isn't enough.",
             ),
             public: false,
             parameters: &[],

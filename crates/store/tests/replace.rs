@@ -8,11 +8,15 @@ use std::process::Command;
 use rusqlite::Connection;
 use sha2::{Digest as _, Sha256};
 use wordperch_store::replace::{
-    BEFORE_RESTORE, Effects, Outcome, Phase, Restoration, RestoreError, STAGED, Status, Step, differing_passwords,
+    BEFORE_RESTORE, Effects, Foreseen, Outcome, Phase, Restoration, RestoreError, STAGED, Status, Step, foreseen,
     record, status,
 };
 use wordperch_store::{DATABASE_FILE, Store, UPGRADE_COPY, migrate, snapshot};
 
+#[path = "replace/narrowed.rs"]
+mod narrowed;
+#[path = "replace/passkeys.rs"]
+mod passkeys;
 #[path = "replace/withdrawn.rs"]
 mod withdrawn;
 
@@ -190,8 +194,9 @@ impl Install {
         assert_eq!(
             status(&self.state()).unwrap().effects,
             Some(Effects {
-                keys_kept_revoked: true,
+                access_kept: true,
                 passwords: Some(vec!["Ann".to_owned()]),
+                passkeys: Some(Vec::new()),
             })
         );
         assert_eq!(self.list("SELECT hex(verifier) FROM reader_session"), ["1A"]);

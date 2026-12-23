@@ -4,15 +4,17 @@ use rusqlite::types::Value;
 use rusqlite::{Connection, ErrorCode, OptionalExtension as _, Transaction, params_from_iter};
 
 use super::status::Effects;
-use super::{passwords, withdrawn};
+use super::{Foreseen, foreseen, narrowed, withdrawn};
 use crate::snapshot::{ADDED_TODAY, KEPT_TODAY};
 
 pub(super) fn today(current: &Path, staged: &Path) -> rusqlite::Result<Effects> {
     let from = Connection::open(current)?;
     let mut to = Connection::open(staged)?;
     to.pragma_update(None, "foreign_keys", true)?;
-    let withdrawn = withdrawn::known(&from).ok();
-    let passwords = passwords::differing(&from, &to).ok();
+    let withdrawn = withdrawn::known(&from);
+    let permissions = narrowed::known(&from).ok();
+    let Foreseen { passwords, passkeys } = foreseen::compared(&from, &to, &withdrawn);
+    let access_kept = withdrawn.complete && permissions.is_some();
     let tx = to.transaction()?;
     for table in KEPT_TODAY.iter().rev() {
         if !columns(&tx, table)?.is_empty() {
@@ -24,13 +26,15 @@ pub(super) fn today(current: &Path, staged: &Path) -> rusqlite::Result<Effects> 
     }
     end_openings_without_their_device(&from, &tx)?;
     keep_owner(&from, &tx)?;
-    if let Some(withdrawn) = &withdrawn {
-        withdrawn::keep(&tx, withdrawn)?;
+    withdrawn.keep(&tx)?;
+    if let Some(permissions) = permissions {
+        narrowed::keep(&tx, permissions)?;
     }
     tx.commit()?;
     Ok(Effects {
-        keys_kept_revoked: withdrawn.is_some(),
+        access_kept,
         passwords,
+        passkeys,
     })
 }
 

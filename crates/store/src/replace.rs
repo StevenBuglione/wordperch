@@ -1,4 +1,6 @@
 mod carry;
+mod foreseen;
+mod narrowed;
 mod passwords;
 mod status;
 mod withdrawn;
@@ -17,8 +19,9 @@ use crate::migration::{Migration, migrations};
 use crate::snapshot::{self, Manifest, SnapshotError, is_regular};
 use crate::store::{DATABASE_FILE, UPGRADE_COPY};
 
-pub use passwords::differing_passwords;
+pub use foreseen::{Foreseen, foreseen};
 pub use status::{Effects, Phase, STATUS_FILE, Status, record, status};
+pub use withdrawn::{KEY_WITHDRAWN, PASSKEY_REMOVED};
 
 pub const STAGED: &str = "restore-next";
 pub const BEFORE_RESTORE: &str = "wordperch.before-restore.sqlite3";

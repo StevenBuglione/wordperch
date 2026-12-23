@@ -82,21 +82,33 @@ void main() {
     );
   });
 
-  test('a finished restore says whose password went back', () {
+  test('a finished restore says whose way of signing in changed', () {
     RestoreWatch done(Json more) =>
         RestoreWatch(name, start)..heard({...restore('done'), ...more});
     final told = done({
-      'keysKeptRevoked': true,
+      'accessKept': true,
       'passwords': ['Ann'],
+      'passkeys': ['Bea'],
     });
     expect(
-      (told.keysUnknown, told.passwordsUnknown, told.passwords.single),
-      (false, false, 'Ann'),
+      [told.accessUnknown, told.changes.passwords, told.changes.passkeys],
+      [
+        false,
+        ['Ann'],
+        ['Bea'],
+      ],
     );
-    final unread = done({'keysKeptRevoked': false, 'passwords': null});
-    expect((unread.keysUnknown, unread.passwordsUnknown), (true, true));
+    final unread = done({
+      'accessKept': false,
+      'passwords': null,
+      'passkeys': null,
+    });
+    expect(
+      (unread.accessUnknown, unread.changes.passwords, unread.changes.passkeys),
+      (true, null, null),
+    );
     final silent = done({});
-    expect((silent.keysUnknown, silent.passwordsUnknown), (false, false));
+    expect((silent.accessUnknown, silent.changes), (false, SignInChanges.none));
   });
 
   test('many people are named only in part', () {

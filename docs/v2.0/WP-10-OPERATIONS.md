@@ -29,9 +29,17 @@ On a phone, the owner opens **Jobs → Backups**, picks a backup and chooses **R
 
 Unlike `wordperch backup restore`, this keeps everyone signed in, paired TVs paired and alerts arriving. Signed-in devices keep their names, and a device someone signed out stays signed out. The account linked for administration and the devices it trusts stay as they are today, so trust removed since the backup doesn't come back. A device still waiting for approval asks again. A reader who isn't in the backup is signed out, and so is any owner session their device opened. The owner's sign-in stays today's if the backup has no owner. Everything else returns to the backup. The job queue starts empty.
 
-**Keys stay revoked.** An API key, agent token or reading-app password that was revoked since the backup stays revoked, and so does one that was deleted with its reader's profile. The server remembers this for keys the restored backup never had, so restoring another backup later doesn't revive them either. A profile deleted by a build older than this one left no record, so its keys work again. If the server can't read today's revocations, the restore goes on, the keys return as they were in the backup, and the finished page says so. If it can't read today's sign-ins either, it restores nothing and keeps what it had.
+**Access that was taken away stays away.** The server compares today's database with the backup and keeps the stricter of the two:
 
-**Passwords go back.** They return to the backup with their recovery codes and passkeys. The page names the people whose password is different before the owner confirms, and again when the restore is done. If a password was changed because someone else knew it, it needs changing again.
+- An API key, agent token or reading-app password that was revoked stays revoked, and so does one that was deleted with its reader's profile.
+- A passkey that was removed stays removed, whether its reader removed it or it went when they used their recovery code.
+- An agent token that may only read in either one may only read afterwards. Its reader can let it make changes again.
+- A reader keeps the smaller set of libraries, downloads, uploads, metadata edits, AI use and request limits. A reading app and an API key reach only what their reader may, so they narrow with it. A key's own scopes and libraries never change after it's made.
+- Group rules for single sign-on are today's, each narrowed by the backup's rule for the same group. If the server has no group rules today, the backup's return.
+
+The server remembers keys, passkeys and read-only tokens that the restored backup never had, so restoring another backup later doesn't revive them either. Undoing a restore brings back reader permissions and group rules as they were before it. A profile deleted or a passkey removed by a build older than this one left no record, so those return. If the server can't read part of what was taken away, it keeps the rest, the restore goes on, and the finished page says so. If it can't read today's sign-ins, it restores nothing and keeps what it had.
+
+**Passwords go back.** They return to the backup with their recovery codes. The page names the people whose password is different, and those with a passkey that stays removed, before the owner confirms and again when the restore is done. Someone without a passkey signs in with the password from the backup or its recovery code. The owner stays signed in, and `wordperch admin recover` still works on the server itself. If a password was changed because someone else knew it, it needs changing again.
 
 Use the command line when the live database is too damaged for the server to start or back up.
 

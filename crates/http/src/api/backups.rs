@@ -121,6 +121,7 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
         && let Some(restore) = &mut found.restore
     {
         restore.passwords = None;
+        restore.passkeys = None;
     }
     Ok(ok(&found))
 }
@@ -186,19 +187,17 @@ async fn effects<S: Services>(api: &Arc<Api<S>>, parts: &Parts, name: String) ->
     signed_in_owner(api, parts).await?;
     known(api, &name).await?;
     let backup = api.config.backups.join(name);
-    let passwords = api
-        .db(move |store| store.read(|db| Ok(replace::differing_passwords(db, &backup))))
+    let found = api
+        .db(move |store| store.read(|db| Ok(replace::foreseen(db, &backup))))
         .await?
-        .inspect_err(|error| tracing::warn!(%error, "A backup's passwords could not be compared"))
+        .inspect_err(|error| tracing::warn!(%error, "A backup's sign-ins could not be compared"))
         .ok();
-    Ok(ok(&t::BackupEffects { passwords }))
+    let (passwords, passkeys) = found.map_or((None, None), |found| (found.passwords, found.passkeys));
+    Ok(ok(&t::BackupEffects { passwords, passkeys }))
 }
 
 fn restore_status(status: Status) -> t::RestoreStatus {
-    let (keys_kept_revoked, passwords) = status
-        .effects
-        .filter(|_| status.phase == Phase::Done)
-        .map_or((None, None), |found| (Some(found.keys_kept_revoked), found.passwords));
+    let effects = status.effects.filter(|_| status.phase == Phase::Done);
     t::RestoreStatus {
         backup: status.backup,
         state: match status.phase {
@@ -213,8 +212,9 @@ fn restore_status(status: Status) -> t::RestoreStatus {
             .as_deref()
             .map(|reason| backup::restore_advice(reason).to_owned()),
         reason: status.reason,
-        keys_kept_revoked,
-        passwords,
+        access_kept: effects.as_ref().map(|found| found.access_kept),
+        passwords: effects.as_ref().and_then(|found| found.passwords.clone()),
+        passkeys: effects.and_then(|found| found.passkeys),
     }
 }
 
