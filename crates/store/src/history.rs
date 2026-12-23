@@ -29,7 +29,7 @@ pub(crate) fn verify(db: &Connection) -> Result<SchemaReport<'static>, StoreErro
     check(&history(db)?.unwrap_or_default(), migrations())
 }
 
-pub(crate) fn newer(rows: &[Row], embedded: &[Migration]) -> Result<(), StoreError> {
+pub(crate) fn openable(rows: &[Row], embedded: &[Migration]) -> Result<(), StoreError> {
     let versions = versions(rows)?;
     let known = embedded.iter().map(|m| &m.version).max();
     let carried = |version: &SchemaVersion| embedded.iter().any(|m| &m.version == version);
@@ -42,6 +42,17 @@ pub(crate) fn newer(rows: &[Row], embedded: &[Migration]) -> Result<(), StoreErr
         return Err(SchemaError::Newer {
             found: found.clone(),
             known: known.cloned(),
+        }
+        .into());
+    }
+    let applied = |m: &Migration| versions.iter().flatten().any(|version| *version == m.version);
+    if let Some(newest) = versions.iter().flatten().max()
+        && let Some(skipped) = embedded.iter().find(|m| m.version < *newest && !applied(m))
+    {
+        return Err(SchemaError::Skipped {
+            version: skipped.version.clone(),
+            script: skipped.script,
+            newest: newest.clone(),
         }
         .into());
     }
@@ -71,7 +82,7 @@ fn versions(rows: &[Row]) -> Result<Vec<Option<SchemaVersion>>, StoreError> {
 }
 
 pub(crate) fn check<'m>(rows: &[Row], embedded: &'m [Migration]) -> Result<SchemaReport<'m>, StoreError> {
-    newer(rows, embedded)?;
+    openable(rows, embedded)?;
     let versions = versions(rows)?;
     let find = |version: &SchemaVersion| embedded.iter().find(|m| &m.version == version);
 
@@ -119,17 +130,6 @@ pub(crate) fn check<'m>(rows: &[Row], embedded: &'m [Migration]) -> Result<Schem
         current = current.max(Some(version));
     }
 
-    let applied = |m: &Migration| versions.iter().flatten().any(|version| *version == m.version);
-    if let Some(skipped) = embedded
-        .iter()
-        .find(|m| current.is_some_and(|current| m.version < *current) && !applied(m))
-    {
-        return Err(SchemaError::Skipped {
-            version: skipped.version.clone(),
-            script: skipped.script,
-        }
-        .into());
-    }
     Ok(SchemaReport {
         version: current.cloned(),
         applied: rows.len(),

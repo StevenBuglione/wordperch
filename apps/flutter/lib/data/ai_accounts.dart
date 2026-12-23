@@ -77,6 +77,34 @@ class AiAccounts {
     );
   }
 
+  Future<void> agree(AiAccount a, wire.AiDisclosure shown) async {
+    await _request(
+      Operation.agreeToAiDisclosure,
+      a,
+      body: wire.AiAgreement(
+        version: shown.version,
+        adult: shown.adultsOnly ? true : null,
+      ).toJson(),
+    );
+  }
+
+  Future<void> answer(
+    AiAccount a,
+    wire.AiQuestion shown, {
+    required bool choice,
+  }) async {
+    await _request(
+      Operation.answerAiQuestion,
+      a,
+      body: wire.AiAnswer(version: shown.version, choice: choice).toJson(),
+    );
+  }
+
+  Future<AiAccount?> read(String id) async => (await roster()).connections
+      .where((row) => row.provider == id)
+      .map(AiAccount.new)
+      .firstOrNull;
+
   Future<SignInOffer> begin(
     AiAccount a,
     String surface, {

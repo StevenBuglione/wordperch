@@ -80,6 +80,9 @@ pub(super) async fn begin(provider: PluggedProvider, sandbox: Sandbox) -> Result
         ProgramSignIn::DeviceCode { host, .. } => (host.clone(), true),
     };
     let name = &supplied.supply.name;
+    let quiet = provider.0.rooms.shared(sandbox.reader());
+    let _quiet = quiet.ok_or_else(|| Failure::with(Problem::Unavailable, "is in a live conversation"))?;
+    sandbox.configure().await?;
     let run = sandbox.start("sign_in", supplied.supply.sign_in.arguments()).await?;
     let limit = provider.0.times.address;
     let found = tokio::time::timeout(limit, shown(&run, &host, device)).await;

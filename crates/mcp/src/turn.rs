@@ -11,6 +11,7 @@ mod tests {
             thread: None,
             turn: "t".into(),
             live: None,
+            passage: None,
             spoken: false,
             acts: false,
             chats: false,

@@ -8,6 +8,7 @@ publish.workspace = true
 
 # A crate of its own: a component carries the worlds of every crate it links, and a harness plugin has a world of its own.
 [dependencies]
+base64.workspace = true
 wit-bindgen.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::protocol::Protocol;
 use super::supply::Supply;
+use super::terminal::{OwnerOnly, Terminal};
 use super::voice::{VoiceName, voices};
 
 const MODEL: &str = "$model";
@@ -23,8 +24,14 @@ pub struct HarnessSpec {
     pub conversation: Option<Launch>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account: Option<Launch>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub models: Option<Launch>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub voices: Vec<VoiceName>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terminal: Option<Terminal>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_only: Option<OwnerOnly>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub supply: Option<Supply>,
 }
@@ -151,6 +158,10 @@ impl Launch {
         Some(out)
     }
 
+    pub fn names_model(&self) -> bool {
+        self.texts().any(|text| text == MODEL)
+    }
+
     fn problems(&self, name: &str) -> Vec<String> {
         let protocol = self.protocol.problems();
         let mut out: Vec<String> = protocol.iter().map(|why| format!("harness.{name}.{why}")).collect();
@@ -178,6 +189,17 @@ impl Launch {
 }
 
 impl HarnessSpec {
+    pub fn is_newer(&self) -> bool {
+        self.models.is_some()
+            || self.terminal.is_some()
+            || self.owner_only.is_some()
+            || self.supply.as_ref().is_some_and(Supply::is_newer)
+    }
+
+    pub fn listing(&self) -> Option<&Launch> {
+        self.models.as_ref().or(self.account.as_ref())
+    }
+
     fn speaks(&self, out: &mut Vec<String>) {
         out.extend(voices("harness.voices", &self.voices));
         if self.voices.iter().any(|voice| !speaker(&voice.id)) {
@@ -196,6 +218,32 @@ impl HarnessSpec {
         }
     }
 
+    fn talks_in_a_terminal(&self, out: &mut Vec<String>) {
+        out.extend(self.owner_only.iter().flat_map(OwnerOnly::problems));
+        if self.owner_only.is_some() && self.conversation.is_none() {
+            out.push("harness.ownerOnly needs a harness.conversation".into());
+        }
+        let Some(terminal) = &self.terminal else { return };
+        out.extend(terminal.problems());
+        if self.conversation.is_none() || self.supply.is_none() {
+            out.push("harness.terminal needs a harness.conversation and a harness.supply".into());
+        }
+        let question = self.supply.as_ref().is_some_and(|supply| supply.question.is_some());
+        if terminal.asks() != question {
+            out.push(
+                "harness.supply.question and a page with a box in harness.terminal need each other: the reader answers in WordPerch, \
+                 and WordPerch passes the answer on"
+                    .into(),
+            );
+        }
+        if self.owner_only.is_none() {
+            out.push(
+                "harness.terminal needs harness.ownerOnly: only the server's owner may use a program through its screen"
+                    .into(),
+            );
+        }
+    }
+
     pub fn problems(&self) -> Vec<String> {
         let mut out = Vec::new();
         if !named(&self.program) {
@@ -208,6 +256,7 @@ impl HarnessSpec {
             ("task", &self.task),
             ("conversation", &self.conversation),
             ("account", &self.account),
+            ("models", &self.models),
         ] {
             out.extend(launch.iter().flat_map(|launch| launch.problems(name)));
         }
@@ -218,6 +267,7 @@ impl HarnessSpec {
             ));
         }
         self.speaks(&mut out);
+        self.talks_in_a_terminal(&mut out);
         if let Some(supply) = &self.supply {
             out.extend(supply.problems(self.account.is_some()));
             if self.task.is_none() {
@@ -312,7 +362,10 @@ mod tests {
             task: None,
             conversation: Some(talk.clone()),
             account: None,
+            models: None,
             voices: vec![voice("calm"), voice("bright")],
+            terminal: None,
+            owner_only: None,
             supply: None,
         };
         assert_eq!(spec.problems(), Vec::<String>::new());
@@ -335,7 +388,10 @@ mod tests {
             task: Some(launch()),
             conversation: None,
             account: None,
+            models: None,
             voices: Vec::new(),
+            terminal: None,
+            owner_only: None,
             supply: None,
         };
         assert_eq!(spec.problems(), Vec::<String>::new());

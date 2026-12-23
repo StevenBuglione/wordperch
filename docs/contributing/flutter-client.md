@@ -214,7 +214,7 @@ Run `tests/integration/flutter_voice.py` against the isolated release build. The
 
 The signed-in reader’s activity stream drives the badge in navigation or on phone Home and Chats. Preview tasks do not light it. Opening and dismissing Activity acknowledges finished work for this session. The panel offers only actions the task supports. A shared display uses its own cancellation route and cannot change private settings.
 
-Book actions → Keep this book private blocks personal AI for that book. Restoring personal access requires confirmation. The switch checks the exact returned revision and decision. After a conflict or an interrupted save it reads the server again without repeating the write. A changed reader stops the flow.
+Book actions → Keep this book private, or Models and privacy in the source menu of a note's explanation, blocks personal AI for that book. Restoring personal access requires confirmation. The switch checks the exact returned revision and decision. After a conflict or an interrupted save it reads the server again without repeating the write. A changed reader stops the flow.
 
 Run `tests/integration/flutter_activity.py` with the release build. A synthetic refused task opens the book menu. Both browsers verify cancellation, confirmation and restoration. The widget tests exercise the twelve layouts, TV focus, Stop, revision mismatches and a changed reader.
 

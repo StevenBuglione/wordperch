@@ -1,4 +1,4 @@
-use wordperch_mcp_api::tools::{CARDS, CHAPTER_CHARS, KINDS, MAX_CARD, MESSAGE_CHARS, Offers, Tool};
+use wordperch_mcp_api::tools::{CARDS, CHAPTER_CHARS, KINDS, MAX_CARD, MESSAGE_CHARS, Offers, PASSAGE_TOOL, Tool};
 
 use super::acts::acting_tools;
 use super::{Prop, schema, search_tool, tool};
@@ -14,6 +14,16 @@ pub(super) const TURN_BOOK: &str = "Leave it out: this turn is about one book. A
 const UNLISTED: &str = "render_card";
 
 const WITHOUT_BOOK: [&str; 2] = ["search_library", "read_conversation"];
+
+fn on_screen_tool() -> Tool {
+    tool(
+        PASSAGE_TOOL,
+        "Read the passage",
+        "What the reader is reading right now: the book's title and the passage that was on their screen when the conversation began. Call it before answering about \"this\", \"here\" or \"the page\".",
+        false,
+        schema(&[], vec![]),
+    )
+}
 
 fn conversation_tool() -> Tool {
     use Prop::Whole;
@@ -286,6 +296,7 @@ fn looking_tools() -> Vec<Tool> {
         ),
         search_tool(),
         conversation_tool(),
+        on_screen_tool(),
     ]
 }
 
@@ -302,7 +313,11 @@ pub fn callable_tools(offers: Offers) -> Vec<Tool> {
 
 pub fn turn_tools(offers: Offers) -> Vec<Tool> {
     let mut tools = callable_tools(offers);
-    tools.retain(|tool| tool.name != UNLISTED && (offers.book || WITHOUT_BOOK.contains(&tool.name)));
+    tools.retain(|tool| match tool.name {
+        UNLISTED => false,
+        PASSAGE_TOOL => offers.passage,
+        name => offers.book || WITHOUT_BOOK.contains(&name),
+    });
     tools
 }
 
@@ -315,6 +330,7 @@ pub fn turn_title(name: &str) -> &'static str {
         book: true,
         acts: true,
         chats: true,
+        passage: true,
     };
     callable_tools(all)
         .into_iter()

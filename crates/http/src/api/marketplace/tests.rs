@@ -3,6 +3,7 @@ mod vendor;
 
 mod flow;
 mod removal;
+mod trial;
 mod updates;
 mod upgrade;
 
@@ -83,12 +84,21 @@ impl Home {
     }
 
     fn server(&self, stock: Option<PathBuf>, host: Option<Arc<AgentHost>>) -> Arc<Api<crate::Tested>> {
+        self.offering(stock, host, &[])
+    }
+
+    fn offering(
+        &self,
+        stock: Option<PathBuf>,
+        host: Option<Arc<AgentHost>>,
+        turned_on: &[&str],
+    ) -> Arc<Api<crate::Tested>> {
         let mut server = api(self.state.path(), true, Some("https://kavita.example.test/"));
         server.config.origins.push(ORIGIN.to_owned());
         server.config.plugins.folder = self.state.path().join("plugins");
         server.config.plugins.shelf = ShelfSource {
             folder: stock,
-            turned_on: Vec::new(),
+            turned_on: turned_on.iter().map(|id| (*id).to_owned()).collect(),
         };
         if let Some(host) = host {
             server.agent_host = crate::api::agents::Agents::holding(host);

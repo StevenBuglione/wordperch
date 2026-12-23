@@ -101,6 +101,23 @@ Object ownerData(String name) => switch (name) {
     'model': '',
     'voices': <String>[],
     'agents': <Json>[],
+    'ownerVoices': <Json>[
+      {
+        'id': 'sample-antigravity',
+        'name': 'Antigravity',
+        'provider': 'Google',
+        'reason':
+            "The company's terms don't mention starting this voice from WordPerch, so only the person who runs this server can use it.",
+        'points': [
+          'WordPerch starts the voice by typing a command into the program for you.',
+          'The company could suspend your access because of it.',
+          'People at the company may review what you say and the answers.',
+        ],
+        'version': '1',
+        'on': false,
+        'yours': false,
+      },
+    ],
   },
   'admin/feedback' => <String, dynamic>{
     'items': <Json>[
@@ -228,6 +245,13 @@ class SampleOwner {
     }
     if (path.startsWith('admin/home')) return _home(method, path, input);
     if (path.startsWith('admin/jobs/') && method == 'POST') return _jobs(path);
+    if (path.startsWith('admin/voice/owner/')) {
+      final page = _page('admin/voice');
+      ((page['ownerVoices'] as List).first as Json)
+        ..['on'] = input['on']
+        ..['yours'] = input['on'];
+      return page;
+    }
     if (path == 'admin/settings' && method == 'PUT') {
       return _page(path)..addAll({
         for (final key in [

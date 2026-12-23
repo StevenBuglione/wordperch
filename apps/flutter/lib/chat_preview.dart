@@ -160,6 +160,7 @@ class PreviewSteps {
     'known': 'What WordPerch remembers',
     'learned': 'Something new is remembered',
     'space-new': 'A book without chats',
+    'space-later': 'A book, only later things kept',
     'space-loading': 'A book, slow connection',
     'space-offline': 'A book, offline',
     'space-failed': 'A book that won’t load',
@@ -417,7 +418,9 @@ class PreviewSteps {
       await chat.chat.refreshModels();
     }
     server.change(slow: name.endsWith('loading'), fails: false);
-    client.memory.turnOff('test', off: false);
+    client.memory
+      ..turnOff('test', off: false)
+      ..onlyLater = name == 'space-later';
     server.history = switch (name) {
       'none' || 'space-new' => SampleHistory.none,
       'one' => SampleHistory.one,
@@ -459,6 +462,7 @@ class PreviewSteps {
       'begun',
       'space',
       'space-new',
+      'space-later',
       'space-loading',
       'space-offline',
       'space-failed',
@@ -496,7 +500,7 @@ class PreviewSteps {
         search
           ?..start()
           ..field.text = 'water';
-      case 'space' || 'space-loading':
+      case 'space' || 'space-loading' || 'space-later':
         _enter(const BookRoom('test', 'The River Gate'));
       case 'space-new':
         _enter(const BookRoom('v6', 'The Watchmaker'));

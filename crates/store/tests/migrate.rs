@@ -71,6 +71,13 @@ fn older(count: usize) -> &'static [Migration] {
     &migrations()[..count]
 }
 
+fn without(version: &str) -> Vec<Migration> {
+    replaced("", str::to_owned)
+        .into_iter()
+        .filter(|m| m.version.as_str() != version)
+        .collect()
+}
+
 fn replaced(version: &str, sql: impl Fn(&str) -> String) -> Vec<Migration> {
     migrations()
         .iter()
@@ -198,6 +205,52 @@ fn a_newer_database_is_refused_and_left_byte_for_byte() {
     assert!(matches!(error.schema(), Some(SchemaError::Newer { .. })));
     assert_eq!(std::fs::read(install.database()).unwrap(), before);
     assert!(!install.state.join(UPGRADE_COPY).exists());
+}
+
+#[test]
+fn a_migration_an_earlier_build_went_past_is_refused_and_nothing_changes() {
+    let install = Install::new();
+    let shipped = without("104");
+    Migrator::new(&install.state, &install.assets)
+        .migrations(&shipped)
+        .run()
+        .unwrap();
+    let before = std::fs::read(install.database()).unwrap();
+    let newest = &migrations().last().unwrap().version;
+    for _start in 0..2 {
+        let error = install.migrate().unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "This database is at schema {newest} but never had migration 104 (V104__book_space.sql), which this \
+                 build has. Nothing was changed. Start the build that last opened this database, or restore a backup \
+                 from before schema 104."
+            )
+        );
+        assert!(matches!(error.schema(), Some(SchemaError::Skipped { .. })));
+        assert_eq!(std::fs::read(install.database()).unwrap(), before);
+        assert!(!install.state.join(UPGRADE_COPY).exists());
+    }
+    Migrator::new(&install.state, &install.assets)
+        .migrations(&shipped)
+        .run()
+        .unwrap();
+}
+
+#[test]
+fn a_number_no_build_shipped_is_not_a_gap() {
+    for absent in [18, 56, 73, 92, 102] {
+        let number = |m: &Migration| m.version.as_str().parse::<u32>().unwrap();
+        assert!(migrations().iter().all(|m| number(m) != absent), "{absent}");
+        let past = migrations().iter().filter(|m| number(m) <= absent + 1).count();
+        assert_eq!(number(&migrations()[past - 1]), absent + 1);
+        let install = Install::flyway(past);
+        assert_eq!(
+            install.migrate().unwrap().applied,
+            migrations().len() - past,
+            "{absent}"
+        );
+    }
 }
 
 #[test]

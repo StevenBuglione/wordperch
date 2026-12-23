@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsRole;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
@@ -22,51 +24,58 @@ class NoteStrip extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: tv ? 600 : 400),
-        child: Row(
-          children: [
-            for (int i = 0; i < labels.length; i++)
-              Flexible(
-                child: Semantics(
-                  selected: i == selected,
-                  child: Press(
-                    labels[i],
-                    () => choose(i),
-                    AnimatedContainer(
-                      duration: motion(context, 155),
-                      curve: curve,
-                      constraints: BoxConstraints(minHeight: tv ? 62 : 44),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(
-                            width: 2,
-                            color: i == selected
-                                ? t.resolve(gold)
-                                : Colors.transparent,
+        child: Semantics(
+          role: SemanticsRole.tabBar,
+          container: true,
+          explicitChildNodes: true,
+          child: Row(
+            children: [
+              for (int i = 0; i < labels.length; i++)
+                Flexible(
+                  child: Semantics(
+                    role: SemanticsRole.tab,
+                    selected: i == selected,
+                    inMutuallyExclusiveGroup: true,
+                    child: Press(
+                      labels[i],
+                      () => choose(i),
+                      AnimatedContainer(
+                        duration: motion(context, 155),
+                        curve: curve,
+                        constraints: BoxConstraints(minHeight: tv ? 62 : 44),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(
+                              width: 2,
+                              color: i == selected
+                                  ? t.resolve(gold)
+                                  : Colors.transparent,
+                            ),
                           ),
                         ),
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 4,
+                        ),
+                        child: text(
+                          labels[i],
+                          tv
+                              ? 23
+                              : d.short
+                              ? 13
+                              : 15,
+                          bold: i == selected,
+                          lines: 1,
+                          color: i == selected ? t.ink : t.secondary,
+                        ),
                       ),
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 4,
-                      ),
-                      child: text(
-                        labels[i],
-                        tv
-                            ? 23
-                            : d.short
-                            ? 13
-                            : 15,
-                        bold: i == selected,
-                        lines: 1,
-                        color: i == selected ? t.ink : t.secondary,
-                      ),
+                      focusNode: i == labels.length - 1 ? lastFocus : null,
                     ),
-                    focusNode: i == labels.length - 1 ? lastFocus : null,
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

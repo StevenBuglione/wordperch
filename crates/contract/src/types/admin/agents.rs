@@ -30,7 +30,7 @@ pub struct AgentImage {
     pub version: Option<String>,
     #[wire(description = "The recipe revision")]
     pub revision: Option<String>,
-    #[wire(description = "The SHA-256 of the unmodified program")]
+    #[wire(description = "The checksum the vendor publishes for the unmodified program: its SHA-256, or its SHA-512")]
     pub program_sha256: Option<String>,
     pub verified: bool,
 }

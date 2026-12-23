@@ -7,7 +7,7 @@ use wordperch_harness_api::{Input, Outcome, Output, Problem, WorkState};
 use wordperch_voice_api::{About, Behind, Talking};
 
 use acting::Acting;
-use answers::Answers;
+use answers::{Answers, Questions};
 use calls::Asked;
 use helper::{Helper, Told};
 use microphone::Microphone;
@@ -65,7 +65,8 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
     let (hands, mut calls) = calls::hands(talk.book.as_deref().unwrap_or_default());
     let reached = talk.reading.tracked && talk.book.is_some();
     let seat = reached.then(|| talk.floor.take(reader, hands));
-    let behind = talk.agent.abilities().hands_off.then(|| Behind {
+    let able = talk.agent.abilities();
+    let behind = (able.hands_off || able.tools).then(|| Behind {
         book: talk.book.clone(),
         thread: talk.thread.clone(),
         id: receipt.clone(),
@@ -94,6 +95,7 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
         usage: Usage::default(),
         shows: talk.shows,
         microphone: Microphone::new(talk.live, talk.agent.abilities().interrupts),
+        questions: Questions::default(),
         answers: Answers::default(),
         numbered: talk.numbered,
         spoken: talk.spoken,
@@ -134,6 +136,7 @@ struct Live<'a> {
     usage: Usage,
     shows: bool,
     microphone: Microphone,
+    questions: Questions,
     answers: Answers,
     numbered: bool,
     spoken: bool,
@@ -454,7 +457,8 @@ impl Live<'_> {
             | Output::Reasoning { .. }
             | Output::UsedTool(_)
             | Output::Account(_)
-            | Output::Models(_) => {}
+            | Output::Models(_)
+            | Output::Question(_) => {}
         }
         None
     }
@@ -466,7 +470,7 @@ impl Live<'_> {
         self.board.heard(turn);
         let answered = self.actions.heard::<C>(turn, text, last);
         self.task.step(StepKind::Listening, "Listening", None);
-        if last {
+        if last && self.questions.ends(turn) {
             self.microphone.finish();
         }
         self.heard(socket, turn, text, last).await;

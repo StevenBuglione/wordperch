@@ -29,8 +29,10 @@ class NoteDetail extends StatelessWidget {
     required this.ask,
     required this.tag,
     required this.related,
+    this.tabs,
     super.key,
   });
+  final Key? tabs;
   final LibrarySession session;
   final NotebookIndex index;
   final NoteFacts note;
@@ -220,6 +222,7 @@ class NoteDetail extends StatelessWidget {
                   preview,
                   inset: pad,
                   reading: true,
+                  key: tabs,
                 ),
               ),
             ],

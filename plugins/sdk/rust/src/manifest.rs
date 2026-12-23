@@ -5,8 +5,10 @@ use crate::text::{blank, length};
 
 pub mod declared;
 mod harness;
+mod pages;
 mod protocol;
 mod supply;
+mod terminal;
 mod voice;
 
 pub use declared::{
@@ -15,12 +17,14 @@ pub use declared::{
 };
 
 pub use harness::{Argument, HarnessSpec, Launch, ToolServer, Values};
+pub use pages::{Checkbox, Page, VendorChoice, VendorLink, VendorQuestion};
 pub use protocol::{Guard, Protocol};
 pub use supply::{LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};
+pub use terminal::{OwnerOnly, Phrases, StatusReport, Terminal};
 pub use voice::{ACTIONS, AgentName, MODEL_SETTING, VoiceName, VoiceSpec};
 
 pub const API_MAJOR: i32 = 2;
-pub const API_MINOR: i32 = 1;
+pub const API_MINOR: i32 = 2;
 
 pub const STORAGE: &str = "storage";
 pub const LIBRARY_READ: &str = "library:read";

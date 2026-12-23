@@ -178,6 +178,7 @@ enum AdminTask {
     'setAdminVoice',
     'deleteAdminVoice',
     'setAdminVoiceFirst',
+    'setAdminOwnerVoice',
     'testAdminVoice',
     'getAdminSpeech',
     'setAdminSpeech',

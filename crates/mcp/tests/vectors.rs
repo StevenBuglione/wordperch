@@ -62,6 +62,7 @@ const BOOK: Offers = Offers {
     book: true,
     acts: false,
     chats: false,
+    passage: false,
 };
 const CHATS: Offers = Offers { chats: true, ..BOOK };
 const ACTS: Offers = Offers { acts: true, ..BOOK };
@@ -140,6 +141,10 @@ fn the_tool_list_is_valid_mcp() {
 
 #[test]
 fn a_turns_tools_are_named_and_titled_without_cards() {
+    assert!(!tools::turn_names(ALL).contains(&tools::PASSAGE_TOOL));
+    let seen = tools::turn_names(Offers { passage: true, ..ALL });
+    assert!(seen.contains(&tools::PASSAGE_TOOL));
+    assert_eq!(tools::turn_title(tools::PASSAGE_TOOL), "Read the passage");
     assert_eq!(tools::turn_names(CHATS).len(), 13);
     assert!(
         tools::turn_tools(CHATS)

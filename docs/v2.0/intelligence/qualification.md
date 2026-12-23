@@ -319,6 +319,7 @@ Recovery uses the original note or its separately saved answer. Reopen Notes if 
 
 December 13, 2026 · Beta 0.1.0 on isolated HTTP with a fictional book and disposable sessions.
 
+- **December 23, 2026, Flutter web reader.** Saved study passed on Chromium 156 at phone, tablet and desktop sizes. The switch is under **Models and privacy** in the explanation's source menu, which opens over the note, so coming back asks for nothing. Following the citation and returning restores the first answer. WebKit on Linux with reduced motion fails: the frame after closing Models and privacy isn't shown until the next input. It hasn't been checked in Safari. The bullets below describe the earlier Compose reader.
 - [Saved study](../../../tests/integration/study_home.py) opens the book switch through **Explain** under reduced motion. In production web reader, Chromium 156 and WebKit 27.2 showed the named switch on phone, tablet and desktop. The desktop test changed privacy from a second session and observed a conflict, one fresh lookup and the latest setting. The private picker hid the personal account shortcut. Canceling kept the policy unchanged. Confirming restored the usual settings.
 - Discarding the response to an applied change originally left the browser waiting indefinitely. Both engines now recover with a read, including after a second failed connection. A rejected profile change displays a recovery message. The test counts writes and verifies the server revision. The current quiz, saved notes, checkpoints and usage stayed intact.
 - The server fixture uses two different readers. The client sends its expected reader on settings, activity and policy requests. A mismatched session fails before access, including with a valid revision. The release citation check covers all four routes on the packaged server. Older clients and servers still require a coordinated update for this protection.
@@ -610,6 +611,84 @@ These install results still hold, because they concern the binary, not a run:
 | --- | --- |
 | Install | Anthropic's installer ran with its own `HOME` in a separate `0700` lab folder and a temporary Claude profile. The owner's `~/.local/bin`, `~/.claude` and `PATH` were unchanged. The 2.1.337 Linux x64 binary matched the SHA-256 in Anthropic's release manifest (`e102f575…e282`, 428,306,920 bytes). |
 | Modified builds | The nixpkgs `claude` launcher was refused as “a launcher script that wraps Claude”. The binary behind it was refused as “changed after Anthropic published it”, because Nix rewrote its loader. Anthropic's own install was accepted. |
+
+### Antigravity plugin
+
+[#320](https://github.com/StevenBuglione/wordperch/issues/320), December 22, 2026. The [route](providers.md#antigravity-plugin) is built and off by default. **Leave it off for readers until the live rows pass.** None of the checks #156 set has been dropped.
+
+| Check | State | Evidence |
+| --- | --- | --- |
+| Command line, `initialize` answer and flags of CLI 1.5.29 | Seen in the real program | Bubblewrap, no network, empty home, no account. The copy inspected was the Nix package. Google's own 1.5.29 archive is a different build and hasn't been run. |
+| Download address and checksum | From Google | [Release manifest](https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.29/manifest.json), SHA-512, both processors. Never downloaded here. |
+| Sign-in with a pasted code, wrong code, status, sign-out and deleted volume | Stand-in only | `each_reader_signs_in_with_a_pasted_code_and_signs_out_alone` |
+| Model names and choice | Stand-in only | `a_chat_answers_with_wordperchs_tools_and_the_chosen_model` |
+| Only WordPerch's tools | Stand-in only | `a_tool_that_is_not_wordperchs_ends_the_answer`, and the plugin's own tests |
+| Cancellation, dropped connection, revoked account | Stand-in only | `stopping_an_answer_ends_the_container`, `a_dropped_connection_is_not_an_answer`, `a_revoked_or_signed_out_account_asks_for_a_sign_in` |
+| Container limits, hosts and settings files | Stand-in engine only | `the_sandbox_reaches_only_the_declared_hosts`, `the_programs_settings_are_written_before_it_starts` |
+| Agreement before anything is sent | Enforced and tested | `nothing_connects_or_answers_before_an_adult_agrees` |
+| Live voice: sound both ways, stop, crash and interruption | Stand-in program only | The helper's own tests, `tools/dev/antigravity_voice_lab.py --rehearse`, and the plugin's `voice_agent_checks` |
+| Live voice: only the owner's account, only after agreeing | Enforced and tested with a stand-in engine | `voice_is_off_until_the_owner_agrees_and_then_theirs_alone`, `turning_voice_off_ends_the_conversation_that_is_running` |
+| Live voice: the interactive program loads WordPerch's tools and permission rules | Seen in the real program, signed out, no network | `tools/dev/antigravity_voice_lab.py --check` |
+| Sign-in with `agy login --no-browser` and a pasted code | Worked with the owner's account in the lab, December 22, 2026 | `tools/dev/antigravity_explain_lab.py --sign-in` |
+| Live voice: Google's first pages are answered as the owner chose, and an unknown page ends the start | Stand-in program only, with the real pages' words | `pages_test.go` in the helper, `antigravity_question.rs` |
+| Live voice: a real conversation, tools used while talking, a picture on request | **Unproven** | Needs the [owner's live test](#the-owners-live-voice-test) |
+
+Still to do, each with the owner's approval and account:
+
+1. Build the image from Google's archive on each processor, and run the canary, probe and tool-refusal checks in it.
+2. Sign in, list models, answer one synthetic passage and one chat that uses a WordPerch tool. Check the names the program gives WordPerch's tools and that they load at once. If either is wrong, every answer that needs a tool fails.
+3. Watch which hosts are asked for. The four allowed ones are those 1.5.21 used in #70, not ones seen with this version. Confirm that telemetry stays silent over ACP.
+4. Sign out, and check whether 1.5.29 ends access at Google. Until then, assume it doesn't.
+5. Use up a quota, or find its error, so readers are told about a limit instead of a failure. Google doesn't document the code.
+6. Check `agy login --status` without a network. It may report signed out when it only can't reach Google.
+7. Look at what the program saves in the reader's volume. It may keep conversations there until sign-out.
+8. Ask Google about "raw model proxy", which chat and tools make more pressing than Explain did.
+
+#### The owner's live voice test
+
+Only the owner runs this, with their own account, after saying yes to that run. **It happens in the app on their phone:** install, agree, sign in, answer Google's question, turn on voice, talk and sign out.
+
+1. In **Settings › Your server › Plugins › Antigravity**, read Google's terms and tap **Install**. If Settings has no **Your server**, open the reader's address with `#/setup` at the end, tap **Continue** and paste a code from `wordperch admin recover`. It lasts 15 minutes and is the only step outside the app. The server downloads Google's program, about 117 MB. The item appears only where `WORDPERCH_SHELF_ENABLED` names `wordperch-antigravity`, which `tools/release/preview` sets for WordPerch Preview.
+2. On the same page, tap **Sign in**, agree, sign in at Google, copy the code, come back and tap **Paste code**.
+3. Answer Google's question. **Help improve Antigravity** is off unless you turn it on.
+4. In **Settings › Your server › Advanced › AI programs and services**, under **Live voice**, turn on Antigravity's voice, then pick it in **Settings › AI & voice › Voice**.
+5. Open a book and talk. Ask who has something on the page, then ask for a picture. Tap to interrupt an answer.
+6. In **Settings › AI & voice › AI accounts › Antigravity**, tap **Sign out**. A running talk ends.
+
+If voice doesn't start, the app says why. The server's log names the page and the check that failed.
+
+#### The same test in the lab
+
+For a developer, when the app's message isn't enough. It uses the installed Nix copy of CLI 1.5.29, so nothing is downloaded. That copy is a different build of 1.5.29 from the one the plugin pins. The passage and the tools are made up. No sound is kept.
+
+```bash
+nix shell nixpkgs#go -c python3 -I tools/dev/antigravity_voice_lab.py --rehearse
+nix shell nixpkgs#go -c python3 -I tools/dev/antigravity_voice_lab.py --check
+nix shell nixpkgs#go -c python3 -I tools/dev/antigravity_explain_lab.py --sign-in
+nix shell nixpkgs#go -c python3 -I tools/dev/antigravity_voice_lab.py --talk
+nix shell nixpkgs#go -c python3 -I tools/dev/antigravity_explain_lab.py --sign-out
+```
+
+The first two need no account. In `--talk`:
+
+1. Type `TALK`, answer Google's question, then wait for "Talk now". It prints what it waits for, and stops at an unknown page.
+2. Ask "Who has the key?" The answer should name Jory, and `tool read_passage` should appear.
+3. Ask "Show me a picture of the river." `PICTURE SHOWN` should appear while the voice is on.
+4. Ask for a long answer and press Enter while it speaks. The sound should stop at once.
+5. Ask one more question, then type `q` and press Enter. Ctrl-C also ends it and prints the results.
+
+Keep the printed output. It answers what no offline check can:
+
+| Question | Where to look |
+| --- | --- |
+| Does voice start in this account? | `"event": "voice", "on": true`, or the reason it ended |
+| Does the program call WordPerch's tools while talking, without asking for permission? | "Results", and no `asks_permission` |
+| Which arguments does it give `paplay`? | `"event": "tool", "tool": "paplay"` |
+| Does the transcript have the spoken words, and when? | The `transcript` lines, compared with `speaking` |
+| Which hosts does voice need? | The `network` lines. The plugin's list has four. A new one must be added and reviewed. |
+| Does voice go through the sandbox's proxy? | If voice starts and no host is listed for it, or it can't connect, it doesn't |
+
+The lab allows every Google host and prints them, while the container allows only the listed four. WordPerch itself uses Google's own archive, which the owner approved for WordPerch Preview only.
 
 ## Rehearse upgrades and voice interruptions
 

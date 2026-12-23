@@ -59,6 +59,8 @@ class BookSpace {
   final List<KeptPassage> kept;
   final int chatCount, laterKnown, cardsDue;
 
+  bool get knownLater => known.isEmpty && laterKnown > 0;
+
   BookSpace knowing(List<KnownLine> known) => BookSpace({
     ...row,
     'known': [for (final line in known) line.row],

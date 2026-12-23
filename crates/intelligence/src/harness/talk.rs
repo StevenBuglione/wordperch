@@ -42,7 +42,18 @@ impl Talk {
         patience: Duration,
     ) -> Result<Self, Failure> {
         let beginning = Running::start(loaded, program, Operation::Conversation(talk));
-        Self::began(beginning, patience).await
+        Self::began(beginning, patience, &|_| {}).await
+    }
+
+    pub async fn answering(
+        loaded: &Loaded,
+        program: Program,
+        talk: Conversation,
+        patience: Duration,
+        question: &(dyn Fn(bool) + Send + Sync),
+    ) -> Result<Self, Failure> {
+        let beginning = Running::start(loaded, program, Operation::Conversation(talk));
+        Self::began(beginning, patience, question).await
     }
 
     pub async fn over(
@@ -55,12 +66,16 @@ impl Talk {
             let operation = Operation::Conversation(talk);
             Running::dialled(format.harness.as_ref(), &format.spec.protocol, line.await?, operation).await
         };
-        Self::began(beginning, patience).await
+        Self::began(beginning, patience, &|_| {}).await
     }
 
-    async fn began(beginning: impl Future<Output = Began>, patience: Duration) -> Result<Self, Failure> {
+    async fn began(
+        beginning: impl Future<Output = Began>,
+        patience: Duration,
+        question: &(dyn Fn(bool) + Send + Sync),
+    ) -> Result<Self, Failure> {
         let late = || Failure::new(Problem::OutcomeUnknown, "did not start the conversation in time");
-        let (running, reply) = tokio::time::timeout(patience, async { opened(beginning.await?).await })
+        let (running, reply) = tokio::time::timeout(patience, async { opened(beginning.await?, question).await })
             .await
             .unwrap_or_else(|_| Err(late()))?;
         let (say, said) = mpsc::channel(WORDS);
@@ -112,7 +127,10 @@ const fn answers(output: &Output) -> bool {
     )
 }
 
-async fn opened((mut running, mut outputs): (Running, Vec<Output>)) -> Result<(Running, Option<String>), Failure> {
+async fn opened(
+    (mut running, mut outputs): (Running, Vec<Output>),
+    question: &(dyn Fn(bool) + Send + Sync),
+) -> Result<(Running, Option<String>), Failure> {
     loop {
         for output in outputs {
             match output {
@@ -121,6 +139,7 @@ async fn opened((mut running, mut outputs): (Running, Vec<Output>)) -> Result<(R
                 Output::Ended(Outcome::Finished(_)) => {
                     return Err(Failure::new(Problem::Failed, "ended before the conversation"));
                 }
+                Output::Question(passed) => question(passed),
                 Output::Write(_)
                 | Output::CloseInput
                 | Output::Reference(_)

@@ -357,9 +357,9 @@ This answers [#98](https://github.com/StevenBuglione/wordperch/issues/98):
 - **Migrations** (`wordperch_store::migrate`). The SQL files are in `crates/store/migrations` and never change once released. The server migrates at every start, before it listens:
   1. The state and assets folders must be writable, and the state may not be on a network file system.
   2. A POSIX record lock (`fcntl`) on `<state>/.schema.lock` keeps two processes apart.
-  3. A leftover `.partial` copy is deleted. A copy from before an interrupted upgrade is put back. A database a newer build migrated is refused and left byte for byte.
+  3. A leftover `.partial` copy is deleted. A copy from before an interrupted upgrade is put back. A database a newer build migrated is refused and left byte for byte, and so is one that was migrated past a number this build carries: a build that shipped 107 without 104 leaves a gap that is never filled in later. A number no build shipped isn't a gap. A restore makes the same check before it changes anything.
   4. If a migration is pending, the database is first copied to `wordperch.before-upgrade.sqlite3`.
-  5. The history is validated: a failed, missing, renamed, changed or skipped migration is refused, and so is a non-empty database without a history.
+  5. The history is validated: a failed, missing, renamed or changed migration is refused, and so is a non-empty database without a history.
   6. Each pending migration runs in a `BEGIN IMMEDIATE` transaction with its history row, except those whose `.sql.conf` sets `executeInTransaction=false`. Then the copy is deleted.
   7. The installation row is written if there is none.
 

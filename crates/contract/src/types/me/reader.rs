@@ -163,7 +163,7 @@ pub struct VoiceAvailability {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(
         optional,
-        schema = r#"{"type": ["string", "null"], "enum": ["codex_operator_only", "codex_voice_off", "codex_voice_unavailable", "voice_unavailable", "voice_consent_required", "signed_out", "voice_off", null]}"#
+        schema = r#"{"type": ["string", "null"], "enum": ["codex_operator_only", "codex_voice_off", "codex_voice_unavailable", "voice_unavailable", "voice_program_off", "voice_owner_only", "voice_consent_required", "signed_out", "voice_off", null]}"#
     )]
     pub code: Option<serde_json::Value>,
 }

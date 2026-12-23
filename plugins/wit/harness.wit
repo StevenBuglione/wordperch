@@ -158,6 +158,9 @@ interface harness {
         usage(usage),
         account(account-state),
         models(list<model>),
+        /// Whether the program asked the question in `supply.question` before the conversation and took the reader's own
+        /// answer. False means that it became ready without asking.
+        question(bool),
         /// The last output of a session. WordPerch ignores anything after it.
         ended(outcome),
     }

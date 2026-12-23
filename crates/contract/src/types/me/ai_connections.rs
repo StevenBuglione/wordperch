@@ -74,6 +74,107 @@ pub struct AiConnection {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub monogram: Option<String>,
+    #[wire(
+        description = "What this reader must read and agree to before connecting. Null when there is nothing to agree to."
+    )]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub disclosure: Option<AiDisclosure>,
+    #[wire(
+        description = "What the program's maker asks this reader the first time they talk with it (#320). Only for the reader who may use its voice. Null when it asks nothing."
+    )]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub question: Option<AiQuestion>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AiQuestion {
+    #[wire(description = "Names this text. It changes with the text, and the reader is asked again.")]
+    pub version: String,
+    #[wire(description = "Who asks.")]
+    pub vendor: String,
+    #[wire(description = "Plain sentences, one point each.")]
+    pub points: Vec<String>,
+    #[wire(description = "The maker's own pages the reader agrees to.")]
+    pub links: Vec<AiQuestionLink>,
+    #[wire(description = "What the reader may allow. It starts off.")]
+    pub label: String,
+    #[wire(description = "What it allows.")]
+    pub about: String,
+    #[wire(description = "Where the choice applies, such as everywhere the reader uses the program.")]
+    pub reach: String,
+    #[wire(
+        description = "waiting: not answered. given: answered, and passed on when the reader first talks. passed: the program took the answer. elsewhere: the program didn't ask, because the reader's account already holds an answer."
+    )]
+    pub state: AiQuestionState,
+    #[wire(description = "The reader's own choice, when given or passed.")]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub choice: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AiQuestionLink {
+    pub label: String,
+    pub address: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[wire(inline)]
+pub enum AiQuestionState {
+    #[serde(rename = "waiting")]
+    Waiting,
+    #[serde(rename = "given")]
+    Given,
+    #[serde(rename = "passed")]
+    Passed,
+    #[serde(rename = "elsewhere")]
+    Elsewhere,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AiAnswer {
+    #[wire(description = "The version of the question the reader was shown.", max_length = 128)]
+    pub version: String,
+    #[wire(description = "Whether the reader allows what the question names.")]
+    pub choice: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AiDisclosure {
+    #[wire(description = "Names this text. It changes with the text, and the reader is asked again.")]
+    pub version: String,
+    #[wire(description = "The reader must also confirm being 18 or older.")]
+    pub adults_only: bool,
+    #[wire(description = "Plain sentences, one point each.")]
+    pub points: Vec<String>,
+    #[wire(description = "Where the reader removes the program's access to their account.")]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub manage: Option<String>,
+    #[wire(
+        description = "Whether this reader has agreed to this text. Until then the state is signed_out, or needs_sign_in when they agreed to an earlier one."
+    )]
+    pub agreed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AiAgreement {
+    #[wire(
+        description = "The version of the disclosure the reader was shown.",
+        max_length = 128
+    )]
+    pub version: String,
+    #[wire(description = "The reader confirmed being 18 or older.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub adult: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]

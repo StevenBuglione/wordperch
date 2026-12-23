@@ -166,6 +166,7 @@ impl CodexVoice {
             thread: behind.thread,
             id: behind.id,
             live: Some(behind.tools),
+            passage: None,
             spoken: true,
         };
         let desk = self.provider.0.hosting.desk.take_turn(PROVIDER, turn, used).await;

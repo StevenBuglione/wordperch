@@ -13,6 +13,8 @@ pub const MESSAGE_CHARS: i32 = 8_000;
 pub const KINDS: [&str; 4] = ["interest", "view", "question", "settled"];
 pub const CARDS: [&str; 5] = ["quiz", "compare", "timeline", "character", "recap"];
 
+pub const PASSAGE_TOOL: &str = "read_passage";
+
 pub const MAX_CARD: usize = 16 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,6 +57,7 @@ pub struct Offers {
     pub book: bool,
     pub acts: bool,
     pub chats: bool,
+    pub passage: bool,
 }
 
 pub trait Tools<D: Db> {

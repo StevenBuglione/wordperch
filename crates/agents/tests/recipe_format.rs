@@ -128,7 +128,7 @@ fn downloads_come_only_from_official_addresses() {
     }
     assert_eq!(
         refused(|r| r["downloads"][ARM64]["sha256"] = json!("E1")),
-        "The recipe has a checksum that isn't a SHA-256"
+        "The recipe has a checksum that isn't a SHA-256 or a SHA-512"
     );
     let archive = "The recipe's libraries aren't packages from Debian's snapshot archive";
     for source in [
@@ -184,7 +184,7 @@ fn a_companion_must_be_one_the_program_uses_from_its_own_vendor() {
     );
     assert_eq!(
         refused_by_codex(|c| c[0]["sha256"] = json!("E1")),
-        "The recipe has a checksum that isn't a SHA-256"
+        "The recipe has a checksum that isn't a SHA-256 or a SHA-512"
     );
     assert_eq!(
         refused(|r| r["downloads"][AMD64]["companions"] = companions),

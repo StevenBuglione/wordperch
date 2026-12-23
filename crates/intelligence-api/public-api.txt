@@ -181,6 +181,9 @@ providers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Surface {
 providers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Capability { pub task : & 'static str , pub prose : bool , }
 providers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Declaration { pub id : Text , pub label : Text , pub recipient : Text , pub payer : Text , pub tasks : Vec < Capability > , pub cost : Text , pub data_handling : Text , pub monogram : Option < Text > , pub via : Option < Text > , }
 providers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Failure { pub problem : Problem , pub detail : Option < String > , }
+providers::accounts::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Answer { Waiting , Given (bool) , Passed (bool) , Elsewhere , }
+providers::accounts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Asked { pub version : String , pub vendor : String , pub points : Vec < String > , pub links : Vec < (String , String) > , pub label : String , pub about : String , pub reach : String , pub answer : Answer , }
+providers::accounts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct OwnerVoice { pub id : String , pub name : String , pub vendor : String , pub reason : String , pub points : Vec < String > , pub version : String , pub reader : Option < String > , }
 providers::accounts::impl < D : Db , I : Hosts < D > >Entry < D , I > : Clone
 providers::accounts::impl < D : Db , I : Hosts < D > >Entry < D , I > : std :: fmt :: Debug
 providers::accounts::impl < D : Db , I : Hosts < D > >Entry < D , I >::fn clone (& self) -> Self
@@ -188,8 +191,13 @@ providers::accounts::impl < D : Db , I : Hosts < D > >Entry < D , I >::fn fmt (&
 providers::accounts::pub struct Entry < D : Db , I : Hosts < D > > { pub id : Text , pub label : Text , pub domain : Text , pub connections : Arc < I :: ReaderProviders > , pub method : & 'static str , pub slot : Option < wordperch_accounts_api :: vault :: Slot > , pub not_for : NotForFn , pub harness : Option < Text > , pub cost : Option < Text > , pub data_handling : Option < Text > , }
 providers::accounts::pub type NotForFn = Arc < dyn Fn (& str) -> Option < & 'static str > + Send + Sync > ;
 providers::accounts::trait Accounts< D : Db , I : Hosts < D > >
+providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn allow_owner_voice (& self , id : & str , reader : & str , agreed : & str) -> Result < () , D :: Failure >
+providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn answer_question (& self , id : & str , reader : & str , owner : bool , version : & str , choice : bool ,) -> Result < () , D :: Failure >
+providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn end_owner_voice (& self , id : & str) -> Result < () , D :: Failure >
 providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn entries (& self) -> Result < Vec < Entry < D , I > > , D :: Failure >
 providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn get (& self , id : & str) -> Result < Entry < D , I > , D :: Failure >
+providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn owner_voices (& self) -> Result < Vec < OwnerVoice > , D :: Failure >
+providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn question (& self , id : & str , reader : & str , owner : bool) -> Result < Option < Asked > , D :: Failure >
 providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn routes (& self) -> Result < Vec < Arc < I :: AccountRoute > > , D :: Failure >
 providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn voices (& self) -> impl Future < Output = Vec < Arc < dyn VoiceAgent > > > + Send
 providers::codes::fn code (provider : & str , suffix : & str) -> & 'static str
@@ -216,16 +224,21 @@ providers::pub type Text = Cow < 'static , str > ;
 providers::pub use codes :: code ;
 providers::readers::# [derive (Clone , PartialEq , Eq)] pub struct Pending { pub id : String , pub authorize_url : String , pub domain : String , pub expires_at : i64 , pub user_code : Option < String > , }
 providers::readers::# [derive (Clone , PartialEq , Eq)] pub struct QrReference { pub reference : String , pub expires_at : i64 , }
+providers::readers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Agreement { NotGiven , Outdated , Given , }
+providers::readers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Disclosure { pub version : String , pub adults_only : bool , pub points : Vec < String > , pub manage : Option < String > , }
 providers::readers::impl Pending : std :: fmt :: Debug
 providers::readers::impl Pending::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 providers::readers::impl QrReference : std :: fmt :: Debug
 providers::readers::impl QrReference::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >
+providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn agree (& self , reader : & str , version : & str , adult : bool) -> Result < () , D :: Failure >
+providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn agreement (& self , reader : & str) -> Result < Agreement , D :: Failure >
 providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn begin (& self , reader : & str , surface : Surface) -> impl Future < Output = Result < Pending , D :: Failure > > + Send
 providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn cancel (& self , reader : & str)
 providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn cancel_sign_in (& self , reader : & str , flow : & str)
 providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn complete (& self , reader : & str , surface : Surface , flow : & str , code : & str ,) -> impl Future < Output = Result < AccountStatus , D :: Failure > > + Send
 providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn declaration (& self) -> & Declaration
+providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn disclosure (& self) -> Option < & Disclosure >
 providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn disconnect (& self , reader : & str) -> impl Future < Output = Result < bool , D :: Failure > > + Send
 providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn handoff (& self , reader : & str , surface : Surface) -> Result < QrReference , D :: Failure >
 providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn progress (& self , reader : & str , flow : & str) -> & 'static str
@@ -284,7 +297,7 @@ providers::trait SignIn::fn prepare (& self , pasted : & str) -> Result < String
 providers::trait SignIn::fn submit (& self , code : String) -> BoxFuture < '_ , Result < AccountStatus , Failure > >
 providers::trait SignIn::fn user_code (& self) -> Option < & str >
 providers::turns::# [derive (Clone , Default , PartialEq , Eq)] pub struct Opened { pub token : String , pub names : Vec < String > , }
-providers::turns::# [derive (Debug , Clone , Default)] pub struct Turn { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub id : String , pub live : Option < Arc < dyn LiveTools > > , pub spoken : bool , }
+providers::turns::# [derive (Debug , Clone , Default)] pub struct Turn { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub id : String , pub live : Option < Arc < dyn LiveTools > > , pub passage : Option < String > , pub spoken : bool , }
 providers::turns::const SERVER: & str
 providers::turns::impl Opened : std :: fmt :: Debug
 providers::turns::impl Opened::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result

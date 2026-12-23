@@ -436,12 +436,24 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
         ],
     ),
     (
+        103,
+        &[
+            "INSERT INTO reader_ai_agreement VALUES('alice','p0123','2222222222222222222222222222222222222222222222222222222222222222',1,1700002200)",
+        ],
+    ),
+    (
         104,
         &[
             "INSERT INTO ai_memory VALUES('item-1','alice','book','harbor','view','Suspects the gulls.','Suspects the gulls.',1,1700003200,1700003300)",
             "INSERT INTO ai_memory_source VALUES('item-1','message-1')",
             "INSERT INTO ai_place VALUES('item','item-1','harbor-e',0,40,1),('message','message-1','harbor-e',0,40,1),('title','thread-1','harbor-e',NULL,0,0)",
             "INSERT INTO ai_forgotten VALUES('alice','message','message-long-gone',1700003400)",
+        ],
+    ),
+    (
+        107,
+        &[
+            "INSERT INTO reader_ai_answer VALUES('alice','p0123','3333333333333333333333333333333333333333333333333333333333333333',0,'given',1700002300)",
         ],
     ),
     (

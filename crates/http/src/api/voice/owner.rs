@@ -11,6 +11,7 @@ use wordperch_store::{Error, now};
 use wordperch_voice_api::{Choices as _, Connect as _, KeyChange, Saved, Service, VoiceAgent};
 
 use super::agents::{everyone, opened, server};
+use super::private;
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Stop, no_content, ok, owner_session, trusted, untrusted};
@@ -38,7 +39,9 @@ async fn saved<S: Services>(api: &Arc<Api<S>>) -> Result<Option<Saved>, Stop> {
     Ok(api.db(|store| store.read(S::VoiceChoices::service)).await?)
 }
 
-async fn shown<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
+pub(super) async fn shown<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
+    let owner_voices = private::listed(api, parts).await?;
+    let private = |id: &str| owner_voices.iter().any(|voice| voice.id == id);
     let (service, has_key) = saved(api)
         .await?
         .map_or_default(|saved| (saved.service, saved.sealed_key.is_some()));
@@ -56,13 +59,19 @@ async fn shown<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
         model: service.model,
         voices: service.voices,
         agent,
-        agents: everyone(api, None).await?.into_iter().map(named).collect(),
+        agents: everyone(api, None)
+            .await?
+            .into_iter()
+            .filter(|agent| !private(&agent.about().id))
+            .map(named)
+            .collect(),
+        owner_voices,
     }))
 }
 
 pub(super) async fn service<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     owner_session(api, parts).await?;
-    shown(api).await
+    shown(api, parts).await
 }
 
 pub(super) async fn disconnect<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
@@ -81,13 +90,17 @@ pub(super) async fn first<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Re
     owner_session(api, &call.parts).await?;
     let change: VoiceFirstAgent = call.json(2048, "invalid_voice_request").await?;
     if let Some(id) = &change.agent
-        && everyone(api, None).await?.iter().all(|agent| agent.about().id != *id)
+        && (everyone(api, None).await?.iter().all(|agent| agent.about().id != *id)
+            || private::listed(api, &call.parts)
+                .await?
+                .iter()
+                .any(|voice| voice.id == *id))
     {
         return Err(Stop::Fail(Error::Failure("voice_agent_not_found")));
     }
     api.db(move |store| store.write(|tx| S::VoiceChoices::set_first(tx, change.agent.as_deref())))
         .await?;
-    shown(api).await
+    shown(api, &call.parts).await
 }
 
 pub(super) async fn test<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
@@ -170,7 +183,7 @@ pub(super) async fn connect<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> 
         })
     })
     .await?;
-    shown(api).await
+    shown(api, &call.parts).await
 }
 
 fn sealed<S: Services>(api: &Api<S>, key: &str) -> Result<Vec<u8>, Stop> {

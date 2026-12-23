@@ -113,6 +113,7 @@ impl<S: Services> Turns for Desk<S> {
             book: turn.book.is_some(),
             acts,
             chats,
+            passage: turn.passage.is_some(),
         });
         names.extend(live.iter().flat_map(|live| live.tools.iter().map(|tool| tool.name)));
         let budget = if turn.spoken { TALK } else { BUDGET };
@@ -122,6 +123,7 @@ impl<S: Services> Turns for Desk<S> {
             thread: turn.thread,
             turn: turn.id,
             live,
+            passage: turn.passage,
             spoken: turn.spoken,
             acts,
             chats,

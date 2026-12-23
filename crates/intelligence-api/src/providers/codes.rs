@@ -1,6 +1,6 @@
 const SPELLINGS: [&str; 3] = ["claude", "codex", "openrouter"];
 const NEUTRAL: &str = "provider";
-const SUFFIXES: [&str; 19] = [
+const SUFFIXES: [&str; 22] = [
     "signed_out",
     "account",
     "cancelled",
@@ -20,6 +20,9 @@ const SUFFIXES: [&str; 19] = [
     "handoff_invalid",
     "handoff_other_reader",
     "operator_only",
+    "agreement_required",
+    "agreement_changed",
+    "adults_only",
 ];
 
 pub fn code(provider: &str, suffix: &str) -> &'static str {
@@ -54,6 +57,9 @@ pub fn code(provider: &str, suffix: &str) -> &'static str {
         "handoff_invalid",
         "handoff_other_reader",
         "operator_only",
+        "agreement_required",
+        "agreement_changed",
+        "adults_only",
     )
 }
 

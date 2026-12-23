@@ -8,6 +8,7 @@ import 'account_controls.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'note_history.dart';
+import 'settings/heading.dart';
 import 'settings/item.dart';
 import 'settings/phone_rows.dart';
 
@@ -187,15 +188,14 @@ class _SavedSettings extends State<SavedSettings> {
   }
 
   @override
-  Widget build(BuildContext context) => Subpage(
-    flows: true,
+  Widget build(BuildContext context) => Subpage.flowing(
     context.words.settingsSavedBooks,
-    Pending(saved, (entries) {
+    (context) => Pending(saved, (entries) {
       final waiting = entries.where((e) => e.waiting).length;
       final total = entries.fold(0, (int n, e) => n + e.bytes);
       if (displayOf(context).mobile) {
         return ListView(
-          padding: accountInsets(context),
+          padding: accountInsets(context) + HeadingRoom.inset(context),
           children: phoneGroups(entries, waiting, total),
         );
       }

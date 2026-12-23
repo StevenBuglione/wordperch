@@ -2,8 +2,8 @@ use std::io::Write;
 use std::time::Duration;
 
 use reqwest::{Url, header, redirect};
-use sha2::Digest as _;
 
+use crate::checksum::Hasher;
 use crate::registry::{follow, loopback};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,7 +23,7 @@ impl Fault {
             Self::NoAnswer => "The download's server didn't answer, or stopped partway".to_owned(),
             Self::Answered(code) => format!("The download's server answered {code}"),
             Self::TooLarge => "The download is larger than this server allows".to_owned(),
-            Self::Mismatch => "The download doesn't match the recipe's SHA-256, so it was thrown away".to_owned(),
+            Self::Mismatch => "The download doesn't match the recipe's checksum, so it was thrown away".to_owned(),
             Self::Disk(why) => format!("The download could not be saved: {why}"),
         }
     }
@@ -69,7 +69,7 @@ impl Downloader {
     pub async fn fetch(
         &self,
         source: &str,
-        sha256: &str,
+        published: &str,
         limit: u64,
         out: &mut (dyn Write + Send),
         received: Received<'_>,
@@ -92,7 +92,7 @@ impl Downloader {
         if total.is_some_and(|length| length > limit) {
             return Err(Fault::TooLarge);
         }
-        let mut digest = sha2::Sha256::new();
+        let mut digest = Hasher::like(published);
         let mut count = 0u64;
         while let Some(chunk) = response.chunk().await.map_err(|_| Fault::NoAnswer)? {
             count = count.saturating_add(u64::try_from(chunk.len()).unwrap_or(u64::MAX));
@@ -103,7 +103,7 @@ impl Downloader {
             out.write_all(&chunk).map_err(|e| Fault::Disk(e.to_string()))?;
             received(count, total);
         }
-        if wordperch_crypto::tokens::to_hex(&digest.finalize()) == sha256 {
+        if digest.finish() == published {
             Ok(())
         } else {
             Err(Fault::Mismatch)

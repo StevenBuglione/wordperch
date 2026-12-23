@@ -8,6 +8,7 @@ import '../i18n/language.dart';
 import '../settings/heading.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
+import 'account_question.dart';
 import 'model_controls.dart';
 import 'provider_tile.dart';
 import 'sign_in.dart';
@@ -22,6 +23,7 @@ class PhoneAccountPage extends StatelessWidget {
     required this.connect,
     required this.scan,
     required this.disconnect,
+    required this.answer,
     super.key,
   });
   final AiAccount account;
@@ -29,14 +31,16 @@ class PhoneAccountPage extends StatelessWidget {
   final AccountList list;
   final bool busy;
   final String? notice;
-  final VoidCallback connect, scan, disconnect;
+  final VoidCallback connect, scan, disconnect, answer;
 
   @override
   Widget build(BuildContext context) {
     final w = context.words;
     final a = account;
     final here = list.personal && a.available;
-    final removable = a.linked || a.key && a.state == 'needs_sign_in';
+    final removable =
+        a.linked ||
+        (a.key || a.disclosure != null) && a.state == 'needs_sign_in';
     final starts = here && a.canStart && !a.linked;
     return PhoneSettingsPage(a.label, [
       _Summary(a),
@@ -82,6 +86,7 @@ class PhoneAccountPage extends StatelessWidget {
             ],
           ),
         ),
+      if (a.linked && a.question != null) QuestionRow(a, busy ? null : answer),
       if (a.cost != null || a.privacy != null)
         PhoneGroup([
           if (a.privacy case final value?)
@@ -104,14 +109,15 @@ class PhoneAccountPage extends StatelessWidget {
               onTap: busy ? null : connect,
             ),
           PhoneRow(
-            w.connectManageAt(a.domain),
+            w.connectManageAt((a.manageAt ?? Uri.https(a.domain)).host),
             disclosure: false,
             trailing: WpGlyph(
               Icons.open_in_new,
               size: 20,
               color: Tones.of(context).secondary,
             ),
-            onTap: () => openProvider(context, Uri.https(a.domain)),
+            onTap: () =>
+                openProvider(context, a.manageAt ?? Uri.https(a.domain)),
           ),
         ]),
       if (here && removable)

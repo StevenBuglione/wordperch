@@ -137,6 +137,7 @@ async fn turn_reply<S: Services>(
             book: grant.book.is_some(),
             acts: grant.acts,
             chats: grant.chats,
+            passage: grant.passage.is_some(),
         },
         live: grant.live_tools(),
     };

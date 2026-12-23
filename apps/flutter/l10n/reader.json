@@ -2315,6 +2315,34 @@
     "en": "Agree to where your voice goes before you talk with %1$s.",
     "es": "Acepta adónde va tu voz antes de hablar con %1$s."
   },
+  "adminOwnerVoice": {
+    "en": "%1$s voice",
+    "es": "Voz de %1$s"
+  },
+  "adminOwnerVoiceTitle": {
+    "en": "Before you turn on %1$s voice",
+    "es": "Antes de activar la voz de %1$s"
+  },
+  "adminOwnerVoiceYours": {
+    "en": "Only for you",
+    "es": "Solo para ti"
+  },
+  "adminOwnerVoiceOther": {
+    "en": "On for another reader",
+    "es": "Activada para otro lector"
+  },
+  "adminOwnerVoiceTaken": {
+    "en": "Only the person who runs this server can use this voice.",
+    "es": "Solo la persona que administra este servidor puede usar esta voz."
+  },
+  "adminOwnerVoiceReader": {
+    "en": "Sign in as yourself in the reader first, then turn this on.",
+    "es": "Primero inicia sesión con tu propia cuenta de lectura y después actívala."
+  },
+  "adminOwnerVoiceChanged": {
+    "en": "These points have changed. Read them again.",
+    "es": "Estos puntos han cambiado. Vuelve a leerlos."
+  },
   "adminVoiceTitle": {
     "en": "Live voice",
     "es": "Voz en directo"
@@ -2630,6 +2658,58 @@
   "connectPasteCode": {
     "en": "Sign in, then come back and paste the code you’re given.",
     "es": "Inicia sesión y vuelve aquí para pegar el código que recibas."
+  },
+  "connectPasteTap": {
+    "en": "Paste code",
+    "es": "Pegar código"
+  },
+  "connectPasteNothing": {
+    "en": "Copy the code from the sign-in page first.",
+    "es": "Copia primero el código de la página de inicio de sesión."
+  },
+  "connectQuestionTitle": {
+    "en": "%1$s has a question for you",
+    "es": "%1$s tiene una pregunta para ti"
+  },
+  "connectQuestionAgree": {
+    "en": "Agree to %1$s’s terms",
+    "es": "Aceptar los términos de %1$s"
+  },
+  "connectQuestionSent": {
+    "en": "%1$s gets your answer when you first talk.",
+    "es": "%1$s recibe tu respuesta la primera vez que hables."
+  },
+  "connectQuestionWaiting": {
+    "en": "Needed before you can talk",
+    "es": "Necesaria antes de poder hablar"
+  },
+  "connectQuestionElsewhere": {
+    "en": "Managed in your %1$s settings. Your account already had an answer, so WordPerch didn’t change it.",
+    "es": "Se gestiona en los ajustes de %1$s. Tu cuenta ya tenía una respuesta y WordPerch no la cambió."
+  },
+  "connectQuestionPassed": {
+    "en": "%1$s has this answer. To change it, use your %1$s settings.",
+    "es": "%1$s tiene esta respuesta. Para cambiarla, usa los ajustes de %1$s."
+  },
+  "connectTermsTitle": {
+    "en": "Before you connect %1$s",
+    "es": "Antes de conectar %1$s"
+  },
+  "connectTermsAgree": {
+    "en": "I agree",
+    "es": "Acepto"
+  },
+  "connectTermsAgreeAdult": {
+    "en": "I’m 18 or older and I agree",
+    "es": "Tengo 18 años o más y acepto"
+  },
+  "connectTermsChanged": {
+    "en": "This has changed since you opened it. Read it again before you agree.",
+    "es": "Esto ha cambiado desde que lo abriste. Vuelve a leerlo antes de aceptar."
+  },
+  "connectTermsAdults": {
+    "en": "This account is only for people who are 18 or older.",
+    "es": "Esta cuenta es solo para personas de 18 años o más."
   },
   "connectOpenAgain": {
     "en": "Open the page again",

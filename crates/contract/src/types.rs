@@ -111,32 +111,32 @@ pub use home::{
 pub use loans::BorrowedLoan;
 pub use me::{
     AgentActivity, AgentToken, AgentTokenChange, AgentTokenCreated, AgentTokenInput, AgentTokenList, AiAccount,
-    AiAccountState, AiAction, AiBookSpace, AiCode, AiConnection, AiConnectionMethod, AiConnectionState, AiConnections,
-    AiContext, AiDisconnected, AiHandoff, AiHandoffRedeem, AiKnown, AiKnownChange, AiKnownSource, AiMessage,
-    AiMessageRole, AiModel, AiModelAccount, AiModelChoice, AiModelFavorites, AiModels, AiPart, AiPartSource,
-    AiPartState, AiPartType, AiQueue, AiReadEntry, AiReadLog, AiRefusal, AiRefusalReason, AiScope, AiSend,
-    AiSendResult, AiSent, AiSignInProgress, AiSignInProgressState, AiSignInStarted, AiSpaceNote, AiSpaceNotes, AiStep,
-    AiStepKind, AiTask, AiTaskError, AiTaskEvent, AiTaskEventSource, AiTaskEventType, AiTaskKind, AiTaskOrigin,
-    AiTaskProvider, AiTaskStatus, AiTaskStoppedBy, AiTasks, AiThread, AiThreadChange, AiThreadPage, AiThreads,
-    Automation, AutomationChange, AutomationChangeEventsItem, AutomationCreated, AutomationDeliveries,
-    AutomationDelivery, AutomationDeliveryState, AutomationEventsItem, AutomationInput, AutomationInputEventsItem,
-    AutomationInputTarget, AutomationList, AutomationResult, AutomationResultState, AutomationTarget,
-    AutomationTarget2, AutomationTargetEventsItem, AutomationTestResult, AutomationTestResultState, BookHistory,
-    BookMarks, BookMarksChange, BookPrivacy, ConsentChange, ConsentTerms, CredentialInput, CredentialList,
-    CredentialSlot, CredentialSlotKind, CredentialSlotMethod, CredentialStatus, CredentialStatusKind,
-    CredentialStatusMethod, CredentialStatusState, ExportOptions, ExportOptionsFormat, FeedbackInput,
-    FeedbackInputKind, FeedbackItem, FeedbackItemKind, FeedbackItemState, FinishChange, FinishDates, FontRename,
-    GoalsChange, ImportReport, Inbox, InboxItem, InboxItemKind, IntelligenceChange, IntelligencePreferences,
-    IntelligenceState, LibraryAccount, LibraryAccountState, LibraryAccounts, ModelReceipt, ModelReceiptCharge,
-    ModelReview, NewAiThread, Owner, PushConfig, PushDeviceInput, PushDeviceInputForm, PushDeviceInputTransport,
-    PushTestResult, Reader, ReaderData, ReaderFont, ReaderFontFormat, ReaderFonts, ReaderPlugin, ReaderPluginChange,
-    ReaderPlugins, ReaderPreferences, ReaderPreferencesChange, ReaderShelf, ReaderShelfKind, ReaderShelfSort,
-    ReaderShelves, ReaderSignIn, ReaderSignInLinked, ReadingAppCreated, ReadingAppDownload, ReadingAppInput,
-    ReadingAppList, ReadingAppPassword, ReadingDay, ReadingGoals, ReadingListAdd, ReadingListDetail,
-    ReadingListSummary, ReadingLists, ReadingStats, ReadingStreak, ReceiptResolution, ShelfBooksChange, ShelfInput,
-    ShelfInputKind, ShelfInputSort, ShelfLibrary, ShelfOrder, ShelfPreview, ShelfRules, ShelfRulesFormatsItem,
-    ShelfRulesRatingsItem, ShelfRulesStatesItem, SpendBounds, SpendConsent, StatsPeriod, UpNextOrder,
-    VoiceAvailability,
+    AiAccountState, AiAction, AiAgreement, AiAnswer, AiBookSpace, AiCode, AiConnection, AiConnectionMethod,
+    AiConnectionState, AiConnections, AiContext, AiDisclosure, AiDisconnected, AiHandoff, AiHandoffRedeem, AiKnown,
+    AiKnownChange, AiKnownSource, AiMessage, AiMessageRole, AiModel, AiModelAccount, AiModelChoice, AiModelFavorites,
+    AiModels, AiPart, AiPartSource, AiPartState, AiPartType, AiQuestion, AiQuestionLink, AiQuestionState, AiQueue,
+    AiReadEntry, AiReadLog, AiRefusal, AiRefusalReason, AiScope, AiSend, AiSendResult, AiSent, AiSignInProgress,
+    AiSignInProgressState, AiSignInStarted, AiSpaceNote, AiSpaceNotes, AiStep, AiStepKind, AiTask, AiTaskError,
+    AiTaskEvent, AiTaskEventSource, AiTaskEventType, AiTaskKind, AiTaskOrigin, AiTaskProvider, AiTaskStatus,
+    AiTaskStoppedBy, AiTasks, AiThread, AiThreadChange, AiThreadPage, AiThreads, Automation, AutomationChange,
+    AutomationChangeEventsItem, AutomationCreated, AutomationDeliveries, AutomationDelivery, AutomationDeliveryState,
+    AutomationEventsItem, AutomationInput, AutomationInputEventsItem, AutomationInputTarget, AutomationList,
+    AutomationResult, AutomationResultState, AutomationTarget, AutomationTarget2, AutomationTargetEventsItem,
+    AutomationTestResult, AutomationTestResultState, BookHistory, BookMarks, BookMarksChange, BookPrivacy,
+    ConsentChange, ConsentTerms, CredentialInput, CredentialList, CredentialSlot, CredentialSlotKind,
+    CredentialSlotMethod, CredentialStatus, CredentialStatusKind, CredentialStatusMethod, CredentialStatusState,
+    ExportOptions, ExportOptionsFormat, FeedbackInput, FeedbackInputKind, FeedbackItem, FeedbackItemKind,
+    FeedbackItemState, FinishChange, FinishDates, FontRename, GoalsChange, ImportReport, Inbox, InboxItem,
+    InboxItemKind, IntelligenceChange, IntelligencePreferences, IntelligenceState, LibraryAccount, LibraryAccountState,
+    LibraryAccounts, ModelReceipt, ModelReceiptCharge, ModelReview, NewAiThread, Owner, PushConfig, PushDeviceInput,
+    PushDeviceInputForm, PushDeviceInputTransport, PushTestResult, Reader, ReaderData, ReaderFont, ReaderFontFormat,
+    ReaderFonts, ReaderPlugin, ReaderPluginChange, ReaderPlugins, ReaderPreferences, ReaderPreferencesChange,
+    ReaderShelf, ReaderShelfKind, ReaderShelfSort, ReaderShelves, ReaderSignIn, ReaderSignInLinked, ReadingAppCreated,
+    ReadingAppDownload, ReadingAppInput, ReadingAppList, ReadingAppPassword, ReadingDay, ReadingGoals, ReadingListAdd,
+    ReadingListDetail, ReadingListSummary, ReadingLists, ReadingStats, ReadingStreak, ReceiptResolution,
+    ShelfBooksChange, ShelfInput, ShelfInputKind, ShelfInputSort, ShelfLibrary, ShelfOrder, ShelfPreview, ShelfRules,
+    ShelfRulesFormatsItem, ShelfRulesRatingsItem, ShelfRulesStatesItem, SpendBounds, SpendConsent, StatsPeriod,
+    UpNextOrder, VoiceAvailability,
 };
 pub use metadata::{
     CreateMetadataBatchRequest, CreateMetadataScheduleRequest, DeletedScheduleView, MetadataBatchList,
@@ -167,8 +167,8 @@ pub use speech::{
     SpeechVoices,
 };
 pub use voice::agents::{
-    VoiceAgentChange, VoiceAgentInfo, VoiceAgentName, VoiceAgents, VoiceFirstAgent, VoiceProblem, VoiceSampleRequest,
-    VoiceService, VoiceServiceChange, VoiceTest,
+    OwnerVoice, OwnerVoiceChange, VoiceAgentChange, VoiceAgentInfo, VoiceAgentName, VoiceAgents, VoiceFirstAgent,
+    VoiceProblem, VoiceSampleRequest, VoiceService, VoiceServiceChange, VoiceTest,
 };
 pub use voice::{
     VoiceAction, VoiceAnswer, VoiceAt, VoiceCancel, VoiceChooseReplies, VoiceClientMessage, VoiceConfirm,
@@ -240,10 +240,10 @@ fn register_ac_to_ap(registry: &mut crate::wire::Registry) {
     registry.include::<ApiKeyLibrary>();
     registry.include::<ApiKeyList>();
     registry.include::<ApiKeyUse>();
-    registry.include::<Approval>();
 }
 
 fn register_as_to_de(registry: &mut crate::wire::Registry) {
+    registry.include::<Approval>();
     registry.include::<AskAnswer>();
     registry.include::<AskMoment>();
     registry.include::<AskNote>();

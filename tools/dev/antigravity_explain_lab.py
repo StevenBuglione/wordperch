@@ -31,6 +31,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import termios
 import threading
 import time
 from urllib.parse import parse_qs, urlsplit
@@ -520,18 +521,63 @@ def step_check():
         lab.proxy.report()
 
 
+def sign_in_page(text):
+    """The one Google authorization page the CLI printed, or None while it is incomplete."""
+    found = re.search(r"https://\S+(?=\s)", text)
+    if not found:
+        return None
+    url = urlsplit(found[0])
+    fields = parse_qs(url.query)
+    need(len(found[0]) <= 8192 and url.netloc == "accounts.google.com" and url.path == "/o/oauth2/auth" and
+         fields.get("code_challenge_method") == ["S256"] and fields.get("response_type") == ["code"] and
+         fields.get("redirect_uri") == ["https://antigravity.google/oauth-callback"],
+         "the program asked for a page that isn't Google's sign-in")
+    return found[0]
+
+
+@contextlib.contextmanager
+def hidden_typing():
+    """The one-time code goes from the owner to the official program without appearing on the screen."""
+    if not sys.stdin.isatty():
+        yield
+        return
+    before = termios.tcgetattr(sys.stdin)
+    quiet = termios.tcgetattr(sys.stdin)
+    quiet[3] &= ~termios.ECHO
+    termios.tcsetattr(sys.stdin, termios.TCSADRAIN, quiet)
+    try:
+        yield
+    finally:
+        termios.tcsetattr(sys.stdin, termios.TCSADRAIN, before)
+
+
 def step_sign_in():
+    """The CLI's own link and code. Since 1.5.29 its browser sign-in starts on a page inside the sandbox."""
     profile = private_profile()
-    with Lab() as lab, acp_session(lab, profile, display=True) as client:
-        client.start()
-        try:
-            client.open_session()
-            print("Already signed in. The kept profile was used without a browser.")
-        except Refused:
-            print("Waiting up to 15 minutes for the owner to finish Google sign-in in the browser.", flush=True)
-            client.call("authenticate", {"methodId": "oauth-personal"}, 900)
-            client.open_session()
-            print("Signed in. The CLI stored its sign-in in the kept profile.")
+    with Lab() as lab:
+        def status():
+            return subprocess.run([*lab.command(profile), "login", "--status"], stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=45).returncode == 0
+        if status():
+            print("Already signed in. Nothing to do.")
+            return
+        with hidden_typing():
+            program = subprocess.Popen([*lab.command(profile), "login", "--no-browser"], stdout=subprocess.PIPE,
+                                       stderr=subprocess.STDOUT)
+            said, opened = "", False
+            while piece := os.read(program.stdout.fileno(), 65536):
+                said += piece.decode(errors="replace")
+                print(redact(piece.decode(errors="replace")), end="", flush=True)
+                if not opened and (page := sign_in_page(said)):
+                    opened = True
+                    subprocess.Popen(["xdg-open", page], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.DEVNULL)
+                    print("\n(The page is opening in your browser. The code stays hidden when you paste it here.)",
+                          flush=True)
+            program.wait()
+        private_profile()
+        need(status(), "the sign-in didn't finish. Run --sign-in again")
+        print("\nSigned in. The CLI stored its sign-in in the kept profile.")
         lab.proxy.report()
 
 

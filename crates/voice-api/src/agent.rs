@@ -75,6 +75,7 @@ pub struct Abilities {
     pub functions: bool,
     pub actions: Vec<String>,
     pub hands_off: bool,
+    pub tools: bool,
 }
 
 impl From<&VoiceSpec> for Abilities {
@@ -87,6 +88,7 @@ impl From<&VoiceSpec> for Abilities {
             functions: spec.functions,
             actions: spec.actions.clone(),
             hands_off: false,
+            tools: false,
         }
     }
 }

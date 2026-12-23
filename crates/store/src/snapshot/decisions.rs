@@ -34,7 +34,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 128] = [
+const AS_IN_THE_BACKUP: [&str; 129] = [
     "agent_activity",
     "ai_book_policy",
     "ai_message_search",
@@ -121,6 +121,7 @@ const AS_IN_THE_BACKUP: [&str; 128] = [
     "plugin_storage",
     "plugin_version_choice",
     "reader_account",
+    "reader_ai_agreement",
     "reader_book_mark",
     "reader_book_rating",
     "reader_bookmark",

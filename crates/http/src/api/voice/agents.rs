@@ -138,7 +138,7 @@ fn told(found: &Found, voice: Option<String>) -> VoiceAgentInfo {
         samples: abilities.typed,
         typed: abilities.typed,
         interrupts: abilities.interrupts,
-        actions: if abilities.hands_off {
+        actions: if abilities.hands_off || abilities.tools {
             wordperch_harness_api::ACTIONS.map(str::to_owned).to_vec()
         } else {
             abilities.actions.clone()

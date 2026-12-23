@@ -97,7 +97,9 @@
     {"installed_rank": 95, "version": "99", "description": "server alerts", "type": "SQL", "script": "V99__server_alerts.sql", "checksum": -1723446423, "success": true},
     {"installed_rank": 96, "version": "100", "description": "edition carry", "type": "SQL", "script": "V100__edition_carry.sql", "checksum": -82568116, "success": true},
     {"installed_rank": 97, "version": "101", "description": "voice action", "type": "SQL", "script": "V101__voice_action.sql", "checksum": -337787545, "success": true},
-    {"installed_rank": 98, "version": "104", "description": "book space", "type": "SQL", "script": "V104__book_space.sql", "checksum": -602425133, "success": true},
-    {"installed_rank": 99, "version": "108", "description": "voice saves", "type": "SQL", "script": "V108__voice_saves.sql", "checksum": -523000989, "success": true}
+    {"installed_rank": 98, "version": "103", "description": "reader ai agreements", "type": "SQL", "script": "V103__reader_ai_agreements.sql", "checksum": 1127644578, "success": true},
+    {"installed_rank": 99, "version": "104", "description": "book space", "type": "SQL", "script": "V104__book_space.sql", "checksum": -602425133, "success": true},
+    {"installed_rank": 100, "version": "107", "description": "reader ai answers", "type": "SQL", "script": "V107__reader_ai_answers.sql", "checksum": -1621605959, "success": true},
+    {"installed_rank": 101, "version": "108", "description": "voice saves", "type": "SQL", "script": "V108__voice_saves.sql", "checksum": -523000989, "success": true}
   ]
 }

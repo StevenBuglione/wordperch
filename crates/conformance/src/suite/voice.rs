@@ -19,6 +19,7 @@ const DONE: &str = "/api/v2/me/voice/actions";
 const SERVICE: &str = "/api/v2/admin/voice";
 const SAMPLE: &str = "/api/v2/me/voice/agents/server/sample";
 const FIRST: &str = "/api/v2/admin/voice/first";
+const OWNERS_ONLY: &str = "/api/v2/admin/voice/owner/elsewhere";
 const TEST: &str = "/api/v2/admin/voice/test";
 const NONE: &str = "No voice is set up on this server. The owner can add one in Admin, AI and X-Ray.";
 const PREFERENCES: &str = "/api/v2/me/preferences";
@@ -173,6 +174,10 @@ fn ownership(cx: &Context<'_>) -> anyhow::Result<()> {
             cx.client.post(who, TEST, &json!({}))?.status >= 401,
             "tried by a reader"
         );
+        ensure!(
+            cx.client.put(who, OWNERS_ONLY, &json!({"on": true}))?.status >= 401,
+            "turned on by a reader"
+        );
     }
     let none = cx.client.get(owner, SERVICE)?.expect(200)?;
     ensure!(
@@ -203,6 +208,16 @@ fn ownership(cx: &Context<'_>) -> anyhow::Result<()> {
         "voice_agent_not_found",
     )?;
     refused(&cx.client.post(owner, TEST, &json!({}))?, 404, "voice_agent_not_found")?;
+    refused(
+        &cx.client.put(owner, OWNERS_ONLY, &json!({"on": true, "agreed": "1"}))?,
+        409,
+        "voice_reader_required",
+    )?;
+    let off = cx.client.put(owner, OWNERS_ONLY, &json!({"on": false}))?;
+    ensure!(
+        off.expect(200)?.json()?.get("ownerVoices").is_none(),
+        "a voice nobody added"
+    );
     let agents = cx.client.get(cx.reader(), AGENTS)?.expect(200)?;
     ensure!(*agents.json()? == json!({"agents": []}), "{}", agents.json()?);
     ensure!(cx.client.get(As::Nobody, AGENTS)?.status == 401, "listed for nobody");

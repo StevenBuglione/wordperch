@@ -33,6 +33,7 @@ impl Mouth {
         lines: mpsc::UnboundedReceiver<Output>,
         said: mpsc::UnboundedSender<Input>,
         opened: Tokens,
+        alone: bool,
     ) -> Self {
         Self {
             api: Arc::clone(api),
@@ -40,7 +41,8 @@ impl Mouth {
             abilities: Abilities {
                 typed: true,
                 interrupts: true,
-                hands_off: true,
+                hands_off: !alone,
+                tools: alone,
                 ..Abilities::default()
             },
             lines: Mutex::new(Some(lines)),
@@ -96,6 +98,7 @@ impl VoiceAgent for Mouth {
             thread: behind.thread,
             id: behind.id,
             live: Some(behind.tools),
+            passage: self.abilities.tools.then(|| talk.context.clone()),
             spoken: true,
         };
         let desk = super::super::super::ai_turns::Desk(Arc::downgrade(&self.api));
@@ -174,6 +177,12 @@ impl Spoken {
         world.read_into_the_second_chapter();
         Self::open(world, book, None).await
     }
+
+    async fn alone(book: &str) -> Self {
+        let world = World::new();
+        world.read_into_the_second_chapter();
+        Self::with(world, Some(book), None, true).await
+    }
 }
 
 fn scope(db: &rusqlite::Connection, book: &str) -> Scope {
@@ -191,10 +200,14 @@ impl<W: Stage> Spoken<W> {
     }
 
     async fn open(world: W, book: Option<&str>, asked: Option<voice::Open>) -> Self {
+        Self::with(world, book, asked, false).await
+    }
+
+    async fn with(world: W, book: Option<&str>, asked: Option<voice::Open>, alone: bool) -> Self {
         let (voice, lines) = mpsc::unbounded_channel();
         let (say, said) = mpsc::unbounded_channel();
         let (open, mut opened) = mpsc::unbounded_channel();
-        let agent = Mouth::new(world.api(), lines, say, open);
+        let agent = Mouth::new(world.api(), lines, say, open, alone);
         let read = book.map(|book| scope(world.db(), book));
         let place = read.as_ref().and_then(|read| read.up_to);
         let past = match &asked {
@@ -528,4 +541,31 @@ impl World {
 
 fn line(role: &str, text: &str) -> (String, String) {
     (role.to_owned(), text.to_owned())
+}
+
+#[tokio::test]
+async fn a_voice_that_uses_the_tools_itself_reads_draws_and_acts_with_no_agent_behind_it() {
+    let mut spoken = Spoken::alone(LANTERN).await;
+    let told = &spoken.talk.instructions;
+    assert!(
+        told.contains("draw it with show") && told.contains("bookmark"),
+        "{told}"
+    );
+    assert_eq!(spoken.talk.work, "", "nothing is handed on");
+
+    spoken.reader_says("Show me how Jory Vale knows Mara.").await;
+    let read = spoken.calls("read_passage", &json!({})).await.unwrap();
+    assert_eq!(read["isError"], false, "{read}");
+    let shown = spoken.calls("show", &ties("rings for her"));
+    let picture = spoken.until("show").await.pop().unwrap();
+    assert_eq!(picture["type"], "show");
+    assert_eq!(shown.await.unwrap()["isError"], false);
+
+    spoken.reader_says("Could you take me to chapter one?").await;
+    let moving = spoken.calls("go_to_chapter", &json!({"chapter": 1}));
+    let action = spoken.until("action").await.pop().unwrap();
+    spoken
+        .app(json!({"type": "performed", "id": action["id"], "done": true, "href": "one", "offset": 0, "playing": false}))
+        .await;
+    assert_eq!(moving.await.unwrap()["structuredContent"]["state"], "done");
 }

@@ -72,6 +72,7 @@ class _NoteTabsState extends State<NoteTabs> {
                     constraints: const BoxConstraints(maxWidth: 440),
                     child: GlassSurface(
                       child: ReaderSegments<String>(
+                        tabs: true,
                         values: labels,
                         selected: active,
                         choose: choose,

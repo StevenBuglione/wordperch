@@ -9,8 +9,8 @@ use std::path::Path;
 
 use rusqlite::Connection;
 use sha2::{Digest as _, Sha256};
-use wordperch_store::Store;
 use wordperch_store::snapshot::{self, Manifest, Original, SnapshotError};
+use wordperch_store::{SchemaError, Store, StoreError};
 
 fn sha(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().fold(String::new(), |mut hex, b| {
@@ -218,7 +218,7 @@ fn a_restore_is_a_new_state_without_the_old_servers_sessions() {
                  INSERT INTO server_job(id, kind, subject, title, state, position, created_at)
                      VALUES('job', 'backup', 'server', 'Back up the server', 'queued', 1, 1);",
             )
-            .map_err(wordperch_store::StoreError::from)
+            .map_err(StoreError::from)
         })
         .unwrap();
     let snap = dir.path().join("snapshot");
@@ -257,7 +257,7 @@ fn a_restore_is_a_new_state_without_the_old_servers_sessions() {
         store
             .read(|db| {
                 db.query_row("SELECT count(*) FROM admin_session", [], |r| r.get::<_, i64>(0))
-                    .map_err(wordperch_store::StoreError::from)
+                    .map_err(StoreError::from)
             })
             .unwrap(),
         1
@@ -312,6 +312,24 @@ fn an_older_build_refuses_a_newer_snapshot() {
     assert_eq!(left, 0);
     let restored = snapshot::restore(&snap, &dir.path().join("restored"), all).unwrap();
     assert_eq!(restored.schema, manifest.schema);
+}
+
+#[test]
+fn a_snapshot_that_went_past_a_migration_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, _) = install(dir.path(), &[]);
+    store
+        .write(|db| Ok::<_, StoreError>(db.execute("DELETE FROM flyway_schema_history WHERE version='104'", [])?))
+        .unwrap();
+    let snap = dir.path().join("snapshot");
+    snapshot::write(&store, &snap, None, &mut |_, _| true, &captured).unwrap();
+    let target = dir.path().join("restored");
+    let refused = snapshot::restore(&snap, &target, wordperch_store::migrations()).unwrap_err();
+    assert!(
+        matches!(&refused, SnapshotError::Schema(SchemaError::Skipped { version, .. }) if version.as_str() == "104"),
+        "{refused:?}"
+    );
+    assert!(!target.exists());
 }
 
 #[test]
@@ -379,7 +397,7 @@ fn a_restore_ends_unfinished_model_runs_as_unknown() {
                  INSERT INTO ai_operation(principal_id,id,book_id,task,model,destination,state,started_at)
                      VALUES('one','run','series','ask','fixture','local','running',1);",
             )
-            .map_err(wordperch_store::StoreError::from)
+            .map_err(StoreError::from)
         })
         .unwrap();
     let snap = dir.path().join("snapshot");
@@ -397,7 +415,7 @@ fn a_restore_ends_unfinished_model_runs_as_unknown() {
     let live: String = store
         .read(|db| {
             db.query_row("SELECT state FROM ai_operation", [], |r| r.get(0))
-                .map_err(wordperch_store::StoreError::from)
+                .map_err(StoreError::from)
         })
         .unwrap();
     assert_eq!(live, "running");

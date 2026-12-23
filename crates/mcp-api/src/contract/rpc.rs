@@ -19,6 +19,7 @@ const TURN: Caller<'_> = Caller::Turn {
         book: true,
         acts: false,
         chats: false,
+        passage: false,
     },
     live: &[],
 };
@@ -27,6 +28,7 @@ const OPEN_TURN: Caller<'_> = Caller::Turn {
         book: false,
         acts: false,
         chats: false,
+        passage: false,
     },
     live: &[],
 };

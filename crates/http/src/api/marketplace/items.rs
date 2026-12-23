@@ -216,6 +216,8 @@ fn shown(offer: Offer, programs: &Programs, setups: &[Setup]) -> MarketplaceItem
     if let Some(program) = program {
         let setup = setups.iter().find(|setup| setup.plugin == item.id);
         overlay(&mut item, &program, programs, setup);
+    } else if item.program.is_some() && item.state == MarketplaceState::Get && !programs.sandboxed() {
+        (item.state, item.problem) = (MarketplaceState::Unavailable, Some(NO_SANDBOX.to_owned()));
     }
     item
 }

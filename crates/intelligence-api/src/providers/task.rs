@@ -118,6 +118,7 @@ impl TaskRequest {
             thread: self.thread.clone(),
             id: self.turn.clone(),
             live: self.aloud.as_ref().map(|aloud| Arc::clone(&aloud.tools)),
+            passage: None,
             spoken: false,
         }
     }

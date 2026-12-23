@@ -1,4 +1,5 @@
 pub mod accounts;
+pub mod agreements;
 pub mod check;
 pub mod claude;
 pub mod codex;
@@ -11,6 +12,7 @@ pub mod opencode;
 mod pattern;
 pub mod plans;
 pub mod plugged;
+pub mod questions;
 pub mod readers;
 pub mod router;
 pub mod routes;

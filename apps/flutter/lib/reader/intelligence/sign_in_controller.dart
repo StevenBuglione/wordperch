@@ -7,11 +7,13 @@ import '../../data/api.dart' show ApiFailure;
 
 enum ConnectionStep {
   confirm,
+  terms,
   starting,
   device,
   paste,
   key,
   qr,
+  question,
   connected,
   expired,
   refused,
@@ -34,7 +36,7 @@ class SignInController extends ChangeNotifier {
     }
   }
   final AiAccounts accounts;
-  final AiAccount account;
+  AiAccount account;
   final String surface;
   final bool qrOnly;
   String? _reference;
@@ -51,6 +53,59 @@ class SignInController extends ChangeNotifier {
     _timer?.cancel();
     step = next;
     notifyListeners();
+  }
+
+  bool get linked =>
+      step == ConnectionStep.connected || step == ConnectionStep.question;
+
+  void finish() => _show(ConnectionStep.connected);
+
+  Future<void> _connected() async {
+    if (!qrOnly && !accounts.api.isDisplay) {
+      try {
+        final now = await accounts.read(account.id);
+        if (now != null) account = now;
+      } on Object catch (_) {}
+    }
+    _show(
+      account.asks && step != ConnectionStep.qr
+          ? ConnectionStep.question
+          : ConnectionStep.connected,
+    );
+  }
+
+  bool get mustAgree => account.disclosure?.agreed == false;
+
+  Future<void> agree() async {
+    final shown = account.disclosure;
+    if (_closed || saving || shown == null || step != ConnectionStep.terms) {
+      return;
+    }
+    saving = true;
+    problem = null;
+    notifyListeners();
+    try {
+      await accounts.agree(account, shown);
+      final now = await accounts.read(account.id);
+      if (now != null) account = now;
+    } on Object catch (e) {
+      _explain(e);
+      problem ??= 'unreachable';
+      try {
+        final now = await accounts.read(account.id);
+        if (now != null) account = now;
+      } on Object catch (_) {}
+    } finally {
+      saving = false;
+    }
+    if (_closed) return;
+    if (problem != null || mustAgree) {
+      notifyListeners();
+    } else if (account.state == 'connected') {
+      await _connected();
+    } else {
+      await start();
+    }
   }
 
   void _explain(Object error) => problem = error is! ApiFailure
@@ -84,6 +139,8 @@ class SignInController extends ChangeNotifier {
         qr = handoff.url;
         _show(ConnectionStep.qr);
         _poll(version, handoff.expires);
+      } else if (mustAgree) {
+        _show(ConnectionStep.terms);
       } else if (account.key) {
         _show(ConnectionStep.key);
       } else {
@@ -150,8 +207,12 @@ class SignInController extends ChangeNotifier {
       };
       if (next != null) {
         offer = null;
+        if (next == ConnectionStep.connected) {
+          await _connected();
+        } else {
+          _show(next);
+        }
         qr = null;
-        _show(next);
       } else {
         _poll(version, expires);
       }
@@ -190,11 +251,11 @@ class SignInController extends ChangeNotifier {
         value,
       );
       offer = null;
-      _show(
-        state == 'connected'
-            ? ConnectionStep.connected
-            : ConnectionStep.refused,
-      );
+      if (state == 'connected') {
+        await _connected();
+      } else {
+        _show(ConnectionStep.refused);
+      }
     } on Object catch (e) {
       offer = null;
       await _cancel(pending);

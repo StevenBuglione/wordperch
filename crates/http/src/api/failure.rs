@@ -16,9 +16,10 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
 fn a_providers_own(code: &str) -> Option<u16> {
     Some(match providers::codes::suffix(code)? {
         "credit" => 402,
-        "account" | "operator_only" | "sign_in_on_tv" | "handoff_other_reader" => 403,
+        "account" | "adults_only" | "operator_only" | "sign_in_on_tv" | "handoff_other_reader" => 403,
         "handoff_invalid" | "sign_in_invalid" => 404,
-        "signed_out" | "cancelled" | "outcome_unknown" | "sign_in_setting" => 409,
+        "signed_out" | "agreement_required" | "agreement_changed" | "cancelled" | "outcome_unknown"
+        | "sign_in_setting" => 409,
         "sign_in_failed" | "sign_in_code_format" => 422,
         "busy" | "sign_in_busy" | "quota" => 429,
         "unavailable" | "failed" => 503,
@@ -57,6 +58,7 @@ fn refusals(code: &str) -> Option<u16> {
         | "agent_changes_off"
         | "book_private_from_ai"
         | "passage_not_read"
+        | "voice_owner_only"
         | "ai_sign_in_on_tv"
         | "intelligence_book_private" => 403,
         _ => return None,
@@ -195,6 +197,7 @@ fn conflicts(code: &str) -> Option<u16> {
         | "automation_target_unavailable"
         | "loan_exists"
         | "speech_destination_changed"
+        | "voice_agreement_changed"
         | "loan_renewed"
         | "borrower_has_book" => 409,
         _ => return None,

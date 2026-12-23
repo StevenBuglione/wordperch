@@ -36,8 +36,11 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
     let able = talk.agent.abilities();
     let voices = &able.voices;
     let asks = talk.backing.is_some() && able.functions;
+    let acts = talk.reading.tracked && talk.book.is_some();
     let mut said = if asks {
         asks_for(&offered)
+    } else if able.tools {
+        work(acts, shows, None)
     } else {
         instructions(&offered, able.hands_off)
     };
@@ -45,7 +48,6 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
     if draws {
         said = format!("{said} {}", stage::HOW);
     }
-    let acts = talk.reading.tracked && talk.book.is_some();
     Conversation {
         functions: if asks {
             vec![helper::function()]
@@ -75,7 +77,7 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
 }
 
 pub(super) fn offered(talk: &Talk) -> Vec<String> {
-    if talk.agent.abilities().hands_off {
+    if talk.agent.abilities().hands_off || talk.agent.abilities().tools {
         return Vec::new();
     }
     let able = &talk.agent.abilities().actions;
@@ -134,8 +136,17 @@ pub(super) async fn refused(talk: &Talk, socket: &impl Wire, receipt: &str, fail
     }));
     match sign_in {
         Some(words) => deny(socket, "signed_out", words).await,
-        None => deny(socket, about.codes.unavailable, &about.not_started()).await,
+        None => deny(socket, about.codes.unavailable, &unstarted(about, failure)).await,
     }
+}
+
+fn unstarted(about: &About, failure: &Failure) -> String {
+    let said = failure
+        .detail
+        .as_deref()
+        .filter(|_| failure.problem == Problem::Unsupported);
+    let said = said.and_then(|detail| detail.split(" (").next());
+    said.map_or_else(|| about.not_started(), |said| format!("{} {said}.", about.name))
 }
 
 pub(super) fn settle(talk: &Talk, receipt: &str, usage: &Usage) {
