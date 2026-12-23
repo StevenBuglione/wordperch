@@ -82,8 +82,11 @@ class Conversation extends ChangeNotifier implements StageFeed {
   final _linger = Linger();
   final _shows = StreamController<StageEvent>.broadcast();
   int _finishedAt = 0;
-  bool working = false;
+  bool working = false, saves = false;
   int? chapter;
+  String? thread;
+  int _reported = 0;
+  final _quoted = <StageEvent>[];
   VoiceWire? _wire;
   Timer? _timer, _meter;
   late final _state = ValueNotifier<LiveVoice>(liveVoice(this));
@@ -158,6 +161,21 @@ class Conversation extends ChangeNotifier implements StageFeed {
     );
   }
 
+  Cited? get cited {
+    final now = heard;
+    for (final one in _quoted.reversed) {
+      if (one.answer != now.answer || one.at > now.at) continue;
+      return (chapter: one.chapter, quote: one.quote ?? '', place: one.place!);
+    }
+    return null;
+  }
+
+  void _report(int at) {
+    if (!saves || _wire == null || _saying <= _reported) return;
+    _reported = _saying;
+    _send(VoicePlayed(answer: _saying, at: at));
+  }
+
   @override
   void touched(StageTouch touch) {
     final words = _limit(touch.words.trim(), 200);
@@ -177,6 +195,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
   }
 
   void _finished() {
+    if (!spoken || _clock.answer == _saying) _report(heard.at);
     if (_live) _linger.keep(LivePhase.speaking, _pause, _publish);
     _rest();
   }
@@ -217,14 +236,16 @@ class Conversation extends ChangeNotifier implements StageFeed {
 
   void _send(VoiceClientMessage message) => _wire?.send(encodeVoice(message));
   VoiceReplies get _mode => spoken ? VoiceReplies.spoken : VoiceReplies.text;
-  Future<void> start(Passage? at) async {
+  Future<void> start(Passage? at, {String? thread}) async {
     if (phase != TalkPhase.ended && phase != TalkPhase.dropped) return;
     _at = at;
+    this.thread = thread;
     _begunAt = true;
     refusal = null;
     _again = phase == TalkPhase.dropped;
-    _stopping = _stopped = _sounding = _turn = _saying = 0;
-    _numbered = _live = _talkedOver = _begun = false;
+    _stopping = _stopped = _sounding = _turn = _saying = _reported = 0;
+    _numbered = _live = _talkedOver = _begun = saves = false;
+    _quoted.clear();
     _starts.clear();
     _works(on: false);
     _linger.drop();
@@ -266,6 +287,8 @@ class Conversation extends ChangeNotifier implements StageFeed {
           until: deeds?.until,
           live: true,
           shows: true,
+          saves: true,
+          thread: thread,
         ),
       );
     } on Object {
@@ -289,7 +312,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
 
   void resume() {
     if (phase == TalkPhase.dropped && _begunAt) {
-      unawaited(start(_at));
+      unawaited(start(_at, thread: thread));
     } else if (phase == TalkPhase.paused || phase == TalkPhase.timedOut) {
       _enter(TalkPhase.ready);
     }
@@ -333,6 +356,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
   }
 
   void _hush() {
+    if (_partial || playing) _report(heard.at);
     if (_live) _keepHeard();
     _silence();
     _answeredTurn = false;
@@ -530,6 +554,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
     if (!_live || answer == null || answer <= _saying) return;
     _saying = answer;
     _answeredTurn = _partial = false;
+    _quoted.clear();
   }
 
   void _works({required bool on, int? at}) {
@@ -549,7 +574,11 @@ class Conversation extends ChangeNotifier implements StageFeed {
 
   void _shown(String frame) {
     if (_stopping > 0) return;
-    _shows.add(StageEvent.fromJson(jsonDecode(frame) as Json));
+    final event = StageEvent.fromJson(jsonDecode(frame) as Json);
+    if (event.source == StageSource.quoted && event.place != null) {
+      _quoted.add(event);
+    }
+    _shows.add(event);
   }
 
   bool _late(int? answer) =>
@@ -594,9 +623,15 @@ class Conversation extends ChangeNotifier implements StageFeed {
     switch (decodeVoice(frame)) {
       case null:
         return;
-      case VoiceConnected(:final numbered, :final actions, :final live):
+      case VoiceConnected(
+        :final numbered,
+        :final actions,
+        :final live,
+        saves: final keeps,
+      ):
         _numbered = numbered == true;
         _live = _numbered && live == true;
+        saves = keeps == true;
         _again = false;
         _offered = {...?actions};
         if (_at case final at?) {
@@ -630,6 +665,9 @@ class Conversation extends ChangeNotifier implements StageFeed {
         _shown(frame);
       case final VoiceWorking now:
         _worked(now);
+      case VoiceSaved(thread: final chat):
+        thread = chat;
+        notifyListeners();
       case VoiceSpeech(:final turn, :final answer):
         _spoke(turn, answer);
       case VoiceHeard(:final text, final_: final done, :final turn):
@@ -704,6 +742,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
 
   void end() {
     if (phase == TalkPhase.ended) return;
+    if (_partial || playing) _report(heard.at);
     _send(const VoiceEnd());
     _disconnect();
     _at = null;

@@ -2,6 +2,8 @@ use super::acts::Floor;
 use crate::Hosts;
 use crate::config::Config;
 use crate::rules::scope::Scope;
+use crate::tasks::model::ModelChoice;
+use crate::threads::SharedAccounts;
 use std::future::Future;
 use wordperch_core::db::Db;
 use wordperch_harness_api::{EarlierMessage, Failure};
@@ -62,11 +64,26 @@ impl std::fmt::Debug for Reading {
     }
 }
 
+pub struct Saves<D: Db, I: Hosts<D>> {
+    pub threads: std::sync::Arc<I::Threads>,
+    pub accounts: SharedAccounts<D, I::ReaderAccounts>,
+    pub choice: Option<ModelChoice>,
+}
+
+impl<D: Db, I: Hosts<D>> std::fmt::Debug for Saves<D, I> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Saves")
+            .field("choice", &self.choice)
+            .finish_non_exhaustive()
+    }
+}
+
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each flag is one independent thing the app asked for"
 )]
 pub struct Talk<D: Db, I: Hosts<D>> {
+    pub saves: Option<Saves<D, I>>,
     pub tasks: std::sync::Arc<I::Tasks>,
     pub agent: std::sync::Arc<dyn VoiceAgent>,
     pub reader: String,

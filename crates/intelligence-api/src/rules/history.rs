@@ -58,6 +58,38 @@ pub fn history(messages: &[Message]) -> History {
     History { turns, left_out }
 }
 
+pub const RECALLED: usize = 16_000;
+const LONGEST_RECALLED: usize = 2_000;
+
+fn within(message: &Message, place: Option<i32>) -> bool {
+    let reached = message.scope.as_ref().map(|scope| scope.up_to_chapter);
+    match reached {
+        Some(None) => true,
+        Some(Some(chapter)) => place.is_some_and(|place| chapter <= place),
+        None => false,
+    }
+}
+
+pub fn recalled(messages: &[Message], about_a_book: bool, place: Option<i32>) -> Vec<Turn> {
+    let mut known: Vec<Turn> = Vec::new();
+    for (at, message) in messages.iter().enumerate() {
+        let answered = message.role == Role::Assistant;
+        if answered && about_a_book && !within(message, place) {
+            known.pop_if(|before| before.by_reader);
+            continue;
+        }
+        known.push(turn(message, at + 1, LONGEST_RECALLED));
+    }
+    let mut room = RECALLED;
+    let fits = known.iter().rev().take_while(|turn| {
+        let left = room.checked_sub(utf16::utf16_len(&turn.text));
+        room = left.unwrap_or(0);
+        left.is_some()
+    });
+    let kept = fits.count();
+    known.split_off(known.len() - kept)
+}
+
 pub fn about(title: &str, scope: &Scope) -> String {
     let place = match scope.up_to {
         Some(chapter) => format!(
@@ -109,6 +141,49 @@ mod tests {
         assert_eq!(kept.turns.len(), 2);
         assert_eq!(kept.turns[1].model.as_deref(), Some("Claude Sonnet 5.5"));
         assert_eq!(history(&[]), History::default());
+    }
+
+    fn answered(text: &str, reached: Option<i32>) -> Message {
+        let scope = crate::tasks::model::Scope { up_to_chapter: reached };
+        Message {
+            scope: Some(scope),
+            ..said(Role::Assistant, text)
+        }
+    }
+
+    #[test]
+    fn a_call_recalls_only_what_is_within_the_readers_place() {
+        let chat = [
+            said(Role::Reader, "Who is Paul?"),
+            answered("A duke's son.", Some(2)),
+            said(Role::Reader, "Who dies at the end?"),
+            answered("The baron.", Some(40)),
+            said(Role::Reader, "And before?"),
+            said(Role::Assistant, "Nobody knows how far this one looked."),
+        ];
+        let texts = |place| -> Vec<String> {
+            let turns = recalled(&chat, true, place);
+            turns.into_iter().map(|turn| turn.text).collect()
+        };
+        assert_eq!(texts(Some(5)), ["Who is Paul?", "A duke's son."]);
+        assert_eq!(texts(None), Vec::<String>::new(), "started again from the front");
+        assert_eq!(texts(Some(40)).len(), 4);
+        assert_eq!(
+            recalled(&chat, false, None).len(),
+            6,
+            "a chat about no book has no place"
+        );
+    }
+
+    #[test]
+    fn a_call_recalls_the_newest_of_a_long_chat_and_no_more_than_fits() {
+        let long = "x".repeat(LONGEST);
+        let mut chat: Vec<Message> = (0..30).map(|_| answered(&long, Some(1))).collect();
+        chat.push(said(Role::Reader, "The newest"));
+        let kept = recalled(&chat, true, Some(1));
+        let size: usize = kept.iter().map(|turn| utf16::utf16_len(&turn.text)).sum();
+        assert!(size <= RECALLED && kept.len() > 5, "{size} in {}", kept.len());
+        assert_eq!(kept.last().unwrap().text, "The newest");
     }
 
     #[test]

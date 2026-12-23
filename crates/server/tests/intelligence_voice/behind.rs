@@ -3,6 +3,7 @@ use std::time::Instant;
 
 use serde_json::{Value, json};
 use wordperch_intelligence::voice::{self, Incoming};
+use wordperch_testkit::engine::Transcript;
 use wordperch_testkit::turns::{ADDRESS, TOKEN};
 
 use crate::actions::{library, reading};
@@ -42,17 +43,8 @@ async fn sound(device: &Device) {
     device.to.send(Incoming::Binary(vec![0; 1_920])).await.unwrap();
 }
 
-#[tokio::test]
-async fn the_chats_agent_works_behind_the_voice_and_the_reader_can_talk_over_both() {
-    let world = library().await;
-    run(
-        &world.store,
-        "UPDATE reading_resource SET text='Chapter One' || char(10) || 'Alpha one came first' WHERE href='c1.xhtml';
-         UPDATE reading_block SET end_utf16=32 WHERE id='p2';
-         DELETE FROM reading_block WHERE id='p3';",
-    );
-    world.link().await;
-    let transcript = opened("chatgpt")
+fn transcript() -> Transcript {
+    opened("chatgpt")
         .input()
         .stdout(&reply(5, &json!({})))
         .stdout(&said("user", "What comes after Alpha?", true))
@@ -69,8 +61,61 @@ async fn the_chats_agent_works_behind_the_voice_and_the_reader_can_talk_over_bot
         .input()
         .stdout(&said("user", "Wait", false))
         .input()
-        .stdout(&reply(6, &json!({})));
-    world.engine.queue(&world.image, transcript);
+        .stdout(&reply(6, &json!({})))
+}
+
+fn the_agent_was_asked_as_the_reader(world: &World) {
+    let sent = world.sent();
+    let params = |method: &str| -> Vec<&Value> {
+        let named = sent.iter().filter(|line| line["method"] == method);
+        named.map(|line| &line["params"]).collect()
+    };
+    assert_eq!(
+        params("turn/interrupt"),
+        [&json!({"threadId": THREAD, "turnId": "turn-2"})]
+    );
+    let start = params("thread/realtime/start")[0];
+    assert_eq!(
+        (&start["clientManagedHandoffs"], &start["codexResponseHandoffMode"]),
+        (&json!(false), &json!("commentary"))
+    );
+    assert_eq!(start["realtimeStartInstructions"], voice::work(true, true));
+    assert_eq!(params("thread/start")[0]["baseInstructions"], voice::work(true, true));
+    let command = world
+        .engine
+        .created()
+        .iter()
+        .map(|made| made["Cmd"].to_string())
+        .collect::<String>();
+    assert!(
+        command.contains(ADDRESS) && command.contains(TOKEN),
+        "the agent reaches WordPerch's tools"
+    );
+    let asked = world.turns.opened().remove(0);
+    assert_eq!(
+        (asked.reader.as_str(), asked.book.as_deref(), asked.spoken),
+        ("ann", Some("b1"), true)
+    );
+    assert_eq!(world.turns.closed(), [TOKEN]);
+    let counted: (i64, i64) = crate::world::query(&world.store, |db| {
+        db.query_row("SELECT input_units, output_units FROM ai_operation", [], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })
+    });
+    assert_eq!(counted, (900, 40), "the reader's plan pays for the agent's work");
+}
+
+#[tokio::test]
+async fn the_chats_agent_works_behind_the_voice_and_the_reader_can_talk_over_both() {
+    let world = library().await;
+    run(
+        &world.store,
+        "UPDATE reading_resource SET text='Chapter One' || char(10) || 'Alpha one came first' WHERE href='c1.xhtml';
+         UPDATE reading_block SET end_utf16=32 WHERE id='p2';
+         DELETE FROM reading_block WHERE id='p3';",
+    );
+    world.link().await;
+    world.engine.queue(&world.image, transcript());
     let agent = Arc::new(world.provider.voice().await.in_band());
     let mut device = world.shown(agent, reading(14));
     let connected = device.json().await;
@@ -113,43 +158,5 @@ async fn the_chats_agent_works_behind_the_voice_and_the_reader_can_talk_over_bot
     let ended = until(&mut device, "ended").await.pop().unwrap();
     assert_eq!((&ended["reason"], &ended["turns"]), (&json!("ended"), &json!(2)));
     device.session.await.unwrap();
-
-    let sent = world.sent();
-    let params = |method: &str| -> Vec<&Value> {
-        let named = sent.iter().filter(|line| line["method"] == method);
-        named.map(|line| &line["params"]).collect()
-    };
-    assert_eq!(
-        params("turn/interrupt"),
-        [&json!({"threadId": THREAD, "turnId": "turn-2"})]
-    );
-    let start = params("thread/realtime/start")[0];
-    assert_eq!(
-        (&start["clientManagedHandoffs"], &start["codexResponseHandoffMode"]),
-        (&json!(false), &json!("commentary"))
-    );
-    assert_eq!(start["realtimeStartInstructions"], voice::work(true, true));
-    assert_eq!(params("thread/start")[0]["baseInstructions"], voice::work(true, true));
-    let command = world
-        .engine
-        .created()
-        .iter()
-        .map(|made| made["Cmd"].to_string())
-        .collect::<String>();
-    assert!(
-        command.contains(ADDRESS) && command.contains(TOKEN),
-        "the agent reaches WordPerch's tools"
-    );
-    let asked = world.turns.opened().remove(0);
-    assert_eq!(
-        (asked.reader.as_str(), asked.book.as_deref(), asked.spoken),
-        ("ann", Some("b1"), true)
-    );
-    assert_eq!(world.turns.closed(), [TOKEN]);
-    let counted: (i64, i64) = crate::world::query(&world.store, |db| {
-        db.query_row("SELECT input_units, output_units FROM ai_operation", [], |row| {
-            Ok((row.get(0)?, row.get(1)?))
-        })
-    });
-    assert_eq!(counted, (900, 40), "the reader's plan pays for the agent's work");
+    the_agent_was_asked_as_the_reader(&world);
 }

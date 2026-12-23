@@ -76,6 +76,15 @@ pub struct Question {
     pub link: Link,
 }
 
+#[derive(Debug, Clone)]
+pub struct Spoken {
+    pub thread: Option<String>,
+    pub book: Option<String>,
+    pub book_title: Option<String>,
+    pub choice: Option<ModelChoice>,
+    pub message: Message,
+}
+
 pub const ACCOUNT_PREFIX: &str = "account:";
 
 pub const ANSWERED: [&str; 3] = ["ask", "explain", "words"];
@@ -123,6 +132,12 @@ pub trait Threads<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + '
         &self,
         reader: &str,
         id: &str,
+        accounts: AccountsOf<'_, D, I::ReaderAccounts>,
+    ) -> Result<Thread, D::Failure>;
+    fn keep(
+        &self,
+        reader: &str,
+        said: Spoken,
         accounts: AccountsOf<'_, D, I::ReaderAccounts>,
     ) -> Result<Thread, D::Failure>;
     fn stop_task(

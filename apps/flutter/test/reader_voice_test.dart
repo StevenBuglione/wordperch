@@ -81,6 +81,7 @@ void main() {
         'numbered': true,
         'live': true,
         'shows': true,
+        'saves': true,
       },
     ]);
     wire().emit('connected');

@@ -13,6 +13,6 @@ mod service;
 
 pub use actions::ActionGate;
 pub use agent::{Abilities, About, Codes, Obstacle, Opened, Payer, Pending, Refusal, SAMPLE_RATE, Talking, VoiceAgent};
-pub use choices::{Choices, Chosen, KeyChange, Saved, Service};
+pub use choices::{Choices, Chosen, Consent, KeyChange, Saved, Service};
 pub use live::{Behind, LiveTool, LiveTools, Unmet};
 pub use service::{Connect, Dial, Line, Plugged, VoiceFormat};

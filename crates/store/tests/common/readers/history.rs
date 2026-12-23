@@ -409,7 +409,7 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
     (
         93,
         &[
-            "INSERT INTO voice_consent VALUES('alice','server','talk.test:9000',1700002100)",
+            "INSERT INTO voice_consent(principal_id,agent,destination,given_at) VALUES('alice','server','talk.test:9000',1700002100)",
             "INSERT INTO voice_choice VALUES('alice','server','alto',1700002100)",
         ],
     ),

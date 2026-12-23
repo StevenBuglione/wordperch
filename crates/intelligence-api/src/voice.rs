@@ -36,6 +36,8 @@ pub struct Open {
     pub tracked: bool,
     pub live: bool,
     pub shows: bool,
+    pub saves: bool,
+    pub thread: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,6 +51,7 @@ pub fn passage_words(code: &str) -> &'static str {
     match code {
         "book_private" => "You keep this book private from AI. Change that in the book's AI settings to talk about it.",
         "passage_out_of_reach" => "Talk covers only what you've read so far. Go to the passage and try again.",
+        "ai_thread_not_found" => "This chat can't be found. Start a new one, then try Talk again.",
         "book_not_prepared" => "This book isn't ready yet. Open it once, then try Talk again.",
         _ => "This passage can't be talked about here.",
     }
@@ -64,6 +67,7 @@ pub fn opening(frame: Option<&str>) -> Opening {
     }
     let numbered = open.get("numbered") == Some(&Value::Bool(true));
     let live = numbered && open.get("live") == Some(&Value::Bool(true));
+    let saves = live && open.get("saves") == Some(&Value::Bool(true));
     let named = string(&open, "bookId");
     let bookless = live && named.is_none();
     let book = named.filter(|b| (1..=128).contains(&utf16::utf16_len(b)));
@@ -88,6 +92,8 @@ pub fn opening(frame: Option<&str>) -> Opening {
         tracked: open.get("tracked") == Some(&Value::Bool(true)),
         live,
         shows: live && open.get("shows") == Some(&Value::Bool(true)),
+        saves,
+        thread: string(&open, "thread").filter(|id| saves && (1..=64).contains(&id.len())),
     })
 }
 

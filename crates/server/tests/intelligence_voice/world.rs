@@ -318,6 +318,7 @@ impl World {
             title: "The Lighthouse".into(),
             passage: PASSAGE.into(),
             read: None,
+            saves: None,
             thread: None,
             earlier: Vec::new(),
             model: None,

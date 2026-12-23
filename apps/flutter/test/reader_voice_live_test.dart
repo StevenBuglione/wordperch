@@ -642,4 +642,103 @@ void main() {
     expect(open.containsKey('bookId') || open.containsKey('href'), isFalse);
     expect((open['live'], open['shows']), (true, true));
   });
+
+  List<Object> played() => [
+    for (final sent in wire().sent)
+      if (sent case {'type': 'played'}) sent,
+  ];
+
+  live('the server learns how much of each answer was heard', (t) async {
+    await began(t);
+    wire().say({
+      'type': 'connected',
+      'numbered': true,
+      'live': true,
+      'saves': true,
+    });
+    await asked(t, 1, 'Why?');
+    await answer(t, 1, 'Because.', sound: second);
+    expect(played(), isEmpty);
+    now += 1000;
+    audio.drains.last();
+    expect(played(), [
+      {'type': 'played', 'answer': 1, 'at': 8},
+    ]);
+    await asked(t, 2, 'And?');
+    await answer(t, 2, 'Mara left the key.', sound: 2 * second);
+    now += 1000;
+    await speech(t, 3, 2);
+    expect(played().last, {'type': 'played', 'answer': 2, 'at': 9});
+    await heard(t, 3, 'So?');
+    await answer(t, 3, 'Nobody heard this.');
+    expect(played(), hasLength(2), reason: 'its sound may still come');
+    talk.end();
+    expect(wire().sent.last, {'type': 'end'});
+  });
+
+  live('ending mid-answer says what was heard before it says goodbye', (
+    t,
+  ) async {
+    await began(t);
+    wire().say({
+      'type': 'connected',
+      'numbered': true,
+      'live': true,
+      'saves': true,
+    });
+    await asked(t, 1, 'Why?');
+    await answer(t, 1, 'Mara left the key.', sound: 2 * second);
+    now += 1000;
+    final sent = wire().sent;
+    talk.end();
+    expect(sent.sublist(sent.length - 2), [
+      {'type': 'played', 'answer': 1, 'at': 9},
+      {'type': 'end'},
+    ]);
+  });
+
+  live('a talk names its chat and goes on in it after a lost line', (t) async {
+    await talk.start((bookId: 'b', href: 'c', offset: 1), thread: 'chat-1');
+    expect((wire().sent.single as Map)['thread'], 'chat-1');
+    talk.end();
+    await began(t);
+    expect((wire().sent.first as Map).containsKey('thread'), isFalse);
+    wire().say({'type': 'saved', 'thread': 'chat-2'});
+    await t.pump();
+    expect(state().thread, 'chat-2');
+    wire().emit('dropped');
+    await t.pump();
+    talk.resume();
+    await t.pump();
+    expect((wire().sent.first as Map)['thread'], 'chat-2');
+  });
+
+  live('the cited passage is the newest one the reader has reached', (t) async {
+    await began(t);
+    await asked(t, 1, 'Why?');
+    await answer(t, 1, 'Mara left the key.', sound: 2 * second);
+    void cites(int at, String source, String quote) => wire().say({
+      'type': 'show',
+      'answer': 1,
+      'at': at,
+      'surface': quote,
+      'plain': quote,
+      'source': source,
+      'chapter': 3,
+      'quote': quote,
+      'place': {'href': 'c3', 'start': 4, 'end': 9},
+      'messages': <Object>[],
+    });
+    cites(0, 'quoted', 'first');
+    cites(0, 'known', 'only drawn');
+    cites(12, 'quoted', 'second');
+    await t.pump();
+    now += 1000;
+    await t.pump(const Duration(milliseconds: meterStep));
+    expect(state().cited?.quote, 'first');
+    expect(state().cited?.place, (href: 'c3', start: 4, end: 9));
+    now += 900;
+    await t.pump(const Duration(milliseconds: meterStep));
+    expect(state().cited?.quote, 'second');
+  });
 }

@@ -83,6 +83,42 @@ pub struct VoiceOpen {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub shows: Option<bool>,
+    #[wire(
+        description = "Says the app has told the reader that their words and the answers are saved in their chat. Needs `live`. Audio is never saved. A server that saves them says `saves` in `connected`."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub saves: Option<bool>,
+    #[wire(
+        description = "The chat to go on with, about the same book. Used with `saves`. Without it the first saved words start a new chat, and `saved` names it.",
+        min_length = 1,
+        max_length = 64
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub thread: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "How much of an answer the reader heard, sent when it ends, is stopped or is talked over. Only that much is saved. Without it the server estimates."
+)]
+pub struct VoicePlayed {
+    #[wire(constant = "played")]
+    pub r#type: String,
+    pub answer: i64,
+    #[wire(description = "How much of its text, in UTF-16 units.", minimum = 0)]
+    pub at: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "The first words were saved, in this chat. The messages themselves arrive on the chat's own event stream, like typed ones."
+)]
+pub struct VoiceSaved {
+    #[wire(constant = "saved")]
+    pub r#type: String,
+    pub thread: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -160,6 +196,10 @@ pub struct VoiceConnected {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub shows: Option<bool>,
+    #[wire(description = "Present when the words of this session are saved in the reader's chat.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub saves: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -558,6 +598,7 @@ voice_union! {
         "performed" => Performed(VoicePerformed),
         "confirm" => Confirm(VoiceConfirm),
         "touch" => Touch(VoiceTouch),
+        "played" => Played(VoicePlayed),
     }
 }
 
@@ -576,6 +617,7 @@ voice_union! {
         "outcome" => Outcome(VoiceOutcome),
         "show" => Show(VoiceShow),
         "working" => Working(VoiceWorking),
+        "saved" => Saved(VoiceSaved),
         "dropped" => Dropped(VoiceDropped),
         "denied" => Denied(VoiceDenied),
         "ended" => Ended(VoiceEnded),

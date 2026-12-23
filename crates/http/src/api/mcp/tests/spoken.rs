@@ -7,10 +7,12 @@ use wordperch_harness_api::{Conversation, Input, Output, WorkState};
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::providers::turns::{ToolFn, Turn, Turns as _};
 use wordperch_intelligence_api::voice::session::{Incoming, Limits, Outgoing, Reading, SessionCalls as _, Wire};
+use wordperch_intelligence_api::voice::{self, Opening};
 use wordperch_voice_api::{Abilities, About, Behind, Codes, Opened, Payer, Pending, Refusal, Talking, VoiceAgent};
 
 use super::*;
 use crate::Tested;
+use crate::api::voice::chat;
 use crate::hosts::Talk;
 
 type Tokens = mpsc::UnboundedSender<(String, Conversation)>;
@@ -22,6 +24,29 @@ struct Mouth {
     lines: Mutex<Option<mpsc::UnboundedReceiver<Output>>>,
     said: mpsc::UnboundedSender<Input>,
     opened: Tokens,
+}
+
+impl Mouth {
+    fn new(
+        api: &Arc<Api<Tested>>,
+        lines: mpsc::UnboundedReceiver<Output>,
+        said: mpsc::UnboundedSender<Input>,
+        opened: Tokens,
+    ) -> Self {
+        Self {
+            api: Arc::clone(api),
+            about: about(),
+            abilities: Abilities {
+                typed: true,
+                interrupts: true,
+                hands_off: true,
+                ..Abilities::default()
+            },
+            lines: Mutex::new(Some(lines)),
+            said,
+            opened,
+        }
+    }
 }
 
 impl std::fmt::Debug for Mouth {
@@ -131,28 +156,35 @@ impl Spoken {
     async fn begin(book: Option<&str>) -> Self {
         let world = World::new();
         world.read_into_the_second_chapter();
+        Self::open(world, book, None).await
+    }
+
+    async fn saving(world: World, thread: Option<&str>) -> Self {
+        let mut asked = json!({"type": "open", "bookId": LANTERN, "numbered": true, "live": true, "saves": true});
+        asked["thread"] = json!(thread);
+        let Opening::Open(asked) = voice::opening(Some(&asked.to_string())) else {
+            panic!("opens")
+        };
+        Self::open(world, Some(LANTERN), Some(asked)).await
+    }
+
+    async fn open(world: World, book: Option<&str>, asked: Option<voice::Open>) -> Self {
         let (voice, lines) = mpsc::unbounded_channel();
         let (say, said) = mpsc::unbounded_channel();
         let (open, mut opened) = mpsc::unbounded_channel();
-        let agent = Mouth {
-            api: Arc::clone(&world.api),
-            about: about(),
-            abilities: Abilities {
-                typed: true,
-                interrupts: true,
-                hands_off: true,
-                ..Abilities::default()
-            },
-            lines: Mutex::new(Some(lines)),
-            said: say,
-            opened: open,
-        };
+        let agent = Mouth::new(&world.api, lines, say, open);
         let read = book.map(|book| {
             let read = |db: &rusqlite::Connection| {
                 <Tested as Services>::AiScope::read_scope::<crate::Ports<Tested>>(db, "r1", "e1", book)
             };
             read(&world.db).unwrap()
         });
+        let place = read.as_ref().and_then(|read| read.up_to);
+        let past = match &asked {
+            Some(asked) => Some(chat::past(&world.api, "r1", asked, place, &agent).await.ok().unwrap()),
+            None => None,
+        };
+        let (saves, earlier, model) = past.map_or_default(|past| (past.saves, past.earlier, past.model));
         let talk = Talk::<Tested> {
             tasks: Arc::clone(world.api.threads().ok().unwrap().tasks()),
             agent: Arc::new(agent),
@@ -161,9 +193,10 @@ impl Spoken {
             title: book.map_or_else(String::new, |_| "The Lantern".into()),
             passage: String::new(),
             read,
-            thread: None,
-            earlier: Vec::new(),
-            model: None,
+            saves,
+            thread: asked.and_then(|asked| asked.thread),
+            earlier,
+            model,
             shows: true,
             spoken: true,
             language: "en".into(),
@@ -251,7 +284,7 @@ impl Spoken {
         self.voice.send(Output::Answer { answer, text, last }).unwrap();
     }
 
-    fn calls(&self, tool: &'static str, arguments: Value) -> JoinHandle<Value> {
+    fn calls(&self, tool: &'static str, arguments: &Value) -> JoinHandle<Value> {
         let (api, bearer) = (Arc::clone(&self.world.api), format!("Bearer {}", self.token));
         let params = json!({"name": tool, "arguments": arguments});
         let message = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}).to_string();
@@ -306,7 +339,7 @@ async fn a_reader_asks_aloud_for_a_chapter_and_hears_it_is_done_only_after_the_a
 
     spoken.reader_says("Could you take me to chapter one?").await;
     spoken.agent(WorkState::Started).await;
-    let moving = spoken.calls("go_to_chapter", json!({"chapter": 1}));
+    let moving = spoken.calls("go_to_chapter", &json!({"chapter": 1}));
     let action = spoken.until("action").await.pop().unwrap();
     assert_eq!(
         (&action["action"], &action["place"]),
@@ -334,13 +367,13 @@ async fn an_action_the_app_couldnt_do_is_never_reported_as_done() {
     let mut spoken = Spoken::begin(Some(LANTERN)).await;
     spoken.reader_says("Go to chapter one.").await;
     spoken.agent(WorkState::Started).await;
-    let moving = spoken.calls("go_to_chapter", json!({"chapter": 1}));
+    let moving = spoken.calls("go_to_chapter", &json!({"chapter": 1}));
     let action = spoken.until("action").await.pop().unwrap();
     spoken
         .app(json!({"type": "performed", "id": action["id"], "done": false}))
         .await;
     assert_eq!(moving.await.unwrap()["isError"], true);
-    let unasked = spoken.calls("bookmark_passage", json!({}));
+    let unasked = spoken.calls("bookmark_passage", &json!({}));
     assert_eq!(
         unasked.await.unwrap()["structuredContent"]["error"],
         "voice_action_not_asked"
@@ -356,7 +389,7 @@ async fn the_agent_draws_while_the_voice_talks_and_stops_with_the_reader() {
     let known = spoken.until("show").await.pop().unwrap();
     assert_eq!(known["source"], "known", "the book's own picture fills the wait");
 
-    let looked = spoken.calls("get_chapter", json!({"chapter": 2}));
+    let looked = spoken.calls("get_chapter", &json!({"chapter": 2}));
     let looking = spoken.until("show").await;
     assert!(
         looking
@@ -367,7 +400,7 @@ async fn the_agent_draws_while_the_voice_talks_and_stops_with_the_reader() {
     assert_eq!(looked.await.unwrap()["isError"], false);
 
     let asked = Instant::now();
-    let shown = spoken.calls("show", ties("rings for her"));
+    let shown = spoken.calls("show", &ties("rings for her"));
     let picture = spoken.until("show").await.pop().unwrap();
     let delay = asked.elapsed();
     assert_eq!(
@@ -379,14 +412,14 @@ async fn the_agent_draws_while_the_voice_talks_and_stops_with_the_reader() {
         delay < Duration::from_millis(500),
         "{delay:?} from the agent's call to the app"
     );
-    let later = spoken.calls("show", ties("saves Corvane")).await.unwrap();
+    let later = spoken.calls("show", &ties("saves Corvane")).await.unwrap();
     assert_eq!(later["structuredContent"]["error"], "past_the_readers_place");
 
     spoken.app(json!({"type": "cancel"})).await;
     spoken.until("stopped").await;
-    let after = spoken.calls("show", ties("rings again")).await.unwrap();
+    let after = spoken.calls("show", &ties("rings again")).await.unwrap();
     assert_eq!(after["structuredContent"]["error"], "stopped");
-    let after = spoken.calls("bookmark_passage", json!({})).await.unwrap();
+    let after = spoken.calls("bookmark_passage", &json!({})).await.unwrap();
     assert_eq!(after["structuredContent"]["error"], "voice_action_not_asked");
 }
 
@@ -395,7 +428,7 @@ async fn a_control_the_reader_moved_keeps_its_value_and_a_tap_is_their_next_ques
     let mut spoken = Spoken::begin(Some(LANTERN)).await;
     spoken.reader_says("Show me the bell.").await;
     spoken.agent(WorkState::Started).await;
-    assert_eq!(spoken.calls("show", lamps()).await.unwrap()["isError"], false);
+    assert_eq!(spoken.calls("show", &lamps()).await.unwrap()["isError"], false);
     spoken.answers("Here it is.", true);
     spoken.until("show").await;
     spoken
@@ -406,7 +439,7 @@ async fn a_control_the_reader_moved_keeps_its_value_and_a_tap_is_their_next_ques
         Input::Noticed("The reader set “rings each day” to 5.".into())
     );
     let changed = spoken
-        .calls("change", json!({"picture": "bells", "time": 3}))
+        .calls("change", &json!({"picture": "bells", "time": 3}))
         .await
         .unwrap();
     assert_eq!(changed["isError"], false);
@@ -434,4 +467,143 @@ async fn a_conversation_about_no_book_has_no_book_no_pictures_and_no_actions() {
     spoken.reader_says("Hello.").await;
     spoken.answers("Hello.", true);
     assert_eq!(spoken.until("answer").await.pop().unwrap()["text"], "Hello.");
+}
+
+impl World {
+    fn reading() -> Self {
+        let world = Self::new();
+        world.read_into_the_second_chapter();
+        world
+    }
+
+    fn chat(&self, thread: &str) -> Vec<(String, String)> {
+        let sql = "SELECT role, parts FROM ai_message WHERE thread_id=? ORDER BY seq";
+        let mut statement = self.db.prepare(sql).unwrap();
+        let rows = statement.query_map([thread], |row| Ok((row.get(0)?, row.get(1)?)));
+        rows.unwrap().map(Result::unwrap).collect()
+    }
+
+    fn texts(&self, thread: &str) -> Vec<(String, String)> {
+        let chat = self.chat(thread).into_iter();
+        chat.map(|(role, parts)| {
+            let parts: Value = serde_json::from_str(&parts).unwrap();
+            (role, parts[0]["text"].as_str().unwrap().to_owned())
+        })
+        .collect()
+    }
+}
+
+fn line(role: &str, text: &str) -> (String, String) {
+    (role.to_owned(), text.to_owned())
+}
+
+#[tokio::test]
+async fn a_live_talk_is_saved_as_it_happens_and_goes_on_in_the_same_chat() {
+    let mut spoken = Spoken::saving(World::reading(), None).await;
+    assert_eq!(spoken.talk.earlier, Vec::new());
+    spoken.reader_says("Who is Mara?").await;
+    let saved = spoken.until("saved").await.pop().unwrap();
+    let thread = saved["thread"].as_str().unwrap().to_owned();
+    assert_eq!(spoken.world.texts(&thread), [line("reader", "Who is Mara?")]);
+
+    spoken.answers("Mara keeps the lamp.", true);
+    spoken.until("answer").await;
+    let drawn = spoken.calls("show", &ties("knows")).await.unwrap();
+    assert_eq!(drawn["isError"], false, "{drawn}");
+    spoken.until("show").await;
+    spoken.app(json!({"type": "played", "answer": 1, "at": 20})).await;
+
+    spoken.reader_says("And Jory?").await;
+    spoken.answers("Jory rows out every evening.", false);
+    spoken.until("answer").await;
+    spoken.app(json!({"type": "played", "answer": 2, "at": 9})).await;
+    spoken.app(json!({"type": "cancel"})).await;
+    spoken.until("stopped").await;
+    spoken.app(json!({"type": "text", "text": "Where to?"})).await;
+    spoken.app(json!({"type": "end"})).await;
+    spoken.until("ended").await;
+    assert_eq!(
+        spoken.world.texts(&thread),
+        [
+            line("reader", "Who is Mara?"),
+            line("assistant", "Mara keeps the lamp."),
+            line("reader", "And Jory?"),
+            line("assistant", "Jory rows…"),
+            line("reader", "Where to?"),
+        ],
+        "only what was heard, in the order it was said"
+    );
+    let parts: Value = serde_json::from_str(&spoken.world.chat(&thread)[1].1).unwrap();
+    assert_eq!(
+        (&parts[1]["type"], &parts[1]["kind"]),
+        (&json!("card"), &json!("picture"))
+    );
+
+    let again = Spoken::saving(spoken.world, Some(&thread)).await;
+    let known: Vec<&str> = again.talk.earlier.iter().map(|one| one.text.as_str()).collect();
+    assert_eq!(known.len(), 5);
+    assert_eq!(known[0], "Who is Mara?");
+    assert!(known[3].starts_with("Jory rows…"), "{}", known[3]);
+}
+
+#[tokio::test]
+async fn a_chat_deleted_during_a_talk_stays_deleted() {
+    let mut spoken = Spoken::saving(World::reading(), None).await;
+    spoken.reader_says("Who is Mara?").await;
+    spoken.until("saved").await;
+    let delete = "DELETE FROM ai_thread";
+    spoken.world.db.execute(delete, []).unwrap();
+    spoken.reader_says("And Jory?").await;
+    spoken.app(json!({"type": "end"})).await;
+    spoken.until("ended").await;
+    let left = "SELECT (SELECT count(*) FROM ai_thread) + (SELECT count(*) FROM ai_message)";
+    let left: i64 = spoken.world.db.query_row(left, [], |row| row.get(0)).unwrap();
+    assert_eq!(left, 0);
+}
+
+#[tokio::test]
+async fn an_agent_that_finishes_as_the_reader_talks_over_it_leaves_only_what_was_heard() {
+    let mut spoken = Spoken::saving(World::reading(), None).await;
+    spoken.reader_says("Who is Mara?").await;
+    let saved = spoken.until("saved").await.pop().unwrap();
+    let thread = saved["thread"].as_str().unwrap().to_owned();
+    spoken.agent(WorkState::Started).await;
+    spoken.answers("Mara keeps the lamp. ", false);
+    spoken.until("answer").await;
+    let voice = spoken.voice.clone();
+    let heard = |text: &str, last| Output::Heard {
+        turn: 2,
+        text: text.into(),
+        last,
+    };
+    voice.send(heard("Wait", false)).unwrap();
+    voice
+        .send(Output::Work {
+            id: "turn-1".into(),
+            state: WorkState::Finished,
+        })
+        .unwrap();
+    voice
+        .send(Output::Answer {
+            answer: 1,
+            text: "Jory loves her.".into(),
+            last: true,
+        })
+        .unwrap();
+    voice.send(heard("Wait, who?", true)).unwrap();
+    let frames = spoken.until("heard").await;
+    assert!(frames.iter().any(|frame| frame["type"] == "speech"));
+    let frames = spoken.until("heard").await;
+    assert!(frames.iter().all(|frame| frame["type"] != "answer"), "{frames:?}");
+    spoken.app(json!({"type": "played", "answer": 1, "at": 4})).await;
+    spoken.app(json!({"type": "end"})).await;
+    spoken.until("ended").await;
+    assert_eq!(
+        spoken.world.texts(&thread),
+        [
+            line("reader", "Who is Mara?"),
+            line("assistant", "Mara…"),
+            line("reader", "Wait, who?"),
+        ]
+    );
 }

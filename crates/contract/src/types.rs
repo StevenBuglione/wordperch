@@ -172,8 +172,9 @@ pub use voice::agents::{
 pub use voice::{
     VoiceAction, VoiceAnswer, VoiceAt, VoiceCancel, VoiceChooseReplies, VoiceClientMessage, VoiceConfirm,
     VoiceConnected, VoiceDenied, VoiceDropped, VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceLooking, VoiceOpen,
-    VoiceOutcome, VoicePerformed, VoicePlace, VoiceQuestion, VoiceReceipt, VoiceReplies, VoiceServerMessage, VoiceShow,
-    VoiceSpan, VoiceSpeaking, VoiceStopped, VoiceText, VoiceTouch, VoiceUnclear, VoiceWorking,
+    VoiceOutcome, VoicePerformed, VoicePlace, VoicePlayed, VoiceQuestion, VoiceReceipt, VoiceReplies, VoiceSaved,
+    VoiceServerMessage, VoiceShow, VoiceSpan, VoiceSpeaking, VoiceStopped, VoiceText, VoiceTouch, VoiceUnclear,
+    VoiceWorking,
 };
 
 pub fn register_all(registry: &mut crate::wire::Registry) {

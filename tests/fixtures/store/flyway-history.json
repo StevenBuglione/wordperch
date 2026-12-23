@@ -96,6 +96,7 @@
     {"installed_rank": 94, "version": "98", "description": "plugin block lists", "type": "SQL", "script": "V98__plugin_block_lists.sql", "checksum": 1869615859, "success": true},
     {"installed_rank": 95, "version": "99", "description": "server alerts", "type": "SQL", "script": "V99__server_alerts.sql", "checksum": -1723446423, "success": true},
     {"installed_rank": 96, "version": "100", "description": "edition carry", "type": "SQL", "script": "V100__edition_carry.sql", "checksum": -82568116, "success": true},
-    {"installed_rank": 97, "version": "101", "description": "voice action", "type": "SQL", "script": "V101__voice_action.sql", "checksum": -337787545, "success": true}
+    {"installed_rank": 97, "version": "101", "description": "voice action", "type": "SQL", "script": "V101__voice_action.sql", "checksum": -337787545, "success": true},
+    {"installed_rank": 98, "version": "106", "description": "voice saves", "type": "SQL", "script": "V106__voice_saves.sql", "checksum": -523000989, "success": true}
   ]
 }

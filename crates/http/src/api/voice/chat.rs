@@ -1,0 +1,75 @@
+use std::sync::Arc;
+
+use wordperch_harness_api::{EarlierMessage, Speaker};
+use wordperch_intelligence_api::rules::history::recalled;
+use wordperch_intelligence_api::tasks::model::ModelChoice;
+use wordperch_intelligence_api::threads::{ACCOUNT_PREFIX, Threads as _, ThreadsCalls as _};
+use wordperch_intelligence_api::voice::Open;
+use wordperch_store::Error;
+use wordperch_voice_api::VoiceAgent;
+
+use crate::Services;
+use crate::api::Api;
+use crate::api::account::Stop;
+use crate::api::ai::{account_ids, accounts};
+use crate::hosts::{Saves, SharedAccounts};
+
+pub(in crate::api) struct Past<S: Services> {
+    pub(in crate::api) saves: Option<Saves<S>>,
+    pub(in crate::api) earlier: Vec<EarlierMessage>,
+    pub(in crate::api) model: Option<String>,
+}
+
+pub(in crate::api) async fn past<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &str,
+    open: &Open,
+    place: Option<i32>,
+    agent: &dyn VoiceAgent,
+) -> Result<Past<S>, Stop> {
+    let account = Some(agent.about().provider.clone());
+    let account = account.filter(|id| agent.abilities().hands_off && id.starts_with(ACCOUNT_PREFIX));
+    let threads = api.threads()?;
+    let ids = account_ids(api, reader).await?;
+    let shared: SharedAccounts<S> = Arc::new(accounts::<S>(reader.to_owned(), ids));
+    let (who, wanted, book) = (reader.to_owned(), open.thread.clone(), open.book.clone());
+    let (reading, known) = (Arc::clone(&threads), Arc::clone(&shared));
+    let (chosen, earlier, recent) = api
+        .db(move |store| {
+            store.read(|db| {
+                let recent = S::AiThreads::recent(db, &who)?;
+                let Some(thread) = wanted else {
+                    return Ok((None, Vec::new(), recent));
+                };
+                let page = reading.page(db, &who, &thread, known.as_ref())?;
+                if page.thread.book != book {
+                    return Err(Error::Failure("ai_thread_not_found"));
+                }
+                let earlier = recalled(&page.messages, book.is_some(), place);
+                Ok((page.thread.choice, earlier, recent))
+            })
+        })
+        .await?;
+    let ours = |choice: &ModelChoice| account.as_deref() == Some(choice.account.as_str());
+    let choice = chosen.into_iter().chain(recent).find(ours);
+    let choice = choice.or_else(|| account.clone().map(ModelChoice::account));
+    Ok(Past {
+        model: choice.as_ref().and_then(|choice| choice.model.clone()),
+        saves: open.saves.then_some(Saves::<S> {
+            threads,
+            accounts: shared,
+            choice,
+        }),
+        earlier: earlier
+            .into_iter()
+            .map(|turn| EarlierMessage {
+                speaker: if turn.by_reader {
+                    Speaker::Reader
+                } else {
+                    Speaker::Agent
+                },
+                text: turn.text,
+            })
+            .collect(),
+    })
+}

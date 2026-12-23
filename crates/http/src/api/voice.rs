@@ -1,5 +1,6 @@
 mod actions;
 mod agents;
+pub(super) mod chat;
 mod owner;
 mod sample;
 mod socket;
@@ -99,12 +100,12 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     Ok(finish(Private::After, result))
 }
 
-fn refusal(found: &Found) -> Option<(&'static str, String)> {
+fn refusal(found: &Found, saves: bool) -> Option<(&'static str, String)> {
     if let Some(refusal) = &found.refusal {
         return Some((refusal.code, refusal.words.clone()));
     }
     let about = found.agent.about();
-    (!found.allowed).then(|| {
+    (!found.allowed || saves && !found.saves).then(|| {
         let words = voice::agree(&about.name, &about.destination);
         ("voice_consent_required", words)
     })
@@ -117,7 +118,7 @@ async fn availability<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<R
     let refusal = match &picked {
         Some(_) if listed.off() => Some(("voice_off", voice::OFF.to_owned())),
         None => Some(("codex_voice_unavailable", voice::NONE.to_owned())),
-        Some(picked) => refusal(&picked.found),
+        Some(picked) => refusal(&picked.found, false),
     };
     Ok(ok(&json!({
         "available": refusal.is_none(),
@@ -166,21 +167,10 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
     let Some((token, reader)) = admitted(api, &connection, socket).await else {
         return;
     };
-    let first = match tokio::time::timeout(OPENING, socket.incoming.recv()).await {
-        Ok(None) => return,
-        Ok(Some(frame)) => Some(frame),
-        Err(_) => None,
+    let Some(open) = asked::<S>(socket).await else {
+        return;
     };
-    let text = match &first {
-        Some(Incoming::Text(text)) => Some(text.as_str()),
-        _ => None,
-    };
-    let open = match voice::opening(text) {
-        Opening::Open(open) => open,
-        Opening::Denied(code, words) => return S::AiVoiceSession::deny(socket, code, words).await,
-        Opening::Dropped => return,
-    };
-    let Some(picked) = chosen(api, &reader, open.agent.as_deref(), socket).await else {
+    let Some(picked) = chosen(api, &reader, &open, socket).await else {
         return;
     };
     let held = token.clone();
@@ -193,6 +183,14 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
     };
     let tasks = match api.threads() {
         Ok(threads) => Arc::clone(threads.tasks()),
+        Err(_) => return,
+    };
+    let place = found.read.as_ref().and_then(|read| read.up_to);
+    let past = match chat::past(api, &reader, &open, place, picked.found.agent.as_ref()).await {
+        Ok(past) => past,
+        Err(Stop::Fail(Error::Failure(code))) => {
+            return S::AiVoiceSession::deny(socket, code, voice::passage_words(code)).await;
+        }
         Err(_) => return,
     };
     let (store, who) = (Arc::clone(tasks.store()), reader.clone());
@@ -208,9 +206,10 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         title: found.title,
         passage: found.passage,
         read: found.read,
-        thread: None,
-        earlier: Vec::new(),
-        model: None,
+        saves: past.saves,
+        thread: open.thread,
+        earlier: past.earlier,
+        model: past.model,
         shows: open.shows,
         spoken: open.spoken,
         language: open.language,
@@ -231,6 +230,24 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
     S::AiVoiceSession::talk::<Ports<S>>(talk, socket).await;
 }
 
+async fn asked<S: Services>(socket: &mut Socket) -> Option<voice::Open> {
+    let first = match tokio::time::timeout(OPENING, socket.incoming.recv()).await {
+        Ok(None) => return None,
+        Ok(Some(frame)) => Some(frame),
+        Err(_) => None,
+    };
+    let text = match &first {
+        Some(Incoming::Text(text)) => Some(text.as_str()),
+        _ => None,
+    };
+    match voice::opening(text) {
+        Opening::Open(open) => return Some(open),
+        Opening::Denied(code, words) => S::AiVoiceSession::deny(socket, code, words).await,
+        Opening::Dropped => {}
+    }
+    None
+}
+
 async fn admitted<S: Services>(
     api: &Arc<Api<S>>,
     connection: &Connection,
@@ -248,7 +265,8 @@ async fn admitted<S: Services>(
     None
 }
 
-async fn chosen<S: Services>(api: &Arc<Api<S>>, reader: &str, asked: Option<&str>, socket: &Socket) -> Option<Picked> {
+async fn chosen<S: Services>(api: &Arc<Api<S>>, reader: &str, open: &voice::Open, socket: &Socket) -> Option<Picked> {
+    let asked = open.agent.as_deref();
     let Ok(listed) = agents::listed(api, reader).await else {
         let failed = Outgoing::Close(voice::session::INTERNAL, String::new());
         drop(socket.outgoing.send(failed).await);
@@ -265,7 +283,7 @@ async fn chosen<S: Services>(api: &Arc<Api<S>>, reader: &str, asked: Option<&str
     let refused = if listed.off() {
         Some(("voice_off", voice::OFF.to_owned()))
     } else {
-        refusal(&picked.found)
+        refusal(&picked.found, open.saves)
     };
     if let Some((code, words)) = refused {
         S::AiVoiceSession::deny(socket, code, &words).await;
@@ -299,7 +317,7 @@ async fn fence<S: Services>(api: &Arc<Api<S>>, token: String, open: &voice::Open
         return Err(Fence::Denied("invalid_question"));
     }
     let title = super::book::series_name(api, &reader, &book).await.map_err(thrown)?;
-    let edition = if open.shows {
+    let edition = if open.shows || open.saves {
         super::books::edition(api, &reader, &book).await.ok()
     } else {
         None

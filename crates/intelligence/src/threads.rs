@@ -16,7 +16,8 @@ use crate::tasks::wire::{Mode, text};
 pub use wordperch_intelligence_api::threads::ACCOUNT_PREFIX;
 pub use wordperch_intelligence_api::threads::ANSWERED;
 pub use wordperch_intelligence_api::threads::Answer;
-pub use wordperch_intelligence_api::threads::{Filter, NewThread, Outgoing, Question, ThreadChange};
+pub use wordperch_intelligence_api::threads::{Filter, NewThread, Outgoing, Question, Spoken, ThreadChange};
+mod keep;
 mod send;
 
 pub const MODES: [&str; 8] = ["ask", "explain", "words", "xray", "recap", "study", "notes", "talk"];

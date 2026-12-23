@@ -229,14 +229,14 @@ async fn on_threads<S: Services, T: Send + 'static>(
         .unwrap_or_else(|_| Err(Error::Internal("the request's database work failed")))?)
 }
 
-fn accounts<S: Services>(
+pub(super) fn accounts<S: Services>(
     reader: String,
     ids: Vec<String>,
 ) -> impl Fn(&rusqlite::Connection) -> wordperch_store::Result<ReaderAccounts<S>> {
     move |db| ReaderAccounts::<S>::read(db, &reader, ids.clone())
 }
 
-async fn account_ids<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Result<Vec<String>, Stop> {
+pub(super) async fn account_ids<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Result<Vec<String>, Stop> {
     let routes = super::running::routes_for(api, reader).await?;
     Ok(routes.iter().map(|r| r.choice_id()).collect())
 }

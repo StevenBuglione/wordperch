@@ -15872,6 +15872,10 @@
             "type": "string",
             "description": "The destination the reader was shown. Refused if it has changed since."
           },
+          "saves": {
+            "type": "boolean",
+            "description": "Whether the reader was told that the words of a live talk are saved in their chat"
+          },
           "chosen": {"type": "boolean", "description": "Makes this the agent Talk uses for the reader"},
           "voice": {"type": "string", "description": "One of the agent's voices, with `chosen`"}
         }
@@ -15902,6 +15906,10 @@
           "allowed": {
             "type": "boolean",
             "description": "Whether this reader agreed to send their voice to this destination. Absent when their own sign-in already covers it."
+          },
+          "saves": {
+            "type": "boolean",
+            "description": "Whether this reader agreed after being told that the words of a live talk are saved in their chat. A talk that opens with `saves` needs it. Absent when `allowed` is."
           },
           "languages": {
             "type": "array",
@@ -16026,7 +16034,8 @@
           {"$ref": "#/components/schemas/VoiceAt"},
           {"$ref": "#/components/schemas/VoicePerformed"},
           {"$ref": "#/components/schemas/VoiceConfirm"},
-          {"$ref": "#/components/schemas/VoiceTouch"}
+          {"$ref": "#/components/schemas/VoiceTouch"},
+          {"$ref": "#/components/schemas/VoicePlayed"}
         ],
         "discriminator": {
           "propertyName": "type",
@@ -16041,7 +16050,8 @@
             "place": "#/components/schemas/VoiceAt",
             "performed": "#/components/schemas/VoicePerformed",
             "confirm": "#/components/schemas/VoiceConfirm",
-            "touch": "#/components/schemas/VoiceTouch"
+            "touch": "#/components/schemas/VoiceTouch",
+            "played": "#/components/schemas/VoicePlayed"
           }
         }
       },
@@ -16074,6 +16084,10 @@
           "shows": {
             "type": "boolean",
             "description": "Present when the app can draw. False when this session has nothing to show."
+          },
+          "saves": {
+            "type": "boolean",
+            "description": "Present when the words of this session are saved in the reader's chat."
           }
         }
       },
@@ -16209,6 +16223,16 @@
           "shows": {
             "type": "boolean",
             "description": "Says the app can draw: it gets `show` and `working` and sends `touch`. Needs `live`. A server that shows things in this session says `shows` in `connected`."
+          },
+          "saves": {
+            "type": "boolean",
+            "description": "Says the app has told the reader that their words and the answers are saved in their chat. Needs `live`. Audio is never saved. A server that saves them says `saves` in `connected`."
+          },
+          "thread": {
+            "type": "string",
+            "description": "The chat to go on with, about the same book. Used with `saves`. Without it the first saved words start a new chat, and `saved` names it.",
+            "minLength": 1,
+            "maxLength": 64
           }
         }
       },
@@ -16250,6 +16274,16 @@
         "properties": {
           "href": {"type": "string", "description": "The chapter, as the book names it."},
           "offset": {"type": "integer", "description": "Where in the chapter, in UTF-16 units."}
+        }
+      },
+      "VoicePlayed": {
+        "type": "object",
+        "description": "How much of an answer the reader heard, sent when it ends, is stopped or is talked over. Only that much is saved. Without it the server estimates.",
+        "required": ["type", "answer", "at"],
+        "properties": {
+          "type": {"type": "string", "const": "played"},
+          "answer": {"type": "integer"},
+          "at": {"type": "integer", "description": "How much of its text, in UTF-16 units.", "minimum": 0}
         }
       },
       "VoiceProblem": {
@@ -16302,6 +16336,12 @@
           "language": {"type": "string", "description": "The language to hear it in, as a language tag such as en-GB"}
         }
       },
+      "VoiceSaved": {
+        "type": "object",
+        "description": "The first words were saved, in this chat. The messages themselves arrive on the chat's own event stream, like typed ones.",
+        "required": ["type", "thread"],
+        "properties": {"type": {"type": "string", "const": "saved"}, "thread": {"type": "string"}}
+      },
       "VoiceServerMessage": {
         "description": "What the server sends on the voice socket, told apart by type.",
         "oneOf": [
@@ -16317,6 +16357,7 @@
           {"$ref": "#/components/schemas/VoiceOutcome"},
           {"$ref": "#/components/schemas/VoiceShow"},
           {"$ref": "#/components/schemas/VoiceWorking"},
+          {"$ref": "#/components/schemas/VoiceSaved"},
           {"$ref": "#/components/schemas/VoiceDropped"},
           {"$ref": "#/components/schemas/VoiceDenied"},
           {"$ref": "#/components/schemas/VoiceEnded"}
@@ -16336,6 +16377,7 @@
             "outcome": "#/components/schemas/VoiceOutcome",
             "show": "#/components/schemas/VoiceShow",
             "working": "#/components/schemas/VoiceWorking",
+            "saved": "#/components/schemas/VoiceSaved",
             "dropped": "#/components/schemas/VoiceDropped",
             "denied": "#/components/schemas/VoiceDenied",
             "ended": "#/components/schemas/VoiceEnded"

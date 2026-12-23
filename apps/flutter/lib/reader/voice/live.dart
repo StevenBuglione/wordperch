@@ -1,4 +1,5 @@
 import '../../data/voice_agents.dart';
+import '../../domain/stage_event.dart';
 import 'conversation.dart';
 
 enum LivePhase {
@@ -28,6 +29,8 @@ enum LiveProblem { refused, microphone, dropped, away, unanswered, unheard }
 
 typedef LiveCaption = ({String text, bool finished, bool stopped});
 
+typedef Cited = ({int? chapter, String quote, StagePlace place});
+
 typedef LiveVoice = ({
   LivePhase phase,
   LiveProblem? problem,
@@ -40,6 +43,9 @@ typedef LiveVoice = ({
   String? voice,
   bool working,
   int? chapter,
+  Cited? cited,
+  bool saves,
+  String? thread,
 });
 
 extension OrbStates on LiveVoice {
@@ -74,6 +80,9 @@ LiveVoice liveVoice(
   voice: _voice(talk.agent),
   working: talk.working,
   chapter: talk.chapter,
+  cited: talk.cited,
+  saves: talk.saves,
+  thread: talk.thread,
 );
 
 LivePhase _shown(Conversation talk, LivePhase? lingers) {

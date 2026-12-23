@@ -14,6 +14,7 @@ use std::sync::Arc;
 use wordperch_intelligence_api::threads::Filter;
 use wordperch_intelligence_api::threads::NewThread;
 use wordperch_intelligence_api::threads::Outgoing;
+use wordperch_intelligence_api::threads::Spoken;
 use wordperch_intelligence_api::threads::ThreadChange;
 use wordperch_store::Result;
 
@@ -60,6 +61,10 @@ impl wordperch_intelligence_api::threads::Threads<wordperch_store::Sqlite, crate
     #[inline]
     fn stop(&self, reader: &str, id: &str, accounts: AccountsOf<'_>) -> Result<Thread> {
         Threads::stop(self, reader, id, accounts)
+    }
+    #[inline]
+    fn keep(&self, reader: &str, said: Spoken, accounts: AccountsOf<'_>) -> Result<Thread> {
+        Threads::keep(self, reader, said, accounts)
     }
     #[inline]
     fn stop_task(&self, reader: &str, task: &str, accounts: AccountsOf<'_>) -> Result<bool> {

@@ -141,6 +141,8 @@ mod tests {
             tracked: false,
             live: false,
             shows: false,
+            saves: false,
+            thread: None,
         })
     }
 
@@ -198,6 +200,21 @@ mod tests {
             };
             assert_eq!(open.live, live, "{asked}");
         }
+    }
+
+    #[test]
+    fn words_are_saved_only_when_the_app_says_the_reader_was_told() {
+        let kept = |asked: &str| {
+            let first = format!(r#"{{"type":"open","bookId":"b1",{asked}}}"#);
+            let Opening::Open(open) = opening(Some(&first)) else {
+                panic!("opens")
+            };
+            (open.saves, open.thread)
+        };
+        let live = r#""numbered":true,"live":true,"thread":"t1""#;
+        assert_eq!(kept(live), (false, None));
+        assert_eq!(kept(&format!(r#"{live},"saves":true"#)), (true, Some("t1".to_owned())));
+        assert_eq!(kept(r#""thread":"t1","saves":true"#), (false, None), "not a live talk");
     }
 
     #[test]
