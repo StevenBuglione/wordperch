@@ -12,6 +12,7 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import socket
 import sqlite3
@@ -34,6 +35,7 @@ from servers import rust_server, server_kind
 ROOT = Path(__file__).resolve().parents[2]
 
 
+GOT_IT, AGAIN = re.compile("^Got it"), re.compile("^Again")
 NEEDS_ACCOUNT = "Recaps, quizzes and answers need an AI account."
 STORY = ("Mara left the old iron key with Jory by the river. "
          "Jory promised Mara he would keep the lantern lit until morning.")
@@ -585,6 +587,20 @@ def check_abandoned_jobs(state, owner):
     print("Restart passed • removed model, two abandoned claims, no replay, completed receipt preserved")
 
 
+def turn_on(page):
+    """Ask the reader for its accessibility tree. Each load of the page starts without one."""
+    page.locator("flt-semantics-placeholder").first.evaluate("(node) => node.click()")
+
+
+def tap(page, name):
+    page.get_by_role("button", name=name, exact=isinstance(name, str)).first.click()
+    page.wait_for_timeout(450)
+
+
+def shown(page, words):
+    page.locator("flt-semantics-host").get_by_text(words).first.wait_for()
+
+
 def reveal_card(wp, tab, selected):
     tab.set_viewport_size(dict(width=402, height=874))
     # Simulate two different filtered decks. The note, revision and schedule come from SQLite.
@@ -597,11 +613,9 @@ def reveal_card(wp, tab, selected):
     tab.route("**/api/v2/notebook", select_card)
     with tab.expect_response(lambda r: r.url.endswith("/api/v2/notebook")):
         tab.goto(wp.origin + "/reader/#/notebook")
-    tab.wait_for_timeout(1000)
-    tab.mouse.click(228, 43)
-    tab.wait_for_timeout(550)
-    tab.mouse.click(200, 827)
-    tab.wait_for_timeout(550)
+    turn_on(tab)
+    tap(tab, "1 due")
+    tap(tab, "Show answer")
 
 
 def check_tabs(wp, reader, context, state, errors, *, web_locks):
@@ -666,8 +680,8 @@ def check_tabs(wp, reader, context, state, errors, *, web_locks):
         })""")
         for tab in views:
             tab.evaluate("window.writes = 0")
-    a.mouse.click(301, 827)
-    b.mouse.click(92, 827)
+    tap(a, GOT_IT)
+    tap(b, AGAIN)
     if web_locks:
         a.wait_for_function("""async () => (await navigator.locks.query()).pending.filter(
             lock => lock.name === 'wordperch.offline').length >= 2""")
@@ -746,8 +760,30 @@ def check_tabs(wp, reader, context, state, errors, *, web_locks):
           "• concurrent offline grades, account switch, owner return, two acknowledged revisions")
 
 
+def open_editor(page):
+    """Edit the newest note, the first row of the Notebook."""
+    tap(page, re.compile("^Chapter 1 "))
+    tap(page, "Edit note")
+
+
+def rewrite(page, body):
+    """Replace the whole note in the open editor."""
+    field = page.locator("flt-semantics-host").get_by_role("textbox").first
+    field.click()
+    page.wait_for_timeout(300)
+    page.keyboard.press("Control+A")
+    page.keyboard.type(body, delay=45)
+    page.wait_for_timeout(300)
+
+
+def waiting_notes(page):
+    """The note changes this device still holds, across every reader who used it."""
+    return page.evaluate("""() => Object.keys(localStorage).filter(k => k.startsWith('wordperch.notes.waiting.'))
+        .flatMap(k => JSON.parse(localStorage.getItem(k)))""")
+
+
 def check_edits(wp, reader, context, book, errors, output):
-    """Race a phone draft with two edits and confirm only the visible revision can be replaced."""
+    """Race a phone draft with edits made elsewhere. Only the revision the reader compared can be replaced."""
     original = wp.request("notebook", session=reader)[0]["notes"][0]
     note = original["id"]
     endpoint = "notes/" + note
@@ -771,16 +807,9 @@ def check_edits(wp, reader, context, book, errors, output):
     with page.expect_response("**/api/v2/notebook") as seen:
         page.goto(wp.origin + "/reader/#/notebook")
     assert seen.value.json()["notes"][0]["id"] == note
-    page.wait_for_timeout(1100)
-    page.mouse.click(160, 272)
-    page.wait_for_timeout(600)
-    page.mouse.click(357, 33)
-    page.wait_for_timeout(700)
-    page.keyboard.press("Home")
-    page.keyboard.press("Shift+End")
-    page.wait_for_timeout(200)
-    page.keyboard.type(mine, delay=55)
-    page.wait_for_timeout(300)
+    turn_on(page)
+    open_editor(page)
+    rewrite(page, mine)
 
     # Chromium can evict a failed PATCH body as the Wasm client refreshes.
     # Forward the real loopback response unchanged and inspect it before delivery.
@@ -793,10 +822,10 @@ def check_edits(wp, reader, context, book, errors, output):
 
     page.route(wp.origin + "/api/v2/" + endpoint, forward_edit)
 
-    def save(y, revision, status):
+    def save(button, revision, status):
         before = len(edits)
         with page.expect_response("**/api/v2/" + endpoint) as change:
-            page.mouse.click(110, y)
+            tap(page, button)
         assert len(edits) == before + 1
         assert change.value.status == status
         assert change.value.request.headers.get("x-wordperch-reader")
@@ -806,97 +835,119 @@ def check_edits(wp, reader, context, book, errors, output):
         else:
             assert edits[-1]["revision"] == revision + 1
 
-    elsewhere("Jory has promised to keep the light on.", initial)
-    save(398, initial, 409)
+    def compared(synced):
+        """The reader sees both versions, word for word, before choosing."""
+        shown(page, mine)
+        shown(page, synced)
+
+    first, second = "Jory has promised to keep the light on.", "The light must stay on until morning."
+    elsewhere(first, initial)
+    save("Save", initial, 409)
+    compared(first)
     capture("compare")
-    page.keyboard.press("Escape")
+    # Leaving the comparison keeps the draft on this device and sends nothing.
+    tap(page, "Decide later")
+    shown(page, "Changed elsewhere. Edit to compare")
+    kept, = waiting_notes(page)
+    assert kept["body"] == mine and kept["conflict"]
     capture("draft")
-    save(398, initial, 409)
-    page.wait_for_timeout(600)
-    elsewhere("The light must stay on until morning.", initial + 1)
-    save(517, initial + 1, 409)
+    tap(page, "Edit note")
+    compared(first)
+    # Another edit lands while the comparison is open. Keeping mine must not replace a version nobody has seen.
+    elsewhere(second, initial + 1)
+    save("Keep mine", initial + 1, 409)
+    shown(page, "Changed elsewhere. Edit to compare")
+    tap(page, "Edit note")
+    compared(second)
     capture("updated")
-    with page.expect_response("**/api/v2/notebook") as refreshed:
-        save(490, initial + 2, 200)
-    saved = next(n for n in refreshed.value.json()["notes"] if n["id"] == note)
+    save("Keep mine", initial + 2, 200)
+    page.wait_for_function("() => !Object.keys(localStorage).some(k => k.startsWith('wordperch.notes.waiting.'))")
+    saved = next(n for n in wp.request("notebook", session=reader)[0]["notes"] if n["id"] == note)
     assert saved["body"] == mine and saved["revision"] == initial + 3 and saved["bookId"] == book
+    shown(page, mine)
     capture("saved")
 
-    # Keeping the other version should just reload it, without another mutation.
-    page.mouse.click(357, 33)
-    page.wait_for_timeout(700)
-    page.keyboard.press("Home")
-    page.keyboard.press("Shift+End")
-    page.wait_for_timeout(200)
+    # Keeping the other version should just show it, without another mutation.
+    tap(page, "Edit note")
     mine = "A second thought."
-    page.keyboard.type(mine, delay=55)
-    page.wait_for_timeout(300)
+    rewrite(page, mine)
     synced = "The lantern is still lit."
     elsewhere(synced, initial + 3)
-    save(398, initial + 3, 409)
-    page.wait_for_timeout(650)
+    save("Save", initial + 3, 409)
+    compared(synced)
     mutations = []
     page.on("request", lambda request: mutations.append(request.method) if request.url.endswith("/" + endpoint) else None)
-    with page.expect_response("**/api/v2/notebook") as refreshed:
-        page.mouse.click(289, 490)
-    kept = next(n for n in refreshed.value.json()["notes"] if n["id"] == note)
-    assert not mutations and kept["body"] == synced and kept["revision"] == initial + 4
+    tap(page, "Keep synced")
+    shown(page, synced)
+    assert not mutations and not waiting_notes(page)
+    kept = next(n for n in wp.request("notebook", session=reader)[0]["notes"] if n["id"] == note)
+    assert kept["body"] == synced and kept["revision"] == initial + 4
     page.close()
-    print("Wasm edits passed • draft survived Escape, rechecked a racing edit, saved the chosen version once")
+    print("Wasm edits passed • draft survived Decide later, rechecked a racing edit, saved the chosen version once")
 
 
-def check_edit_tabs(wp, reader, context, errors, output, *, peer=None):
-    """Keep both offline drafts visible. Reconnect the same two editors against one revision."""
+def check_edit_tabs(wp, reader, context, errors, output):
+    """Two tabs edit one revision offline. Both drafts are kept, the first is saved and the second is compared."""
     base = wp.request("notebook", session=reader)[0]["notes"][0]
     assert base["body"] == "The lantern is still lit."
     target = wp.origin + "/api/v2/notes/" + base["id"]
     drafts = ["The river is near.", "Jory has the key."]
     tabs = []
+
     def drop(route):
         route.abort()
-    for index, draft in enumerate(drafts):
-        tab = (peer if index and peer else context).new_page()
-        tab.route(target, drop)
+
+    # Open both editors before either saves: the tabs share this browser's storage.
+    context.route(target, drop)
+    for draft in drafts:
+        tab = context.new_page()
         tab.set_default_timeout(12000)
         tab.on("pageerror", lambda err: errors.append(err.name))
         tab.set_viewport_size(dict(width=402, height=874))
         with tab.expect_response("**/api/v2/notebook") as notebook:
             tab.goto(wp.origin + "/reader/#/notebook")
         assert notebook.value.json()["notes"][0]["revision"] == base["revision"]
-        tab.wait_for_timeout(1100)
-        tab.mouse.click(160, 272)
-        tab.wait_for_timeout(610)
-        tab.mouse.click(357, 33)
-        tab.wait_for_timeout(720)
-        tab.keyboard.press("Home")
-        tab.keyboard.press("Shift+End")
-        tab.wait_for_timeout(200)
-        tab.keyboard.type(draft, delay=45)
-        tab.wait_for_timeout(300)
-        with tab.expect_request(target) as lost:
-            tab.mouse.click(110, 398)
-        assert lost.value.post_data_json == dict(body=draft, expectedRevision=base["revision"])
-        tab.wait_for_timeout(680)
-        tab.screenshot(path=str(output / f"edit-offline-{index}.png"))
+        turn_on(tab)
+        open_editor(tab)
+        rewrite(tab, draft)
         tabs.append(tab)
-    assert wp.request("notebook", session=reader)[0]["notes"][0]["body"] == base["body"]
-    for tab in tabs:
-        tab.unroute(target, drop)
     for index, tab in enumerate(tabs):
-        with tab.expect_response(target) as retry:
-            tab.mouse.click(110, 432)
-        assert retry.value.request.post_data_json == dict(body=drafts[index], expectedRevision=base["revision"])
-        assert retry.value.status == (200 if index == 0 else 409)
-        tab.wait_for_timeout(750)
+        tap(tab, "Save")
+        tab.wait_for_function("""count => Object.keys(localStorage).filter(k => k.startsWith('wordperch.notes.waiting.'))
+            .flatMap(k => JSON.parse(localStorage.getItem(k))).length === count""", arg=index + 1)
+        tab.screenshot(path=str(output / f"edit-offline-{index}.png"))
+    assert [(n["body"], n["expectedRevision"]) for n in waiting_notes(tabs[1])] == [(d, base["revision"]) for d in drafts]
+    assert wp.request("notebook", session=reader)[0]["notes"][0]["body"] == base["body"]
+    sent = []
+
+    def forward(route):
+        response = route.fetch(max_redirects=0)
+        sent.append((route.request.post_data_json, response.status))
+        route.fulfill(response=response)
+
+    context.unroute(target, drop)
+    context.route(target, forward)
     first, second = tabs
+    # The queue retries by itself, at most half a minute apart.
+    second.wait_for_function("""() => {
+        const kept = Object.keys(localStorage).filter(k => k.startsWith('wordperch.notes.waiting.'))
+            .flatMap(k => JSON.parse(localStorage.getItem(k)));
+        return kept.length === 1 && kept[0].conflict;
+    }""", timeout=45000)
+    assert sent == [(dict(body=drafts[0], expectedRevision=base["revision"]), 200),
+                    (dict(body=drafts[1], expectedRevision=base["revision"]), 409)], sent
+    first.close()
+    shown(second, "Changed elsewhere. Edit to compare")
+    tap(second, "Edit note")
+    for draft in drafts:
+        shown(second, draft)
     second.screenshot(path=str(output / "edit-two-tabs.png"))
-    with second.expect_response(target) as chosen:
-        second.mouse.click(110, 490)
-    assert chosen.value.ok and chosen.value.request.post_data_json == dict(
-        body=drafts[1], expectedRevision=base["revision"] + 1)
+    tap(second, "Keep mine")
+    second.wait_for_function("() => !Object.keys(localStorage).some(k => k.startsWith('wordperch.notes.waiting.'))")
+    assert sent[2:] == [(dict(body=drafts[1], expectedRevision=base["revision"] + 1), 200)], sent
     final = wp.request("notebook", session=reader)[0]["notes"][0]
     assert final["id"] == base["id"] and final["body"] == drafts[1] and final["revision"] == base["revision"] + 2
-    first.close()
+    context.unroute(target, forward)
     second.close()
     print("Two Wasm editors passed • retained both offline drafts, checked the conflict and the exact chosen revision")
 
@@ -965,7 +1016,7 @@ def check_browser(wp, reader, output, book, database):
         for task, width, height in [("Recap", 1440, 900), ("Quiz", 402, 874)]:
             page.set_viewport_size(dict(width=width, height=height))
             page.goto(f"{wp.origin}/reader/?{task}#/ask/{book}/{task}")
-            page.locator("flt-semantics-placeholder").first.evaluate("(node) => node.click()")
+            turn_on(page)
             wide = width > 600
             if wide:
                 page.get_by_role("button", name="Send", exact=True).click()
@@ -981,13 +1032,12 @@ def check_browser(wp, reader, output, book, database):
             page.goto(wp.origin + "/reader/#/notebook")
         card = notebook.value.json()["notes"][0]["review"]
         assert card["due"] and card["revision"] == 0
+        turn_on(page)
         page.wait_for_timeout(900)
         page.screenshot(path=str(output / "cards-due.png"))
-        page.mouse.click(228, 43)
-        page.wait_for_timeout(500)
+        tap(page, "1 due")
         page.screenshot(path=str(output / "cards-prompt.png"))
-        page.mouse.click(201, 827)
-        page.wait_for_timeout(550)
+        tap(page, "Show answer")
         page.screenshot(path=str(output / "cards-answer.png"))
         target = "**/api/v2/notebook/review"
         page.route(target, lambda route: route.abort())
@@ -1006,14 +1056,14 @@ def check_browser(wp, reader, output, book, database):
                 return original.call(this, key, value);
             };
         }""")
-        page.mouse.click(301, 827)
+        tap(page, GOT_IT)
         page.wait_for_function("() => window.writeFailed === true")
         page.wait_for_timeout(400)
         assert page.evaluate("() => !Object.keys(localStorage).some(k => k.startsWith('wordperch.cards.waiting.'))")
         assert page.evaluate("async () => (await indexedDB.databases()).some(db => db.name === 'wordperch.offline.lock')")
         page.screenshot(path=str(output / "cards-storage.png"))
         with page.expect_request(target) as dropped:
-            page.mouse.click(301, 827)
+            tap(page, GOT_IT)
         lost = dropped.value.post_data_json
         assert set(lost) == {"reviewId", "revision", "recalled", "operationId"}
         assert lost["reviewId"] == card["id"] and lost["recalled"]
@@ -1054,7 +1104,7 @@ def check_browser(wp, reader, output, book, database):
         check_edits(wp, reader, context, book, errors, output)
         check_edit_tabs(wp, reader, context, errors, output)
         assert not errors, errors
-        print(f"Chromium {browser.version} passed • Wasm, five viewports, deep links, Escape, prepared study and review recovery")
+        print(f"Chromium {browser.version} passed • Wasm, five viewports, deep links, the AI account notice, prepared study and review recovery")
         browser.close()
 
 
