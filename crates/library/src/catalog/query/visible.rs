@@ -109,11 +109,11 @@ pub fn view_allows(this: &View, db: &Connection, book: &Book) -> rusqlite::Resul
     let Some((_, series)) = resolve(&scope.connection, &book.upstream_series) else {
         return Ok(false);
     };
-    let sql = format!(
-        "SELECT 1 FROM catalog_progress WHERE principal_id=? AND connection_id=? AND upstream_series=? AND upstream_chapter='0' AND {}",
-        listing_holds(listed, &scope.connection)
+    let found = db.query_row_cached(
+        "SELECT 1 FROM catalog_progress WHERE principal_id=?1 AND connection_id=?2 AND upstream_series=?3 AND upstream_chapter='0' AND EXISTS (SELECT 1 FROM catalog_sync y WHERE y.principal_id=?1 AND y.connection_id=?2 AND y.age_rating=?4 AND y.include_unrated=?5)",
+        params![listed.reader, scope.connection, series, listed.limit.rating, listed.limit.include_unrated],
+        |_| Ok(()),
     );
-    let found = db.query_row_cached(&sql, params![listed.reader, scope.connection, series], |_| Ok(()));
     Ok(found.optional()?.is_some())
 }
 
@@ -121,13 +121,9 @@ pub fn view_shown(this: &View, db: &Connection) -> rusqlite::Result<Shown> {
     let mut shown = Shown::default();
     for scope in &this.sources {
         let Some(listed) = &scope.listed else { continue };
-        let sql = format!(
-            "SELECT upstream_series FROM catalog_progress WHERE principal_id=? AND connection_id=? AND upstream_chapter='0' AND {}",
-            listing_holds(listed, &scope.connection)
-        );
         let found: BTreeSet<String> = db
-            .prepare_cached(&sql)?
-            .query_map(params![listed.reader, scope.connection], |r| {
+            .prepare_cached("SELECT upstream_series FROM catalog_progress WHERE principal_id=?1 AND connection_id=?2 AND upstream_chapter='0' AND EXISTS (SELECT 1 FROM catalog_sync y WHERE y.principal_id=?1 AND y.connection_id=?2 AND y.age_rating=?3 AND y.include_unrated=?4)")?
+            .query_map(params![listed.reader, scope.connection, listed.limit.rating, listed.limit.include_unrated], |r| {
                 Ok(scoped(&scope.connection, &r.get::<_, String>(0)?))
             })?
             .collect::<rusqlite::Result<_>>()?;

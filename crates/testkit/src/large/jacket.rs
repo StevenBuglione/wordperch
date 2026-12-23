@@ -5,7 +5,7 @@ const HEIGHT: u16 = 240;
 const SHADES: u8 = 32;
 const ADLER: u32 = 65_521;
 
-fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+fn chunk(out: &mut Vec<u8>, kind: [u8; 4], data: &[u8]) {
     out.extend(u32::try_from(data.len()).unwrap_or(0).to_be_bytes());
     let named = [kind.as_slice(), data].concat();
     out.extend(&named);
@@ -43,10 +43,10 @@ pub(super) fn jacket(id: i32) -> Vec<u8> {
         .collect();
     let size = [u32::from(WIDTH).to_be_bytes(), u32::from(HEIGHT).to_be_bytes()].concat();
     let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
-    chunk(&mut out, b"IHDR", &[size.as_slice(), &[8, 3, 0, 0, 0]].concat());
-    chunk(&mut out, b"PLTE", &palette);
-    chunk(&mut out, b"IDAT", &stored(&rows));
-    chunk(&mut out, b"IEND", &[]);
+    chunk(&mut out, *b"IHDR", &[size.as_slice(), &[8, 3, 0, 0, 0]].concat());
+    chunk(&mut out, *b"PLTE", &palette);
+    chunk(&mut out, *b"IDAT", &stored(&rows));
+    chunk(&mut out, *b"IEND", &[]);
     out
 }
 
