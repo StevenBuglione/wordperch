@@ -87,7 +87,7 @@ pub(crate) const BUILT: &[Allowed] = &[
         "a closure given whole statements: they are checked where they are written",
     ),
     allow(
-        "crates/library/src/catalog/query.rs",
+        "crates/library/src/catalog/query/visible.rs",
         "view_visible_books",
         "the reader's visible-libraries condition and one placeholder per book",
     ),

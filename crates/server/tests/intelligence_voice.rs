@@ -90,7 +90,7 @@ async fn a_spoken_question_is_heard_answered_and_ends_with_a_receipt() {
     assert_eq!(start["outputModality"], "audio");
     assert_eq!(start["clientManagedHandoffs"], false);
     assert_eq!(start["prompt"], voice::instructions(&[], true));
-    let context = format!("The reader is reading The Lighthouse. The passage on their screen:\n\n{PASSAGE}");
+    let context = format!("The reader is reading The Lighthouse. The passage they have read up to:\n\n{PASSAGE}");
     assert_eq!(start["initialItems"], json!([{"role": "developer", "text": context}]));
     let audio = &sent[5]["params"]["audio"];
     assert_eq!(
@@ -305,7 +305,24 @@ async fn the_passage_is_taken_from_what_the_reader_has_read() {
     };
     assert_eq!(passage("b1", 30).unwrap(), "Alpha one.\n\nBeta two.\n\nGamma three.");
     assert_eq!(passage("b1", 14).unwrap(), "Alpha one.\n\nBeta two.");
-    assert_eq!(passage("b1", 40).unwrap_err(), "passage_out_of_reach");
+    for page in [35, 40] {
+        assert_eq!(
+            passage("b1", page).unwrap(),
+            "Alpha one.\n\nBeta two.\n\nGamma three.",
+            "the open page isn't read yet, so only what comes before it is told"
+        );
+    }
+    assert_eq!(passage("b1", 4_000).unwrap_err(), "passage_out_of_reach");
+    run(&world.store, "DELETE FROM confirmed_reading_range");
+    assert_eq!(passage("b1", 0).unwrap(), "", "a book that was only just opened");
+    run(
+        &world.store,
+        "INSERT INTO reading_resource(edition_id, href, text, sha256) VALUES('e1', 'cover.xhtml', '', 'h')",
+    );
+    let cover = world
+        .store
+        .read(|db| voice::passage::<Domains>(db, "ann", "b1", "cover.xhtml", 0));
+    assert_eq!(cover.unwrap(), "", "a cover that is only a picture");
     assert_eq!(passage("b2", 0).unwrap_err(), "book_not_prepared");
     run(
         &world.store,

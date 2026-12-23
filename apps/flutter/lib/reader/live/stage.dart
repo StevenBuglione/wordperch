@@ -12,7 +12,6 @@ import '../../ui/haptics.dart';
 import '../../ui/paper_glow.dart';
 import '../artwork.dart';
 import '../composer/book_tint.dart';
-import '../device_style.dart';
 import '../i18n/language.dart';
 import '../voice/live.dart';
 import 'controls.dart';
@@ -363,6 +362,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
 
   String? _problem(BuildContext context) => switch (talk.problem) {
     LiveProblem.microphone => context.words.composerMicDenied,
+    LiveProblem.unopened => context.words.composerMicFailed,
     LiveProblem.dropped => context.words.composerLost,
     LiveProblem.refused =>
       talk.refusal(context.words) ?? context.words.composerLost,
@@ -385,7 +385,6 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     final top = math.max(view.viewPadding.top, 12.0) + 4;
     final bottom = math.max(view.viewPadding.bottom, 14.0);
     final orb = _orb(size, top, bottom, keyboard);
-    final style = StyleScope.of(context);
     return Material(
       type: MaterialType.transparency,
       child: Semantics(
@@ -487,8 +486,6 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                     typed.requestFocus();
                   },
                   foldable: !choosing && !writing && wanted,
-                  introduce: !(style?.settings.metLive ?? true),
-                  met: () => style?.change((s) => s.meetLive()),
                 ),
               ),
               if (writing)
@@ -543,7 +540,7 @@ String _named(LiveTalk live) {
   final agent = live.voices?.offer.current ?? live.agent;
   if (agent == null) return '';
   for (final voice in agent.voices) {
-    if (voice.id == agent.voice) return voice.name_;
+    if (voice.id == agent.voice) return '${voice.name_} · ${agent.name_}';
   }
   return agent.name_;
 }

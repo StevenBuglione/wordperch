@@ -1,6 +1,6 @@
 use wordperch_core::db::Db;
-use wordperch_library_provider_api::BookListing;
 use wordperch_library_provider_api::SeriesListing;
+use wordperch_library_provider_api::{AgeLimit, BookListing};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SyncState {
@@ -9,6 +9,7 @@ pub struct SyncState {
     pub series_total: i64,
     pub series_done: i64,
     pub failure: Option<String>,
+    pub limit: Option<AgeLimit>,
 }
 
 impl SyncState {
@@ -29,6 +30,14 @@ pub struct Finish<'a> {
 pub trait Sync<D: Db> {
     fn state(db: &D::Conn, principal: &str, connection: &str) -> Result<Option<SyncState>, D::Error>;
     fn ready(db: &D::Conn, principal: &str, connection: &str) -> Result<bool, D::Error>;
+    fn browsable(db: &D::Conn, principal: &str, connection: &str, limit: Option<AgeLimit>) -> Result<bool, D::Error>;
+    fn listed(
+        db: &D::Conn,
+        principal: &str,
+        connection: &str,
+        series: &[SeriesListing],
+        limit: Option<AgeLimit>,
+    ) -> Result<(), D::Error>;
     fn outdated(db: &D::Conn, connection: &str) -> Result<bool, D::Error>;
     fn fill_isbn13(db: &D::Conn, connection: &str) -> Result<usize, D::Error>;
     fn begin(db: &D::Conn, principal: &str, connection: &str, now: i64) -> Result<(), D::Error>;

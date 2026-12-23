@@ -11,15 +11,17 @@ class Device implements VoiceAudio {
   final samples = <Uint8List>[];
   final drains = <void Function()>[];
   void Function(Uint8List)? capture;
-  void Function()? lost;
+  Lost? lost;
+  final chimes = <Uint8List>[];
+  Uint8List? goodbye;
   int hears = 0, stops = 0, releases = 0, silences = 0;
-  Completer<bool>? permission;
+  Completer<Microphone>? permission;
   @override
-  Future<bool> hear(void Function(Uint8List) chunk, {void Function()? lost}) {
+  Future<Microphone> hear(void Function(Uint8List) chunk, {Lost? lost}) {
     hears++;
     capture = chunk;
     this.lost = lost;
-    return permission?.future ?? Future.value(true);
+    return permission?.future ?? Future.value(const MicrophoneOpen());
   }
 
   @override
@@ -39,8 +41,12 @@ class Device implements VoiceAudio {
   }
 
   @override
-  void release() {
+  void chime(Uint8List pcm) => chimes.add(pcm);
+
+  @override
+  Future<void> release([Uint8List? last]) async {
     releases++;
+    goodbye = last;
   }
 }
 

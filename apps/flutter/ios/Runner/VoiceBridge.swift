@@ -6,7 +6,11 @@ final class VoiceBridge {
   private typealias SessionSettings = (
     category: AVAudioSession.Category, mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions
   )
+  private struct Fault: Error { let code: String }
   private static let rate = 24000.0
+  private static let mostTries = 4
+  private static let silence = 2.0
+  private(set) static var inUse = false
   private let events: FlutterMethodChannel
   private var engine: AVAudioEngine?
   private var player: AVAudioPlayerNode?
@@ -17,6 +21,11 @@ final class VoiceBridge {
   private var headStarted: AVAudioFramePosition = 0
   private var turn = 0
   private var before: SessionSettings?
+  private var tries = 0
+  private var build = 0
+  private var chunks = 0
+  private var plain = false
+  private var recovering = false
 
   init(_ messenger: FlutterBinaryMessenger) {
     events = FlutterMethodChannel(name: "wordperch/voice", binaryMessenger: messenger)
@@ -54,26 +63,89 @@ final class VoiceBridge {
         name: .AVAudioEngineConfigurationChange, object: nil)
   }
 
+  private var allowed: Bool { AVAudioApplication.shared.recordPermission == .granted }
+  private var listening: Int? { allowed ? window : nil }
+
   private func hear(_ id: Int, _ reply: @escaping FlutterResult) {
     window = id
+    tries = 0
+    recovering = false
     AVAudioApplication.requestRecordPermission { [weak self] granted in
       DispatchQueue.main.async {
-        guard let self, self.window == id else { reply(false); return }
-        guard granted else { self.window = nil; reply(false); return }
-        do {
-          try self.assemble()
-          reply(true)
-        } catch {
-          self.window = nil
-          self.reassemble()
-          reply(false)
-        }
+        guard let self, self.window == id else { reply("closed"); return }
+        guard granted else { self.window = nil; reply("refused"); return }
+        self.open(id, reply)
       }
+    }
+  }
+
+  private func open(_ id: Int, _ reply: @escaping FlutterResult) {
+    guard window == id else { reply("closed"); return }
+    do {
+      try assemble()
+      recovering = false
+      reply(true)
+      expectSound(id)
+    } catch {
+      dismantle()
+      guard let wait = nextTry() else {
+        recovering = false
+        window = nil
+        reassemble()
+        reply(Self.code(error))
+        return
+      }
+      recovering = true
+      DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+        guard let self else { reply("closed"); return }
+        self.open(id, reply)
+      }
+    }
+  }
+
+  private func nextTry() -> Double? {
+    tries += 1
+    if tries > 1 { plain = true }
+    return tries < Self.mostTries ? Double(tries) * 0.2 : nil
+  }
+
+  private func recover(_ id: Int, _ fault: String) {
+    guard window == id, !recovering else { return }
+    guard let wait = nextTry() else { fail(fault); return }
+    recovering = true
+    DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+      guard let self, self.window == id, self.recovering else { return }
+      self.recovering = false
+      do {
+        try self.assemble()
+        self.expectSound(id)
+      } catch {
+        self.recover(id, Self.code(error))
+      }
+    }
+  }
+
+  private func expectSound(_ id: Int) {
+    let mine = build
+    DispatchQueue.main.asyncAfter(deadline: .now() + Self.silence) { [weak self] in
+      guard let self, self.window == id, self.build == mine, self.chunks == 0 else { return }
+      self.recover(id, "silent")
+    }
+  }
+
+  private static func code(_ error: Error) -> String {
+    (error as? Fault)?.code ?? "failed"
+  }
+
+  private static func step(_ name: String, _ work: () throws -> Void) throws {
+    do { try work() } catch let fault as Fault { throw fault } catch {
+      throw Fault(code: "\(name):\((error as NSError).code)")
     }
   }
 
   private func stopHearing() {
     window = nil
+    recovering = false
     guard tapped else { return }
     reassemble()
   }
@@ -84,27 +156,23 @@ final class VoiceBridge {
       restoreSession()
       return
     }
-    do { try assemble() } catch { fail() }
+    do { try assemble() } catch { fail(Self.code(error)) }
   }
 
   private func assemble() throws {
     keepWhatIsUnplayed()
     dismantle()
+    build += 1
+    chunks = 0
+    Self.inUse = true
     let session = AVAudioSession.sharedInstance()
     if before == nil { before = (session.category, session.mode, session.categoryOptions) }
-    let listening = window
-    if listening != nil {
-      try session.setCategory(
-        .playAndRecord,
-        mode: .voiceChat,
-        options: [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP]
-      )
-    } else {
-      try session.setCategory(.playback, mode: .spokenAudio)
-    }
-    try session.setActive(true)
+    let listening = listening
+    try Self.step("session") { try Self.prepare(session, listens: listening != nil) }
     let engine = AVAudioEngine()
-    if listening != nil { try engine.inputNode.setVoiceProcessingEnabled(true) }
+    if listening != nil, !plain {
+      try Self.step("process") { try engine.inputNode.setVoiceProcessingEnabled(true) }
+    }
     let player = AVAudioPlayerNode()
     engine.attach(player)
     engine.connect(player, to: engine.mainMixerNode,
@@ -113,40 +181,41 @@ final class VoiceBridge {
     self.player = player
     if let listening { try listen(engine.inputNode, listening) }
     engine.prepare()
-    try engine.start()
+    try Self.step("start") { try engine.start() }
     headStarted = 0
     let kept = waiting
     waiting = []
     kept.forEach { schedule($0.frames) }
   }
 
+  private static func prepare(_ session: AVAudioSession, listens: Bool) throws {
+    let wanted: SessionSettings = listens
+      ? (.playAndRecord, .voiceChat, [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP])
+      : (.playback, .spokenAudio, [])
+    if session.category != wanted.category || session.mode != wanted.mode {
+      try session.setCategory(wanted.category, mode: wanted.mode, options: wanted.options)
+    }
+    try session.setActive(true)
+  }
+
   private func listen(_ mic: AVAudioInputNode, _ id: Int) throws {
-    let from = mic.outputFormat(forBus: 0)
-    guard from.sampleRate > 0, from.channelCount > 0,
-          let wire = AVAudioFormat(
-            commonFormat: .pcmFormatInt16, sampleRate: Self.rate, channels: 1, interleaved: true),
-          let converter = AVAudioConverter(from: from, to: wire) else {
-      throw CocoaError(.featureUnsupported)
-    }
+    let found = mic.outputFormat(forBus: 0)
+    guard found.sampleRate > 0, found.channelCount > 0 else { throw Fault(code: "input:none") }
+    let wire = WireVoice(rate: Self.rate)
     tapped = true
-    mic.installTap(onBus: 0, bufferSize: AVAudioFrameCount(from.sampleRate / 10), format: from) {
+    mic.installTap(onBus: 0, bufferSize: AVAudioFrameCount(found.sampleRate / 10), format: nil) {
       [weak self] samples, _ in
-      let capacity = AVAudioFrameCount(Double(samples.frameLength) * Self.rate / from.sampleRate) + 16
-      guard let pcm = AVAudioPCMBuffer(pcmFormat: wire, frameCapacity: capacity) else { return }
-      var given = false
-      _ = converter.convert(to: pcm, error: nil) { _, status in
-        if given { status.pointee = .noDataNow; return nil }
-        given = true
-        status.pointee = .haveData
-        return samples
-      }
-      guard pcm.frameLength > 0, let raw = pcm.int16ChannelData?[0] else { return }
-      let bytes = Data(bytes: raw, count: Int(pcm.frameLength) * 2)
-      DispatchQueue.main.async {
-        guard let self, self.window == id else { return }
-        self.events.invokeMethod("chunk", arguments: ["id": id, "pcm": FlutterStandardTypedData(bytes: bytes)])
-      }
+      guard let bytes = wire.bytes(samples) else { return }
+      DispatchQueue.main.async { self?.heard(id, bytes) }
     }
+  }
+
+  private func heard(_ id: Int, _ bytes: Data) {
+    guard window == id else { return }
+    chunks += 1
+    if chunks == 20 { tries = 0 }
+    if plain, !waiting.isEmpty { return }
+    events.invokeMethod("chunk", arguments: ["id": id, "pcm": FlutterStandardTypedData(bytes: bytes)])
   }
 
   private func dismantle() {
@@ -166,7 +235,7 @@ final class VoiceBridge {
       if engine?.isRunning != true { try assemble() }
       schedule(frames)
     } catch {
-      fail()
+      fail(Self.code(error))
     }
   }
 
@@ -244,10 +313,10 @@ final class VoiceBridge {
     if window == nil { reassemble() }
   }
 
-  private func fail() {
+  private func fail(_ fault: String) {
     let (heard, playing) = (window, currentBuffer)
     stop()
-    if let heard { events.invokeMethod("lost", arguments: ["id": heard]) }
+    if let heard { events.invokeMethod("lost", arguments: ["id": heard, "fault": fault]) }
     if let playing { events.invokeMethod("drained", arguments: ["id": playing]) }
   }
 
@@ -257,14 +326,14 @@ final class VoiceBridge {
     guard kind == .began else { return }
     DispatchQueue.main.async { [weak self] in
       guard let self, self.engine != nil else { return }
-      self.fail()
+      self.fail("interrupted")
     }
   }
 
   @objc private func audioReset() {
     DispatchQueue.main.async { [weak self] in
       guard let self, self.engine != nil else { return }
-      self.fail()
+      self.fail("reset")
     }
   }
 
@@ -272,11 +341,12 @@ final class VoiceBridge {
     let changed = notice.object as? AVAudioEngine
     DispatchQueue.main.async { [weak self] in
       guard let self, let engine = self.engine, engine === changed, !engine.isRunning else { return }
-      self.reassemble()
+      if let id = self.listening { self.recover(id, "changed") } else { self.reassemble() }
     }
   }
 
   private func restoreSession() {
+    Self.inUse = false
     guard let settings = before else { return }
     before = nil
     let session = AVAudioSession.sharedInstance()
@@ -286,6 +356,7 @@ final class VoiceBridge {
 
   @objc private func stop() {
     window = nil
+    recovering = false
     currentBuffer = nil
     waiting = []
     dismantle()
@@ -295,5 +366,46 @@ final class VoiceBridge {
   deinit {
     NotificationCenter.default.removeObserver(self)
     stop()
+  }
+}
+
+private final class WireVoice {
+  private let format: AVAudioFormat?
+  private var converter: AVAudioConverter?
+
+  init(rate: Double) {
+    format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: rate, channels: 1, interleaved: true)
+  }
+
+  func bytes(_ samples: AVAudioPCMBuffer) -> Data? {
+    guard let format, let voice = Self.firstChannel(samples) else { return nil }
+    if converter?.inputFormat != voice.format { converter = AVAudioConverter(from: voice.format, to: format) }
+    guard let converter else { return nil }
+    let capacity = AVAudioFrameCount(
+      Double(voice.frameLength) * format.sampleRate / voice.format.sampleRate) + 16
+    guard let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else { return nil }
+    var given = false
+    _ = converter.convert(to: pcm, error: nil) { _, status in
+      if given { status.pointee = .noDataNow; return nil }
+      given = true
+      status.pointee = .haveData
+      return voice
+    }
+    guard pcm.frameLength > 0, let raw = pcm.int16ChannelData?[0] else { return nil }
+    return Data(bytes: raw, count: Int(pcm.frameLength) * 2)
+  }
+
+  private static func firstChannel(_ samples: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+    guard samples.format.channelCount > 1 || samples.format.commonFormat != .pcmFormatFloat32 else {
+      return samples
+    }
+    guard samples.frameLength > 0, let from = samples.floatChannelData,
+          let mono = AVAudioFormat(standardFormatWithSampleRate: samples.format.sampleRate, channels: 1),
+          let voice = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: samples.frameLength),
+          let to = voice.floatChannelData?[0] else { return nil }
+    voice.frameLength = samples.frameLength
+    let stride = samples.stride
+    for frame in 0..<Int(samples.frameLength) { to[frame] = from[0][frame * stride] }
+    return voice
   }
 }

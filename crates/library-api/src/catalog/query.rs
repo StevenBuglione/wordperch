@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use wordperch_core::db::Db;
 use wordperch_library_provider_api::AgeLimit;
 
@@ -12,6 +12,25 @@ pub struct Scope {
     pub connection: String,
     pub sections: Vec<String>,
     pub age: Option<AgeLimit>,
+    pub listed: Option<Listed>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    pub reader: String,
+    pub limit: AgeLimit,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+pub struct Shown {
+    pub limited: Vec<String>,
+    pub series: BTreeSet<String>,
+}
+
+impl Shown {
+    pub fn shows(&self, connection: &str, series: &str) -> bool {
+        self.limited.iter().all(|c| c != connection) || self.series.contains(series)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -172,7 +191,10 @@ pub trait QueryCalls<D: Db> {
     fn view_counts(this: &View, db: &D::Conn, query: &Query, groups: &[&[String]]) -> Result<Vec<i64>, D::Error>;
     fn view_series(this: &View, db: &D::Conn, matched: Option<&str>) -> Result<Vec<Series>, D::Error>;
     fn view_authors(this: &View, db: &D::Conn) -> Result<Vec<Author>, D::Error>;
-    fn view_allows(this: &View, book: &Book) -> bool;
+    fn view_permits(this: &View, book: &Book) -> bool;
+    fn view_allows(this: &View, db: &D::Conn, book: &Book) -> Result<bool, D::Error>;
+    fn view_shown(this: &View, db: &D::Conn) -> Result<Shown, D::Error>;
+    fn view_borrows(this: &View, db: &D::Conn, connection: &str, book: &str) -> Result<bool, D::Error>;
     fn series_of(db: &D::Conn, connection: &str, books: &[String]) -> Result<Vec<(String, String)>, D::Error>;
     fn writers_of(db: &D::Conn, books: &[String]) -> Result<HashMap<String, Vec<String>>, D::Error>;
     fn book(db: &D::Conn, connection: &str, id: &str) -> Result<Option<Book>, D::Error>;

@@ -183,6 +183,7 @@ class _Talk {
           TalkPanel(talk, heading, options: options),
         );
       }
+      if (!again) await talk.hangUp();
     } finally {
       talk.dispose();
     }

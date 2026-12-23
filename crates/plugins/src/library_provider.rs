@@ -21,9 +21,9 @@ use wordperch_library_provider_api::{
     PageRequest, Person, ProgressLocator, SeriesFilter, SeriesListing, SeriesMetadata, SeriesPage, SeriesRef,
 };
 
-use self::world::LibraryPlugin;
 use self::world::exports::wordperch::plugin::library_provider as wit;
 use self::world::wordperch::plugin::{library_types, library_upstream};
+use self::world::{LibraryPlugin, LibraryPluginPre};
 
 mod world {
     wasmtime::component::bindgen!({
@@ -78,8 +78,7 @@ struct Live {
 #[derive(Clone)]
 pub struct WasmLibraryProvider {
     engine: Engine,
-    component: Component,
-    linker: Linker<State>,
+    ready: LibraryPluginPre<State>,
     upstream: Option<Arc<dyn Upstream>>,
     remote: Option<Remote>,
     capabilities: Vec<Capability>,
@@ -105,14 +104,11 @@ impl WasmLibraryProvider {
         if !imports.is_empty() {
             return Err(Refusal(format!("it imports {}", imports.join(", "))));
         }
-        let mut linker = Linker::new(&engine);
-        LibraryPlugin::add_to_linker::<_, HasSelf<_>>(&mut linker, |state| state)
-            .map_err(|e| Refusal(e.to_string()))?;
+        let ready = ready(&engine, &component).map_err(|e| Refusal(e.to_string()))?;
         crate::engine::tick(&engine, "library-epoch");
         Ok(Self {
             engine,
-            component,
-            linker,
+            ready,
             upstream: Some(upstream),
             remote: None,
             capabilities: vec![],
@@ -146,7 +142,9 @@ impl WasmLibraryProvider {
         });
         drop(store.set_fuel(FUEL));
         store.set_epoch_deadline(1);
-        let plugin = LibraryPlugin::instantiate_async(&mut store, &self.component, &self.linker)
+        let plugin = self
+            .ready
+            .instantiate_async(&mut store)
             .await
             .map_err(|error| failure(&error))?;
         Ok(Live { store, plugin })
@@ -204,6 +202,12 @@ impl WasmLibraryProvider {
         });
         outcome.await.unwrap_or(Err(LibraryFailure::UNAVAILABLE))
     }
+}
+
+fn ready(engine: &Engine, component: &Component) -> wasmtime::Result<LibraryPluginPre<State>> {
+    let mut linker = Linker::new(engine);
+    LibraryPlugin::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
+    LibraryPluginPre::new(linker.instantiate_pre(component)?)
 }
 
 fn failure(error: &wasmtime::Error) -> LibraryFailure {

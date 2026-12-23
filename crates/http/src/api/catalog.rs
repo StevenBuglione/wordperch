@@ -3,7 +3,7 @@ mod components;
 pub(super) mod native;
 mod sources;
 pub(super) use components::{connection, endpoint, present};
-pub(super) use sources::{available, combined};
+pub(super) use sources::{available, borrowed_books, combined};
 use std::collections::HashSet;
 use std::sync::Arc;
 use wordperch_accounts_api::display::Display as _;
@@ -13,7 +13,6 @@ use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::sync::Sync as _;
-use wordperch_library_api::loans::Loans as _;
 use wordperch_library_api::notes::Notes as _;
 use wordperch_library_api::source::SourceCalls as _;
 use wordperch_library_api::suggestions::Suggestions as _;
@@ -241,7 +240,7 @@ where
     match reached {
         Ok((libraries, can_download, age)) => {
             if !libraries.is_empty() {
-                refresh(api, &reader.connection, &reader.grant.id).await?;
+                refresh(api, &reader.connection, &reader.grant.id, age).await?;
             }
             let upstream = Upstream {
                 source: reader.clone(),
@@ -355,7 +354,12 @@ async fn reach<S: Services>(
     Ok((listed, account.can_download && download, account.age_limit))
 }
 
-async fn refresh<S: Services>(api: &Arc<Api<S>>, connection: &str, principal: &str) -> Result<(), Stop> {
+async fn refresh<S: Services>(
+    api: &Arc<Api<S>>,
+    connection: &str,
+    principal: &str,
+    limit: Option<AgeLimit>,
+) -> Result<(), Stop> {
     let first = format_checked(api, connection, principal);
     let (c, p) = (connection.to_owned(), principal.to_owned());
     let id = wordperch_store::uuid()?;
@@ -364,7 +368,7 @@ async fn refresh<S: Services>(api: &Arc<Api<S>>, connection: &str, principal: &s
         let due = store.read(|db| {
             let last = S::LibraryCatalogSync::state(db, &p, &c)?;
             let upgraded = first && S::LibraryCatalogSync::outdated(db, &c)?;
-            let lately = last.is_some_and(|last| synced_lately(&last, upgraded, now));
+            let lately = last.is_some_and(|last| synced_lately(&last, upgraded || last.limit != limit, now));
             Ok::<_, Error>(!lately && S::Jobs::open_state(db, KIND, &subject)?.is_none())
         })?;
         if !due {
@@ -398,8 +402,8 @@ fn keep_created<S: Services>(
     }
 }
 
-fn synced_lately(last: &SyncState, upgraded: bool, now: i64) -> bool {
-    if !upgraded && last.failure.is_none() && last.finished_at.is_some_and(|f| now - f < FRESH_SECONDS) {
+fn synced_lately(last: &SyncState, outdated: bool, now: i64) -> bool {
+    if !outdated && last.failure.is_none() && last.finished_at.is_some_and(|f| now - f < FRESH_SECONDS) {
         return true;
     }
     let Some(failure) = &last.failure else {
@@ -574,10 +578,7 @@ async fn inbox<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> 
                 if !S::AccountsReader::still_current(tx, &g, &c, now)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                let borrowed: HashSet<String> = S::LibraryLoans::borrowed(tx, &g.id, now)?
-                    .into_iter()
-                    .map(|l| l.book)
-                    .collect();
+                let borrowed = borrowed_books::<S>(tx, &g.id, &view, &c, now)?;
                 S::ReadingInbox::inbox(tx, &g.id, now, &mut |ids: &[String]| {
                     let mut seen: HashSet<String> = S::LibraryCatalogQuery::view_visible_books(&view, tx, ids)?
                         .into_iter()

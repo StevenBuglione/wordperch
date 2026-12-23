@@ -1,5 +1,9 @@
+use std::collections::HashSet;
+
 use super::{Api, Arc, Reader, Services, Stop, Upstream, native, query, with_upstream};
 use wordperch_accounts_api::{reader::Reader as _, upstream::Upstream as _};
+use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_library_api::loans::Loans as _;
 use wordperch_library_api::members::Members as _;
 use wordperch_library_provider_api::AgeLimit;
 use wordperch_store::now;
@@ -27,6 +31,13 @@ impl<K> Upstream<K> {
             connection: source.clone(),
             sections: ids,
             age: self.age,
+            listed: self
+                .age
+                .filter(|_| source != "native-folders")
+                .map(|limit| query::Listed {
+                    reader: self.source.grant.id.clone(),
+                    limit,
+                }),
         };
         query::View { sources: vec![current] }
     }
@@ -65,7 +76,7 @@ fn linked_sources<S: Services>(db: &rusqlite::Connection, original: &Reader) -> 
 }
 
 fn strictest(a: Option<AgeLimit>, b: Option<AgeLimit>) -> Option<AgeLimit> {
-    match (a.filter(|a| a.rating > 0), b.filter(|b| b.rating > 0)) {
+    match (a, b) {
         (Some(a), Some(b)) => Some(AgeLimit {
             rating: a.rating.min(b.rating),
             include_unrated: a.include_unrated && b.include_unrated,
@@ -122,4 +133,20 @@ pub(in crate::api) async fn combined<S: Services>(
             .unwrap_or(usize::MAX)
     });
     Ok(first)
+}
+
+pub(in crate::api) fn borrowed_books<S: Services>(
+    db: &rusqlite::Connection,
+    principal: &str,
+    view: &query::View,
+    connection: &str,
+    now: i64,
+) -> wordperch_store::Result<HashSet<String>> {
+    let mut books = HashSet::new();
+    for loan in S::LibraryLoans::borrowed(db, principal, now)? {
+        if S::LibraryCatalogQuery::view_borrows(view, db, connection, &loan.book)? {
+            books.insert(loan.book);
+        }
+    }
+    Ok(books)
 }

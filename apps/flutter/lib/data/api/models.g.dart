@@ -18216,17 +18216,22 @@ final class VoiceLooking {
 }
 
 final class VoiceMute extends VoiceClientMessage {
-  const VoiceMute();
+  const VoiceMute({
+    this.fault,
+  });
 
   factory VoiceMute.fromJson(Json json) => json['type'] != 'mute'
       ? throw const FormatException('type')
       : VoiceMute(
+    fault: switch (json['fault']) { null => null, final v => v as String },
   );
 
+  final String? fault;
 
   @override
   Json toJson() => {
     'type': 'mute',
+    if (fault != null) 'fault': fault!,
   };
 }
 

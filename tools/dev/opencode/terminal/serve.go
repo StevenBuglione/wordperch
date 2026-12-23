@@ -288,8 +288,8 @@ func (s *server) look() {
 func (s *server) watch() {
 	s.device.settle()
 	s.mu.Lock()
-	now, patience := time.Now(), seconds(s.d.Patience)
-	silent := s.state.State == "" && now.Sub(s.born) > seconds(mostStarting)
+	now, patience := time.Now(), allowed(seconds(s.d.Patience))
+	silent := s.state.State == "" && now.Sub(s.born) > allowed(seconds(mostStarting))
 	unstarted := !s.asked.IsZero() && !s.started && now.Sub(s.asked) > patience
 	listens, since := s.device.listening()
 	unheard := s.voice && !listens && since.IsZero() && now.Sub(s.asked) > patience
@@ -415,6 +415,10 @@ func (s *server) serves(connection net.Conn) {
 		connection.Close()
 		return
 	}
+	if !plays {
+		s.device.pickUp()
+		defer s.device.putDown()
+	}
 	s.tell(Event{Event: "tool", Tool: g.Tool, Arguments: g.Arguments, Rate: request.Rate})
 	reply(Answer{Accepted: true})
 	if plays {
@@ -457,7 +461,7 @@ func (s *server) end(program int, gone <-chan struct{}) {
 		select {
 		case <-gone:
 			return true
-		case <-time.After(farewell):
+		case <-time.After(allowed(farewell)):
 			return false
 		}
 	}
@@ -467,7 +471,7 @@ func (s *server) end(program int, gone <-chan struct{}) {
 	s.mu.Unlock()
 	if on {
 		s.press("stop")
-		for limit := time.Now().Add(farewell); time.Now().Before(limit); time.Sleep(glance) {
+		for limit := time.Now().Add(allowed(farewell)); time.Now().Before(limit); time.Sleep(glance) {
 			s.mu.Lock()
 			on = s.voice
 			s.mu.Unlock()

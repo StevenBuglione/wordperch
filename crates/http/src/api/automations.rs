@@ -513,19 +513,24 @@ async fn automation_book<S: Services>(api: &Arc<Api<S>>, principal: &str, book: 
     let upstream = with_upstream(api, &reader).await?;
     let view = upstream.view();
     let (p, c, b) = (principal.to_owned(), reader.connection.clone(), book.to_owned());
-    let (ready, listed) = api
+    let age = upstream.age;
+    let (listed, decided) = api
         .db(move |store| {
             store.read(|db| {
-                Ok((
-                    S::LibraryCatalogSync::ready(db, &p, &c)?,
-                    S::LibraryCatalogQuery::book(db, &c, &b)?,
-                ))
+                let listed = S::LibraryCatalogQuery::book(db, &c, &b)?;
+                let decided = match &listed {
+                    Some(listed) if S::LibraryCatalogSync::browsable(db, &p, &c, age)? => {
+                        Some(S::LibraryCatalogQuery::view_allows(&view, db, listed)?)
+                    }
+                    _ => None,
+                };
+                Ok((listed, decided))
             })
         })
         .await?;
-    let visible = match &listed {
-        Some(listed) if ready => S::LibraryCatalogQuery::view_allows(&view, listed),
-        _ => match with_book(api, &reader, book).await {
+    let visible = match decided {
+        Some(visible) => visible,
+        None => match with_book(api, &reader, book).await {
             Ok(()) => true,
             Err(Stop::Fail(Error::Failure(_))) => false,
             Err(other) => return Err(other),

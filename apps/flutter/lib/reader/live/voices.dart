@@ -198,6 +198,16 @@ class LiveVoicesState extends State<LiveVoices> {
                     ),
                   _agent(context, each),
                 ],
+                if (desk.offer.agents.length == 1)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10, left: 40),
+                    child: text(
+                      context.words.composerOneVoiceService,
+                      14.5,
+                      color: tone.coverCaption,
+                      height: 1.3,
+                    ),
+                  ),
               ],
             ),
           ),

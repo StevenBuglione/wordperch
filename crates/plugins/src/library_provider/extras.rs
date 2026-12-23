@@ -1,14 +1,10 @@
 use super::{
-    Capability, ContentReceipt, ContentSink, LibraryFailure, LibraryPlugin, Remote, State, WasmLibraryProvider,
-    library_types, listing,
+    Capability, ContentReceipt, ContentSink, LibraryFailure, Remote, WasmLibraryProvider, library_types, listing, ready,
 };
 use sha2::{Digest as _, Sha256};
 use std::sync::Arc;
 use tokio::sync::{Mutex, mpsc};
-use wasmtime::{
-    Engine,
-    component::{Component, HasSelf, Linker},
-};
+use wasmtime::{Engine, component::Component};
 use wordperch_library_provider_api::{CatalogChange, ChangePage, ReadingList};
 
 pub(super) fn list(l: library_types::ReadingList) -> ReadingList {
@@ -58,13 +54,6 @@ pub(super) async fn drain(
     })
 }
 
-fn linker(engine: &Engine, component: &Component) -> wasmtime::Result<Linker<State>> {
-    let mut linker = Linker::new(engine);
-    LibraryPlugin::add_to_linker::<_, HasSelf<State>>(&mut linker, |s| s)?;
-    super::world::LibraryPluginPre::new(linker.instantiate_pre(component)?)?;
-    Ok(linker)
-}
-
 impl WasmLibraryProvider {
     pub(super) fn require(&self, feature: Capability) -> Result<(), LibraryFailure> {
         if self.capabilities.contains(&feature) {
@@ -78,14 +67,13 @@ impl WasmLibraryProvider {
             .component_type()
             .imports(engine)
             .all(|(name, _)| super::IMPORTS.contains(&name))
-            && linker(engine, component).is_ok()
+            && ready(engine, component).is_ok()
     }
-    pub(crate) async fn connect(engine: Engine, component: Component, remote: Remote) -> Option<Self> {
-        let linker = linker(&engine, &component).ok()?;
+    pub(crate) async fn connect(engine: Engine, component: &Component, remote: Remote) -> Option<Self> {
+        let ready = ready(&engine, component).ok()?;
         let mut provider = Self {
             engine,
-            linker,
-            component,
+            ready,
             remote: Some(remote),
             upstream: None,
             live: Arc::new(Mutex::new(None)),

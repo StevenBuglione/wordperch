@@ -71,8 +71,12 @@ class PreviewTalks {
   PreviewHold? hold;
   int opened = 0;
 
-  Conversation create(VoiceAgentInfo agent, VoiceDeeds? deeds) {
-    final sound = PreviewSound(denied: hold == PreviewHold.denied);
+  Conversation create(
+    VoiceAgentInfo agent,
+    VoiceDeeds? deeds, [
+    PreviewSound? device,
+  ]) {
+    final sound = device ?? PreviewSound(denied: hold == PreviewHold.denied);
     return Conversation(
       () async {
         opened++;
@@ -120,13 +124,13 @@ class PreviewSound implements VoiceAudio {
   int _ends = 0, _tick = 0;
 
   @override
-  Future<bool> hear(ValueChanged<Uint8List> chunk, {VoidCallback? lost}) async {
-    if (denied) return false;
+  Future<Microphone> hear(ValueChanged<Uint8List> chunk, {Lost? lost}) async {
+    if (denied) return const MicrophoneRefused();
     _microphone?.cancel();
     _microphone = Timer.periodic(const Duration(milliseconds: 100), (_) {
       chunk(previewTone(talking ? _speech(_tick++) : .24));
     });
-    return true;
+    return const MicrophoneOpen();
   }
 
   @override
@@ -152,7 +156,10 @@ class PreviewSound implements VoiceAudio {
   }
 
   @override
-  void release() {
+  void chime(Uint8List pcm) {}
+
+  @override
+  Future<void> release([Uint8List? last]) async {
     stopHearing();
     silence();
   }

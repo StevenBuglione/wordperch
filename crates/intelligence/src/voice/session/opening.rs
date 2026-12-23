@@ -124,6 +124,7 @@ pub(super) async fn receipt<C: crate::Config>(talk: &Talk, socket: &impl Wire) -
 
 pub(super) async fn refused(talk: &Talk, socket: &impl Wire, receipt: &str, failure: &Failure) {
     let about = talk.agent.about();
+    tracing::warn!(voice = about.provider, problem = ?failure.problem, "a live talk did not start");
     let account = matches!(failure.problem, Problem::SignedOut | Problem::Account);
     let sign_in = about.sign_in.as_deref().filter(|_| account);
     let (reader, now) = (talk.reader.as_str(), wordperch_store::now());

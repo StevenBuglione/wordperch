@@ -174,7 +174,7 @@ fn browse(cx: &Context<'_>) -> anyhow::Result<()> {
         422,
         "invalid_catalog_cursor",
     )?;
-    feed(get(cx, app, &format!("/opds/recent?cursor={}", "a".repeat(201)))?)?;
+    feed(get(cx, app, &format!("/opds/recent?cursor={}", "a".repeat(1025)))?)?;
     feed(get(cx, app, "/opds/reading")?)?;
     let series = links(&feed(get(cx, app, "/opds/series")?)?, "/opds/series/");
     let first = series.first().context("the Archive lists no series")?;

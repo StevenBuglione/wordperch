@@ -15,7 +15,9 @@ class DeviceAudio implements VoiceAudio {
   static const _longestDelay = 1000;
   int? _input, _output;
   ValueChanged<Uint8List>? _receive;
-  VoidCallback? _drained, _lost;
+  VoidCallback? _drained;
+  Lost? _lost;
+  bool _leaving = false;
   @override
   int delay = 0;
 
@@ -27,7 +29,7 @@ class DeviceAudio implements VoiceAudio {
     } else if (call.method == 'lost' && args['id'] == _input) {
       final lost = _lost;
       _forget();
-      lost?.call();
+      lost?.call(args['fault'] as String?);
     } else if (call.method == 'drained' && args['id'] == _output) {
       _done();
     }
@@ -40,11 +42,13 @@ class DeviceAudio implements VoiceAudio {
   }
 
   @override
-  Future<bool> hear(ValueChanged<Uint8List> chunk, {VoidCallback? lost}) async {
+  Future<Microphone> hear(ValueChanged<Uint8List> chunk, {Lost? lost}) async {
     _receive = chunk;
     _lost = lost;
     _input = ++_next;
-    return await _bridge.invokeMethod<bool>('hear', {'id': _input}) == true;
+    return microphoneFrom(
+      await _bridge.invokeMethod<Object>('hear', {'id': _input}),
+    );
   }
 
   void _command(String name) {
@@ -93,7 +97,19 @@ class DeviceAudio implements VoiceAudio {
   }
 
   @override
-  void release() {
+  void chime(Uint8List pcm) {
+    if (_drained == null && _owner == this) play(pcm, () {});
+  }
+
+  @override
+  Future<void> release([Uint8List? last]) async {
+    if (_owner != this || _leaving) return;
+    _leaving = true;
+    if (last != null) {
+      final said = Completer<void>();
+      play(last, said.complete);
+      await said.future.timeout(longestGoodbye, onTimeout: () {});
+    }
     if (_owner != this) return;
     _command('release');
     _bridge.setMethodCallHandler(null);

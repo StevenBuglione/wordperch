@@ -2,7 +2,7 @@ use super::super::Api;
 use super::super::account::{Call, Stop, early, id_in, ok};
 use super::super::annotations::Borrowed;
 use super::super::book::opens_own;
-use super::super::catalog::{Reader, Upstream, reader, scheduled, with_upstream};
+use super::super::catalog::{Reader, reader, scheduled, with_upstream};
 use crate::Services;
 use axum::http::request::Parts;
 use axum::response::Response;
@@ -10,7 +10,6 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use wordperch_accounts_api::household::Household as _;
-use wordperch_library_api::catalog::query;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::loans;
 use wordperch_library_api::loans::Loans as _;
@@ -132,17 +131,12 @@ pub(super) async fn lend<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: 
     if opens_own(api, &target, &book).await? {
         return Err(refused("borrower_has_book"));
     }
-    let Upstream { age, .. } = with_upstream(api, &target).await?;
+    let view = with_upstream(api, &target).await?.view();
     let (c, b) = (lender.connection.clone(), book.clone());
-    let listed = api
-        .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::book(db, &c, &b)?)))
+    let allowed = api
+        .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::view_borrows(&view, db, &c, &b)?)))
         .await?;
-    let allowed = |l: &query::Book| match age.filter(|a| a.rating > 0) {
-        None => true,
-        Some(age) if l.age_rating <= 0 => age.include_unrated,
-        Some(age) => l.age_rating <= i64::from(age.rating),
-    };
-    if listed.as_ref().is_some_and(|l| !allowed(l)) {
+    if !allowed {
         return Err(refused("loan_age_limit"));
     }
     let b = book.clone();

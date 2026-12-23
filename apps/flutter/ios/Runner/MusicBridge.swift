@@ -78,6 +78,7 @@ final class MusicBridge {
   }
 
   private func openSession() {
+    guard !VoiceBridge.inUse else { return }
     let session = AVAudioSession.sharedInstance()
     if session.category != .playback {
       try? session.setCategory(.playback, mode: .default)
@@ -86,7 +87,7 @@ final class MusicBridge {
   }
 
   private func closeSession() {
-    guard !Self.sounding, !PlaybackBridge.showing,
+    guard !Self.sounding, !PlaybackBridge.showing, !VoiceBridge.inUse,
           AVAudioSession.sharedInstance().category == .playback else { return }
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
   }

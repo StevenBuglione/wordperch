@@ -18,7 +18,7 @@ use thinking::Thinking;
 
 use super::board::Board;
 use super::stage::Touched;
-use super::{parse, string};
+use super::{fault, parse, string};
 use crate::gate::Usage;
 use crate::tasks::model::{Status, StepKind};
 use crate::tasks::store::Handle;
@@ -44,6 +44,7 @@ const PAUSE: usize = 24_000;
 const PAUSES: usize = 2;
 
 pub async fn deny(socket: &impl Wire, code: &str, words: &str) {
+    tracing::info!(code, "a live talk was refused");
     socket
         .text(&json!({"type": "denied", "code": code, "reason": words}))
         .await;
@@ -359,6 +360,7 @@ impl Live<'_> {
                     finish_words(talking).await;
                 }
                 self.microphone.close();
+                fault::note(&message);
             }
             Some("cancel") => {
                 self.microphone.finish();

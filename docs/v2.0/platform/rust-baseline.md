@@ -199,7 +199,7 @@ Home was over its budget, and one started book took 106 ms to resume. The first 
 
 ### Work per request
 
-The gate's measure, on the main gate's builder (32 threads). Kavita calls didn't change: two for Home, a page and a search, and eight for a resume.
+The gate's measure, on the main gate's builder (32 threads). Home, a page and a search make two Kavita calls each, as before. A resume made 7.8 (four to open the book, and four more to find the place, or three for the one book in five whose chapter Kavita doesn't name) and now makes 6.8: a book verified within the hour doesn't need its series' files again.
 
 | Path | Requests | Before | After | Ceiling |
 | --- | ---: | ---: | ---: | ---: |

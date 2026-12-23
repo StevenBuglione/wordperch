@@ -160,11 +160,15 @@ impl Server {
     }
 
     pub(crate) fn send(&self, method: &str, path: &str, headers: &str, body: Option<&Value>) -> Option<Reply> {
+        self.exchange(method, &format!("/api/v2/{path}"), headers, body)
+    }
+
+    pub(crate) fn exchange(&self, method: &str, target: &str, headers: &str, body: Option<&Value>) -> Option<Reply> {
         let mut socket = TcpStream::connect(("127.0.0.1", self.port)).ok()?;
         socket.set_read_timeout(Some(PATIENCE)).unwrap();
         let body = body.map_or_default(Value::to_string);
         let request = format!(
-            "{method} /api/v2/{path} HTTP/1.1\r\nhost: 127.0.0.1:{port}\r\norigin: http://127.0.0.1:{port}\r\n\
+            "{method} {target} HTTP/1.1\r\nhost: 127.0.0.1:{port}\r\norigin: http://127.0.0.1:{port}\r\n\
              {headers}content-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
             body.len(),
             port = self.port,
@@ -183,6 +187,17 @@ impl Server {
 
     pub(crate) fn post(&self, path: &str, headers: &str, body: &Value) -> Reply {
         self.send("POST", path, headers, Some(body)).unwrap()
+    }
+
+    pub(crate) fn act(&self, reader: usize, path: &str, body: &Value) -> Reply {
+        self.post(path, &format!("cookie: {}\r\n", self.readers[reader]), body)
+    }
+
+    pub(crate) fn agent(&self, secret: &str, tool: &str, arguments: &Value) -> Value {
+        let asked = json!({"jsonrpc": "2.0", "id": 7, "method": "tools/call",
+            "params": {"name": tool, "arguments": arguments}});
+        let headers = format!("authorization: Bearer {secret}\r\naccept: application/json, text/event-stream\r\n");
+        self.exchange("POST", "/mcp", &headers, Some(&asked)).unwrap().json()
     }
 
     pub(crate) fn ask(&self, reader: usize, path: &str, headers: &str) -> Reply {
@@ -213,7 +228,7 @@ impl Server {
         self.until("no sync is left", || self.unfinished() == 0);
     }
 
-    fn unfinished(&self) -> i64 {
+    pub(crate) fn unfinished(&self) -> i64 {
         self.count(
             "SELECT count(*) FROM server_job WHERE kind='catalog_sync' AND state IN ('queued','running','paused')",
         )

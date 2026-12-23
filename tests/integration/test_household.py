@@ -3,12 +3,13 @@ import pathlib
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
 import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
-from contextlib import closing, nullcontext
+from contextlib import chdir, closing, nullcontext
 import json
 import os
 from pathlib import Path
 import re
 import runpy
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -955,6 +956,25 @@ print({str(store)!r})
                          self.h["full_checks"](False))
         self.assertEqual([("tools/dev/flutter-review", "check")], self.h["full_checks"](False, rust=False, web=True))
         self.assertEqual([("tools/dev/rust-gate", "release")], self.h["full_checks"](False, rust=True, web=False))
+
+    @unittest.skipUnless(shutil.which("rsync"), "rsync keeps the build folder between updates")
+    def test_the_build_folder_takes_every_tracked_file_and_keeps_earlier_output(self):
+        repo = self.root / "repo"
+        (repo / "plugins/fixtures").mkdir(parents=True)
+        (repo / "plugins/fixtures/build").write_text("a tracked tool")
+        git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+        for command in (["init", "-q"], ["add", "."], ["commit", "-qm", "test: fixture"]):
+            subprocess.run([*git, *command], check=True)
+        kept = ["build/server", "apps/flutter/build/web", "apps/flutter/.dart_tool/cache"]
+        for name in [*kept, "removed/since"]:
+            target = self.root / "build-source" / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("earlier")
+        with chdir(repo), self.h["release_source"]("HEAD") as src:
+            self.assertEqual("a tracked tool", (src / "plugins/fixtures/build").read_text())
+            for name in kept:
+                self.assertEqual("earlier", (src / name).read_text())
+            self.assertFalse((src / "removed").exists())
 
     def test_a_release_builds_its_server_reader_and_tv_package_from_the_archived_revision_only(self):
         build = self.h["build_candidate"]

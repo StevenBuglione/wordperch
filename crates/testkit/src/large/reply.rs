@@ -2,6 +2,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use serde_json::{Value, json};
 
+use super::jacket::jacket;
 use super::library::{Book, Library, Series};
 use super::names::GENRES;
 use super::server::Reader;
@@ -60,7 +61,7 @@ struct Shown<'a> {
 
 impl<'a> Shown<'a> {
     fn sees(&self, series: &Series) -> bool {
-        self.reader.sections.contains(&series.section) && series.books.iter().all(|b| self.reader.may_read(b.age))
+        self.reader.sections.contains(&series.section) && self.reader.may_read(series.rating())
     }
 
     fn all(&self) -> impl Iterator<Item = &'a Series> {
@@ -250,10 +251,7 @@ pub(super) fn answer(reader: Reader, library: &Library, asked: &Asked) -> Reply 
 
 fn cover(series: &Series) -> Reply {
     if series.cover {
-        file(
-            "image/png",
-            [b"\x89PNG\r\n\x1a\n".as_slice(), series.id.to_string().as_bytes()].concat(),
-        )
+        file("image/png", jacket(series.id))
     } else {
         status(404)
     }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,6 +34,15 @@ class Reader implements Speaker {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _Goodbye extends Device {
+  final said = Completer<void>();
+  @override
+  Future<void> release([Uint8List? last]) async {
+    await super.release(last);
+    await said.future;
+  }
 }
 
 void main() {
@@ -142,7 +152,7 @@ void main() {
 
     testWidgets('Live voice stops it, and it comes back by itself', (t) async {
       final rig = await MusicRig.open(t);
-      final device = Device();
+      final device = _Goodbye();
       late final VoiceAudio audio;
       await t.pumpWidget(
         VoiceScope(
@@ -159,8 +169,11 @@ void main() {
       await rig.settle();
       expect(rig.heard, isFalse);
       expect(rig.music.wanted, isTrue);
-      audio.release();
+      unawaited(audio.release());
       expect(device.releases, 1);
+      await rig.settle();
+      expect(rig.heard, isFalse);
+      device.said.complete();
       await rig.settle();
       expect(rig.heard, isTrue);
       expect(rig.output.sounds.length, 1);

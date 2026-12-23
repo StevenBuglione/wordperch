@@ -89,7 +89,7 @@ final class PlaybackBridge {
     Self.showing = false
     if !MusicBridge.showing { center.nowPlayingInfo = nil }
     PlaybackGap.shared.close()
-    if MusicBridge.sounding { return }
+    guard !MusicBridge.sounding, !VoiceBridge.inUse else { return }
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
   }
 

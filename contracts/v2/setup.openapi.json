@@ -17414,7 +17414,13 @@
         "type": "object",
         "description": "Stops passing the reader's speech on in a `live` conversation, until the next `listen`. The answer under way goes on, and what the reader had already said is still answered.",
         "required": ["type"],
-        "properties": {"type": {"type": "string", "const": "mute"}}
+        "properties": {
+          "type": {"type": "string", "const": "mute"},
+          "fault": {
+            "type": ["string", "null"],
+            "description": "Why the microphone stopped by itself, as a short code. Absent when the reader muted it."
+          }
+        }
       },
       "VoiceOpen": {
         "type": "object",

@@ -30,6 +30,15 @@ pub struct Series {
     pub changed: String,
     pub books: Vec<Book>,
     pub cover: bool,
+    pub rated: Option<i32>,
+}
+
+impl Series {
+    #[must_use]
+    pub fn rating(&self) -> i32 {
+        self.rated
+            .unwrap_or_else(|| self.books.iter().map(|b| b.age).max().unwrap_or(0))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -214,6 +223,7 @@ impl Library {
             created,
             books,
             cover: !dice.chance(10),
+            rated: None,
         }
     }
 
@@ -328,6 +338,7 @@ impl Library {
             changed: at.to_owned(),
             books: Vec::new(),
             cover: true,
+            rated: None,
         });
         self.add_book(id, name, at);
         self.edit(id, at, |series| {

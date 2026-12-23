@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -45,41 +46,45 @@ func (c *call) sent() []any {
 }
 
 func TestTheReadersOwnAnswerIsGivenHoweverThePageShowsIt(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{"", "sign", "one-row", "dash", "empty", "empty,sign,dash", "one-row,sign"} {
 		for _, answer := range []bool{false, true} {
-			c := dial(t, "first-run:"+kind, asked(t, &answer))
-			c.until("the answer", is("answered"))
-			c.begin()
-			if got := c.sent(); !slices.Equal(got, []any{answer}) {
-				t.Errorf("%q, %t: sent %v", kind, answer, got)
-			}
-			if len(c.logged("went_back"))+len(c.logged("wrong_key")) != 0 {
-				t.Errorf("%q, %t: a wrong key", kind, answer)
-			}
+			t.Run(fmt.Sprintf("%s:%t", kind, answer), func(t *testing.T) {
+				t.Parallel()
+				c := dialWith(t, hasty, "first-run:"+kind, asked(t, &answer))
+				c.until("the answer", is("answered"))
+				c.begin()
+				if got := c.sent(); !slices.Equal(got, []any{answer}) {
+					t.Errorf("sent %v", got)
+				}
+				if len(c.logged("went_back"))+len(c.logged("wrong_key")) != 0 {
+					t.Error("a wrong key")
+				}
+			})
 		}
 	}
 }
 
 func TestAPageThatIsNotAsExpectedIsNeverSent(t *testing.T) {
 	no := false
+	t.Parallel()
 	for kind, check := range map[string]string{"reworded": checkWording, "stuck": checkMark, "bare": checkMark,
 		"shifts": checkRest, "plain": checkFocus} {
-		c := dial(t, "first-run:"+kind, asked(t, &no))
-		began := time.Now()
-		got := c.until("a failure", is("failed"))
-		if got.Why != whyChanged || got.Line != "terms: "+check {
-			t.Errorf("%s: %q %q", kind, got.Why, got.Line)
-		}
-		if time.Since(began) > 6*time.Second {
-			t.Errorf("%s: took %v", kind, time.Since(began))
-		}
-		if sent := c.sent(); len(sent) != 0 {
-			t.Errorf("%s: sent %v", kind, sent)
-		}
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			c := dialWith(t, hasty, "first-run:"+kind, asked(t, &no))
+			if got := c.until("a failure", is("failed")); got.Why != whyChanged || got.Line != "terms: "+check {
+				t.Errorf("%q %q", got.Why, got.Line)
+			}
+			if sent := c.sent(); len(sent) != 0 {
+				t.Errorf("sent %v", sent)
+			}
+		})
 	}
 }
 
 func TestWithoutAnAnswerTheQuestionIsLeftAlone(t *testing.T) {
+	t.Parallel()
 	c := dial(t, "first-run:", asked(t, nil))
 	if got := c.until("a failure", is("failed")); got.Why != whyQuestion {
 		t.Fatalf("failed for %q", got.Why)
@@ -93,24 +98,32 @@ func TestWithoutAnAnswerTheQuestionIsLeftAlone(t *testing.T) {
 
 func TestAnUnknownPageEndsTheStartAndNamesNothingItSaw(t *testing.T) {
 	no := false
+	t.Parallel()
 	for kind, after := range map[string]string{"frozen": "colors", "moving": "colors", "another": "terms"} {
-		c := dial(t, "first-run:"+kind, asked(t, &no))
-		if got := c.until("a failure", is("failed")); got.Why != whyPage || got.Line != after {
-			t.Errorf("%s: %q after %q", kind, got.Why, got.Line)
-		}
-		for _, e := range c.all {
-			if strings.Contains(e.Line, "Ada") {
-				t.Errorf("%s: what was on the screen left the container", kind)
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			c := dialWith(t, hasty, "first-run:"+kind, asked(t, &no))
+			if got := c.until("a failure", is("failed")); got.Why != whyPage || got.Line != after {
+				t.Errorf("%q after %q", got.Why, got.Line)
 			}
+			for _, e := range c.all {
+				if strings.Contains(e.Line, "Ada") {
+					t.Error("what was on the screen left the container")
+				}
+			}
+		})
+	}
+	t.Run("returns", func(t *testing.T) {
+		t.Parallel()
+		c := dialWith(t, hasty, "first-run:returns", asked(t, &no))
+		if got := c.until("a failure", is("failed")); got.Why != whyChanged || got.Line != "terms: "+checkAgain {
+			t.Errorf("%q %q", got.Why, got.Line)
 		}
-	}
-	c := dial(t, "first-run:returns", asked(t, &no))
-	if got := c.until("a failure", is("failed")); got.Why != whyChanged || got.Line != "terms: "+checkAgain {
-		t.Errorf("a page that comes back: %q %q", got.Why, got.Line)
-	}
+	})
 }
 
 func TestAnAccountThatAlreadyAnsweredIsNotAskedAgain(t *testing.T) {
+	t.Parallel()
 	no := false
 	c := dial(t, "first-run:known-account", asked(t, &no))
 	c.begin()

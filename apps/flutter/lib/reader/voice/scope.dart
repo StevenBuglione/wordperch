@@ -42,17 +42,17 @@ class _OverMusic implements VoiceAudio {
   @override
   int get delay => _audio.delay;
   @override
-  Future<bool> hear(ValueChanged<Uint8List> chunk, {VoidCallback? lost}) =>
+  Future<Microphone> hear(ValueChanged<Uint8List> chunk, {Lost? lost}) =>
       _audio.hear(chunk, lost: lost);
   @override
   void stopHearing() => _audio.stopHearing();
   @override
   void play(Uint8List pcm, VoidCallback drained) => _audio.play(pcm, drained);
   @override
+  void chime(Uint8List pcm) => _audio.chime(pcm);
+  @override
   void silence() => _audio.silence();
   @override
-  void release() {
-    _audio.release();
-    _finish();
-  }
+  Future<void> release([Uint8List? last]) =>
+      _audio.release(last).whenComplete(_finish);
 }

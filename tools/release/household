@@ -1194,8 +1194,8 @@ def release_source(commit):
             with tarfile.open(archive) as tar:
                 tar.extractall(extracted, filter="data")
             run("rsync", "-a", "--delete", "--checksum",
-                "--exclude=.android-sdk", "--exclude=apps/flutter/.dart_tool",
-                "--exclude=apps/flutter/build", "--exclude=build",
+                # Kept in place, never left out: a tracked file may be called build too (plugins/fixtures/build).
+                "--filter=P .android-sdk", "--filter=P apps/flutter/.dart_tool", "--filter=P build",
                 str(extracted) + "/", str(src) + "/")
         sdk = src / ".android-sdk"
         if (HOME / "android-sdk").exists() and not sdk.is_symlink():

@@ -25,7 +25,15 @@ enum OrbState {
   failed,
 }
 
-enum LiveProblem { refused, microphone, dropped, away, unanswered, unheard }
+enum LiveProblem {
+  refused,
+  microphone,
+  unopened,
+  dropped,
+  away,
+  unanswered,
+  unheard,
+}
 
 typedef LiveCaption = ({String text, bool finished, bool stopped});
 
@@ -114,7 +122,8 @@ LiveProblem? _problem(Conversation talk) => switch (talk.phase) {
   TalkPhase.timedOut =>
     talk.noAnswer ? LiveProblem.unanswered : LiveProblem.unheard,
   TalkPhase.denied when !talk.microphoneDenied => LiveProblem.refused,
-  _ => talk.microphoneDenied ? LiveProblem.microphone : null,
+  _ when talk.microphoneDenied => LiveProblem.microphone,
+  _ => talk.microphoneFailed ? LiveProblem.unopened : null,
 };
 
 LiveCaption? _caption(Conversation talk, {required bool reader}) {

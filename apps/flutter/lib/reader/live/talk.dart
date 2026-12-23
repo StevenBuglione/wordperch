@@ -74,6 +74,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   bool lost = false;
   VoiceAgentInfo? _joined;
   int _opening = 0;
+  Future<void> _goodbye = Future.value();
   bool _saved = false;
   bool _resume = false, _spoken = false, _wasOpen = false, _closed = false;
 
@@ -217,7 +218,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  void _drop() {
+  void _drop({bool aloud = false}) {
     _opening++;
     final now = talk;
     if (now == null) return;
@@ -226,8 +227,9 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     _past.addAll(now.lines);
     now
       ..removeListener(_changed)
-      ..state.removeListener(_changed)
-      ..dispose();
+      ..state.removeListener(_changed);
+    if (aloud) _goodbye = now.hangUp();
+    now.dispose();
     talk = null;
     deeds?.removeListener(notifyListeners);
     deeds = null;
@@ -274,6 +276,9 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
 
   void tryAgain() {
     final now = talk;
+    if (problem == LiveProblem.microphone || problem == LiveProblem.unopened) {
+      return now?.openMicrophone();
+    }
     final wanted = agent;
     lost = _spoken = false;
     if (now?.phase == TalkPhase.dropped) {
@@ -379,7 +384,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     final moments = [
       for (final event in stage.show.kept()) event.toKept(by: agent?.name_),
     ];
-    _drop();
+    _drop(aloud: true);
     notifyListeners();
     try {
       final thread = _saved ? _thread : await _keep(moments);
@@ -425,7 +430,13 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     _entry = null;
     on.value = false;
     final player = listening?.item?.player;
-    if (_resume && player != null && !player.canPause) player.toggle();
+    if (_resume && player != null) {
+      unawaited(
+        _goodbye.then((_) {
+          if (!_closed && !on.value && !player.canPause) player.toggle();
+        }),
+      );
+    }
     _resume = false;
     notifyListeners();
   }
