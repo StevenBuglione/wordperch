@@ -4,6 +4,7 @@ mod error;
 mod history;
 mod migrate;
 mod migration;
+pub mod replace;
 pub mod snapshot;
 mod store;
 pub mod writes;
