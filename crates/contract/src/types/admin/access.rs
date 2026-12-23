@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::SignedInDeviceKind;
+use crate::types::SignedInDeviceKind;
 use crate::wire::Wire;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]

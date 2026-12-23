@@ -2,6 +2,8 @@
 
 #[path = "common/readers.rs"]
 mod readers;
+#[path = "common/restored.rs"]
+mod restored;
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
@@ -140,7 +142,7 @@ fn writes_after_a_snapshot_survive_a_rollback() {
     );
 
     let promoted = open(&run.promoted);
-    let mut expected = readers::read(&promoted, run.newest);
+    let mut expected = restored::after_a_restore(readers::read(&promoted, run.newest));
     let now = readers::read(&restored, run.newest);
     let notes = "notes and highlights";
     let edited = now[notes]

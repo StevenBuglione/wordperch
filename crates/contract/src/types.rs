@@ -1,5 +1,4 @@
 mod admin;
-mod admin_access;
 mod assistant;
 mod auth;
 mod authors;
@@ -32,10 +31,12 @@ mod speech;
 mod voice;
 
 pub use admin::{
-    AdminAiTasks, AdminCredential, AdminCredentialKind, AdminCredentialState, AdminDevice, AdminHome, AdminHomeChange,
-    AdminHomeDate, AdminHomeDateInput, AdminHomeEdition, AdminHomeEditionSource, AdminHomeRow, AdminHomeTheme,
-    AdminLibraries, AdminLibrary, AdminLibraryState, AdminMetadataJob, AdminMetadataJobs, AdminOverview, AdminReader,
-    AdminReaders, AgentDownloadApproval, AgentImage, AgentRecipe, AgentRecipeOrigin, AgentRecipeProblem,
+    AdminAccess, AdminAiTasks, AdminApproval, AdminApprovalFinish, AdminApprovalRequest, AdminApprovalRequests,
+    AdminApprovalStatus, AdminCredential, AdminCredentialKind, AdminCredentialState, AdminDecision,
+    AdminDecisionChoice, AdminDevice, AdminDeviceSecret, AdminHome, AdminHomeChange, AdminHomeDate, AdminHomeDateInput,
+    AdminHomeEdition, AdminHomeEditionSource, AdminHomeRow, AdminHomeTheme, AdminLibraries, AdminLibrary,
+    AdminLibraryState, AdminMetadataJob, AdminMetadataJobs, AdminOpenRequest, AdminOverview, AdminReader, AdminReaders,
+    AdminTrustRequest, AgentDownloadApproval, AgentImage, AgentRecipe, AgentRecipeOrigin, AgentRecipeProblem,
     AgentRecipeRegistry, AgentRecipeRegistryInput, AgentRecipes, AgentRun, AgentRunKind, AgentRunOutcome,
     AgentRuntimeStatus, AgentRuntimeStatusUpdates, ApiKey, ApiKeyCreated, ApiKeyInput, ApiKeyInputScopesItem,
     ApiKeyLibrary, ApiKeyList, ApiKeyUse, Approval, BackupOrigin, ContainerEngine, ContainerEngineKind, CuratorGrant,
@@ -56,14 +57,10 @@ pub use admin::{
     ServerInstall, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings,
     ServerSettingsReaderOpenCode, ServerUpdate, SettingInfo, SettingSpec, SettingType, SettingsChange, SetupChange,
     SetupFound, SetupProgress, SetupStep, SourceReplacementInput, SourceReplacementPreview,
-    SourceReplacementPreviewArchived, SourceReplacementResult, UsageSpend, UsageSummary, UsageSummaryCostsItem,
-    UsageSummaryLimits, WorkMatches, WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem,
-    WorkMatchesLinksItemLink, WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
-};
-pub use admin_access::{
-    AdminAccess, AdminApproval, AdminApprovalFinish, AdminApprovalRequest, AdminApprovalRequests, AdminApprovalStatus,
-    AdminDecision, AdminDecisionChoice, AdminDeviceSecret, AdminOpenRequest, AdminTrustRequest, TrustedAdminDevice,
-    TrustedAdminDevices,
+    SourceReplacementPreviewArchived, SourceReplacementResult, TrustedAdminDevice, TrustedAdminDevices, UsageSpend,
+    UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches, WorkMatchesDecisionsItem,
+    WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem, WorkMatchesLinksItemLink, WorkMatchesSuggestionsItem,
+    WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
 };
 pub use assistant::{
     AssistantActionReceipt, AssistantCandidateOption, AssistantCitation, AssistantTurnRequest, AssistantTurnResponse,
@@ -189,7 +186,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     notebook::register(registry);
     speech::register(registry);
     signed_in::register(registry);
-    admin_access::register(registry);
+    admin::register_access(registry);
     voice::agents::register(registry);
     register_sr_to_vo(registry);
     register_wo_to_xr(registry);
