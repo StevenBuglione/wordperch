@@ -14,9 +14,19 @@ import 'covers.dart';
 import 'heavy.dart';
 import 'memory.dart';
 import 'stage/books.dart';
+import 'tables.dart';
 import 'thinking/scripts.dart';
 
-enum SampleHistory { none, one, many, heavy, heavyLoose, heavyGone, heavyBare }
+enum SampleHistory {
+  none,
+  one,
+  many,
+  heavy,
+  heavyLoose,
+  heavyGone,
+  heavyBare,
+  tables,
+}
 
 class ChatPreviewState extends ChangeNotifier {
   SampleHistory _history = SampleHistory.many;
@@ -97,10 +107,15 @@ class ChatPreviewClient extends http.BaseClient {
       'costLine': 'Uses your Claude plan',
       'privacyLine': '',
       'models': [
-        _model('opus', 'Opus 5.6', 'Careful with long, layered books'),
-        _model('sonnet', 'Sonnet 5.6', 'Quick, and good for most questions'),
-        _model('haiku', 'Haiku 5.5', 'The fastest answers', thinks: false),
-        _model('fable', 'Fable 5.2', 'For the hardest questions'),
+        _model('opus', 'Opus 5.6', 'Most capable for ambitious work'),
+        _model('sonnet', 'Sonnet 5.6', 'Efficient for everyday tasks'),
+        _model(
+          'haiku',
+          'Haiku 5.5',
+          'Fastest for quick answers',
+          thinks: false,
+        ),
+        _model('fable', 'Fable 5.2', 'For your toughest challenges'),
       ],
     },
     {
@@ -111,8 +126,8 @@ class ChatPreviewClient extends http.BaseClient {
       'costLine': 'Uses your ChatGPT plan',
       'privacyLine': '',
       'models': [
-        _model('gpt-6.3', 'GPT-6.3', 'Strong on themes and connections'),
-        _model('gpt-6.1-sol', 'GPT-6.1 Sol', 'Short, direct answers'),
+        _model('gpt-6.3', 'GPT-6.3', 'Latest frontier agentic model'),
+        _model('gpt-6.1-sol', 'GPT-6.1 Sol', 'Fast and affordable model'),
       ],
     },
     {
@@ -302,7 +317,7 @@ class ChatPreviewClient extends http.BaseClient {
         'choice': _choice('claude', 'opus'),
         'createdAt': at,
         'updatedAt': at,
-        'preview': _preview(chat.turns.last.answer),
+        'preview': tablePreviews[chat.id] ?? _preview(chat.turns.last.answer),
         'messages': chat.turns.length * 2,
       };
       _messages[chat.id] = [
@@ -331,6 +346,7 @@ class ChatPreviewClient extends http.BaseClient {
     });
     add(bridgeChat(gate.body), cited: gate.cited);
     if (state.history == SampleHistory.one) return;
+    if (state.history == SampleHistory.tables) return tableChats.forEach(add);
     sampleChats.forEach(add);
   }
 
@@ -359,6 +375,9 @@ class ChatPreviewClient extends http.BaseClient {
     if (context.isNotEmpty) 'context': context,
     'parts': [
       {'type': 'text', 'text': body},
+      if (role == 'assistant' && thread == 'tables')
+        for (final (label, quote) in tableSources)
+          {'type': 'citation', 'label': label, 'quote': ?quote},
       if (cited != null)
         {
           'type': 'citation',
