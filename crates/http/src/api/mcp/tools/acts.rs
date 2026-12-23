@@ -125,9 +125,9 @@ pub(super) async fn act<S: Services>(
     plays: bool,
 ) -> Result<Answer, Fail> {
     let turn = api.floor.turn(&grant.reader, book);
-    let turn = turn.ok_or_else(|| failure("voice_reader_not_here"))?;
     let reader = scheduled(api, &grant.reader).await?;
     with_book_titled(api, &reader, book).await?;
+    let turn = turn.ok_or_else(|| failure("voice_reader_not_here"))?;
     let source = if grant.spoken {
         Source::Said(turn)
     } else {
