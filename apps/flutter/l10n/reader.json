@@ -2971,6 +2971,14 @@
     "en": "No AI is set up on this server yet. Ask the person who runs it to add one.",
     "es": "Este servidor aún no tiene ninguna IA. Pide a quien lo administra que añada una."
   },
+  "adminOpenRouterSwitch": {
+    "en": "Let readers use OpenRouter",
+    "es": "Permitir que los lectores usen OpenRouter"
+  },
+  "adminOpenRouterNote": {
+    "en": "Each reader adds their own key. Private books are never sent.",
+    "es": "Cada lector añade su propia clave. Los libros privados nunca se envían."
+  },
   "marketAddAi": {
     "en": "Add an AI",
     "es": "Añadir una IA"

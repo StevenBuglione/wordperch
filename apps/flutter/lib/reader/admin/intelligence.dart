@@ -153,27 +153,28 @@ class _OpenModels extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PhoneGroup([
-            PhoneToggle(
-              w.adminOpencodeSwitch,
-              open['on'] == true,
-              fixed ? null : allow,
+          if (open['on'] != true && !fixed)
+            PhoneGroup([
+              PhoneToggle(w.adminOpenRouterSwitch, false, allow),
+            ], footer: w.adminOpenRouterNote),
+          if (open['on'] == true)
+            PhoneGroup(
+              [
+                PhoneRow(
+                  w.settingsFreeModel,
+                  value: model ?? w.settingsNotSet,
+                  onTap: fixed ? null : () => change(context),
+                ),
+                if (!fixed)
+                  PhoneRow(
+                    w.adminFindFreeModels,
+                    disclosure: false,
+                    tint: Tones.of(context).accent,
+                    onTap: openFreeModels,
+                  ),
+              ],
+              footer: fixed ? '$freeTrade ${w.adminOpencodeFixed}' : freeTrade,
             ),
-          ], footer: openNote),
-          PhoneGroup([
-            PhoneRow(
-              w.settingsFreeModel,
-              value: model ?? w.settingsNotSet,
-              onTap: fixed ? null : () => change(context),
-            ),
-            if (!fixed)
-              PhoneRow(
-                w.adminFindFreeModels,
-                disclosure: false,
-                tint: Tones.of(context).accent,
-                onTap: openFreeModels,
-              ),
-          ], footer: fixed ? '$freeTrade ${w.adminOpencodeFixed}' : freeTrade),
         ],
       );
     }
