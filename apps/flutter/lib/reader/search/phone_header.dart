@@ -277,7 +277,6 @@ class _PinnedQuery extends StatelessWidget {
             Positioned.fill(
               top: -status,
               child: ScrollEdge(
-                top: true,
                 shade: .52,
                 strength: (constraints.scrollOffset / 32).clamp(0.0, 1.0),
               ),

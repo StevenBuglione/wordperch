@@ -239,6 +239,7 @@ class _ShelfPageView extends State<ShelfPageView> {
           const SliverToBoxAdapter(child: CollectionClearance()),
         ],
       ),
+      flows: true,
     );
   }
 }

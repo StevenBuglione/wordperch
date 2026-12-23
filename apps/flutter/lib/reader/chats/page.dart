@@ -9,7 +9,7 @@ import '../../ui/scroll_value.dart';
 import '../composer/header_fade.dart';
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
-import 'dock_edge.dart';
+import 'dock_line.dart';
 import 'first_chat.dart';
 import 'group.dart';
 import 'heading.dart';
@@ -116,7 +116,7 @@ class ChatsPageState extends State<ChatsPage> {
                     ],
                     SliverToBoxAdapter(
                       child: DockRoom(
-                        (_, top) => SizedBox(height: top + DockEdge.rest),
+                        (_, top) => SizedBox(height: top + DockRoom.rest),
                       ),
                     ),
                   ],
@@ -164,7 +164,6 @@ class ChatsPageState extends State<ChatsPage> {
               ),
             ),
           ),
-          const DockEdge(),
           UndoBar(rooms),
         ],
       );

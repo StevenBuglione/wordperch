@@ -6,7 +6,7 @@ import '../../data/discovery.dart';
 import '../../kit.dart';
 import '../i18n/language.dart';
 import 'cover.dart';
-import 'dock_edge.dart';
+import 'dock_line.dart';
 import 'rooms.dart';
 
 class FirstChat extends StatefulWidget {

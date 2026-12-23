@@ -51,7 +51,7 @@ Future<void> _start() async {
   final storage = DeviceStorage({
     'welcomed': '1',
     'ui.language': 'en',
-    if (query['theme'] == 'paper') 'mode': 'PAPER',
+    if (query['theme'] case final theme?) 'mode': theme.toUpperCase(),
   });
   await storage.isolate(() async {
     WidgetsFlutterBinding.ensureInitialized();

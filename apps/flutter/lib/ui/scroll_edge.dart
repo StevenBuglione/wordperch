@@ -10,14 +10,12 @@ import 'tones.dart';
 class ScrollEdge extends StatelessWidget {
   const ScrollEdge({
     super.key,
-    required this.top,
     this.strength = 1,
     this.shade = .12,
     this.blur,
     this.topPlateau = .55,
   });
 
-  final bool top;
   final double strength, shade;
   final double? blur;
   final double topPlateau;
@@ -30,30 +28,26 @@ class ScrollEdge extends StatelessWidget {
         AccessScope.opaque(context) ||
         tone == Tones.contrast ||
         MediaQuery.highContrastOf(context);
-    final sigma = blur ?? (top ? 14.0 : 8.0);
-    final from = top ? Alignment.topCenter : Alignment.bottomCenter;
-    final to = top ? Alignment.bottomCenter : Alignment.topCenter;
+    final sigma = blur ?? 14.0;
 
     Widget taper(Color color, double opacity, {BlendMode? blend}) =>
         DecoratedBox(
           decoration: BoxDecoration(
             backgroundBlendMode: blend,
             gradient: LinearGradient(
-              begin: from,
-              end: to,
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
               colors: [
                 for (final weight in const [1.0, 1.0, .86, .23, 0.0])
                   color.withValues(alpha: weight * opacity * strength),
               ],
-              stops: top
-                  ? [
-                      0,
-                      topPlateau,
-                      topPlateau + (1 - topPlateau) * .22,
-                      topPlateau + (1 - topPlateau) * .69,
-                      1,
-                    ]
-                  : const [0, .58, .78, .93, 1],
+              stops: [
+                0,
+                topPlateau,
+                topPlateau + (1 - topPlateau) * .22,
+                topPlateau + (1 - topPlateau) * .69,
+                1,
+              ],
             ),
           ),
         );
@@ -98,7 +92,6 @@ class StatusEdge extends StatelessWidget {
             ? (scroll.offset / 52).clamp(0.0, 1.0)
             : 0,
         builder: (_, strength, _) => ScrollEdge(
-          top: true,
           blur: 6,
           shade: .38,
           topPlateau: .48,

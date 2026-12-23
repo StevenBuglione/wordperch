@@ -224,12 +224,7 @@ class _BookDetails extends State<BookDetails> {
                     _BookArrival(
                       child: Pending(
                         view,
-                        (v) => phone
-                            ? DockContent(
-                                clearance: clearance,
-                                child: content(v, clearance),
-                              )
-                            : content(v, clearance),
+                        (v) => content(v, clearance),
                         waiting:
                             phone &&
                                 (!d.short ||

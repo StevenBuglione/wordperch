@@ -73,7 +73,6 @@ class BookScrollEdge extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           ScrollEdge(
-            top: true,
             strength: strength,
             shade: .12 + compact * .62,
             topPlateau: child == null

@@ -16,7 +16,7 @@ import '../../ui/cover_tint.dart';
 import '../../ui/shimmer.dart';
 import '../../ui/wp_glyph.dart';
 import '../chat/answer_text.dart';
-import '../chats/dock_edge.dart';
+import '../chats/dock_line.dart';
 import '../chats/words.dart' show chatDay;
 import '../components.dart';
 import '../i18n/language.dart';

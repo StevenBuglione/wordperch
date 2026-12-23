@@ -8,7 +8,7 @@ import '../account_controls.dart' show confirmChange;
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
 import 'arriving.dart';
-import 'dock_edge.dart';
+import 'dock_line.dart';
 import 'page.dart';
 import 'room_page.dart';
 import 'rooms.dart';

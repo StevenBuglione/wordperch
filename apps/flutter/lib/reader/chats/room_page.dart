@@ -15,7 +15,7 @@ import '../phone_chrome.dart';
 import 'actions.dart';
 import 'cards.dart';
 import 'cover.dart';
-import 'dock_edge.dart';
+import 'dock_line.dart';
 import 'group.dart';
 import 'heading.dart';
 import 'known.dart';
@@ -159,7 +159,7 @@ class RoomPageState extends State<RoomPage> {
                   SliverToBoxAdapter(child: _marks(context, found)),
                 SliverToBoxAdapter(
                   child: DockRoom(
-                    (_, top) => SizedBox(height: top + DockEdge.rest),
+                    (_, top) => SizedBox(height: top + DockRoom.rest),
                   ),
                 ),
               ],
@@ -182,7 +182,6 @@ class RoomPageState extends State<RoomPage> {
             ),
           ),
           Positioned(top: 6, left: 20, right: 20, child: _bar(context)),
-          const DockEdge(),
           UndoBar(rooms),
         ],
       );

@@ -9,13 +9,12 @@ class PhoneGlass extends StatefulWidget {
     required this.radius,
     required this.overArtwork,
     required this.dock,
-    this.captioned = false,
     required this.child,
     super.key,
   });
 
   final double radius;
-  final bool overArtwork, dock, captioned;
+  final bool overArtwork, dock;
   final Widget child;
 
   @override
@@ -66,9 +65,7 @@ class _PhoneGlassState extends State<PhoneGlass> {
         borderRadius: corners,
         child: BackdropFilter(
           enabled: !moving,
-          filter: widget.captioned
-              ? _captioned
-              : widget.dock
+          filter: widget.dock
               ? _dock
               : widget.overArtwork
               ? _art
@@ -148,8 +145,7 @@ ui.ImageFilter _material(
   );
 }
 
-final _captioned = _material(5.4, .30, .56, 36, opacity: .95);
-final _dock = _material(3.3, .23, .46, 37, opacity: .82);
+final _dock = _material(14, .24, .5, 34);
 final _art = _material(11, .37, .70, 23);
 final _control = _material(14, .34, .46, 26);
 final _menu = _material(22, .26, .35, 33);

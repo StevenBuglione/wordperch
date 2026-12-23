@@ -514,7 +514,7 @@ class AskPageState extends State<AskPage> {
               );
               if (conversation) {
                 final showCover = m.messages.isEmpty && m.bookContext != null;
-                if (portrait) {
+                if (display.mobile) {
                   final edge = PhoneChrome.backgroundOf(context);
                   return Stack(
                     fit: StackFit.expand,
@@ -528,7 +528,7 @@ class AskPageState extends State<AskPage> {
                         child: IgnorePointer(
                           child: BookLight(
                             widget.session,
-                            showCover ? m.book : null,
+                            portrait && showCover ? m.book : null,
                             ColoredBox(
                               color: Tones.of(
                                 context,

@@ -401,12 +401,8 @@ class _CollectionPage extends State<CollectionPage> {
           else
             CoverGrid(widget.session, visible, openBook),
           SliverToBoxAdapter(
-            child: SizedBox(
-              height: d.mobile && CollectionChrome.of(context) != null
-                  ? d.short
-                        ? 76
-                        : 148
-                  : 40,
+            child: Column(
+              children: [gap(d.mobile ? 6 : 40), const CollectionClearance()],
             ),
           ),
         ],
@@ -424,7 +420,7 @@ class _CollectionPage extends State<CollectionPage> {
       return BookLight(
         widget.session,
         focus,
-        touch ? SafeArea(child: list) : list,
+        touch ? SafeArea(bottom: !d.mobile, child: list) : list,
         dim: widget.sheet
             ? .21
             : touch

@@ -27,6 +27,16 @@ Pin the SDK and package lock for review. Use [flutter_lints](https://pub.dev/pac
 
 Install a candidate when a feature exercises it. Record the tested version, platform, remaining risks and fallback with that feature. A package listing or a successful build is insufficient for native qualification.
 
+## Nothing behind the bottom bar
+
+On a phone, a page's content scrolls to the bottom edge of the screen, under the tab bar, the book player, the write button and the message box. Only those glass pills float over it. Never put a fade, gradient, scrim, solid band, blurred strip or safe-area gap between a page and the bar.
+
+- End a scrolling page with empty space, so its last item stops above the bar: `CollectionClearance` on pushed pages, `PhoneChrome.clearanceOf` on tab pages and `DockRoom` on Chats. Don't end it with a bottom `SafeArea`, which cuts the page off above the home bar. `Subpage` needs `flows: true` for the same reason.
+- If words behind a pill make it hard to read, change the glass in `lib/ui/phone_glass.dart` or `lib/ui/glass_surface.dart`, so every page changes together. High contrast and reduced transparency make the pills solid.
+- `ScrollEdge` belongs at the top of a page only.
+
+`test/bottom_bar_background_test.dart` opens the phone pages in every appearance and fails if anything is painted there, or if a page stops short of the screen edge. Add a new phone page to it.
+
 ## Reproduce
 
 Run `tools/dev/flutter-review check` for a locked package restore, format check, analyzer and Flutter tests. [Build the side-by-side review](../../apps/flutter/README.md) for visual and input checks. The sample assets are versioned with their font licenses. Never commit captures, household inventory or private data.

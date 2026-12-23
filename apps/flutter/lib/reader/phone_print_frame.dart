@@ -75,7 +75,7 @@ class PhonePrintFrame extends StatelessWidget {
                 left: 0,
                 right: 0,
                 height: safe.top + 36,
-                child: const ScrollEdge(top: true, shade: .54),
+                child: const ScrollEdge(shade: .54),
               ),
             Positioned(
               top: safe.top + 10,

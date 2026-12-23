@@ -10,7 +10,6 @@ import '../../ui/paper_glow.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
 import '../chats/arriving.dart';
-import '../chats/dock_edge.dart';
 import '../chats/line.dart';
 import '../chats/waiting.dart';
 import '../i18n/language.dart';
@@ -113,7 +112,6 @@ class ChatPage extends StatelessWidget {
                 },
               ),
             ),
-            if (!desk.empty) ?DockEdge.within(context),
             if (!desk.empty)
               Positioned(
                 top: -edge.top,

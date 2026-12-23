@@ -33,6 +33,7 @@ Future<void> showBookGrid(BuildContext context, String title, CoverGrid grid) =>
               const SliverToBoxAdapter(child: CollectionClearance()),
             ],
           ),
+          flows: true,
         ),
       ),
       allowSnapshotting: false,

@@ -179,7 +179,7 @@ class WorkspaceFrame extends StatelessWidget {
                     button: d.mobile ? account : null,
                     homeActions: d.mobile ? actions : null,
                     clearance: underBar ? bottom + underlap : 0,
-                    backgroundInsets: portrait && selected == Destination.ask
+                    backgroundInsets: d.mobile && selected == Destination.ask
                         ? EdgeInsets.only(
                             top: statusHeight,
                             bottom: chatBar == null
@@ -193,18 +193,6 @@ class WorkspaceFrame extends StatelessWidget {
                   ),
                 ),
               ),
-              if (portrait && browse && visible && !keyboard)
-                Positioned(
-                  bottom: -underlap,
-                  left: 0,
-                  right: 0,
-                  height: underlap + 40,
-                  child: const ScrollEdge(
-                    top: false,
-                    shade: .07,
-                    strength: .34,
-                  ),
-                ),
               if (portrait && selected == Destination.home)
                 StatusEdge(homeScroll),
               if (chatBar case final bar?)

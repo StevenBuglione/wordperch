@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../i18n/language.dart';
-import 'dock_edge.dart';
+import 'dock_line.dart';
 import 'rooms.dart';
 
 class UndoBar extends StatelessWidget {

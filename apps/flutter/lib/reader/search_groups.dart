@@ -132,6 +132,7 @@ class _GroupIndex extends State<GroupIndex> {
           ? context.words.appTabAuthors
           : context.words.appTabSeries,
       body,
+      flows: true,
     );
   }
 }

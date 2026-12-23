@@ -106,7 +106,7 @@ class _PlayerLift extends State<PlayerLift>
           builder: (context, _) {
             final up = rise.value;
             if (up == 0 || origin == null) {
-              return GlassSurface.dock(captioned: true, child: widget.row);
+              return GlassSurface.dock(child: widget.row);
             }
             final frame = window(up);
             return Stack(
@@ -180,7 +180,6 @@ class _LiftedPlayer extends StatelessWidget {
             children: [
               if (reveal < 1)
                 GlassSurface.dock(
-                  captioned: true,
                   radius: radius,
                   child: const SizedBox.expand(),
                 ),
