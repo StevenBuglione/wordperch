@@ -25,16 +25,17 @@ use super::super::super::Api;
 use super::super::super::account::Stop;
 use super::super::super::book::with_book_titled;
 use super::super::super::catalog::scheduled;
+use super::acts;
 use super::notebook::{agent_note, kept_notes};
 use super::{Fail, books_json, failure, search};
 use crate::hosts::ReaderAccounts;
 use crate::{Ports, Services};
 
-struct Answer {
-    json: String,
-    count: Option<i32>,
-    summary: String,
-    card: Option<Json>,
+pub(super) struct Answer {
+    pub(super) json: String,
+    pub(super) count: Option<i32>,
+    pub(super) summary: String,
+    pub(super) card: Option<Json>,
 }
 
 impl From<Told> for Answer {
@@ -75,7 +76,7 @@ pub(in super::super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnG
     match run(api, grant, call).await {
         Ok(answer) => {
             let sent = i32::try_from(utf16::utf16_len(&answer.json)).unwrap_or(i32::MAX);
-            if !grant.afford(sent) {
+            if !grant.afford(sent) && !call.tool.write {
                 return refused("turn_budget_used");
             }
             grant.emit(ToolEvent {
@@ -142,6 +143,10 @@ async fn book_tool<S: Services>(
         .is_some_and(|asked| !utf16::is_blank(&asked) && asked != book)
     {
         return Err(failure("book_not_in_turn"));
+    }
+    if let Some(command) = acts::command(name, args)? {
+        admitted(api, grant).await?;
+        return acts::act(api, grant, book, command, args.flag("play")?.unwrap_or(false)).await;
     }
     let left = grant.chars_left();
     match name {

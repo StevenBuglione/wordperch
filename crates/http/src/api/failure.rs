@@ -112,6 +112,7 @@ fn missing(code: &str) -> Option<u16> {
         | "loan_not_found"
         | "speaker_not_found"
         | "voice_agent_not_found"
+        | "voice_action_not_found"
         | "ai_provider_not_found" => 404,
         _ => return None,
     })
@@ -193,6 +194,8 @@ fn conflicts(code: &str) -> Option<u16> {
         | "loan_exists"
         | "speech_destination_changed"
         | "voice_destination_changed"
+        | "voice_action_changed"
+        | "voice_action_expired"
         | "loan_renewed"
         | "borrower_has_book" => 409,
         _ => return None,

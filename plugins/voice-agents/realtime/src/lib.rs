@@ -22,6 +22,9 @@ use playback::Playback;
 use session::{refusal, setup};
 use turns::{Answers, Hearing};
 
+const ACTIONS: [&str; 9] = [
+    "pause", "continue", "back", "forward", "chapter", "return", "bookmark", "note", "undo",
+];
 const MOST_SOUND: usize = 1 << 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,7 +57,7 @@ impl Translator for Realtime {
             reasoning: false,
             chooses_model: true,
             images: false,
-            actions: vec!["bookmark".into()],
+            actions: ACTIONS.map(str::to_owned).to_vec(),
         }
     }
 

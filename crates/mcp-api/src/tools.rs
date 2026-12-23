@@ -52,7 +52,7 @@ impl Tool {
 pub trait Tools<D: Db> {
     fn explain(reason: &str) -> String;
 
-    fn turn_names(book: bool) -> Vec<&'static str>;
+    fn turn_names(book: bool, acts: bool) -> Vec<&'static str>;
 
     fn turn_title(name: &str) -> &'static str;
 }

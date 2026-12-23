@@ -50,7 +50,7 @@ handle: func(input: input) -> list<output>;
 - **`protocol`** lists what the translator may write:
   - `NOTHING`: no input at all.
   - `PROMPT`: the request's text, once, then the end of input.
-  - `LINES`: JSON messages. Each must match one of the listed shapes, in which `$text`, `$number`, `$id` and `$refusal`
+  - `LINES`: JSON messages. Each must match one of the listed shapes, in which `$text`, `$action`, `$number`, `$id` and `$refusal`
     are the only parts that may vary, and `?` marks a field that may be left out. Sandbox, tool and MCP fields are
     fixed values here.
 - **`supply`** is for a program WordPerch doesn't ship a recipe for: its name, vendor and terms, the vendor's https

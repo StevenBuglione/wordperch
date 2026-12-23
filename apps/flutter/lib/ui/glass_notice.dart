@@ -9,7 +9,13 @@ import 'typography.dart';
 
 final _active = Expando<OverlayEntry>();
 
-void showGlassNotice(BuildContext context, String label) {
+typedef NoticeAction = ({String label, VoidCallback tap});
+
+void showGlassNotice(
+  BuildContext context,
+  String label, {
+  NoticeAction? action,
+}) {
   final overlay = Overlay.of(context);
   final tone = Tones.of(
     context,
@@ -29,15 +35,18 @@ void showGlassNotice(BuildContext context, String label) {
   }
 
   entry = OverlayEntry(
-    builder: (_) =>
-        ToneScope(tone, child: _Notice(label, isLong, route, close)),
+    builder: (_) => ToneScope(
+      tone,
+      child: _Notice(label, isLong, route, close, action: action),
+    ),
   );
   _active[overlay] = entry;
   overlay.insert(entry);
 }
 
 class _Notice extends StatefulWidget {
-  const _Notice(this.label, this.isLong, this.route, this.close);
+  const _Notice(this.label, this.isLong, this.route, this.close, {this.action});
+  final NoticeAction? action;
   final String label;
   final bool isLong;
   final ModalRoute<Object?>? route;
@@ -53,7 +62,13 @@ class _NoticeState extends State<_Notice> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    timer = Timer(Duration(seconds: widget.isLong ? 7 : 3), () {
+    final shown = switch ((widget.action, widget.isLong)) {
+      (null, false) => 3,
+      (null, true) => 7,
+      (_, false) => 20,
+      (_, true) => 60,
+    };
+    timer = Timer(Duration(seconds: shown), () {
       unawaited(fade.reverse().whenComplete(widget.close));
     });
     widget.route?.secondaryAnimation?.addStatusListener(leave);
@@ -90,6 +105,7 @@ class _NoticeState extends State<_Notice> with SingleTickerProviderStateMixin {
     left: 18,
     right: 18,
     child: IgnorePointer(
+      ignoring: widget.action == null,
       child: Align(
         alignment: Alignment.topCenter,
         child: FadeTransition(
@@ -105,11 +121,34 @@ class _NoticeState extends State<_Notice> with SingleTickerProviderStateMixin {
                     horizontal: 18,
                     vertical: 13,
                   ),
-                  child: text(
-                    widget.label,
-                    16,
-                    weight: FontWeight.w500,
-                    align: TextAlign.center,
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 6,
+                    children: [
+                      text(
+                        widget.label,
+                        16,
+                        weight: FontWeight.w500,
+                        align: TextAlign.center,
+                      ),
+                      if (widget.action case final action?)
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(44, 44),
+                            foregroundColor: GlassSurface.selection(context),
+                          ),
+                          onPressed: () {
+                            widget.close();
+                            action.tap();
+                          },
+                          child: Text(
+                            action.label,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),

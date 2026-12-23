@@ -72,6 +72,7 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
             "metadata_import_receipt",
             "display_command_receipt",
             "shared_reading_receipt",
+            "voice_action",
         ],
     ),
     (

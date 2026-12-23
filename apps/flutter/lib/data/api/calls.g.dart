@@ -2138,6 +2138,16 @@ final class ApiCalls {
     return _decode(() => VoiceAgents.fromJson(_json(reply) as Json));
   }
 
+  Future<VoiceReceipt> getMeVoiceAction({required String id, String? reader}) async {
+    final reply = await api.call(Operation.getMeVoiceAction, path: {'id': id}, reader: reader);
+    return _decode(() => VoiceReceipt.fromJson(_json(reply) as Json));
+  }
+
+  Future<VoiceReceipt> undoMeVoiceAction({required String id, String? reader}) async {
+    final reply = await api.call(Operation.undoMeVoiceAction, path: {'id': id}, reader: reader);
+    return _decode(() => VoiceReceipt.fromJson(_json(reply) as Json));
+  }
+
   Future<Reply> sampleMeVoiceAgent({required String agent, required VoiceSampleRequest body, String? reader}) async {
     return api.call(Operation.sampleMeVoiceAgent, path: {'agent': agent}, body: body.toJson(), reader: reader);
   }
@@ -2655,6 +2665,8 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.testAdminVoice, 200) => VoiceTest.fromJson(json as Json),
     (Operation.getMeVoiceAgents, 200) => VoiceAgents.fromJson(json as Json),
     (Operation.setMeVoiceAgent, 200) => VoiceAgents.fromJson(json as Json),
+    (Operation.getMeVoiceAction, 200) => VoiceReceipt.fromJson(json as Json),
+    (Operation.undoMeVoiceAction, 200) => VoiceReceipt.fromJson(json as Json),
     (Operation.release, 200) => ServerRelease.fromJson(json as Json),
     (Operation.readerJobs, 200) => ServerJobs.fromJson(json as Json),
     (Operation.readerSearch, 200) => SearchResults.fromJson(json as Json),

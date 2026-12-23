@@ -2103,6 +2103,190 @@
     "en": "It can add a bookmark here when you ask.",
     "es": "Puede añadir un marcador aquí si se lo pides."
   },
+  "voiceActions": {
+    "en": "When you ask, it can pause or continue, move around the book, add a bookmark, write a note and undo.",
+    "es": "Si se lo pides, puede pausar o continuar, moverse por el libro, añadir un marcador, escribir una nota y deshacer."
+  },
+  "voiceBackHere": {
+    "en": "Back to where you were",
+    "es": "Volver a donde estabas"
+  },
+  "voiceMoved": {
+    "en": "Moved in the book.",
+    "es": "Has cambiado de lugar en el libro."
+  },
+  "voiceMovedTo": {
+    "en": "You’re in chapter %1$d.",
+    "es": "Estás en el capítulo %1$d."
+  },
+  "voiceReturned": {
+    "en": "You’re back where you were.",
+    "es": "Has vuelto a donde estabas."
+  },
+  "voiceMovedFirst": {
+    "en": "That’s the start of the book.",
+    "es": "Es el principio del libro."
+  },
+  "voiceMovedLast": {
+    "en": "That’s the end of the book.",
+    "es": "Es el final del libro."
+  },
+  "voicePausedReading": {
+    "en": "Reading paused.",
+    "es": "Lectura en pausa."
+  },
+  "voiceReadingOn": {
+    "en": "Reading on.",
+    "es": "Sigue la lectura."
+  },
+  "voiceNoteAsk": {
+    "en": "Save this note?",
+    "es": "¿Guardar esta nota?"
+  },
+  "voiceNoteSaved": {
+    "en": "Note saved.",
+    "es": "Nota guardada."
+  },
+  "voiceNoteFailed": {
+    "en": "The note couldn’t be saved.",
+    "es": "No se pudo guardar la nota."
+  },
+  "voiceNoteUndone": {
+    "en": "Note removed.",
+    "es": "Nota eliminada."
+  },
+  "voiceBookmarkUndone": {
+    "en": "Bookmark removed.",
+    "es": "Marcador eliminado."
+  },
+  "voiceBookmarkAlready": {
+    "en": "This place already has a bookmark.",
+    "es": "Este lugar ya tiene un marcador."
+  },
+  "voiceSavingNow": {
+    "en": "One moment…",
+    "es": "Un momento…"
+  },
+  "voiceUndo": {
+    "en": "Undo",
+    "es": "Deshacer"
+  },
+  "voiceChapterAsk": {
+    "en": "Go to chapter %1$d?",
+    "es": "¿Ir al capítulo %1$d?"
+  },
+  "voiceMoveAsk": {
+    "en": "Go there?",
+    "es": "¿Ir allí?"
+  },
+  "voiceBackAsk": {
+    "en": "Go back?",
+    "es": "¿Volver atrás?"
+  },
+  "voiceForwardAsk": {
+    "en": "Go forward?",
+    "es": "¿Avanzar?"
+  },
+  "voiceReturnAsk": {
+    "en": "Go back to where you were?",
+    "es": "¿Volver a donde estabas?"
+  },
+  "voiceBookmarkAsk": {
+    "en": "Bookmark this place?",
+    "es": "¿Añadir un marcador aquí?"
+  },
+  "voicePauseAsk": {
+    "en": "Pause reading?",
+    "es": "¿Pausar la lectura?"
+  },
+  "voiceReadAsk": {
+    "en": "Read aloud from here?",
+    "es": "¿Leer en voz alta desde aquí?"
+  },
+  "voiceUndoAsk": {
+    "en": "Undo the last one?",
+    "es": "¿Deshacer lo último?"
+  },
+  "commonYes": {
+    "en": "Yes",
+    "es": "Sí"
+  },
+  "commonNo": {
+    "en": "No",
+    "es": "No"
+  },
+  "voiceAheadAsk": {
+    "en": "That’s past where you’ve read. Go there anyway?",
+    "es": "Está más adelante de lo que has leído. ¿Ir de todos modos?"
+  },
+  "voiceAheadGo": {
+    "en": "Go there",
+    "es": "Ir allí"
+  },
+  "voiceAheadStay": {
+    "en": "Stay here",
+    "es": "Quedarse aquí"
+  },
+  "voiceUnclearAction": {
+    "en": "I’m not sure what to do. Try “go back two paragraphs” or “bookmark this”.",
+    "es": "No está claro qué hacer. Prueba con «retrocede dos párrafos» o «marca esto»."
+  },
+  "voiceUnclearBack": {
+    "en": "Back a paragraph, or back to where you were? Say which one.",
+    "es": "¿Un párrafo atrás o a donde estabas? Di cuál."
+  },
+  "voiceUnclearChapter": {
+    "en": "Which chapter? Say its number, or “next chapter”.",
+    "es": "¿Qué capítulo? Di su número o «siguiente capítulo»."
+  },
+  "voiceUnclearPassage": {
+    "en": "It isn’t clear which passage you mean, so nothing was saved. Try again.",
+    "es": "No está claro a qué pasaje te refieres, así que no se guardó nada. Inténtalo de nuevo."
+  },
+  "voiceUnclearWords": {
+    "en": "What should the note say? Start with “note that”.",
+    "es": "¿Qué debe decir la nota? Empieza con «anota que»."
+  },
+  "voiceActFailed": {
+    "en": "That didn’t work.",
+    "es": "No funcionó."
+  },
+  "voiceActMovedDevice": {
+    "en": "You’re talking on another device now, so nothing was changed here.",
+    "es": "Ahora hablas desde otro dispositivo, así que aquí no se cambió nada."
+  },
+  "voiceActBookChanged": {
+    "en": "This book was updated. Open it again first.",
+    "es": "Este libro se actualizó. Vuelve a abrirlo primero."
+  },
+  "voiceActSignIn": {
+    "en": "Sign in again to do that.",
+    "es": "Vuelve a iniciar sesión para hacerlo."
+  },
+  "voiceActNowhere": {
+    "en": "There’s no earlier place to go back to.",
+    "es": "No hay un lugar anterior al que volver."
+  },
+  "voiceActNothing": {
+    "en": "There’s nothing to undo.",
+    "es": "No hay nada que deshacer."
+  },
+  "voiceUndoChanged": {
+    "en": "It was changed since, so it was kept.",
+    "es": "Se modificó después, así que se conservó."
+  },
+  "voiceUndoExpired": {
+    "en": "It’s too late to undo this here. You can remove it yourself in this book’s notes and bookmarks.",
+    "es": "Ya es tarde para deshacerlo aquí. Puedes quitarlo en las notas y los marcadores de este libro."
+  },
+  "voiceNotSure": {
+    "en": "The connection dropped, so we can’t tell yet if it was saved.",
+    "es": "Se perdió la conexión y aún no sabemos si se guardó."
+  },
+  "voiceCheck": {
+    "en": "Check",
+    "es": "Comprobar"
+  },
   "voiceBookmarked": {
     "en": "Bookmark added.",
     "es": "Marcador añadido."

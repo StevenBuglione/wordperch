@@ -197,14 +197,24 @@ Future<T?> showPanel<T>(BuildContext context, Widget child) {
   );
 }
 
-void toast(BuildContext context, String label) {
+void toast(BuildContext context, String label, {NoticeAction? action}) {
   if (displayOf(context).mobile) {
-    showGlassNotice(context, label);
+    showGlassNotice(context, label, action: action);
     return;
   }
   ScaffoldMessenger.of(context)
     ..clearSnackBars()
-    ..showSnackBar(SnackBar(content: Text(label)));
+    ..showSnackBar(
+      SnackBar(
+        content: Text(label),
+        duration: action == null
+            ? const Duration(seconds: 4)
+            : const Duration(seconds: 20),
+        action: action == null
+            ? null
+            : SnackBarAction(label: action.label, onPressed: action.tap),
+      ),
+    );
 }
 
 class DetailHeading extends InheritedWidget {

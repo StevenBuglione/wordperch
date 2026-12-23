@@ -5,14 +5,20 @@
     reason = "tests stop at the first failure, and the delay tests print what they measured"
 )]
 
+#[path = "intelligence_voice/actions.rs"]
+mod actions;
 #[path = "intelligence_voice/agents.rs"]
 mod agents;
 #[path = "../../../plugins/harnesses/codex/src/service.rs"]
 mod app_server;
+#[path = "intelligence_voice/asking.rs"]
+mod asking;
 #[path = "intelligence_voice/delay.rs"]
 mod delay;
 #[path = "../../../plugins/samples/hello-talk/src/service.rs"]
 mod hello_talk;
+#[path = "intelligence_voice/keeping.rs"]
+mod keeping;
 #[path = "intelligence_voice/live.rs"]
 mod live;
 #[path = "intelligence_voice/samples.rs"]
@@ -21,6 +27,8 @@ mod samples;
 mod sessions;
 #[path = "support/shelf.rs"]
 mod shelf;
+#[path = "intelligence_voice/together.rs"]
+mod together;
 #[path = "intelligence_voice/world.rs"]
 mod world;
 

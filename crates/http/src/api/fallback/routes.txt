@@ -387,6 +387,10 @@ health
               (method:PUT) *
               sample
                 (method:POST) *
+          actions
+            {id}
+              (method:GET) *
+              (method:DELETE) *
           live
             (method:GET)
               (header:Connection = Upgrade)
