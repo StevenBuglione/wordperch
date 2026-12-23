@@ -1,0 +1,70 @@
+import 'package:flutter/semantics.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/phone_pages.dart';
+import 'support/phone_tour.dart';
+import 'support/steady_binding.dart';
+
+List<String> _readOut(WidgetTester tester) {
+  final found = <String>[];
+  void look(SemanticsNode node) {
+    final data = node.getSemanticsData();
+    found.add('${node.rect} ${data.label} ${data.flagsCollection}');
+    node.visitChildren((child) {
+      look(child);
+      return true;
+    });
+  }
+
+  final owner = tester.binding.renderViews.first.owner!.semanticsOwner!;
+  look(owner.rootSemanticsNode!);
+  return found;
+}
+
+void main() {
+  final binding = SteadyTestBinding.ensureInitialized();
+  setUpAll(PhoneTour.loadFonts);
+
+  for (final (name, words) in [
+    ('Server name', ['Server name', 'Name', 'Save', 'Cancel']),
+    ('Server update', ['This server', 'Newest', 'Last checked']),
+  ]) {
+    testWidgets('$name opens in light mode with a screen reader on', (
+      tester,
+    ) async {
+      final page = phonePages.firstWhere((page) => page.name == name);
+      final read = <String, (List<String>, List<String>)>{};
+      final again = <String, int>{};
+      for (final appearance in ['DARK', 'PAPER']) {
+        final before = binding.semanticsFinishedAgain;
+        await PhoneTour.run(
+          tester,
+          (tour) async {
+            await page.open(tour);
+            for (final word in words) {
+              expect(find.bySemanticsLabel(RegExp(word)), findsWidgets);
+            }
+            final sheet = _readOut(tester);
+            Navigator.of(tour.context).pop();
+            await tour.settle();
+            expect(find.bySemanticsLabel('People'), findsOneWidget);
+            read[appearance] = (sheet, _readOut(tester));
+          },
+          screen: const Size(402, 874),
+          appearance: appearance,
+        );
+        again[appearance] = binding.semanticsFinishedAgain - before;
+      }
+      expect(read['PAPER']!.$1, read['DARK']!.$1);
+      expect(read['PAPER']!.$2, read['DARK']!.$2);
+      expect(
+        again['PAPER'],
+        greaterThan(0),
+        reason:
+            'Flutter finished the frame by itself. If it now has the fix from '
+            'flutter/flutter#192724, delete SteadySemantics.',
+      );
+    });
+  }
+}
