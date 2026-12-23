@@ -1,4 +1,5 @@
 use std::pin::Pin;
+use std::time::Duration;
 
 use crate::live::Behind;
 use wordperch_harness_api::{Conversation, Failure, Input, Output, Thinking, VoiceName, VoiceSpec};
@@ -79,6 +80,13 @@ pub struct Abilities {
     pub thinking: Thinking,
 }
 
+impl Abilities {
+    pub fn voice(&self, picked: Option<&str>) -> Option<String> {
+        let named = picked.and_then(|id| self.voices.iter().find(|voice| voice.id == id));
+        named.or_else(|| self.voices.first()).map(|voice| voice.id.clone())
+    }
+}
+
 impl From<&VoiceSpec> for Abilities {
     fn from(spec: &VoiceSpec) -> Self {
         Self {
@@ -124,6 +132,9 @@ pub struct Refusal {
 pub trait Talking: std::fmt::Debug + Send {
     fn say(&mut self, input: Input) -> Pending<'_, ()>;
     fn heard(&mut self) -> Pending<'_, Option<Output>>;
+    fn waited(&self) -> Option<Duration> {
+        None
+    }
     fn close(self: Box<Self>) -> Pending<'static, ()>;
 }
 
@@ -131,5 +142,6 @@ pub trait VoiceAgent: std::fmt::Debug + Send + Sync {
     fn about(&self) -> &About;
     fn abilities(&self) -> &Abilities;
     fn refusal<'a>(&'a self, reader: &'a str) -> Pending<'a, Option<Refusal>>;
+    fn stand_by(&self, _reader: &str) {}
     fn open<'a>(&'a self, reader: &'a str, talk: Conversation, behind: Option<Behind>) -> Pending<'a, Opened>;
 }

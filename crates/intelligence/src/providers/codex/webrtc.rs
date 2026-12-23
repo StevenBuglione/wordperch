@@ -1,9 +1,9 @@
-use std::collections::VecDeque;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use rusty_opus::{Application, OpusDecoder, OpusEncoder};
+use rusty_opus::{Application, OpusEncoder};
 use str0m::change::{SdpAnswer, SdpPendingOffer};
 use str0m::channel::ChannelId;
 use str0m::media::{Direction, MediaKind, Mid};
@@ -15,19 +15,21 @@ use tokio::task::JoinHandle;
 use wordperch_harness_api::{Failure, Output, Problem};
 
 mod driver;
+mod microphone;
+mod sound;
 mod state;
 #[cfg(test)]
 mod tests;
 
 use driver::Driver;
+use microphone::{Beat, Microphone};
+use sound::Ear;
 use state::{Answers, Turns};
 
 const SAMPLE_RATE: i32 = 24_000;
 const FRAME_SAMPLES: usize = 480;
 const MAX_DECODE_SAMPLES: usize = 2_880;
 const RTP_FRAME_STEP: u64 = 960;
-const LATE_MIC_SAMPLES: usize = 48_000;
-const KEPT_MIC_SAMPLES: usize = 7_200;
 const OPUS_BITRATE_BPS: i32 = 32_000;
 const FIRST_CHUNK_BYTES: usize = FRAME_SAMPLES * 2 * 2;
 const STREAM_CHUNK_BYTES: usize = FRAME_SAMPLES * 2 * 5;
@@ -36,7 +38,7 @@ const SILENCE_PEAK: i16 = 64;
 const READY_GRACE: Duration = Duration::from_secs(2);
 const CHANNEL_LABEL: &str = "oai-events";
 const COMMAND_QUEUE: usize = 64;
-const OUTPUT_QUEUE: usize = 64;
+const OUTPUT_QUEUE: usize = 1_024;
 const MAX_UDP: usize = 4_096;
 const MAX_TEXT: usize = 4_000;
 
@@ -69,6 +71,7 @@ pub(crate) struct WebRtcSession {
     cmd: mpsc::Sender<Command>,
     out: mpsc::Receiver<Output>,
     task: JoinHandle<()>,
+    waited: Arc<AtomicU64>,
     patience: Duration,
 }
 
@@ -134,13 +137,11 @@ impl PendingWebRtc {
             .accept_answer(self.pending, answer)
             .map_err(|_| Failure::new(Problem::Failed, "could not accept voice answer"))?;
         let encoder = Box::new(build_encoder()?);
-        let decoder = Box::new(
-            OpusDecoder::new(SAMPLE_RATE, 1)
-                .map_err(|_| Failure::new(Problem::Failed, "could not start voice decoder"))?,
-        );
+        let ear = Ear::new()?;
         let (cmd_tx, cmd_rx) = mpsc::channel(COMMAND_QUEUE);
         let (out_tx, out_rx) = mpsc::channel(OUTPUT_QUEUE);
         let (ready_tx, ready_rx) = oneshot::channel();
+        let waited = Arc::new(AtomicU64::new(0));
         let driver = Driver {
             rtc: self.rtc,
             socket: self.socket,
@@ -148,7 +149,7 @@ impl PendingWebRtc {
             mid: self.mid,
             expected_channel: self.channel,
             encoder,
-            decoder,
+            ear,
             cmd: cmd_rx,
             out: out_tx,
             ready: Some(ready_tx),
@@ -156,7 +157,10 @@ impl PendingWebRtc {
             connected: false,
             send_pt: None,
             rtp_ts: 0,
-            mic: VecDeque::new(),
+            beat: Beat::default(),
+            microphone: Microphone::default(),
+            waited: Arc::clone(&waited),
+            behind: false,
             out_pcm: Vec::new(),
             out_answer: None,
             last_audio_at: None,
@@ -171,6 +175,7 @@ impl PendingWebRtc {
                 cmd: cmd_tx,
                 out: out_rx,
                 task,
+                waited,
                 patience,
             }),
             Ok(Ok(Err(failure))) => {
@@ -190,6 +195,10 @@ impl PendingWebRtc {
 }
 
 impl WebRtcSession {
+    pub(crate) fn waited(&self) -> Duration {
+        Duration::from_millis(self.waited.load(Ordering::Relaxed))
+    }
+
     pub(crate) async fn audio(&self, pcm: Vec<u8>) {
         drop(self.cmd.send(Command::Audio(pcm)).await);
     }

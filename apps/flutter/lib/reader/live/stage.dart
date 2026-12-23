@@ -1,20 +1,17 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/voice_agents.dart';
 import '../../kit.dart';
 import '../../ui/cover_tint.dart';
-import '../../ui/ground.dart';
 import '../../ui/haptics.dart';
-import '../../ui/paper_glow.dart';
-import '../artwork.dart';
 import '../composer/book_tint.dart';
-import '../device_style.dart';
 import '../i18n/language.dart';
 import '../voice/live.dart';
+import 'backdrop.dart';
+import 'beat.dart';
 import 'controls.dart';
 import 'field.dart';
 import 'orb.dart';
@@ -23,6 +20,8 @@ import 'talk.dart';
 import 'voices.dart';
 
 String liveStatus(ReaderStrings words, LiveTalk live) => switch (live.phase) {
+  _ when live.changing => words.voicePickSaving,
+  _ when live.voiceKept => words.voicePickKeptPlain,
   LivePhase.listening || LivePhase.thinking when live.stage.reading != null =>
     words.liveReading(live.stage.reading),
   LivePhase.connecting => words.composerConnecting,
@@ -43,18 +42,19 @@ class LiveStage extends StatefulWidget {
   State<LiveStage> createState() => _LiveStageState();
 }
 
-class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
+class _LiveStageState extends State<LiveStage>
+    with SingleTickerProviderStateMixin {
   static const pill = Size.square(cornerReach), corner = cornerOrb;
   late final lift = AnimationController(vsync: this);
-  late final Ticker ticker = createTicker(_tick);
+  late final beat = Beat(_tick, _pace);
   final typing = TextEditingController();
   final typed = FocusNode(debugLabel: 'Live typing');
-  Duration last = Duration.zero;
   bool wanted = false, writing = false, docked = false, barging = false;
   late bool choosing = talk.asking;
   double loud = 0, bargeUntil = 0;
-  final voicesKey = GlobalKey<LiveVoicesState>();
+  final ground = GlobalKey();
   double sample = 0;
+  bool fetching = false;
   Offset? held;
   Alignment parked = Alignment.bottomRight;
   Rect origin = Rect.zero;
@@ -67,7 +67,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     super.initState();
     talk.addListener(_follow);
     typed.addListener(_typing);
-    ticker.start().ignore();
+    beat.start();
     if (talk.book case final book?) {
       cover = talk.desk.session.lastCover(book.id)?.imageProvider;
       unawaited(
@@ -82,49 +82,59 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
   @override
   void dispose() {
     talk.removeListener(_follow);
-    ticker.dispose();
+    beat.stop();
     lift.dispose();
     typing.dispose();
     typed.dispose();
     super.dispose();
   }
 
-  void _tick(Duration now) {
-    final real = ((now - last).inMicroseconds / 1e6).clamp(0.0, 1.0);
+  int _pace() {
+    final small = docked || lift.value == 0 || talk.stage.opened && !choosing;
+    if (small || talk.motion.still) return 30;
+    return talk.motion.lively ? 60 : 30;
+  }
+
+  bool _tick(Duration since) {
+    final real = (since.inMicroseconds / 1e6).clamp(0.0, 1.0);
     final seconds = math.min(real, .05);
-    last = now;
-    if (!talk.on.value) return;
+    if (!talk.on.value) return true;
     final state = talk.state;
     final heard = _level(state?.input ?? 0);
     _notice(real, state?.input ?? 0);
     talk.stage.advance(real);
-    talk.motion
-      ..still = MediaQuery.disableAnimationsOf(context)
-      ..advance(
-        seconds,
-        choosing
-            ? sample > 0
-                  ? LivePhase.speaking
-                  : LivePhase.connecting
-            : barging
-            ? LivePhase.interrupted
-            : talk.phase == LivePhase.listening &&
-                  talk.stage.reading != null &&
-                  heard < .12
-            ? LivePhase.thinking
-            : talk.phase,
-        muted:
-            talk.muted &&
-            !choosing &&
-            talk.problem != LiveProblem.dropped &&
-            talk.problem != LiveProblem.refused &&
-            talk.phase != LivePhase.connecting &&
-            talk.phase != LivePhase.reconnecting,
-        input: heard,
-        output: choosing ? sample : _level(state?.output ?? 0),
-      );
+    talk.motion.still = MediaQuery.disableAnimationsOf(context);
+    final moved = talk.motion.advance(
+      seconds,
+      choosing
+          ? sample > 0
+                ? LivePhase.speaking
+                : fetching
+                ? LivePhase.thinking
+                : LivePhase.listening
+          : talk.changing
+          ? LivePhase.connecting
+          : barging
+          ? LivePhase.interrupted
+          : talk.phase == LivePhase.listening &&
+                talk.stage.reading != null &&
+                heard < .12
+          ? LivePhase.thinking
+          : talk.phase,
+      muted:
+          talk.muted &&
+          !choosing &&
+          !talk.changing &&
+          talk.problem != LiveProblem.dropped &&
+          talk.problem != LiveProblem.refused &&
+          talk.phase != LivePhase.connecting &&
+          talk.phase != LivePhase.reconnecting,
+      input: choosing ? 0 : heard,
+      output: choosing ? sample : _level(state?.output ?? 0),
+    );
     final home = _home();
     if ((home != null) != docked) setState(() => docked = home != null);
+    return moved;
   }
 
   static double _level(double raw) => ((raw - .34) / .5).clamp(0.0, 1.0);
@@ -174,7 +184,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     wanted = talk.expanded;
     if (!wanted) {
       typed.unfocus();
-      if (choosing) unawaited(_leaveVoices());
+      if (choosing) _leaveVoices();
     }
     unawaited(_glide(wanted ? 1 : 0));
   }
@@ -193,15 +203,14 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     if (mounted && to == 0 && leaving) talk.gone();
   }
 
-  Future<void> _leaveVoices({bool agreed = false}) async {
-    final changed = await voicesKey.currentState?.finish() ?? false;
-    if (!mounted || !choosing) return;
+  void _leaveVoices({bool agreed = false}) {
+    if (!choosing) return;
     setState(() {
-      choosing = false;
+      choosing = fetching = false;
       sample = 0;
     });
-    if (talk.asking && !agreed) return talk.end();
-    talk.chosen(changed: changed);
+    if (talk.asking && !agreed) return unawaited(talk.end());
+    unawaited(talk.chosen());
   }
 
   void _typing() {
@@ -363,6 +372,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
 
   String? _problem(BuildContext context) => switch (talk.problem) {
     LiveProblem.microphone => context.words.composerMicDenied,
+    LiveProblem.unopened => context.words.composerMicFailed,
     LiveProblem.dropped => context.words.composerLost,
     LiveProblem.refused =>
       talk.refusal(context.words) ?? context.words.composerLost,
@@ -379,13 +389,11 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     final shown = const Interval(.42, .92).transform(p);
     final veil = const Interval(0, .62, curve: Curves.easeOut).transform(p);
     final view = MediaQuery.of(context);
-    final tone = Tones.of(context);
     final size = view.size;
     final keyboard = view.viewInsets.bottom;
     final top = math.max(view.viewPadding.top, 12.0) + 4;
     final bottom = math.max(view.viewPadding.bottom, 14.0);
     final orb = _orb(size, top, bottom, keyboard);
-    final style = StyleScope.of(context);
     return Material(
       type: MaterialType.transparency,
       child: Semantics(
@@ -401,69 +409,62 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              IgnorePointer(
-                child: Opacity(
-                  opacity: veil,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ColoredBox(color: tone.navigationCanvas),
-                      BookLight(
-                        talk.desk.session,
-                        talk.book,
-                        const SizedBox.expand(),
-                        navigation: true,
-                        dim: .1,
-                      ),
-                      if (veil > .5)
-                        Grounded(
-                          PlainGround.of(tone.navigationCanvas),
-                          child: const SizedBox.expand(),
-                        ),
-                      if (tone == Tones.paper) PaperGlow(tint),
-                      ColoredBox(
-                        color: tone.navigationCanvas.withValues(
-                          alpha: tone == Tones.paper ? .3 : .52,
+              RepaintBoundary(
+                key: ground,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    IgnorePointer(
+                      child: Opacity(
+                        opacity: veil,
+                        child: LiveBackdrop(
+                          talk.desk.session,
+                          talk.book,
+                          tint: tint,
+                          cover: cover,
+                          grounds: veil > .5,
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                    AnimatedSwitcher(
+                      duration: motion(context, 300),
+                      switchInCurve: const Interval(
+                        .35,
+                        1,
+                        curve: Curves.easeOut,
+                      ),
+                      switchOutCurve: const Interval(
+                        .45,
+                        1,
+                        curve: Curves.easeIn,
+                      ),
+                      layoutBuilder: (now, before) => Stack(
+                        fit: StackFit.expand,
+                        children: [...before, ?now],
+                      ),
+                      child: choosing
+                          ? _voices(context, orb, top, bottom, shown)
+                          : LiveArea(talk, (
+                              top: top + 14,
+                              bottom: keyboard > 0
+                                  ? keyboard + 74
+                                  : bottom + 12,
+                              shown: shown,
+                              tint: tint,
+                              cover: cover,
+                              orb: Rect.fromCenter(
+                                center: Offset(
+                                  size.width / 2,
+                                  size.height * .38,
+                                ),
+                                width: orb.width,
+                                height: centreOrb(size.height),
+                              ),
+                            )),
+                    ),
+                  ],
                 ),
               ),
-              if (choosing) ...[
-                Positioned(
-                  top: top,
-                  left: 20,
-                  right: 20,
-                  child: Opacity(opacity: shown, child: _choosing(context)),
-                ),
-                Positioned(
-                  top: orb.bottom + 34,
-                  left: 0,
-                  right: 0,
-                  bottom: bottom,
-                  child: LiveVoices(
-                    talk,
-                    key: voicesKey,
-                    sounding: (level) => sample = level,
-                    start: () => unawaited(_leaveVoices(agreed: true)),
-                  ),
-                ),
-              ] else
-                Positioned.fill(
-                  child: LiveArea(talk, (
-                    top: top + 14,
-                    bottom: keyboard > 0 ? keyboard + 74 : bottom + 12,
-                    shown: shown,
-                    tint: tint,
-                    cover: cover,
-                    orb: Rect.fromCenter(
-                      center: Offset(size.width / 2, size.height * .38),
-                      width: orb.width,
-                      height: centreOrb(size.height),
-                    ),
-                  )),
-                ),
               Positioned.fill(
                 child: LiveControls(
                   talk,
@@ -479,7 +480,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                   choose: talk.voices == null
                       ? null
                       : () {
-                          talk.hush();
+                          talk.choose();
                           setState(() => choosing = true);
                         },
                   write: () {
@@ -487,8 +488,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                     typed.requestFocus();
                   },
                   foldable: !choosing && !writing && wanted,
-                  introduce: !(style?.settings.metLive ?? true),
-                  met: () => style?.change((s) => s.meetLive()),
+                  ground: ground,
                 ),
               ),
               if (writing)
@@ -505,6 +505,37 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     );
   }
 
+  Widget _voices(
+    BuildContext context,
+    Rect orb,
+    double top,
+    double bottom,
+    double shown,
+  ) => Opacity(
+    key: const ValueKey('voices'),
+    opacity: shown,
+    child: Stack(
+      children: [
+        Positioned(
+          top: top + 52,
+          left: 0,
+          right: 0,
+          bottom: bottom,
+          child: LiveVoices(
+            talk,
+            above: orb.bottom + 30 - top - 52,
+            feel: (level, {required waiting}) {
+              sample = level;
+              fetching = waiting;
+            },
+            start: () => _leaveVoices(agreed: true),
+          ),
+        ),
+        Positioned(top: top, left: 20, right: 20, child: _choosing(context)),
+      ],
+    ),
+  );
+
   Widget _choosing(BuildContext context) => MediaQuery.withClampedTextScaling(
     maxScaleFactor: 1.35,
     child: Builder(
@@ -516,7 +547,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
               child: circle(
                 context.words.composerBack,
                 Icons.arrow_back_ios_new,
-                () => unawaited(_leaveVoices()),
+                _leaveVoices,
                 flat: true,
                 size: 46,
               ),
@@ -543,7 +574,7 @@ String _named(LiveTalk live) {
   final agent = live.voices?.offer.current ?? live.agent;
   if (agent == null) return '';
   for (final voice in agent.voices) {
-    if (voice.id == agent.voice) return voice.name_;
+    if (voice.id == agent.voice) return '${voice.name_} · ${agent.name_}';
   }
   return agent.name_;
 }

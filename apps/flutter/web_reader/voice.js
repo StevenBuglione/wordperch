@@ -25,7 +25,7 @@ globalThis.wordperchVoice = function () {
 
   async function hear(chunk, lost) {
     stopHearing();
-    if (disposed || !speaker) return false;
+    if (disposed || !speaker) return 'closed';
     const mine = epoch;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -33,7 +33,7 @@ globalThis.wordperchVoice = function () {
       });
       if (mine !== epoch) {
         stream.getTracks().forEach(track => track.stop());
-        return false;
+        return 'closed';
       }
       input = { stream };
       for (const track of stream.getTracks()) {
@@ -44,7 +44,7 @@ globalThis.wordperchVoice = function () {
         };
       }
       const source = input.source = speaker.createMediaStreamSource(stream);
-      const processor = input.processor = speaker.createScriptProcessor(4096, 1, 1);
+      const processor = input.processor = speaker.createScriptProcessor(2048, 1, 1);
       const step = speaker.sampleRate / 24000;
       let at = 0;
       processor.onaudioprocess = event => {
@@ -68,10 +68,10 @@ globalThis.wordperchVoice = function () {
       source.connect(processor);
       processor.connect(speaker.destination);
       await speaker.resume();
-      return mine === epoch;
-    } catch (_) {
+      return mine === epoch || 'closed';
+    } catch (problem) {
       if (mine === epoch) stopHearing();
-      return false;
+      return problem?.name === 'NotAllowedError' ? 'refused' : String(problem?.name || 'failed').toLowerCase();
     }
   }
 

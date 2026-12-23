@@ -45,10 +45,14 @@ struct Account {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct AgeRestriction {
-    #[serde(default)]
+    #[serde(default = "no_limit")]
     age_rating: i32,
     #[serde(default = "yes")]
     include_unknowns: bool,
+}
+
+const fn no_limit() -> i32 {
+    -1
 }
 
 const fn yes() -> bool {
@@ -281,7 +285,7 @@ pub(crate) fn account() -> Result<LinkedAccount, Failure> {
         age_limit: account
             .age_restriction
             .map(|a| a.0)
-            .filter(|a| a.age_rating > 0)
+            .filter(|a| a.age_rating > no_limit())
             .map(|a| AgeLimit {
                 rating: a.age_rating,
                 include_unrated: a.include_unknowns,

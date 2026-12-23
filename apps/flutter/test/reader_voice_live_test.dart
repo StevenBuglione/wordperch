@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/data/api.dart' show Json;
 import 'package:wordperch_playground/data/voice_agents.dart';
 import 'package:wordperch_playground/domain/stage_event.dart';
 import 'package:wordperch_playground/domain/voice_playback.dart';
+import 'package:wordperch_playground/reader/voice/audio.dart';
 import 'package:wordperch_playground/reader/voice/conversation.dart';
 import 'package:wordperch_playground/reader/voice/live.dart';
+import 'package:wordperch_playground/reader/voice/tones.dart';
 
 import 'support/voice.dart';
 
@@ -63,6 +66,7 @@ void main() {
   Future<void> began(WidgetTester t) async {
     await connected(t);
     await talk.speak();
+    audio.rung!();
   }
 
   Future<void> speech(WidgetTester t, int turn, int answer) async {
@@ -162,7 +166,7 @@ void main() {
     for (final (name, stop) in <(String, void Function())>[
       ('mute', talk.mute),
       ('background', () => talk.interrupt(background: true)),
-      ('microphone lost', () => audio.lost!()),
+      ('microphone lost', () => audio.lost!(null)),
       ('end', talk.end),
     ]) {
       if (talk.phase == TalkPhase.paused) talk.resume();
@@ -367,7 +371,8 @@ void main() {
 
   live('a refused microphone still allows typing', (t) async {
     await connected(t);
-    audio.permission = Completer<bool>()..complete(false);
+    audio.permission = Completer<Microphone>()
+      ..complete(const MicrophoneRefused());
     await talk.speak();
     expect(state().problem, LiveProblem.microphone);
     expect((talk.canSpeak, talk.canType), (false, true));
@@ -375,6 +380,92 @@ void main() {
     await answer(t, 1, 'Jory.');
     expect(said(), ['you: Who?', 'voice: Jory.']);
     expect(captured(), isEmpty);
+
+    await t.pump(const Duration(seconds: 1));
+    audio.permission = null;
+    talk.openMicrophone();
+    await t.pump();
+    expect((state().problem, state().muted), (null, false));
+  });
+
+  live('a microphone that fails to start can be tried again', (t) async {
+    await connected(t);
+    audio.permission = Completer<Microphone>()
+      ..complete(const MicrophoneFailed('start:-10875'));
+    await talk.speak();
+    expect(state().problem, LiveProblem.unopened);
+    expect((state().muted, talk.canSpeak), (true, true));
+    expect(wire().sent.last, {'type': 'mute', 'fault': 'start:-10875'});
+    expect(audio.chimes, isEmpty);
+
+    audio.permission = null;
+    talk.openMicrophone();
+    await t.pump();
+    expect((state().problem, state().muted), (null, false));
+    audio.rung!();
+    audio.capture!(Uint8List(4));
+    expect(captured(), hasLength(1));
+  });
+
+  live('a microphone that stops by itself says so, a phone call only mutes', (
+    t,
+  ) async {
+    await began(t);
+    audio.lost!('interrupted');
+    expect((state().problem, state().muted), (null, true));
+    expect(wire().sent.last, {'type': 'mute'});
+    await talk.speak();
+    audio.lost!('silent');
+    expect((state().problem, state().muted), (LiveProblem.unopened, true));
+    expect(wire().sent.last, {'type': 'mute', 'fault': 'silent'});
+    expect(talk.canSpeak, isTrue);
+  });
+
+  live('one sound says the voice is ready and one says it hung up', (t) async {
+    await connected(t);
+    audio.permission = Completer<Microphone>();
+    final asking = talk.speak();
+    expect(audio.chimes, isEmpty, reason: 'still asking for the microphone');
+    audio.permission!.complete(const MicrophoneOpen());
+    await asking;
+    expect(audio.chimes, [readyTone]);
+    audio.capture!(Uint8List(4));
+    expect(captured(), isEmpty, reason: 'the voice must not hear the sound');
+    audio.rung!();
+    audio.capture!(Uint8List(4));
+    expect(captured(), hasLength(1));
+
+    talk.mute();
+    audio.permission = null;
+    await talk.speak();
+    expect(audio.chimes, hasLength(1), reason: 'unmuting is silent');
+
+    final stopped = audio.stops;
+    await talk.hangUp();
+    expect((audio.goodbye, audio.releases), (hangUpTone, 1));
+    expect(audio.stops, stopped, reason: 'the phone stays on for the sound');
+    talk.end();
+    expect(audio.releases, 1);
+  });
+
+  live('a dropped call sounds like a hang up', (t) async {
+    await began(t);
+    wire().emit('dropped');
+    await t.pump();
+    expect(audio.chimes, [readyTone, hangUpTone]);
+    final stopped = audio.stops;
+    audio.rung!();
+    expect(audio.stops, stopped + 1);
+  });
+
+  test('the call sounds are short, soft and end in silence', () {
+    for (final tone in [readyTone, hangUpTone]) {
+      final samples = tone.buffer.asInt16List();
+      final peak = samples.map((s) => s.abs()).reduce((a, b) => a > b ? a : b);
+      expect(toneLength(tone), inInclusiveRange(300, 600));
+      expect(peak, inInclusiveRange(7000, 7400));
+      expect(samples.first.abs() + samples.last.abs(), lessThan(60));
+    }
   });
 
   live('a dropped connection closes the microphone until asked', (t) async {
@@ -386,7 +477,11 @@ void main() {
       (state().phase, state().problem),
       (LivePhase.ended, LiveProblem.dropped),
     );
-    expect((audio.stops, sockets.length), (1, 1));
+    expect((audio.stops, sockets.length), (0, 1));
+    audio.capture!(Uint8List(4));
+    expect(captured(), isEmpty, reason: 'nothing is sent after the drop');
+    audio.rung!();
+    expect(audio.stops, 1);
     talk.resume();
     expect(state().phase, LivePhase.reconnecting);
     await t.pump();
@@ -414,6 +509,7 @@ void main() {
     talk.state.addListener(() => changes++);
     final loud = Uint8List(second)..fillRange(0, second, 0x40);
     audio.capture!(loud);
+    await t.pump(const Duration(milliseconds: meterStep));
     expect(state().input, greaterThan(.8));
     expect((state().agent, state().voice), ('Home voice', 'Bass'));
     await asked(t, 1, 'Why?');
@@ -564,6 +660,7 @@ void main() {
     expect(played, [...played]..sort());
 
     audio.capture!(rising(8));
+    await t.pump(const Duration(milliseconds: meterStep));
     expect(state().input, greaterThan(0));
     talk.mute();
     expect(state().input, 0);
@@ -791,5 +888,61 @@ void main() {
     now += 900;
     await t.pump(const Duration(milliseconds: meterStep));
     expect(state().cited?.quote, 'second');
+  });
+
+  group('the work behind an answer', () {
+    Json opened() =>
+        wire().sent.whereType<Json>().firstWhere((m) => m['type'] == 'open');
+    void works() {
+      wire().say({'type': 'thinking', 'text': 'Mara asks.', 'source': 'raw'});
+      wire().say({
+        'type': 'step',
+        'call': {
+          'type': 'tool_call',
+          'callId': 'c1',
+          'tool': 'get_chapter',
+          'label': 'Reading chapter 1',
+          'state': 'running',
+        },
+      });
+    }
+
+    Future<void> starts(WidgetTester t, {bool? thinks}) async {
+      await talk.start(at);
+      wire().say({
+        'type': 'connected',
+        'numbered': true,
+        'live': true,
+        'thinks': ?thinks,
+      });
+      await t.pump();
+      await asked(t, 1, 'Who is Mara?');
+      await working(t);
+      works();
+      await t.pump();
+    }
+
+    testWidgets('is not asked for by a screen that cannot show it', (t) async {
+      await starts(t, thinks: true);
+      expect(opened().containsKey('thinks'), isFalse);
+      expect(state().thinking, isNull);
+      talk.end();
+    });
+
+    testWidgets('is shown once both sides agree', (t) async {
+      talk.watchesWork = true;
+      await starts(t, thinks: true);
+      expect(opened()['thinks'], isTrue);
+      expect(state().thinking!.parts, hasLength(2));
+      talk.end();
+    });
+
+    testWidgets('is left out with an older server', (t) async {
+      talk.watchesWork = true;
+      await starts(t);
+      expect(state().thinking, isNull);
+      expect(state().phase, LivePhase.thinking);
+      talk.end();
+    });
   });
 }

@@ -12,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_core::utf16;
-use wordperch_library_api::catalog::query::View;
+use wordperch_library_api::catalog::query::{Shown, View};
 use wordperch_library_api::home::books::Series;
 use wordperch_library_api::home::cinema::{Book, CatchUp, Home, Loan, Passage, Summary};
 use wordperch_library_api::home::date::Date;
@@ -43,6 +43,7 @@ pub(super) struct Ask {
     pub(super) age: Option<AgeLimit>,
     can_read: bool,
     view: View,
+    pub(super) shown: Shown,
     rows: Vec<Series>,
     authors: HashMap<String, Option<String>>,
     pub(super) edition: Option<Edition>,
@@ -113,7 +114,8 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
     let multiple = upstream
         .as_ref()
         .is_ok_and(|u| !u.others.is_empty() || u.source.connection != reader.connection);
-    let is_ready = multiple || ready(api, &reader).await?;
+    let age = upstream.as_ref().ok().and_then(|u| u.age);
+    let is_ready = multiple || ready(api, &reader, age).await?;
     let snapshot = is_ready
         && (!searching
             || multiple
@@ -140,6 +142,7 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
     };
     let mut ask = Ask {
         view: upstream.view(),
+        shown: Shown::default(),
         libraries: upstream.libraries,
         age: upstream.age,
         can_read: upstream.can_download,
@@ -163,6 +166,7 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
     let home = api
         .db(move |store| {
             if ask.source.ready() {
+                ask.shown = store.read(|db| Ok::<_, Error>(S::LibraryCatalogQuery::view_shown(&ask.view, db)?))?;
                 store.read(|db| assemble::<S>(db, &api2.home, &ask))
             } else {
                 store.write(|tx| assemble::<S>(tx, &api2.home, &ask))
@@ -172,10 +176,10 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
     Ok(ok(&home))
 }
 
-async fn ready<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<bool, Stop> {
+async fn ready<S: Services>(api: &Arc<Api<S>>, reader: &Reader, age: Option<AgeLimit>) -> Result<bool, Stop> {
     let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
     Ok(api
-        .db(move |store| store.read(|db| Ok(S::LibraryCatalogSync::ready(db, &p, &c)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryCatalogSync::browsable(db, &p, &c, age)?)))
         .await?)
 }
 
@@ -328,7 +332,7 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
         borrowed::<S>(tx, ask, now)?
     };
     let reading = reading_order(&listed, &borrowed, &leave_off, &shelved);
-    let up_next = up_next::<S>(tx, ask, &listed, &reading)?;
+    let up_next = up_next::<S>(tx, ask, &listed, &reading, &borrowed)?;
     let hidden: HashSet<String> = if ask.source.searching() {
         HashSet::new()
     } else {
@@ -422,6 +426,9 @@ fn borrowed<S: Services>(tx: &Connection, ask: &Ask, now: i64) -> wordperch_stor
     let summaries = S::LibraryHomeCinema::summaries(tx, principal, &ids)?;
     let mut out = Vec::new();
     for loan in lent {
+        if !S::LibraryCatalogQuery::view_borrows(&ask.view, tx, &ask.reader.connection, &loan.book)? {
+            continue;
+        }
         let Some(b) = S::LibraryCatalogQuery::book(tx, &ask.reader.connection, &loan.book)? else {
             continue;
         };
@@ -450,13 +457,17 @@ fn up_next<S: Services>(
     ask: &Ask,
     listed: &Listed,
     reading: &[Book],
+    borrowed: &[(Book, Option<i64>)],
 ) -> wordperch_store::Result<Vec<Book>> {
     let mut out = Vec::new();
     let queued = S::ReadingMarks::marked(tx, &ask.reader.grant.id, "next")?;
     for id in queued.iter().filter(|id| reading.iter().all(|b| b.id != **id)).take(12) {
         if let Some(book) = listed.books.iter().find(|b| b.id == *id) {
             out.push(book.clone());
-        } else if let Some(b) = S::LibraryCatalogQuery::book(tx, &ask.reader.connection, id)? {
+        } else if let Some(b) = S::LibraryCatalogQuery::book(tx, &ask.reader.connection, id)?
+            && (S::LibraryCatalogQuery::view_allows(&ask.view, tx, &b)?
+                || borrowed.iter().any(|(lent, _)| lent.id == *id))
+        {
             let library = ask.library(&b.library_id).unwrap_or_default();
             let mut book = Book::cinema(&b.id, &b.title, library, listed.summaries.get(&b.id), ask.cover(&b.id));
             book.author = b.author().map(str::to_owned);

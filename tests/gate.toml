@@ -15,6 +15,7 @@ clone = [
 server = [
   "tests/integration/database_backup.py",
   "tests/integration/flutter_contract.py",
+  "tests/integration/flutter_music.py",
   "tests/integration/kavita_component.py",
   "tests/integration/unified_library.py",
   "tests/integration/wasm_library.py",
@@ -96,6 +97,7 @@ files = [
   "tests/integration/flutter_install.py",
   "tests/integration/flutter_language.py",
   "tests/integration/flutter_layout.py",
+  "tests/integration/flutter_large_library.py",
   "tests/integration/flutter_library_recovery.py",
   "tests/integration/flutter_listen.py",
   "tests/integration/flutter_loans.py",
@@ -139,12 +141,14 @@ why = "needs an Android emulator, a simulator, a TV or an iPhone"
 files = [
   "apps/flutter/ios/AccountsTests/PlanChecks.swift",
   "apps/flutter/ios/RunnerTests/RunnerTests.swift",
+  "apps/flutter/ios/VoiceTests/CallChecks.swift",
   "tests/integration/flutter_android_editor.py",
   "tests/integration/flutter_android_startup.py",
   "tests/integration/flutter_apple.py",
   "tests/integration/flutter_bravia.py",
   "tests/integration/flutter_bravia_navigation.py",
   "tests/integration/flutter_iphone.py",
+  "tests/integration/flutter_music_apple.py",
   "tests/integration/flutter_native.py",
   "tests/integration/flutter_safari.py",
 ]

@@ -6,11 +6,12 @@ import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
 import 'backups.dart';
 import 'common.dart';
+import 'music.dart';
 import 'place.dart';
 import 'server_status.dart';
 import 'server_update.dart';
 
-class ServerHome extends StatelessWidget {
+class ServerHome extends StatefulWidget {
   const ServerHome(
     this.api,
     this.overview, {
@@ -24,15 +25,36 @@ class ServerHome extends StatelessWidget {
   final VoidCallback setUp;
 
   @override
+  State<ServerHome> createState() => _ServerHomeState();
+}
+
+class _ServerHomeState extends State<ServerHome> {
+  Api get api => widget.api;
+  ValueChanged<OwnerPlace> get open => widget.open;
+  late bool music = OwnerMusic.known(api) ?? false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_lookForMusic());
+  }
+
+  Future<void> _lookForMusic() async {
+    final offered = await OwnerMusic.offered(api);
+    if (mounted && offered != music) setState(() => music = offered);
+  }
+
+  @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      ServerStatus(api, overview, open: open, setUp: setUp),
+      ServerStatus(api, widget.overview, open: open, setUp: widget.setUp),
       PhoneGroup([
         for (final place in OwnerPlace.server)
           if (place == OwnerPlace.backups)
             PlaceRow(place, (_) => BackupsPage.open(context, api))
-          else if (place != OwnerPlace.advanced)
+          else if (place != OwnerPlace.advanced &&
+              (place != OwnerPlace.music || music))
             PlaceRow(place, open),
         ServerUpdateRow(
           api,

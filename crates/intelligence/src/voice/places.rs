@@ -1,6 +1,7 @@
 use rusqlite::{Connection, OptionalExtension as _};
 use wordperch_core::reading::reach::place_ahead;
 use wordperch_core::utf16;
+use wordperch_intelligence_api::rules::scope::Passage as Read;
 use wordperch_intelligence_api::voice::Place;
 use wordperch_library_api::notes::Notes as _;
 use wordperch_reading_api::evidence::Evidence as _;
@@ -31,6 +32,30 @@ pub(super) struct Passage {
     pub(super) start: i32,
     pub(super) end: i32,
     pub(super) quote: String,
+}
+
+pub(super) fn reached<C: crate::Config>(
+    db: &Connection,
+    edition: &str,
+    place: &Place,
+    passages: &[Read],
+) -> Result<Option<usize>> {
+    let hrefs = C::Position::section_hrefs(db, edition)?;
+    let section = |href: &str| hrefs.iter().position(|known| known == href);
+    let here = section(&place.href);
+    Ok(passages.iter().rposition(|read| {
+        if read.href == place.href {
+            read.start <= place.offset
+        } else {
+            section(&read.href) < here
+        }
+    }))
+}
+
+pub(super) fn chapters<C: crate::Config>(db: &Connection, edition: &str) -> Result<i32> {
+    let last = C::Position::section_hrefs(db, edition)?.pop();
+    let found = last.map(|href| C::Notes::chapter(db, edition, &href)).transpose()?;
+    Ok(found.flatten().unwrap_or(1))
 }
 
 type Blocks = Vec<(i32, i32)>;

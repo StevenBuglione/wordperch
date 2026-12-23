@@ -2271,6 +2271,10 @@ final class ApiCalls {
     return _decode(() => VoiceReceipt.fromJson(_json(reply) as Json));
   }
 
+  Future<void> readyMeVoice({String? reader}) async {
+    await api.call(Operation.readyMeVoice, reader: reader);
+  }
+
   Future<Reply> sampleMeVoiceAgent({required String agent, required VoiceSampleRequest body, String? reader}) async {
     return api.call(Operation.sampleMeVoiceAgent, path: {'agent': agent}, body: body.toJson(), reader: reader);
   }

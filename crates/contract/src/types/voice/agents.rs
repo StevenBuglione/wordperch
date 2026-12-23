@@ -80,7 +80,10 @@ pub struct VoiceAgentInfo {
     pub languages: Vec<String>,
     pub voices: Vec<SpeechVoice>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, description = "The voice this reader picked")]
+    #[wire(
+        optional,
+        description = "The voice it talks in: the one this reader picked, or else its first. Absent when it lists none."
+    )]
     pub voice: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[wire(
@@ -125,7 +128,7 @@ pub struct VoiceSampleRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(
         optional,
-        description = "One of the agent's voices. Left out for the voice it uses by itself."
+        description = "One of the agent's voices. Left out for its first, or for its own when it lists none."
     )]
     pub voice: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

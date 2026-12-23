@@ -98,42 +98,51 @@ impl Said {
         self.heard.unwrap_or(guess).min(self.length())
     }
 
-    pub(super) fn parts(self) -> Vec<Part> {
-        let reached = self.reached();
-        let words = whole_words(&self.text, reached);
-        let stopped = words.len() < self.text.len();
-        let words = utf16::trim(words);
-        if words.is_empty() {
-            return self.work;
-        }
-        let open = stopped && !words.ends_with(ENDS);
-        let text = format!("{words}{}", if open { "…" } else { "" });
+    fn seen(&self, reached: usize) -> Vec<Value> {
+        let number = |picture: &Value, key: &str| {
+            let number = picture.get(key).and_then(Value::as_u64);
+            number.and_then(|number| usize::try_from(number).ok())
+        };
         let mut seen: Vec<Value> = Vec::new();
-        for picture in self.pictures {
-            let at = picture
-                .get("at")
-                .and_then(Value::as_u64)
-                .and_then(|at| usize::try_from(at).ok());
-            if at.is_none_or(|at| at > reached) {
+        for picture in &self.pictures {
+            let at = number(picture, "at");
+            let unheard = reached == 0 && number(picture, "sound").is_some_and(|sound| sound > 0);
+            if unheard || at.is_none_or(|at| at > reached) {
                 continue;
+            }
+            let mut picture = picture.clone();
+            if let Some(Value::Object(model)) = picture.pointer_mut("/messages/0/createSurface/dataModel") {
+                model.remove("ask");
             }
             seen.retain(|one| one.get("surface") != picture.get("surface"));
             seen.push(picture);
         }
-        let mut seen = once_quoted(seen);
+        seen
+    }
+
+    pub(super) fn parts(self, kept: &mut Vec<Value>) -> Vec<Part> {
+        let reached = self.reached();
+        let words = whole_words(&self.text, reached);
+        let stopped = words.len() < self.text.len();
+        let words = utf16::trim(words);
+        let open = stopped && !words.ends_with(ENDS);
+        let text = format!("{words}{}", if open { "…" } else { "" });
+        let same = |a: &Value, b: &Value| a["surface"] == b["surface"] && a["messages"] == b["messages"];
+        let mut seen = once_quoted(self.seen(reached));
+        seen.retain(|one| !kept.iter().any(|before| same(one, before)));
         let seen = seen.split_off(seen.len().saturating_sub(MOST_PICTURES));
+        for one in &seen {
+            kept.retain(|before| before["surface"] != one["surface"]);
+            kept.push(one.clone());
+        }
         let cited: Vec<Part> = seen.iter().filter_map(citation).collect();
-        let shown = seen.into_iter().map(|mut data| {
-            if let Some(Value::Object(model)) = data.pointer_mut("/messages/0/createSurface/dataModel") {
-                model.remove("ask");
-            }
-            Part::Card {
-                kind: PICTURE.to_owned(),
-                data,
-            }
+        let shown = seen.into_iter().map(|data| Part::Card {
+            kind: PICTURE.to_owned(),
+            data,
         });
+        let text = (!words.is_empty()).then_some(Part::Text { text });
         let work = self.work.into_iter();
-        work.chain([Part::Text { text }]).chain(shown).chain(cited).collect()
+        work.chain(text).chain(shown).chain(cited).collect()
     }
 }
 
@@ -203,7 +212,7 @@ mod tests {
     }
 
     fn text(said: Said) -> Option<String> {
-        said.parts().into_iter().find_map(|part| {
+        said.parts(&mut Vec::new()).into_iter().find_map(|part| {
             if let Part::Text { text } = part {
                 Some(text)
             } else {
@@ -255,7 +264,7 @@ mod tests {
             picture("a", 9, "second"),
             picture("b", 20, "never seen"),
         ];
-        let parts = one.parts();
+        let parts = one.parts(&mut Vec::new());
         let shown: Vec<&str> = parts
             .iter()
             .filter_map(|part| {

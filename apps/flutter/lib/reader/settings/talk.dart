@@ -173,7 +173,7 @@ class _TalkSettingsState extends State<TalkSettings> {
         if (on && current != null && current.voices.isNotEmpty)
           PhoneRow(
             w.talkVoice,
-            value: voice?.name_ ?? w.voiceOwn,
+            value: voice?.name_ ?? w.talkChoose,
             onTap: () => choose(voices: true),
           ),
         if (owner && on) setup,

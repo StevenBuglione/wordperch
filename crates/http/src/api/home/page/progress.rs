@@ -59,7 +59,7 @@ fn listed<S: Services>(
         };
         let all: Vec<String> = by_series.get(id.as_str()).map_or_else(Vec::new, |list| {
             list.iter()
-                .filter(|b| b.allowed(&libraries, ask.age))
+                .filter(|b| b.allowed(&libraries, ask.age, &ask.shown))
                 .take(60)
                 .map(|b| b.id.clone())
                 .collect()
@@ -85,7 +85,10 @@ fn listed<S: Services>(
     let summaries = S::LibraryHomeCinema::summaries(tx, &ask.reader.grant.id, &ids)?;
     let mut list = Vec::with_capacity(paired.len());
     for (id, row) in &paired {
-        let known = match by_id.get(id.as_str()).filter(|b| b.allowed(&libraries, ask.age)) {
+        let known = match by_id
+            .get(id.as_str())
+            .filter(|b| b.allowed(&libraries, ask.age, &ask.shown))
+        {
             Some(b) => Some(b.title.clone()),
             None if !ask.source.ready() => S::LibraryCatalogQuery::book(tx, connection, id)?.map(|b| b.title),
             None => None,
@@ -143,11 +146,12 @@ pub(super) fn in_progress<S: Services>(
     });
     let mut kavita_only = Vec::new();
     for (id, p) in elsewhere {
-        let Some(b) = S::LibraryCatalogQuery::book(tx, &ask.reader.connection, id)?
-            .filter(|b| S::LibraryCatalogQuery::view_allows(&ask.view, b))
-        else {
+        let Some(b) = S::LibraryCatalogQuery::book(tx, &ask.reader.connection, id)? else {
             continue;
         };
+        if !S::LibraryCatalogQuery::view_allows(&ask.view, tx, &b)? {
+            continue;
+        }
         if started.iter().any(|(s, _)| s.id == b.id) {
             continue;
         }

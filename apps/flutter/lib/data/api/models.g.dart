@@ -134,6 +134,8 @@ final class AdminAccess {
     required this.trusted,
     required this.open,
     required this.canLink,
+    this.afterCode,
+    this.unclaimed,
     required this.canAsk,
     required this.password,
     required this.passkey,
@@ -146,6 +148,8 @@ final class AdminAccess {
     trusted: switch (json['trusted']) { final v? => v as bool, _ => throw const FormatException('trusted') },
     open: switch (json['open']) { final v? => v as bool, _ => throw const FormatException('open') },
     canLink: switch (json['canLink']) { final v? => v as bool, _ => throw const FormatException('canLink') },
+    afterCode: switch (json['afterCode']) { null => null, final v => v as bool },
+    unclaimed: switch (json['unclaimed']) { null => null, final v => v as bool },
     canAsk: switch (json['canAsk']) { final v? => v as bool, _ => throw const FormatException('canAsk') },
     password: switch (json['password']) { final v? => v as bool, _ => throw const FormatException('password') },
     passkey: switch (json['passkey']) { final v? => v as bool, _ => throw const FormatException('passkey') },
@@ -157,6 +161,8 @@ final class AdminAccess {
   final bool trusted;
   final bool open;
   final bool canLink;
+  final bool? afterCode;
+  final bool? unclaimed;
   final bool canAsk;
   final bool password;
   final bool passkey;
@@ -168,6 +174,8 @@ final class AdminAccess {
     'trusted': trusted,
     'open': open,
     'canLink': canLink,
+    if (afterCode != null) 'afterCode': afterCode!,
+    if (unclaimed != null) 'unclaimed': unclaimed!,
     'canAsk': canAsk,
     'password': password,
     'passkey': passkey,
@@ -1080,20 +1088,24 @@ final class AdminReaders {
 
 final class AdminTrustRequest {
   const AdminTrustRequest({
-    required this.password,
+    this.password,
+    this.afterCode,
     required this.deviceSecret,
   });
 
   factory AdminTrustRequest.fromJson(Json json) => AdminTrustRequest(
-    password: switch (json['password']) { final v? => v as String, _ => throw const FormatException('password') },
+    password: switch (json['password']) { null => null, final v => v as String },
+    afterCode: switch (json['afterCode']) { null => null, final v => v as bool },
     deviceSecret: switch (json['deviceSecret']) { final v? => v as bool, _ => throw const FormatException('deviceSecret') },
   );
 
-  final String password;
+  final String? password;
+  final bool? afterCode;
   final bool deviceSecret;
 
   Json toJson() => {
-    'password': password,
+    if (password != null) 'password': password!,
+    if (afterCode != null) 'afterCode': afterCode!,
     'deviceSecret': deviceSecret,
   };
 }
@@ -3322,7 +3334,7 @@ final class AiTaskEvent {
     step: switch (json['step']) { null => null, final v => AiStep.fromJson(v as Json) },
     delta: switch (json['delta']) { null => null, final v => v as String },
     source: switch (json['source']) { null => null, final v => AiTaskEventSource.fromJson(v) },
-    call: switch (json['call']) { null => null, final v => AiPart.fromJson(v as Json) },
+    call: switch (json['call']) { null => null, final v => AiToolCall.fromJson(v as Json) },
     thread: switch (json['thread']) { null => null, final v => AiThread.fromJson(v as Json) },
     message: switch (json['message']) { null => null, final v => AiMessage.fromJson(v as Json) },
     book: switch (json['book']) { null => null, final v => v as String },
@@ -3335,7 +3347,7 @@ final class AiTaskEvent {
   final AiStep? step;
   final String? delta;
   final AiTaskEventSource? source;
-  final AiPart? call;
+  final AiToolCall? call;
   final AiThread? thread;
   final AiMessage? message;
   final String? book;
@@ -3548,6 +3560,72 @@ final class AiThreads {
 
   Json toJson() => {
     if (threads != null) 'threads': [for (final e in threads!) e.toJson()],
+  };
+}
+
+enum AiToolCallState {
+  streaming('streaming'),
+  done('done'),
+  running('running'),
+  failed('failed'),
+  refused('refused');
+
+  const AiToolCallState(this.wire);
+  final String wire;
+
+  static AiToolCallState fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown AiToolCallState: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class AiToolCall {
+  const AiToolCall({
+    required this.callId,
+    required this.tool,
+    required this.label,
+    this.input,
+    this.state,
+    this.result,
+    this.count,
+    this.chars,
+    this.seconds,
+  });
+
+  factory AiToolCall.fromJson(Json json) => AiToolCall(
+    callId: switch (json['callId']) { final v? => v as String, _ => throw const FormatException('callId') },
+    tool: switch (json['tool']) { final v? => v as String, _ => throw const FormatException('tool') },
+    label: switch (json['label']) { final v? => v as String, _ => throw const FormatException('label') },
+    input: switch (json['input']) { null => null, final v => v as String },
+    state: switch (json['state']) { null => null, final v => AiToolCallState.fromJson(v) },
+    result: switch (json['result']) { null => null, final v => v as String },
+    count: switch (json['count']) { null => null, final v => (v as num).toInt() },
+    chars: switch (json['chars']) { null => null, final v => (v as num).toInt() },
+    seconds: switch (json['seconds']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String callId;
+  final String tool;
+  final String label;
+  final String? input;
+  final AiToolCallState? state;
+  final String? result;
+  final int? count;
+  final int? chars;
+  final int? seconds;
+
+  Json toJson() => {
+    'callId': callId,
+    'tool': tool,
+    'label': label,
+    if (input != null) 'input': input!,
+    if (state != null) 'state': state!.toJson(),
+    if (result != null) 'result': result!,
+    if (count != null) 'count': count!,
+    if (chars != null) 'chars': chars!,
+    if (seconds != null) 'seconds': seconds!,
   };
 }
 
@@ -18216,17 +18294,22 @@ final class VoiceLooking {
 }
 
 final class VoiceMute extends VoiceClientMessage {
-  const VoiceMute();
+  const VoiceMute({
+    this.fault,
+  });
 
   factory VoiceMute.fromJson(Json json) => json['type'] != 'mute'
       ? throw const FormatException('type')
       : VoiceMute(
+    fault: switch (json['fault']) { null => null, final v => v as String },
   );
 
+  final String? fault;
 
   @override
   Json toJson() => {
     'type': 'mute',
+    if (fault != null) 'fault': fault!,
   };
 }
 

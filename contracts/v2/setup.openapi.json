@@ -9565,6 +9565,17 @@
         }
       }
     },
+    "/api/v2/me/voice/ready": {
+      "post": {
+        "operationId": "readyMeVoice",
+        "description": "Says that the reader may start a talk soon, so the server can get the chosen agent's empty sandbox ready. Nothing is sent to the agent's company, no talk starts and nothing is charged. The server clears the sandbox when no talk uses it within two minutes. The reply is the same when there is nothing to prepare: Talk is off, the agent can't be used or the reader hasn't agreed to it.",
+        "responses": {
+          "204": {"description": "Heard"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/me/voice/agents/{agent}/sample": {
       "parameters": [{"name": "agent", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
       "post": {
@@ -10401,6 +10412,11 @@
             "type": "boolean",
             "description": "Whether the open administration here can link this account and trust this device"
           },
+          "afterCode": {
+            "type": "boolean",
+            "description": "Whether a server code entered in this sign-in moments ago can link it without a password"
+          },
+          "unclaimed": {"type": "boolean", "description": "Whether no reading account is the admin yet"},
           "canAsk": {"type": "boolean", "description": "Whether another trusted device can approve this one"},
           "password": {"type": "boolean", "description": "Whether the account has a WordPerch password to confirm with"},
           "passkey": {"type": "boolean", "description": "Whether the account has a passkey to confirm with"},
@@ -10777,12 +10793,17 @@
       "AdminTrustRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["password", "deviceSecret"],
+        "description": "Exactly one of password and afterCode",
+        "required": ["deviceSecret"],
         "properties": {
           "password": {
             "type": "string",
             "description": "The password of the reading account being linked, entered now",
             "maxLength": 1024
+          },
+          "afterCode": {
+            "type": "boolean",
+            "description": "Use the server code entered in this sign-in within the last five minutes, once"
           },
           "deviceSecret": {
             "type": "boolean",
@@ -11696,7 +11717,7 @@
           "step": {"$ref": "#/components/schemas/AiStep"},
           "delta": {"type": "string"},
           "source": {"type": "string", "enum": ["raw", "summary"]},
-          "call": {"$ref": "#/components/schemas/AiPart"},
+          "call": {"$ref": "#/components/schemas/AiToolCall"},
           "thread": {"$ref": "#/components/schemas/AiThread"},
           "message": {"$ref": "#/components/schemas/AiMessage"},
           "book": {"type": "string"}
@@ -11778,6 +11799,22 @@
       "AiThreads": {
         "type": "object",
         "properties": {"threads": {"type": "array", "items": {"$ref": "#/components/schemas/AiThread"}}}
+      },
+      "AiToolCall": {
+        "type": "object",
+        "description": "One look the model takes while it works. A look without a state is still going on.",
+        "required": ["callId", "tool", "label"],
+        "properties": {
+          "callId": {"type": "string"},
+          "tool": {"type": "string"},
+          "label": {"type": "string"},
+          "input": {"type": "string"},
+          "state": {"type": "string", "enum": ["streaming", "done", "running", "failed", "refused"]},
+          "result": {"type": ["string", "null"]},
+          "count": {"type": ["integer", "null"]},
+          "chars": {"type": ["integer", "null"]},
+          "seconds": {"type": ["integer", "null"]}
+        }
       },
       "ApiKey": {
         "type": "object",
@@ -17154,7 +17191,10 @@
             "description": "Language tags it speaks; empty when it speaks any"
           },
           "voices": {"type": "array", "items": {"$ref": "#/components/schemas/SpeechVoice"}},
-          "voice": {"type": "string", "description": "The voice this reader picked"},
+          "voice": {
+            "type": "string",
+            "description": "The voice it talks in: the one this reader picked, or else its first. Absent when it lists none."
+          },
           "samples": {
             "type": "boolean",
             "description": "Whether the reader can hear a sample of each voice before picking one"
@@ -17414,7 +17454,13 @@
         "type": "object",
         "description": "Stops passing the reader's speech on in a `live` conversation, until the next `listen`. The answer under way goes on, and what the reader had already said is still answered.",
         "required": ["type"],
-        "properties": {"type": {"type": "string", "const": "mute"}}
+        "properties": {
+          "type": {"type": "string", "const": "mute"},
+          "fault": {
+            "type": ["string", "null"],
+            "description": "Why the microphone stopped by itself, as a short code. Absent when the reader muted it."
+          }
+        }
       },
       "VoiceOpen": {
         "type": "object",
@@ -17578,7 +17624,7 @@
         "properties": {
           "voice": {
             "type": "string",
-            "description": "One of the agent's voices. Left out for the voice it uses by itself."
+            "description": "One of the agent's voices. Left out for its first, or for its own when it lists none."
           },
           "language": {"type": "string", "description": "The language to hear it in, as a language tag such as en-GB"}
         }

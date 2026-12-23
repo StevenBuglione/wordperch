@@ -28,7 +28,7 @@ pub use ai_models::{
 pub use ai_spaces::{AiBookSpace, AiKnown, AiKnownChange, AiKnownSource, AiSpaceNote, AiSpaceNotes};
 pub use ai_tasks::{
     AiTask, AiTaskError, AiTaskEvent, AiTaskEventSource, AiTaskEventType, AiTaskKind, AiTaskOrigin, AiTaskProvider,
-    AiTaskStatus, AiTaskStoppedBy, AiTasks,
+    AiTaskStatus, AiTaskStoppedBy, AiTasks, AiToolCall,
 };
 pub use ai_threads::{
     AiAction, AiContext, AiMessage, AiMessageRole, AiPart, AiPartSource, AiPartState, AiPartType, AiQueue, AiReadEntry,

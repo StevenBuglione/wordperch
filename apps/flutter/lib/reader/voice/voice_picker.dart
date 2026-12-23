@@ -23,7 +23,6 @@ class VoicePicker extends StatefulWidget {
     this.current, {
     required this.browse,
     required this.use,
-    this.primary = true,
     this.sampler,
     super.key,
   });
@@ -32,7 +31,6 @@ class VoicePicker extends StatefulWidget {
   final ValueChanged<String?> browse;
   final VoidCallback? use;
   final VoiceSampler? sampler;
-  final bool primary;
   @override
   State<VoicePicker> createState() => _VoicePickerState();
 }
@@ -41,20 +39,24 @@ class _VoicePickerState extends State<VoicePicker> {
   late int page = _of(widget.current);
   PageController? pages;
   double fraction = 0;
-  Timer? settled;
+  Timer? settled, keeping;
   bool hearing = false;
 
-  List<SpeechVoice?> get voices => [null, ...widget.agent.voices];
-  SpeechVoice? get shown => voices[page.clamp(0, voices.length - 1)];
+  List<SpeechVoice> get voices => widget.agent.voices;
+  SpeechVoice get shown => voices[page.clamp(0, voices.length - 1)];
 
   int _of(String? id) {
-    final found = voices.indexWhere((voice) => voice?.id == id);
+    final found = voices.indexWhere((voice) => voice.id == id);
     return found < 0 ? 0 : found;
   }
 
   @override
   void dispose() {
     settled?.cancel();
+    if (keeping?.isActive ?? false) {
+      keeping!.cancel();
+      widget.use?.call();
+    }
     pages?.dispose();
     super.dispose();
   }
@@ -89,7 +91,9 @@ class _VoicePickerState extends State<VoicePicker> {
   void arrived(int next) {
     Haptics.select();
     setState(() => page = next);
-    widget.browse(shown?.id);
+    widget.browse(shown.id);
+    keeping?.cancel();
+    if (widget.use != null) keeping = Timer(_settle, () => widget.use?.call());
     final sampler = widget.sampler;
     settled?.cancel();
     if (sampler == null || !hearing) return;
@@ -103,7 +107,7 @@ class _VoicePickerState extends State<VoicePicker> {
     unawaited(
       widget.sampler?.hear(
         widget.agent,
-        shown?.id,
+        shown.id,
         Localizations.localeOf(context).toLanguageTag(),
       ),
     );
@@ -122,7 +126,7 @@ class _VoicePickerState extends State<VoicePicker> {
     }
   }
 
-  String name(SpeechVoice? voice) => voice?.name_ ?? context.words.voiceOwn;
+  String name(SpeechVoice voice) => voice.name_;
 
   Future<void> all() async {
     settled?.cancel();
@@ -141,7 +145,7 @@ class _VoicePickerState extends State<VoicePicker> {
       final w = context.words;
       final voice = voices[at];
       final sampler = widget.sampler;
-      final id = VoiceSampler.key(widget.agent, voice?.id);
+      final id = VoiceSampler.key(widget.agent, voice.id);
       final position = pages!.hasClients && pages!.position.haveDimensions
           ? pages!.page ?? page.toDouble()
           : page.toDouble();
@@ -161,7 +165,7 @@ class _VoicePickerState extends State<VoicePicker> {
               playing: sampler?.playing == id,
               loading: sampler?.loading == id,
               hears: sampler != null,
-              chosen: widget.use != null && voice?.id == widget.current,
+              chosen: widget.use != null && voice.id == widget.current,
             ),
           ),
         ),
@@ -205,12 +209,8 @@ class _VoicePickerState extends State<VoicePicker> {
     },
   );
 
-  Widget _words(SpeechVoice? voice) {
-    final w = context.words;
-    final about = [
-      ?(voice == null ? w.voicePickOwnNote : voice.description),
-      ?voice?.language,
-    ];
+  Widget _words(SpeechVoice voice) {
+    final about = [?voice.description, ?voice.language];
     return Column(
       children: [
         text(
@@ -268,7 +268,7 @@ class _VoicePickerState extends State<VoicePicker> {
   Widget build(BuildContext context) {
     final w = context.words;
     final voice = shown;
-    final using = voice?.id == widget.current;
+    final using = voice.id == widget.current;
     final place = w.voicePickAt('${page + 1}', '${voices.length}');
     return Padding(
       padding: const EdgeInsets.only(bottom: 26),
@@ -330,25 +330,13 @@ class _VoicePickerState extends State<VoicePicker> {
                         ),
                       ],
                     ),
-                    if (widget.use case final use?) ...[
+                    if (widget.use != null) ...[
                       gap(8),
                       AnimatedSwitcher(
                         duration: motion(context, 180),
                         child: using
                             ? _Using(w.voicePickInUse)
-                            : SizedBox(
-                                key: const ValueKey('use'),
-                                width: double.infinity,
-                                child: action(
-                                  voice == null
-                                      ? w.voicePickOwn
-                                      : w.voicePickUse(voice.name_),
-                                  null,
-                                  use,
-                                  primary: widget.primary,
-                                  size: 50,
-                                ),
-                              ),
+                            : const SizedBox(key: ValueKey('use'), height: 50),
                       ),
                     ],
                     if (widget.sampler case final sampler?)
@@ -451,9 +439,9 @@ class _Face extends StatelessWidget {
 
 class _AllVoices extends StatelessWidget {
   const _AllVoices(this.voices, this.at, this.name);
-  final List<SpeechVoice?> voices;
+  final List<SpeechVoice> voices;
   final int at;
-  final String Function(SpeechVoice?) name;
+  final String Function(SpeechVoice) name;
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -467,10 +455,8 @@ class _AllVoices extends StatelessWidget {
         for (final (i, voice) in voices.indexed)
           PhoneRow(
             name(voice),
-            subtitle: voice == null
-                ? context.words.voicePickOwnNote
-                : voice.description,
-            value: voice?.language,
+            subtitle: voice.description,
+            value: voice.language,
             disclosure: false,
             selected: i == at,
             trailing: PhoneCheck(i == at),

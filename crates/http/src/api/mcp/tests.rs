@@ -511,8 +511,8 @@ async fn a_chat_without_a_book_sees_the_library_and_only_its_own_messages() {
     );
 }
 
-#[path = "tests/acting.rs"]
 mod acting;
+mod opening;
 mod private_books;
 mod shelves;
 mod spoken;

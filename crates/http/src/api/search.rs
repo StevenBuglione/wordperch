@@ -195,7 +195,7 @@ async fn people_in<S: Services>(
                 let Some(listed) = S::LibraryCatalogQuery::book(db, &c, &b)? else {
                     return Ok(None);
                 };
-                if !S::LibraryCatalogQuery::view_allows(&seen, &listed) {
+                if !S::LibraryCatalogQuery::view_allows(&seen, db, &listed)? {
                     return Err(Error::Failure("book_not_found"));
                 }
                 let Some(edition) = S::LibraryNotes::edition_for(db, &g.id, &b)? else {

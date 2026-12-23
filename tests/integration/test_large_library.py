@@ -12,7 +12,7 @@ from large_library import CEILINGS, over  # noqa: E402
 
 class Ceilings(unittest.TestCase):
     def paths(self, **changed):
-        at = {path: {"instructions": instructions, "kavita_calls": calls}
+        at = {path: {"instructions": instructions, "kavita_calls": calls, "copies_compared": 0, "seconds": 4}
               for path, (instructions, calls) in CEILINGS.items()}
         for path, more in changed.items():
             at[path] = {**at[path], **more}
@@ -27,6 +27,12 @@ class Ceilings(unittest.TestCase):
         self.assertEqual(len(found), 2)
         self.assertIn(f"home: {most + 1:,} instructions per request", found[0])
         self.assertIn("resume: 9 kavita calls per request", found[1])
+
+    def test_copies_may_be_compared_as_often_as_the_clock_allows_and_no_more(self):
+        self.assertEqual(over(self.paths(resume={"copies_compared": 10})), [])
+        self.assertEqual(over(self.paths(resume={"copies_compared": 40, "seconds": 61.2})), [])
+        found = over(self.paths(resume={"copies_compared": 11}, home={"copies_compared": 1}))
+        self.assertEqual([one.split(":")[0] for one in found], ["home", "resume"])
 
 
 if __name__ == "__main__":

@@ -1,20 +1,24 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
 use tokio::sync::{Notify, watch};
+use wordperch_core::utf16;
 use wordperch_harness_api::{Input, WorkState};
 use wordperch_voice_api::{Asked, LiveTool, LiveTools, Pending, Talking, Unmet};
 
+use super::session::timings::Tools;
 use super::stage::{self, Book, Stage, Touched};
 
 const SAVING: Duration = Duration::from_secs(6);
 const MOST_TURNS: u32 = 60;
+const WORK: [&str; 3] = ["show", "thinking", "step"];
 
 #[derive(Debug)]
 struct State {
     stage: Stage,
     turn: u32,
+    unsure: bool,
     cut: bool,
     working: bool,
     turns: u32,
@@ -27,6 +31,7 @@ pub(super) struct Board {
     ready: Notify,
     tells: bool,
     asked: watch::Sender<Option<Asked>>,
+    pub(super) tools: Tools,
 }
 
 fn refused(reason: &'static str, words: &str) -> Unmet {
@@ -42,6 +47,7 @@ impl Board {
             state: Mutex::new(State {
                 stage: Stage::new(book),
                 turn: 0,
+                unsure: false,
                 cut: false,
                 working: false,
                 turns: 0,
@@ -50,6 +56,7 @@ impl Board {
             ready: Notify::new(),
             tells,
             asked: watch::Sender::new(None),
+            tools: Tools::default(),
         }
     }
 
@@ -94,6 +101,10 @@ impl Board {
         self.state().stage.ready()
     }
 
+    pub(super) fn turn(&self) -> u32 {
+        self.state().turn
+    }
+
     pub(super) fn turns(&self) -> u32 {
         self.state().turns
     }
@@ -102,16 +113,36 @@ impl Board {
         self.asked.send_replace(saved);
     }
 
-    pub(super) fn heard(&self, turn: u32) {
+    pub(super) fn unsure(&self) -> bool {
+        self.state().unsure
+    }
+
+    pub(super) fn moves_on(&self, turn: u32, text: &str) -> bool {
+        let state = self.state();
+        (state.unsure || turn > state.turn) && !utf16::trim(text).is_empty()
+    }
+
+    pub(super) fn heard(&self, turn: u32, text: &str, last: bool) {
         self.change(|state| {
             if turn > state.turn {
                 state.turn = turn;
+                state.unsure = true;
+                state.stage.paused();
+                state.forget(&["show"]);
+            }
+            if state.unsure && !utf16::trim(text).is_empty() {
                 state.turned();
             }
+            state.unsure &= !last;
         });
     }
 
-    pub(super) fn typed(&self) {
+    pub(super) fn replies(&self, answer: u32) -> bool {
+        let state = self.state();
+        state.unsure && state.stage.begins(answer)
+    }
+
+    pub(super) fn moved_on(&self) {
         self.change(|state| {
             state.turned();
         });
@@ -120,8 +151,9 @@ impl Board {
     pub(super) fn stopped(&self) {
         self.change(|state| {
             state.cut = true;
+            state.unsure = false;
             state.stage.stopped();
-            state.forget();
+            state.forget(&WORK);
         });
     }
 
@@ -145,7 +177,7 @@ impl Board {
             state.turns += u32::from(working);
             if state.cut {
                 state.stage.dropped();
-                state.forget();
+                state.forget(&WORK);
             }
             if !working {
                 state.stage.look(None);
@@ -172,14 +204,15 @@ impl State {
     }
 
     fn turned(&mut self) {
+        self.unsure = false;
         self.stage.turned();
-        self.forget();
+        self.forget(&WORK);
     }
 
-    fn forget(&mut self) {
+    fn forget(&mut self, kinds: &[&str]) {
         self.frames.retain(|frame| {
             let kind = frame["type"].as_str().unwrap_or_default();
-            !["show", "thinking", "step"].contains(&kind)
+            !kinds.contains(&kind)
         });
     }
 }
@@ -239,6 +272,7 @@ impl LiveTools for Board {
         let Ok(call) = serde_json::from_str::<Value>(step) else {
             return;
         };
+        self.tools.used(&call, Instant::now());
         self.change(|state| {
             if state.working() {
                 state.frames.push(json!({"type": "step", "call": call}));

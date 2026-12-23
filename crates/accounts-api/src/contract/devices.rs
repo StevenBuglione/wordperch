@@ -124,7 +124,13 @@ where
         held("linked accounts", <A as AdminTrust<D>>::linked_accounts(db))?,
         [READER]
     );
+    let redeemed = held("redeemer", <A as AdminTrust<D>>::redeemer(db, Some(&first), NOW))?;
+    assert_eq!(redeemed, Some(ada.clone()));
     let (stranger, device) = signed_in::<D, A>(tx, OTHER)?;
+    for token in [None, Some(stranger.as_str())] {
+        let redeemed = held("no redeemer", <A as AdminTrust<D>>::redeemer(db, token, NOW))?;
+        assert_eq!(redeemed, None);
+    }
     refused(
         "a confirmation from another sign-in",
         <A as AdminTrust<D>>::link(tx, Some(&owner), Some(&stranger), &ada, true, NOW),

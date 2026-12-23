@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/sentences.dart';
+import '../../../domain/thinking.dart';
 import '../../../kit.dart';
 import '../../../ui/settling_text.dart';
 import '../../../ui/stage/look.dart';
+import '../../thinking/aloud.dart';
 import 'run.dart';
 
 class SpokenWords extends StatefulWidget {
@@ -14,11 +17,13 @@ class SpokenWords extends StatefulWidget {
     this.look, {
     required this.over,
     required this.under,
+    this.led = true,
     super.key,
   });
   final StageRun run;
   final StageLook look;
   final double over, under;
+  final bool led;
 
   @override
   State<SpokenWords> createState() => _SpokenWordsState();
@@ -81,56 +86,106 @@ class _SpokenWordsState extends State<SpokenWords> {
     final reader = widget.run.reader;
     final lines = sentencesOf(widget.run.spoken);
     final speaking = widget.run.speaking;
+    final thinking = widget.led ? widget.run.thinking : null;
+    final open = widget.run.watching;
     return LayoutBuilder(
       builder: (context, box) {
         final room = box.maxHeight - widget.over - widget.under;
         _follow(room);
         return ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-          child: SingleChildScrollView(
+          child: CustomScrollView(
             controller: scroll,
             physics: const BouncingScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(
-              StageLook.margin,
-              room * .2 + widget.over,
-              StageLook.margin,
-              room * .5 + widget.under,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (reader != null && reader.text.isNotEmpty)
-                  _Line(
-                    key: lines.isEmpty ? newest : const ValueKey('asked'),
-                    lit: lines.isEmpty ? 1 : .42,
-                    child: SettlingText(
-                      reader.text,
-                      style: look.title().copyWith(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+            slivers: [
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  StageLook.margin,
+                  room * .2 + widget.over,
+                  StageLook.margin,
+                  0,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (reader != null && reader.text.isNotEmpty)
+                        _Line(
+                          key: lines.isEmpty ? newest : const ValueKey('asked'),
+                          lit: lines.isEmpty ? 1 : .42,
+                          child: SettlingText(
+                            reader.text,
+                            style: look.title().copyWith(
+                              fontSize: 30,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      for (final (i, line) in lines.indexed)
+                        _Line(
+                          key: i == lines.length - 1 ? newest : ValueKey(i),
+                          lit: widget.run.stopped
+                              ? .42
+                              : !speaking || i == lines.length - 1
+                              ? 1
+                              : .42,
+                          child: Padding(
+                            padding: EdgeInsets.only(top: i == 0 ? 30 : 20),
+                            child: SettlingText(line, style: look.spoken(35)),
+                          ),
+                        ),
+                      if (thinking != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: SpokenThinkingLine(
+                            thinking,
+                            open: open,
+                            toggle: widget.run.watch,
+                          ),
+                        ),
+                    ],
                   ),
-                for (final (i, line) in lines.indexed)
-                  _Line(
-                    key: i == lines.length - 1 ? newest : ValueKey(i),
-                    lit: widget.run.stopped
-                        ? .42
-                        : !speaking || i == lines.length - 1
-                        ? 1
-                        : .42,
-                    child: Padding(
-                      padding: EdgeInsets.only(top: i == 0 ? 30 : 20),
-                      child: SettlingText(line, style: look.spoken(35)),
-                    ),
-                  ),
-              ],
-            ),
+                ),
+              ),
+              if (thinking != null && open)
+                _trail(context, thinking)
+              else
+                SliverToBoxAdapter(
+                  child: SizedBox(height: room * .5 + widget.under),
+                ),
+            ],
           ),
         );
       },
     );
   }
+
+  Widget _trail(BuildContext context, Thinking thinking) => SliverLayoutBuilder(
+    builder: (context, sliver) => SliverToBoxAdapter(
+      child: SizedBox(
+        height: math.max(
+          sliver.viewportMainAxisExtent * .4,
+          sliver.viewportMainAxisExtent - sliver.precedingScrollExtent,
+        ),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: StageLook.margin,
+              right: StageLook.margin,
+              top: 2 - SpokenThinkingTrail.fade,
+              bottom: widget.under + 2,
+              child: SpokenThinkingTrail(
+                thinking,
+                close: widget.run.watch,
+                chapter: widget.run.talk.desk.chapter,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _Line extends StatelessWidget {

@@ -154,8 +154,10 @@ class ChatLine extends StatelessWidget {
               ),
           ],
         ),
-        gap(leading ? 5 : 2),
-        said,
+        if (chat.live || (chat.draft ?? chat.found ?? chat.said) != null) ...[
+          gap(leading ? 5 : 2),
+          said,
+        ],
         if (large) ...[gap(3), time],
       ],
     );

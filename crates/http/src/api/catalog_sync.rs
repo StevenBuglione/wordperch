@@ -12,7 +12,7 @@ use wordperch_accounts_api::upstream::{KeyFailure, Linked};
 use wordperch_jobs_api::{Queue as _, Run, Share};
 use wordperch_kavita_api::Failure;
 use wordperch_kavita_api::client::Client;
-use wordperch_library_provider_api::{BookListing, SeriesListing};
+use wordperch_library_provider_api::{AgeLimit, BookListing, SeriesListing};
 use wordperch_store::{Error, now};
 use zeroize::Zeroizing;
 
@@ -140,7 +140,7 @@ async fn run_job<S: Services>(api: &Arc<Api<S>>, connection: &str, run: &Run) ->
         .principal
         .clone()
         .ok_or_else(|| Stop::Failed("library_changed".into()))?;
-    let (kavita, key, libraries, restricted) = resolve(api, connection, &principal).await?;
+    let (kavita, key, libraries, limit) = resolve(api, connection, &principal).await?;
     let syncing = Syncing {
         kavita: &kavita,
         connection,
@@ -153,7 +153,7 @@ async fn run_job<S: Services>(api: &Arc<Api<S>>, connection: &str, run: &Run) ->
         .db(move |store| store.read(|db| Ok(S::LibraryCatalogSync::ready(db, &p, &c)?)))
         .await
         .map_err(|_| Stop::Unexpected)?;
-    let synced = sync_now(api, syncing, &libraries, restricted).await;
+    let synced = sync_now(api, syncing, &libraries, limit).await;
     if browsed && synced.is_ok() {
         super::home::catalog_refreshed(api).await;
     } else {
@@ -192,7 +192,7 @@ async fn run_job<S: Services>(api: &Arc<Api<S>>, connection: &str, run: &Run) ->
     }
 }
 
-type Inputs<K> = (K, Zeroizing<String>, Vec<String>, bool);
+type Inputs<K> = (K, Zeroizing<String>, Vec<String>, Option<AgeLimit>);
 
 async fn resolve<S: Services>(
     api: &Arc<Api<S>>,
@@ -258,7 +258,7 @@ pub(super) async fn with_upstream<S: Services>(
             KeyFailure::Unexpected => Reach::Unexpected,
         })?;
     match reach(api, &kavita, connection, &linked, &key).await {
-        Ok(Some((libraries, restricted))) => Ok(Some((kavita, key, libraries, restricted))),
+        Ok(Some((libraries, limit))) => Ok(Some((kavita, key, libraries, limit))),
         Ok(None) => Ok(None),
         Err(Reach::Library(KEY_REJECTED)) => {
             reject_link(api, connection.to_owned(), linked).await?;
@@ -288,7 +288,7 @@ async fn reach<S: Services>(
     connection: &str,
     linked: &Linked,
     key: &str,
-) -> Result<Option<(Vec<String>, bool)>, Reach> {
+) -> Result<Option<(Vec<String>, Option<AgeLimit>)>, Reach> {
     let (account, sections) = tokio::join!(kavita.linked(key), kavita.libraries(key));
     let account = account.map_err(|f| Reach::Library(f.0))?;
     if account.id != linked.upstream_id {
@@ -312,8 +312,7 @@ async fn reach<S: Services>(
     let allowed = api
         .db(move |store| store.read(|db| S::AccountsUpstream::scoped_sections(db, &p, &source, &sections)))
         .await?;
-    let restricted = account.age_limit.is_some_and(|a| a.rating > 0);
-    Ok((!allowed.is_empty()).then_some((allowed, restricted)))
+    Ok((!allowed.is_empty()).then_some((allowed, account.age_limit)))
 }
 
 async fn write<S: Services, T: Send + 'static>(
@@ -362,7 +361,7 @@ async fn sync_now<S: Services, K: Client>(
     api: &Arc<Api<S>>,
     syncing: Syncing<'_, K>,
     libraries: &[String],
-    restricted: bool,
+    limit: Option<AgeLimit>,
 ) -> Result<(), SyncStop> {
     let Syncing {
         kavita,
@@ -402,7 +401,9 @@ async fn sync_now<S: Services, K: Client>(
         listed.len(),
         listed.len() - stale.len(),
     );
+    let every = Arc::clone(&listed);
     write(api, move |tx| {
+        S::LibraryCatalogSync::listed(tx, &p, &c, &every, limit)?;
         Ok(S::LibraryCatalogSync::totals(tx, &p, &c, total, fresh)?)
     })
     .await?;
@@ -420,7 +421,7 @@ async fn sync_now<S: Services, K: Client>(
             principal: &p,
             connection: &c,
             generation,
-            restricted,
+            restricted: limit.is_some(),
             libraries: &l,
         };
         S::LibraryCatalogSync::finish(tx, sync, now)?;

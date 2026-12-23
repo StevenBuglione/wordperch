@@ -100,8 +100,13 @@ void main() {
     await press('seek', 0.0);
     expect(player.position, 0);
 
+    final handedOver = <String>[];
+    void free() => handedOver.add(sent.last.method);
+    NowPlaying.shown.addListener(free);
+    addTearDown(() => NowPlaying.shown.removeListener(free));
     dock.dispose();
     await t.pump();
+    expect(handedOver, ['clear']);
     expect(sent.last.method, 'clear');
     messenger.setMockMethodCallHandler(NowPlaying.channel, null);
     await t.pump(const Duration(minutes: 6));

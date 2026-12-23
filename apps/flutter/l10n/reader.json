@@ -2095,10 +2095,6 @@
     "en": "Voice options",
     "es": "Opciones de voz"
   },
-  "voiceOwn": {
-    "en": "Its own voice",
-    "es": "Su propia voz"
-  },
   "voiceBookmarks": {
     "en": "It can add a bookmark here when you ask.",
     "es": "Puede añadir un marcador aquí si se lo pides."
@@ -2304,8 +2300,8 @@
     "es": "Mantienes este libro privado para la IA. Cámbialo en los ajustes de IA del libro para hablar de él."
   },
   "voiceOutOfReach": {
-    "en": "Talk covers only what you’ve read so far.",
-    "es": "Solo puedes hablar de lo que has leído hasta ahora."
+    "en": "Talk couldn’t find this page. Close the book, open it again and try Talk.",
+    "es": "No se encontró esta página. Cierra el libro, ábrelo de nuevo e inténtalo otra vez."
   },
   "voiceAgreeFirst": {
     "en": "Agree to where your voice goes before you talk with %1$s.",
@@ -2731,21 +2727,9 @@
     "en": "%1$s of %2$s",
     "es": "%1$s de %2$s"
   },
-  "voicePickUse": {
-    "en": "Use %1$s",
-    "es": "Usar %1$s"
-  },
-  "voicePickOwn": {
-    "en": "Use its own voice",
-    "es": "Usar su propia voz"
-  },
   "voicePickInUse": {
     "en": "This is your voice",
     "es": "Esta es tu voz"
-  },
-  "voicePickOwnNote": {
-    "en": "The voice it uses by itself",
-    "es": "La voz que usa por sí mismo"
   },
   "voicePickAll": {
     "en": "All voices",
@@ -2760,8 +2744,28 @@
     "es": "Voz anterior"
   },
   "voicePickSwipe": {
-    "en": "Tap a voice to hear it, then keep swiping to hear the next ones.",
-    "es": "Toca una voz para escucharla y sigue deslizando para oír las siguientes."
+    "en": "Swipe to the voice you want. Tap it to hear it.",
+    "es": "Desliza hasta la voz que quieras. Tócala para escucharla."
+  },
+  "voicePickAfterCall": {
+    "en": "You can hear the voices again after your call.",
+    "es": "Podrás volver a escuchar las voces después de la llamada."
+  },
+  "voicePickKept": {
+    "en": "The voice didn’t change. %1$s is still in use.",
+    "es": "La voz no cambió. Se sigue usando %1$s."
+  },
+  "voicePickKeptPlain": {
+    "en": "The voice didn’t change",
+    "es": "La voz no cambió"
+  },
+  "voicePickSaving": {
+    "en": "Changing the voice",
+    "es": "Cambiando la voz"
+  },
+  "voicePickLoading": {
+    "en": "Getting the voice ready",
+    "es": "Preparando la voz"
   },
   "voicePickPlan": {
     "en": "Hearing a voice for the first time uses a little of your plan.",
@@ -3124,8 +3128,12 @@
     "es": "Finalizado"
   },
   "composerMicDenied": {
-    "en": "The microphone is off. You can type instead.",
-    "es": "El micrófono está desactivado. Puedes escribir."
+    "en": "WordPerch can't use the microphone. Allow it in Settings on this device, or type instead.",
+    "es": "WordPerch no puede usar el micrófono. Permítelo en los ajustes de este dispositivo o escribe."
+  },
+  "composerMicFailed": {
+    "en": "The microphone didn't start. Try again.",
+    "es": "El micrófono no se activó. Inténtalo de nuevo."
   },
   "composerLost": {
     "en": "The connection dropped",
@@ -3182,6 +3190,10 @@
   "composerExpand": {
     "en": "Open the conversation",
     "es": "Abrir la conversación"
+  },
+  "composerOneVoiceService": {
+    "en": "This is the only voice service on your server. More can be added in Your server.",
+    "es": "Es el único servicio de voz de tu servidor. Puedes añadir más en Tu servidor."
   },
   "composerYourVoice": {
     "en": "Voice",
@@ -4211,6 +4223,38 @@
     "en": "Another account is already the admin",
     "es": "Otra cuenta ya es la administradora"
   },
+  "newAdminTitle": {
+    "en": "Make %1$s the admin of this server?",
+    "es": "¿Quieres que %1$s administre este servidor?"
+  },
+  "newAdminNote": {
+    "en": "Your server will always be in Settings on this phone. It opens with %1$s, so you won’t need another code.",
+    "es": "Tu servidor estará siempre en Ajustes en este teléfono. Se abre con %1$s, así que no necesitarás otro código."
+  },
+  "newAdminConfirm": {
+    "en": "Make %1$s the admin",
+    "es": "Que %1$s administre"
+  },
+  "newAdminDone": {
+    "en": "%1$s is the admin now",
+    "es": "Ahora administra %1$s"
+  },
+  "newAdminLate": {
+    "en": "The code counts for five minutes. Enter a new one to finish.",
+    "es": "El código sirve durante cinco minutos. Escribe uno nuevo para terminar."
+  },
+  "newAdminOpenTitle": {
+    "en": "Your server is open",
+    "es": "Tu servidor está abierto"
+  },
+  "newAdminOpenNote": {
+    "en": "This phone has no Face ID or fingerprint set up, so it can’t keep your server open for good. When this sign-in ends, enter a new code. To skip that, set up Face ID or a fingerprint in the phone’s settings first.",
+    "es": "Este teléfono no tiene configurado Face ID ni una huella, así que no puede mantener el acceso para siempre. Cuando termine esta sesión, escribe un código nuevo. Para evitarlo, configura antes Face ID o una huella en los ajustes del teléfono."
+  },
+  "newAdminNewCode": {
+    "en": "Takes a new server code. Then this account opens Your server without one.",
+    "es": "Necesita un código nuevo del servidor. Después, esta cuenta abrirá Tu servidor sin código."
+  },
   "adminTrustedDevices": {
     "en": "Devices that open Your server",
     "es": "Dispositivos que abren Tu servidor"
@@ -4262,6 +4306,14 @@
   "phoneYourServer": {
     "en": "Your server",
     "es": "Tu servidor"
+  },
+  "phoneRunServer": {
+    "en": "I run this server",
+    "es": "Yo administro este servidor"
+  },
+  "phoneRunServerNote": {
+    "en": "Takes a one-time code from the computer that runs it.",
+    "es": "Necesita un código de un solo uso del equipo donde funciona."
   },
   "phoneAdvanced": {
     "en": "Advanced",
@@ -4622,5 +4674,297 @@
   "liveFoldControls": {
     "en": "Close controls",
     "es": "Cerrar los controles"
+  },
+  "chatsAboutNoBook": {
+    "en": "Not about a book",
+    "es": "Sin libro"
+  },
+  "thinkingShow": {
+    "en": "Show the thinking",
+    "es": "Mostrar lo que piensa"
+  },
+  "thinkingHide": {
+    "en": "Hide the thinking",
+    "es": "Ocultar lo que piensa"
+  },
+  "thinkingShowSteps": {
+    "en": "Show the steps",
+    "es": "Mostrar los pasos"
+  },
+  "thinkingHideSteps": {
+    "en": "Hide the steps",
+    "es": "Ocultar los pasos"
+  },
+  "thinkingFor": {
+    "en": "Thought for %1$s",
+    "es": "Lo pensó durante %1$s"
+  },
+  "thinkingDone": {
+    "en": "Thought about it",
+    "es": "Lo pensó"
+  },
+  "thinkingStopped": {
+    "en": "Stopped after %1$s",
+    "es": "Se detuvo a los %1$s"
+  },
+  "thinkingStoppedEarly": {
+    "en": "Stopped",
+    "es": "Se detuvo"
+  },
+  "thinkingUnfinished": {
+    "en": "Not finished",
+    "es": "Sin terminar"
+  },
+  "thinkingSummary": {
+    "en": "Summary of the model’s thinking",
+    "es": "Resumen de lo que pensó el modelo"
+  },
+  "thinkingOneSecond": {
+    "en": "1 second",
+    "es": "1 segundo"
+  },
+  "thinkingSeconds": {
+    "en": "%1$s seconds",
+    "es": "%1$s segundos"
+  },
+  "thinkingOneMinute": {
+    "en": "1 minute",
+    "es": "1 minuto"
+  },
+  "thinkingMinutes": {
+    "en": "%1$s minutes",
+    "es": "%1$s minutos"
+  },
+  "thinkingReadChapter": {
+    "en": "Read chapter %1$s",
+    "es": "Leyó el capítulo %1$s"
+  },
+  "thinkingReadChapters": {
+    "en": "Read %1$s chapters",
+    "es": "Leyó %1$s capítulos"
+  },
+  "thinkingClosed": {
+    "en": "Left chapter %1$s closed",
+    "es": "Dejó cerrado el capítulo %1$s"
+  },
+  "thinkingClosedWhy": {
+    "en": "You’re on chapter %1$s, so it stays closed until you get there.",
+    "es": "Vas por el capítulo %1$s, así que seguirá cerrado hasta que llegues."
+  },
+  "thinkingNotRead": {
+    "en": "You haven’t read that far yet",
+    "es": "Todavía no has llegado hasta ahí"
+  },
+  "thinkingPrivate": {
+    "en": "You keep this book private from AI",
+    "es": "Este libro está oculto para la IA"
+  },
+  "thinkingOneBook": {
+    "en": "This chat is about one book only",
+    "es": "Este chat trata de un solo libro"
+  },
+  "thinkingOff": {
+    "en": "AI is turned off for you on this server",
+    "es": "La IA está desactivada para ti en este servidor"
+  },
+  "thinkingKeptOut": {
+    "en": "That looks private, so it wasn’t kept",
+    "es": "Parece privado, así que no se guardó"
+  },
+  "thinkingNotAsked": {
+    "en": "You didn’t ask for that",
+    "es": "No lo pediste"
+  },
+  "thinkingSpent": {
+    "en": "This answer has used all its lookups",
+    "es": "Esta respuesta ya usó todas sus consultas"
+  },
+  "thinkingAChapterDoing": {
+    "en": "Reading a chapter",
+    "es": "Leyendo un capítulo"
+  },
+  "thinkingAChapterDone": {
+    "en": "Read a chapter",
+    "es": "Leyó un capítulo"
+  },
+  "thinkingSearchDoing": {
+    "en": "Searching the book",
+    "es": "Buscando en el libro"
+  },
+  "thinkingSearchDone": {
+    "en": "Searched the book",
+    "es": "Buscó en el libro"
+  },
+  "thinkingSearchForDoing": {
+    "en": "Searching the book for “%1$s”",
+    "es": "Buscando “%1$s” en el libro"
+  },
+  "thinkingSearchForDone": {
+    "en": "Searched the book for “%1$s”",
+    "es": "Buscó “%1$s” en el libro"
+  },
+  "thinkingChaptersDoing": {
+    "en": "Looking at the chapters",
+    "es": "Mirando los capítulos"
+  },
+  "thinkingChaptersDone": {
+    "en": "Looked at the chapters",
+    "es": "Miró los capítulos"
+  },
+  "thinkingNameDoing": {
+    "en": "Looking up %1$s",
+    "es": "Buscando a %1$s"
+  },
+  "thinkingNameDone": {
+    "en": "Looked up %1$s",
+    "es": "Buscó a %1$s"
+  },
+  "thinkingRecapDoing": {
+    "en": "Going over the book so far",
+    "es": "Repasando el libro hasta aquí"
+  },
+  "thinkingRecapDone": {
+    "en": "Went over the book so far",
+    "es": "Repasó el libro hasta aquí"
+  },
+  "thinkingRecapSomeDoing": {
+    "en": "Going over chapters %1$s to %2$s",
+    "es": "Repasando los capítulos %1$s a %2$s"
+  },
+  "thinkingRecapSomeDone": {
+    "en": "Went over chapters %1$s to %2$s",
+    "es": "Repasó los capítulos %1$s a %2$s"
+  },
+  "thinkingRecapOneDoing": {
+    "en": "Going over chapter %1$s",
+    "es": "Repasando el capítulo %1$s"
+  },
+  "thinkingRecapOneDone": {
+    "en": "Went over chapter %1$s",
+    "es": "Repasó el capítulo %1$s"
+  },
+  "thinkingLibraryDoing": {
+    "en": "Looking through your library",
+    "es": "Buscando en tu biblioteca"
+  },
+  "thinkingLibraryDone": {
+    "en": "Looked through your library",
+    "es": "Buscó en tu biblioteca"
+  },
+  "thinkingNotesDoing": {
+    "en": "Reading your notes",
+    "es": "Leyendo tus notas"
+  },
+  "thinkingNotesDone": {
+    "en": "Read your notes",
+    "es": "Leyó tus notas"
+  },
+  "thinkingChatDoing": {
+    "en": "Reading back over this chat",
+    "es": "Releyendo este chat"
+  },
+  "thinkingChatDone": {
+    "en": "Read back over this chat",
+    "es": "Releyó este chat"
+  },
+  "thinkingChatsDoing": {
+    "en": "Looking through your other chats",
+    "es": "Buscando en tus otros chats"
+  },
+  "thinkingChatsDone": {
+    "en": "Looked through your other chats",
+    "es": "Buscó en tus otros chats"
+  },
+  "thinkingKeepDoing": {
+    "en": "Keeping something for next time",
+    "es": "Guardando algo para la próxima vez"
+  },
+  "thinkingKeepDone": {
+    "en": "Kept something for next time",
+    "es": "Guardó algo para la próxima vez"
+  },
+  "thinkingForgetDoing": {
+    "en": "Forgetting what you asked",
+    "es": "Olvidando lo que pediste"
+  },
+  "thinkingForgetDone": {
+    "en": "Forgot what you asked",
+    "es": "Olvidó lo que pediste"
+  },
+  "thinkingPassageDoing": {
+    "en": "Reading the passage",
+    "es": "Leyendo el pasaje"
+  },
+  "thinkingPassageDone": {
+    "en": "Read the passage",
+    "es": "Leyó el pasaje"
+  },
+  "thinkingLooked": {
+    "en": "Looked it up",
+    "es": "Lo consultó"
+  },
+  "thinkingNoMatches": {
+    "en": "No matches",
+    "es": "Sin resultados"
+  },
+  "thinkingOneMatch": {
+    "en": "1 match",
+    "es": "1 resultado"
+  },
+  "thinkingMatches": {
+    "en": "%1$s matches",
+    "es": "%1$s resultados"
+  },
+  "thinkingNotMet": {
+    "en": "Not met yet",
+    "es": "Todavía no aparece"
+  },
+  "thinkingOneMention": {
+    "en": "1 mention",
+    "es": "1 mención"
+  },
+  "thinkingMentions": {
+    "en": "%1$s mentions",
+    "es": "%1$s menciones"
+  },
+  "thinkingOneNote": {
+    "en": "1 note",
+    "es": "1 nota"
+  },
+  "thinkingNotes": {
+    "en": "%1$s notes",
+    "es": "%1$s notas"
+  },
+  "thinkingQueued": {
+    "en": "Waiting for its turn",
+    "es": "Esperando su turno"
+  },
+  "thinkingQueuedFree": {
+    "en": "Waiting for the free model",
+    "es": "Esperando al modelo gratuito"
+  },
+  "thinkingAhead": {
+    "en": "%1$s, %2$s ahead",
+    "es": "%1$s, %2$s por delante"
+  },
+  "thinkingRecapFromDoing": {
+    "en": "Going over the book from chapter %1$s",
+    "es": "Repasando el libro desde el capítulo %1$s"
+  },
+  "thinkingRecapFromDone": {
+    "en": "Went over the book from chapter %1$s",
+    "es": "Repasó el libro desde el capítulo %1$s"
+  },
+  "thinkingRecapToDoing": {
+    "en": "Going over the book up to chapter %1$s",
+    "es": "Repasando el libro hasta el capítulo %1$s"
+  },
+  "thinkingRecapToDone": {
+    "en": "Went over the book up to chapter %1$s",
+    "es": "Repasó el libro hasta el capítulo %1$s"
+  },
+  "thinkingDidNotWork": {
+    "en": "That didn’t work",
+    "es": "No funcionó"
   }
 }

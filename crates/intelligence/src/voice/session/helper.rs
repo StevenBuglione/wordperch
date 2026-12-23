@@ -16,7 +16,7 @@ const ASK: &str = "ask_agent";
 const LONGEST_QUESTION: usize = 2_000;
 const LONGEST_ANSWER: usize = 4_000;
 const HOW: &str = "Asks the agent to look something up in the reader's books or to draw a picture about it. The reader \
-sees the picture by themselves.";
+sees the picture by themselves, so don't mention it.";
 const QUESTION: &str = "The reader's whole request in their language, clear on its own: names in place of he, that or \
 there.";
 const EMPTY: &str = "That request was empty. Ask the reader what they want to know.";
@@ -134,7 +134,7 @@ impl Helper {
                 id: id.clone(),
                 text,
                 aloud: Aloud {
-                    guide: work(false, self.board.shows(), None),
+                    guide: work(false, self.board.shows(), None, None),
                     tools: Arc::<Turn>::clone(&turn),
                 },
                 over: Arc::clone(&turn.over),

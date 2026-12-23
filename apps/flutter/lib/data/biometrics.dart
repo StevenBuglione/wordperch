@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -19,14 +21,16 @@ abstract interface class KeptSecrets {
   Future<bool> kept(String name);
 }
 
-Biometrics deviceBiometrics() =>
-    !kIsWeb &&
-        const {
-          TargetPlatform.android,
-          TargetPlatform.iOS,
-        }.contains(defaultTargetPlatform)
-    ? const PhoneBiometrics()
-    : const NoBiometrics();
+Biometrics deviceBiometrics() {
+  if (Zone.current[Biometrics] case final Biometrics sample) return sample;
+  return !kIsWeb &&
+          const {
+            TargetPlatform.android,
+            TargetPlatform.iOS,
+          }.contains(defaultTargetPlatform)
+      ? const PhoneBiometrics()
+      : const NoBiometrics();
+}
 
 class NoBiometrics implements Biometrics, KeptSecrets {
   const NoBiometrics();

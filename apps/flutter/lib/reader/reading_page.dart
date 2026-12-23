@@ -25,7 +25,9 @@ import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
 import 'listen_view.dart';
+import 'lock/scope.dart';
 import 'mode_transition.dart';
+import 'music/reading_music.dart';
 import 'note_handoff.dart';
 import 'notes/writing.dart';
 import 'page_body.dart';
@@ -143,6 +145,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     transferred = true;
     player.r.onFocusBoundary = null;
     player.r.openAnother = null;
+    player.r.music?.minimized(on: true);
     widget.session.tv?.detach(player.r);
     widget.session.returningToShelf(widget.book.id, player.r.look.way);
     widget.minimize!(player);
@@ -215,6 +218,28 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
             toast(context, context.words.tvReaderCitationChanged);
           }
         });
+      }
+      if (r.music case final music?) {
+        music.minimized(on: false);
+      } else if (displayOf(context).mobile &&
+          !widget.session.offline &&
+          !widget.session.api.isDisplay &&
+          r.editions.saved == null &&
+          widget.book.loan == null) {
+        final w = context.words;
+        ReadingMusic(
+          widget.session,
+          r,
+          widget.book.id,
+          words: (
+            next: w.musicNext,
+            play: w.musicPlay,
+            pause: w.musicPause,
+            heading: w.musicTitle,
+          ),
+          screenReader: MediaQuery.accessibleNavigationOf(context),
+          unlocked: AppLockScope.of(context)?.whenOpen,
+        );
       }
       r.playback.mobilePace = mobilePace;
       r.connectFonts(widget.session.fonts);

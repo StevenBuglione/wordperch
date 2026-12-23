@@ -7,6 +7,7 @@ const phoneTint = Color(0xff26adff),
     phoneCanvas = Color(0xff151518),
     gold = Color(0xfff4c26b),
     muted = Color(0xffd1d1d6),
+    unreadRed = Color(0xffff3b30),
     glass = Color(0x1fffffff),
     white = Color(0xfff5f5f7);
 

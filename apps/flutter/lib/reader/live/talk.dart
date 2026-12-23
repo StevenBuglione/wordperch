@@ -7,10 +7,12 @@ import '../../data/voice_agents.dart';
 import '../../data/voice_receipts.dart';
 import '../../domain/reader_citation.dart';
 import '../../domain/stage_event.dart';
+import '../../domain/thinking.dart';
 import '../composer/desk.dart';
 import '../composer/extras.dart';
 import '../i18n/language.dart';
 import '../listening_dock.dart';
+import '../voice/call_sound.dart';
 import '../voice/conversation.dart';
 import '../voice/deeds.dart';
 import '../voice/live.dart';
@@ -18,6 +20,7 @@ import '../voice/reader_hands.dart';
 import '../voice/scope.dart';
 import '../voice/status.dart';
 import '../voice/talk.dart';
+import '../voice/voice_choice.dart';
 import 'motion.dart';
 import 'place.dart';
 import 'stage.dart';
@@ -38,6 +41,7 @@ typedef _Face = ({
   int lines,
   bool playing,
   int? chapter,
+  Thinking? thinking,
   Cited? cited,
   String? thread,
 });
@@ -45,6 +49,7 @@ typedef _Face = ({
 class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   LiveTalk(this.desk, {this.listening, this.read}) {
     desk.chat.addListener(_look);
+    buttonShown.addListener(_offered);
     unawaited(findVoices());
   }
   final ChatDesk desk;
@@ -67,6 +72,11 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   Conversation Function(VoiceAgentInfo, VoiceDeeds?)? _create;
   VoiceDeeds? deeds;
   SaveTalk? _save;
+  CallSound? sound;
+  VoiceChoice? choice;
+  bool changing = false, voiceKept = false;
+  int _choosings = 0;
+  Timer? _told;
   _Face? _face;
   String? _thread, _from;
   bool expanded = false, leaving = false, asking = false;
@@ -74,6 +84,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   bool lost = false;
   VoiceAgentInfo? _joined;
   int _opening = 0;
+  Future<void> _goodbye = Future.value();
   bool _saved = false;
   bool _resume = false, _spoken = false, _wasOpen = false, _closed = false;
 
@@ -147,6 +158,15 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     if (_closed || found == null) return;
     voices = found;
     notifyListeners();
+    unawaited(found.standBy());
+  }
+
+  void _offered() {
+    if (buttonShown.value) getReady();
+  }
+
+  void getReady() {
+    if (!on.value && ready) unawaited(voices!.standBy());
   }
 
   void start(BuildContext context) {
@@ -157,16 +177,16 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     desk.focus.unfocus();
     final language = Localizations.localeOf(context).toLanguageTag();
     final made = context.getInheritedWidgetOfExactType<VoiceScope>()?.create;
-    final audio = made == null ? voiceAudio(context) : null;
-    _create =
-        made ??
-        (agent, deeds) => Conversation(
-          desk.session.api.openReaderVoice,
-          audio!,
-          agent,
-          language: language,
-          deeds: deeds,
-        );
+    final phone = sound = CallSound(voiceAudio(context));
+    _create = (agent, deeds) => made != null
+        ? made(agent, deeds, phone.line())
+        : Conversation(
+            desk.session.api.openReaderVoice,
+            phone.line(),
+            agent,
+            language: language,
+            deeds: deeds,
+          );
     _save = ChatExtras.of(context)?.saveTalk;
     final player = listening?.item?.player;
     _resume = player?.canPause ?? false;
@@ -178,6 +198,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     _joined = null;
     expanded = on.value = true;
     asking = offer.allowed == false;
+    if (asking) choice = VoiceChoice(voices!);
     WidgetsBinding.instance.addObserver(this);
     final entry = _entry = OverlayEntry(builder: (_) => LiveStage(this));
     Overlay.of(context, rootOverlay: true).insert(entry);
@@ -206,7 +227,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
               able: const ['bookmark', 'note', 'undo'],
             );
       deeds?.addListener(notifyListeners);
-      final now = talk = _create!(agent, deeds);
+      final now = talk = _create!(agent, deeds)..watchesWork = true;
       now
         ..addListener(_changed)
         ..state.addListener(_changed);
@@ -217,7 +238,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  void _drop() {
+  void _drop({bool aloud = false}) {
     _opening++;
     final now = talk;
     if (now == null) return;
@@ -226,8 +247,9 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     _past.addAll(now.lines);
     now
       ..removeListener(_changed)
-      ..state.removeListener(_changed)
-      ..dispose();
+      ..state.removeListener(_changed);
+    if (aloud) _goodbye = now.hangUp();
+    now.dispose();
     talk = null;
     deeds?.removeListener(notifyListeners);
     deeds = null;
@@ -259,6 +281,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
       lines: now.lines.length,
       playing: now.playing,
       chapter: shown.chapter,
+      thinking: shown.thinking,
       cited: shown.cited,
       thread: shown.thread,
     );
@@ -274,6 +297,9 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
 
   void tryAgain() {
     final now = talk;
+    if (problem == LiveProblem.microphone || problem == LiveProblem.unopened) {
+      return now?.openMicrophone();
+    }
     final wanted = agent;
     lost = _spoken = false;
     if (now?.phase == TalkPhase.dropped) {
@@ -304,17 +330,32 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     await findVoices();
   }
 
-  void hush() {
+  void choose() {
+    _choosings++;
+    choice ??= VoiceChoice(voices!);
+    changing = voiceKept = false;
+    _told?.cancel();
     final now = talk;
-    if (now == null) return;
+    if (now == null || _wasOpen) return;
     _wasOpen = now.microphoneOpen;
     now.interrupt();
     if (now.canMute) now.mute();
   }
 
-  void chosen({required bool changed}) {
+  Future<void> chosen() async {
+    final picked = choice;
+    if (picked == null) return;
+    final mine = ++_choosings;
+    final saving = picked.save(agreed: asking);
+    changing = !asking && picked.saving;
+    notifyListeners();
+    final saved = await saving;
+    if (mine != _choosings || choice != picked) return;
+    choice = null;
+    final changed = picked.changed;
+    changing = false;
     final wanted = voices?.offer.current;
-    if (wanted == null) return;
+    if (_closed || leaving || !on.value || wanted == null) return;
     if (asking || changed) {
       asking = false;
       unawaited(_open(wanted));
@@ -322,11 +363,30 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
       unawaited(talk!.speak());
     }
     _wasOpen = false;
+    if (!saved) _tellKept();
     notifyListeners();
+  }
+
+  void _tellKept() {
+    voiceKept = true;
+    _told = Timer(const Duration(seconds: 7), () {
+      voiceKept = false;
+      if (!_closed) notifyListeners();
+    });
+  }
+
+  void _keepChoice() {
+    final picked = choice;
+    _choosings++;
+    choice = null;
+    changing = voiceKept = _wasOpen = false;
+    _told?.cancel();
+    if (picked != null) unawaited(picked.save());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden) unawaited(choice?.save());
     final now = talk;
     if (now == null) return;
     switch (state) {
@@ -352,6 +412,8 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  void stageChanged() => notifyListeners();
+
   void showCaptions({required bool on}) {
     captions = on;
     notifyListeners();
@@ -376,10 +438,11 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> end() async {
     if (!on.value || leaving) return;
     leaving = true;
+    _keepChoice();
     final moments = [
       for (final event in stage.show.kept()) event.toKept(by: agent?.name_),
     ];
-    _drop();
+    _drop(aloud: true);
     notifyListeners();
     try {
       final thread = _saved ? _thread : await _keep(moments);
@@ -415,7 +478,11 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
 
   void gone() {
     if (!on.value) return;
+    _keepChoice();
     _drop();
+    final left = sound?.close();
+    sound = null;
+    if (left != null) _goodbye = left;
     _face = null;
     leaving = asking = false;
     WidgetsBinding.instance.removeObserver(this);
@@ -425,7 +492,13 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     _entry = null;
     on.value = false;
     final player = listening?.item?.player;
-    if (_resume && player != null && !player.canPause) player.toggle();
+    if (_resume && player != null) {
+      unawaited(
+        _goodbye.then((_) {
+          if (!_closed && !on.value && !player.canPause) player.toggle();
+        }),
+      );
+    }
     _resume = false;
     notifyListeners();
   }

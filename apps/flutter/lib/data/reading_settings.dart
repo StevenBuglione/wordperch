@@ -89,12 +89,7 @@ class ReadingSettings {
       return ReadingSettings._(
         book,
         await read([
-          if (book == null) ...[
-            'welcomed',
-            'live.met',
-            'ui.language',
-            'serverName',
-          ],
+          if (book == null) ...['welcomed', 'ui.language', 'serverName'],
           for (final name in accessibility) 'a11y.$name',
           'mode',
           if (book == null) ...['home.rows', Personalization.key],
@@ -103,6 +98,7 @@ class ReadingSettings {
           ?wayKey,
           'listen.voice',
           'listen.rate',
+          'music.volume',
           'reader.translateTo',
           if (book != null) 'reader.pdfView.$book',
           if (series != null) ...[
@@ -174,8 +170,6 @@ class ReadingSettings {
 
   bool get welcomed => _values.containsKey('welcomed');
   void welcome() => _apply({'welcomed': '1'});
-  bool get metLive => _values.containsKey('live.met');
-  void meetLive() => _apply({'live.met': '1'});
   Appearance get appearance =>
       Appearance.values.where((m) => m.key == _values['mode']).firstOrNull ??
       Appearance.dark;
@@ -193,6 +187,9 @@ class ReadingSettings {
   double? get rate => double.tryParse(_values['listen.rate'] ?? '');
   void setVoice(String? voice) => _apply({'listen.voice': voice});
   void setRate(double rate) => _apply({'listen.rate': rate.toStringAsFixed(1)});
+  double? get musicVolume => double.tryParse(_values['music.volume'] ?? '');
+  void setMusicVolume(double volume) =>
+      _apply({'music.volume': volume.clamp(0, 1).toStringAsFixed(2)});
   String? get translateTo => _values['reader.translateTo'];
   void setTranslateTo(String code) => _apply({'reader.translateTo': code});
   bool get original => _values['reader.pdfView.$book'] == 'original';

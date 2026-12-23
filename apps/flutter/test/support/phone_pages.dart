@@ -27,14 +27,17 @@ import 'package:wordperch_playground/reader/inbox.dart';
 import 'package:wordperch_playground/reader/lock/app_lock_page.dart';
 import 'package:wordperch_playground/reader/lock/lock_screen.dart';
 import 'package:wordperch_playground/reader/lock/password_pages.dart';
+import 'package:wordperch_playground/reader/music/picker.dart';
 import 'package:wordperch_playground/reader/note_comparison.dart';
 import 'package:wordperch_playground/reader/notebook.dart';
 import 'package:wordperch_playground/reader/notes/passage_picker.dart';
 import 'package:wordperch_playground/reader/pairing.dart';
 import 'package:wordperch_playground/reader/passkey_settings.dart';
 import 'package:wordperch_playground/reader/tab_settings.dart';
+import 'package:wordperch_playground/studio/music/replies.dart';
 
 import 'lock.dart';
+import 'music.dart';
 import 'phone_tour.dart';
 
 class PhonePage {
@@ -48,9 +51,11 @@ class PhonePage {
     this.layout,
     this.replies = const {},
     this.flows = true,
+    this.music = false,
   });
   final String name, state;
-  final bool signedOut, welcomed, flows;
+  final bool signedOut, welcomed, flows, music;
+  SampleMusic? get sampleMusic => music ? RecordedMusic(owner: true) : null;
   final List<String> path;
   final String? layout;
   final Map<String, Object> replies;
@@ -91,6 +96,15 @@ PhonePage _settings(
   await tour.visit(['settings']);
   await tour.steps(steps);
 }, replies: replies);
+
+PhonePage _music(String name, Future<void> Function(PhoneTour tour) open) =>
+    PhonePage(name, open, music: true);
+
+Future<void> _chooseMusic(PhoneTour tour) async {
+  final choices = tour.session.music.choices('test');
+  tour.start(openMusic(tour.context, tour.session, choices));
+  await tour.settle(20);
+}
 
 PhonePage _tabs(String name, List<String> steps, {String state = 'owner'}) =>
     PhonePage(name, (tour) => tour.steps(steps), state: state);
@@ -273,7 +287,7 @@ final phonePages = <PhonePage>[
   _tabs('A book’s recap', ['Chats', 'All chats', 'A World of Tides', 'Recap']),
   _tabs('Who’s who', ['Chats', 'All chats', 'A World of Tides', 'Who’s who']),
   _tabs('A quiz', ['Chats', 'All chats', 'A World of Tides', 'Quiz']),
-  _tabs('Account menu', ['Account']),
+  _tabs('Settings from your picture', ['Account']),
   _tabs('A chat’s models', ['Chats', 'Opus 5.6']),
   _link(
     'A note’s explanation',
@@ -378,6 +392,7 @@ final phonePages = <PhonePage>[
     await t.tap('The map room');
   }),
   _tabs('Chats', ['Chats']),
+  _tabs('A new chat', ['Chats', 'All chats', 'Write a question']),
   _link('All chats', ['chats']),
   PhonePage('A new chat on a page', (t) => t.show(ChatRoute(t.session))),
   PhonePage('Choose a book', (t) async {
@@ -403,8 +418,7 @@ final phonePages = <PhonePage>[
     'A World of Tides',
   ], state: 'missing'),
   PhonePage('What it knows', (t) async {
-    await t.tap('Chats');
-    await t.tap('All chats');
+    await t.visit(['chats']);
     t.tester
         .widget<ChatsPage>(find.byType(ChatsPage))
         .enter(const BookRoom('test', 'The River Gate'));
@@ -455,6 +469,18 @@ final phonePages = <PhonePage>[
   _link('Remote', ['remote', 'sample-tv'], replies: _remote),
   _link('Export', ['export']),
   _settings('Settings', []),
+  _settings('Inbox in Settings', ['Inbox']),
+  _settings('Reading activity in Settings', ['Reading activity']),
+  PhonePage('I run this server', (t) async {
+    await t.visit(['settings']);
+    await t.tap('I run this server');
+  }, state: 'newOwner'),
+  PhonePage('After the server code', (t) async {
+    await t.visit(['settings']);
+    await t.tap('I run this server');
+    await t.tester.enterText(find.byType(TextField), 'c' * 43);
+    await t.tap('Sign in as owner');
+  }, state: 'newOwner'),
   _settings('Account', ['Account']),
   _settings('Your data', ['Account', 'Your data']),
   _settings('Account, Advanced', ['Account', 'Advanced']),
@@ -578,6 +604,20 @@ final phonePages = <PhonePage>[
   _server('Server update', '', ['Updates']),
   _server('A backup', 'backups', ['Nightly · 1.2 GB']),
   _server('Messages', 'feedback'),
+  _music('Music on the server', (t) => t.visit(['admin', 'music'])),
+  _music('Add a music folder', (t) async {
+    await t.visit(['admin', 'music']);
+    await t.tap('Add a folder');
+  }),
+  _music('Music for a book', _chooseMusic),
+  _music('An album', (t) async {
+    await _chooseMusic(t);
+    await t.tap('North Room');
+  }),
+  _music('Music for some chapters', (t) async {
+    await _chooseMusic(t);
+    await t.tap('Different music for some chapters');
+  }),
   PhonePage(
     'A person’s devices',
     (t) => t.prefer(HouseholdDevicesPage(t.api, 'user', 'A reader')),

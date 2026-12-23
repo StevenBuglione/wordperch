@@ -424,17 +424,22 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
     MorphShape shape,
     VoidCallback run, {
     bool enabled = true,
-  }) => MorphButton(
-    shape,
-    key: widget.live?.talkButton,
-    motion: (widget.live?.active ?? false) ? widget.live!.motion : null,
-    enabled: enabled,
-    label: switch (shape) {
-      MorphShape.live => context.words.composerTalk,
-      MorphShape.stop => context.words.composerStop,
-      MorphShape.send => context.words.composerSend,
-    },
-    run: run,
+  }) => Listener(
+    onPointerDown: shape == MorphShape.live
+        ? (_) => widget.live?.getReady()
+        : null,
+    child: MorphButton(
+      shape,
+      key: widget.live?.talkButton,
+      motion: (widget.live?.active ?? false) ? widget.live!.motion : null,
+      enabled: enabled,
+      label: switch (shape) {
+        MorphShape.live => context.words.composerTalk,
+        MorphShape.stop => context.words.composerStop,
+        MorphShape.send => context.words.composerSend,
+      },
+      run: run,
+    ),
   );
 
   Widget _extras(BuildContext context) {

@@ -149,11 +149,12 @@ class _Talk {
 
   Future<bool> hold(BuildContext context, VoiceAgentInfo agent) async {
     final factory = context.getInheritedWidgetOfExactType<VoiceScope>();
+    final audio = voiceAudio(context);
     final talk =
-        factory?.create(agent, deeds) ??
+        factory?.create(agent, deeds, audio) ??
         Conversation(
           session.api.openReaderVoice,
-          voiceAudio(context),
+          audio,
           agent,
           language: Localizations.localeOf(context).toLanguageTag(),
           actions: actions,
@@ -183,6 +184,7 @@ class _Talk {
           TalkPanel(talk, heading, options: options),
         );
       }
+      if (!again) await talk.hangUp();
     } finally {
       talk.dispose();
     }

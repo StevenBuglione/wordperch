@@ -8,7 +8,7 @@ use wordperch_testkit::turns::{ADDRESS, TOKEN};
 
 use crate::actions::{library, reading};
 use crate::sessions::until;
-use crate::world::{Device, THREAD, World, line, note, opened, reply, run};
+use crate::world::{BRIEF, Device, THREAD, World, line, note, opened, reply, run};
 
 fn said(role: &str, text: &str, done: bool) -> String {
     let (kind, field) = if done { ("done", "text") } else { ("delta", "delta") };
@@ -100,10 +100,11 @@ fn the_agent_was_asked_as_the_reader(world: &World) {
         (&start["clientManagedHandoffs"], &start["codexResponseHandoffMode"]),
         (&json!(false), &json!("commentary"))
     );
-    assert_eq!(start["realtimeStartInstructions"], voice::work(true, true, None));
+    let told = start["realtimeStartInstructions"].as_str().unwrap();
+    assert!(!told.contains(BRIEF) && told.contains("follow them"));
     assert_eq!(
         params("thread/start")[0]["baseInstructions"],
-        voice::work(true, true, None)
+        voice::work(true, true, None, Some(BRIEF))
     );
     let command = world
         .engine

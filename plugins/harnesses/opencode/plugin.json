@@ -1,7 +1,7 @@
 {
   "id": "wordperch-opencode",
   "name": "OpenCode",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "api": 2,
   "apiMinor": 1,
   "description": "Runs AI tasks through the official OpenCode program in WordPerch's sandbox, with your own OpenRouter key.",

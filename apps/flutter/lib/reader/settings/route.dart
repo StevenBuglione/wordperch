@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageRoute;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/ground.dart';
 
 bool inSettingsSheet(BuildContext context) {
   final route = ModalRoute.of(context);
@@ -48,7 +49,7 @@ class SettingsDetail<T> extends CupertinoPageRoute<T> {
 
   @override
   Widget buildContent(BuildContext context) => !sheet
-      ? super.buildContent(context)
+      ? ToneGround(Tones.of(context).canvas, child: super.buildContent(context))
       : SafeArea(
           bottom: false,
           child: settingsBounds(super.buildContent(context)),

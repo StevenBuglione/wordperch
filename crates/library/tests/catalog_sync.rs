@@ -209,6 +209,7 @@ fn a_search_finds_writers_by_their_own_names_and_offers_a_spelling() {
             connection: "c1".into(),
             sections: vec!["1".into()],
             age: None,
+            listed: None,
         }],
     };
     store

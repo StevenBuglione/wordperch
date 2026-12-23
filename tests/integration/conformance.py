@@ -4,6 +4,7 @@
     python3 tests/integration/conformance.py --compare rust,rust     # two Rust servers, reply by reply and row by row
     python3 tests/integration/conformance.py --oidc                  # also sign in through an OpenID Connect stand-in
     python3 tests/integration/conformance.py --load 30 --workers 8   # performance numbers, as JSON
+    python3 tests/integration/conformance.py --replay 100 --each     # the server's instructions per kind of request
 
 The servers run with reader admission closed, as a household does (--reader-admission open to change it).
 
@@ -25,6 +26,8 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 KINDS = ("rust",)
+REPLAYED = ("me", "home", "library", "book", "search", "bookmarks", "highlights", "release", "manifest", "block",
+            "progress", "bookmark")
 
 
 def conformance():
@@ -41,6 +44,7 @@ def main():
     parser.add_argument("--load", type=int, metavar="SECONDS", help="measure the server under load instead")
     parser.add_argument("--replay", type=int, metavar="PASSES",
                         help="count the server's instructions over a fixed replay of a reader's requests instead")
+    parser.add_argument("--each", action="store_true", help="with --replay, count each kind of request on its own")
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--oidc", action="store_true", help="add the OpenID Connect stand-in and its scenarios")
     parser.add_argument("--reader-admission", choices=("open", "closed"), default="closed",
@@ -48,6 +52,8 @@ def main():
     arg = parser.parse_args()
     if arg.compare and (arg.load or arg.replay):
         parser.error("--compare, --load and --replay are separate runs")
+    if arg.each and not arg.replay:
+        parser.error("--each needs --replay")
 
     command = conformance()
     if command[0].endswith("cargo"):
@@ -75,7 +81,7 @@ def main():
                 run = [*command, "--descriptor", str(descriptor), "load", "--seconds", str(arg.load),
                        "--workers", str(arg.workers)]
             elif arg.replay:
-                code = replay(command, descriptor, arg.replay)
+                code = (each if arg.each else replay)(command, descriptor, arg.replay)
                 run = None
             else:
                 run = [*command, "--descriptor", str(descriptor), "run"]
@@ -94,24 +100,49 @@ def main():
         print(json.dumps({"conformance": "passed", "servers": arg.compare or arg.server}))
 
 
-def replay(command, descriptor, passes):
-    """Counts the server's user-space instructions while one client replays a reader's requests, and prints them."""
+def count(command, descriptor, passes, only=None):
+    """The requests one client replays and the user-space instructions the server spends on them, or None if it fails."""
     perf = os.environ.get("PERF") or "perf"
     pid = json.loads(descriptor.read_text())["servers"][0]["pid"]
-    # perf counts only the threads that exist when it attaches: a short pass first starts the ones the requests use.
-    subprocess.run([*command, "--descriptor", str(descriptor), "replay", "--passes", "5"], cwd=ROOT, check=True,
-                   stdout=subprocess.DEVNULL)
-    counted = subprocess.run([perf, "stat", "-x", ",", "-e", "instructions:u", "-p", str(pid), "--",
-                              *command, "--descriptor", str(descriptor), "replay", "--passes", str(passes)],
+    client = [*command, "--descriptor", str(descriptor), "replay", *(["--only", only] if only else []), "--passes"]
+    counted = subprocess.run([perf, "stat", "-x", ",", "-e", "instructions:u", "-p", str(pid), "--", *client, str(passes)],
                              cwd=ROOT, capture_output=True, text=True)
     if counted.returncode:
         sys.stderr.write(counted.stdout + counted.stderr)
-        return counted.returncode
+        return None
     requests = json.loads(counted.stdout.strip().splitlines()[-1])["requests"]
-    instructions = next(int(line.split(",")[0]) for line in counted.stderr.splitlines()
-                        if "instructions" in line and line.split(",")[0].isdigit())
+    return requests, next(int(line.split(",")[0]) for line in counted.stderr.splitlines()
+                          if "instructions" in line and line.split(",")[0].isdigit())
+
+
+def warm(command, descriptor):
+    """perf counts only the threads that exist when it attaches: a short pass first starts the ones the requests use."""
+    subprocess.run([*command, "--descriptor", str(descriptor), "replay", "--passes", "5"], cwd=ROOT, check=True,
+                   stdout=subprocess.DEVNULL)
+
+
+def replay(command, descriptor, passes):
+    """Counts the server's instructions while one client replays a reader's requests, and prints them."""
+    warm(command, descriptor)
+    counted = count(command, descriptor, passes)
+    if not counted:
+        return 1
+    requests, instructions = counted
     print(json.dumps({"requests": requests, "instructions": instructions,
                       "per_request": round(instructions / requests)}))
+    return 0
+
+
+def each(command, descriptor, passes):
+    """Prints the instructions per request of every kind, without what the client asks for before it starts."""
+    warm(command, descriptor)
+    kinds = {}
+    for kind in REPLAYED:
+        opening, counted = (count(command, descriptor, n, kind) for n in (0, passes))
+        if not opening or not counted:
+            return 1
+        kinds[kind] = round((counted[1] - opening[1]) / counted[0])
+    print(json.dumps(kinds))
     return 0
 
 

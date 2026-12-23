@@ -113,6 +113,18 @@ fn sent(bench: &Bench<Codex>, method: &str) -> Vec<Value> {
 }
 
 #[test]
+fn a_long_brief_in_any_script_never_goes_where_the_program_limits_its_length() {
+    let brief = "\u{65e5}".repeat(20_000);
+    let mut talk = asked();
+    talk.work.clone_from(&brief);
+    let bench = opened(talk);
+    assert_eq!(sent(&bench, "thread/start")[0]["baseInstructions"], brief.as_str());
+    let start = sent(&bench, "thread/realtime/start")[0].to_string();
+    assert!(!start.contains('\u{65e5}'));
+    assert!(start.len() < 8_192);
+}
+
+#[test]
 fn the_voice_opens_on_the_chats_own_agent_and_its_past() {
     let bench = opened(asked());
     let thread = &sent(&bench, "thread/start")[0];
@@ -122,7 +134,7 @@ fn the_voice_opens_on_the_chats_own_agent_and_its_past() {
     assert_eq!(start["clientManagedHandoffs"], false);
     assert_eq!(start["codexResponseHandoffMode"], "commentary");
     assert_eq!(start["delegationAckFiller"], true);
-    assert_eq!(start["realtimeStartInstructions"], "Use WordPerch's tools.");
+    assert_eq!(start["realtimeStartInstructions"], super::LIVE);
     let past = &sent(&bench, "thread/inject_items")[0]["items"];
     let roles: Vec<&str> = past
         .as_array()
@@ -215,11 +227,32 @@ fn a_tool_that_isnt_wordperchs_ends_the_conversation() {
             matches!(bench.outputs.last(), Some(Output::Ended(Outcome::Failed(failure))) if failure.problem == Problem::NotAllowed)
         );
     }
-    let mut bench = opened(asked());
-    turn(&mut bench, "started", "turn-1", "inProgress");
-    let item = json!({"type": "commandExecution", "id": "c", "command": "ls"});
-    tell(&mut bench, "item/started", json!({"turnId": "turn-1", "item": item}));
-    assert!(matches!(bench.outputs.last(), Some(Output::Ended(Outcome::Failed(_)))));
+}
+
+#[test]
+fn anything_codex_does_by_itself_ends_the_conversation_and_names_only_its_form() {
+    for kind in [
+        "commandExecution",
+        "fileChange",
+        "imageView",
+        "webSearch",
+        "dynamicToolCall",
+        "toolCall",
+        "subAgentActivity",
+    ] {
+        let mut bench = opened(asked());
+        turn(&mut bench, "started", "turn-1", "inProgress");
+        let item = json!({"type": kind, "id": "c", "tool": "exec", "command": "cat letter.txt"});
+        tell(&mut bench, "item/started", json!({"turnId": "turn-1", "item": item}));
+        let Some(Output::Ended(Outcome::Failed(failure))) = bench.outputs.last() else {
+            panic!("{kind} went on");
+        };
+        let why = format!("used something other than WordPerch's tools: {kind}");
+        assert_eq!(
+            (failure.problem, failure.detail.as_ref()),
+            (Problem::NotAllowed, Some(&why))
+        );
+    }
 }
 
 #[test]
@@ -253,6 +286,17 @@ fn talking_over_the_work_ends_it_and_the_next_words_start_their_own() {
     assert_eq!(bench.outputs.last(), Some(&work("turn-2", WorkState::Started)));
     bench.handle(Input::Text("And Jory?".into()));
     assert_eq!(sent(&bench, "turn/interrupt").len(), 2, "typing over it does the same");
+}
+
+#[test]
+fn a_noise_without_words_leaves_the_agent_at_its_work() {
+    let mut bench = opened(asked());
+    asks(&mut bench, "Who is Mara?");
+    turn(&mut bench, "started", "turn-1", "inProgress");
+    asks(&mut bench, " ");
+    assert_eq!(sent(&bench, "turn/interrupt"), Vec::<Value>::new());
+    asks(&mut bench, "And who is Jory?");
+    assert_eq!(sent(&bench, "turn/interrupt").len(), 1);
 }
 
 #[test]

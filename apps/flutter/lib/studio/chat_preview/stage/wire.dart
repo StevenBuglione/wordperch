@@ -7,6 +7,7 @@ import '../../../data/voice_agents.dart';
 import '../../../data/voice_wire.dart';
 import '../../../domain/stage_event.dart';
 import '../live.dart';
+import '../thinking/scripts.dart';
 import 'script.dart';
 
 class StagedWire implements VoiceWire {
@@ -42,7 +43,7 @@ class StagedWire implements VoiceWire {
       timer.cancel();
     }
     _pending.clear();
-    sound.talking = false;
+    sound.mouth.talking = false;
     _busy = false;
   }
 
@@ -65,14 +66,23 @@ class StagedWire implements VoiceWire {
     final asked = jsonDecode(message) as Json;
     switch (asked['type']) {
       case 'open':
-        _at(900, () => _tell(const VoiceConnected(numbered: true, live: true)));
+        _at(
+          900,
+          () => _tell(
+            VoiceConnected(
+              numbered: true,
+              live: true,
+              thinks: asked['thinks'] == true,
+            ),
+          ),
+        );
       case 'listen':
         _open = true;
         if (_wanted case (final beat, final cue)) return _hold(beat, cue);
         if (!_busy) _wait(first: _next == 0);
       case 'mute':
         _open = false;
-        if (sound.talking) _quiet();
+        if (sound.mouth.talking) _quiet();
       case 'cancel':
         _quiet();
         _tell(VoiceStopped(answer: _answer));
@@ -105,7 +115,7 @@ class StagedWire implements VoiceWire {
   }
 
   void _hear(String asked, Beat beat) {
-    _busy = sound.talking = true;
+    _busy = sound.mouth.talking = true;
     final turn = ++_turn;
     _at(120, () => _tell(VoiceSpeech(turn: turn, answer: _answer)));
     var time = 120;
@@ -117,7 +127,7 @@ class StagedWire implements VoiceWire {
         );
       });
     }
-    _at(time + 200, () => sound.talking = false);
+    _at(time + 200, () => sound.mouth.talking = false);
     _at(time + 420, () {
       _tell(VoiceHeard(text: asked, final_: true, turn: turn));
     });
@@ -240,6 +250,20 @@ class StagedWire implements VoiceWire {
   void jump(int beat, String? cue) {
     _wanted = (beat, cue);
     if (_open) _hold(beat, cue);
+  }
+
+  void ask(int beat, ThinkingReplay replay) {
+    _quiet();
+    _held = _busy = true;
+    final turn = ++_turn;
+    _tell(VoiceSpeech(turn: turn, answer: _answer));
+    _tell(
+      VoiceHeard(text: script.beats[beat].asked!, final_: true, turn: turn),
+    );
+    _at(60, () => replayWork(replay, _tell, _at));
+    if (replay.until == null) {
+      _at(replay.script.answers, () => _say(script.beats[beat]));
+    }
   }
 
   void _hold(int beat, String? cue) {

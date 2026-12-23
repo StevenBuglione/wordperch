@@ -14,20 +14,25 @@ import (
 	"time"
 )
 
-var command, talker string
+// The tests run the real command and the stand-in program as their own processes. patient waits so long before it calls
+// something missing that no busy build machine gets there; hasty is for the tests that are about giving up. What the
+// device does to sound is tested in device_test.go, on a clock that doesn't depend on the machine.
+var patient, hasty, talker string
 
-// The tests run the real command and the stand-in program as their own processes.
 func TestMain(m *testing.M) {
 	folder, err := os.MkdirTemp("", "terminal")
 	if err != nil {
 		panic(err)
 	}
-	command, talker = filepath.Join(folder, "terminal"), filepath.Join(folder, "talkerstub")
-	for path, from := range map[string]string{command: ".", talker: "../talkerstub"} {
-		if out, err := exec.Command("go", "build", "-buildvcs=false", "-o", path, from).CombinedOutput(); err != nil {
+	build := func(name, from, stretch string) string {
+		path := filepath.Join(folder, name)
+		out, err := exec.Command("go", "build", "-buildvcs=false", "-ldflags=-X main.stretch="+stretch, "-o", path, from).CombinedOutput()
+		if err != nil {
 			panic(string(out))
 		}
+		return path
 	}
+	patient, hasty, talker = build("terminal", ".", "20"), build("hasty/terminal", ".", "4"), build("talkerstub", "../talkerstub", "1")
 	code := m.Run()
 	os.RemoveAll(folder)
 	os.Exit(code)
@@ -53,9 +58,16 @@ type call struct {
 	run    *exec.Cmd
 	log    string
 	all    []Event
+	// answers is how many answers were heard to their end.
+	answers int
 }
 
 func dial(t *testing.T, mode string, d Description, more ...string) *call {
+	t.Helper()
+	return dialWith(t, patient, mode, d, more...)
+}
+
+func dialWith(t *testing.T, command, mode string, d Description, more ...string) *call {
 	t.Helper()
 	folder := t.TempDir()
 	text, _ := json.Marshal(d)
@@ -94,8 +106,9 @@ func dial(t *testing.T, mode string, d Description, more ...string) *call {
 	return c
 }
 
-// How long a test waits before it calls something missing. A busy build machine starts a program slowly.
-const patience = 30 * time.Second
+// How long a test waits before it calls something missing. It is longer than the patient command ever waits, so that
+// the command says what is missing.
+const patience = 2 * time.Minute
 
 func (c *call) send(o Order) {
 	line, _ := json.Marshal(o)
@@ -146,41 +159,73 @@ func tone(frequency int, length time.Duration) []float64 {
 	return out
 }
 
-// talk sends sound at the speed a microphone would.
-func (c *call) talk(voice []float64) {
-	step := samples(20*time.Millisecond, ourRate)
-	next := time.Now()
-	for len(voice) > 0 {
-		n := min(step, len(voice))
-		pcm, _ := ours.bytes(voice[:n])
-		c.send(Order{Do: "sound", Pcm: pcm})
-		voice = voice[n:]
-		next = next.Add(20 * time.Millisecond)
-		time.Sleep(time.Until(next))
+// say hands over a whole sentence at once. It must fit in what the device keeps waiting, so nothing is dropped and no
+// late piece leaves a hole.
+func (c *call) say(frequency int, length time.Duration) {
+	c.t.Helper()
+	if length > mostWaiting {
+		c.t.Fatalf("%v is more than the device keeps", length)
 	}
+	pcm, _ := ours.bytes(tone(frequency, length))
+	c.send(Order{Do: "sound", Pcm: pcm})
 }
 
+// The stand-in answers a short sentence with as much sound, and a long one with ten times as much.
+const short, long = 300 * time.Millisecond, 400 * time.Millisecond
+
+// answer collects the next answer until every sample the program played has arrived. A busy machine may stretch it, or
+// break it in two, but not change it.
 func (c *call) answer() []float64 {
 	c.t.Helper()
-	c.until("answer", func(e Event) bool { return e.Event == "speaking" && e.On })
-	voice := []float64{}
-	c.until("end of the answer", func(e Event) bool {
+	voice, speaking := []float64{}, true
+	whole := func() bool {
+		said := c.logged("speaks")
+		if len(said) <= c.answers {
+			return false
+		}
+		rate := said[c.answers]["rate"].(float64)
+		// A resampler holds back the last few samples.
+		return float64(len(voice)) >= said[c.answers]["samples"].(float64)*ourRate/rate-4*reach
+	}
+	for speaking || !whole() {
+		e := c.until("the rest of the answer", func(e Event) bool { return e.Event == "speaking" || e.Event == "sound" })
+		if e.Event == "speaking" {
+			speaking = e.On
+		}
 		heard, _ := ours.mono(e.Pcm)
 		voice = append(voice, heard...)
-		return e.Event == "speaking" && !e.On
-	})
+	}
+	c.answers++
+	c.wrote("spoke", c.answers)
 	return voice
 }
 
-func pitch(voice []float64) float64 {
-	voice = voice[len(voice)/4 : len(voice)*3/4]
-	crossings := 0
-	for i := 1; i < len(voice); i++ {
-		if voice[i-1] < 0 && voice[i] >= 0 {
-			crossings++
+// wrote waits until the stand-in has logged something so many times.
+func (c *call) wrote(what string, times int) {
+	c.t.Helper()
+	for limit := time.Now().Add(patience); len(c.logged(what)) < times; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(limit) {
+			c.t.Fatalf("the program logged %q %d times, not %d", what, len(c.logged(what)), times)
 		}
 	}
-	return float64(crossings) * ourRate / float64(len(voice))
+}
+
+// pitch counts whole waves over the samples they took. A wave has to go well below the middle first: the ringing a
+// resampler leaves around a tone doesn't count.
+func pitch(voice []float64, rate int) float64 {
+	waves, first, last, below := -1, 0, 0, false
+	for i, value := range voice {
+		if below = below || value < -0.05; below && value >= 0 {
+			if waves++; waves == 0 {
+				first = i
+			}
+			last, below = i, false
+		}
+	}
+	if waves < 1 {
+		return 0
+	}
+	return float64(waves) * float64(rate) / float64(last-first)
 }
 
 func (c *call) logged(what string) []map[string]any {
@@ -195,33 +240,40 @@ func (c *call) logged(what string) []map[string]any {
 	return found
 }
 
-func near(t *testing.T, got, want float64) {
+// isTone checks an answer's pitch. The stand-in heard the question at 16 000 samples a second, so both ways count.
+func isTone(t *testing.T, voice []float64, frequency int) {
 	t.Helper()
-	if math.Abs(got-want) > want*0.03 {
-		t.Fatalf("heard %.0f Hz, not %.0f", got, want)
+	if got, want := pitch(voice, ourRate), float64(frequency); math.Abs(got-want) > want*0.005 {
+		t.Fatalf("heard %.1f Hz, not %.0f", got, want)
 	}
 }
 
 func TestAWholeConversationGoesThroughTheTerminal(t *testing.T) {
+	t.Parallel()
 	c := dial(t, "", description())
 	c.begin()
 	for _, frequency := range []int{440, 700} {
-		c.talk(tone(frequency, 400*time.Millisecond))
-		near(t, pitch(c.answer()), float64(frequency))
+		c.say(frequency, short)
+		isTone(t, c.answer(), frequency)
 	}
-	c.send(Order{Do: "press", Key: "stop"})
-	c.until("the end of voice", func(e Event) bool { return e.Event == "voice" && !e.On })
 	lines := []string{}
 	for _, e := range c.all {
 		if e.Event == "transcript" {
 			lines = append(lines, e.Line)
 		}
+	}
+	for len(lines) < 4 {
+		lines = append(lines, c.until("line of the transcript", is("transcript")).Line)
+	}
+	if !strings.Contains(lines[0], "tone 440") || !strings.Contains(lines[3], "You said tone 700") {
+		t.Fatalf("transcript %q", lines)
+	}
+	c.send(Order{Do: "press", Key: "stop"})
+	c.until("the end of voice", func(e Event) bool { return e.Event == "voice" && !e.On })
+	for _, e := range c.all {
 		if strings.Contains(e.Line+strings.Join(e.Arguments, ""), "reader@example.com") {
 			t.Fatal("the reader's address left the container")
 		}
-	}
-	if len(lines) != 4 || !strings.Contains(lines[0], "tone 440") || !strings.Contains(lines[3], "You said tone 7") {
-		t.Fatalf("transcript %q", lines)
 	}
 	c.in.Close()
 	<-c.gone
@@ -240,53 +292,45 @@ func TestAWholeConversationGoesThroughTheTerminal(t *testing.T) {
 	}
 }
 
-func TestTheReaderIsNotHeardWhileTheProgramTalksUnlessTheyMayTalkOverIt(t *testing.T) {
-	for _, over := range []bool{false, true} {
-		c := dial(t, "", description())
-		c.begin()
-		if over {
-			c.send(Order{Do: "press", Key: "talkOver"})
-			time.Sleep(300 * time.Millisecond)
-		}
-		c.talk(tone(440, 600*time.Millisecond))
-		c.until("the long answer", func(e Event) bool { return e.Event == "speaking" && e.On })
-		c.talk(tone(900, 300*time.Millisecond))
-		time.Sleep(600 * time.Millisecond)
-		if heard := len(c.logged("heard")); heard != map[bool]int{false: 1, true: 2}[over] {
-			t.Fatalf("talking over: %t, heard %d turns", over, heard)
-		}
-	}
+func TestTheReaderMayTalkOverTheProgramAfterItsOwnKey(t *testing.T) {
+	t.Parallel()
+	c := dial(t, "", description())
+	c.begin()
+	c.send(Order{Do: "press", Key: "talkOver"})
+	c.wrote("typed", 2)
+	c.say(440, long)
+	c.until("the long answer", is("sound"))
+	c.say(900, short)
+	c.wrote("heard", 2)
 }
 
 func TestAStoppedAnswerNeverComesBackAndTheNextQuestionIsAnswered(t *testing.T) {
+	t.Parallel()
 	c := dial(t, "", description())
 	c.begin()
-	c.talk(tone(440, 600*time.Millisecond))
-	c.until("the long answer", func(e Event) bool { return e.Event == "sound" })
+	c.say(440, long)
+	c.until("the long answer", is("sound"))
 	c.send(Order{Do: "hush"})
-	c.until("quiet", func(e Event) bool { return e.Event == "speaking" && !e.On })
-	stopped := len(c.all)
-	time.Sleep(500 * time.Millisecond)
-	c.talk(tone(900, 300*time.Millisecond))
-	near(t, pitch(c.answer()), 900)
-	for _, e := range c.all[stopped:] {
-		if heard, _ := ours.mono(e.Pcm); len(heard) > 200 {
-			if crossings := pitch(heard); crossings > 300 && crossings < 600 {
-				t.Fatal("the stopped answer came back")
-			}
-		}
-	}
+	c.until("the end of what was played before", is("hushed"))
+	c.wrote("spoke", 1)
+	c.answers++
+	c.say(900, short)
+	isTone(t, c.answer(), 900)
 }
 
 func TestEveryWayItCanGoWrongIsNamed(t *testing.T) {
+	t.Parallel()
 	for mode, why := range map[string]string{"refuses": whyRefused, "silent": whyNoStart, "newer": whyVersion, "asks": whyAsking} {
-		c := dial(t, mode, description())
-		c.until("a first state", is("state"))
-		c.until("an idle state", func(e Event) bool { return e.State == "idle" })
-		c.send(Order{Do: "press", Key: "start"})
-		if got := c.until("a failure", is("failed")); got.Why != why {
-			t.Errorf("%s: failed for %q, not %q", mode, got.Why, why)
-		}
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+			c := dialWith(t, hasty, mode, description())
+			c.until("a first state", is("state"))
+			c.until("an idle state", func(e Event) bool { return e.State == "idle" })
+			c.send(Order{Do: "press", Key: "start"})
+			if got := c.until("a failure", is("failed")); got.Why != why {
+				t.Errorf("failed for %q, not %q", got.Why, why)
+			}
+		})
 	}
 	c := dial(t, "", description())
 	c.until("a first state", is("state"))
@@ -302,6 +346,7 @@ func TestEveryWayItCanGoWrongIsNamed(t *testing.T) {
 }
 
 func TestASignedOutProgramSaysSoAndNothingIsTyped(t *testing.T) {
+	t.Parallel()
 	c := dial(t, "signed-out", description())
 	if got := c.until("a state", is("state")); got.State != "authenticating" {
 		t.Fatalf("state %q", got.State)
@@ -309,9 +354,10 @@ func TestASignedOutProgramSaysSoAndNothingIsTyped(t *testing.T) {
 }
 
 func TestACrashEndsTheConversationWithItsCode(t *testing.T) {
+	t.Parallel()
 	c := dial(t, "crashes", description())
 	c.begin()
-	c.talk(tone(440, 300*time.Millisecond))
+	c.say(440, short)
 	c.until("the exit", is("exited"))
 	<-c.gone
 	if code := c.run.ProcessState.ExitCode(); code != 3 {
@@ -320,7 +366,8 @@ func TestACrashEndsTheConversationWithItsCode(t *testing.T) {
 }
 
 func TestAProgramThatWillNotQuitIsStopped(t *testing.T) {
-	c := dial(t, "stubborn", description())
+	t.Parallel()
+	c := dialWith(t, hasty, "stubborn", description())
 	c.begin()
 	c.in.Close()
 	select {
@@ -334,49 +381,27 @@ func TestAProgramThatWillNotQuitIsStopped(t *testing.T) {
 }
 
 func TestATranscriptWithoutSpokenWordsStillLeavesAConversation(t *testing.T) {
+	t.Parallel()
 	c := dial(t, "wordless", description())
 	c.begin()
-	c.talk(tone(440, 400*time.Millisecond))
-	near(t, pitch(c.answer()), 440)
+	c.say(440, short)
+	isTone(t, c.answer(), 440)
 }
 
 func TestTheProgramMayPlayAtAnyRateAndShape(t *testing.T) {
-	for _, arguments := range []string{"--rate=48000 --channels=2 --format=s16le --raw", "--raw --rate=16000 --format s16le --channels 1 --stream-name=voice --property=media.role=phone", "--raw --rate=44100 --channels=1 --format=s16ne --latency=4410"} {
-		c := dial(t, "", description(), "TALKER_PLAY="+arguments)
-		c.begin()
-		c.talk(tone(440, 400*time.Millisecond))
-		near(t, pitch(c.answer()), 440)
-		if !slices.ContainsFunc(c.all, func(e Event) bool {
-			return e.Event == "tool" && e.Tool == "paplay" && slices.Equal(e.Arguments, strings.Fields(arguments))
-		}) {
-			t.Fatal("what was asked for is not recorded")
-		}
-	}
-}
-
-// The delay the terminal adds, each way: from handing it a reader's sound until the program has it, and from the
-// program's first sound until WordPerch has it.
-func TestTheAddedDelayIsSmall(t *testing.T) {
-	c := dial(t, "", description())
-	c.begin()
-	in, out := []time.Duration{}, []time.Duration{}
-	for range 12 {
-		asked := time.Now()
-		c.talk(tone(440, 200*time.Millisecond))
-		c.until("the answer's sound", is("sound"))
-		heard := time.Now()
-		times := func(what string) time.Time {
-			all := c.logged(what)
-			return time.Unix(0, int64(all[len(all)-1]["at"].(float64)))
-		}
-		in = append(in, times("heard").Sub(asked))
-		out = append(out, heard.Sub(times("speaks")))
-		c.until("the end of the answer", func(e Event) bool { return e.Event == "speaking" && !e.On })
-	}
-	slices.Sort(in)
-	slices.Sort(out)
-	t.Logf("to the program: median %v, worst %v; from the program: median %v, worst %v", in[6], in[11], out[6], out[11])
-	if in[6] > 60*time.Millisecond || out[6] > 60*time.Millisecond {
-		t.Fatalf("too slow: %v, %v", in, out)
+	t.Parallel()
+	for _, arguments := range shapes[1:] {
+		t.Run(arguments, func(t *testing.T) {
+			t.Parallel()
+			c := dial(t, "", description(), "TALKER_PLAY="+arguments)
+			c.begin()
+			c.say(440, short)
+			isTone(t, c.answer(), 440)
+			if !slices.ContainsFunc(c.all, func(e Event) bool {
+				return e.Event == "tool" && e.Tool == "paplay" && slices.Equal(e.Arguments, strings.Fields(arguments))
+			}) {
+				t.Fatal("what was asked for is not recorded")
+			}
+		})
 	}
 }

@@ -39,18 +39,20 @@ async fn a_sample_is_spoken_in_the_asked_voice_without_a_book() {
 }
 
 #[tokio::test]
-async fn codex_starts_with_the_picked_voice() {
+async fn codex_always_starts_with_one_of_its_voices() {
     let (world, _gone) = linked().await;
     let agent: Arc<dyn VoiceAgent> = Arc::new(world.provider.voice().await.in_band());
     let voices = &agent.abilities().voices;
     assert!(voices.len() > 20 && voices.iter().any(|voice| voice.description.is_some()));
-    for (voice, wanted) in [(Some("cove"), true), (None, false), (Some("nobody"), false)] {
+    let first = voices[0].id.as_str();
+    assert_ne!(first, "cove");
+    for (voice, wanted) in [(Some("cove"), "cove"), (None, first), (Some("nobody"), first)] {
         heard(asking(&world, Arc::clone(&agent), voice)).await.unwrap();
         let started = world.engine.created();
         let mut commands = started.iter().map(|container| container["Cmd"].to_string());
         let command = commands.rfind(|command| command.contains("app-server")).unwrap();
-        assert_eq!(command.contains("realtime.voice"), wanted, "{command}");
-        assert_eq!(command.contains("cove"), wanted, "{command}");
+        let set = format!("realtime.voice=\\\"{wanted}\\\"");
+        assert!(command.contains(&set), "{command}");
     }
 }
 

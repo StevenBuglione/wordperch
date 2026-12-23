@@ -14,9 +14,11 @@ use super::hosting::Hosting;
 use super::task::{TaskRequest, TaskResult};
 use super::{AccountProvider, AccountStatus, BoxFuture, Declaration, Disconnection, Failure, Problem, SignIn};
 use crate::harness::{self, Program};
+use early::Claim;
 
 mod catalog;
 mod containers;
+mod early;
 mod image;
 mod run;
 mod sign_in;
@@ -25,7 +27,7 @@ mod vault;
 mod voice;
 mod webrtc;
 
-pub use containers::{CodexContainers, environment, login_arguments, prompt, schema};
+pub use containers::{CodexContainers, Home, environment, login_arguments, prompt, schema};
 pub use image::{archive_layout, layout, plan, qualification, unpack};
 pub use stream::{
     Answer, DevicePrompt, INSTRUCTIONS, account, compact, passage_answer, prompt as device_prompt, refusal, secrets,
@@ -158,6 +160,7 @@ struct Inner {
     times: Times,
     declaration: Declaration,
     steps: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    early: early::Early,
     listed: Mutex<HashMap<String, Vec<Model>>>,
     bundled: catalog::Bundled,
 }
@@ -180,6 +183,7 @@ impl CodexProvider {
             times,
             declaration: declaration(),
             steps: Mutex::default(),
+            early: early::Early::default(),
             listed: Mutex::default(),
             bundled: catalog::Bundled::default(),
         }))
@@ -206,22 +210,19 @@ impl CodexProvider {
     }
 
     async fn step(&self, reader: &str, arguments: &[String], reach: Option<&str>) -> Result<Step, Failure> {
-        let stored = self
-            .0
-            .vault
-            .reveal(reader)
-            .await
-            .map_err(|reason| Failure::with(Problem::SignedOut, reason))?;
-        let containers = self.0.pinned().await.map_err(|f| failure(&f))?;
+        let (stored, pinned) = tokio::join!(self.0.vault.reveal(reader), self.0.pinned());
+        let stored = stored.map_err(|reason| Failure::with(Problem::SignedOut, reason))?;
+        let containers = pinned.map_err(|f| failure(&f))?;
         let containers = match reach {
             Some(address) => containers.reaching(address),
             None => containers,
         };
-        let guard = self.0.claim(reader)?;
-        let mut step = Step::new(Arc::clone(&self.0), containers, reader, stored, guard);
+        let claim = self.0.claim(reader).await?;
+        let mut step = Step::new(Arc::clone(&self.0), containers, reader, stored, claim);
         match step.launch(arguments).await {
             Ok(_) => Ok(step),
             Err(problem) => {
+                tracing::warn!(%problem, "Codex's container did not start");
                 step.refused(&problem).await;
                 step.close(false).await;
                 Err(failure(&problem))
@@ -250,12 +251,6 @@ impl Inner {
         })?;
         let containers = CodexContainers::new(runtime, &facts.image, &prepare, Arc::clone(&self.hosting.proxy))?;
         Ok(containers.of_version(facts.version))
-    }
-
-    fn claim(&self, reader: &str) -> Result<OwnedMutexGuard<()>, Failure> {
-        let step = Arc::clone(lock(&self.steps).entry(reader.to_owned()).or_default());
-        step.try_lock_owned()
-            .map_err(|_| Failure::with(Problem::Unavailable, "another Codex step is running for this reader"))
     }
 
     fn credentials(&self, outcome: CredentialsOutcome, reason: Option<&str>) {
@@ -310,6 +305,7 @@ pub struct Step {
     containers: CodexContainers,
     reader: String,
     stored: Zeroizing<String>,
+    made: bool,
     guard: Option<OwnedMutexGuard<()>>,
     process: Option<Arc<ContainerProcess>>,
     schema: Option<String>,
@@ -327,14 +323,15 @@ impl Step {
         containers: CodexContainers,
         reader: &str,
         stored: Zeroizing<String>,
-        guard: OwnedMutexGuard<()>,
+        claim: Claim,
     ) -> Self {
         Self {
             inner,
             containers,
             reader: reader.to_owned(),
             stored,
-            guard: Some(guard),
+            made: claim.made,
+            guard: Some(claim.guard),
             process: None,
             schema: None,
         }
@@ -352,11 +349,12 @@ impl Step {
     }
 
     async fn launch(&mut self, arguments: &[String]) -> Result<Program, CodexFailure> {
-        let volume = self
-            .containers
-            .volume_with(&self.reader, self.stored.as_bytes(), self.schema.as_deref())
-            .await?;
-        let process = Arc::new(self.containers.start(&volume, arguments).await?);
+        let home = Home {
+            made: std::mem::take(&mut self.made),
+            auth: self.stored.as_bytes(),
+            schema: self.schema.as_deref(),
+        };
+        let process = Arc::new(self.containers.launch(&self.reader, home, arguments).await?);
         self.process = Some(Arc::clone(&process));
         Ok(self.program(process))
     }

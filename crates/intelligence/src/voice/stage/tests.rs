@@ -4,6 +4,7 @@ use super::book::tests::book;
 use super::*;
 
 mod shared;
+mod staying;
 
 const LARGEST_EVENT: usize = 32 * 1_024;
 
@@ -67,13 +68,17 @@ fn what_the_book_knows_comes_first_and_the_agents_picture_grows_out_of_it() {
         Ok("It's shown.".to_owned())
     );
     let drawn = stage.take();
-    assert_eq!(cues(&drawn), [("agent-web", 1, 20, 0)]);
+    assert_eq!(cues(&drawn), [("agent-web", 1, 15, 0)], "right behind the last one");
     assert_eq!(
         (&drawn[0]["from"], &drawn[0]["source"]),
         (&json!("Jory"), &json!("reading"))
     );
     stage.hear(2, "Jory and Mara again.", true);
-    assert_eq!(stage.take(), Vec::<Value>::new(), "the agent's picture stays");
+    assert_eq!(
+        cues(&stage.take()),
+        [("agent-web", 2, 0, 0)],
+        "the agent's picture stays"
+    );
     stage.turned();
     stage.hear(3, "Jory and Mara again.", true);
     assert_eq!(stage.take().len(), 2, "until the reader speaks again");
@@ -142,15 +147,19 @@ fn a_voices_own_picture_takes_the_moment_of_its_word_and_never_shows_without_it(
     assert_eq!(stage.take(), Vec::<Value>::new());
     stage.sounds(1, 48_000);
     stage.hear(1, " key close.", false);
-    assert_eq!(cues(&stage.take()), [("agent-key", 1, 9, 1_000)]);
+    let shown = stage.take();
+    assert_eq!(cues(&shown), [("agent-key", 1, 9, 1_000)]);
     stage.called(2, ("c", "show"), &held("forgets the key"));
     stage.hear(2, "He lost it.", true);
     stage.hear(3, "He forgets the key.", true);
-    assert_eq!(
-        stage.take(),
-        Vec::<Value>::new(),
-        "words never said, and not in the next answer"
-    );
+    let later = stage.take();
+    assert_eq!(cues(&later), [("agent-key", 2, 0, 0), ("agent-key", 3, 0, 0)]);
+    for again in later {
+        assert_eq!(
+            again["messages"], shown[0]["messages"],
+            "words never said, and not in the next answer"
+        );
+    }
 }
 
 #[test]
@@ -213,7 +222,7 @@ fn pointing_lights_one_thing_in_the_same_picture() {
     assert!(stage.call("show", &web("hides it from her")).is_ok());
     assert!(stage.call("point", r#"{"picture": "web", "at": "Mara"}"#).is_ok());
     let shown = stage.take();
-    assert_eq!(cues(&shown), [("agent-web", 1, 5, 0), ("agent-web", 1, 5, 0)]);
+    assert_eq!(cues(&shown), [("agent-web", 1, 0, 0), ("agent-web", 1, 0, 0)]);
     assert_eq!(data(&shown[1])["focus"], "Mara");
     assert_eq!(data(&shown[1])["links"], data(&shown[0])["links"]);
 }

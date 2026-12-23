@@ -30,6 +30,8 @@ const scenes = <String, Entry>{
   'listenSleep': ('Read', 'Sleep timer', ['reader', 'test']),
   'listenVoice': ('Read', 'Narration voice', ['reader', 'test']),
   'listenChapters': ('Read', 'Listening chapters', ['reader', 'test']),
+  'music': ('Read', 'Music while reading', ['reader', 'test']),
+  'musicBook': ('Read', 'Music for a book', ['book', 'test']),
   'ask': ('Understand', 'Ask', ['ask']),
   'picker': ('Understand', 'Choose a book', ['ask']),
   'models': ('Understand', 'Model picker', ['ask']),
@@ -53,7 +55,7 @@ const scenes = <String, Entry>{
   'draft': ('Write', 'Finish a draft', ['finish-note', 'desk']),
   'placeNotes': ('Write', 'Review passages', ['place-notes', 'test']),
   'versions': ('Write', 'Revision history', ['note-history', 'n']),
-  'profile': ('Manage', 'Account menu', []),
+  'profile': ('Manage', 'Account', []),
   'quick': ('Manage', 'Quick settings', []),
   'signin': ('Manage', 'Sign in', []),
   'readingPrefs': ('Manage', 'Reading settings', ['settings', 'reading']),
@@ -75,6 +77,7 @@ const scenes = <String, Entry>{
   'adminIdentity': ('Administration', 'Sign-in', ['admin', 'sign-in']),
   'adminHome': ('Administration', 'Home layout', ['admin', 'home']),
   'adminAi': ('Administration', 'AI and X-Ray', ['admin', 'ai']),
+  'musicFolders': ('Administration', 'Music', ['admin']),
   'adminPlugins': ('Administration', 'Plugins', ['admin', 'plugins']),
   'adminJobs': ('Administration', 'Jobs', ['admin', 'jobs']),
   'adminKeys': ('Administration', 'API keys', ['admin', 'keys']),
@@ -103,6 +106,7 @@ const states = {
   'noAccount': 'No AI account',
   'trustedPhone': 'Phone that opens Your server',
   'newPhone': 'New phone for the admin',
+  'newOwner': 'Owner who hasn’t entered a code',
   'approval': 'Another phone asks',
 };
 const privateJourneys = {'From passage to note'};

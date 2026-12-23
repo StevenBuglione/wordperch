@@ -348,7 +348,7 @@ async fn from_source<S: Services>(
     }
     if listed
         .as_ref()
-        .is_some_and(|l| !S::LibraryCatalogQuery::view_allows(&upstream.view(), l))
+        .is_some_and(|l| !S::LibraryCatalogQuery::view_permits(&upstream.view(), l))
     {
         return Err(hidden());
     }

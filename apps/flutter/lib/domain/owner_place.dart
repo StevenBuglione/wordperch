@@ -17,7 +17,8 @@ enum OwnerPlace {
   backups('backups'),
   advanced('advanced'),
   automations('automations'),
-  customPlugins('custom-plugins');
+  customPlugins('custom-plugins'),
+  music('music');
 
   const OwnerPlace(this.path);
   final String path;
@@ -35,7 +36,7 @@ enum OwnerPlace {
     feedback,
     settings,
   ];
-  static const server = [readers, libraries, plugins, backups, advanced];
+  static const server = [readers, libraries, music, plugins, backups, advanced];
   static const inAdvanced = [
     identity,
     keys,
@@ -188,6 +189,13 @@ enum AdminTask {
     'getAdminMetadataJobs',
     'postAdminMetadataJobsIdCancel',
     'postAdminMetadataJobsIdRetry',
+  }),
+  musicFolders(OwnerPlace.music, {
+    'getAdminMusic',
+    'addAdminMusicFolder',
+    'removeAdminMusicFolder',
+    'scanAdminMusic',
+    'setAdminMusicReaders',
   }),
   activity(OwnerPlace.jobs, {'adminJobs', 'controlJob'}),
   serverDetails(OwnerPlace.settings, {

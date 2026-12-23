@@ -165,6 +165,10 @@ pub struct VoiceCancel {
 pub struct VoiceMute {
     #[wire(constant = "mute")]
     pub r#type: String,
+    #[wire(description = "Why the microphone stopped by itself, as a short code. Absent when the reader muted it.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, nullable)]
+    pub fault: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

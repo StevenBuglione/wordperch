@@ -1,5 +1,6 @@
 import '../../data/voice_agents.dart';
 import '../../domain/stage_event.dart';
+import '../../domain/thinking.dart';
 import 'conversation.dart';
 
 enum LivePhase {
@@ -25,7 +26,15 @@ enum OrbState {
   failed,
 }
 
-enum LiveProblem { refused, microphone, dropped, away, unanswered, unheard }
+enum LiveProblem {
+  refused,
+  microphone,
+  unopened,
+  dropped,
+  away,
+  unanswered,
+  unheard,
+}
 
 typedef LiveCaption = ({String text, bool finished, bool stopped});
 
@@ -43,6 +52,7 @@ typedef LiveVoice = ({
   String? voice,
   bool working,
   int? chapter,
+  Thinking? thinking,
   Cited? cited,
   bool saves,
   String? thread,
@@ -80,6 +90,7 @@ LiveVoice liveVoice(
   voice: _voice(talk.agent),
   working: talk.working,
   chapter: talk.chapter,
+  thinking: talk.sharesWork ? talk.thinking : null,
   cited: talk.cited,
   saves: talk.saves,
   thread: talk.thread,
@@ -114,7 +125,8 @@ LiveProblem? _problem(Conversation talk) => switch (talk.phase) {
   TalkPhase.timedOut =>
     talk.noAnswer ? LiveProblem.unanswered : LiveProblem.unheard,
   TalkPhase.denied when !talk.microphoneDenied => LiveProblem.refused,
-  _ => talk.microphoneDenied ? LiveProblem.microphone : null,
+  _ when talk.microphoneDenied => LiveProblem.microphone,
+  _ => talk.microphoneFailed ? LiveProblem.unopened : null,
 };
 
 LiveCaption? _caption(Conversation talk, {required bool reader}) {

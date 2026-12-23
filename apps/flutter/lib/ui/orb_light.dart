@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 typedef OrbPose = ({
@@ -45,7 +46,9 @@ class OrbLight {
     OrbTint tint,
     double size,
   ) {
-    final wide = radius * 2 * margin * ratio;
+    final reach = radius * margin;
+    final wide = (reach * 2 * density(size, ratio)).ceilToDouble();
+    if (wide < 1) return;
     final values = [
       wide,
       wide,
@@ -67,13 +70,34 @@ class OrbLight {
     for (final (i, value) in values.indexed) {
       _shader.setFloat(i, value);
     }
-    canvas
-      ..save()
-      ..translate(center.dx - radius * margin, center.dy - radius * margin)
-      ..scale(1 / ratio)
-      ..drawRect(Offset.zero & Size.square(wide), Paint()..shader = _shader)
-      ..restore();
+    final whole = Offset.zero & Size.square(wide);
+    final place = Rect.fromCircle(center: center, radius: reach);
+    if (kIsWeb) {
+      canvas
+        ..save()
+        ..translate(place.left, place.top)
+        ..scale(place.width / wide)
+        ..drawRect(whole, Paint()..shader = _shader)
+        ..restore();
+      return;
+    }
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder).drawRect(whole, Paint()..shader = _shader);
+    final picture = recorder.endRecording();
+    final drawn = picture.toImageSync(wide.toInt(), wide.toInt());
+    picture.dispose();
+    canvas.drawImageRect(
+      drawn,
+      whole,
+      place,
+      Paint()..filterQuality = FilterQuality.low,
+    );
+    drawn.dispose();
   }
+
+  static double density(double size, double ratio) => kIsWeb
+      ? ratio
+      : math.min(ratio, 2 - .5 * ((size - 52) / 68).clamp(0.0, 1.0));
 
   static void plain(
     Canvas canvas,

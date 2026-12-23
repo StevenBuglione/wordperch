@@ -1,0 +1,42 @@
+#!/bin/bash
+# Run on a Mac with a booted simulator: the iPhone app's VoiceBridge against Apple's real audio engine, no account, no
+# microphone and no Flutter. A call that ends just as the engine announces a change must not crash (#247), and a call
+# left alone must settle. Speech must leave in short pieces with nothing missing, and a call sound must be heard whole.
+# The simulator has no microphone, so only the permission question and the listening are replaced.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+[[ $(uname -s) == Darwin && $# == 0 ]] || { echo "Usage on macOS: tools/dev/verify-ios-voice" >&2; exit 2; }
+device=$(xcrun simctl list devices booted | grep -oE "[0-9A-F-]{36}" | head -1 || true)
+[[ -n $device ]] || { echo "verify-ios-voice: boot a simulator first (xcrun simctl boot)" >&2; exit 2; }
+work=$(mktemp -d "${TMPDIR:-/tmp}/wp-voice-check.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+python3 - "$work/VoiceBridge.swift" <<'PYTHON'
+import pathlib, re, sys
+source = pathlib.Path("apps/flutter/ios/Runner/VoiceBridge.swift").read_text()
+for pattern, replacement in (
+    (r"import Flutter\n", ""),
+    (r"AVAudioApplication\.shared\.recordPermission == \.granted", "true"),
+    (r"AVAudioApplication\.requestRecordPermission \{", "askedAndGranted {"),
+    (r"    let mic = engine\.inputNode\n.*?\n    \}\n  \}\n", "    _ = engine\n  }\n"),
+    (r"private var engine: AVAudioEngine\?", "private(set) var engine: AVAudioEngine?"),
+    (r"private final class Ear \{", "final class Ear {"),
+    (r"private final class WireVoice \{", "final class WireVoice {"),
+):
+    source, found = re.subn(pattern, replacement, source, flags=re.S)
+    if found != 1:
+        sys.exit(f"verify-ios-voice: VoiceBridge.swift has changed; update this check ({pattern})")
+pathlib.Path(sys.argv[1]).write_text(source)
+PYTHON
+xcrun -sdk iphonesimulator swiftc -O -parse-as-library -target "$(uname -m)-apple-ios18.0-simulator" \
+    "$work/VoiceBridge.swift" apps/flutter/ios/VoiceTests/CallChecks.swift -o "$work/check"
+# Three at once: the moment is narrow, and each run aims for it about 170 times.
+runs=()
+for i in 1 2 3; do
+    SIMCTL_CHILD_MallocScribble=1 xcrun simctl spawn "$device" "$work/check" > "$work/$i.log" 2>&1 & runs+=($!)
+done
+failed=0
+for i in 1 2 3; do
+    wait "${runs[$((i - 1))]}" || failed=1
+    grep -E "^Voice checks|^Speech pieces|^Call sound|terminated with signal" "$work/$i.log" || { echo "Run $i said nothing"; failed=1; }
+done
+exit "$failed"

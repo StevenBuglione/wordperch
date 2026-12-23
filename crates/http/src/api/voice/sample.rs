@@ -84,7 +84,7 @@ fn key(picked: &Picked, asked: VoiceSampleRequest) -> Result<Key, Stop> {
     Ok(Key {
         agent: agent.about().id.clone(),
         destination: agent.about().destination.clone(),
-        voice: asked.voice,
+        voice: agent.abilities().voice(asked.voice.as_deref()),
         language,
     })
 }

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::types::{AiMessage, AiPart, AiQueue, AiRefusal, AiSent, AiStep, AiThread};
+use crate::types::{AiMessage, AiPartState, AiQueue, AiRefusal, AiSent, AiStep, AiThread};
 use crate::wire::Wire;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -111,7 +111,7 @@ pub struct AiTaskEvent {
     pub source: Option<AiTaskEventSource>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
-    pub call: Option<AiPart>,
+    pub call: Option<AiToolCall>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub thread: Option<AiThread>,
@@ -121,6 +121,33 @@ pub struct AiTaskEvent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub book: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+#[wire(description = "One look the model takes while it works. A look without a state is still going on.")]
+pub struct AiToolCall {
+    pub call_id: String,
+    pub tool: String,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub input: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub state: Option<AiPartState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, nullable)]
+    pub result: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, nullable)]
+    pub count: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, nullable)]
+    pub chars: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, nullable)]
+    pub seconds: Option<i64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]

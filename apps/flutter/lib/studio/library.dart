@@ -12,6 +12,7 @@ import 'conversations.dart';
 import 'covers.dart';
 import 'display_link.dart';
 import 'fixture.dart';
+import 'music/replies.dart';
 import 'notebook.dart';
 import 'owner.dart';
 import 'printed.dart';
@@ -36,9 +37,11 @@ class StudioLibrary {
     this.focusPractice = false,
     bool signedOut = false,
     bool paired = false,
+    this.music,
   }) : _signedOut = signedOut,
        _display = SampleDisplay(paired);
   final SampleDisplay _display;
+  final SampleMusic? music;
   final String? layout;
   final bool focusPractice;
   final printed = PrintedSamples();
@@ -54,8 +57,8 @@ class StudioLibrary {
   late final _devices = SampleDevices(state);
   final study = SampleStudy();
   bool _signedOut;
-  late bool _administers = state == 'owner';
-  int _pairing = 0;
+  late bool _administers = state == 'owner' || (music?.owner ?? false);
+  int _pairing = 0, talksReadied = 0;
   bool _inboxRead = false;
   Json _preferences = {'defaultModel': 'source'};
   int _revision = 0;
@@ -81,11 +84,13 @@ class StudioLibrary {
     return focusPractice && index == 0 ? '$line $focusPassage' : line;
   }
 
-  static final _wordCounts = <(int, bool), List<int>>{};
+  late final titles = music?.chapters ?? chapters;
+  static const _refs = 'abcdefghij';
+  static final _wordCounts = <(int, bool, int), List<int>>{};
   List<int> _chapterWords(int index) => _wordCounts.putIfAbsent(
-    (index, focusPractice && index == 0),
+    (index, focusPractice && index == 0, titles.length),
     () => [
-      for (final title in chapters)
+      for (final title in titles)
         RegExp(r'\S+').allMatches(sampleChapter(title, _line(index))).length,
     ],
   );
@@ -159,6 +164,7 @@ class StudioLibrary {
         .replaceFirst(RegExp('^display/'), '');
     final query = r.url.queryParameters;
     final tv = r.url.path.contains('/display/');
+    if (await music?.reply(path, r) case final answer?) return answer;
     if (path == 'display' && r.method == 'DELETE') {
       _signedOut = true;
       return http.Response('', 204);
@@ -244,7 +250,9 @@ class StudioLibrary {
         return http.Response('{"code":"claim_invalid_or_expired"}', 401);
       }
       _administers = true;
-      _devices.open = true;
+      _devices
+        ..open = true
+        ..redeemed = true;
       return http.Response('{"state":"owner_ready"}', 201);
     }
     if (path == 'setup/status') return jsonReply({'state': 'owner_ready'});
@@ -458,6 +466,10 @@ class StudioLibrary {
             path.startsWith('me/voice/actions')) &&
         !tv) {
       return _talk.reply(path, r.method, r.body, state);
+    }
+    if (path == 'me/voice/ready') {
+      talksReadied++;
+      return http.Response('', 204);
     }
     if (path == 'me/voice') {
       return jsonReply({
@@ -728,9 +740,9 @@ class StudioLibrary {
               'number': b.volume,
             },
           'sections': [
-            for (final (j, title) in chapters.indexed)
+            for (final (j, title) in titles.indexed)
               {
-                'href': 'abc'[j],
+                'href': _refs[j],
                 'chapter': j + 1,
                 'index': j,
                 'title': title,
@@ -841,7 +853,7 @@ class StudioLibrary {
     }
     if (path.endsWith('/markup')) {
       final href = request.url.queryParameters['href'];
-      final section = href?.length == 1 ? 'abc'.indexOf(href!) : -1;
+      final section = href?.length == 1 ? _refs.indexOf(href!) : -1;
       return jsonReply({
         'href': href,
         'marks': [
@@ -850,7 +862,7 @@ class StudioLibrary {
               'kind': 'heading',
               'level': 1,
               'start': 0,
-              'end': chapters[section].length,
+              'end': titles[section].length,
             },
         ],
       });
@@ -871,7 +883,7 @@ class StudioLibrary {
       });
     }
     final texts = [
-      for (final chapter in chapters) sampleChapter(chapter, _line(i)),
+      for (final chapter in titles) sampleChapter(chapter, _line(i)),
     ];
     if (path.endsWith('/read-ranges/reach')) {
       return jsonReply({
@@ -883,7 +895,7 @@ class StudioLibrary {
     final blocks = [
       for (final (j, t) in texts.indexed)
         {
-          'href': 'abc'[j],
+          'href': _refs[j],
           'spineIndex': j,
           'id': 'block$j',
           'start': 0,
@@ -908,15 +920,15 @@ class StudioLibrary {
           request.url.queryParameters['href'] ??
           _places[id(i)]?['href'] as String? ??
           'a';
-      final at = 'abc'.indexOf(href).clamp(0, 2);
+      final at = _refs.indexOf(href).clamp(0, titles.length - 1);
       return jsonReply({
         ...copy,
-        'href': 'abc'[at],
+        'href': _refs[at],
         'sections': [
           for (final (j, t) in texts.indexed)
             {
-              'href': 'abc'[j],
-              'title': chapters[j],
+              'href': _refs[j],
+              'title': titles[j],
               'chapter': j + 1,
               'index': j,
               'words': _chapterWords(i)[j],

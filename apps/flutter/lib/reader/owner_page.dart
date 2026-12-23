@@ -18,6 +18,7 @@ import 'admin/keys.dart';
 import 'admin/lending.dart';
 import 'admin/libraries.dart';
 import 'admin/metadata.dart';
+import 'admin/music.dart';
 import 'admin/overview.dart';
 import 'admin/phone_overview.dart';
 import 'admin/phone_style.dart';
@@ -87,6 +88,28 @@ class _OwnerPage extends State<OwnerPage> {
     if (mounted) recheck();
   }
 
+  Future<void> enterCode() async {
+    final title = context.words.phoneYourServer;
+    await Navigator.of(context).push<void>(
+      SettingsDetail<void>(
+        title: title,
+        sheet: false,
+        reduced: MediaQuery.disableAnimationsOf(context),
+        settings: const RouteSettings(arguments: ReaderLocation.admin),
+        builder: (page) => PhoneOwnerStyle(
+          child: PhoneSettingsPage(title, [
+            adminSignInPage(
+              widget.access,
+              byCode: true,
+              entered: () => Navigator.pop(page),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (mounted) recheck();
+  }
+
   Widget tab(OwnerPlace p) => ListTile(
     leading: WpGlyph(p.icon),
     selected: place == p,
@@ -112,6 +135,7 @@ class _OwnerPage extends State<OwnerPage> {
         AdminDevicesCard(
           api,
           list: false,
+          newCode: enterCode,
           child: ServerHome(
             api,
             phoneOverview,
@@ -170,7 +194,7 @@ class _OwnerPage extends State<OwnerPage> {
           PhoneGroup([
             for (final next in OwnerPlace.inPeople) PlaceRow(next, openPhone),
           ], indent: 62),
-          AdminDevicesCard(api, child: OwnerReaders(api)),
+          AdminDevicesCard(api, newCode: enterCode, child: OwnerReaders(api)),
         ],
       ),
       OwnerPlace.readers => OwnerReaders(api),
@@ -194,6 +218,7 @@ class _OwnerPage extends State<OwnerPage> {
       OwnerPlace.advanced => OwnerAdvanced(api, openPhone),
       OwnerPlace.automations => MetadataJobs(api),
       OwnerPlace.customPlugins => CustomPluginsBody(api),
+      OwnerPlace.music => OwnerMusic(api),
     };
   }
 

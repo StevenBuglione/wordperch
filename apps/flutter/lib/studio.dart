@@ -3,6 +3,7 @@ import 'dart:js_interop';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'data/biometrics.dart';
 import 'data/device_storage.dart';
 import 'data/reading_settings.dart';
 import 'domain/personalization.dart';
@@ -11,12 +12,17 @@ import 'reader/application.dart';
 import 'reader/device_style.dart';
 import 'reader/voice/talk.dart';
 import 'speech/dictation.dart';
+import 'speech/music_output.dart';
 import 'speech/speaker.dart';
 import 'studio/catalog.dart';
 import 'studio/chat_preview/status.dart';
 import 'studio/components.dart';
 import 'studio/driver.dart';
 import 'studio/library.dart';
+import 'studio/music/output.dart';
+import 'studio/music/replies.dart';
+import 'studio/music/steps.dart';
+import 'studio/sample_devices.dart';
 import 'studio/sample_plugins.dart';
 import 'studio/speech.dart';
 import 'studio/voice.dart';
@@ -33,6 +39,11 @@ Future<void> main() => runZoned(
     pickPluginPackage: SamplePlugins.pick,
     Speaker: SampleNarrator.new,
     Dictation: SampleDictation.new,
+    MusicOutput: SampleOutput.new,
+    if (Uri.base.queryParameters case {'state': 'newOwner', 'face': 'off'})
+      Biometrics: const NoBiometrics()
+    else if (Uri.base.queryParameters['state'] == 'newOwner')
+      Biometrics: SampleFace(),
   },
 );
 
@@ -68,6 +79,12 @@ Future<void> _start() async {
       query['state'] ?? 'standard',
       focusPractice: scene == 'focus' && active.value.mobile,
       signedOut: scene == 'signin',
+      music: musicScenes.contains(scene)
+          ? SampleMusic(
+              step: query['step'],
+              owner: scene == 'musicFolders' || query['step'] == 'emptyOwner',
+            )
+          : null,
       paired: scene == 'devices' && query['state'] != 'empty',
       layout: switch (scene) {
         'pdf' || 'comic' => scene,
@@ -138,6 +155,10 @@ Future<void> _start() async {
         accountMenu && query['state'] != 'loading') {
       try {
         await driver.prepare(scene);
+        if (canvas.currentContext case final Element root
+            when musicScenes.contains(scene) && root.mounted) {
+          await showMusic(root, scene, query['step']);
+        }
       } on Object catch (error) {
         issue = error.toString();
       }

@@ -31,9 +31,23 @@ A client that doesn't send the device headers receives the notice with the `admi
 
 Three things are needed: a reading account linked as the admin, a trusted device signed in to that account, and a proof made at that moment.
 
-1. The owner opens administration once with a server code and chooses to open it with Face ID next time. That takes the password of the account signed in on the device, entered at that moment, so an administration session someone left open can't link an account by itself. It links the account and trusts the device. Only one account can be linked, and it needs a WordPerch password.
+1. The owner opens administration once with a server code and links the account signed in on that device. Linking needs a second proof, so an administration session someone left open can't link an account by itself. The proof is the account's WordPerch password, or the server code when it was entered on this device in the last five minutes. It links the account and trusts the device. Only one account can be linked.
 2. To open it later, the device sends the account password, a passkey confirmation, or its own secret. The secret is random and shown once. The phone keeps it behind its biometrics and the server keeps only a verifier.
 3. A success opens administration for one hour on that device.
+
+### The code as the proof
+
+An account that signs in through Kavita has no WordPerch password, so the code itself can link it. `POST admin/link` takes `afterCode: true` instead of `password`. When a code is redeemed, the server remembers two things in memory for five minutes: the owner session it created and the reader session that sent the same request.
+
+- Both sessions have to match, so another account, another device or the reader's sign-in alone gains nothing.
+- It works once. A second code, five minutes or a server restart ends it. A remembered or older owner session never has it.
+- A TV, an API key and a code entered without a reading account signed in don't count.
+- If another account was the admin when the code was entered, the code only removes that link, as recovery always has. Linking the new account takes a second code.
+- A device that keeps no secret can link this way only if its account has a password. Without either, nothing could open administration later.
+
+`GET me/admin` reports `afterCode` while this is possible and `unclaimed` while no account is linked.
+
+### Later and on other devices
 
 Another device signed in to the same account can ask for approval. A trusted device shows "Is this you?" with the device name, account and time. Approving needs the same proof as opening. A request lasts five minutes, works once and belongs to the session that asked. A refusal holds further requests from that device for 15 minutes.
 

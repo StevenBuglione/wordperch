@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -10,10 +11,12 @@ import 'answers.dart';
 import 'cards.dart';
 import 'chats.dart';
 import 'covers.dart';
+import 'heavy.dart';
 import 'memory.dart';
 import 'stage/books.dart';
+import 'thinking/scripts.dart';
 
-enum SampleHistory { none, one, many }
+enum SampleHistory { none, one, many, heavy, heavyLoose, heavyGone, heavyBare }
 
 class ChatPreviewState extends ChangeNotifier {
   SampleHistory _history = SampleHistory.many;
@@ -24,7 +27,9 @@ class ChatPreviewState extends ChangeNotifier {
     notifyListeners();
   }
 
+  ThinkingReplay? replay;
   bool _offline = false, _connected = true, failNext = false, _slow = false;
+  bool lateCovers = false;
   bool get offline => _offline;
   bool get connected => _connected;
   bool get slow => _slow;
@@ -203,11 +208,15 @@ class ChatPreviewClient extends http.BaseClient {
     }
   }
 
+  bool keepsVoices = true;
+  int samples = 0;
+
   Future<http.StreamedResponse> _voices(http.BaseRequest request) async {
     final parts = request.url.pathSegments;
     final id = parts.last;
     final agent = _agents.where((a) => a['id'] == id).firstOrNull;
     if (agent != null && request is http.Request && request.body.isNotEmpty) {
+      if (!keepsVoices) return _reply({'code': 'unavailable'}, 503);
       final change = jsonDecode(request.body) as Json;
       agent['voice'] = change['voice'] ?? agent['voice'];
       agent['allowed'] = change['allowed'] ?? agent['allowed'];
@@ -245,6 +254,34 @@ class ChatPreviewClient extends http.BaseClient {
     _threads.clear();
     _messages.clear();
     if (state.history == SampleHistory.none) return;
+    final shape = switch (state.history) {
+      SampleHistory.heavy => HeavyShape.book,
+      SampleHistory.heavyLoose => HeavyShape.loose,
+      SampleHistory.heavyGone => HeavyShape.gone,
+      SampleHistory.heavyBare => HeavyShape.bare,
+      _ => null,
+    };
+    if (shape != null) {
+      for (final row in heavyRows(shape, _now)) {
+        final id = row['id'] as String;
+        _threads[id] = {...row, 'choice': _choice('claude', 'opus')};
+        _messages[id] = [
+          _message(
+            id,
+            'reader',
+            row['title'] as String,
+            at: row['updatedAt'] as int,
+          ),
+          _message(
+            id,
+            'assistant',
+            (row['preview'] as String).split(' · ').skip(1).join(' · '),
+            at: row['updatedAt'] as int,
+          ),
+        ];
+      }
+      return;
+    }
     void add(SampleChat chat, {String? cited}) {
       final at = _now - chat.minutes * 60000;
       final about = [
@@ -348,6 +385,13 @@ class ChatPreviewClient extends http.BaseClient {
     }
   }
 
+  void hangUp() {
+    for (final listener in [..._listeners]) {
+      unawaited(listener.close());
+    }
+    _listeners.clear();
+  }
+
   http.StreamedResponse _reply(Object? body, [int status = 200]) =>
       http.StreamedResponse(
         Stream.value(utf8.encode(jsonEncode(body))),
@@ -359,6 +403,9 @@ class ChatPreviewClient extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = request.url.path.replaceFirst('/api/v2/', '');
     if (path.endsWith('books/test/cover')) {
+      if (state.lateCovers) {
+        await Future<void>.delayed(const Duration(seconds: 6));
+      }
       if (await previewCover(cover) case final bytes?) {
         return http.StreamedResponse(Stream.value(bytes), 200);
       }
@@ -367,6 +414,7 @@ class ChatPreviewClient extends http.BaseClient {
       return _voices(request);
     }
     if (path.endsWith('/sample') && path.startsWith('me/voice/')) {
+      samples++;
       return http.StreamedResponse(Stream.value(List.filled(148000, 0)), 200);
     }
     if (await stageCover(path) case final cover?) {
@@ -582,12 +630,77 @@ class ChatPreviewClient extends http.BaseClient {
     return '${line.substring(0, line.lastIndexOf(' ', 34))}…';
   }
 
+  Future<void> _replay(String id, String task, ThinkingReplay replay) async {
+    final ThinkingReplay(:script, :until) = replay;
+    var now = 0;
+    Future<bool> reach(int at) async {
+      if (until != null && at <= until) return true;
+      while (until != null || now < at) {
+        if (_stopped.contains(task) || state.replay != replay) return false;
+        final step = until == null ? math.min(50, at - now) : 50;
+        await Future<void>.delayed(Duration(milliseconds: step));
+        now += step;
+      }
+      return true;
+    }
+
+    void stopped() => _finish(
+      id,
+      task,
+      script.problem.code == 'ai_task_stopped' ? 'stopped' : 'failed',
+      '',
+      work: script.saved(until: until ?? now),
+      elapsed: until ?? now,
+      problem: script.problem,
+    );
+    final cut = script.stops;
+    for (final (:at, :part) in script.moments) {
+      if (cut != null && at > cut) break;
+      if (!await reach(at)) return stopped();
+      _tell(
+        part['type'] == 'reasoning'
+            ? {
+                'type': 'reasoning',
+                'id': task,
+                'delta': part['text'],
+                if (part['source'] != 'raw') 'source': part['source'],
+              }
+            : {
+                'type': 'tool',
+                'id': task,
+                'call': {
+                  for (final MapEntry(:key, :value) in part.entries)
+                    if (key != 'type' && value != 'running') key: value,
+                },
+              },
+      );
+    }
+    if (!await reach(cut ?? script.answers) || cut != null) return stopped();
+    for (final piece in RegExp(r'\S+\s*').allMatches(script.body)) {
+      if (_stopped.contains(task)) break;
+      _tell({'type': 'text', 'id': task, 'delta': piece.group(0)});
+      if (until == null) {
+        await Future<void>.delayed(const Duration(milliseconds: 46));
+      }
+    }
+    _finish(
+      id,
+      task,
+      'done',
+      script.body,
+      work: script.saved(),
+      cited: script.cited,
+      next: script.next,
+    );
+  }
+
   Future<void> _write(String id, String task, String words) async {
     final book = books
         .where((b) => b['id'] == _threads[id]?['book'])
         .firstOrNull;
     final script = scriptedAnswer(words, book);
     _tell({'type': 'task', 'task': _tasks[task]});
+    if (state.replay case final replay?) return _replay(id, task, replay);
     for (final step in script.steps) {
       if (_stopped.contains(task)) return;
       final entry = {'kind': 'reading', 'label': step, 'at': _now};
@@ -628,6 +741,9 @@ class ChatPreviewClient extends http.BaseClient {
     String body, {
     String? cited,
     List<String> next = const [],
+    List<Json> work = const [],
+    int? elapsed,
+    ({String code, String text})? problem,
   }) {
     if (!_messages.containsKey(id)) return;
     final answer = _message(
@@ -638,6 +754,14 @@ class ChatPreviewClient extends http.BaseClient {
       next: next,
       task: task,
     );
+    answer['parts'] = [
+      ...work,
+      for (final part in (answer['parts'] as List).cast<Json>())
+        if (elapsed == null || part['text'] != '') part,
+      if (elapsed != null)
+        {'type': 'problem', 'code': problem?.code, 'message': problem?.text},
+    ];
+    if (elapsed != null) answer['elapsedMs'] = elapsed;
     _messages[id]!.add(answer);
     _tasks[task] = {..._tasks[task]!, 'status': status, 'finishedAt': _now};
     _threads[id] = {

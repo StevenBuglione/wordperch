@@ -1,4 +1,4 @@
-use super::{Author, Book, Condition, Connection, HashMap, Page, Query, Series, SeriesTotal, View};
+use super::{Author, Book, Condition, Connection, HashMap, Page, Query, Series, SeriesTotal, Shown, View};
 use wordperch_store::Sqlite;
 
 impl wordperch_library_api::catalog::query::QueryCalls<Sqlite> for crate::Library {
@@ -43,8 +43,23 @@ impl wordperch_library_api::catalog::query::QueryCalls<Sqlite> for crate::Librar
     }
 
     #[inline]
-    fn view_allows(this: &View, book: &Book) -> bool {
-        super::view_allows(this, book)
+    fn view_permits(this: &View, book: &Book) -> bool {
+        super::view_permits(this, book)
+    }
+
+    #[inline]
+    fn view_allows(this: &View, db: &Connection, book: &Book) -> rusqlite::Result<bool> {
+        super::view_allows(this, db, book)
+    }
+
+    #[inline]
+    fn view_shown(this: &View, db: &Connection) -> rusqlite::Result<Shown> {
+        super::view_shown(this, db)
+    }
+
+    #[inline]
+    fn view_borrows(this: &View, db: &Connection, connection: &str, book: &str) -> rusqlite::Result<bool> {
+        super::view_borrows(this, db, connection, book)
     }
 
     #[inline]

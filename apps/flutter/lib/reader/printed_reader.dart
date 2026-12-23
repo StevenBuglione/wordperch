@@ -9,6 +9,7 @@ import '../ui/reader_slider.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'music/dock.dart';
 import 'phone_print_frame.dart';
 import 'phone_print_strip.dart';
 import 'places.dart';
@@ -206,30 +207,39 @@ class _PrintedReader extends State<PrintedReader> {
         child: Focus(
           autofocus: scrolling,
           child: phone(context)
-              ? PhonePrintFrame(
-                  controller: p,
-                  title: widget.book.title,
-                  previews: previews,
-                  rtl: rtl,
-                  close: widget.close,
-                  bookmarks: bookmarks,
-                  settings: l.comic
-                      ? (anchor) => comicDisplay(anchor, r, wide)
-                      : l.hasText
-                      ? (_) => run(() => r.showPrinted(false))
-                      : null,
-                  toggleMark: () => run(p.toggleMark),
-                  zoom: zoom,
-                  fit: scrolling ? p.toggleFit : null,
-                  previous: current > 0 || p.end ? () => turn(-1) : null,
-                  next: !p.end && (!last || l.comic) ? () => turn(1) : null,
-                  child: Padding(
-                    padding: framed
-                        ? const EdgeInsets.only(top: 68, bottom: 68)
-                        : scrolling && !p.end
-                        ? EdgeInsets.zero
-                        : safe,
-                    child: body,
+              ? MusicButton.slot(
+                  r.music,
+                  (_, music) => PhonePrintFrame(
+                    music: music == null
+                        ? null
+                        : MusicButton(
+                            music,
+                            origin: AlignmentDirectional.topEnd,
+                          ),
+                    controller: p,
+                    title: widget.book.title,
+                    previews: previews,
+                    rtl: rtl,
+                    close: widget.close,
+                    bookmarks: bookmarks,
+                    settings: l.comic
+                        ? (anchor) => comicDisplay(anchor, r, wide)
+                        : l.hasText
+                        ? (_) => run(() => r.showPrinted(false))
+                        : null,
+                    toggleMark: () => run(p.toggleMark),
+                    zoom: zoom,
+                    fit: scrolling ? p.toggleFit : null,
+                    previous: current > 0 || p.end ? () => turn(-1) : null,
+                    next: !p.end && (!last || l.comic) ? () => turn(1) : null,
+                    child: Padding(
+                      padding: framed
+                          ? const EdgeInsets.only(top: 68, bottom: 68)
+                          : scrolling && !p.end
+                          ? EdgeInsets.zero
+                          : safe,
+                      child: body,
+                    ),
                   ),
                 )
               : Column(

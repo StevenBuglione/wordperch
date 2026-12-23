@@ -24,6 +24,7 @@ use wordperch_library_api::catalog::query::{Book, Query, View};
 use wordperch_library_api::catalog::states::BookState;
 use wordperch_library_api::shelves;
 use wordperch_library_api::shelves::JavaDouble;
+use wordperch_library_provider_api::AgeLimit;
 use wordperch_store::{Error, now};
 
 use super::Api;
@@ -32,7 +33,8 @@ use super::catalog::{Reader, Upstream, combined, reader};
 use super::support::{error, query as param};
 use crate::Services;
 pub(super) use authors::{AuthorRow, app_author, author_detail, author_list, authors};
-use cursor::{CURSOR_SECONDS, MAX_CURSOR, MAX_ID, context, decode, encode, int_long, url_decoder};
+pub(super) use cursor::MAX_CURSOR;
+use cursor::{CURSOR_SECONDS, MAX_ID, context, decode, encode, int_long, url_decoder};
 pub(super) use series::{SeriesGroup, app_series, missing, series, series_detail, series_groups, series_list};
 use shelf::{Lists, Owner, Shelf, Shelving, rules_query, shelf_page, split};
 
@@ -216,10 +218,10 @@ pub(super) fn shelf_book(book: &Book, libraries: &[(String, String)], state: Opt
     }
 }
 
-async fn ready<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<bool, Stop> {
+async fn ready<S: Services>(api: &Arc<Api<S>>, reader: &Reader, age: Option<AgeLimit>) -> Result<bool, Stop> {
     let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
     Ok(api
-        .db(move |store| store.read(|db| Ok(S::LibraryCatalogSync::ready(db, &p, &c)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryCatalogSync::browsable(db, &p, &c, age)?)))
         .await?)
 }
 
@@ -229,8 +231,9 @@ pub(super) async fn view<S: Services>(
 ) -> Result<(Upstream<S::KavitaClient>, View, bool), Stop> {
     let upstream = combined(api, reader).await?;
     let view = upstream.view();
-    let is_ready =
-        !upstream.others.is_empty() || upstream.source.connection != reader.connection || ready(api, reader).await?;
+    let is_ready = !upstream.others.is_empty()
+        || upstream.source.connection != reader.connection
+        || ready(api, reader, upstream.age).await?;
     Ok((upstream, view, is_ready))
 }
 
@@ -368,7 +371,7 @@ pub(super) async fn app_search<S: Services>(
     if text.is_empty() {
         return Ok(Vec::new());
     }
-    if !ready(api, reader).await? {
+    if !ready(api, reader, None).await? {
         return live_search(api, reader, text).await;
     }
     Ok(super::search::search_for(api, reader, text).await?.books)

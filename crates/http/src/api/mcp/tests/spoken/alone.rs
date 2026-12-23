@@ -16,7 +16,7 @@ async fn a_voice_that_uses_the_tools_itself_reads_draws_and_acts_with_no_agent_b
     let mut spoken = Spoken::alone().await;
     let told = &spoken.talk.instructions;
     assert!(
-        told.contains("draw it with show") && told.contains("bookmark"),
+        told.contains("draw one picture with show") && told.contains("bookmark"),
         "{told}"
     );
     assert_eq!(spoken.talk.work, "", "nothing is handed on");

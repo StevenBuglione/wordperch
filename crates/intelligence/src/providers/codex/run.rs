@@ -154,8 +154,8 @@ impl Inner {
             .await
             .map_err(|reason| Failure::with(Problem::SignedOut, reason))?;
         let containers = self.pinned().await.map_err(|f| failure(&f))?.reaching(&address);
-        let guard = self.claim(&reader)?;
-        let step = Step::new(Arc::clone(&self), containers, &reader, stored, guard);
+        let claim = self.claim(&reader).await?;
+        let step = Step::new(Arc::clone(&self), containers, &reader, stored, claim);
         let (_stop, stopped) = tokio::sync::oneshot::channel::<()>();
         let limit = request.patience(self.times.run);
         let ran = tokio::spawn(async move { stepped(step, harness, arguments, asked, limit, stopped).await }).await;

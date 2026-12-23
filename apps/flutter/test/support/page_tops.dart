@@ -162,6 +162,7 @@ void checkPageTops(
         path: page.path,
         layout: page.layout,
         replies: page.replies,
+        music: page.sampleMusic,
       );
     });
   }

@@ -1,3 +1,5 @@
+mod after_code;
+
 use serde_json::{Value, json};
 use wordperch_store::now;
 
@@ -122,7 +124,7 @@ async fn linking_takes_the_reading_account_password_again() {
     let missing = house
         .call("POST", "admin/link", &both, json!({ "deviceSecret": true }))
         .await;
-    assert_eq!(missing.status, 400);
+    assert_eq!(missing.body["code"], "invalid_account_request");
     let wrong = json!({ "password": "not the password at all", "deviceSecret": true });
     let refused = house.call("POST", "admin/link", &both, wrong).await;
     assert_eq!(refused.body["code"], "admin_proof_rejected");

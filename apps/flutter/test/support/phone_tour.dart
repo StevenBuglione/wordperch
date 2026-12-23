@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -9,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/biometrics.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/device_storage.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
@@ -21,6 +23,8 @@ import 'package:wordperch_playground/reader/settings/heading.dart';
 import 'package:wordperch_playground/reader/shelves.dart';
 import 'package:wordperch_playground/studio/chat_preview/server.dart';
 import 'package:wordperch_playground/studio/library.dart';
+import 'package:wordperch_playground/studio/music/replies.dart';
+import 'package:wordperch_playground/studio/sample_devices.dart';
 
 import 'page_measure.dart';
 
@@ -47,10 +51,11 @@ class SampleReplies extends http.BaseClient {
 }
 
 class PhoneTour {
-  PhoneTour(this.tester, this.library, this.api);
+  PhoneTour(this.tester, this.library, this.api, this.chats);
   final WidgetTester tester;
   final StudioLibrary library;
   final Api api;
+  final ChatPreviewClient chats;
 
   static Future<void> loadFonts() async {
     final families =
@@ -76,8 +81,11 @@ class PhoneTour {
     List<String> path = const [],
     String? layout,
     Map<String, Object> replies = const {},
+    SampleMusic? music,
     Map<String, String> settings = const {},
     bool store = storeBuild,
+    Widget Function(Widget app, StudioLibrary library)? around,
+    ChatPreviewState? chats,
   }) async {
     final insets = const FakeViewPadding(top: 59, bottom: 34);
     tester.view
@@ -94,30 +102,35 @@ class PhoneTour {
       'mode': appearance,
       ...settings,
     });
-    await storage.isolate(() async {
+    Future<void> visit() async {
       final library = StudioLibrary(
         state,
         signedOut: signedOut,
         layout: layout,
+        music: music,
       );
+      late final ChatPreviewClient talks;
       final api = library.open(
         tv: false,
         store: store,
         wrap: (inner) => SampleReplies(
-          ChatPreviewClient(inner, ChatPreviewState(), library.books),
+          talks = ChatPreviewClient(
+            inner,
+            chats ?? ChatPreviewState(),
+            library.books,
+          ),
           replies,
         ),
       );
-      final tour = PhoneTour(tester, library, api);
-      await tester.pumpWidget(
-        ReaderApplication(
-          api,
-          key: UniqueKey(),
-          style: DeviceStyle(await ReadingSettings.open(null)),
-          navigate: (_) {},
-          startPath: path,
-        ),
+      final tour = PhoneTour(tester, library, api, talks);
+      final app = ReaderApplication(
+        api,
+        key: UniqueKey(),
+        style: DeviceStyle(await ReadingSettings.open(null)),
+        navigate: (_) {},
+        startPath: path,
       );
+      await tester.pumpWidget(around?.call(app, library) ?? app);
       await tour.settle();
       try {
         await body(tour);
@@ -126,7 +139,11 @@ class PhoneTour {
         await tester.pump(const Duration(seconds: 31));
         api.close();
       }
-    });
+    }
+
+    await storage.isolate(
+      () => runZoned(visit, zoneValues: {Biometrics: SampleFace()}),
+    );
   }
 
   LibrarySession get session =>
@@ -201,6 +218,7 @@ class PhoneTour {
     final scroll = PageMeasure(tester).position;
     do {
       for (final element in all.evaluate().toList().reversed) {
+        if (!element.mounted) continue;
         if (!(ModalRoute.of(element)?.isCurrent ?? true)) continue;
         await Scrollable.ensureVisible(element, alignment: .5);
         await settle(2);

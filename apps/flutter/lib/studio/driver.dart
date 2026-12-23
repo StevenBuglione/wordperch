@@ -348,13 +348,11 @@ class Driver {
     if (scene == 'profile' || scene == 'quick') {
       await _wait('Account');
       await Future<void>.delayed(const Duration(milliseconds: 530));
-      await perform('Account', 'Quick settings');
-      if (scene == 'quick') {
-        await perform(
-          'Quick settings',
-          preset(display()).mobile ? 'text:Theme & text' : 'text:Reading',
-        );
+      if (preset(display()).mobile) {
+        return perform('Account', 'row:Theme & text');
       }
+      await perform('Account', 'Quick settings');
+      if (scene == 'quick') await perform('Quick settings', 'text:Reading');
       return;
     }
     if (const {'selection', 'source', 'passageDraft'}.contains(scene)) {
@@ -446,6 +444,7 @@ class Driver {
     }
     final target = {
       'controls': '',
+      'music': '',
       'pageMore': 'More',
       'mode': 'Reading mode',
       'askPane': tv ? 'Ask about this page' : 'Ask',
@@ -1014,16 +1013,16 @@ class Driver {
           throw StateError('Select a phone layout');
         }
         final (action, expected) = switch (parts.last) {
-          'shortcuts' => ('Quick settings', 'Theme & text'),
-          'return' => ('Back', 'Quick settings'),
-          'settings' => ('Settings', 'text:Theme & text'),
+          'inbox' => ('row:Inbox', 'Mark all as read'),
+          'inboxBack' || 'activityBack' => ('Back', 'row:Theme & text'),
+          'activity' => ('row:Reading activity', 'Back'),
           'reading' => ('text:Theme & text', 'text:App theme'),
           'textSize' => ('text:Text size', 'text:Larger'),
           'sizeBack' => ('@back', 'text:App theme'),
           'news' => ('text:Notifications', 'text:New books'),
           'back' || 'newsBack' => ('Back', 'text:Theme & text'),
           'close' => ('Close', 'Account'),
-          'reopen' => ('Account', 'Quick settings'),
+          'reopen' => ('Account', 'row:Theme & text'),
           _ => throw StateError('Unknown settings action'),
         };
         await perform(action, expected);

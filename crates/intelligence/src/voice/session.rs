@@ -15,10 +15,11 @@ use opening::{board, conversation, offered, receipt, refused, settle, start_task
 use order::Order;
 use saver::Saver;
 use thinking::Thinking;
+use timings::Timings;
 
 use super::board::Board;
 use super::stage::Touched;
-use super::{parse, string};
+use super::{fault, parse, string};
 use crate::gate::Usage;
 use crate::tasks::model::{Status, StepKind};
 use crate::tasks::store::Handle;
@@ -37,6 +38,7 @@ mod opening;
 mod order;
 mod saver;
 mod thinking;
+pub(super) mod timings;
 mod working;
 
 const MAX_TEXT: usize = 2_000;
@@ -44,6 +46,7 @@ const PAUSE: usize = 24_000;
 const PAUSES: usize = 2;
 
 pub async fn deny(socket: &impl Wire, code: &str, words: &str) {
+    tracing::info!(code, "a live talk was refused");
     socket
         .text(&json!({"type": "denied", "code": code, "reason": words}))
         .await;
@@ -82,7 +85,10 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
     let opened = talk.agent.open(reader, asked, behind).await;
     let mut talking = match opened {
         Ok(opened) => opened,
-        Err(failure) => return refused(&talk, socket, &receipt, &failure).await,
+        Err(failure) => {
+            tracing::info!(problem = ?failure.problem, "a live talk didn't open");
+            return refused(&talk, socket, &receipt, &failure).await;
+        }
     };
     let Some(handle) = start_task(&talk) else {
         talking.close().await;
@@ -109,11 +115,13 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
         numbered: talk.numbered,
         spoken: talk.spoken,
         limits: talk.limits,
+        timings: Timings::ready(started),
         saver: Saver::new(&talk, handle.id(), Arc::clone(&board)),
     };
     socket.text(&live.connected()).await;
     handle.step(StepKind::Listening, "Listening", None);
     let ending = live.run::<C>(talking.as_mut(), socket, &mut calls).await;
+    live.timings.tell(ending, talking.waited(), &board.tools);
     live.helper = None;
     drop(seat);
     if let Some(frame) = live.saver.finish::<C>(Instant::now()) {
@@ -153,6 +161,7 @@ struct Live<'a> {
     numbered: bool,
     spoken: bool,
     limits: Limits,
+    timings: Timings,
     saver: Saver<'a>,
 }
 
@@ -284,7 +293,7 @@ impl Live<'_> {
             () = self.board.ready() => Next::Shown,
             output = talking.heard() => Next::Told(output),
             Some(asked) = calls.recv() => Next::Called(asked),
-            told = helped(&mut self.helper) => Next::Answered(told),
+            told = helped(&mut self.helper), if !self.board.unsure() => Next::Answered(told),
         }
     }
 
@@ -359,6 +368,7 @@ impl Live<'_> {
                     finish_words(talking).await;
                 }
                 self.microphone.close();
+                fault::note(&message);
             }
             Some("cancel") => {
                 self.microphone.finish();
@@ -397,7 +407,7 @@ impl Live<'_> {
     async fn wrote(&mut self, talking: &mut dyn Talking, words: String) {
         self.answers.ask();
         self.moved_on();
-        self.board.typed();
+        self.board.moved_on();
         self.actions.wrote(&words);
         self.thinking.said(&words);
         self.saver.wrote(&words, Instant::now());
@@ -420,7 +430,7 @@ impl Live<'_> {
                     return self.works(socket, WorkState::Started).await;
                 }
             }
-            Output::Answer { answer, .. } if !self.answers.wanted(answer) => {}
+            Output::Answer { answer, .. } if !self.wants(answer) => {}
             Output::Answer { answer, text, last } => {
                 self.answered(socket, answer, &text, last).await;
                 if last && self.asked.is_some() {
@@ -428,7 +438,7 @@ impl Live<'_> {
                 }
             }
             Output::Audio { answer, pcm } => {
-                if self.answers.wanted(answer) && self.spoken {
+                if self.wants(answer) && self.spoken {
                     self.sounded(socket, answer, pcm).await;
                 }
             }
@@ -441,7 +451,7 @@ impl Live<'_> {
                 name,
                 arguments,
             } => {
-                if self.answers.wanted(answer) {
+                if self.wants(answer) {
                     return self.called(socket, answer, (call, &name, &arguments)).await;
                 }
             }
@@ -471,10 +481,11 @@ impl Live<'_> {
     }
 
     async fn listened<C: crate::Config>(&mut self, socket: &impl Wire, (turn, text, last): (u32, &str, bool)) {
-        if self.microphone.live() && self.microphone.begun() < turn {
+        if self.microphone.live() && self.board.moves_on(turn, text) {
             self.moved_on();
         }
-        self.board.heard(turn);
+        self.board.heard(turn, text, last);
+        self.timings.heard(turn, text, Instant::now());
         let answered = self.actions.heard::<C>(turn, text, last);
         self.task.step(StepKind::Listening, "Listening", None);
         if last {
@@ -515,23 +526,17 @@ impl Live<'_> {
     }
 
     async fn sounded(&mut self, socket: &impl Wire, answer: u32, pcm: Vec<u8>) {
-        if self.answers.begins(answer) && self.numbered {
+        let begins = self.answers.begins(answer);
+        if begins {
+            self.timings.answers(self.board.turn(), Instant::now());
+        }
+        if begins && self.numbered {
             self.tell(socket, json!({"type": "speaking"}), answer).await;
         }
         self.saver.sounded(answer, pcm.len(), Instant::now());
         self.board.sounded(answer, pcm.len());
         socket.send(Outgoing::Binary(pcm)).await;
         self.show(socket).await;
-    }
-
-    fn spend(&mut self, spent: &wordperch_harness_api::Usage) {
-        let add = |sum: &mut Option<i64>, units: Option<u64>| {
-            if let Some(units) = units.and_then(|units| i64::try_from(units).ok()) {
-                *sum = Some(sum.unwrap_or_default().saturating_add(units));
-            }
-        };
-        add(&mut self.usage.input_units, spent.input_units);
-        add(&mut self.usage.output_units, spent.output_units);
     }
 
     async fn heard(&mut self, socket: &impl Wire, turn: u32, text: &str, last: bool) {

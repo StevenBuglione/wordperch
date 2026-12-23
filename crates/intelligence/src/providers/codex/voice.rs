@@ -1,8 +1,10 @@
-use std::sync::LazyLock;
-use std::time::Duration;
+use std::sync::{Arc, LazyLock};
+use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
-use wordperch_harness_api::{self as harness, Conversation, Input, OperationKind, Outcome, Output, Values, WorkState};
+use wordperch_harness_api::{
+    self as harness, Conversation, Input, Loaded, OperationKind, Outcome, Output, Values, WorkState,
+};
 use wordperch_intelligence_api::providers::turns::Turn;
 use wordperch_voice_api::{
     Abilities, About, Behind, Codes, Obstacle, Opened, Payer, Pending, Refusal, Talking, VoiceAgent,
@@ -65,6 +67,16 @@ impl std::fmt::Debug for Live {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("CodexTalk")
     }
+}
+
+fn took(asked: Duration, started: Duration, greeted: Duration, heard: Duration) {
+    tracing::info!(
+        tools = ?asked,
+        container = ?started.saturating_sub(asked),
+        program = ?greeted.saturating_sub(started),
+        sound = ?heard.saturating_sub(greeted),
+        "a call with ChatGPT opened"
+    );
 }
 
 async fn finish(step: Step) {
@@ -178,17 +190,34 @@ impl CodexVoice {
         desk.map(Some).map_err(|refused| failure(&CodexFailure::from(refused)))
     }
 
+    async fn greet(&self, harness: &Arc<Loaded>, step: Step, talk: Conversation) -> Result<(Talk, Step), Failure> {
+        let Some(program) = step.running() else {
+            finish(step).await;
+            return Err(Failure::with(Problem::Failed, "Codex did not start"));
+        };
+        match Talk::open(harness, program, talk, self.reply).await {
+            Ok(opened) => Ok((opened, step)),
+            Err(refused) => {
+                tracing::warn!(problem = ?refused.problem, detail = ?refused.detail, "codex voice failed to open");
+                let refused = told(&refused);
+                step.refused(&refused).await;
+                finish(step).await;
+                Err(failure(&refused))
+            }
+        }
+    }
+
     async fn begin(&self, reader: &str, mut talk: Conversation, behind: Option<Behind>) -> Result<Live, Failure> {
+        let began = Instant::now();
         let inner = &self.provider.0;
         let harness = inner.harness().await.map_err(|refused| failure(&refused))?;
         let desk = self.tools(reader, behind).await?;
         if let Some(desk) = &desk {
             talk.tools = desk.tools.clone();
         }
-        let picked = talk.voice.as_deref();
-        let voice = picked.filter(|id| harness.spec.voices.iter().any(|voice| voice.id == *id));
+        let voice = self.abilities.voice(talk.voice.as_deref());
         let values = Values {
-            voice,
+            voice: voice.as_deref(),
             model: talk.model.as_deref(),
             tools: desk.as_ref().map(Connected::server),
             ..Values::default()
@@ -196,21 +225,11 @@ impl CodexVoice {
         let arguments = arguments(harness.spec.conversation.as_ref(), values).map_err(|refused| failure(&refused))?;
         let pending = self.prepare_webrtc(&mut talk).await?;
         let address = desk.as_ref().map(|desk| desk.address.as_str());
+        let asked = began.elapsed();
         let step = self.provider.step(reader, &arguments, address).await?;
-        let Some(program) = step.running() else {
-            finish(step).await;
-            return Err(Failure::with(Problem::Failed, "Codex did not start"));
-        };
-        let opened = match Talk::open(&harness, program, talk, self.reply).await {
-            Ok(opened) => opened,
-            Err(refused) => {
-                tracing::warn!(problem = ?refused.problem, detail = ?refused.detail, "codex voice failed to open");
-                let refused = told(&refused);
-                step.refused(&refused).await;
-                finish(step).await;
-                return Err(failure(&refused));
-            }
-        };
+        let started = began.elapsed();
+        let (opened, step) = self.greet(&harness, step, talk).await?;
+        let greeted = began.elapsed();
         let webrtc = match pending {
             Some(pending) => match self.connect_webrtc(pending, &opened).await {
                 Ok(session) => Some(session),
@@ -222,6 +241,7 @@ impl CodexVoice {
             },
             None => None,
         };
+        took(asked, started, greeted, began.elapsed());
         Ok(Live {
             talk: opened,
             webrtc,
@@ -266,6 +286,10 @@ impl VoiceAgent for CodexVoice {
         Box::pin(self.obstacle(reader))
     }
 
+    fn stand_by(&self, reader: &str) {
+        self.provider.0.stand_by(reader);
+    }
+
     fn open<'a>(&'a self, reader: &'a str, talk: Conversation, behind: Option<Behind>) -> Pending<'a, Opened> {
         Box::pin(async move {
             let live = self.begin(reader, talk, behind).await.map_err(shared)?;
@@ -305,6 +329,10 @@ impl Talking for Live {
 
     fn heard(&mut self) -> Pending<'_, Option<Output>> {
         Box::pin(self.next_output())
+    }
+
+    fn waited(&self) -> Option<Duration> {
+        self.webrtc.as_ref().map(WebRtcSession::waited)
     }
 
     fn close(self: Box<Self>) -> Pending<'static, ()> {

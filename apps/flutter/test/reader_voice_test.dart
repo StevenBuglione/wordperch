@@ -11,6 +11,7 @@ import 'package:wordperch_playground/data/voice_agents.dart';
 import 'package:wordperch_playground/data/voice_receipts.dart';
 import 'package:wordperch_playground/data/voice_wire.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/reader/voice/audio.dart';
 import 'package:wordperch_playground/reader/voice/conversation.dart';
 import 'package:wordperch_playground/reader/voice/deeds.dart';
 import 'package:wordperch_playground/reader/voice/status.dart';
@@ -154,11 +155,11 @@ void main() {
     'no audio or input after timeout, cancellation, backgrounding or end',
     (t) async {
       await ready(t);
-      audio.permission = Completer<bool>();
+      audio.permission = Completer<Microphone>();
       final hearing = talk.speak();
       await t.pump(const Duration(seconds: 8));
       expect(talk.status(w), contains('Nothing was heard'));
-      audio.permission!.complete(false);
+      audio.permission!.complete(const MicrophoneRefused());
       await hearing;
       audio.capture!(Uint8List(80));
       expect(talk.microphoneDenied, isFalse);
@@ -192,7 +193,8 @@ void main() {
     t,
   ) async {
     await ready(t);
-    audio.permission = Completer<bool>()..complete(false);
+    audio.permission = Completer<Microphone>()
+      ..complete(const MicrophoneRefused());
     await talk.speak();
     expect(talk.canSpeak, isFalse);
     expect(talk.canType, isTrue);

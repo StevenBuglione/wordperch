@@ -40,7 +40,7 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
     let mut said = if asks {
         asks_for(&offered)
     } else if able.tools {
-        work(acts, shows, talk.known.as_deref())
+        work(acts, shows, talk.known.as_deref(), talk.brief.as_deref())
     } else {
         instructions(&offered, able.hands_off)
     };
@@ -57,7 +57,7 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
             Vec::new()
         },
         work: if able.hands_off {
-            work(acts, shows, talk.known.as_deref())
+            work(acts, shows, talk.known.as_deref(), talk.brief.as_deref())
         } else {
             String::new()
         },
@@ -124,6 +124,7 @@ pub(super) async fn receipt<C: crate::Config>(talk: &Talk, socket: &impl Wire) -
 
 pub(super) async fn refused(talk: &Talk, socket: &impl Wire, receipt: &str, failure: &Failure) {
     let about = talk.agent.about();
+    tracing::warn!(voice = about.provider, problem = ?failure.problem, "a live talk did not start");
     let account = matches!(failure.problem, Problem::SignedOut | Problem::Account);
     let sign_in = about.sign_in.as_deref().filter(|_| account);
     let (reader, now) = (talk.reader.as_str(), wordperch_store::now());

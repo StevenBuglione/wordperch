@@ -65,6 +65,16 @@ fn played(version: &str, events: &[Value]) -> Result<String, Problem> {
     ending.map(str::to_owned).map_err(|failure| failure.problem)
 }
 
+fn why(events: &[Value]) -> (Problem, String) {
+    let mut bench = asked(VERSION);
+    for event in events {
+        bench.line(event);
+    }
+    bench.handle(Input::Exited(Some(0)));
+    let failure = bench.ending().unwrap().unwrap_err();
+    (failure.problem, failure.detail.clone().unwrap())
+}
+
 fn with(index: usize, event: Value) -> Result<String, Problem> {
     let mut changed = events();
     *changed.get_mut(index).unwrap() = event;
@@ -114,6 +124,141 @@ fn anything_beyond_the_answer_stops_it() {
         Err(Problem::NotAllowed),
         "before it started"
     );
+}
+
+const SAID: &str = "Elinor leaves because of the letter.";
+
+fn note() -> Value {
+    json!({"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": SAID}]},
+        "parent_tool_use_id": null, "session_id": SESSION, "uuid": "u7", "timestamp": "2026-12-23T18:07:01.000Z",
+        "isSynthetic": true})
+}
+
+fn spoken_first() -> Vec<Value> {
+    let start = json!({"type": "text", "text": ""});
+    let delta = json!({"type": "text_delta", "text": SAID});
+    let end = json!({"type": "message_delta", "delta": {"stop_reason": "end_turn"},
+        "usage": {"output_tokens": 77, "output_tokens_details": {"thinking_tokens": 0}}});
+    vec![
+        streams(&json!({"type": "content_block_start", "index": 0, "content_block": start})),
+        streams(&json!({"type": "content_block_delta", "index": 0, "delta": delta})),
+        said(&json!({"type": "text", "text": SAID})),
+        streams(&json!({"type": "content_block_stop", "index": 0})),
+        streams(&end),
+        streams(&json!({"type": "message_stop"})),
+        note(),
+    ]
+}
+
+fn after_words(last: Value) -> Vec<Value> {
+    let mut played = events();
+    let mut spoken = spoken_first();
+    *spoken.last_mut().unwrap() = last;
+    played.splice(2..2, spoken);
+    played
+}
+
+#[test]
+fn words_before_the_answer_and_the_programs_own_note_show_nothing() {
+    let mut bench = asked(VERSION);
+    for event in after_words(note()) {
+        bench.line(&event);
+    }
+    bench.handle(Input::Exited(Some(0)));
+    assert_eq!(bench.ending().unwrap(), Ok(output().to_string().as_str()));
+    assert!(!format!("{:?}", bench.outputs).contains("letter"));
+}
+
+#[test]
+fn a_note_that_isnt_plainly_the_programs_own_stops_it() {
+    let text = || json!({"type": "text", "text": SAID});
+    let result = json!({"type": "tool_result", "tool_use_id": "elsewhere"});
+    for (at, value, form) in [
+        ("/isSynthetic", json!(false), "user/text"),
+        ("/isSynthetic", json!("true"), "user/text"),
+        ("/isSynthetic", Value::Null, "user/text"),
+        ("/parent_tool_use_id", json!("t9"), "user/text"),
+        ("/message/role", json!("assistant"), "user/text"),
+        ("/message/content", json!([]), "user/unnamed"),
+        ("/message/content", json!([text(), {"type": "image"}]), "user/text"),
+        ("/message/content", json!([{"type": "image"}]), "user/image"),
+        ("/message/content", json!([text(), result]), "user/text"),
+        ("/message/content", json!([result]), "user/tool_result"),
+    ] {
+        let mut changed = note();
+        *changed.pointer_mut(at).unwrap() = value;
+        let told = format!("sent something WordPerch doesn't know: {form}");
+        assert_eq!(
+            why(&after_words(changed.clone())),
+            (Problem::NotAllowed, told),
+            "{changed}"
+        );
+    }
+    let mut elsewhere = note();
+    elsewhere["session_id"] = json!("s-other");
+    assert_eq!(why(&after_words(elsewhere)).0, Problem::Failed);
+    let mut plain = note();
+    plain["message"]["content"] = json!(SAID);
+    assert_eq!(why(&after_words(plain)).0, Problem::Failed);
+}
+
+#[test]
+fn a_slow_tool_of_wordperchs_may_say_it_is_still_running() {
+    let progress = |call: &str| {
+        json!({"type": "tool_progress", "session_id": SESSION, "tool_use_id": call, "tool_name": "StructuredOutput",
+            "parent_tool_use_id": null, "elapsed_time_seconds": 12})
+    };
+    let mut slow = events();
+    slow.insert(3, progress("t1"));
+    assert_eq!(played(VERSION, &slow), Ok(output().to_string()));
+    let mut unknown = events();
+    unknown.insert(3, progress("t8"));
+    assert_eq!(played(VERSION, &unknown), Err(Problem::NotAllowed));
+    let mut inside = progress("t1");
+    inside["parent_tool_use_id"] = json!("t9");
+    let mut nested = events();
+    nested.insert(3, inside);
+    assert_eq!(played(VERSION, &nested), Err(Problem::NotAllowed));
+}
+
+#[test]
+fn only_harmless_news_may_follow_the_answer() {
+    let after = |event: Value| {
+        let mut played = events();
+        played.push(event);
+        played
+    };
+    let state = json!({"type": "system", "subtype": "session_state_changed", "session_id": SESSION, "state": "idle"});
+    assert_eq!(played(VERSION, &after(state)), Ok(output().to_string()));
+    let limits = json!({"type": "rate_limit_event", "session_id": SESSION});
+    assert_eq!(played(VERSION, &after(limits)), Ok(output().to_string()));
+    let hook = json!({"type": "system", "subtype": "hook_started", "session_id": SESSION});
+    assert_eq!(played(VERSION, &after(hook)), Err(Problem::NotAllowed));
+    let more = said(&json!({"type": "text", "text": "More."}));
+    assert_eq!(played(VERSION, &after(more)), Err(Problem::Failed));
+    assert_eq!(played(VERSION, &after(note())), Err(Problem::Failed));
+}
+
+#[test]
+fn a_refusal_names_the_form_and_never_its_words() {
+    let told = |event: Value| {
+        let mut changed = events();
+        changed.insert(2, event);
+        why(&changed).1
+    };
+    let form = |form: &str| format!("sent something WordPerch doesn't know: {form}");
+    let summary = json!({"type": "tool_use_summary", "session_id": SESSION, "summary": SAID});
+    assert_eq!(told(summary), form("tool_use_summary"));
+    assert_eq!(told(json!({"type": SAID, "session_id": SESSION})), form("unnamed"));
+    let hook = json!({"type": "system", "subtype": "hook_started"});
+    assert_eq!(told(hook), form("system/hook_started"));
+    let searched = said(&json!({"type": "server_tool_use", "name": "web_search"}));
+    assert_eq!(told(searched), form("assistant/server_tool_use"));
+    let bash = said(&json!({"type": "tool_use", "id": "t2", "name": "Bash"}));
+    assert_eq!(told(bash), "used a tool that isn't WordPerch's");
+    let mut skilled = events();
+    skilled[1]["skills"] = json!(["pdf"]);
+    assert_eq!(why(&skilled).1, "started with more than WordPerch allows: skills");
 }
 
 #[test]
@@ -228,7 +373,8 @@ impl StandIn for Program {
         }
         let mut events = events();
         events[1]["claude_code_version"] = json!("1.0.0");
-        events.splice(2..2, thinking());
+        events.insert(0, json!({"type": "system", "subtype": "ui_invalidate"}));
+        events.splice(3..3, thinking().into_iter().chain(spoken_first()));
         if let Some(tool) = &self.tool {
             let name = if tool == "search_book" {
                 format!("mcp__wordperch__{tool}")
@@ -236,12 +382,12 @@ impl StandIn for Program {
                 tool.clone()
             };
             events.insert(
-                2,
+                3,
                 said(&json!({"type": "tool_use", "id": "w1", "name": name, "input": {}})),
             );
             events.insert(
-                3,
-                json!({"type": "user", "session_id": SESSION,
+                4,
+                json!({"type": "user", "session_id": SESSION, "parent_tool_use_id": null,
                 "message": {"content": [{"type": "tool_result", "tool_use_id": "w1"}]}}),
             );
         }

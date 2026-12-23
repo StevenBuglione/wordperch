@@ -111,6 +111,7 @@ pub struct Talk<D: Db, I: Hosts<D>> {
     pub title: String,
     pub passage: String,
     pub read: Option<Scope>,
+    pub brief: Option<String>,
     pub ahead: Ahead,
     pub thread: Option<String>,
     pub earlier: Vec<EarlierMessage>,

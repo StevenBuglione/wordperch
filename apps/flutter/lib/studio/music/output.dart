@@ -1,0 +1,65 @@
+import 'dart:async';
+
+import '../../speech/music_output.dart';
+
+class SampleOutput implements MusicOutput {
+  Timer? _clock;
+  double _seconds = 0;
+  int _load = 0;
+  bool _ready = false;
+  @override
+  void Function(MusicSignal signal)? onSignal;
+  @override
+  void Function(double seconds, double? length)? onPlace;
+  @override
+  bool get adjusts => true;
+
+  @override
+  Future<bool> othersPlaying() async => false;
+
+  @override
+  Future<bool> load(MusicSound sound) async {
+    clear();
+    final load = _load;
+    await sound.open();
+    return _ready = load == _load;
+  }
+
+  @override
+  void play() {
+    if (!_ready) return;
+    _clock ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      onPlace?.call(_seconds += 1, null);
+    });
+    onSignal?.call(MusicSignal.sounding);
+  }
+
+  @override
+  void pause() {
+    _clock?.cancel();
+    _clock = null;
+  }
+
+  @override
+  void seek(double seconds) => _seconds = seconds;
+  @override
+  void volume(double level) {}
+
+  @override
+  void clear() {
+    pause();
+    _load++;
+    _ready = false;
+    _seconds = 0;
+  }
+
+  @override
+  void show(MusicShown? shown) {}
+
+  @override
+  void dispose() {
+    clear();
+    onSignal = null;
+    onPlace = null;
+  }
+}

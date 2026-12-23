@@ -14,6 +14,8 @@ import 'listening_arrival.dart';
 import 'listening_controls.dart';
 import 'listening_layout.dart';
 import 'mode_transition.dart';
+import 'music/dock.dart';
+import 'music/picker.dart';
 import 'player_pull.dart';
 import 'reading_dock.dart';
 import 'xray.dart';
@@ -71,6 +73,18 @@ class _ListeningStage extends State<ListeningStage> {
         ),
       if (d.ask case final ask?)
         (w.readerAsk, Icons.chat_bubble_outline_rounded, ask),
+      if (p.r.music case final music? when music.offered)
+        (
+          w.musicTitle,
+          Icons.music_note_outlined,
+          () => music.on
+              ? showMusicCard(
+                  anchor,
+                  music,
+                  origin: AlignmentDirectional.bottomEnd,
+                )
+              : openMusic(anchor, music.session, music.choices),
+        ),
     ];
     await listenTools(
       anchor,

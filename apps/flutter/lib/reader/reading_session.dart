@@ -24,6 +24,7 @@ import '../domain/text_anchor.dart';
 import '../ui/reader_preferences.dart';
 import 'chapter_style.dart';
 import 'focus/playback.dart';
+import 'music/reading_music.dart';
 import 'page_layout.dart';
 import 'ready_chapter.dart';
 
@@ -267,6 +268,8 @@ class ReadingSession extends ChangeNotifier {
   int section = 0, offset = 0;
   int get wpm => playback.speed;
   bool listening = false;
+  final speaking = ValueNotifier(false);
+  ReadingMusic? music;
   VoidCallback? stopVoice;
   void spoken(int offset) {
     if (_closed || !validOffsets(text, offset, offset)) return;
@@ -664,6 +667,8 @@ class ReadingSession extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    music?.dispose();
+    speaking.dispose();
     _pulse?.cancel();
     onFocusBoundary = null;
     playback.stop();

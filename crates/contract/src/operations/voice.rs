@@ -266,6 +266,23 @@ pub(super) const PATHS: &[PathItem] = &[
         ],
     },
     PathItem {
+        path: "/api/v2/me/voice/ready",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "readyMeVoice",
+            summary: None,
+            description: Some(
+                "Says that the reader may start a talk soon, so the server can get the chosen agent's empty sandbox ready. Nothing is sent to the agent's company, no talk starts and nothing is charged. The server clears the sandbox when no talk uses it within two minutes. The reply is the same when there is nothing to prepare: Talk is off, the agent can't be used or the reader hasn't agreed to it.",
+            ),
+            public: false,
+            parameters: &[],
+            body: None,
+            responses: &[reply("204", "Heard", &[]), error("401"), error("403")],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/me/voice/agents/{agent}/sample",
         parameters: &[Parameter {
             name: "agent",

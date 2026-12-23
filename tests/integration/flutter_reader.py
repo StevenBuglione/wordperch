@@ -183,9 +183,7 @@ def verify():
             expect(button(page, "The Lantern")).to_be_visible()
             expect(page.get_by_role("progressbar", name=re.compile(r"\d+% read"))).to_be_attached()
             click(page, "Chats")
-            if page == first:
-                expect_no_composer(page)
-            else:
+            if page != first:
                 draft = page.get_by_role("textbox", name="Ask anything about your books")
                 expect(draft).to_be_visible()
                 expect(button(page, "Send")).to_have_count(0)
@@ -195,8 +193,8 @@ def verify():
                 page.keyboard.press("Control+a")
                 page.keyboard.press("Backspace")
                 expect(button(page, "Send")).to_have_count(0)
-            click(page, "All chats")
-            click(page, "Write a question" if page == first else "New chat")
+                click(page, "All chats")
+                click(page, "New chat")
             if page == first:
                 expect_no_composer(page)
             else:

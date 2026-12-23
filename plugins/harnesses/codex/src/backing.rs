@@ -1,6 +1,8 @@
+use std::borrow::Cow;
+
 use serde_json::{Map, Value, json};
 use wordperch_harness::{
-    AgentWork, Conversation, EarlierMessage, Output, Piece, Problem, Speaker, Tools, Usage, WorkState,
+    AgentWork, Conversation, EarlierMessage, Output, Piece, Problem, Speaker, Tools, Usage, WorkState, form,
 };
 
 const PAST: &str =
@@ -8,7 +10,9 @@ const PAST: &str =
 const DID: &str = "What the reader just did on the screen, for you to know. Don't answer it: ";
 const NOW: &str = "That was the past. What the reader says from here on is new.";
 
-type Wrong = (Problem, &'static str);
+const LIVE: &str = "The reader is now talking with you aloud, and a voice says your answers for you. Your own instructions already hold everything about this conversation: follow them.";
+
+type Wrong = (Problem, Cow<'static, str>);
 
 #[derive(Debug, Default)]
 struct Turn {
@@ -34,7 +38,6 @@ pub(crate) struct Told {
 #[derive(Debug)]
 pub(crate) struct Backing {
     tools: Tools,
-    work: String,
     earlier: Vec<EarlierMessage>,
     turn: Option<Turn>,
     spent: Spent,
@@ -57,7 +60,6 @@ impl Backing {
     pub(crate) fn new(asked: &Conversation) -> Self {
         Self {
             tools: asked.tools.clone(),
-            work: asked.work.clone(),
             earlier: asked.earlier.clone(),
             turn: None,
             spent: Spent::default(),
@@ -76,7 +78,7 @@ impl Backing {
     pub(crate) fn hand_off(&self) -> Value {
         if self.works() {
             json!({"clientManagedHandoffs": false, "codexResponseHandoffMode": "commentary",
-                "delegationAckFiller": true, "realtimeStartInstructions": self.work})
+                "delegationAckFiller": true, "realtimeStartInstructions": LIVE})
         } else {
             json!({"clientManagedHandoffs": true, "delegationAckFiller": false})
         }
@@ -239,12 +241,15 @@ impl Backing {
                 Ok(Told::default())
             }
             "mcpToolCall" => self.tool(item),
-            _ => Err((Problem::NotAllowed, "used something other than WordPerch's tools")),
+            other => {
+                let why = format!("used something other than WordPerch's tools: {}", form(&[other]));
+                Err((Problem::NotAllowed, why.into()))
+            }
         }
     }
 
     fn tool(&mut self, item: &Map<String, Value>) -> Result<Told, Wrong> {
-        let foreign = (Problem::NotAllowed, "used a tool that isn't WordPerch's");
+        let foreign = (Problem::NotAllowed, "used a tool that isn't WordPerch's".into());
         let ours = text(item, "server") == self.tools.server;
         let name = self.tools.known(text(item, "tool")).filter(|_| ours).ok_or(foreign)?;
         let call = text(item, "id");

@@ -11,6 +11,7 @@ use wordperch_library_api::notes::Notes as _;
 
 use wordperch_library_api::catalog::query::View;
 use wordperch_library_api::notes;
+use wordperch_library_provider_api::AgeLimit;
 use wordperch_mcp_api::rpc::Arguments;
 use wordperch_mcp_api::tokens::AgentAccess;
 use wordperch_store::Error;
@@ -51,10 +52,10 @@ pub(super) async fn visible<S: Services>(
         return Ok(HashSet::new());
     }
     let upstream = combined(api, reader).await?;
-    let view = upstream.view();
+    let (view, age) = (upstream.view(), upstream.age);
     let (p, c, asked) = (reader.grant.id.clone(), reader.connection.clone(), ids.clone());
     let decided: Vec<Option<bool>> = api
-        .db(move |store| store.read(|db| decided::<S>(db, &view, &p, &c, &asked)))
+        .db(move |store| store.read(|db| decided::<S>(db, (&view, age), &p, &c, &asked)))
         .await?;
     let mut out = HashSet::new();
     for (id, known) in ids.into_iter().zip(decided) {
@@ -75,12 +76,12 @@ pub(super) async fn visible<S: Services>(
 
 pub(super) fn decided<S: Services>(
     db: &Connection,
-    view: &View,
+    (view, age): (&View, Option<AgeLimit>),
     principal: &str,
     connection: &str,
     asked: &[String],
 ) -> wordperch_store::Result<Vec<Option<bool>>> {
-    if !S::LibraryCatalogSync::ready(db, principal, connection)? {
+    if !S::LibraryCatalogSync::browsable(db, principal, connection, age)? {
         return Ok(vec![None; asked.len()]);
     }
     let mut listed = Vec::new();

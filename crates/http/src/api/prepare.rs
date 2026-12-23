@@ -289,6 +289,12 @@ async fn download<S: Services>(
     }
 }
 
+fn verified_lately<S: Services>(api: &Api<S>, book: &str) -> bool {
+    lock(&api.prepare.verified)
+        .get(book)
+        .is_some_and(|verified| now() - verified.at < VERIFIED_SECONDS)
+}
+
 fn reuse<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,

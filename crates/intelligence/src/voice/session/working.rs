@@ -16,6 +16,25 @@ impl Live<'_> {
         }
     }
 
+    pub(super) fn spend(&mut self, spent: &wordperch_harness_api::Usage) {
+        let add = |sum: &mut Option<i64>, units: Option<u64>| {
+            if let Some(units) = units.and_then(|units| i64::try_from(units).ok()) {
+                *sum = Some(sum.unwrap_or_default().saturating_add(units));
+            }
+        };
+        add(&mut self.usage.input_units, spent.input_units);
+        add(&mut self.usage.output_units, spent.output_units);
+    }
+
+    pub(super) fn wants(&mut self, answer: u32) -> bool {
+        let wanted = self.answers.wanted(answer);
+        if wanted && self.board.replies(answer) {
+            self.moved_on();
+            self.board.moved_on();
+        }
+        wanted
+    }
+
     pub(super) fn moved_on(&mut self) {
         if self.helper.as_mut().is_some_and(Helper::stop) {
             self.board.worked(WorkState::Stopped);

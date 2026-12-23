@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:wordperch_playground/data/access.dart';
 import 'package:wordperch_playground/data/admin_door.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/api/models.g.dart';
@@ -14,6 +15,7 @@ import 'package:wordperch_playground/data/this_device.dart';
 import 'package:wordperch_playground/domain/alert_policy.dart';
 import 'package:wordperch_playground/domain/device_groups.dart';
 import 'package:wordperch_playground/domain/news.dart';
+import 'package:wordperch_playground/domain/settings_map.dart';
 
 import 'queue_fixture.dart';
 
@@ -324,6 +326,75 @@ void main() {
       );
       await door.link(' with spaces ');
       expect(sent.single, {'password': ' with spaces ', 'deviceSecret': true});
+    });
+
+    test('a code just entered links without a password', () async {
+      final sent = <Json>[];
+      final phone = _Phone();
+      final door = AdminDoor(
+        serve((_, _, body) {
+          sent.add(body);
+          return {'deviceSecret': 'new'};
+        }),
+        biometrics: phone,
+      );
+      expect(await door.linkAfterCode(password: false), NewAdminResult.ready);
+      expect(sent.single, {'afterCode': true, 'deviceSecret': true});
+      expect(phone.secrets[door.secretName], 'new');
+    });
+
+    test('a phone that can’t keep a secret never strands the owner', () async {
+      final asked = <String>[];
+      AdminDoor door(Biometrics phone) => AdminDoor(
+        serve((method, path, body) {
+          asked.add('$method $path');
+          return {if (body['deviceSecret'] == true) 'deviceSecret': 'new'};
+        }),
+        biometrics: phone,
+      );
+      final plain = door(_Phone(BiometricKind.none));
+      expect(
+        await plain.linkAfterCode(password: false),
+        NewAdminResult.needsBiometrics,
+      );
+      expect(asked, isEmpty);
+      expect(
+        await plain.linkAfterCode(password: true),
+        NewAdminResult.withPassword,
+      );
+      expect(asked, hasLength(1));
+      final full = door(_Phone()..full = true);
+      expect(
+        await full.linkAfterCode(password: true),
+        NewAdminResult.withPassword,
+      );
+      expect(asked, hasLength(2));
+      expect(
+        await full.linkAfterCode(password: false),
+        NewAdminResult.needsBiometrics,
+      );
+      expect(asked, hasLength(4));
+      expect(asked.last, startsWith('DELETE'));
+    });
+
+    test('the server says who runs it, even after its session ends', () async {
+      Future<ServerStanding> standing(Object? overview, Object? admin) =>
+          Access(
+            serve((_, path, _) => path.endsWith('me/admin') ? admin : overview),
+            browser: false,
+          ).standing();
+      final held = _trusted.toJson();
+      final lapsed = await standing((403, 'owner_required'), held);
+      expect((lapsed.manages, lapsed.open), (true, false));
+      final fresh = await standing(
+        (403, 'owner_required'),
+        {...held, 'linked': false, 'trusted': false, 'unclaimed': true},
+      );
+      expect((fresh.manages, fresh.invited), (false, true));
+      final open = await standing(<String, dynamic>{}, (503, 'busy'));
+      expect((open.manages, open.linked), (true, false));
+      final unknown = await standing((503, 'busy'), (503, 'busy'));
+      expect((unknown.manages, unknown.asksInHelp), (false, true));
     });
 
     test('only a trusted phone asks whether another one is waiting', () async {

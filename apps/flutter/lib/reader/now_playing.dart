@@ -16,6 +16,7 @@ class NowPlaying {
   }
 
   static const channel = MethodChannel('wordperch/playback');
+  static final shown = ValueNotifier(false);
   static NowPlaying? _owner;
   static bool get supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
@@ -67,11 +68,13 @@ class NowPlaying {
 
   void _resume() {
     _interrupted = false;
+    player.r.music?.carryOn();
     if (!player.canPause) player.toggle();
   }
 
   void _pause() {
     _interrupted = false;
+    player.r.music?.rest();
     player.pause();
     unawaited(_save());
   }
@@ -99,6 +102,7 @@ class NowPlaying {
     final sendCover = _shown == null;
     _shown = next;
     _visible = true;
+    shown.value = true;
     if (playing && _saved.elapsed > _saveEvery) unawaited(_save());
     _send('show', {
       'title': chapter(r.section),
@@ -124,5 +128,6 @@ class NowPlaying {
     _owner = null;
     channel.setMethodCallHandler(null);
     if (_visible) _send('clear');
+    shown.value = false;
   }
 }

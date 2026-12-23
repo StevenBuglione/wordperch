@@ -183,3 +183,33 @@ async fn an_endpoint_voice_stops_promptly_and_stays_stopped() {
     })
     .await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "a timing measurement, not a check"]
+async fn how_long_wordperch_adds_between_a_question_and_the_first_sound() {
+    let mut took: Vec<Duration> = Vec::new();
+    for _ in 0..runs().max(9) {
+        let world = world().await;
+        world.link().await;
+        world.engine.program(&world.image, Arc::new(Talker { named: true }));
+        let mut device = world.talk_with(
+            Arc::new(world.provider.voice().await.in_band()),
+            "ann",
+            Limits::default(),
+            true,
+        );
+        assert_eq!(device.json().await["type"], "connected");
+        let asked = Instant::now();
+        device.say(json!({"type": "text", "text": "1"})).await;
+        while !matches!(device.next().await, Outgoing::Binary(_)) {}
+        took.push(asked.elapsed());
+        device.say(json!({"type": "end"})).await;
+        device.session.await.unwrap();
+    }
+    took.sort();
+    eprintln!(
+        "TIMED a question, to the first sound of an answer that takes no time: median {:?}, slowest {:?}",
+        took[took.len() / 2],
+        took[took.len() - 1]
+    );
+}

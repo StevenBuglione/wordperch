@@ -127,6 +127,7 @@ fn conflicts(code: &str) -> Option<u16> {
         "account_exists"
         | "admin_linked_elsewhere"
         | "admin_needs_password"
+        | "admin_code_needed"
         | "admin_device_already_trusted"
         | "admin_no_trusted_device"
         | "admin_approval_waiting"

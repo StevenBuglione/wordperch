@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../domain/personalization.dart';
 import '../../kit.dart';
-import '../../ui/glass_menu.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../destinations.dart';
@@ -15,7 +14,6 @@ import '../navigation_ask.dart';
 import '../primary_bar.dart';
 import '../shelves.dart';
 import 'account_action.dart';
-import 'phone_account.dart';
 
 export 'account_action.dart';
 
@@ -23,30 +21,7 @@ Future<AccountAction?> chooseAccountAction(
   BuildContext context,
   String name, {
   required bool tv,
-  BuildContext? trigger,
 }) {
-  final d = displayOf(context);
-  if (d.mobile && !tv) {
-    final bounds = MediaQuery.sizeOf(context);
-    final safe = MediaQuery.paddingOf(context);
-    return showGlassPopover<AccountAction>(
-      trigger ?? context,
-      dismiss: context.words.commonClose,
-      origin: AlignmentDirectional.topEnd,
-      fallbackAnchor: trigger == null
-          ? Rect.fromLTWH(
-              Directionality.of(context) == TextDirection.rtl
-                  ? safe.left + 20
-                  : bounds.width - safe.right - 64,
-              safe.top + 8,
-              44,
-              44,
-            )
-          : null,
-      width: MediaQuery.textScalerOf(context).scale(16) > 20 ? 350 : 272,
-      builder: (_) => PhoneAccountMenu(name),
-    );
-  }
   return showGeneralDialog<AccountAction>(
     context: context,
     barrierDismissible: true,

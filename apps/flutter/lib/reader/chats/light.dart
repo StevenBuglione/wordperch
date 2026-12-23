@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
@@ -72,4 +75,48 @@ class RoomLight extends StatelessWidget {
       ),
     );
   }
+}
+
+class ChatsLight extends StatefulWidget {
+  const ChatsLight(this.session, this.books, {super.key});
+  final LibrarySession session;
+  final List<String> books;
+
+  @override
+  State<ChatsLight> createState() => _ChatsLightState();
+}
+
+class _ChatsLightState extends State<ChatsLight> {
+  late String? shown = widget.books.firstOrNull;
+  int request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_look());
+  }
+
+  @override
+  void didUpdateWidget(ChatsLight old) {
+    super.didUpdateWidget(old);
+    if (listEquals(old.books, widget.books)) return;
+    if (old.books.firstOrNull != widget.books.firstOrNull) {
+      shown = widget.books.firstOrNull;
+    }
+    unawaited(_look());
+  }
+
+  Future<void> _look() async {
+    final turn = ++request;
+    for (final book in widget.books) {
+      final cover = await widget.session.cover(book);
+      if (!mounted || turn != request) return;
+      if (cover == null) continue;
+      if (book != shown) setState(() => shown = book);
+      return;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => RoomLight(widget.session, shown);
 }

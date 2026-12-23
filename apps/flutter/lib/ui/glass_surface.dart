@@ -6,6 +6,25 @@ import 'access_scope.dart';
 import 'phone_glass.dart';
 import 'tones.dart';
 
+const glassShadow = [
+  BoxShadow(color: Color(0x30000000), blurRadius: 18, offset: Offset(0, 5)),
+];
+
+LinearGradient glassTint(Tones tone, {required bool clear}) => LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: clear
+      ? tone == Tones.paper
+            ? const [Color(0xeafffefb), Color(0xdde7e5df)]
+            : const [Color(0x9228282b), Color(0x991b1b1e)]
+      : [tone.raised, tone.raised],
+);
+
+bool clearGlass(BuildContext context) =>
+    !AccessScope.opaque(context) &&
+    Tones.of(context) != Tones.contrast &&
+    !MediaQuery.highContrastOf(context);
+
 class GlassSurface extends StatelessWidget {
   const GlassSurface({
     super.key,
@@ -30,10 +49,7 @@ class GlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
-    final clear =
-        !AccessScope.opaque(context) &&
-        tone != Tones.contrast &&
-        !MediaQuery.highContrastOf(context);
+    final clear = clearGlass(context);
     final light = tone == Tones.paper;
     if (clear && tone == Tones.phoneDark) {
       return PhoneGlass(
@@ -46,34 +62,15 @@ class GlassSurface extends StatelessWidget {
     final corners = BorderRadius.circular(radius);
     final blur = ui.ImageFilter.blur(sigmaX: 15, sigmaY: 15);
     final panel = DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: clear
-              ? light
-                    ? const [Color(0xeafffefb), Color(0xdde7e5df)]
-                    : const [Color(0x9228282b), Color(0x991b1b1e)]
-              : [tone.raised, tone.raised],
-        ),
-      ),
+      decoration: BoxDecoration(gradient: glassTint(tone, clear: clear)),
       child: child,
     );
     return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: corners,
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x30000000),
-            blurRadius: 18,
-            offset: Offset(0, 5),
-          ),
-        ],
-      ),
+      decoration: BoxDecoration(borderRadius: corners, boxShadow: glassShadow),
       child: ClipRRect(
         borderRadius: corners,
         child: CustomPaint(
-          foregroundPainter: _EdgeLight(radius, light, clear),
+          foregroundPainter: EdgeLight(radius, light, clear),
           child: clear ? BackdropFilter(filter: blur, child: panel) : panel,
         ),
       ),
@@ -81,13 +78,21 @@ class GlassSurface extends StatelessWidget {
   }
 }
 
-class _EdgeLight extends CustomPainter {
-  const _EdgeLight(this.radius, this.light, this.clear);
+class EdgeLight extends CustomPainter {
+  const EdgeLight(this.radius, this.light, this.clear);
   final double radius;
   final bool light, clear;
   @override
-  void paint(Canvas canvas, Size size) {
-    final bounds = Offset.zero & size;
+  void paint(Canvas canvas, Size size) =>
+      draw(canvas, Offset.zero & size, radius, light: light, clear: clear);
+
+  static void draw(
+    Canvas canvas,
+    Rect bounds,
+    double radius, {
+    required bool light,
+    required bool clear,
+  }) {
     final color = light ? Colors.black : Colors.white;
     final paint = Paint()
       ..style = PaintingStyle.stroke
@@ -111,6 +116,6 @@ class _EdgeLight extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_EdgeLight old) =>
+  bool shouldRepaint(EdgeLight old) =>
       old.light != light || old.clear != clear || old.radius != radius;
 }

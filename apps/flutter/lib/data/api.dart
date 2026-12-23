@@ -34,8 +34,9 @@ abstract interface class SessionCookies {
 }
 
 class Reply {
-  const Reply(this.status, this.bytes, {this.type});
+  const Reply(this.status, this.bytes, {this.type, this.headers = const {}});
   final int status;
+  final Map<String, String> headers;
   final String? type;
   final Uint8List bytes;
   List<Json> get objects {
@@ -157,6 +158,7 @@ class Api {
     String? surface,
     String? idempotencyKey,
     int? revision,
+    ({int from, int to})? span,
     Set<int> allow = const {},
     Completer<void>? cancellation,
     Duration? requestTimeout,
@@ -229,6 +231,7 @@ class Api {
           ? '*'
           : '"$revision"';
     }
+    if (span != null) headers['Range'] = 'bytes=${span.from}-${span.to}';
     _inFlight.add(abort);
     Future<Reply> send() async {
       if (device case final described?) headers.addAll(await described);
@@ -273,6 +276,7 @@ class Api {
         response.statusCode,
         out.takeBytes(),
         type: response.headers['content-type'],
+        headers: response.headers,
       );
       if (reply.status >= 200 && reply.status < 300 ||
           allow.contains(reply.status)) {

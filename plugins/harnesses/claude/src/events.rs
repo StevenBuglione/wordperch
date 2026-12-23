@@ -1,21 +1,31 @@
+use std::borrow::Cow;
+
 use serde_json::{Map, Value};
-use wordperch_harness::{Problem, Replies, Tools};
+use wordperch_harness::{Problem, Replies, Tools, form};
 
 const WORK: &str = "/work";
 const TOOL: &str = "StructuredOutput";
 const EXTRAS: [&str; 5] = ["hook", "tool", "plugin", "file", "permission"];
 
 type Object = Map<String, Value>;
-type Wrong = (Problem, &'static str);
+type Wrong = (Problem, Cow<'static, str>);
 
-const OPEN: Wrong = (Problem::NotAllowed, "started with more than WordPerch allows");
-const UNREADABLE: Wrong = (Problem::Failed, "sent an answer WordPerch can't read");
-const MODEL: Wrong = (Problem::Failed, "answered with another model");
-const SIGNED_OUT: Wrong = (Problem::SignedOut, "is signed out");
-const ACCOUNT: Wrong = (Problem::Account, "can't use this account");
-const LIMIT: Wrong = (Problem::Quota, "reached your plan's limit");
-const BUSY: Wrong = (Problem::Failed, "is overloaded");
-const REFUSED: Wrong = (Problem::Failed, "refused the request");
+const EARLY: Wrong = (
+    Problem::NotAllowed,
+    Cow::Borrowed("sent something before it said how it started"),
+);
+const DENIED: Wrong = (
+    Problem::NotAllowed,
+    Cow::Borrowed("tried something WordPerch doesn't allow"),
+);
+const FOREIGN: Wrong = (Problem::NotAllowed, Cow::Borrowed("used a tool that isn't WordPerch's"));
+const UNREADABLE: Wrong = (Problem::Failed, Cow::Borrowed("sent an answer WordPerch can't read"));
+const MODEL: Wrong = (Problem::Failed, Cow::Borrowed("answered with another model"));
+const SIGNED_OUT: Wrong = (Problem::SignedOut, Cow::Borrowed("is signed out"));
+const ACCOUNT: Wrong = (Problem::Account, Cow::Borrowed("can't use this account"));
+const LIMIT: Wrong = (Problem::Quota, Cow::Borrowed("reached your plan's limit"));
+const BUSY: Wrong = (Problem::Failed, Cow::Borrowed("is overloaded"));
+const REFUSED: Wrong = (Problem::Failed, Cow::Borrowed("refused the request"));
 
 #[derive(Debug)]
 pub(crate) struct Events {
@@ -32,6 +42,11 @@ pub(crate) struct Events {
 
 fn text<'a>(event: &'a Object, name: &str) -> Option<&'a str> {
     event.get(name).and_then(Value::as_str)
+}
+
+fn unknown(names: &[&str]) -> Wrong {
+    let why = format!("sent something WordPerch doesn't know: {}", form(names));
+    (Problem::NotAllowed, why.into())
 }
 
 fn message(event: &Object) -> Result<&Object, Wrong> {
@@ -80,12 +95,12 @@ impl Events {
     }
 
     fn event(&mut self, event: &Object, replies: &mut Replies) -> Result<(), Wrong> {
-        if self.answer.is_some() {
+        let kind = text(event, "type");
+        if self.answer.is_some() && !matches!(kind, Some("system" | "rate_limit_event")) {
             return Err(UNREADABLE);
         }
-        let kind = text(event, "type");
         if kind != Some("system") {
-            let session = self.session.as_deref().ok_or(OPEN)?;
+            let session = self.session.as_deref().ok_or(EARLY)?;
             if text(event, "session_id") != Some(session) {
                 return Err(UNREADABLE);
             }
@@ -98,13 +113,14 @@ impl Events {
                 self.streamed(event, replies);
                 Ok(())
             }
-            Some("user") => self.acknowledged(message(event)?),
+            Some("user") => self.acknowledged(event),
+            Some("tool_progress") => self.progressed(event),
             Some("rate_limit_event") => Ok(()),
             Some("result") => {
                 self.answer = Some(result(event)?);
                 Ok(())
             }
-            _ => Err(OPEN),
+            other => Err(unknown(&[other.unwrap_or_default()])),
         }
     }
 
@@ -112,7 +128,7 @@ impl Events {
         match text(event, "subtype") {
             Some("init") => self.started(event),
             Some(other) if !EXTRAS.iter().any(|extra| other.contains(extra)) => Ok(()),
-            _ => Err(OPEN),
+            other => Err(unknown(&["system", other.unwrap_or_default()])),
         }
     }
 
@@ -120,8 +136,9 @@ impl Events {
         if self.session.is_some() {
             return Err(UNREADABLE);
         }
-        if !isolated(event, &self.version, &self.tools) {
-            return Err(OPEN);
+        if let Some(open) = opened(event, &self.version, &self.tools) {
+            let why = format!("started with more than WordPerch allows: {open}");
+            return Err((Problem::NotAllowed, why.into()));
         }
         let session = text(event, "session_id").filter(|id| !id.trim().is_empty());
         self.session = Some(session.ok_or(UNREADABLE)?.to_owned());
@@ -142,7 +159,7 @@ impl Events {
                 Some("text" | "redacted_thinking") => {}
                 Some("thinking") => self.thought(part, replies),
                 Some("tool_use") => self.called(part, replies)?,
-                _ => return Err(OPEN),
+                other => return Err(unknown(&["assistant", other.unwrap_or_default()])),
             }
         }
         Ok(())
@@ -178,23 +195,42 @@ impl Events {
     fn called(&mut self, part: &Object, replies: &mut Replies) -> Result<(), Wrong> {
         let name = text(part, "name").unwrap_or_default();
         if name != TOOL {
-            replies.used_tool(wordperchs(&self.tools, name).ok_or(OPEN)?);
+            replies.used_tool(wordperchs(&self.tools, name).ok_or(FOREIGN)?);
         }
         self.calls.push(text(part, "id").ok_or(UNREADABLE)?.to_owned());
         Ok(())
     }
 
-    fn acknowledged(&self, message: &Object) -> Result<(), Wrong> {
-        let parts = parts(message)?;
-        let known = |part: &&Object| {
-            text(part, "type") == Some("tool_result")
-                && text(part, "tool_use_id").is_some_and(|id| self.calls.iter().any(|known| known == id))
-        };
-        if parts.is_empty() || !parts.iter().all(known) {
-            return Err(OPEN);
+    fn knows(&self, call: Option<&str>) -> bool {
+        call.is_some_and(|id| self.calls.iter().any(|known| known == id))
+    }
+
+    fn progressed(&self, event: &Object) -> Result<(), Wrong> {
+        if inside_another(event) || !self.knows(text(event, "tool_use_id")) {
+            return Err(unknown(&["tool_progress"]));
         }
         Ok(())
     }
+
+    fn acknowledged(&self, event: &Object) -> Result<(), Wrong> {
+        let message = message(event)?;
+        let parts = parts(message)?;
+        let result =
+            |part: &&Object| text(part, "type") == Some("tool_result") && self.knows(text(part, "tool_use_id"));
+        let own_note = event.get("isSynthetic") == Some(&Value::Bool(true)) && text(message, "role") == Some("user");
+        let note = |part: &&Object| own_note && text(part, "type") == Some("text");
+        let known = !parts.is_empty() && (parts.iter().all(result) || parts.iter().all(note));
+        if known && !inside_another(event) {
+            return Ok(());
+        }
+        let strange = parts.iter().find(|part| !result(part)).or_else(|| parts.first());
+        let kind = strange.and_then(|part| text(part, "type")).unwrap_or_default();
+        Err(unknown(&["user", kind]))
+    }
+}
+
+fn inside_another(event: &Object) -> bool {
+    event.get("parent_tool_use_id").is_some_and(|parent| !parent.is_null())
 }
 
 fn refusal(event: &Object) -> Wrong {
@@ -216,7 +252,7 @@ fn result(event: &Object) -> Result<String, Wrong> {
         return Err(UNREADABLE);
     }
     if event.contains_key("permission_denials") && !empty(event, "permission_denials") {
-        return Err(OPEN);
+        return Err(DENIED);
     }
     let output = event.get("structured_output").filter(|output| output.is_object());
     output.map(Value::to_string).ok_or(UNREADABLE)
@@ -235,7 +271,7 @@ fn connected(init: &Object, server: &str) -> bool {
     is("name", server) && is("status", "connected")
 }
 
-fn isolated(init: &Object, version: &str, wordperch: &Tools) -> bool {
+fn opened(init: &Object, version: &str, wordperch: &Tools) -> Option<&'static str> {
     let is = |name: &str, wanted: &str| text(init, name) == Some(wanted);
     let ours = |tool: &Value| {
         let name = tool.as_str().unwrap_or_default();
@@ -251,13 +287,20 @@ fn isolated(init: &Object, version: &str, wordperch: &Tools) -> bool {
         plugins.is_some_and(|plugins| plugins.iter().all(built_in))
     });
     let directories = init.get("additional_directories").is_none_or(Value::is_null);
-    is("claude_code_version", version)
-        && only_answers
-        && connected(init, &wordperch.server)
-        && ["slash_commands", "skills"].iter().all(|name| empty(init, name))
-        && is("apiKeySource", "none")
-        && is("permissionMode", "dontAsk")
-        && is("cwd", WORK)
-        && (directories || empty(init, "additional_directories"))
-        && plugins
+    let checks = [
+        ("claude_code_version", is("claude_code_version", version)),
+        ("tools", only_answers),
+        ("mcp_servers", connected(init, &wordperch.server)),
+        ("slash_commands", empty(init, "slash_commands")),
+        ("skills", empty(init, "skills")),
+        ("apiKeySource", is("apiKeySource", "none")),
+        ("permissionMode", is("permissionMode", "dontAsk")),
+        ("cwd", is("cwd", WORK)),
+        (
+            "additional_directories",
+            directories || empty(init, "additional_directories"),
+        ),
+        ("plugins", plugins),
+    ];
+    checks.into_iter().find(|(_, closed)| !closed).map(|(name, _)| name)
 }

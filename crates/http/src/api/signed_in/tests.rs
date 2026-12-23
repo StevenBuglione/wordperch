@@ -142,8 +142,12 @@ impl House {
     }
 
     pub(in crate::api) async fn owner_key(&self) -> String {
+        self.owner_key_from(&self.owner).await
+    }
+
+    pub(in crate::api) async fn owner_key_from(&self, owner: &str) -> String {
         let key = json!({ "label": "Script", "scopes": ["admin"] });
-        let made = self.call("POST", "admin/keys", &self.owner, key).await;
+        let made = self.call("POST", "admin/keys", owner, key).await;
         format!("Bearer {}", made.body["secret"].as_str().unwrap())
     }
 

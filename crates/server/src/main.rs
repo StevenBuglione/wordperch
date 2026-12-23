@@ -3,6 +3,7 @@
 use workspace_hack as _;
 
 mod commands;
+mod listening;
 mod relay;
 
 use std::ffi::OsString;
@@ -306,7 +307,7 @@ fn install_plugin(file: &std::path::Path, grants: &[String]) -> anyhow::Result<E
 async fn serve(settings: Settings, mut stop: watch::Receiver<bool>) -> anyhow::Result<Ended> {
     let restart = settings.api.upkeep.restart.clone();
     let startup = wordperch_http::api::Startup::before_serving::<wordperch_server::Wired>(&settings.api);
-    let listener = tokio::net::TcpListener::bind(settings.bind)
+    let listener = listening::listen(settings.bind)
         .await
         .with_context(|| format!("could not listen on {}", settings.bind))?;
     let build = std::env::var("WORDPERCH_BUILD")

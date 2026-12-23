@@ -13,6 +13,7 @@ import '../../reader/voice/conversation.dart';
 import '../../reader/voice/deeds.dart';
 import '../sample_chapter.dart';
 import 'answers.dart';
+import 'thinking/scripts.dart';
 
 enum PreviewHold {
   connecting,
@@ -69,19 +70,27 @@ class PreviewTalks {
   PreviewTalks(this.books);
   final List<Json> Function() books;
   PreviewHold? hold;
+  ThinkingReplay? replay;
   int opened = 0;
+  final mouth = PreviewMouth();
 
-  Conversation create(VoiceAgentInfo agent, VoiceDeeds? deeds) {
-    final sound = PreviewSound(denied: hold == PreviewHold.denied);
+  VoiceAudio sound() =>
+      PreviewSound(denied: hold == PreviewHold.denied, mouth: mouth);
+
+  Conversation create(
+    VoiceAgentInfo agent,
+    VoiceDeeds? deeds,
+    VoiceAudio audio,
+  ) {
     return Conversation(
       () async {
         opened++;
         if (hold == PreviewHold.lost && opened > 1) {
           throw const ApiFailure(0, 'voice_unavailable');
         }
-        return _PreviewWire(this, sound, agent);
+        return _PreviewWire(this, mouth, agent);
       },
-      sound,
+      audio,
       agent,
       simulated: true,
       deeds: deeds,
@@ -108,25 +117,55 @@ double _speech(int tick) {
   return .5 + .36 * beat;
 }
 
+void replayWork(
+  ThinkingReplay replay,
+  void Function(VoiceServerMessage) tell,
+  void Function(num, VoidCallback) at,
+) {
+  final ThinkingReplay(:script, :until) = replay;
+  tell(const VoiceWorking(on: true));
+  for (final moment in script.moments) {
+    if (until != null && moment.at > until) break;
+    final part = moment.part;
+    at(until == null ? moment.at : 0, () {
+      if (part['type'] == 'tool_call') {
+        tell(VoiceStep.fromJson({'type': 'step', 'call': part}));
+        return;
+      }
+      tell(
+        VoiceThinking(
+          text: part['text'] as String,
+          source: VoiceThinkingSource.fromJson(part['source']!),
+        ),
+      );
+    });
+  }
+}
+
+class PreviewMouth {
+  bool talking = false;
+}
+
 class PreviewSound implements VoiceAudio {
   @override
   int get delay => 0;
-  PreviewSound({this.denied = false});
+  PreviewSound({this.denied = false, PreviewMouth? mouth})
+    : mouth = mouth ?? PreviewMouth();
   final bool denied;
-  bool talking = false;
+  final PreviewMouth mouth;
   Timer? _microphone;
   final _playing = <Timer>[];
   final _clock = Stopwatch()..start();
   int _ends = 0, _tick = 0;
 
   @override
-  Future<bool> hear(ValueChanged<Uint8List> chunk, {VoidCallback? lost}) async {
-    if (denied) return false;
+  Future<Microphone> hear(ValueChanged<Uint8List> chunk, {Lost? lost}) async {
+    if (denied) return const MicrophoneRefused();
     _microphone?.cancel();
     _microphone = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      chunk(previewTone(talking ? _speech(_tick++) : .24));
+      chunk(previewTone(mouth.talking ? _speech(_tick++) : .24));
     });
-    return true;
+    return const MicrophoneOpen();
   }
 
   @override
@@ -152,16 +191,19 @@ class PreviewSound implements VoiceAudio {
   }
 
   @override
-  void release() {
+  void chime(Uint8List pcm, {VoidCallback? over}) => over?.call();
+
+  @override
+  Future<void> release([Uint8List? last]) async {
     stopHearing();
     silence();
   }
 }
 
 class _PreviewWire implements VoiceWire {
-  _PreviewWire(this.talks, this.sound, this.agent);
+  _PreviewWire(this.talks, this.mouth, this.agent);
   final PreviewTalks talks;
-  final PreviewSound sound;
+  final PreviewMouth mouth;
   final VoiceAgentInfo agent;
   final _frames = StreamController<Object>();
   final _pending = <Timer>[];
@@ -184,7 +226,7 @@ class _PreviewWire implements VoiceWire {
       timer.cancel();
     }
     _pending.clear();
-    sound.talking = false;
+    mouth.talking = false;
     _busy = false;
   }
 
@@ -211,7 +253,13 @@ class _PreviewWire implements VoiceWire {
         if (talks.hold == PreviewHold.reconnecting && talks.opened > 1) return;
         _at(
           1100,
-          () => _tell(const VoiceConnected(numbered: true, live: true)),
+          () => _tell(
+            VoiceConnected(
+              numbered: true,
+              live: true,
+              thinks: asked['thinks'] == true,
+            ),
+          ),
         );
       case 'listen':
         _open = true;
@@ -219,7 +267,7 @@ class _PreviewWire implements VoiceWire {
         if (!_busy) _next(1500);
       case 'mute':
         _open = false;
-        if (sound.talking) _quiet();
+        if (mouth.talking) _quiet();
       case 'cancel':
         _quiet();
         _tell(VoiceStopped(answer: _answer));
@@ -240,7 +288,7 @@ class _PreviewWire implements VoiceWire {
 
   void _hear(_Line line, {bool over = false}) {
     _busy = true;
-    sound.talking = true;
+    mouth.talking = true;
     final turn = ++_turn;
     final begins = over ? 520 : 180;
     _at(begins, () => _tell(VoiceSpeech(turn: turn, answer: _answer)));
@@ -253,7 +301,7 @@ class _PreviewWire implements VoiceWire {
       });
     }
     final ends = begins + words.length * 270 + 500;
-    _at(ends - 250, () => sound.talking = false);
+    _at(ends - 250, () => mouth.talking = false);
     _at(ends, () {
       _tell(VoiceHeard(text: line.asked, final_: true, turn: turn));
     });
@@ -292,7 +340,7 @@ class _PreviewWire implements VoiceWire {
     if (cut != null && agent.interrupts && _line < _script.length) {
       _at(seconds * 1000 * cut, () {
         final next = _script[_line++];
-        sound.talking = true;
+        mouth.talking = true;
         _at(520, () {
           _quiet();
           _hear(next, over: true);
@@ -345,12 +393,19 @@ class _PreviewWire implements VoiceWire {
 
     switch (hold) {
       case PreviewHold.listening:
-        sound.talking = true;
+        mouth.talking = true;
         final turn = ++_turn;
         _at(150, () {
           _tell(VoiceSpeech(turn: turn, answer: 0));
           _tell(VoiceHeard(text: line.asked, final_: false, turn: turn));
         });
+      case PreviewHold.thinking when this.talks.replay != null:
+        final replay = this.talks.replay!;
+        _at(100, asked);
+        _at(160, () => replayWork(replay, _tell, _at));
+        if (replay.until == null) {
+          _at(160 + replay.script.answers, () => _say(line));
+        }
       case PreviewHold.thinking:
         for (var i = 0; i < 40; i++) {
           _at(i * 15000 + 100, asked);

@@ -22,6 +22,7 @@ import 'reader/dock_scroll.dart';
 import 'reader/listen_view.dart';
 import 'reader/live/talk.dart';
 import 'reader/reading_spot.dart';
+import 'reader/thinking/lead.dart';
 import 'reader/voice/live.dart';
 import 'reader/voice/talk.dart';
 import 'reader/workspace_control.dart';
@@ -36,6 +37,7 @@ import 'studio/chat_preview/speech.dart';
 import 'studio/chat_preview/stage/books.dart';
 import 'studio/chat_preview/stage/scripts.dart';
 import 'studio/chat_preview/stage/voice.dart';
+import 'studio/chat_preview/thinking/scripts.dart';
 import 'studio/library.dart';
 import 'studio/sample_chapter.dart';
 import 'studio/speech.dart';
@@ -54,7 +56,6 @@ Future<void> _start() async {
   final storage = DeviceStorage({
     'welcomed': '1',
     'ui.language': 'en',
-    if (query.containsKey('met')) 'live.met': '1',
     if (query['theme'] case final theme?) 'mode': theme.toUpperCase(),
   });
   await storage.isolate(() async {
@@ -62,7 +63,11 @@ Future<void> _start() async {
     final style = DeviceStyle(await ReadingSettings.open(null));
     final library = StudioLibrary('standard');
     final server = ChatPreviewState()
-      ..change(slow: query['state'] == 'loading');
+      ..change(slow: query['state'] == 'loading')
+      ..lateCovers = query.containsKey('late')
+      ..history =
+          SampleHistory.values.asNameMap()[query['history']] ??
+          SampleHistory.many;
     late final ChatPreviewClient client;
     final look = PreviewLook(
       width: double.tryParse(query['w'] ?? '') ?? 402,
@@ -96,20 +101,20 @@ Future<void> _start() async {
             thinking: ValueNotifier(ThinkingLevel.balanced),
             saveTalk: client.saveTalk,
             child: VoiceScope(
-              (agent, deeds) => switch (stageScripts[steps.script]) {
+              (agent, deeds, audio) => switch (stageScripts[steps.script]) {
                 final script? => steps.staged = StagedConversation(
                   script,
                   agent,
                   canTouch: query['taps'] != 'none',
                 ),
-                _ => talks.create(agent, deeds),
+                _ => talks.create(agent, deeds, audio),
               },
-              audio: PreviewSound.new,
+              audio: talks.sound,
               child: ReaderApplication(
                 api,
                 key: app,
                 style: style,
-                startPath: const ['ask'],
+                startPath: [query['start'] ?? 'ask'],
                 navigate: (_) {},
               ),
             ),
@@ -118,7 +123,7 @@ Future<void> _start() async {
         ),
       ),
     );
-    await steps.settled();
+    if (!query.containsKey('start')) await steps.settled();
     if (query['state'] case final String name when name != 'loading') {
       await steps.show(name);
     }
@@ -155,6 +160,15 @@ class PreviewSteps {
   ReadingSpot? _spot;
 
   static const names = {
+    'think-thinking': 'Thinking',
+    'think-refused': 'Thinking, a chapter stays closed',
+    'think-summary': 'Thinking, only a summary',
+    'think-steps': 'Thinking, only steps',
+    'think-stopped': 'Thinking, stopped',
+    'think-failed': 'Thinking, then a problem',
+    'think-thinking:lead': 'Thinking, later in a chat',
+    'think-voice': 'Thinking, by voice',
+    'think-picture': 'Thinking, by voice with a picture',
     'chats': 'Chats',
     'return': 'Chats, with a draft',
     'begun': 'Chats, with an unsent new chat',
@@ -170,6 +184,11 @@ class PreviewSteps {
     'search': 'Search chats',
     'one': 'One chat',
     'idle': 'Chats, no book being read',
+    'heavy': 'One busy book',
+    'heavy-loose': 'One busy book, last chat about none',
+    'heavy-idle': 'One busy book, none being read',
+    'heavy-gone': 'A busy book that left the library',
+    'heavy-bare': 'A busy book without a picture',
     'long': 'A longer conversation',
     'loading': 'Slow connection',
     'none': 'No chats yet',
@@ -362,7 +381,76 @@ class PreviewSteps {
     }
   }
 
-  Future<void> show(String name) async {
+  Future<void> _think(List<String> parts) async {
+    final [name, ...rest] = parts;
+    final at = rest.isEmpty ? null : int.tryParse(rest.first);
+    final opens = rest.contains('open');
+    final replay = ThinkingReplay(
+      thinkingScripts[name] ?? thinkingScripts.values.first,
+      until: at,
+    );
+    final chat = desk;
+    if (chat == null) return;
+    if (name == 'picture' || name == 'voice') {
+      return _aloud(replay, opens: opens, drawn: name == 'picture');
+    }
+    workspace?.showChat();
+    if (chat.chat.responding) await chat.chat.stop();
+    chat.focus.unfocus();
+    final host = _find((element) => element.widget is ChatStage, (e) => e);
+    if (host == null) return;
+    Navigator.of(host).popUntil((route) => route.isFirst);
+    if (rest.contains('lead')) {
+      await chat.open('crossing', writing: false);
+    } else {
+      final book = chat.chat.book ?? await chat.session.catalog.book('test');
+      chat
+        ..clear()
+        ..begin(book);
+    }
+    server.replay = replay;
+    if (rest.contains('wait')) return chat.write(replay.script.question);
+    chat.focus.unfocus();
+    await chat.send(words: replay.script.question);
+    if (!opens) return;
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    _find(
+      (element) =>
+          element.widget is ThinkingLead &&
+          (ModalRoute.of(element)?.isCurrent ?? false),
+      (element) => element.widget as ThinkingLead,
+    )?.toggle();
+  }
+
+  Future<void> _aloud(
+    ThinkingReplay replay, {
+    required bool opens,
+    required bool drawn,
+  }) async {
+    if (talking case final old?) {
+      await old.end();
+      old.gone();
+    }
+    if (drawn) {
+      await _perform(['tomas', '0']);
+      for (var i = 0; i < 200 && !(talking?.stage.opened ?? false); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 3000));
+      staged?.staged.ask(1, replay);
+    } else {
+      await show('live-thinking', replay: replay);
+    }
+    if (!opens) return;
+    for (var i = 0; i < 200; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      if (talking?.stage.thinking?.empty ?? true) continue;
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      return talking?.stage.watch();
+    }
+  }
+
+  Future<void> show(String name, {ThinkingReplay? replay}) async {
     if (name.startsWith('pace')) {
       timeDilation = double.parse(name.substring(4));
       return;
@@ -373,11 +461,14 @@ class PreviewSteps {
       return _perform(name.substring(6).split(':'));
     }
     script = null;
+    server.replay = talks.replay = null;
+    if (name.startsWith('think-')) return _think(name.substring(6).split(':'));
     if (talking case final now?) {
       await now.end();
       now.gone();
     }
     talks
+      ..replay = replay
       ..hold = null
       ..opened = 0;
     if (name.startsWith('live-')) {
@@ -426,6 +517,10 @@ class PreviewSteps {
     server.history = switch (name) {
       'none' || 'space-new' => SampleHistory.none,
       'one' => SampleHistory.one,
+      'heavy' || 'heavy-idle' => SampleHistory.heavy,
+      'heavy-loose' => SampleHistory.heavyLoose,
+      'heavy-gone' => SampleHistory.heavyGone,
+      'heavy-bare' => SampleHistory.heavyBare,
       _ => SampleHistory.many,
     };
     final session = chat.session;
@@ -458,32 +553,35 @@ class PreviewSteps {
     }
     final page = stage!;
     final rooms = page.rooms..leave();
-    final list = const {
-      'chats',
-      'return',
-      'begun',
-      'space',
-      'space-new',
-      'space-later',
-      'space-loading',
-      'space-offline',
-      'space-failed',
-      'space-off',
-      'known',
-      'learned',
-      'search',
-      'one',
-      'idle',
-      'loading',
-      'none',
-      'project',
-    }.contains(name);
+    final list =
+        name.startsWith('heavy') ||
+        const {
+          'chats',
+          'return',
+          'begun',
+          'space',
+          'space-new',
+          'space-later',
+          'space-loading',
+          'space-offline',
+          'space-failed',
+          'space-off',
+          'known',
+          'learned',
+          'search',
+          'one',
+          'idle',
+          'loading',
+          'none',
+          'project',
+        }.contains(name);
     if (page.history != list) page.toggleHistory(list);
     rooms.fromList = false;
     if (list) {
       await rooms.load();
       for (final sample in sampleChats) {
-        rooms.mark(sample.id, unread: sample.unread);
+        final held = rooms.chats?.any((chat) => chat.id == sample.id) ?? false;
+        rooms.mark(sample.id, unread: held && sample.unread);
       }
       chat.writing.value = false;
       await Future<void>.delayed(const Duration(milliseconds: 60));
@@ -494,7 +592,9 @@ class PreviewSteps {
     switch (name) {
       case 'chats' || 'return' || 'begun' || 'one' || 'none' || 'loading':
         break;
-      case 'idle':
+      case 'heavy' || 'heavy-loose' || 'heavy-gone' || 'heavy-bare':
+        break;
+      case 'idle' || 'heavy-idle':
         chat.session.rememberReading(null);
       case 'long':
         await chat.open('estuary');

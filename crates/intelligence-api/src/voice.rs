@@ -1,5 +1,7 @@
 use crate::Hosts;
 use crate::config::Config;
+use crate::rules::brief::Near;
+use crate::rules::scope::Scope;
 use serde_json::{Map, Value};
 use wordperch_core::db::Db;
 use wordperch_core::utf16;
@@ -52,7 +54,9 @@ pub enum Opening {
 pub fn passage_words(code: &str) -> &'static str {
     match code {
         "book_private" => "You keep this book private from AI. Change that in the book's AI settings to talk about it.",
-        "passage_out_of_reach" => "Talk covers only what you've read so far. Go to the passage and try again.",
+        "passage_out_of_reach" => {
+            "Talk couldn't find this page in the book. Close the book, open it again and try Talk."
+        }
         "ai_thread_not_found" => "This chat can't be found. Start a new one, then try Talk again.",
         "book_not_prepared" => "This book isn't ready yet. Open it once, then try Talk again.",
         _ => "This passage can't be talked about here.",
@@ -163,6 +167,13 @@ pub trait VoiceCalls<D: Db, I: Hosts<D>> {
         href: &str,
         offset: i32,
     ) -> Result<String, D::Failure>;
+    fn near<C: Config<D>>(
+        db: &D::Conn,
+        edition: &str,
+        href: &str,
+        offset: i32,
+        scope: &Scope,
+    ) -> Result<Option<Near>, D::Failure>;
     fn ahead<C: Config<D>>(db: &D::Conn, reader: &str, edition: &str) -> Result<session::Ahead, D::Failure>;
     fn receipt(db: &D::Conn, reader: &str, id: &str, now: i64) -> Result<Receipt, D::Failure>;
     fn undo<C: Config<D>>(db: &D::Conn, reader: &str, id: &str, now: i64) -> Result<Receipt, D::Failure>;

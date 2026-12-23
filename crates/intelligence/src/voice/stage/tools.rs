@@ -6,12 +6,14 @@ use super::draw::unmet;
 pub(super) const LONGEST_TOUCH: usize = 200;
 const LONGEST_CALL: usize = 16 * 1_024;
 
-pub(in crate::voice) const HOW: &str = "The reader sees a stage while you talk. When a picture would help more than \
-words, draw it with show, then keep the same picture and change it as you go on. passage is for the book's own words, \
-edge for where people or moments are in the book, ties for who or what is joined to what, place for a chart of a place, \
-count for a number that grows. Point at the part you're talking about. Use ask when the reader should guess first. \
-Copy every quote exactly from the book. Say nothing in a picture that the reader hasn't read. Never describe the \
-picture's tools or say that you're drawing.";
+pub(in crate::voice) const HOW: &str = "The reader sees a stage while you talk. For most answers about people, places, \
+a quote, what caused what, or when things happen, draw one picture with show. Draw it before you answer, as soon as \
+you've found what it needs, so it's up while the answer is spoken. Leave it out for small talk and one-word answers. Then \
+keep the same picture and change it as you go on. passage is for the book's own words, edge for where people or moments \
+are in the book, ties for who or what is joined to what, place for a chart of a place, count for a number that grows. \
+Point at the part you're talking about. Use ask when the reader should guess first. Copy every quote exactly from the \
+book. Say nothing in a picture that the reader hasn't read. Your spoken answer stands on its own: never mention the \
+picture, its tools or that you're drawing.";
 
 fn show(spoken: bool) -> Value {
     let text = |about: &str| json!({"type": "string", "description": about});
@@ -103,8 +105,9 @@ pub(in crate::voice) fn tools(spoken: bool) -> Vec<LiveTool> {
         changes: true,
     };
     let shown = show(spoken);
-    let drawing = "Draws a new picture for the reader while you talk, only from what they have read.";
-    let changing = "Changes a picture you drew. Give only what changes, and lists whole.";
+    let drawing = "Draws a new picture for the reader, only from what they have read. Call it before you answer.";
+    let changing =
+        "Changes a picture you drew. Give only what changes, and lists whole. A new kind needs all that kind needs.";
     let pointing = "Lights one thing in a picture you drew, while you talk about it.";
     let asking = "Asks the reader a question over a picture you drew, with short answers to choose from.";
     vec![
@@ -154,16 +157,7 @@ pub(super) fn changes(
             let question = json!({"text": text.unwrap_or_default(), "choices": choices.unwrap_or_else(|| json!([]))});
             changed.insert("question".to_owned(), question);
         }
-        _ => {
-            let other = |given: &Value| !given.as_str().is_some_and(|given| given.eq_ignore_ascii_case(kind));
-            if fields.get("kind").is_some_and(other) {
-                return Err(unmet(
-                    "invalid_picture",
-                    "A picture keeps its kind. Use show with a new name.",
-                ));
-            }
-            changed = fields;
-        }
+        _ => changed = fields,
     }
     Ok(changed)
 }

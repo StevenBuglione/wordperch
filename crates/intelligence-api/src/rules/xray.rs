@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
 
@@ -194,6 +194,10 @@ pub struct XrayPerson {
 }
 
 pub fn xray_person(scope: &Scope, name: &str) -> XrayPerson {
+    person_in(scope, &NameIndex::new(&scope.passages), name)
+}
+
+pub(crate) fn person_in(scope: &Scope, book: &NameIndex, name: &str) -> XrayPerson {
     let mut person = XrayPerson {
         name: name.to_owned(),
         kind: "person",
@@ -206,7 +210,6 @@ pub fn xray_person(scope: &Scope, name: &str) -> XrayPerson {
     };
     let Some(up_to) = scope.up_to else { return person };
     person.up_to = Some(up_to);
-    let book = NameIndex::new(&scope.passages);
     let mine: Vec<&super::names::Hit> = book.hits.iter().filter(|h| h.name == name).collect();
     let Some(first) = mine.first() else { return person };
     let mut chapters = vec![0; usize::try_from(up_to).unwrap_or(0)];
@@ -224,7 +227,7 @@ pub fn xray_person(scope: &Scope, name: &str) -> XrayPerson {
     person.total = crate::rules::text::int(mine.len());
     person.first_chapter = chapter_of(scope, first);
     person.chapters = chapters;
-    person.connections = connections(&book, name, &mine);
+    person.connections = connections(book, name, &mine);
     person.moments = moments(scope, &mine);
     person
 }
@@ -234,29 +237,21 @@ fn chapter_of(scope: &Scope, h: &super::names::Hit) -> Option<i32> {
 }
 
 fn connections(book: &NameIndex, name: &str, mine: &[&super::names::Hit]) -> Vec<XrayLink> {
-    let with_me: Vec<usize> = mine.iter().map(|h| h.passage).collect();
-    let mut together: Vec<(&str, Vec<usize>)> = Vec::new();
-    for h in book
+    let with_me: HashSet<usize> = mine.iter().map(|h| h.passage).collect();
+    let beside = book
         .hits
         .iter()
-        .filter(|h| with_me.contains(&h.passage) && h.name != name)
-    {
-        match together.iter_mut().find(|(n, _)| *n == h.name) {
-            Some((_, list)) => {
-                if !list.contains(&h.passage) {
-                    list.push(h.passage);
-                }
-            }
-            None => together.push((h.name.as_str(), vec![h.passage])),
-        }
-    }
-    let total = |other: &str| book.hits.iter().filter(|h| h.name == other).count();
+        .filter(|h| with_me.contains(&h.passage) && h.name != name);
+    let mut counted: HashSet<(&str, usize)> = HashSet::new();
+    let once = beside.filter(|h| counted.insert((h.name.as_str(), h.passage)));
+    let together = tally(once.map(|h| h.name.as_str()));
+    let totals: HashMap<&str, i32> = tally(book.hits.iter().map(|h| h.name.as_str())).into_iter().collect();
     let mut links: Vec<XrayLink> = together
         .into_iter()
-        .filter(|(other, list)| list.len() >= 2 && total(other) >= 3)
-        .map(|(other, list)| XrayLink {
+        .filter(|(other, shared)| *shared >= 2 && totals.get(other).is_some_and(|&total| total >= 3))
+        .map(|(other, together)| XrayLink {
             name: other.to_owned(),
-            together: crate::rules::text::int(list.len()),
+            together,
         })
         .collect();
     links.sort_by_key(|l| std::cmp::Reverse(l.together));

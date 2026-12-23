@@ -60,7 +60,12 @@ take no taps that would need words. Without voices there is no voice list. Stop 
 
 An agent program that also talks, such as Codex, lists its voices in the `voices` field of its `harness` part. The picked
 voice's `id` takes the place of `$voice` in the `conversation` arguments. An argument group with `$voice` is left out when
-the reader keeps the agent's own voice, and a voice the manifest doesn't list never reaches the command line.
+the manifest lists no voices, and a voice the manifest doesn't list never reaches the command line.
+
+An agent that lists voices is always opened with one: the reader's pick or, without one, the first in its list. A saved
+voice that is no longer listed gives way to that first voice too. Talks, samples and the owner's test all use this rule,
+so put the voice you want readers to meet first. `GET /api/v2/me/voice/agents` names it in `voice`. An agent that lists no
+voices speaks in its own, and `voice` is then absent.
 
 [`plugins/samples/hello-talk`](../../../plugins/samples/hello-talk) is a complete sample. It uses only the SDK, speaks a
 small format of its own and offers two agents.
@@ -76,7 +81,9 @@ small format of its own and offers two agents.
   other.
 - **Trust.** Plugins that WordPerch hasn't reviewed need the owner's developer setting, like any other plugin. A voice
   plugin may ask only for `network:service` and `text:read`.
-- **The book.** The server takes the passage from its own copy, only as far as the reader has read. A book the reader
+- **The book.** The server takes the passage from its own copy, only as far as the reader has read.
+  The page on the screen counts as read once it is turned, so a talk opened there starts with the text just before it.
+  In a book nobody has started, it starts without any text. Where the reader is never stops a talk. A book the reader
   keeps private from AI is refused. A talk about another book, or about none, gets
   [nothing about it](../intelligence/book-space.md#books-private-from-ai).
 - **Listening.** Audio passes only after the reader chooses Speak. In a [live conversation](#a-live-conversation) it then
@@ -120,6 +127,10 @@ Every action is done by the talk's session, in
 A voice that hands its work to an agent says so in `Abilities.hands_off`. WordPerch then ignores proposals, so nothing
 is asked for twice, and its prompt tells the voice to pass requests on and never to say something is done before the
 agent does. The agent's tools are opened with `Turn.spoken`, so the evidence is what the reader just said.
+
+For Codex, the agent's instructions and the brief about the reader's place go once, in `baseInstructions`. Its
+`realtimeStartInstructions` holds one short sentence, because Codex refuses a call when that field passes about 32 KB,
+which a brief in Cyrillic or Japanese could.
 
 A voice that uses WordPerch's tools itself, such as Antigravity's, says so in `Abilities.tools`. It gets the agent's own
 instructions instead, and WordPerch ignores its proposals too. It reports no work of its own, so a question starts when
@@ -210,8 +221,8 @@ Readers set Talk up in **Settings › Voice and chats**, and can change it under
 - **Talk about your book** turns Talk on or off. When it is off, the server refuses every talk, from any device.
 - **Voice agent** lists the agents by provider. An agent that needs an AI account offers to connect it there.
 
-Readers swipe through an agent's voices, hear each one and then choose it. The choice is saved on the server for each
-agent, so it applies on every device.
+Readers swipe through an agent's voices and can hear each one. The voice they stop on is saved, on the server for each
+agent, so it applies on every device. An agent that still needs the reader's agreement saves the voice with that agreement.
 
 `POST /api/v2/me/voice/agents/{agent}/sample` returns a short sentence in the asked voice and language, as 24 kHz PCM. An
 agent that takes typed questions offers samples. The server opens a talk with no book, asks for one fixed sentence and
@@ -237,10 +248,23 @@ keeps the one-question windows above.
 | Message | From | Meaning |
 | --- | --- | --- |
 | `listen` | App | The microphone is open, until `mute` |
-| `mute` | App | The microphone is closed. The answer goes on. The server gives the agent a second of silence, so a sentence that was cut off is still answered. |
+| `mute` | App | The microphone is closed. The answer goes on. The server gives the agent a second of silence, so a sentence that was cut off is still answered. `fault` is a short code when the microphone failed instead of being muted, and the server logs it. |
 | `cancel` | App | Silence this answer. The microphone stays open. |
 | `speech` | Server | The reader started turn `turn`. Every answer up to `answer` is over. |
 | `heard` | Server | Carries its `turn`, because the words of one turn can arrive after the next has started. An empty last one is a false start. |
+
+### Ready before the call
+
+ChatGPT's voice runs in a sandbox with a home folder of its own, made fresh for each call. Making it takes close to half of the opening, and it depends on nothing in the call. So the server makes it a little early:
+
+- when Talk comes on screen in a chat, and again when a finger touches it (`POST /api/v2/me/voice/ready`). Asking again while one is ready changes nothing, and
+- as soon as a call's connection has been checked, while its place and chat are looked up.
+
+What is made early is the empty home, the network, the proxy and the tools bridge. The program doesn't start. The home holds no sign-in, no tools token is made, nothing is sent to OpenAI, and none of the reader's allowance is used. Those still wait for the call.
+
+Nothing is made for a reader who couldn't call right now: Talk is off, they haven't agreed, the voice is the owner's alone, it is switched off, or they are signed out. There is at most one home per reader. One call uses it, and it goes with that call. An unused one goes after two minutes, or at once when the reader signs out or starts another Codex task that takes it. If it can't be filled, the call makes another.
+
+The log has one line for each opening, `a call with ChatGPT opened`, with the time spent on the tools, the container, the program and the sound.
 
 ### Talking over an answer
 
@@ -275,6 +299,8 @@ that doesn't ask gets the same messages as before.
 - It is checked against [the reader's place](../intelligence/ai-tasks.md#thinking-and-the-readers-place), like a typed answer's.
 - It is saved in the chat with the steps, in the order they happened, before the words of the answer they led to. If the reader interrupts, what was shown is kept.
 
+On a phone, the call screen shows this as one line under the question. Opening it moves the orb to its corner and the question to the top, and a picture steps aside. It closes when the answer starts. `Conversation.sharesWork` says whether the server agreed to `thinks`. Without it, the call screen looks as it did before.
+
 ### Turn-taking
 
 There is no setting. Each agent decides when a turn is over, with the most natural mode it says it has:
@@ -299,6 +325,79 @@ Each device removes the answer from what the microphone hears, reduces noise and
 The previous audio settings come back when the conversation ends, so reading aloud sounds as it did. A phone call or
 another app that takes the microphone mutes the conversation.
 
+On an iPhone, `AVAudioEngine` can stop itself when the audio hardware changes, for example just after voice processing
+starts. It announces this from a background thread, possibly while the app is letting that engine go, so
+`VoiceBridge` never touches the engine the announcement names: keeping it alive crashes the app. The bridge restarts its
+current engine once, then builds a new one. After any change to it, run the check on a Mac with a booted simulator:
+
+```bash
+tools/dev/remote run mac --role ios -- tools/dev/verify-ios-voice
+```
+
+### Short pieces of speech
+
+An iPhone's microphone tap hands over a tenth of a second at a time, whatever size it is asked for. So `VoiceBridge` listens through an `AVAudioSinkNode`, which gives 20 ms pieces. Its real-time callback only copies samples into a ring, and a queue of its own converts and sends them. If that route doesn't start or stays silent, the bridge goes back to the tap for the rest of the conversation. The player is started before the first answer, so an answer is heard about 20 ms after it arrives.
+
+Android reads 20 ms pieces, and a browser about 43 ms.
+
+### One owner of the sound
+
+[`CallSound`](../../../apps/flutter/lib/reader/voice/call_sound.dart) holds the phone's sound for a whole call. The conversation, voice samples and call sounds all go through it, so hearing a sample or changing the voice never takes the microphone away from the call. A sample never plays over an answer. Samples in Settings are off during a call.
+
+### When the microphone won't open
+
+The app tells three outcomes apart, and Unmute works after each of them:
+
+| Outcome | What the reader sees | What Unmute does |
+| --- | --- | --- |
+| Open | Listening | |
+| Refused: the device doesn't allow WordPerch the microphone | Where to allow it. Typing still works. | Asks the device again |
+| Failed: allowed, but it didn't start, or it stopped by itself | That it didn't start, and Try again | Starts it again, without a new call |
+
+An iPhone touches the microphone only after the permission is given. It tries four times, then without voice processing.
+Without voice processing the microphone is held back while an answer plays, so the voice doesn't hear itself. Two seconds
+without a single buffer count as a failure. Each step has its own code, such as `start:-10875` or `silent`. The code goes
+to the server's log with `mute`. It never carries words or sound.
+
+### Keeping up with the reader
+
+This is how ChatGPT's voice, which takes sound over WebRTC, is given the microphone. It gets one packet of 20 ms every 20 ms. The rest waits in `codex/webrtc/microphone.rs`:
+
+- **About 40 to 60 ms waits**, on top of what an app sends at a time. That covers small gaps in the network. An iPhone sends 20 ms at a time, or 100 ms on its older route.
+- **After a hiccup it catches up.** When more waits, silence inside it is cut first, leaving 100 ms of each pause. Then speech is said faster, by overlapping one stretch of 10 to 28 ms with the next where they are most alike. The pitch stays and no word is cut.
+- **It never sends packets early.** ChatGPT would only keep them waiting on its side.
+- **More than ten seconds** is too much to catch up with. Then the oldest sound is dropped.
+- If the server itself was held up, up to five packets are sent at once. After a longer stop the packets' clock moves on instead.
+
+A slow app never holds up the microphone: what the voice says waits in a queue of its own.
+
+### Times in the log
+
+Each talk leaves one line when it ends, at info level: `a live talk ended`. It has no words, books or readers.
+
+| Field | Meaning |
+| --- | --- |
+| `ending`, `seconds` | Why it ended, and how long it was open |
+| `ready_ms` | From the request to `connected` |
+| `replies`, `reply_median_ms`, `reply_worst_ms` | From the reader's last words, as the service wrote them down, to the first sound of the answer. A service that writes them down late makes this look shorter than it was. |
+| `microphone_wait_ms` | The most sound that ever waited to be sent. Only for ChatGPT's voice. |
+| `tool_calls`, `tools_ms` | The agent's tool calls and the time in them |
+
+### Call sounds
+
+A rising pair of notes says the voice is ready and the microphone is open. It plays once in a call. What the microphone
+hears during it isn't sent. A falling pair says the call is over, after End or a lost connection. Changing the voice
+reopens the call without the falling pair. On an iPhone the rising pair waits about 150 ms, until the sound hardware has
+settled. The app makes both sounds itself, in
+[`tones.dart`](../../../apps/flutter/lib/reader/voice/tones.dart).
+
+### Changing the voice during a call
+
+**Voice** is one of the call's buttons, next to Mute, also while it is muted or the microphone failed. It shows the
+voices of the service in use and every other service the reader can use. Swiping anywhere from the orb to the names
+moves between the voices. The pick is saved on leaving the page, ending the call or leaving the app, and the page says
+when saving failed. The call goes on with the same conversation, and an unchanged voice doesn't reopen it.
+
 ### For the screen
 
 [`Conversation.state`](../../../apps/flutter/lib/reader/voice/live.dart) is all a live screen needs to show. It is a
@@ -307,7 +406,7 @@ read-only `ValueListenable<LiveVoice>`:
 | Field | Meaning |
 | --- | --- |
 | `phase` | `connecting`, `listening`, `thinking`, `speaking`, `interrupted`, `muted`, `reconnecting` or `ended` |
-| `problem` | Why it is `muted` or `ended`, when the reader didn't choose it: `refused`, `microphone`, `dropped`, `away`, `unanswered` or `unheard` |
+| `problem` | Why it is `muted` or `ended`, when the reader didn't choose it: `refused`, `microphone` (not allowed), `unopened` (it failed), `dropped`, `away`, `unanswered` or `unheard` |
 | `muted` | Whether the microphone is closed. An answer can play while it is. |
 | `input`, `output` | How loud each side is, from 0 to 1, 25 times a second. `input` is exactly 0 while the microphone is closed. `output` follows what the reader hears, not what has arrived. |
 | `reader`, `answer` | The newest caption of each side, with `finished` and `stopped`. `Conversation.lines` has all of them. |
@@ -403,6 +502,7 @@ Changes only add. Apps that don't ask for numbers get the same messages as befor
 | Route | For |
 | --- | --- |
 | `GET /api/v2/me/voice/agents`, `PUT /api/v2/me/voice/agents/{agent}` | The reader's agents, their agreement, choice and voice |
+| `POST /api/v2/me/voice/ready` | Says that a talk may start soon, so the server can [get ready](#ready-before-the-call). It always answers 204 and never says whether anything was made. |
 | `GET /api/v2/me/voice/live` | The talk itself. `open` may name an `agent`, a `language` and `actions`, ask for `numbered` answers and `tracked` actions, and give the end of a selection in `until`. |
 | `GET /api/v2/me/voice/actions/{id}` | Whether a spoken note or bookmark was saved |
 | `DELETE /api/v2/me/voice/actions/{id}` | Undoes that one. Repeating it is safe. |
