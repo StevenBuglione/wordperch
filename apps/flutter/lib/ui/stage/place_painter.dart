@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'glide.dart';
 import 'look.dart';
+import 'mesh.dart';
 import 'place_chart.dart';
 
 class WaterPainter extends CustomPainter {
@@ -31,38 +32,40 @@ class WaterPainter extends CustomPainter {
       final wide = own.width / 2 * chart.scale * (1 + rise * .75);
       final shape = WaterShape(chart, own, wide * (.6 + .4 * water));
       if (shape.empty) continue;
-      canvas.drawPath(
-        shape.body(),
-        Paint()
-          ..shader = ui.Gradient.linear(
-            Offset(0, size.height * .15),
-            Offset(size.width, size.height * .85),
-            [
-              tone.withValues(alpha: (look.paper ? .20 : .34) * water),
-              tone.withValues(alpha: (look.paper ? .12 : .16) * water),
-            ],
-          ),
-      );
+      final near = shape.bank(left: true), far = shape.bank(left: false);
+      final mesh = StageMesh();
+      final deep = tone.withValues(alpha: (look.paper ? .20 : .34) * water);
+      final faint = tone.withValues(alpha: (look.paper ? .12 : .16) * water);
+      List<Color> shade(List<Offset> bank) => [
+        for (final at in bank)
+          Color.lerp(
+            deep,
+            faint,
+            ((at.dx / size.width + at.dy / size.height) / 2).clamp(0.0, 1.0),
+          )!,
+      ];
+      mesh.sheet(near, far, shade(near), shade(far));
       for (final (i, inside) in const [0.0, 6.0, 14.0, 25.0, 39.0].indexed) {
         if (inside > wide * .86) break;
-        final line = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = i == 0 ? 2 : 1.2
-          ..strokeJoin = StrokeJoin.round
-          ..color = tone.withValues(
-            alpha: const [.95, .56, .40, .27, .16][i] * water,
-          );
+        final color = tone.withValues(
+          alpha: const [.95, .56, .40, .27, .16][i] * water,
+        );
         for (final left in const [true, false]) {
-          canvas.drawPath(
-            shape.line(
-              left: left,
-              inside: inside,
-              phase: drift.value * math.pi * 2,
-            ),
-            line,
+          final bank = i == 0
+              ? (left ? near : far)
+              : shape.bank(
+                  left: left,
+                  inside: inside,
+                  phase: drift.value * math.pi * 2,
+                );
+          mesh.ribbon(
+            bank,
+            List.filled(bank.length, color),
+            i == 0 ? 2.4 : 1.5,
           );
         }
       }
+      mesh.draw(canvas);
     }
   }
 

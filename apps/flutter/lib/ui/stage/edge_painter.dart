@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/edge_layout.dart';
 import 'glide.dart';
 import 'look.dart';
+import 'mesh.dart';
 
 class EdgeGeometry {
   EdgeGeometry(this.size)
@@ -29,73 +29,6 @@ class EdgeGeometry {
     final tip = foot + Offset(math.cos(out), -math.sin(out)) * far;
     final u = 1 - t;
     return from * (u * u) + bend * (2 * u * t) + tip * (t * t);
-  }
-}
-
-class _Mesh {
-  final points = <double>[];
-  final colors = <int>[];
-  final order = <int>[];
-
-  int add(Offset at, Color color) {
-    points
-      ..add(at.dx)
-      ..add(at.dy);
-    colors.add(color.toARGB32());
-    return colors.length - 1;
-  }
-
-  void ribbon(List<Offset> line, List<Color> shade, double wide) {
-    final half = wide / 2 + .6;
-    var last = -1;
-    for (var i = 0; i < line.length; i++) {
-      final along =
-          line[math.min(i + 1, line.length - 1)] - line[math.max(i - 1, 0)];
-      final far = along.distance;
-      final side = far == 0
-          ? Offset.zero
-          : Offset(-along.dy, along.dx) / far * half;
-      final clear = shade[i].withValues(alpha: 0);
-      final a = add(line[i] - side, clear);
-      add(line[i], shade[i]);
-      add(line[i] + side, clear);
-      if (last >= 0) {
-        order.addAll([
-          last, last + 1, a, last + 1, a, a + 1, //
-          last + 1, last + 2, a + 1, last + 2, a + 1, a + 2,
-        ]);
-      }
-      last = a;
-    }
-  }
-
-  void sheet(
-    List<Offset> near,
-    List<Offset> far,
-    List<Color> front,
-    List<Color> rear,
-  ) {
-    var last = -1;
-    for (var i = 0; i < near.length; i++) {
-      final a = add(near[i], front[i]);
-      add(far[i], rear[i]);
-      if (last >= 0) {
-        order.addAll([last, last + 1, a, last + 1, a, a + 1]);
-      }
-      last = a;
-    }
-  }
-
-  void draw(Canvas canvas) {
-    if (order.isEmpty) return;
-    final mesh = ui.Vertices.raw(
-      ui.VertexMode.triangles,
-      Float32List.fromList(points),
-      colors: Int32List.fromList(colors),
-      indices: Uint16List.fromList(order),
-    );
-    canvas.drawVertices(mesh, BlendMode.dst, Paint());
-    mesh.dispose();
   }
 }
 
@@ -130,7 +63,7 @@ class EdgePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (shown <= 0) return;
     _shadow(canvas);
-    final mesh = _Mesh();
+    final mesh = StageMesh();
     _board(mesh, 90 + 86 * spread, -.62);
     _board(mesh, 90 - 86 * spread, .62);
     final all = fan.angles.length;
@@ -173,7 +106,7 @@ class EdgePainter extends CustomPainter {
       geometry.at(angle, seat, reach, k / (_bends - 1), spread),
   ];
 
-  void _board(_Mesh mesh, double angle, double seat) {
+  void _board(StageMesh mesh, double angle, double seat) {
     const bends = 25;
     final near = [
       for (var k = 0; k < bends; k++)
@@ -205,7 +138,7 @@ class EdgePainter extends CustomPainter {
     return x - x.floorToDouble();
   }
 
-  void _leaf(_Mesh mesh, int i, double seat) {
+  void _leaf(StageMesh mesh, int i, double seat) {
     final read = i < fan.count;
     final a = read ? glide.of((0, i)) : 0.0;
     final b = read ? glide.of((1, i)) : 0.0;
