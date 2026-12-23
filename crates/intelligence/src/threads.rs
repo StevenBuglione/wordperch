@@ -5,8 +5,10 @@ use rusqlite::{Connection, Row, ToSql};
 use tokio::sync::watch;
 use wordperch_core::thrown::Start;
 use wordperch_core::utf16;
+use wordperch_intelligence_api::rules::spaces::LATER_TITLE;
 use wordperch_store::{Error, Result};
 
+use self::names::{Among, Names};
 use crate::assistant::{decode, decode_some};
 use crate::preferences;
 use crate::spaces;
@@ -15,16 +17,19 @@ use crate::tasks::model::{Message, ModelChoice, Part, Role, Thread, ThreadPage, 
 use crate::tasks::problems::{BUDGET, EMPTY};
 use crate::tasks::store::Tasks;
 use crate::tasks::wire::{Mode, text};
+pub use wordperch_intelligence_api::rules::titles::UNTITLED;
+use wordperch_intelligence_api::spaces::Fence;
 pub use wordperch_intelligence_api::threads::ACCOUNT_PREFIX;
 pub use wordperch_intelligence_api::threads::ANSWERED;
 pub use wordperch_intelligence_api::threads::Answer;
 pub use wordperch_intelligence_api::threads::{Filter, NewThread, Outgoing, Question, Spoken, ThreadChange};
 mod keep;
 mod list;
+pub(crate) mod names;
+mod preview;
 mod send;
 
 pub const MODES: [&str; 8] = ["ask", "explain", "words", "xray", "recap", "study", "notes", "talk"];
-pub const UNTITLED: &str = "New conversation";
 const RETRYABLE: [&str; 10] = [
     "local_provider_busy",
     "local_provider_unavailable",
@@ -64,6 +69,11 @@ impl ReaderAccounts {
 pub type AccountsOf<'a> = wordperch_intelligence_api::threads::AccountsOf<'a, wordperch_store::Sqlite, ReaderAccounts>;
 pub type SharedAccounts = wordperch_intelligence_api::threads::SharedAccounts<wordperch_store::Sqlite, ReaderAccounts>;
 pub type Answerer = wordperch_intelligence_api::threads::Answerer<wordperch_store::Sqlite>;
+
+struct Raw {
+    reader: String,
+    thread: Thread,
+}
 
 #[derive(Debug)]
 struct Writing {
@@ -252,7 +262,7 @@ impl Threads {
                 )
             };
             if let Some(title) = &change.title {
-                set("title", &clean_title(title)?)?;
+                set("title", &names::chosen_by_reader(&clean_title(title)?))?;
                 spaces::retitled(tx, id)?;
             }
             if let Some(pinned) = change.pinned {
@@ -333,8 +343,36 @@ impl Threads {
     }
 
     fn read(&self, db: &Connection, clause: &str, args: &[&dyn ToSql]) -> Result<Vec<Thread>> {
-        let found = self.rows(db, ("", ""), clause, args, |_| Ok(()))?;
-        Ok(found.into_iter().map(|(thread, ())| thread).collect())
+        let found = self.rows(db, ("", ""), clause, args, |_| Ok(true))?;
+        Self::dressed(db, found, None)
+    }
+
+    fn dressed(db: &Connection, found: Vec<(Raw, bool)>, fences: Option<&[Fence]>) -> Result<Vec<Thread>> {
+        let Some((first, _)) = found.first() else {
+            return Ok(Vec::new());
+        };
+        let among = if found.len() == 1 {
+            Among::Beside(&first.thread.id)
+        } else {
+            Among::Every
+        };
+        let names = Names::read(db, &first.reader, among)?;
+        let mut threads = Vec::with_capacity(found.len());
+        for (Raw { mut thread, .. }, titled) in found {
+            let fences = fences.zip(thread.book.as_deref());
+            let at = fences.and_then(|(fences, book)| fences.iter().find(|fence| fence.book == book));
+            let title = if titled { names.shown(db, &thread.id, at)? } else { None };
+            thread.later = title.is_none();
+            thread.title = title.unwrap_or_else(|| LATER_TITLE.to_owned());
+            let line = if thread.later || thread.live_task.is_some() {
+                None
+            } else {
+                preview::line(db, &thread.id, at)?
+            };
+            thread.preview = Some(summary(&thread.mode, thread.live_task.is_some(), line.as_deref()));
+            threads.push(thread);
+        }
+        Ok(threads)
     }
 
     fn rows<T>(
@@ -344,23 +382,21 @@ impl Threads {
         clause: &str,
         args: &[&dyn ToSql],
         extra: impl Fn(&Row<'_>) -> rusqlite::Result<T>,
-    ) -> Result<Vec<(Thread, T)>> {
+    ) -> Result<Vec<(Raw, T)>> {
         let mut statement = db.prepare(&format!(
             "{before}SELECT t.id,t.title,t.mode,t.book_id,t.book_title,t.pinned,t.archived,t.choice,t.created_at,
-            t.updated_at,t.last_line,(SELECT count(*) FROM ai_message m WHERE m.thread_id=t.id){columns}
+            t.updated_at,t.principal_id,(SELECT count(*) FROM ai_message m WHERE m.thread_id=t.id){columns}
             FROM ai_thread t WHERE {clause}"
         ))?;
         let mut rows = statement.query(args)?;
         let mut out = Vec::new();
         while let Some(r) = rows.next()? {
             let id: String = r.get(0)?;
-            let mode: String = r.get(2)?;
-            let line: Option<String> = r.get(10)?;
             let choice: Option<String> = r.get(7)?;
             let writing = self.live(&id);
             let thread = Thread {
                 title: r.get(1)?,
-                preview: Some(preview(&mode, writing.is_some(), line.as_deref())),
+                preview: None,
                 book: r.get(3)?,
                 book_title: r.get(4)?,
                 pinned: r.get::<_, i64>(5)? != 0,
@@ -372,16 +408,17 @@ impl Threads {
                 messages: r.get(11)?,
                 later: false,
                 found: None,
-                mode,
+                mode: r.get(2)?,
                 id,
             };
-            out.push((thread, extra(r)?));
+            let reader = r.get(10)?;
+            out.push((Raw { reader, thread }, extra(r)?));
         }
         Ok(out)
     }
 }
 
-fn preview(mode: &str, writing: bool, line: Option<&str>) -> String {
+fn summary(mode: &str, writing: bool, line: Option<&str>) -> String {
     let mode = mode_label(mode);
     match (writing, line) {
         (true, _) => format!("{mode} · writing"),
