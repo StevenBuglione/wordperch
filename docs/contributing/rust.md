@@ -56,14 +56,20 @@ Intermediate files live outside the checkout, under `RUST_BUILD_ROOT`. Each work
 
 ```sh
 RUST_BUILD_ROOT=/storage/wordperch-rust   # default: ~/.cache/wordperch/rust
+RUST_BUILD_MAX_GB=150                     # all build folders together
+RUST_BUILD_IDLE_HOURS=48                  # how long an unused build folder stays
 RUST_FORGE_STORE_MAX=60G                  # forge store cap
 RUST_MIN_FREE_GB=20                       # refuse to build on a fuller disk
 ```
 
-**Automatic upkeep.** Once a day, `tools/dev/cargo` prunes:
-- build folders older than 14 days;
+**Automatic upkeep.** At most once an hour, `tools/dev/cargo` and `tools/dev/rust-gate` start `tools/dev/rust-prune` in the background. It removes:
+- build folders nothing has built in for two days;
 - build folders whose worktree no longer exists (each folder records its worktree in `.worktree`);
-- forge's store, above its cap or older than 21 days.
+- the longest unused folders, while all of them together take more than 150 GB.
+
+A build holds its folder's `.in-use` lock until it ends, and a held folder is never removed. A folder used in the last three hours is only removed if its worktree is gone. A removed folder costs one full build.
+
+Once a day, `tools/dev/cargo` also trims forge's store to its cap and drops entries older than 21 days.
 
 `tools/dev/task finish` removes the finished worktree's folders.
 

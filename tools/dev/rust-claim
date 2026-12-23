@@ -1,0 +1,16 @@
+# Sourced by tools/dev/cargo and tools/dev/rust-gate: claim ROOT FOLDER WORKTREE
+# Holds the build folder's .in-use lock until this process and everything it started have ended, so tools/dev/rust-prune
+# leaves the folder alone. The root's .claims lock keeps a prune from moving the folder between making and locking it.
+# Without flock (macOS) the folder is only marked as used now.
+claim() {
+  mkdir -p "$1" "$2"
+  if [[ $(cat "$2/.worktree" 2>/dev/null) == "$3" ]]; then touch "$2/.worktree"; else printf '%s\n' "$3" >"$2/.worktree"; fi
+  command -v flock >/dev/null || return 0
+  exec 8>>"$1/.claims"
+  flock --shared 8
+  mkdir -p "$2"
+  exec 9>>"$2/.in-use"
+  flock --shared 9
+  exec 8>&-
+  [[ -e $2/.worktree ]] || printf '%s\n' "$3" >"$2/.worktree"
+}

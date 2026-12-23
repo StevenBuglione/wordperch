@@ -16,6 +16,8 @@
 #
 # Machine settings, never committed, come from ~/.config/wordperch/rust.env:
 #   RUST_BUILD_ROOT=/big/disk/wordperch-rust   # build folders, forge's home and store (default ~/.cache/wordperch/rust)
+#   RUST_BUILD_MAX_GB=150                      # all build folders together; the longest unused go first
+#   RUST_BUILD_IDLE_HOURS=48                   # a folder nothing has built in for this long goes
 #   RUST_FORGE_STORE_MAX=60G                   # forge store size cap
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -63,23 +65,12 @@ export FORGE_NO_V512=1          # keep binaries portable between the build machi
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$repo/target}
 
 prune() {
-  # Daily upkeep: old build folders, forge's store above its cap, Cargo's own download cache.
-  local stamp=$root/.pruned
+  # Upkeep: old build folders (hourly, tools/dev/rust-prune), and once a day forge's store above its cap.
+  RUST_BUILD_MAX_GB=${RUST_BUILD_MAX_GB:-} RUST_BUILD_IDLE_HOURS=${RUST_BUILD_IDLE_HOURS:-} \
+    "$repo/tools/dev/rust-prune" "$root" "$@" || true
+  local stamp=$root/.pruned-store
   [[ ${1:-} == --now || ! -e $stamp || -n $(find "$stamp" -mmin +1440 2>/dev/null) ]] || return 0
   touch "$stamp"
-  find "$root/build" -mindepth 1 -maxdepth 1 -type d -mtime +14 -exec rm -rf {} + 2>/dev/null || true
-  # Folders of worktrees that are gone (removed without tools/dev/task finish). Each folder names
-  # its worktree in .worktree; a folder from another clone is kept while that clone exists. The copies
-  # tools/dev/remote makes on a builder have no .git, so only a missing folder counts as gone.
-  local marker owner
-  for marker in "$root"/build/*/.worktree; do
-    [[ -f $marker ]] || continue
-    owner=$(<"$marker")
-    [[ -n $owner && -d $owner ]] || rm -rf "${marker%/.worktree}"
-  done
-  if command -v cargo-sweep >/dev/null; then
-    for dir in "$root"/build/*/; do [[ -d $dir ]] && cargo-sweep sweep --time 14 "$dir" >/dev/null 2>&1 || true; done
-  fi
   if command -v forge >/dev/null && [[ -d $FORGE_HOME/store ]]; then
     forge store gc --older-than 21d --max-size "${RUST_FORGE_STORE_MAX:-60G}" >/dev/null 2>&1 || true
   fi
@@ -96,7 +87,10 @@ case ${1:-} in
     # This worktree's build folders; tools/dev/task finish calls it.
     rm -rf "$root/build/$worktree"; exit 0 ;;
 esac
-(prune &) >/dev/null 2>&1
+# shellcheck source=tools/dev/rust-claim
+. "$repo/tools/dev/rust-claim"
+claim "$root" "$root/build/$worktree" "$repo"
+(prune 9>&- &) >/dev/null 2>&1
 
 # Commands that do not compile anything go straight to cargo.
 compiles=0
@@ -107,8 +101,6 @@ esac
 run_with() {
   local backend=$1; shift
   export CARGO_BUILD_BUILD_DIR=$root/build/$worktree/$backend
-  mkdir -p "$root/build/$worktree"
-  [[ $(cat "$root/build/$worktree/.worktree" 2>/dev/null) == "$repo" ]] || printf '%s\n' "$repo" >"$root/build/$worktree/.worktree"
   local flags="-Zthreads=8 -Zshare-generics=y"
   if command -v wild >/dev/null && command -v clang >/dev/null; then
     flags+=" -Clinker=clang -Clink-arg=--ld-path=wild"

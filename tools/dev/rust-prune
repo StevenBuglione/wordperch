@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Keep the Rust build folders small: tools/dev/rust-prune ROOT [--now]
+
+Removes a folder of ROOT/build when
+  - its worktree no longer exists (each folder names its worktree in .worktree);
+  - nothing has built in it for two days (RUST_BUILD_IDLE_HOURS);
+  - all of them together pass 150 GB (RUST_BUILD_MAX_GB): the longest unused go first.
+
+A build holds its folder's .in-use lock (tools/dev/rust-claim), and a held folder is never removed. Neither is one used in
+the last three hours, which protects builds started by an older checkout that takes no lock. Without --now it does
+nothing if it ran within the last hour.
+"""
+import fcntl
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+HOUR = 3600
+RECENT = 3 * HOUR
+MARKS = (".worktree", ".in-use", ".seed-lock", ".rustc_info.json", "*/.cargo-lock", "*/.cargo-build-lock",
+         "*/*/.cargo-lock", "*/*/.cargo-build-lock")
+
+
+def last_used(folder):
+    times = [folder.stat().st_mtime]
+    for pattern in MARKS:
+        for mark in folder.glob(pattern):
+            try:
+                times.append(mark.stat().st_mtime)
+            except FileNotFoundError:
+                pass
+    return max(times)
+
+
+def orphaned(folder):
+    try:
+        owner = (folder / ".worktree").read_text().strip()
+    except FileNotFoundError:
+        return False
+    return not owner or not Path(owner).is_dir()
+
+
+def size(folder):
+    out = subprocess.run(["du", "-sxk", str(folder)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
+    return int(out.split()[0]) * 1024 if out else 0
+
+
+def set_aside(folder, trash):
+    """Moves the folder out of the way unless a build holds it. The caller holds the root's lock, so none can start."""
+    with open(folder / ".in-use", "a") as held:
+        try:
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        folder.rename(trash / folder.name)
+    return True
+
+
+def due(root, now):
+    stamp = root / ".pruned"
+    if stamp.exists() and now - stamp.stat().st_mtime < HOUR:
+        return False
+    stamp.touch()
+    return True
+
+
+def prune(root, idle, most):
+    now = time.time()
+    folders = [f for f in (root / "build").iterdir() if f.is_dir() and not f.is_symlink()]
+    used = {f: last_used(f) for f in folders}
+    gone = [f for f in folders if orphaned(f) or now - used[f] > idle]
+    kept = sorted((f for f in folders if f not in gone), key=used.get)
+    sizes = {f: size(f) for f in kept}
+    total = sum(sizes.values())
+    for folder in kept:
+        if total <= most or now - used[folder] < RECENT:
+            break
+        gone.append(folder)
+        total -= sizes[folder]
+    trash = Path(tempfile.mkdtemp(prefix=".trash-", dir=root))
+    try:
+        with open(root / ".claims", "a") as claims:
+            fcntl.flock(claims, fcntl.LOCK_EX)
+            # A build may have claimed a folder while the others were measured.
+            removed = [f.name for f in gone if f.is_dir() and last_used(f) == used[f] and set_aside(f, trash)]
+    finally:
+        shutil.rmtree(trash, ignore_errors=True)
+    return removed
+
+
+def main():
+    if not 2 <= len(sys.argv) <= 3 or sys.argv[2:] not in ([], ["--now"]):
+        sys.exit(__doc__)
+    root = Path(sys.argv[1])
+    if not (root / "build").is_dir() or (len(sys.argv) == 2 and not due(root, time.time())):
+        return
+    os.nice(10)
+    for left in root.glob(".trash-*"):
+        if time.time() - left.stat().st_mtime > HOUR:
+            shutil.rmtree(left, ignore_errors=True)
+    idle = float(os.environ.get("RUST_BUILD_IDLE_HOURS") or 48) * HOUR
+    most = float(os.environ.get("RUST_BUILD_MAX_GB") or 150) * 2**30
+    for name in prune(root, idle, most):
+        print(f"rust-prune: removed build/{name}")
+
+
+if __name__ == "__main__":
+    main()
