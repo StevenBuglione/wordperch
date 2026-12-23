@@ -351,10 +351,16 @@ class _Empty extends StatelessWidget {
               Expanded(
                 child: Center(
                   child: SingleChildScrollView(
-                    child: _subject(
-                      context,
-                      book,
-                      tight || large ? (tight ? 0 : 110) : cover,
+                    child: Column(
+                      children: [
+                        _subject(
+                          context,
+                          book,
+                          tight || large ? (tight ? 0 : 110) : cover,
+                        ),
+                        if (desk.unconnected && !desk.offline)
+                          _needsAccount(context),
+                      ],
                     ),
                   ),
                 ),
@@ -386,6 +392,31 @@ class _Empty extends StatelessWidget {
       },
     );
   }
+
+  Widget _needsAccount(BuildContext context) => Container(
+    constraints: const BoxConstraints(maxWidth: 300),
+    padding: const EdgeInsets.only(top: 26, bottom: 8),
+    child: Column(
+      spacing: 6,
+      children: [
+        text(
+          context.words.composerNeedsAccount,
+          17,
+          weight: FontWeight.w600,
+          tracking: -.2,
+          height: 1.35,
+          align: TextAlign.center,
+        ),
+        text(
+          context.words.composerWithoutAccount,
+          16,
+          color: muted,
+          height: 1.35,
+          align: TextAlign.center,
+        ),
+      ],
+    ),
+  );
 
   Widget _subject(BuildContext context, CatalogBook? book, double cover) {
     final host = Navigator.of(context).context;

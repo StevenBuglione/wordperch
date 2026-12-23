@@ -35,11 +35,13 @@ class IntelligenceAccounts extends StatefulWidget {
     this.session, {
     this.fromChat = false,
     this.embedded = false,
+    this.reason,
     this.link,
     super.key,
   });
   final LibrarySession session;
   final bool fromChat, embedded;
+  final String? reason;
   final SignInLink? link;
   @override
   State<IntelligenceAccounts> createState() => _IntelligenceAccountsState();
@@ -139,7 +141,9 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
             )
           : null;
       if (accounts.isEmpty && chat && offers == null) {
-        return Notice(context.words.aiConnectNone);
+        return Notice(
+          [?widget.reason, context.words.aiConnectNone].join('\n\n'),
+        );
       }
       final phone = !chat && displayOf(context).mobile;
       final local = remote.api.personal;
@@ -179,6 +183,11 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
           ),
         ),
         children: [
+          if (widget.reason case final reason?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 18),
+              child: text(reason, 16, color: muted, height: 1.4),
+            ),
           if (!chat && !phone) models,
           if (!chat &&
               (!phone || entries.isEmpty) &&

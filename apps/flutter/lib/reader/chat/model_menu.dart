@@ -147,8 +147,13 @@ class _ModelMenuState extends State<ModelMenu> {
           Expanded(
             child: Pending(request, (data) {
               if (data.accounts.isEmpty) {
-                return Notice(
-                  context.words.clientNoConnectedModelIsAvailableForThis,
+                return NoAccounts(
+                  connect: compact && !tv && widget.connect != null
+                      ? () {
+                          Navigator.pop(context);
+                          widget.connect!();
+                        }
+                      : null,
                 );
               }
               final current = widget.current ?? data.forThread(null)?.id;
@@ -304,13 +309,16 @@ class _ModelMenuState extends State<ModelMenu> {
             }, retry: () => setState(() => request = load())),
           ),
           if (!tv && !compact && widget.connect != null)
-            ListTile(
-              leading: const WpGlyph(Icons.add),
-              title: Text(context.words.aiConnectTitle),
-              onTap: () {
-                Navigator.pop(context);
-                widget.connect!();
-              },
+            Semantics(
+              container: true,
+              child: ListTile(
+                leading: const WpGlyph(Icons.add),
+                title: Text(context.words.aiConnectTitle),
+                onTap: () {
+                  Navigator.pop(context);
+                  widget.connect!();
+                },
+              ),
             ),
         ],
       ),

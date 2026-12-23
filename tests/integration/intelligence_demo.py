@@ -34,6 +34,7 @@ from servers import rust_server, server_kind
 ROOT = Path(__file__).resolve().parents[2]
 
 
+NEEDS_ACCOUNT = "Recaps, quizzes and answers need an AI account."
 STORY = ("Mara left the old iron key with Jory by the river. "
          "Jory promised Mara he would keep the lantern lit until morning.")
 
@@ -873,6 +874,24 @@ def check_edit_tabs(wp, reader, context, errors, output, *, peer=None):
     print("Two Wasm editors passed • retained both offline drafts, checked the conflict and the exact chosen revision")
 
 
+def check_prepared_study(wp, reader, book):
+    """The server's own passages and questions: prepared, run with opaque identifiers only, and joined again."""
+    for task in ("recap", "quiz"):
+        prepared, sent = wp.request(f"books/{book}/intelligence/prepare", body=dict(mode=task, operationId=str(uuid4())),
+                                    session=reader, binary=True)
+        plan = json.loads(prepared)
+        assert plan["destination"] == "source" and plan["task"] == task
+        chosen = {k: plan[k] for k in ("operationId", "preparationId")}
+        (first, streamed), (again, _) = (wp.request(f"books/{book}/intelligence/run", body=chosen, session=reader,
+                                                    binary=True) for _ in range(2))
+        assert "no-store" in sent["cache-control"] and "no-store" in streamed["cache-control"]
+        state, _ = wp.request("intelligence/operations/" + plan["operationId"], session=reader)
+        assert state == {"operation": plan["operationId"], "status": "completed"}, state["status"]
+        final = json.loads(first.splitlines()[-1])
+        assert json.loads(again.splitlines()[-1]) == final
+        assert final["mode"] == task and final["sources"] and final["questions" if task == "quiz" else "blocks"]
+
+
 def check_browser(wp, reader, output, book, database):
     """Optional Wasm test. Use the synthetic loopback server and an isolated browser profile."""
     from playwright.sync_api import sync_playwright
@@ -911,33 +930,23 @@ def check_browser(wp, reader, output, book, database):
             page.goto(settings)
         assert back.value.ok
         page.wait_for_timeout(800)
-        # Service workers are disabled here. Assert that the real Wasm client only sends
-        # opaque identifiers in the second step, and the server never invokes a model.
+        # Nothing stands in for a recap or a quiz. Without an AI account the client says one is needed,
+        # offers to connect it, and asks the server for nothing.
         page.set_default_timeout(12000)
-        endpoint = f"/api/v2/books/{book}/intelligence"
+        asked = []
+        page.on("request", lambda r: asked.append(r.url) if r.method == "POST" and "/intelligence/" in r.url else None)
         for task, width, height in [("Recap", 1440, 900), ("Quiz", 402, 874)]:
             page.set_viewport_size(dict(width=width, height=height))
-            with page.expect_response(lambda r: r.url.endswith(endpoint + "/prepare")) as prep, \
-                    page.expect_response(lambda r: r.url.endswith(endpoint + "/run")) as run:
-                page.goto(f"{wp.origin}/reader/#/ask/{book}/{task}")
-                if task == "Recap":
-                    page.get_by_role("button", name="Recap", exact=True).click(force=True)
-            assert prep.value.ok and run.value.ok
-            assert "no-store" in prep.value.headers["cache-control"] and "no-store" in run.value.headers["cache-control"]
-            plan = prep.value.json()
-            assert plan["destination"] == "source" and plan["task"] == task.lower()
-            assert run.value.request.post_data_json == {k: plan[k] for k in ("operationId", "preparationId")}
-            page.wait_for_timeout(1200)
-            page.screenshot(path=str(output / ("source-" + task.lower() + ".png")))
-            state, _ = wp.request("intelligence/operations/" + plan["operationId"], session=reader)
-            assert state == {"operation": plan["operationId"], "status": "completed"}, state["status"]
-            # Chromium can discard a consumed no-store stream. Rejoin the completed operation
-            # over HTTP with the same session to verify the exact terminal frame.
-            frames, _ = wp.request(f"books/{book}/intelligence/run", body=run.value.request.post_data_json,
-                                   session=reader, binary=True)
-            final = json.loads(frames.splitlines()[-1])
-            assert final["mode"] == task.lower() and final["sources"]
-            assert final["questions" if task == "Quiz" else "blocks"]
+            page.goto(f"{wp.origin}/reader/?{task}#/ask/{book}/{task}")
+            page.locator("flt-semantics-placeholder").first.evaluate("(node) => node.click()")
+            wide = width > 600
+            if wide:
+                page.get_by_role("button", name="Send", exact=True).click()
+            page.get_by_text(NEEDS_ACCOUNT).wait_for()
+            page.get_by_role("button", name="Connect an account" if wide else "Connect an AI account", exact=True).wait_for()
+            page.screenshot(path=str(output / ("needs-account-" + task.lower() + ".png")))
+            assert not asked, asked
+        check_prepared_study(wp, reader, book)
         # Disconnect only the review endpoint. Restart the Wasm app before the pending
         # self-grade can be delivered. No book content should be staged for synchronization.
         page.set_viewport_size(dict(width=402, height=874))

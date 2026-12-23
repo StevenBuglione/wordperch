@@ -1375,7 +1375,6 @@ class ReaderStrings {
   String get clientNoAIAccountIsConnected => _language == 'es' ? "No hay ninguna cuenta de IA conectada." : kDebugMode && _language == 'en-XA' ? "⟦Ñö ÅÎ åççöûñţ îš çöññéçţéđ. ŏñé ţŵŏ⟧" : "No AI account is connected.";
   String get clientNoActiveKeys => _language == 'es' ? "No hay claves activas." : kDebugMode && _language == 'en-XA' ? "⟦Ñö åçţîʋé ķéýš. ŏñé⟧" : "No active keys.";
   String get clientNoBookmarksYet => _language == 'es' ? "Aún no hay marcadores." : kDebugMode && _language == 'en-XA' ? "⟦Ñö ƀööķɱåŕķš ýéţ. ŏñé ţ⟧" : "No bookmarks yet.";
-  String get clientNoConnectedModelIsAvailableForThis => _language == 'es' ? "No hay ningún modelo conectado disponible para esta cuenta." : kDebugMode && _language == 'en-XA' ? "⟦Ñö çöññéçţéđ ɱöđéļ îš åʋåîļåƀļé ƒöŕ ţĥîš åççöûñţ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "No connected model is available for this account.";
   String get clientNoDatesYet => _language == 'es' ? "Aún no hay fechas." : kDebugMode && _language == 'en-XA' ? "⟦Ñö đåţéš ýéţ. ŏñé⟧" : "No dates yet.";
   String get clientNoFeedbackYet => _language == 'es' ? "Aún no hay comentarios." : kDebugMode && _language == 'en-XA' ? "⟦Ñö ƒééđƀåçķ ýéţ. ŏñé ţ⟧" : "No feedback yet.";
   String get clientNoJobsYet => _language == 'es' ? "Aún no hay tareas." : kDebugMode && _language == 'en-XA' ? "⟦Ñö ĵöƀš ýéţ. ŏñé⟧" : "No jobs yet.";
@@ -1636,6 +1635,7 @@ class ReaderStrings {
   String get composerMicDenied => _language == 'es' ? "El micrófono está desactivado. Puedes escribir." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ɱîçŕöþĥöñé îš öƒƒ. Ýöû çåñ ţýþé îñšţéåđ. ŏñé ţŵŏ ţĥŕéé⟧" : "The microphone is off. You can type instead.";
   String get composerMicOff => _language == 'es' ? "Silenciado" : kDebugMode && _language == 'en-XA' ? "⟦Ṁûţéđ ŏñ⟧" : "Muted";
   String get composerMute => _language == 'es' ? "Silenciar" : kDebugMode && _language == 'en-XA' ? "⟦Ṁûţé ŏ⟧" : "Mute";
+  String get composerNeedsAccount => _language == 'es' ? "Los resúmenes, los cuestionarios y las respuestas necesitan una cuenta de IA." : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçåþš, ǫûîžžéš åñđ åñšŵéŕš ñééđ åñ ÅÎ åççöûñţ. ŏñé ţŵŏ ţĥŕéé⟧" : "Recaps, quizzes and answers need an AI account.";
   String get composerNext => _language == 'es' ? "A continuación" : kDebugMode && _language == 'en-XA' ? "⟦Ûþ ñéхţ ŏñ⟧" : "Up next";
   String get composerNextRead => _language == 'es' ? "¿Qué debería leer después?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ šĥöûļđ Î ŕéåđ ñéхţ? ŏñé ţŵŏ⟧" : "What should I read next?";
   String get composerNoModel => _language == 'es' ? "Ningún modelo coincide" : kDebugMode && _language == 'en-XA' ? "⟦Ñö ɱöđéļ ɱåţçĥéš ţĥåţ ŏñé ţŵ⟧" : "No model matches that";
@@ -1681,6 +1681,7 @@ class ReaderStrings {
   String get composerVoiceOff => _language == 'es' ? "No disponible por ahora" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ åʋåîļåƀļé ŕîĝĥţ ñöŵ ŏñé ţŵŏ⟧" : "Not available right now";
   String get composerWaitTurn => _language == 'es' ? "No puede oírte hasta que termine la respuesta. Toca el libro para detenerla." : kDebugMode && _language == 'en-XA' ? "⟦Îţ çåñ’ţ ĥéåŕ ýöû ûñţîļ ţĥé åñšŵéŕ éñđš. Ţåþ ţĥé ƀööķ ţö šţöþ îţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "It can’t hear you until the answer ends. Tap the book to stop it.";
   String get composerWhatAbout => _language == 'es' ? "¿De qué trata?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ îš îţ åƀöûţ? ŏñé ţ⟧" : "What is it about?";
+  String get composerWithoutAccount => _language == 'es' ? "Tus notas, subrayados y tarjetas de repaso funcionan sin ella." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ñöţéš, ĥîĝĥļîĝĥţš åñđ ŕéʋîéŵ çåŕđš ŵöŕķ ŵîţĥöûţ öñé. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "Your notes, highlights and review cards work without one.";
   String get composerWrite => _language == 'es' ? "Escribir una pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Ŵŕîţé å ǫûéšţîöñ ŏñé ţ⟧" : "Write a question";
   String get composerXray => _language == 'es' ? "X-Ray" : kDebugMode && _language == 'en-XA' ? "⟦Х-Ŕåý ŏñ⟧" : "X-Ray";
   String get composerXrayHint => _language == 'es' ? "Las personas que has conocido" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé þéöþļé ýöû’ʋé ɱéţ ŏñé ţŵ⟧" : "The people you’ve met";
