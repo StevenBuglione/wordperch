@@ -10,6 +10,7 @@ import 'run.dart';
 
 class StageFootnote extends StatelessWidget {
   const StageFootnote(this.run, this.look, this.open, {super.key});
+  static const height = 64.0;
   final StageRun run;
   final StageLook look;
   final VoidCallback open;
@@ -65,7 +66,7 @@ class StageFootnote extends StatelessWidget {
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.4,
       child: SizedBox(
-        height: 64,
+        height: height,
         child: AnimatedSwitcher(
           duration: motion(context, 320),
           layoutBuilder: (now, before) => Stack(
