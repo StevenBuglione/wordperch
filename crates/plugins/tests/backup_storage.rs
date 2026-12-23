@@ -46,25 +46,38 @@ async fn the_s3_plugin_keeps_every_rule() {
     assert_eq!(bench.s3.uploads(), Vec::<String>::new());
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "tests/integration/test_storage_servers.py starts the servers it needs"]
-async fn the_s3_plugin_keeps_every_rule_on_real_storage() {
+async fn keeps_every_rule_on(server: &str) {
     let told = std::env::var("WORDPERCH_TEST_STORAGES").expect("where the servers are");
-    let places: Vec<Value> = serde_json::from_slice(&std::fs::read(told).expect("a file")).expect("JSON");
-    assert_eq!(places.len(), 2);
+    let places: Value = serde_json::from_slice(&std::fs::read(told).expect("a file")).expect("JSON");
+    let text = |name: &str| {
+        let told = places.pointer(&format!("/{server}/{name}"));
+        told.and_then(Value::as_str).expect("text").to_owned()
+    };
+    let place = Place {
+        address: text("address"),
+        bucket: text("bucket"),
+        region: text("region"),
+        key_id: text("keyId"),
+        secret: text("secret"),
+    };
     let lab = Lab::new(|_| {});
-    for told in places {
-        let text = |name: &str| told[name].as_str().expect("text").to_owned();
-        let place = Place {
-            address: text("address"),
-            bucket: text("bucket"),
-            region: text("region"),
-            key_id: text("keyId"),
-            secret: text("secret"),
-        };
-        println!("{}", text("name"));
-        let storage = lab.host.s3_storage(&place).await.expect("the S3 plugin");
-        contract::every_rule(&storage, 5 * 1024 * 1024).await;
+    let storage = lab.host.s3_storage(&place).await.expect("the S3 plugin");
+    contract::every_rule(&storage, 5 * 1024 * 1024).await;
+}
+
+mod real {
+    use super::keeps_every_rule_on;
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "tests/integration/test_storage_servers.py starts the servers it needs"]
+    async fn garage_keeps_every_rule() {
+        keeps_every_rule_on("garage").await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "tests/integration/test_storage_servers.py starts the servers it needs"]
+    async fn versity_keeps_every_rule() {
+        keeps_every_rule_on("versity").await;
     }
 }
 

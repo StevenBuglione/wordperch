@@ -3,31 +3,30 @@ use super::*;
 
 const LARGE: usize = 20 * 1024 * 1024;
 
-#[test]
-#[ignore = "tests/integration/test_storage_servers.py starts the servers it needs"]
-fn copies_go_to_real_storage_and_come_back() {
+fn on(server: &str) -> Value {
     let told = std::env::var("WORDPERCH_TEST_STORAGES").unwrap();
-    let places: Vec<Value> = serde_json::from_slice(&fs::read(told).unwrap()).unwrap();
-    assert_eq!(places.len(), 2);
-    for place in places {
-        let mut storage = place.clone();
-        for extra in ["name", "small"] {
-            storage.as_object_mut().unwrap().remove(extra);
+    let mut places: Value = serde_json::from_slice(&fs::read(told).unwrap()).unwrap();
+    places[server].take()
+}
+
+macro_rules! on_real_storage {
+    ($($name:ident: $case:ident on $server:literal;)+) => {$(
+        #[test]
+        #[ignore = "tests/integration/test_storage_servers.py starts the servers it needs"]
+        fn $name() {
+            $case(&on($server));
         }
-        let begun = Instant::now();
-        let done = |what: &str| println!("{} {what} after {:?}", place["name"], begun.elapsed());
-        there_and_back(&storage);
-        done("gave everything back");
-        wrong_details_are_refused(&storage);
-        done("refused wrong details");
-        a_new_key_and_a_second_copy(&storage);
-        done("took a second copy and a new key");
-        if let Some(small) = place["small"].as_str() {
-            storage["bucket"] = json!(small);
-            a_full_bucket_keeps_its_last_good_copy(&storage);
-            done("filled up");
-        }
-    }
+    )+};
+}
+
+on_real_storage! {
+    garage_gives_everything_back: there_and_back on "garage";
+    garage_refuses_wrong_details: wrong_details_are_refused on "garage";
+    garage_takes_a_new_key_and_a_second_copy: a_new_key_and_a_second_copy on "garage";
+    garage_keeps_the_last_good_copy_when_full: a_full_bucket_keeps_its_last_good_copy on "garage-small";
+    versity_gives_everything_back: there_and_back on "versity";
+    versity_refuses_wrong_details: wrong_details_are_refused on "versity";
+    versity_takes_a_new_key_and_a_second_copy: a_new_key_and_a_second_copy on "versity";
 }
 
 fn wrong_details_are_refused(storage: &Value) {

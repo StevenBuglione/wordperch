@@ -5,7 +5,8 @@ import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no key
 # Backup copies on two real S3-compatible servers (#326): Garage and Versity Gateway, both open source and built by
 # nixpkgs. Each starts here on a free local port with a new, empty folder and a made-up key, and is stopped at the end.
 # No outside account or bucket is used. The checks themselves are Rust tests that are ignored elsewhere:
-# `every_rule_on_real_storage` in crates/plugins/tests/backup_storage.rs and `real` in crates/server/tests/restores.rs.
+# `real` in crates/plugins/tests/backup_storage.rs and `real` in crates/server/tests/restores.rs. Each does one thing on
+# one server, so none comes near the time limit of a test on a busy machine.
 import json
 import os
 import pwd
@@ -101,8 +102,9 @@ api_bind_addr = "127.0.0.1:{port}"
     except BaseException:
         server.stop()
         raise
-    return server, {"name": "Garage", "address": f"http://127.0.0.1:{port}", "bucket": BUCKET, "region": "garage",
-                    "keyId": key_id, "secret": secret, "small": SMALL}
+    place = {"address": f"http://127.0.0.1:{port}", "bucket": BUCKET, "region": "garage", "keyId": key_id,
+             "secret": secret}
+    return server, {"garage": place, "garage-small": {**place, "bucket": SMALL}}
 
 
 def versity(program, folder):
@@ -116,8 +118,8 @@ def versity(program, folder):
     except BaseException:
         server.stop()
         raise
-    return server, {"name": "Versity Gateway", "address": f"http://127.0.0.1:{port}", "bucket": BUCKET,
-                    "region": "eu-test-1", "keyId": key_id, "secret": secret}
+    return server, {"versity": {"address": f"http://127.0.0.1:{port}", "bucket": BUCKET, "region": "eu-test-1",
+                                "keyId": key_id, "secret": secret}}
 
 
 @unittest.skipUnless(shutil.which("nix"), "Nix provides the storage servers")
@@ -128,25 +130,26 @@ class RealStorage(unittest.TestCase):
         built = subprocess.run(["nix", "build", "--no-link", "--print-out-paths", f"{flake}#storage-servers"], check=True,
                                stdout=subprocess.PIPE, text=True, env=outside_home(), timeout=900).stdout.strip()
         with tempfile.TemporaryDirectory(prefix="wordperch-storage-") as temporary:
-            root, running, places = pathlib.Path(temporary), [], []
+            root, running, places = pathlib.Path(temporary), [], {}
             try:
                 for name, start in (("garage", garage), ("versitygw", versity)):
                     (root / name).mkdir()
                     server, place = start(f"{built}/bin/{name}", root / name)
                     running.append(server)
-                    places.append(place)
+                    places.update(place)
                 told = root / "places.json"
                 told.write_text(json.dumps(places))
                 cargo = ["cargo"] if os.environ.get("WORDPERCH_RUST_SHELL") else [str(ROOT / "tools/dev/cargo")]
                 checked = subprocess.run(
                     [*cargo, "nextest", "run", "--locked", "-p", "wordperch-plugins", "-p", "wordperch-server",
-                     "--test", "backup_storage", "--test", "restores", "--run-ignored", "only", "real_storage"],
+                     "--test", "backup_storage", "--test", "restores", "--run-ignored", "only", "real::"],
                     cwd=ROOT, capture_output=True, text=True, timeout=1500,
                     env={**outside_home(), "WORDPERCH_TEST_STORAGES": str(told)})
                 logs = "\n".join(server.log.read_text(errors="replace")[-2000:] for server in running)
                 self.assertEqual(checked.returncode, 0, f"{checked.stdout}\n{checked.stderr}\n{logs}")
-                self.assertRegex(checked.stderr, r"2 tests run: 2 passed")
-                for place in places:
+                self.assertRegex(checked.stderr, r"9 tests run: 9 passed")
+                print(*re.findall(r"PASS \[.*", checked.stderr), sep="\n")
+                for place in places.values():
                     self.assertNotIn(place["secret"], checked.stdout + checked.stderr)
             finally:
                 for server in running:
