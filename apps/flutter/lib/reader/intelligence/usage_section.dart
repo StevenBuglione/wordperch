@@ -35,7 +35,7 @@ class UsageSection extends StatelessWidget {
               (u?.daily != null || u?.monthly != null
                   ? 'Your server owner sets these limits. A request counts once it’s sent to a model.'
                   : recent.any((r) => r.destination == 'openai')
-                  ? 'Check Recent activity for requests made with your ChatGPT plan.'
+                  ? 'Check ${displayOf(context).mobile ? context.words.phoneAiRequests : context.words.settingsRecentActivity} for requests made with your ChatGPT plan.'
                   : 'Requests sent to a model. Questions, passages and answers aren’t kept here.');
     final phone = displayOf(context).mobile;
     Widget window(String label, int used, int? limit) => phone
@@ -73,7 +73,7 @@ class UsageSection extends StatelessWidget {
           ),
       ],
       if (phone)
-        PhoneRow(context.words.settingsRecentActivity, onTap: activity)
+        PhoneRow(context.words.phoneAiRequests, onTap: activity)
       else
         ListTile(
           title: Text(context.words.settingsRecentActivity),

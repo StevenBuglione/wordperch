@@ -569,11 +569,8 @@ final phonePages = <PhonePage>[
     'OpenRouter',
     'Connect',
   ]),
-  _settings('Recent AI activity', [
-    'AI & voice',
-    'AI accounts',
-    'Recent activity',
-  ]),
+  _settings('AI activity', ['AI activity']),
+  _settings('AI requests and costs', ['AI activity', 'Requests and costs']),
   _settings('Export from settings', [
     'Account',
     'Your data',

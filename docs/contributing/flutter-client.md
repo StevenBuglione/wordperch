@@ -262,7 +262,9 @@ For a generated recap or explanation, About this answer pauses narration and ope
 
 Run `tests/integration/flutter_receipt.py` for a synthetic cached answer in both release browsers, `flutter_study.py` for the source-only path and `flutter_usage.py` for receipt changes on the server.
 
-Settings → Intelligence → Recent activity reads the signed-in reader’s own requests. Activity keeps the result separate from the charge. The server can recheck a provider receipt. The client never resubmits the original question. A reader can record that an unknown request was not charged and undo the mark. Neither action changes a provider’s bill.
+On a phone, **Settings → AI activity** lists running, waiting and recent AI work from the task feed. A refused request the reader can fix, or a signed-out account, stays under **Needs you** until a later answer in the same chat. Until the page has been opened, it also counts in the dot on the reader’s picture and in the row’s badge. The page can stop a request, open its chat, fix what stopped it and open **Requests and costs**. Wider screens and TV keep the activity button beside the picture.
+
+**Requests and costs** (Settings → Intelligence → **Recent activity** on wider screens) reads the signed-in reader’s own requests. It keeps the result separate from the charge. The server can recheck a provider receipt. The client never resubmits the original question. A reader can record that an unknown request was not charged and undo the mark. Neither action changes a provider’s bill.
 
 `tests/integration/flutter_usage.py` inserts one synthetic unconfirmed receipt in the temporary database. Both browser engines verify a read followed by just two writes for marking and undoing. `test/reader_usage_test.dart` checks the reference sizes, amount formatting, comparison links, five-second refresh for active requests and exclusion on paired displays.
 
@@ -564,7 +566,7 @@ Author pages filter large catalogs locally. The series page uses the server’s 
 
 ### Account, activity and notifications
 
-On a phone, the reader's picture opens Settings, where Inbox and Reading activity have their own rows. The account menu on wider screens opens both directly. Inbox never displays the body of a reply waiting for a later chapter. Reading activity groups daily minutes, streaks, totals and each book’s finish dates. The charts use the device’s current UTC offset. Goal edits include the revision on screen. Reload after a conflict before submitting another edit.
+On a phone, the reader's picture opens Settings, where Inbox, Reading activity and AI activity have their own rows. The account menu on wider screens opens both directly. Inbox never displays the body of a reply waiting for a later chapter. Reading activity groups daily minutes, streaks, totals and each book’s finish dates. The charts use the device’s current UTC offset. Goal edits include the revision on screen. Reload after a conflict before submitting another edit.
 
 Settings opens the server-backed preferences, data counts, AI reading log, administrator feedback, library accounts and device list. Each preference update sends only one choice. The server stores alert routing and reminder choices. Only a reader session offers linking additional libraries, clearing question history and editing goals or finish dates. TV uses the paired display endpoints.
 

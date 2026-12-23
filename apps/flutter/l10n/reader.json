@@ -5294,5 +5294,25 @@
   "focusTurnEnd": {
     "en": "The End",
     "es": "Fin"
+  },
+  "phoneAiActivity": {
+    "en": "AI activity",
+    "es": "Actividad de la IA"
+  },
+  "phoneAiActivityNeedsYou": {
+    "en": "Needs you",
+    "es": "Te necesita"
+  },
+  "phoneAiActivityEmptyTitle": {
+    "en": "Nothing in the last week",
+    "es": "Nada en la última semana"
+  },
+  "phoneAiActivityEmpty": {
+    "en": "Answers, recaps and quizzes show here while they’re being written, and for a week after.",
+    "es": "Las respuestas, los resúmenes y los cuestionarios aparecen aquí mientras se escriben y durante una semana más."
+  },
+  "phoneAiRequests": {
+    "en": "Requests and costs",
+    "es": "Solicitudes y costes"
   }
 }

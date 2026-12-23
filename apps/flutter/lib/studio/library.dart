@@ -19,6 +19,7 @@ import 'owner.dart';
 import 'printed.dart';
 import 'reading_actions.dart';
 import 'sample_accounts.dart';
+import 'sample_activity.dart';
 import 'sample_books.dart';
 import 'sample_chapter.dart';
 import 'sample_devices.dart';
@@ -61,6 +62,7 @@ class StudioLibrary {
   final _owner = SampleOwner();
   final _diagnostics = SampleDiagnostics();
   late final _devices = SampleDevices(state);
+  late final _activity = SampleActivity();
   final study = SampleStudy();
   bool _signedOut;
   late bool _administers = state == 'owner' || (music?.owner ?? false);
@@ -589,6 +591,13 @@ class StudioLibrary {
               },
         ],
       });
+    }
+    if (state == 'activity' && !tv && path.startsWith('me/ai/tasks')) {
+      if (path == 'me/ai/tasks') return jsonReply(_activity.list);
+      if (path == 'me/ai/tasks/events') return http.Response('', 200);
+      if (r.method == 'POST') {
+        return jsonReply(_activity.stop(path.split('/')[3]));
+      }
     }
     if (path.startsWith('me/ai/')) {
       if (state == 'restricted') return http.Response('{}', 403);

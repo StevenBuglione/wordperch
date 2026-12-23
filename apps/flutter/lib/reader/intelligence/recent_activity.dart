@@ -77,6 +77,10 @@ class _RecentActivityState extends State<RecentActivity> {
     if (mounted) setState(() => busy = null);
   }
 
+  String get title => displayOf(context).mobile
+      ? context.words.phoneAiRequests
+      : context.words.settingsRecentActivity;
+
   @override
   Widget build(BuildContext context) {
     if (displayOf(context).couch || widget.store.api.isDisplay) {
@@ -85,7 +89,7 @@ class _RecentActivityState extends State<RecentActivity> {
     final rows = receipts;
     if (rows == null) {
       return Subpage.flowing(
-        context.words.settingsRecentActivity,
+        title,
         (context) => notice == null
             ? const Center(child: CircularProgressIndicator.adaptive())
             : Notice(notice!, retry: reload),
@@ -104,7 +108,7 @@ class _RecentActivityState extends State<RecentActivity> {
       key: ValueKey(r.id),
     );
     return Subpage.flowing(
-      context.words.settingsRecentActivity,
+      title,
       (context) => Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(

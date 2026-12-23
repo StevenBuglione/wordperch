@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
+import 'package:wordperch_playground/data/task_feed.dart';
 
 void main() {
   for (final path in [
@@ -12,9 +13,10 @@ void main() {
       '$path accepts reader batches while protecting session and account keys',
       () async {
         final source = await File(path).readAsString();
-        final pattern = RegExp(
-          r'"(\^\(alerts[^"]+\$)"',
-        ).allMatches(source).single.group(1)!;
+        final pattern = RegExp(r'"(\^\(alerts[^"]+\$)"')
+            .allMatches(source)
+            .single
+            .group(1)!;
         final permitted = RegExp(pattern);
         final unsupported = <String>[];
         Future<SettingMap> read(List<String> keys) async {
@@ -37,6 +39,7 @@ void main() {
           series: 'book:book-id',
           read: read,
         );
+        expect(permitted.hasMatch(SeenActivity.key), isTrue);
         expect(unsupported, isEmpty);
         for (final key in [
           'session.cookies',
