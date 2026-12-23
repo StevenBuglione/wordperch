@@ -234,4 +234,28 @@ void main() {
       );
     });
   });
+
+  testWidgets('one tap on Back leaves while typing and keeps the words', (
+    tester,
+  ) async {
+    await open(tester, 'trust', (tour, desk) async {
+      await tester.tapAt(
+        tester.getTopLeft(
+              find.textContaining('Low tide comes', findRichText: true).first,
+            ) +
+            const Offset(20, 10),
+      );
+      await tour.settle();
+      final field = find.byType(EditableText);
+      await tester.enterText(field, 'Low tide comes late');
+      await tour.tap('Back');
+      await tour.settle(20);
+      expect(find.byType(NotePageView), findsNothing);
+      expect(desk.unsent, isFalse);
+      expect(
+        (await desk.remote.read('trust')).blocks.map((block) => block.text),
+        contains('Low tide comes late'),
+      );
+    });
+  });
 }

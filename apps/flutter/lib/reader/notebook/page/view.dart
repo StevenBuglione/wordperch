@@ -965,9 +965,8 @@ class NotePageViewState extends State<NotePageView>
     pen.link = look.accent;
     final top = edge.top + 8;
     return PopScope(
-      canPop: !typing || !focus.hasFocus,
       onPopInvokedWithResult: (left, _) {
-        if (!left) _done();
+        if (left) focus.unfocus();
       },
       child: Scaffold(
         backgroundColor: look.tone.navigationCanvas,
