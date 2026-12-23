@@ -48,7 +48,7 @@ class StudioLibrary {
     state == 'empty' || state == 'unshared',
     carried: state == 'edition',
   );
-  final chats = SampleChats();
+  late final chats = SampleChats(connected: state != 'noAccount');
   final _reading = SampleReadingActions();
   final _owner = SampleOwner();
   late final _devices = SampleDevices(state);

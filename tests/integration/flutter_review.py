@@ -23,6 +23,15 @@ async def restrict_network(page, origin, errors):
     await page.route("**/*", restrict)
 
 
+def record_page_errors(page, errors):
+    def record(error):
+        # WebKit reports a blob image that a navigation cancels as an access
+        # failure. Requests to other sites are caught by restrict_network.
+        if not str(error).endswith("due to access control checks."):
+            errors.append(str(error))
+    page.on("pageerror", record)
+
+
 async def command(page, name):
     result = await page.evaluate("name => wpStudio(name)", name)
     assert not result.startswith("Failed:"), result
@@ -50,12 +59,12 @@ async def open_screen(page, origin, display, scene, *, library=None):
     # corresponding usable screen instead, including on a direct Library visit.
     if missing_jacket:
         await page.wait_for_timeout(950)
-    elif (scene in ("home", "library", "details", "author", "series", "search", "bookAsk", "pdf", "comic", "scan", "listen")
+    elif (scene in ("home", "library", "details", "author", "series", "search", "pdf", "comic", "scan", "listen")
             or scene == "focus" and display == "phone" and library is None
             or display == "tv" and scene.startswith("listen")):
         await command(page, "settle")
         await page.wait_for_timeout(950)
-    elif scene in ("ask", "notes", "picker", "models", "editor", "note"):
+    elif scene in ("ask", "bookAsk", "notes", "picker", "models", "editor", "note"):
         await page.wait_for_timeout(2100)
     else:
         await page.wait_for_timeout(800 if marker else 1650)
@@ -286,8 +295,9 @@ async def menu_motion(page, display, args, checks, model):
         await submenu_swipes(page, display, args)
         await page.clock.resume()
     if "ask" in checks:
-        plus = {"phone": (48, 555), "small": (48, 506), "landscape": (154, 197)}[display]
-        await menu_taps(page, display, args, "ask", "Catch me up", plus, (5, 90))
+        plus = {"phone": (103, 809), "small": (99, 745), "landscape": (153, 195)}[display]
+        marker = "Catch me up" if display == "landscape" else "Close"
+        await menu_taps(page, display, args, "ask", marker, plus, (5, 90))
         await page.clock.resume()
     if "notes" in checks:
         more = {"phone": (359, 137), "small": (318, 106), "landscape": (781, 72)}[display]
@@ -384,7 +394,7 @@ async def phone_journey(page, display, args, steps):
             docked = step in ("minimize", "home", "scroll")
             assert ("@mini" in controls) == docked and ("@listen" in controls) != docked, state
         if step == "scroll":
-            assert state["compact"] == (display in ("phone", "small")), state
+            assert state["compact"] == (display in ("phone", "small", "landscape")), state
         if step == "return":
             assert "@mini" not in controls and "@listen" not in controls, state
             if display == "phone":
@@ -668,6 +678,8 @@ async def player_motion(page, display, args, *, panels):
 
 async def switch_motion(page, display, args):
     await open_screen(page, args.url, display, "accessibility")
+    # Scroll the switch into view while frames still run on their own.
+    await command(page, "accessSwitch")
     await page.clock.pause_at((await page.evaluate("Date.now()") + 1500) / 1000)
     state = await command(page, "accessSwitch")
     assert not state["value"]
@@ -741,7 +753,7 @@ async def menu_taps(page, display, args, scene, marker, trigger, outside, start=
     if scene == "profile":
         x, y = trigger
         taps.extend([
-            ("openQuick", (x - 12, y + 58), "Reading", True),
+            ("openQuick", (x - 12, y + 58), "Theme & text", True),
             ("closeQuick", (x - 202, y + 58), marker, True),
         ])
     taps.append(("dismiss", outside, marker, False))
@@ -813,7 +825,7 @@ async def phone_preferences(page, display, initial, args, steps, timed=False):
             await timed_preference(page, step, name, args)
         else:
             await sample_step(page, "settingsReview/" + step, name, args.output)
-        expected = "Close" if step.endswith("Done") and step not in ("exportDone", "forgetDone", "dataDone") else "Back"
+        expected = "Close" if step.endswith("Done") and step not in ("exportDone", "forgetDone", "dataDone", "sourcesDone") else "Back"
         if step.endswith("Back"):
             expected = "Close"
         if step in ("goals", "key"):
@@ -884,12 +896,12 @@ async def phone_account(page, display, initial, args):
 
 
 async def phone_ask(page, display, initial, args):
-    assert "Choose a book" in initial["controls"] and "Send" not in initial["controls"]
+    assert "@book" in initial["controls"] and "Send" not in initial["controls"]
     for step in ("books", "prompt", "models", "resume", "history", "return"):
         name = f"{display}-ask-{step}"
         current = await sample_step(page, "askDraft/" + step, name, args.output)
         if step in ("prompt", "resume", "return"):
-            assert {"@model", "Send", "Choose a book"} <= set(current["controls"]), current
+            assert {"@model", "Send", "@book"} <= set(current["controls"]), current
         await capture(page, name, args)
 
 
@@ -1021,6 +1033,7 @@ async def variations(page, display, args, failures):
     cases = {
         **{key: {"state": key} for key in ("empty", "unshared", "loading", "error", "offline", "missing", "long")},
         "restricted": {"state": "restricted", "scene": "ask"},
+        "noAccount": {"state": "noAccount", "scene": "bookAsk"},
         "contrast": {"theme": "contrast"},
         "solid": {"material": "solid"},
         "largeType": {"scale": 2},
@@ -1046,6 +1059,8 @@ async def variations(page, display, args, failures):
                 assert label in result["controls"], result
             if name == "restricted":
                 assert "Chats" not in result["controls"], result
+            if name == "noAccount" and display in ("phone", "small"):
+                assert "Connect an AI account" in result["controls"], result
             await capture(page, f"{display}-case-{name}", args)
             if name == "error":
                 await command(page, "retry")
@@ -1055,28 +1070,13 @@ async def variations(page, display, args, failures):
             failures.append((name, str(error)[:300]))
 
 
-async def tv_quiz_keys(page):
-    async def reach(control):
-        await page.wait_for_function(
-            "async value => JSON.parse(await wpStudio('probe')).controls.includes(value)",
-            arg=control, timeout=10000, polling=100)
-
-    await reach("Catch me up")
-    for direction, target in (("ArrowRight", "Tide lines"), ("ArrowDown", "Next question")):
-        await page.keyboard.press(direction)
-        await page.keyboard.press("Enter")
-        await reach(target)
-    await page.keyboard.press("Enter")
-    await reach("The ferry")
-
-
 async def display_check(browser, model, display, args, limit):
     async with limit:
         _, w, h = model["displays"][display]
         page = await browser.new_page(viewport={"width": w, "height": h}, has_touch=display in model["touchTours"])
         errors = []
         await restrict_network(page, args.url, errors)
-        page.on("pageerror", lambda error: errors.append(str(error)))
+        record_page_errors(page, errors)
         page.on("response", lambda r: errors.append(f"{r.status} {urlsplit(r.url).path}")
                 if r.status >= 400 else None)
         failures = []
@@ -1188,7 +1188,7 @@ async def display_check(browser, model, display, args, limit):
                                                keys.includes('Sign in') !== owner;
                                     }""", arg=step == "owner", timeout=4000, polling=80)
                                 state = await command(page, "probe")
-                            assert "@input" in state["controls"], state
+                            assert ("@input" in state["controls"]) == (step != "owner"), state
                             assert ("Sign in" in state["controls"]) == (step != "owner"), state
                             assert "Account" not in state["controls"], state
                             await capture(page, name, args)
@@ -1214,19 +1214,14 @@ async def display_check(browser, model, display, args, limit):
                             if step in ("save", "back", "return"):
                                 assert "@detail" in state["controls"] and "@annotation" not in state["controls"], state
                             await capture(page, name, args)
-                    if scene == "bookAsk" and display == "tv":
-                        await tv_quiz_keys(page)
                     if scene == "bookAsk" and args.motion and reader_tours:
                         for step, _, _ in model["studyReview"]:
                             name = f"{display}-bookAsk-{step}"
                             state = await sample_step(page, "studyReview/" + step, name, args.output)
-                            if step in ("second", "return", "resume"):
-                                assert "@moment2" in state["controls"], state
-                            if step in ("evidence", "verify"):
-                                assert state["href"] == "a" and "@citation" in state["controls"], state
-                                assert (state["citation"][0] > 200) == (step == "evidence"), state
-                            if step in ("miss", "feedback"):
-                                assert "Next question" in state["controls"], state
+                            if step in ("recap", "return"):
+                                assert "@cited" in state["controls"], state
+                            if step == "evidence":
+                                assert "Close" in state["controls"], state
                             await capture(page, name, args)
                     if scene == "selection" and args.motion and reader_tours:
                         await phone_question(page, display, state, args, model["questionReview"])
@@ -1398,7 +1393,7 @@ async def workspace(browser, args):
     await review_retake(browser, args.url)
     page = await browser.new_page(viewport={"width": 1520, "height": 960})
     errors = []
-    page.on("pageerror", lambda error: errors.append(str(error)))
+    record_page_errors(page, errors)
     await restrict_network(page, args.url, errors)
     page.set_default_timeout(30000)
 
@@ -1519,7 +1514,7 @@ async def workspace(browser, args):
             ("details", "Explore the book", 13),
             ("controls", "Read with X-Ray", 18),
             ("selection", "Keep a question open", 12),
-            ("person", "Follow a connection", 4), ("bookAsk", "Recap and test yourself", 16),
+            ("person", "Follow a connection", 4), ("bookAsk", "Recap and test yourself", 5),
             ("comic", "Inspect original pages", 5),
             ("listenXray", "Explore while listening", 7),
             ("profile", "Explore settings", 11), ("ask", "Prepare a question", 6),
@@ -1527,7 +1522,7 @@ async def workspace(browser, args):
             ("editor", "Edit and revisit a note", 10),
             ("notes", "Organize notes", 8), ("note", "Review and trace a note", 9),
             ("settings", "Review preferences", 17),
-            ("settings", "Review forms", 17),
+            ("settings", "Review forms", 19),
             ("admin", "Review Your server", 22),
         ):
             role = "&state=owner" if scene == "admin" else ""
