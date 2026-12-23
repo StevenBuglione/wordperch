@@ -350,46 +350,48 @@ mod tests {
         replace::status(state).map(|found| found.phase)
     }
 
+    fn wait_until(reached: impl Fn() -> bool) {
+        while !reached() {
+            std::thread::yield_now();
+        }
+    }
+
+    fn try_again_as_it_fails(state: &Path, backups: &State) {
+        assert!(backups.begin(state, BACKUP).unwrap());
+        std::thread::scope(|scope| {
+            scope.spawn(|| backups.fail(state, BACKUP.to_owned(), "backup_damaged").unwrap());
+            wait_until(|| phase(state) == Some(Phase::Failed));
+            assert!(backups.begin(state, BACKUP).unwrap(), "it was refused");
+        });
+        assert_eq!(phase(state), Some(Phase::Preparing), "the old end replaced it");
+        backups.fail(state, BACKUP.to_owned(), "backup_damaged").unwrap();
+    }
+
+    fn fail_as_it_starts(state: &Path, backups: &State) {
+        std::thread::scope(|scope| {
+            scope.spawn(|| assert!(backups.begin(state, BACKUP).unwrap()));
+            wait_until(|| backups.restoring().is_some());
+            assert_eq!(phase(state), Some(Phase::Preparing));
+            backups.fail(state, BACKUP.to_owned(), "backup_damaged").unwrap();
+        });
+        assert_eq!(phase(state), Some(Phase::Failed), "the start replaced the end");
+    }
+
     #[test]
     fn a_restore_that_says_it_failed_can_be_tried_again_at_once() {
         let folder = tempfile::tempdir().unwrap();
         let backups = State::default();
         for _ in 0..200 {
-            assert!(backups.begin(folder.path(), BACKUP).unwrap());
-            std::thread::scope(|scope| {
-                scope.spawn(|| {
-                    backups
-                        .fail(folder.path(), BACKUP.to_owned(), "backup_damaged")
-                        .unwrap();
-                });
-                while phase(folder.path()) != Some(Phase::Failed) {
-                    std::thread::yield_now();
-                }
-                assert!(backups.begin(folder.path(), BACKUP).unwrap(), "it was refused");
-            });
-            assert_eq!(phase(folder.path()), Some(Phase::Preparing), "the old end replaced it");
-            backups
-                .fail(folder.path(), BACKUP.to_owned(), "backup_damaged")
-                .unwrap();
+            try_again_as_it_fails(folder.path(), &backups);
         }
     }
 
     #[test]
     fn a_waiting_restore_already_says_it_is_preparing() {
         let folder = tempfile::tempdir().unwrap();
-        let backups = State::default();
         for _ in 0..200 {
-            std::thread::scope(|scope| {
-                scope.spawn(|| assert!(backups.begin(folder.path(), BACKUP).unwrap()));
-                while backups.restoring().is_none() {
-                    std::thread::yield_now();
-                }
-                assert_eq!(phase(folder.path()), Some(Phase::Preparing));
-                backups
-                    .fail(folder.path(), BACKUP.to_owned(), "backup_damaged")
-                    .unwrap();
-            });
-            assert_eq!(phase(folder.path()), Some(Phase::Failed), "the start replaced the end");
+            let state = tempfile::tempdir_in(folder.path()).unwrap();
+            fail_as_it_starts(state.path(), &State::default());
         }
     }
 
