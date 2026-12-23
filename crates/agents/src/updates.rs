@@ -175,17 +175,13 @@ impl ImageUpdates {
         }
     }
 
-    pub async fn update_idle(&self, program: &str) -> bool {
+    pub async fn update_idle(&self, program: &str) -> Option<Outcome> {
         let _turn = self.turn.lock().await;
-        if self.images.current(program).await.is_none() {
-            return false;
-        }
+        self.images.current(program).await?;
         let installable = |plan: &HarnessPlan| !matches!(plan.source, ProgramSource::Refused(_));
-        let Some(plan) = self.plan(program).filter(installable) else {
-            return false;
-        };
+        let plan = self.plan(program).filter(installable)?;
         let record = self.check(&plan, (self.clock)(), Ask::Idle).await;
-        record.is_some_and(|record| record.outcome == Outcome::Updated)
+        record.map(|record| record.outcome)
     }
 
     fn unask(&self, program: &str) {
