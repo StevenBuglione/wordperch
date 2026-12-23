@@ -444,4 +444,8 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             "INSERT INTO ai_forgotten VALUES('alice','message','message-long-gone',1700003400)",
         ],
     ),
+    (
+        106,
+        &["INSERT INTO voice_consent VALUES('bob','server','talk.test:9000',1700003500,1)"],
+    ),
 ];
