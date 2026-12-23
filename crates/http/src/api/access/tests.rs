@@ -85,3 +85,40 @@ fn a_key_reaches_an_operation_only_through_its_declared_scope() {
     assert_eq!(scope("GET", "/api/v2/me/keys"), None);
     assert_eq!(scope("POST", "/api/v2/books"), None);
 }
+
+const OPEN_TO_ANYONE: [&str; 22] = [
+    "beginPasskeySignIn",
+    "cancelDisplayPairing",
+    "capabilities",
+    "claimInstallation",
+    "currentOwner",
+    "disconnectDisplay",
+    "enrollAccount",
+    "exchangeDisplayPairing",
+    "finishOidcSignIn",
+    "receiveOidcBackChannelLogout",
+    "recoverAccount",
+    "release",
+    "requestDisplayPairing",
+    "sessionState",
+    "setupStatus",
+    "showcase",
+    "showcaseCover",
+    "signInMethods",
+    "signInWithPasskey",
+    "signInWordPerch",
+    "signOut",
+    "startOidcSignIn",
+];
+
+#[test]
+fn only_these_operations_are_open_to_anyone() {
+    let mut open: Vec<&str> = operations::paths()
+        .iter()
+        .flat_map(|item| item.operations)
+        .filter(|operation| matches!(operation.needs, Needs::Nobody(_)))
+        .map(|operation| operation.id)
+        .collect();
+    open.sort_unstable();
+    assert_eq!(open, OPEN_TO_ANYONE);
+}

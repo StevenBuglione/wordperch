@@ -267,6 +267,11 @@ pub(super) async fn admit<S: Services>(
     Ok(request)
 }
 
+#[cfg(test)]
+pub(super) fn known(method: &axum::http::Method, path: &str) -> bool {
+    declared::declared(method, path).is_some()
+}
+
 pub(super) fn scope_of(request: &Request, base: &str) -> Option<Scope> {
     let path = request.uri().path();
     declared::declared(request.method(), path.strip_prefix(base).unwrap_or(path))?

@@ -331,7 +331,7 @@ fn owner_key(cx: &Context<'_>) -> anyhow::Result<()> {
         refused(&uses.logged(cx.client.get(key, path)?)?, 403, "api_key_scope")?;
     }
     let models = uses.logged(cx.client.get(key, "/api/v2/admin/intelligence")?)?;
-    refused(&models, 403, "owner_required")?;
+    refused(&models, 403, "api_key_scope")?;
     let health = uses.logged(cx.client.get(key, "/health/live")?)?;
     ensure!(health.status == 403, "health with a key: {}", health.status);
     uses.listed()?;

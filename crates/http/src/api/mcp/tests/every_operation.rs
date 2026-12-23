@@ -2,7 +2,7 @@ use std::fmt::Write as _;
 use std::time::Duration;
 
 use axum::body::{Body, to_bytes};
-use wordperch_contract::contract::Method as Verb;
+use wordperch_contract::contract::{Display, Method as Verb, Operation};
 use wordperch_crypto::tokens::verifier;
 
 use super::*;
@@ -42,6 +42,34 @@ const OPENED: &str = "INSERT INTO admin_account(principal_id,linked_at) VALUES('
     INSERT INTO admin_session SELECT verifier,expiry FROM asked_administration;
     INSERT INTO admin_session_device SELECT a.verifier,s.verifier FROM asked_administration a, reader_session s;";
 const BY_CODE: &str = "INSERT INTO admin_session SELECT verifier,expiry FROM asked_administration;";
+
+const EXPIRED: &str = "INSERT INTO admin_account(principal_id,linked_at) VALUES('r1',1);
+    INSERT INTO admin_trusted_device(verifier,trusted_at) SELECT verifier,1 FROM reader_session;
+    INSERT INTO admin_session SELECT verifier,1 FROM asked_administration;
+    INSERT INTO admin_session_device SELECT a.verifier,s.verifier FROM asked_administration a, reader_session s;";
+const FROM_ANOTHER_SIGN_IN: &str = "INSERT INTO admin_account(principal_id,linked_at) VALUES('r1',1);
+    INSERT INTO reader_session VALUES(zeroblob(32),'r1',9999999999);
+    INSERT INTO admin_trusted_device(verifier,trusted_at) VALUES(zeroblob(32),1);
+    INSERT INTO admin_session SELECT verifier,expiry FROM asked_administration;
+    INSERT INTO admin_session_device SELECT verifier,zeroblob(32) FROM asked_administration;";
+
+const NOT_OPEN: [Standing; 3] = [
+    Standing {
+        name: "admin-expired",
+        sql: EXPIRED,
+        headers: &WITH_ADMINISTRATION,
+    },
+    Standing {
+        name: "admin-revoked",
+        sql: LINKED,
+        headers: &WITH_ADMINISTRATION,
+    },
+    Standing {
+        name: "opened-by-another-sign-in",
+        sql: FROM_ANOTHER_SIGN_IN,
+        headers: &WITH_ADMINISTRATION,
+    },
+];
 
 const STANDINGS: [Standing; 18] = [
     Standing {
@@ -224,13 +252,15 @@ async fn answer(world: &World, verb: Verb, path: &str, headers: Headers) -> Stri
     format!("{status} {code}")
 }
 
-fn answers(standing: &Standing) -> String {
+type Said = Vec<(&'static str, &'static Operation, String)>;
+
+fn answers(standing: &Standing) -> Said {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
         .build()
         .unwrap();
-    let mut out = String::new();
+    let mut out = Vec::new();
     let mut world = standing_world(standing);
     for item in wordperch_contract::operations::paths() {
         for operation in item.operations {
@@ -238,14 +268,138 @@ fn answers(standing: &Standing) -> String {
             if said == "waits" {
                 println!("{} waits as {}", operation.id, standing.name);
             }
-            writeln!(out, "{}\t{}\t{said}", standing.name, operation.id).unwrap();
-            if !matches!(operation.method, Verb::Get) && said < "4".to_owned() {
+            if !matches!(operation.method, Verb::Get) && *said < *"4" {
                 world = standing_world(standing);
             }
+            out.push((item.path, operation, said));
         }
     }
     runtime.shutdown_background();
     out
+}
+
+fn all(standings: &[&Standing]) -> Vec<Said> {
+    std::thread::scope(|scope| {
+        let running: Vec<_> = standings
+            .iter()
+            .map(|standing| scope.spawn(|| answers(standing)))
+            .collect();
+        running.into_iter().map(|thread| thread.join().unwrap()).collect()
+    })
+}
+
+fn named(name: &str) -> &'static Standing {
+    STANDINGS.iter().find(|standing| standing.name == name).unwrap()
+}
+
+fn refused(said: &str) -> bool {
+    said.starts_with("401") || said.starts_with("403")
+}
+
+fn administers(operation: &Operation) -> bool {
+    operation.needs.permission().is_some_and(|needed| needed.administers())
+}
+
+#[test]
+fn an_admin_may_do_everything_a_reader_may_whether_administration_is_open_or_closed() {
+    let said = all(&[named("reader"), named("admin-closed"), named("admin-open")]);
+    let [reader, closed, open] = &said[..] else {
+        unreachable!("three standings")
+    };
+    let mut wrong = Vec::new();
+    for (((path, operation, reader), (_, _, closed)), (_, _, open)) in reader.iter().zip(closed).zip(open) {
+        let line = format!("{} {path}: {reader} / {closed} / {open}", operation.id);
+        if administers(operation) {
+            if reader != "403 owner_required" || closed != "403 owner_required" || open == "403 owner_required" {
+                wrong.push(line);
+            }
+        } else if refused(reader) != refused(closed) || (refused(open) && !refused(reader)) {
+            wrong.push(line);
+        }
+    }
+    assert!(reader.len() > 400, "only {} operations were asked", reader.len());
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn a_reader_is_refused_only_what_administers() {
+    let said = answers(named("reader"));
+    let wrong: Vec<String> = said
+        .iter()
+        .filter(|(_, operation, said)| {
+            !administers(operation) && operation.needs.permission().is_some() && refused(said)
+        })
+        .map(|(path, operation, said)| format!("{} {path}: {said}", operation.id))
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn nobody_and_the_server_code_reach_only_what_is_theirs() {
+    let said = all(&[named("nobody"), named("code-alone")]);
+    let mut wrong = Vec::new();
+    for ((path, operation, nobody), (_, _, code)) in said[0].iter().zip(&said[1]) {
+        let right = match (operation.needs.permission(), administers(operation)) {
+            (None, _) => true,
+            (Some(_), true) => nobody == "403 owner_required" && code != "403 owner_required",
+            (Some(_), false) => nobody == "401 sign_in_required" && code == "401 sign_in_required",
+        };
+        if !right {
+            wrong.push(format!("{} {path}: {nobody} / {code}", operation.id));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn administration_that_expired_was_revoked_or_belongs_to_another_sign_in_opens_nothing() {
+    let standings: Vec<&Standing> = NOT_OPEN.iter().collect();
+    for (standing, said) in NOT_OPEN.iter().zip(all(&standings)) {
+        let opened: Vec<String> = said
+            .iter()
+            .filter(|(_, operation, said)| administers(operation) && said != "403 owner_required")
+            .map(|(path, operation, said)| format!("{} {path}: {said}", operation.id))
+            .collect();
+        assert!(opened.is_empty(), "{}: {opened:#?}", standing.name);
+    }
+}
+
+#[test]
+fn a_tv_reaches_only_what_is_for_tvs() {
+    let mut wrong = Vec::new();
+    for (path, operation, said) in answers(named("tv")) {
+        let for_tvs = operation.display == Display::Same || path.starts_with("/api/v2/display");
+        if operation.needs.permission().is_some() && !for_tvs && !refused(&said) {
+            wrong.push(format!("{} {path}: {said}", operation.id));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn a_key_reaches_only_the_operations_in_its_scope() {
+    const KEYS: [(&str, &str); 5] = [
+        ("key-library", "library:read"),
+        ("key-notes-read", "notes:read"),
+        ("key-notes-write", "notes:write"),
+        ("key-progress", "progress:read"),
+        ("key-server", "admin"),
+    ];
+    let mut standings: Vec<&Standing> = KEYS.iter().map(|(name, _)| named(name)).collect();
+    standings.push(named("key-revoked"));
+    let mut said = all(&standings);
+    let revoked = said.pop().unwrap();
+    assert!(revoked.iter().all(|(_, _, said)| said == "401 api_key_invalid"));
+    let mut wrong = Vec::new();
+    for ((_, scope), said) in KEYS.iter().zip(said) {
+        for (path, operation, said) in said {
+            let inside = operation.needs.scope().is_some_and(|opened| opened.name() == *scope);
+            if inside == (said == "403 api_key_scope") {
+                wrong.push(format!("{scope}: {} {path}: {said}", operation.id));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 #[test]
@@ -253,12 +407,12 @@ fn write_down_every_answer() {
     let Ok(file) = std::env::var("EVERY_ANSWER") else {
         return;
     };
-    let all: Vec<String> = std::thread::scope(|scope| {
-        let running: Vec<_> = STANDINGS
-            .iter()
-            .map(|standing| scope.spawn(|| answers(standing)))
-            .collect();
-        running.into_iter().map(|thread| thread.join().unwrap()).collect()
-    });
-    std::fs::write(file, all.concat()).unwrap();
+    let mut out = String::new();
+    let standings: Vec<&Standing> = STANDINGS.iter().collect();
+    for (standing, said) in STANDINGS.iter().zip(all(&standings)) {
+        for (_, operation, said) in said {
+            writeln!(out, "{}\t{}\t{said}", standing.name, operation.id).unwrap();
+        }
+    }
+    std::fs::write(file, out).unwrap();
 }

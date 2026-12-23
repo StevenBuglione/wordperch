@@ -5,6 +5,7 @@ admin_trust::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Approva
 admin_trust::# [derive (Debug , Clone , Copy)] pub enum Decision < 'a > { Approve (Proof < 'a >) , Refuse , SignOut , }
 admin_trust::# [derive (Debug , Clone , PartialEq , Eq , Default)] # [expect (clippy :: struct_excessive_bools , reason = "each is an independent fact the app shows")] pub struct Access { pub linked : bool , pub trusted : bool , pub password : bool , pub passkey : bool , pub device_secret : bool , pub can_ask : bool , pub approval : Option < Approval > , pub appointed_until : Option < i64 > , }
 admin_trust::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Approval { pub id : String , pub state : ApprovalState , pub requested_at : i64 , pub expires_at : i64 , }
+admin_trust::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Ended { pub principal : String , pub session : [u8 ; 32] , }
 admin_trust::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Trusted { pub id : String , pub name : Option < String > , pub kind : Kind , pub trusted_at : i64 , pub last_active_at : Option < i64 > , pub current : bool , }
 admin_trust::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Waiting { pub id : String , pub device : Option < String > , pub kind : Kind , pub account : String , pub requested_at : i64 , pub expires_at : i64 , }
 admin_trust::const APPOINTMENT_SECONDS: i64
@@ -31,16 +32,18 @@ admin_trust::trait AdminTrust< D : Db >::fn account (db : & D :: Conn) -> Result
 admin_trust::trait AdminTrust< D : Db >::fn approvers (db : & D :: Conn , now : i64) -> Result < Vec < (String , [u8 ; 32]) > , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn ask (tx : & D :: Tx < '_ > , token : Option < & str > , now : i64) -> Result < Approval , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn begin (store : & D :: Store , request : NewAdminRequest < '_ > , now : i64) -> Result < NewAdmin , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn change_role (tx : & D :: Tx < '_ > , principal : & str , role : Role , now : i64) -> Result < () , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn confirm_password (store : & D :: Store , token : Option < & str > , password : & str , now : i64 ,) -> Result < Confirmed , D :: Failure >
-admin_trust::trait AdminTrust< D : Db >::fn decide (store : & D :: Store , token : Option < & str > , id : & str , decision : Decision < '_ > , now : i64 ,) -> Result < Option < [u8 ; 32] > , D :: Failure >
-admin_trust::trait AdminTrust< D : Db >::fn distrust (tx : & D :: Tx < '_ > , id : & str , now : i64) -> Result < () , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn decide (store : & D :: Store , token : Option < & str > , id : & str , decision : Decision < '_ > , now : i64 ,) -> Result < Option < Ended > , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn distrust (tx : & D :: Tx < '_ > , token : Option < & str > , id : & str , now : i64) -> Result < () , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn finish (tx : & D :: Tx < '_ > , token : Option < & str > , id : & str , with_secret : bool , now : i64 ,) -> Result < Option < String > , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn link (tx : & D :: Tx < '_ > , owner : Option < & str > , token : Option < & str > , confirmed : & Confirmed , with_secret : bool , now : i64 ,) -> Result < Option < String > , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn linked_accounts (db : & D :: Conn) -> Result < Vec < String > , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn may_leave (db : & D :: Conn , principal : & str) -> Result < () , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn open (store : & D :: Store , token : Option < & str > , proof : Proof < '_ > , new_secret : bool , now : i64 ,) -> Result < Opened , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn redeemer (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Option < Confirmed > , D :: Failure >
+admin_trust::trait AdminTrust< D : Db >::fn step_down (tx : & D :: Tx < '_ > , token : Option < & str > , now : i64) -> Result < () , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn trusted (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Vec < Trusted > , D :: Failure >
-admin_trust::trait AdminTrust< D : Db >::fn unlink (tx : & D :: Tx < '_ > , now : i64) -> Result < () , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn waiting (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Vec < Waiting > , D :: Failure >
 contract::const CODE: & str
 contract::devices::fn a_device_is_listed_renamed_and_signed_out_by_its_reader < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Devices < D > + OutsideIdentity < D > ,
@@ -55,8 +58,9 @@ contract::permissions::fn permissions_come_from_groups_until_the_owner_sets_them
 contract::permissions::fn the_owner_lists_every_reader < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : OwnerReaders < D > + OutsideIdentity < D > ,
 contract::sessions::fn a_key_grant_has_no_session_digest < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Reader < D > + Keys < D > ,
 contract::sessions::fn a_key_is_created_used_and_revoked < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Keys < D > + Common < D > ,
+contract::sessions::fn a_person_is_known_by_their_session_until_it_ends < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : OutsideIdentity < D > + Reader < D > + Standing < D > ,
 contract::sessions::fn a_reader_session_grants_its_reader_until_sign_out < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Reader < D > + OutsideIdentity < D > ,
-contract::sessions::fn an_invitation_needs_an_owner_session < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Owner < D > + Common < D > + Local < D > ,
+contract::sessions::fn an_invitation_needs_an_owner_session < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Owner < D > + Common < D > + Local < D > + Standing < D > ,
 devices::# [derive (Debug , Clone , Copy , Default)] pub struct Agent < 'a > { pub kind : Option < & 'a str > , pub name : Option < & 'a str > , pub user_agent : Option < & 'a str > , }
 devices::# [derive (Debug , Clone , Copy , PartialEq , Eq , Default)] pub enum Kind { # [default] Unknown , Phone , Tablet , Browser , Tv , }
 devices::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Session { SignedIn , SignedOut , SignedOutRemotely , }
@@ -176,7 +180,6 @@ keys::trait Keys< D : Db >::fn create (db : & D :: Tx < '_ > , principal : Optio
 keys::trait Keys< D : Db >::fn list (db : & D :: Conn , principal : Option < & str > , now : i64) -> Result < List , D :: Failure >
 keys::trait Keys< D : Db >::fn log_use (db : & D :: Conn , access : & Access , method : & str , path : & str , status : u16 , now : i64 ,) -> Result < () , D :: Failure >
 keys::trait Keys< D : Db >::fn revoke (db : & D :: Tx < '_ > , principal : Option < & str > , id : & str , now : i64) -> Result < () , D :: Failure >
-keys::trait Keys< D : Db >::fn scope_for (method : & str , path : & str) -> Option < & 'static str >
 keys::trait Keys< D : Db >::fn token_shaped (token : & str) -> bool
 local::# [derive (Clone , Copy)] pub struct Enrollment < 'a > { pub username : & 'a str , pub password : & 'a str , pub invitation : & 'a str , pub reader_session : Option < & 'a str > , }
 local::# [derive (Clone , Copy)] pub struct NewAccount < 'a > { pub token : & 'a str , pub username : & 'a str , pub password : & 'a str , }
@@ -241,10 +244,9 @@ owner::const SESSION_SECONDS: i64
 owner::impl Stay::const fn seconds (self) -> i64
 owner::trait Owner< D : Db >
 owner::trait Owner< D : Db >::fn claim (db : & D :: Tx < '_ > , token : & str , name : & str , stay : Stay , now : i64) -> Result < Claim , D :: Failure >
-owner::trait Owner< D : Db >::fn for_session (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Option < String > , D :: Failure >
 owner::trait Owner< D : Db >::fn name (db : & D :: Conn) -> Result < Option < String > , D :: Failure >
 owner_readers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Counts { pub origin : Option < String > , pub books : Option < i32 > , pub readers : i64 , pub devices : i64 , }
-owner_readers::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] # [expect (clippy :: struct_excessive_bools , reason = "the admin wire format reports independent account, session, source and OIDC states")] pub struct Reader { pub id : String , pub name : String , pub active : bool , pub signed_in : bool , pub devices : Vec < Device > , pub oidc_linked : bool , pub word_perch_account : bool , pub credentials : Vec < Credential > , }
+owner_readers::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] # [expect (clippy :: struct_excessive_bools , reason = "the admin wire format reports independent account, session, source and OIDC states")] pub struct Reader { pub id : String , pub name : String , pub active : bool , pub signed_in : bool , pub devices : Vec < Device > , pub oidc_linked : bool , pub word_perch_account : bool , pub credentials : Vec < Credential > , # [serde (serialize_with = "named")] pub role : Role , }
 owner_readers::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Credential { pub kind : String , pub provider : String , pub state : String , pub updated_at : i64 , }
 owner_readers::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Device { pub id : String , pub name : String , pub expires_at : i64 , }
 owner_readers::# [derive (Debug , Clone , Serialize)] pub struct Readers { pub readers : Vec < Reader > , }
@@ -330,6 +332,10 @@ redeemed::impl RedeemedCode::fn fmt (& self , f : & mut fmt :: Formatter < '_ >)
 redeemed::impl RedeemedCode::fn replace (& self , owner : [u8 ; 32] , reader : Option < Confirmed > , now : i64)
 redeemed::impl RedeemedCode::fn take (& self , owner : & [u8 ; 32] , session : & [u8 ; 32] , now : i64) -> Option < Confirmed >
 redeemed::impl RedeemedCode::fn waits (& self , owner : & [u8 ; 32] , session : & [u8 ; 32] , now : i64) -> bool
+standing::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Caller < 'a > { App (& 'a str) , Tv (& 'a str) , Known (& 'a str) , }
+standing::trait Standing< D : Db >
+standing::trait Standing< D : Db >::fn administration (db : & D :: Conn , opened : Option < & str > , session : Option < & str > , now : i64 ,) -> Result < Administration , D :: Failure >
+standing::trait Standing< D : Db >::fn person (db : & D :: Conn , caller : Caller < '_ > , now : i64) -> Result < Option < Person > , D :: Failure >
 trait Common< D : Db >
 trait Common< D : Db >::fn token_shaped (token : & str) -> bool
 upstream::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum KeyFailure { Reader (& 'static str) , Unexpected , }

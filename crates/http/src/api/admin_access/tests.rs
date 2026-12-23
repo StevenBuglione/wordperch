@@ -1,5 +1,7 @@
 mod after_code;
 mod appointed;
+mod entrances;
+mod roles;
 
 use serde_json::{Value, json};
 use wordperch_store::now;
@@ -239,7 +241,13 @@ async fn a_trusted_phone_approves_a_new_one() {
         .await;
     assert_eq!(again.body["code"], "admin_approval_expired");
     let (_, owner, _) = home.open(&second, secret).await;
-    assert!(home.administers(&owner).await);
+    let here = format!("{second}; {owner}");
+    let reply = home.house.call("GET", "admin/readers", &here, Value::Null).await;
+    assert_eq!(reply.status, 200);
+    assert!(
+        !home.administers(&owner).await,
+        "it opens nothing on the phone that approved it"
+    );
 }
 
 #[tokio::test]
