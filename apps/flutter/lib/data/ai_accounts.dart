@@ -88,6 +88,18 @@ class AiAccounts {
     );
   }
 
+  Future<void> answer(
+    AiAccount a,
+    wire.AiQuestion shown, {
+    required bool choice,
+  }) async {
+    await _request(
+      Operation.answerAiQuestion,
+      a,
+      body: wire.AiAnswer(version: shown.version, choice: choice).toJson(),
+    );
+  }
+
   Future<AiAccount?> read(String id) async => (await roster()).connections
       .where((row) => row.provider == id)
       .map(AiAccount.new)

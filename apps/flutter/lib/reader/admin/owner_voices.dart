@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api/models.g.dart';
 import '../i18n/language.dart';
+import '../intelligence/account_question.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
 import 'provider_review.dart';
@@ -36,6 +37,7 @@ class OwnerVoices extends StatelessWidget {
       return;
     }
     if (!page.mounted) return;
+    var changed = false;
     await page.change(() async {
       try {
         await page.api.call(
@@ -46,12 +48,16 @@ class OwnerVoices extends StatelessWidget {
             agreed: on ? voice.version : null,
           ).toJson(),
         );
+        changed = true;
       } on ApiFailure catch (failure) {
         final words = ownerVoiceRefusal(w, failure.code);
         if (words == null) rethrow;
         if (context.mounted) toast(context, words);
       }
     });
+    if (on && changed && context.mounted) {
+      await finishVoiceAccount(context, page.api, voice.id);
+    }
   }
 
   @override

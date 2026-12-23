@@ -8,6 +8,7 @@ import '../i18n/language.dart';
 import '../settings/heading.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
+import 'account_question.dart';
 import 'model_controls.dart';
 import 'provider_tile.dart';
 import 'sign_in.dart';
@@ -22,6 +23,7 @@ class PhoneAccountPage extends StatelessWidget {
     required this.connect,
     required this.scan,
     required this.disconnect,
+    required this.answer,
     super.key,
   });
   final AiAccount account;
@@ -29,7 +31,7 @@ class PhoneAccountPage extends StatelessWidget {
   final AccountList list;
   final bool busy;
   final String? notice;
-  final VoidCallback connect, scan, disconnect;
+  final VoidCallback connect, scan, disconnect, answer;
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +86,7 @@ class PhoneAccountPage extends StatelessWidget {
             ],
           ),
         ),
+      if (a.linked && a.question != null) QuestionRow(a, busy ? null : answer),
       if (a.cost != null || a.privacy != null)
         PhoneGroup([
           if (a.privacy case final value?)

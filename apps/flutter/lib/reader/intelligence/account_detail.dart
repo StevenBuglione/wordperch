@@ -11,6 +11,7 @@ import '../chat/terms.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../panel_row.dart';
+import 'account_question.dart';
 import 'consent.dart';
 import 'model_controls.dart';
 import 'phone_account.dart';
@@ -117,6 +118,10 @@ class _AccountDetailState extends State<AccountDetail> {
         connect: () => change(a),
         scan: () => change(a, qr: true),
         disconnect: () => change(a, remove: true),
+        answer: () async {
+          await askQuestion(context, widget.remote, a);
+          if (mounted) await refresh();
+        },
       );
     }
     final tv = displayOf(context).couch || !list.personal;

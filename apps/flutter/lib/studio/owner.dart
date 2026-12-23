@@ -103,9 +103,9 @@ Object ownerData(String name) => switch (name) {
     'agents': <Json>[],
     'ownerVoices': <Json>[
       {
-        'id': 'sample-owner',
-        'name': 'Sample agent',
-        'provider': 'Sample company',
+        'id': 'sample-antigravity',
+        'name': 'Antigravity',
+        'provider': 'Google',
         'reason':
             "The company's terms don't mention starting this voice from WordPerch, so only the person who runs this server can use it.",
         'points': [

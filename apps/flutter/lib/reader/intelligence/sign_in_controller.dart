@@ -13,6 +13,7 @@ enum ConnectionStep {
   paste,
   key,
   qr,
+  question,
   connected,
   expired,
   refused,
@@ -54,6 +55,25 @@ class SignInController extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get linked =>
+      step == ConnectionStep.connected || step == ConnectionStep.question;
+
+  void finish() => _show(ConnectionStep.connected);
+
+  Future<void> _connected() async {
+    if (!qrOnly && !accounts.api.isDisplay) {
+      try {
+        final now = await accounts.read(account.id);
+        if (now != null) account = now;
+      } on Object catch (_) {}
+    }
+    _show(
+      account.asks && step != ConnectionStep.qr
+          ? ConnectionStep.question
+          : ConnectionStep.connected,
+    );
+  }
+
   bool get mustAgree => account.disclosure?.agreed == false;
 
   Future<void> agree() async {
@@ -82,7 +102,7 @@ class SignInController extends ChangeNotifier {
     if (problem != null || mustAgree) {
       notifyListeners();
     } else if (account.state == 'connected') {
-      _show(ConnectionStep.connected);
+      await _connected();
     } else {
       await start();
     }
@@ -187,8 +207,12 @@ class SignInController extends ChangeNotifier {
       };
       if (next != null) {
         offer = null;
+        if (next == ConnectionStep.connected) {
+          await _connected();
+        } else {
+          _show(next);
+        }
         qr = null;
-        _show(next);
       } else {
         _poll(version, expires);
       }
@@ -227,11 +251,11 @@ class SignInController extends ChangeNotifier {
         value,
       );
       offer = null;
-      _show(
-        state == 'connected'
-            ? ConnectionStep.connected
-            : ConnectionStep.refused,
-      );
+      if (state == 'connected') {
+        await _connected();
+      } else {
+        _show(ConnectionStep.refused);
+      }
     } on Object catch (e) {
       offer = null;
       await _cancel(pending);

@@ -435,6 +435,13 @@ class StudioLibrary {
     if (path == 'me/ai/sample-antigravity/agreement' && !tv) {
       return _agreement.agree();
     }
+    if (path == 'me/ai/sample-antigravity/answer' && !tv) {
+      final choice = (jsonDecode(r.body) as Json)['choice'] == true;
+      return _agreement.answer(choice: choice);
+    }
+    if (!tv) {
+      if (_agreement.signIn(r.method, path) case final reply?) return reply;
+    }
     if (path.startsWith('me/ai/') && path.contains('/sign-in') && !tv) {
       return sampleSignIn(r.method, path);
     }

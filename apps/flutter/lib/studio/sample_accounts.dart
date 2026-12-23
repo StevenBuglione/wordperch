@@ -39,6 +39,8 @@ const sampleAccounts = [
 
 class SampleAgreement {
   bool given = false;
+  bool signedIn = false;
+  bool? choice;
 
   List<Map<String, Object?>> get accounts => [
     ...sampleAccounts,
@@ -46,7 +48,7 @@ class SampleAgreement {
       'provider': 'sample-antigravity',
       'label': 'Antigravity',
       'method': 'paste_code',
-      'state': 'signed_out',
+      'state': signedIn ? 'connected' : 'signed_out',
       'domain': 'google.example.test',
       'harness': 'wordperch-antigravity',
       'cost': 'Uses your own Google account and its limits.',
@@ -65,8 +67,51 @@ class SampleAgreement {
         'manage': 'https://google.example.test/connections',
         'agreed': given,
       },
+      'question': {
+        'version': 'sample',
+        'vendor': 'Google',
+        'points': [
+          'Google warns that AI coding agents carry security risks, such as running code on their own or leaking data. WordPerch runs this one in a sandbox and allows only WordPerch’s own tools.',
+        ],
+        'links': [
+          {
+            'label': 'Terms of Service',
+            'address': 'https://google.example.test/terms',
+          },
+          {
+            'label': 'Privacy Policy',
+            'address': 'https://google.example.test/privacy',
+          },
+        ],
+        'label': 'Help improve Antigravity',
+        'about': 'Lets Google collect and use what you say and the answers.',
+        'reach':
+            'Google saves this choice with your account, so it applies everywhere you use Antigravity.',
+        'state': choice == null ? 'waiting' : 'given',
+        'choice': ?choice,
+      },
     },
   ];
+
+  http.Response? signIn(String method, String path) {
+    if (!path.startsWith('me/ai/sample-antigravity')) return null;
+    if (method == 'DELETE' && path.split('/').length == 3) {
+      signedIn = false;
+      given = false;
+      choice = null;
+      return _reply({'provider': 'sample-antigravity', 'removed': true});
+    }
+    if (method == 'POST' && path.split('/').length == 5) {
+      signedIn = true;
+      return _reply({'provider': 'sample-antigravity', 'state': 'connected'});
+    }
+    return null;
+  }
+
+  http.Response answer({required bool choice}) {
+    this.choice = choice;
+    return http.Response('', 204);
+  }
 
   http.Response agree() {
     given = true;
@@ -92,9 +137,11 @@ http.Response sampleSignIn(String method, String path) {
     'GET' => {'provider': provider, 'state': 'waiting'},
     _ => <String, Object>{},
   };
-  return http.Response.bytes(
-    utf8.encode(jsonEncode(body)),
-    200,
-    headers: {'content-type': 'application/json'},
-  );
+  return _reply(body);
 }
+
+http.Response _reply(Map<String, Object?> body) => http.Response.bytes(
+  utf8.encode(jsonEncode(body)),
+  200,
+  headers: {'content-type': 'application/json'},
+);

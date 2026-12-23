@@ -11,6 +11,7 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../settings/form_sheet.dart';
+import 'account_question.dart';
 import 'account_terms.dart';
 import 'provider_tile.dart';
 import 'sign_in.dart';
@@ -28,7 +29,7 @@ class ConnectSheet extends StatefulWidget {
 class _ConnectSheetState extends State<ConnectSheet> {
   final field = TextEditingController();
   Timer? closing;
-  bool opened = false;
+  bool opened = false, nothing = false;
   SignInController get flow => widget.flow;
   AiAccount get account => flow.account;
 
@@ -49,9 +50,12 @@ class _ConnectSheetState extends State<ConnectSheet> {
   void update() {
     if (!mounted) return;
     if (flow.step == ConnectionStep.starting) opened = false;
+    if (flow.linked && opened) {
+      opened = false;
+      unawaited(closeProvider());
+    }
     if (flow.step == ConnectionStep.connected && closing == null) {
       Haptics.commit();
-      if (opened) unawaited(closeProvider());
       closing = Timer(const Duration(milliseconds: 1600), () {
         if (mounted && ModalRoute.isCurrentOf(context) == true) {
           Navigator.pop(context);
@@ -86,12 +90,26 @@ class _ConnectSheetState extends State<ConnectSheet> {
     unawaited(flow.submit(value));
   }
 
+  Future<void> paste() async {
+    String? copied;
+    try {
+      copied = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim();
+    } on Object catch (_) {}
+    if (!mounted || flow.saving) return;
+    setState(() => nothing = !pastedCode(copied));
+    if (nothing) return;
+    unawaited(flow.submit(copied!));
+  }
+
   String get heading {
     final w = context.words;
     return switch (flow.step) {
       ConnectionStep.connected => w.optionsAiConnected,
       ConnectionStep.qr => w.optionsAiScanTitle,
       ConnectionStep.terms => w.connectTermsTitle(account.label),
+      ConnectionStep.question => w.connectQuestionTitle(
+        account.question?.vendor ?? account.label,
+      ),
       _ => w.optionsAiConnect(account.label),
     };
   }
@@ -177,6 +195,9 @@ class _ConnectSheetState extends State<ConnectSheet> {
         ),
       ],
       ConnectionStep.terms => [AccountTerms(flow)],
+      ConnectionStep.question => [
+        AccountQuestion(flow.accounts, account, flow.finish),
+      ],
       ConnectionStep.connected => [
         Semantics(
           liveRegion: true,
@@ -215,8 +236,15 @@ class _ConnectSheetState extends State<ConnectSheet> {
             enabled: !flow.saving,
             submit: submit,
           ),
+          if (nothing) _Notice(w.connectPasteNothing),
           gap(16),
-          _Confirm(field, flow.saving, w.optionsAiConnectButton, submit),
+          _Confirm(
+            field,
+            flow.saving,
+            w.optionsAiConnectButton,
+            submit,
+            paste: paste,
+          ),
           TextButton(
             onPressed: flow.saving ? null : () => proceed(offer),
             child: Text(w.connectOpenAgain),
@@ -261,17 +289,7 @@ class _ConnectSheetState extends State<ConnectSheet> {
       gap(20),
       _Entry(field, w.optionsAiKeyField, enabled: !flow.saving, submit: submit),
       if (flow.invalid)
-        Semantics(
-          liveRegion: true,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-            child: text(
-              signInProblem(w, flow.problem) ?? w.optionsAiKeyFailed,
-              15,
-              color: Tones.of(context).notice,
-            ),
-          ),
-        ),
+        _Notice(signInProblem(w, flow.problem) ?? w.optionsAiKeyFailed),
       gap(16),
       _Confirm(field, flow.saving, w.optionsAiConnectButton, submit),
       if (router)
@@ -287,6 +305,13 @@ class _ConnectSheetState extends State<ConnectSheet> {
     ];
   }
 }
+
+bool pastedCode(String? copied) =>
+    copied != null &&
+    copied.length >= 6 &&
+    copied.length <= 1024 &&
+    !copied.contains(RegExp(r'\s')) &&
+    !copied.contains('://');
 
 extension on ConnectionStep {
   bool get done => this == ConnectionStep.connected;
@@ -351,6 +376,19 @@ class _Line extends StatelessWidget {
       color: muted,
       height: 1.35,
       align: TextAlign.center,
+    ),
+  );
+}
+
+class _Notice extends StatelessWidget {
+  const _Notice(this.message);
+  final String message;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      child: text(message, 15, color: Tones.of(context).notice),
     ),
   );
 }
@@ -453,18 +491,39 @@ class _Entry extends StatelessWidget {
 }
 
 class _Confirm extends StatelessWidget {
-  const _Confirm(this.field, this.saving, this.label, this.submit);
+  const _Confirm(
+    this.field,
+    this.saving,
+    this.label,
+    this.submit, {
+    this.paste,
+  });
   final TextEditingController field;
   final bool saving;
   final String label;
   final VoidCallback submit;
+  final VoidCallback? paste;
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: field,
-    builder: (c, value, _) => FilledButton(
-      onPressed: saving || value.text.trim().isEmpty ? null : submit,
-      child: Text(saving ? context.words.optionsChecking : label),
-    ),
+    builder: (c, value, _) {
+      final empty = value.text.trim().isEmpty;
+      final w = context.words;
+      return FilledButton(
+        onPressed: saving
+            ? null
+            : empty
+            ? paste
+            : submit,
+        child: Text(
+          saving
+              ? w.optionsChecking
+              : empty && paste != null
+              ? w.connectPasteTap
+              : label,
+        ),
+      );
+    },
   );
 }
 

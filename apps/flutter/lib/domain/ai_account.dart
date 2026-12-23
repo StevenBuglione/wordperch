@@ -17,6 +17,7 @@ class AiAccount {
       harness = v.harness,
       monogram = v.monogram,
       disclosure = v.disclosure,
+      question = v.question,
       tasks = v.tasks ?? const [] {
     if (!validProvider(id)) throw const ApiFailure(502, 'invalid_provider');
   }
@@ -24,6 +25,7 @@ class AiAccount {
   final String? reason, cost, privacy, harness, monogram;
   final List<String> tasks;
   final wire.AiDisclosure? disclosure;
+  final wire.AiQuestion? question;
   final int? lastUsed;
   bool get key => method == 'api_key';
   bool get linked => state == 'connected' || state == 'other_account';
@@ -35,6 +37,7 @@ class AiAccount {
         'connected',
       }.contains(state) &&
       const {'device_code', 'paste_code', 'api_key'}.contains(method);
+  bool get asks => question?.state == wire.AiQuestionState.waiting;
   Uri? get manageAt {
     final page = Uri.tryParse(disclosure?.manage ?? '');
     return page != null && page.scheme == 'https' && page.host.isNotEmpty

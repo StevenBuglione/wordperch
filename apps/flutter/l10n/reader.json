@@ -2655,6 +2655,38 @@
     "en": "Sign in, then come back and paste the code you’re given.",
     "es": "Inicia sesión y vuelve aquí para pegar el código que recibas."
   },
+  "connectPasteTap": {
+    "en": "Paste code",
+    "es": "Pegar código"
+  },
+  "connectPasteNothing": {
+    "en": "Copy the code from the sign-in page first.",
+    "es": "Copia primero el código de la página de inicio de sesión."
+  },
+  "connectQuestionTitle": {
+    "en": "%1$s has a question for you",
+    "es": "%1$s tiene una pregunta para ti"
+  },
+  "connectQuestionAgree": {
+    "en": "Agree to %1$s’s terms",
+    "es": "Aceptar los términos de %1$s"
+  },
+  "connectQuestionSent": {
+    "en": "%1$s gets your answer when you first talk.",
+    "es": "%1$s recibe tu respuesta la primera vez que hables."
+  },
+  "connectQuestionWaiting": {
+    "en": "Needed before you can talk",
+    "es": "Necesaria antes de poder hablar"
+  },
+  "connectQuestionElsewhere": {
+    "en": "Managed in your %1$s settings. Your account already had an answer, so WordPerch didn’t change it.",
+    "es": "Se gestiona en los ajustes de %1$s. Tu cuenta ya tenía una respuesta y WordPerch no la cambió."
+  },
+  "connectQuestionPassed": {
+    "en": "%1$s has this answer. To change it, use your %1$s settings.",
+    "es": "%1$s tiene esta respuesta. Para cambiarla, usa los ajustes de %1$s."
+  },
   "connectTermsTitle": {
     "en": "Before you connect %1$s",
     "es": "Antes de conectar %1$s"

@@ -11,6 +11,7 @@ import '../../ui/scan_code.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import 'account_question.dart';
 import 'account_terms.dart';
 import 'connect_sheet.dart';
 import 'sign_in_controller.dart';
@@ -60,7 +61,7 @@ Future<bool> connectAccount(
         ),
       );
     }
-    return flow.step == ConnectionStep.connected;
+    return flow.linked;
   } finally {
     flow.dispose();
   }
@@ -159,6 +160,10 @@ class _AccountSignInState extends State<AccountSignIn> {
         ? 'Connected'
         : qr
         ? 'Scan to sign in'
+        : step == ConnectionStep.question
+        ? context.words.connectQuestionTitle(
+            flow.account.question?.vendor ?? a.label,
+          )
         : step == ConnectionStep.terms
         ? context.words.connectTermsTitle(a.label)
         : a.key
@@ -183,6 +188,8 @@ class _AccountSignInState extends State<AccountSignIn> {
             ),
           ] else if (step == ConnectionStep.terms)
             AccountTerms(flow)
+          else if (step == ConnectionStep.question)
+            AccountQuestion(flow.accounts, flow.account, flow.finish)
           else if (step == ConnectionStep.starting)
             const Center(child: CircularProgressIndicator.adaptive())
           else if (done) ...[
