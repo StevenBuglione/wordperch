@@ -2195,6 +2195,50 @@
     "en": "Undo",
     "es": "Deshacer"
   },
+  "voiceChapterAsk": {
+    "en": "Go to chapter %1$d?",
+    "es": "¿Ir al capítulo %1$d?"
+  },
+  "voiceMoveAsk": {
+    "en": "Go there?",
+    "es": "¿Ir allí?"
+  },
+  "voiceBackAsk": {
+    "en": "Go back?",
+    "es": "¿Volver atrás?"
+  },
+  "voiceForwardAsk": {
+    "en": "Go forward?",
+    "es": "¿Avanzar?"
+  },
+  "voiceReturnAsk": {
+    "en": "Go back to where you were?",
+    "es": "¿Volver a donde estabas?"
+  },
+  "voiceBookmarkAsk": {
+    "en": "Bookmark this place?",
+    "es": "¿Añadir un marcador aquí?"
+  },
+  "voicePauseAsk": {
+    "en": "Pause reading?",
+    "es": "¿Pausar la lectura?"
+  },
+  "voiceReadAsk": {
+    "en": "Read aloud from here?",
+    "es": "¿Leer en voz alta desde aquí?"
+  },
+  "voiceUndoAsk": {
+    "en": "Undo the last one?",
+    "es": "¿Deshacer lo último?"
+  },
+  "commonYes": {
+    "en": "Yes",
+    "es": "Sí"
+  },
+  "commonNo": {
+    "en": "No",
+    "es": "No"
+  },
   "voiceAheadAsk": {
     "en": "That’s past where you’ve read. Go there anyway?",
     "es": "Está más adelante de lo que has leído. ¿Ir de todos modos?"

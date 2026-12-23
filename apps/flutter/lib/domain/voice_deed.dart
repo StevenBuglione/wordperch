@@ -21,6 +21,7 @@ class VoiceDeed {
     this.words,
     this.quote,
     this.undo = false,
+    this.ahead = false,
     this.chapter,
   });
 
@@ -45,13 +46,14 @@ class VoiceDeed {
        },
        reason = reason ?? '',
        undo = undo ?? false,
+       ahead = false,
        words = null,
        quote = null;
 
   final DeedState state;
   final String id, action, reason;
   final String? words, quote;
-  final bool undo;
+  final bool undo, ahead;
   final int? chapter;
 
   static const marks = {'note', 'bookmark'};
@@ -73,6 +75,7 @@ class VoiceDeed {
         words: words,
         quote: quote,
         undo: undo,
+        ahead: ahead,
         chapter: chapter,
       );
 

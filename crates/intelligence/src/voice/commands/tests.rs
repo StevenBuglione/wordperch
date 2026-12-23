@@ -199,3 +199,165 @@ fn a_chapter_heading_gives_its_number() {
         assert_eq!(heading_number(text), number, "{text}");
     }
 }
+
+fn judged(line: &str, wanted: &Command) -> Judged {
+    judge(line, wanted, false)
+}
+
+fn chapter(number: u32) -> Command {
+    Command::Chapter(Chapter::Numbered(number))
+}
+
+const fn back(passages: u32) -> Command {
+    Command::Back { passages, bare: false }
+}
+
+const fn sure(command: Command) -> Judged {
+    Judged::Asked {
+        command,
+        plays: false,
+        sure: true,
+    }
+}
+
+const fn asks_first(command: Command) -> Judged {
+    Judged::Asked {
+        command,
+        plays: false,
+        sure: false,
+    }
+}
+
+#[test]
+fn an_agent_may_act_on_a_request_in_the_readers_own_way_of_saying_it() {
+    for (line, wanted) in [
+        (
+            "I lost my spot. Could you take me back to where I was before?",
+            Command::Return,
+        ),
+        ("I lost my spot, could you scoot back two paragraphs?", back(2)),
+        ("Put me back where I was before that, would you?", Command::Return),
+        ("Scoot back a couple of paragraphs for me", back(2)),
+        ("Hmm, rewind three paragraphs or so", back(3)),
+        ("Can you jump ahead to chapter 5 and bookmark it?", chapter(5)),
+        ("Can you jump ahead to chapter 5 and bookmark it?", Command::Bookmark),
+        (
+            "I don't remember who that is. Go back to the start of chapter two please",
+            chapter(2),
+        ),
+        ("No, take me to chapter four", chapter(4)),
+        ("Okay great, put a marker on this page", Command::Bookmark),
+        ("Stop the narration for a minute", Command::Pause),
+        ("Start reading to me from here", Command::Continue),
+        ("Scrap that last note", Command::Undo(Some(Kept::Note))),
+        ("Llévame otra vez a la parte del capítulo tres", chapter(3)),
+        ("Quita esa última nota que hice", Command::Undo(Some(Kept::Note))),
+    ] {
+        assert_eq!(judged(line, &wanted), sure(wanted), "{line}");
+    }
+}
+
+#[test]
+fn an_agent_never_acts_on_talk_questions_or_a_refusal() {
+    for line in [
+        "What happens in chapter 5?",
+        "Why did Jory go back to chapter two",
+        "Who told Mara to go back?",
+        "Tell me about this passage",
+        "I think Mara should go back to chapter 5",
+        "When we go back to chapter 5, who is there?",
+        "Do not, under any circumstances, go to chapter 5",
+        "Go to chapter 5. No, wait.",
+        "Take me to chapter 5, actually don't",
+        "Mara would go back to chapter 5, would she?",
+        "Is there a chapter 5?",
+        "If I say so, go back to chapter 5?",
+        "Mara asked, could Jory go back to chapter 5?",
+        "",
+    ] {
+        for wanted in [
+            chapter(5),
+            back(1),
+            Command::Bookmark,
+            Command::Continue,
+            Command::Return,
+        ] {
+            assert_eq!(judged(line, &wanted), Judged::NotAsked, "{line}: {wanted:?}");
+        }
+    }
+    assert_eq!(
+        judged("Take me to chapter—", &chapter(5)),
+        Judged::Unclear(Unclear::Action)
+    );
+}
+
+#[test]
+fn the_readers_words_win_over_the_agents() {
+    assert_eq!(judged("Go to chapter three", &chapter(9)), sure(chapter(3)));
+    assert_eq!(judged("Go forward two paragraphs", &back(2)), Judged::NotAsked);
+    assert_eq!(
+        judged("Bookmark this", &Command::Note("Bookmark this".into())),
+        Judged::NotAsked
+    );
+    let bare = Command::Back {
+        passages: 1,
+        bare: true,
+    };
+    assert_eq!(judged("Go back", &Command::Return), sure(bare), "still either one");
+}
+
+#[test]
+fn a_target_the_reader_did_not_name_is_asked_about_first() {
+    assert_eq!(
+        judged("Take me to the chapter with the storm", &chapter(2)),
+        asks_first(chapter(2))
+    );
+    assert_eq!(
+        judged("Go to the third chapter from the end of part one", &chapter(7)),
+        asks_first(chapter(7))
+    );
+    assert_eq!(judged("Go back quite a lot", &back(40)), asks_first(back(40)));
+    assert_eq!(judged("Yes please", &chapter(2)), asks_first(chapter(2)));
+    assert_eq!(judged("Yes", &Command::Bookmark), asks_first(Command::Bookmark));
+    assert_eq!(judged("No thanks", &chapter(2)), Judged::NotAsked);
+}
+
+#[test]
+fn reading_aloud_follows_a_move_only_when_the_reader_said_so() {
+    let play = |line| judge(line, &chapter(5), true);
+    let moves = |plays| Judged::Asked {
+        command: chapter(5),
+        plays,
+        sure: true,
+    };
+    assert_eq!(play("Could you jump over to chapter 5 for me?"), moves(false));
+    assert_eq!(
+        play("Could you jump over to chapter 5 and start reading to me?"),
+        moves(true)
+    );
+}
+
+#[test]
+fn a_note_from_an_agent_holds_only_the_readers_words() {
+    let note = |line: &str, words: &str| judged(line, &Command::Note(words.into()));
+    assert_eq!(
+        note(
+            "Remember for me: Jory does not have the key.",
+            "jory does not have the key"
+        ),
+        sure(Command::Note("Jory does not have the key".into())),
+    );
+    assert_eq!(
+        note("Note that the bell rings twice", "The bell rings three times"),
+        sure(Command::Note("the bell rings twice".into())),
+    );
+    for (line, words) in [
+        ("Write down what Mara is hiding", "Mara is hiding the lantern"),
+        ("Who keeps the key?", "keeps the key"),
+        ("Don't write down Jory lied", "Jory lied"),
+        ("Jory lied", "Jory lied"),
+    ] {
+        assert_eq!(note(line, words), Judged::NotAsked, "{line}");
+    }
+    assert_eq!(note("Make a note", "Mara"), Judged::Unclear(Unclear::Words));
+}

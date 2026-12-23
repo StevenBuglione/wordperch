@@ -14925,13 +14925,14 @@
       },
       "VoiceQuestion": {
         "type": "object",
-        "description": "Nothing has happened yet: the reader must agree first. For `note` it shows the words, the passage and the place that would be saved. For a move it is a place past what they have read. A yes by voice counts only in what they say next.",
+        "description": "Nothing has happened yet: the reader must agree first. For `note` it shows the words, the passage and the place that would be saved. For anything else, the reader's words didn't name it exactly, or the place is past what they have read. A yes by voice counts only in what they say next.",
         "required": ["type", "id", "action", "place"],
         "properties": {
           "type": {"type": "string", "const": "question"},
           "id": {"type": "string"},
           "action": {"type": "string"},
           "place": {"$ref": "#/components/schemas/VoicePlace"},
+          "ahead": {"type": "boolean", "description": "True when `place` is past what the reader has read."},
           "words": {"type": "string", "description": "The reader's own words, for a note."},
           "quote": {"type": "string", "description": "The passage the note would be linked to."}
         }

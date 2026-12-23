@@ -1,3 +1,5 @@
+const TYPED: u32 = u32::MAX;
+
 #[derive(Debug, Clone, Default)]
 pub struct ActionGate {
     offered: Vec<String>,
@@ -49,6 +51,20 @@ impl ActionGate {
         if turn == self.newest && self.turn.is_none() {
             self.turn = self.before.take();
         }
+    }
+
+    pub const fn wrote(&mut self) {
+        self.turn = Some(TYPED);
+        self.before = None;
+        self.taken = true;
+    }
+
+    pub const fn current(&self) -> Option<u32> {
+        self.turn
+    }
+
+    pub const fn take(&mut self) {
+        self.taken = true;
     }
 
     pub const fn stopped(&mut self) {

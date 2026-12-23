@@ -2,6 +2,7 @@ use rusqlite::{Connection, OptionalExtension as _};
 use wordperch_core::reading::reach::place_ahead;
 use wordperch_core::utf16;
 use wordperch_intelligence_api::voice::Place;
+use wordperch_library_api::notes::Notes as _;
 use wordperch_reading_api::evidence::Evidence as _;
 use wordperch_reading_api::position::Position as _;
 use wordperch_store::Result;
@@ -131,7 +132,12 @@ pub(super) fn step(
     Ok((target, edge))
 }
 
-pub(super) fn chapter(db: &Connection, edition: &str, from: &Place, chapter: Chapter) -> Result<Target> {
+pub(super) fn chapter<C: crate::Config>(
+    db: &Connection,
+    edition: &str,
+    from: &Place,
+    chapter: Chapter,
+) -> Result<Target> {
     let sections = sections(db, edition)?;
     let start = |href: &String| {
         Target::Found(Place {
@@ -146,11 +152,27 @@ pub(super) fn chapter(db: &Connection, edition: &str, from: &Place, chapter: Cha
     };
     Ok(match (chapter, current) {
         (Chapter::Numbered(number), _) => numbered(db, edition, &sections, number)?.map_or(Target::Unknown, start),
+        (Chapter::Listed(number), _) => listed::<C>(db, edition, &sections, number)?.map_or(Target::Unknown, start),
         (_, None) => Target::Unknown,
         (Chapter::Next, Some(at)) => beside(at.checked_add(1), Edge::Last),
         (Chapter::Previous, Some(at)) => beside(at.checked_sub(1), Edge::First),
         (Chapter::Start, Some(at)) => beside(Some(at), Edge::First),
     })
+}
+
+fn listed<'a, C: crate::Config>(
+    db: &Connection,
+    edition: &str,
+    sections: &'a [String],
+    number: u32,
+) -> Result<Option<&'a String>> {
+    let number = i32::try_from(number).ok();
+    for href in sections {
+        if number.is_some() && C::Notes::chapter(db, edition, href)? == number {
+            return Ok(Some(href));
+        }
+    }
+    Ok(None)
 }
 
 fn numbered<'a>(db: &Connection, edition: &str, sections: &'a [String], number: u32) -> Result<Option<&'a String>> {

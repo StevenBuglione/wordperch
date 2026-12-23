@@ -2,13 +2,14 @@ use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
-use tokio::sync::watch;
+use tokio::sync::{mpsc, watch};
 use wordperch_harness_api::{ACTIONS, Conversation, Failure, Input, Outcome, Output, Problem};
 use wordperch_store::Error;
 use wordperch_voice_api::{About, Payer, Talking};
 
 use acting::Acting;
 use answers::Answers;
+use calls::Asked;
 use microphone::Microphone;
 
 use super::{context, instructions, parse, string};
@@ -20,6 +21,9 @@ pub use wordperch_intelligence_api::voice::session::{Incoming, Limits, Outgoing,
 
 mod acting;
 mod answers;
+mod calls;
+mod frames;
+mod kept;
 mod microphone;
 
 const MAX_TEXT: usize = 2_000;
@@ -45,7 +49,7 @@ fn now() -> i64 {
 fn conversation(talk: &Talk, offered: Vec<String>) -> Conversation {
     let voices = &talk.agent.abilities().voices;
     Conversation {
-        instructions: instructions(&offered),
+        instructions: instructions(&offered, talk.agent.abilities().hands_off),
         context: context(&talk.title, &talk.passage),
         language: talk.language.clone(),
         model: None,
@@ -59,6 +63,9 @@ fn conversation(talk: &Talk, offered: Vec<String>) -> Conversation {
 }
 
 fn offered(talk: &Talk) -> Vec<String> {
+    if talk.agent.abilities().hands_off {
+        return Vec::new();
+    }
     let able = &talk.agent.abilities().actions;
     let known = able.iter().filter(|action| ACTIONS.contains(&action.as_str()));
     known
@@ -73,6 +80,8 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
     };
     let started = Instant::now();
     let actions = offered(&talk);
+    let (hands, mut calls) = calls::hands(&talk.book);
+    let seat = talk.reading.tracked.then(|| talk.floor.take(&talk.reader, hands));
     let opened = talk
         .agent
         .open(&talk.reader, conversation(&talk, actions.clone()))
@@ -100,7 +109,8 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
     };
     socket.text(&live.connected()).await;
     handle.step(StepKind::Listening, "Listening", None);
-    let ending = live.run::<C>(talking.as_mut(), socket).await;
+    let ending = live.run::<C>(talking.as_mut(), socket, &mut calls).await;
+    drop(seat);
     talking.close().await;
     settle(&talk, &receipt);
     match ending {
@@ -224,6 +234,7 @@ struct Live<'a> {
 enum Next {
     Frame(Option<Incoming>),
     Told(Option<Output>),
+    Called(Asked),
     Stopped,
     Waited,
 }
@@ -248,7 +259,12 @@ impl Live<'_> {
         connected
     }
 
-    async fn run<C: crate::Config>(&mut self, talking: &mut dyn Talking, socket: &mut impl Wire) -> &'static str {
+    async fn run<C: crate::Config>(
+        &mut self,
+        talking: &mut dyn Talking,
+        socket: &mut impl Wire,
+        calls: &mut mpsc::Receiver<Asked>,
+    ) -> &'static str {
         let mut stop = self.task.stop_signal();
         let mut idle_until = now() + self.limits.idle;
         let end_at = now() + self.limits.max;
@@ -258,6 +274,7 @@ impl Live<'_> {
                 biased;
                 frame = socket.recv() => Next::Frame(frame),
                 output = talking.heard() => Next::Told(output),
+                Some(asked) = calls.recv() => Next::Called(asked),
                 () = stopped(&mut stop) => Next::Stopped,
                 () = tokio::time::sleep(Duration::from_secs(wait.max(1).unsigned_abs())) => Next::Waited,
             };
@@ -274,6 +291,10 @@ impl Live<'_> {
                 Next::Told(Some(output)) => {
                     idle_until = self.patience(&output, idle_until);
                     self.forward::<C>(socket, output).await
+                }
+                Next::Called(asked) => {
+                    idle_until = now() + self.limits.idle;
+                    self.act::<C>(socket, asked).await
                 }
                 Next::Told(None) => self.dropped(socket).await,
                 Next::Stopped => Some("stopped"),
@@ -332,6 +353,7 @@ impl Live<'_> {
                     self.microphone.finish();
                     *idle_until = now() + self.limits.idle;
                     let question = wordperch_core::utf16::take(question, MAX_TEXT);
+                    self.actions.wrote(&question);
                     talking.say(Input::Text(question.into_owned())).await;
                 }
             }
@@ -440,6 +462,13 @@ impl Live<'_> {
         if last || !text.is_empty() {
             socket.text(&frame).await;
         }
+    }
+
+    async fn act<C: crate::Config>(&mut self, socket: &mut impl Wire, asked: Asked) -> Option<&'static str> {
+        for frame in self.actions.called::<C>(asked) {
+            socket.text(&frame).await;
+        }
+        None
     }
 
     async fn dropped(&self, socket: &impl Wire) -> Option<&'static str> {

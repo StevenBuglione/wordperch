@@ -10,16 +10,6 @@ pub const UNDO_SECONDS: i64 = 60 * 60;
 const KEPT_SECONDS: i64 = 24 * 60 * 60;
 
 const NOTE: &str = "note";
-const BOOKMARK: &str = "bookmark";
-
-impl Kept {
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Note => NOTE,
-            Self::Bookmark => BOOKMARK,
-        }
-    }
-}
 
 #[derive(Debug, Clone, Copy)]
 pub struct Saving<'a> {

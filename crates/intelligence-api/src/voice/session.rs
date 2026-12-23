@@ -1,3 +1,4 @@
+use super::acts::Floor;
 use crate::Hosts;
 use crate::config::Config;
 use std::future::Future;
@@ -71,6 +72,7 @@ pub struct Talk<D: Db, I: Hosts<D>> {
     pub language: String,
     pub voice: Option<String>,
     pub actions: Vec<String>,
+    pub floor: Floor,
     pub numbered: bool,
     pub reading: Reading,
     pub live: bool,

@@ -80,7 +80,8 @@ small format of its own and offers two agents.
   passes until Mute, End, leaving, the background or a lost connection. For an older app, Speak opens one window that
   lasts until the sentence is heard, Stop, or 30 seconds. A talk ends after 3 idle minutes or 15 minutes in all.
 - **Records.** The receipt has the agent, the destination and the start and end times. Audio and words are never stored.
-- **Actions.** An agent only proposes, by name. See [Spoken actions](#spoken-actions).
+- **Actions.** An agent only asks for them. The server decides, and the app or the server does them. See
+  [Spoken actions](#spoken-actions).
 
 ## Spoken actions
 
@@ -100,17 +101,37 @@ A reader can ask for nine things by voice. The list is fixed in the plugin SDK (
 
 All the accepted wordings are in [`phrases.rs`](../../../crates/intelligence/src/voice/commands/phrases.rs).
 
+### One implementation, two ways in
+
+Every action is done by the talk's session, in
+[`voice/session/acting.rs`](../../../crates/intelligence/src/voice/session/acting.rs). It is reached in two ways:
+
+- **As a WordPerch tool.** An agent, behind the voice or answering typed messages, calls one of nine
+  [MCP tools](mcp.md#acting-for-the-reader) with arguments the server checks. This is the main way. The agent
+  understands the request, and WordPerch checks it.
+- **The fast path.** A voice with no agent behind it can't call tools. It proposes one of the nine names, and the
+  server reads the target from the reader's words. The table above lists the wording it knows.
+
+A voice that hands its work to an agent says so in `Abilities.hands_off`. WordPerch then ignores proposals, so nothing
+is asked for twice, and its prompt tells the voice to pass requests on and never to say something is done before the
+agent does. The agent's tools are opened with `Turn.spoken`, so the evidence is what the reader just said.
+
+An agent may act on wording outside the table. If the reader's words match the table, their words decide the target, not
+the agent's arguments. If the target isn't in their words, as in “the chapter with the storm”, or they only said
+“yes” to something the agent offered, WordPerch asks on the screen first.
+
 **Two keys.** An action happens only when both agree:
 
-1. The agent proposes its name for the reader's latest finished sentence. It can't send a place or any text.
-2. The reader's own words, as the server heard them, fit the whole of one wording for that same name.
+1. The agent asks for it, by tool or by name, for the reader's latest finished sentence.
+2. The reader's own words, as the server heard them, clearly ask for that same action.
 
-So nothing in a book, a note or an answer can start one. The place, the count and the note come from the reader's words.
-A sentence that is unfinished, negated or out of date does nothing. One that doesn't fit gets `unclear`, and the app
-asks. Adding “and start reading” to a move is the only way a move starts playback.
+So nothing in a book, a note or an answer can start one. A note holds only words the reader said. A sentence that is
+unfinished, negated or out of date does nothing. On the fast path, one that doesn't fit gets `unclear` and the app asks.
+An agent is told what is unclear and asks for itself. Adding “and start reading” to a move is the only way a move starts playback.
 
 **Before anything happens** the server checks that the reader is still signed in, that this is their newest talk, that
-the book isn't private and that its edition hasn't changed. A move past what the reader has read asks first.
+the book isn't private and that its edition hasn't changed. A move past what the reader has read asks first, with
+`ahead` in the `question`.
 
 **Moves** are done by the app. The server sends `action` with an `id` and a `place`. The app moves and answers
 `performed` with where the reader really is. Only then does the server send `outcome`, and the app shows **Back to where
@@ -141,9 +162,8 @@ The talk stays about the passage it opened with, even after a move.
 - **Ending** a conversation without a command never changes the reading position.
 
 An app must send `tracked: true` in `open` to get all this. Older apps are offered only `bookmark`, which they save
-themselves. **Codex Talk offers no actions yet.** Its voice is told the list in its prompt, so it needs a live check
-first. To turn them on, set `actions` in
-[`CodexProvider::voice`](../../../crates/intelligence/src/providers/codex/voice.rs).
+themselves, and tools can't act in them. **Codex Talk proposes nothing.** It is meant to act through the agent behind it,
+once its hand-off is on ([#247](https://github.com/StevenBuglione/wordperch/issues/247)).
 
 ## Consent
 

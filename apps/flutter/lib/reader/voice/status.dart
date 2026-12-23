@@ -54,7 +54,7 @@ extension SpokenStatus on Conversation {
 
 extension DeedWords on VoiceDeed {
   String said(ReaderStrings w) => switch (state) {
-    DeedState.asks => action == 'note' ? w.voiceNoteAsk : w.voiceAheadAsk,
+    DeedState.asks => _question(w),
     DeedState.saving => w.voiceSavingNow,
     DeedState.unknown => w.voiceNotSure,
     DeedState.dismissed => '',
@@ -93,6 +93,34 @@ extension DeedWords on VoiceDeed {
       _ when action == 'bookmark' => w.voiceBookmarkFailed,
       _ => w.voiceActFailed,
     },
+  };
+
+  String _question(ReaderStrings w) => switch (action) {
+    'note' => w.voiceNoteAsk,
+    'bookmark' => w.voiceBookmarkAsk,
+    'pause' => w.voicePauseAsk,
+    'continue' => w.voiceReadAsk,
+    'undo' => w.voiceUndoAsk,
+    _ when ahead => w.voiceAheadAsk,
+    'return' => w.voiceReturnAsk,
+    'back' => w.voiceBackAsk,
+    'forward' => w.voiceForwardAsk,
+    _ => switch (chapter) {
+      null => w.voiceMoveAsk,
+      final number => w.voiceChapterAsk(number),
+    },
+  };
+
+  String yes(ReaderStrings w) => switch (action) {
+    'note' => w.commonSave,
+    'bookmark' || 'pause' || 'continue' || 'undo' => w.commonYes,
+    _ => w.voiceAheadGo,
+  };
+
+  String no(ReaderStrings w) => switch (action) {
+    'note' => w.commonCancel,
+    'bookmark' || 'pause' || 'continue' || 'undo' => w.commonNo,
+    _ => w.voiceAheadStay,
   };
 
   String _edge(ReaderStrings w) =>

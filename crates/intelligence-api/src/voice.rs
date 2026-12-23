@@ -3,6 +3,7 @@ use crate::config::Config;
 use serde_json::{Map, Value};
 use wordperch_core::db::Db;
 use wordperch_core::utf16;
+pub mod acts;
 pub mod session;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

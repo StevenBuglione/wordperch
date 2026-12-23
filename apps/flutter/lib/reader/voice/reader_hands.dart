@@ -8,6 +8,7 @@ typedef ReaderPlace = ({String href, int offset});
 abstract interface class ReaderHands {
   ReaderPlace get place;
   int get chapter;
+  int? chapterAt(String href);
   bool get playing;
   Future<bool> go(ReaderPlace to);
   Future<bool> play();
@@ -30,6 +31,12 @@ class SessionHands implements ReaderHands {
 
   @override
   int get chapter => reader.section + 1;
+
+  @override
+  int? chapterAt(String href) {
+    final section = reader.edition.chapters.indexOf(href);
+    return section < 0 ? null : section + 1;
+  }
 
   @override
   bool get playing =>

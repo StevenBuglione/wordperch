@@ -18,6 +18,8 @@ class Hands implements ReaderHands {
   @override
   int chapter = 1;
   @override
+  int? chapterAt(String href) => 1;
+  @override
   bool playing = false;
   bool stuck = false;
   int refreshed = 0;
@@ -107,6 +109,27 @@ void main() {
       quote: 'Gamma three.',
     ),
   );
+
+  test('a question says what a yes would do', () {
+    void asks(String action, {bool? ahead}) => deeds.asked(
+      VoiceQuestion(
+        id: 'q-$action',
+        action: action,
+        place: const VoicePlace(href: 'c1', offset: 0),
+        ahead: ahead,
+      ),
+    );
+    asks('chapter');
+    expect(deeds.latest?.said(w), 'Go to chapter 1?');
+    asks('chapter', ahead: true);
+    expect(deeds.latest?.said(w), startsWith('That’s past where you’ve read.'));
+    asks('bookmark');
+    expect(deeds.latest?.said(w), 'Bookmark this place?');
+    expect(deeds.latest?.yes(w), 'Yes');
+    deeds.answer(yes: true);
+    expect(sent.single, {'type': 'confirm', 'id': 'q-bookmark', 'yes': true});
+    expect(deeds.latest?.state, DeedState.saving);
+  });
 
   test(
     'a move reports where the reader really is and keeps the way back',

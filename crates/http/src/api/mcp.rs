@@ -133,6 +133,7 @@ async fn turn_reply<S: Services>(
 ) -> Reply {
     let caller = Caller::Turn {
         book: grant.book.is_some(),
+        acts: grant.acts,
     };
     match S::McpRpc::handle(version, too_large, parsed, caller) {
         Outcome::Reply(reply) => reply,

@@ -11,6 +11,8 @@ mod actions;
 mod agents;
 #[path = "../../../plugins/harnesses/codex/src/service.rs"]
 mod app_server;
+#[path = "intelligence_voice/asking.rs"]
+mod asking;
 #[path = "intelligence_voice/delay.rs"]
 mod delay;
 #[path = "../../../plugins/samples/hello-talk/src/service.rs"]

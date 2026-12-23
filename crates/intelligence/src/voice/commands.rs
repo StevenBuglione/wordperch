@@ -1,3 +1,4 @@
+mod asks;
 mod phrases;
 mod words;
 
@@ -7,36 +8,10 @@ mod tests;
 use phrases::Says;
 use words::{Word, clauses, number, ordinal, plain};
 
+pub use asks::{Judged, judge};
 pub(super) use words::heading_number;
 
-const MOST_PASSAGES: u32 = 50;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Chapter {
-    Numbered(u32),
-    Next,
-    Previous,
-    Start,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kept {
-    Note,
-    Bookmark,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Command {
-    Pause,
-    Continue,
-    Back { passages: u32, bare: bool },
-    Forward { passages: u32 },
-    Chapter(Chapter),
-    Return,
-    Bookmark,
-    Note(String),
-    Undo(Option<Kept>),
-}
+pub use wordperch_intelligence_api::voice::acts::{Chapter, Command, Kept, MOST_PASSAGES};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unclear {
@@ -52,44 +27,6 @@ pub enum Asked {
     Clearly { command: Command, plays: bool },
     Unclearly(Unclear),
     Declined,
-}
-
-impl Command {
-    pub const fn name(&self) -> &'static str {
-        match self {
-            Self::Pause => "pause",
-            Self::Continue => "continue",
-            Self::Back { .. } => "back",
-            Self::Forward { .. } => "forward",
-            Self::Chapter(_) => "chapter",
-            Self::Return => "return",
-            Self::Bookmark => "bookmark",
-            Self::Note(_) => "note",
-            Self::Undo(_) => "undo",
-        }
-    }
-
-    pub fn agrees(&self, proposed: &str) -> bool {
-        self.name() == proposed
-            || match self {
-                Self::Return => matches!(proposed, "back" | "undo"),
-                Self::Chapter(_) => matches!(proposed, "back" | "forward"),
-                Self::Undo(_) => proposed == "return",
-                Self::Pause
-                | Self::Continue
-                | Self::Back { .. }
-                | Self::Forward { .. }
-                | Self::Bookmark
-                | Self::Note(_) => false,
-            }
-    }
-
-    pub const fn moves(&self) -> bool {
-        matches!(
-            self,
-            Self::Back { .. } | Self::Forward { .. } | Self::Chapter(_) | Self::Return
-        )
-    }
 }
 
 pub fn read(line: &str, proposed: &str) -> Asked {

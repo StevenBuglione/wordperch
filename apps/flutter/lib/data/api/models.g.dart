@@ -15812,6 +15812,7 @@ final class VoiceQuestion extends VoiceServerMessage {
     required this.id,
     required this.action,
     required this.place,
+    this.ahead,
     this.words,
     this.quote,
   });
@@ -15822,6 +15823,7 @@ final class VoiceQuestion extends VoiceServerMessage {
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     action: switch (json['action']) { final v? => v as String, _ => throw const FormatException('action') },
     place: switch (json['place']) { final v? => VoicePlace.fromJson(v as Json), _ => throw const FormatException('place') },
+    ahead: switch (json['ahead']) { null => null, final v => v as bool },
     words: switch (json['words']) { null => null, final v => v as String },
     quote: switch (json['quote']) { null => null, final v => v as String },
   );
@@ -15829,6 +15831,7 @@ final class VoiceQuestion extends VoiceServerMessage {
   final String id;
   final String action;
   final VoicePlace place;
+  final bool? ahead;
   final String? words;
   final String? quote;
 
@@ -15838,6 +15841,7 @@ final class VoiceQuestion extends VoiceServerMessage {
     'id': id,
     'action': action,
     'place': place.toJson(),
+    if (ahead != null) 'ahead': ahead!,
     if (words != null) 'words': words!,
     if (quote != null) 'quote': quote!,
   };

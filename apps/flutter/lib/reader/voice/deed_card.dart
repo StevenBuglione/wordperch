@@ -20,15 +20,8 @@ class DeedCard extends StatelessWidget {
       final line = deed?.said(w) ?? '';
       final buttons = [
         if (deed != null && deed.asks) ...[
-          _Choice(
-            deed.action == 'note' ? w.commonSave : w.voiceAheadGo,
-            () => deeds.answer(yes: true),
-            filled: true,
-          ),
-          _Choice(
-            deed.action == 'note' ? w.commonCancel : w.voiceAheadStay,
-            () => deeds.answer(yes: false),
-          ),
+          _Choice(deed.yes(w), () => deeds.answer(yes: true), filled: true),
+          _Choice(deed.no(w), () => deeds.answer(yes: false)),
         ] else ...[
           if (deed != null && deed.undoable) _Choice(w.voiceUndo, deeds.undo),
           if (deed?.state == DeedState.unknown)

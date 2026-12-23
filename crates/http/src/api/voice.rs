@@ -209,6 +209,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         language: open.language,
         voice: picked.voice,
         actions: open.actions,
+        floor: api.floor.clone(),
         numbered: open.numbered,
         reading: voice::session::Reading {
             href: open.href,

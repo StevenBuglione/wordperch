@@ -17,6 +17,7 @@ use wordperch_intelligence::providers::hosting::Hosting;
 use wordperch_intelligence::tasks::store::Tasks;
 use wordperch_intelligence::voice::session::{Limits, Reading};
 use wordperch_intelligence::voice::{self, Incoming, Outgoing, Talk, Wire};
+use wordperch_intelligence_api::voice::acts::Floor;
 
 #[derive(Debug)]
 pub(crate) struct Socket {
@@ -65,6 +66,7 @@ pub(crate) struct World {
     pub(crate) provider: CodexProvider,
     pub(crate) tasks: Arc<Tasks>,
     pub(crate) image: String,
+    pub(crate) floor: Floor,
 }
 
 pub(crate) fn database(dir: &std::path::Path) -> Arc<Store> {
@@ -152,6 +154,7 @@ pub(crate) async fn world() -> World {
         provider,
         tasks,
         image,
+        floor: Floor::default(),
     }
 }
 
@@ -293,6 +296,7 @@ impl World {
             language: "en".into(),
             voice: None,
             actions: wordperch_harness_api::ACTIONS.map(str::to_owned).to_vec(),
+            floor: self.floor.clone(),
             numbered,
             reading,
             live,

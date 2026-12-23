@@ -87,6 +87,14 @@ class VoiceDeeds extends ChangeNotifier {
       action: question.action,
       words: question.words,
       quote: question.quote,
+      ahead: question.ahead ?? false,
+      chapter: switch (question.action) {
+        'chapter' ||
+        'back' ||
+        'forward' ||
+        'return' => hands.chapterAt(question.place.href),
+        _ => null,
+      },
     ),
   );
 

@@ -334,7 +334,7 @@ pub struct VoiceConfirm {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[wire(
-    description = "Nothing has happened yet: the reader must agree first. For `note` it shows the words, the passage and the place that would be saved. For a move it is a place past what they have read. A yes by voice counts only in what they say next."
+    description = "Nothing has happened yet: the reader must agree first. For `note` it shows the words, the passage and the place that would be saved. For anything else, the reader's words didn't name it exactly, or the place is past what they have read. A yes by voice counts only in what they say next."
 )]
 pub struct VoiceQuestion {
     #[wire(constant = "question")]
@@ -342,6 +342,10 @@ pub struct VoiceQuestion {
     pub id: String,
     pub action: String,
     pub place: VoicePlace,
+    #[wire(description = "True when `place` is past what the reader has read.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub ahead: Option<bool>,
     #[wire(description = "The reader's own words, for a note.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]

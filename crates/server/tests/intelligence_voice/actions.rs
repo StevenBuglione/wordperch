@@ -79,7 +79,7 @@ fn every() -> Vec<String> {
     ACTIONS.map(str::to_owned).to_vec()
 }
 
-fn scripted() -> (mpsc::UnboundedSender<Output>, Arc<dyn VoiceAgent>) {
+fn scripted(hands_off: bool) -> (mpsc::UnboundedSender<Output>, Arc<dyn VoiceAgent>) {
     let (agent, lines) = mpsc::unbounded_channel();
     let named = |name: &str| name.to_owned();
     let about = About {
@@ -100,7 +100,8 @@ fn scripted() -> (mpsc::UnboundedSender<Output>, Arc<dyn VoiceAgent>) {
         codes: Codes::default(),
     };
     let abilities = Abilities {
-        actions: every(),
+        actions: if hands_off { Vec::new() } else { every() },
+        hands_off,
         ..Abilities::default()
     };
     let voice = Scripted {
@@ -113,13 +114,19 @@ fn scripted() -> (mpsc::UnboundedSender<Output>, Arc<dyn VoiceAgent>) {
 
 impl Session {
     pub(crate) async fn open(world: &World, reader: &str, reading: Reading) -> Self {
-        let (agent, voice) = scripted();
+        let (agent, voice) = scripted(false);
         let device = world.talk_reading(voice, reader, Limits::default(), true, reading);
         Self::connected(device, agent).await
     }
 
+    pub(crate) async fn behind(world: &World, reading: Reading) -> Self {
+        let (agent, voice) = scripted(true);
+        let device = world.talk_reading(voice, "ann", Limits::default(), true, reading);
+        Self::connected(device, agent).await
+    }
+
     pub(crate) async fn live(world: &World, reading: Reading) -> Self {
-        let (agent, voice) = scripted();
+        let (agent, voice) = scripted(false);
         Self::connected(world.live_reading(voice, reading), agent).await
     }
 
@@ -320,7 +327,7 @@ async fn a_place_past_the_confirmed_reading_is_asked_about_first() {
     let question = talk.asks("Go to chapter three.", "chapter").await;
     assert_eq!(
         question,
-        json!({"type": "question", "id": question["id"], "action": "chapter", "place": {"href": "c3.xhtml", "offset": 0}})
+        json!({"type": "question", "id": question["id"], "action": "chapter", "ahead": true, "place": {"href": "c3.xhtml", "offset": 0}})
     );
     talk.says("No.").await;
     assert_eq!(talk.device.json().await["state"], "dismissed");
