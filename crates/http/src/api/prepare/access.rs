@@ -62,11 +62,7 @@ pub(in crate::api) async fn open<S: Services>(
     book: &str,
 ) -> Result<Readable<S::KavitaClient>, Stop> {
     let opened = async {
-        let (p, b) = (reader.grant.id.clone(), book.to_owned());
-        let loan = api
-            .db(move |store| store.write(|tx| S::LibraryLoans::open(tx, &p, &b, now())))
-            .await?;
-        let readable = if let Some(loan) = loan {
+        let readable = if let Some(loan) = super::super::book::open_loan(api, reader, book).await? {
             with_loan(api, reader, loan).await?
         } else {
             let (own, order) = own_copy(api, reader, book, true).await?;

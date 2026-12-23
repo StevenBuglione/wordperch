@@ -18,6 +18,11 @@ impl wordperch_library_api::home::editions::Editions<Sqlite> for crate::Library 
     }
 
     #[inline]
+    fn kept(db: &Connection, day: Date) -> Result<Option<Edition>> {
+        super::kept(db, day)
+    }
+
+    #[inline]
     fn for_day(db: &Connection, connection: &str, day: Date, now: i64) -> Result<Edition> {
         super::for_day(db, connection, day, now)
     }

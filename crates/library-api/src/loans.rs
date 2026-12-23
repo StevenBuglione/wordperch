@@ -44,6 +44,7 @@ pub struct Candidate {
 
 pub trait Loans<D: Db> {
     fn expire(db: &D::Conn, now: i64) -> Result<(), D::Failure>;
+    fn overdue(db: &D::Conn, now: i64) -> Result<bool, D::Failure>;
     fn open(db: &D::Conn, borrower: &str, book: &str, now: i64) -> Result<Option<Loan>, D::Failure>;
     fn by_id(db: &D::Conn, id: &str, now: i64) -> Result<Option<Loan>, D::Failure>;
     fn borrowed(db: &D::Conn, borrower: &str, now: i64) -> Result<Vec<Loan>, D::Failure>;

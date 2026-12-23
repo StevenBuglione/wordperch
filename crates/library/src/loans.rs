@@ -44,6 +44,14 @@ pub fn expire(db: &Connection, now: i64) -> Result<()> {
     Ok(())
 }
 
+pub fn overdue(db: &Connection, now: i64) -> Result<bool> {
+    Ok(db.query_row_cached(
+        "SELECT EXISTS(SELECT 1 FROM book_loan WHERE ended_at IS NULL AND due_at<=?)",
+        [now],
+        |r| r.get(0),
+    )?)
+}
+
 pub fn open(db: &Connection, borrower: &str, book: &str, now: i64) -> Result<Option<Loan>> {
     expire(db, now)?;
     Ok(list(db, "AND borrower_id=? AND book_id=?", &[borrower, book])?

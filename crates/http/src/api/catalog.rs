@@ -36,6 +36,7 @@ use wordperch_store::{Error, now};
 use zeroize::Zeroizing;
 
 use super::account::{Call, Private, Stop, early, finish, ok, token};
+use super::catalog_sync::KIND;
 use super::{Api, browse, lists};
 use crate::Services;
 use wordperch_jobs_api::{Queue as _, Submission};
@@ -359,27 +360,24 @@ async fn refresh<S: Services>(api: &Arc<Api<S>>, connection: &str, principal: &s
     let (c, p) = (connection.to_owned(), principal.to_owned());
     let id = wordperch_store::uuid()?;
     api.db(move |store| {
-        store.write(|tx| {
-            let last = S::LibraryCatalogSync::state(tx, &p, &c)?;
-            let upgraded = first && S::LibraryCatalogSync::outdated(tx, &c)?;
-            let now = now();
-            if last.as_ref().is_some_and(|last| synced_lately(last, upgraded, now)) {
-                return Ok(());
-            }
-            let subject = format!("{c}/{p}");
-            S::Jobs::submit(
-                tx,
-                Submission {
-                    id: &id,
-                    kind: "catalog_sync",
-                    subject: &subject,
-                    title: "Sync the library",
-                    principal: Some(&p),
-                },
-                now,
-            )?;
-            Ok(())
-        })
+        let (now, subject) = (now(), format!("{c}/{p}"));
+        let due = store.read(|db| {
+            let last = S::LibraryCatalogSync::state(db, &p, &c)?;
+            let upgraded = first && S::LibraryCatalogSync::outdated(db, &c)?;
+            let lately = last.is_some_and(|last| synced_lately(&last, upgraded, now));
+            Ok::<_, Error>(!lately && S::Jobs::open_state(db, KIND, &subject)?.is_none())
+        })?;
+        if !due {
+            return Ok(());
+        }
+        let job = Submission {
+            id: &id,
+            kind: KIND,
+            subject: &subject,
+            title: "Sync the library",
+            principal: Some(&p),
+        };
+        store.write(|tx| Ok(S::Jobs::submit(tx, job, now).map(drop)?))
     })
     .await?;
     Ok(())

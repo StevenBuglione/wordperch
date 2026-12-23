@@ -19,7 +19,7 @@ use zeroize::Zeroizing;
 use super::Api;
 use crate::Services;
 
-const KIND: &str = "catalog_sync";
+pub(super) const KIND: &str = "catalog_sync";
 const LANES: usize = 8;
 const LISTED_AT_ONCE: usize = 1_000;
 const STORED_AT_ONCE: usize = 8;

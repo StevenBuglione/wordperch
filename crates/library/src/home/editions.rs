@@ -158,18 +158,21 @@ pub fn forget(db: &Connection, today: Date, from: Date, to: Option<Date>) -> Res
     Ok(())
 }
 
-pub fn for_day(db: &Connection, connection: &str, day: Date, now: i64) -> Result<Edition> {
-    let s = settings(db)?;
-    if let Some(frozen) = &s.frozen {
+pub fn kept(db: &Connection, day: Date) -> Result<Option<Edition>> {
+    if let Some(frozen) = &settings(db)?.frozen {
         let frozen = Date::parse(frozen).ok_or(Error::Internal("the frozen Home edition's day is not a date"))?;
         if let Some(kept) = stored(db, frozen)? {
-            return Ok(kept);
+            return Ok(Some(kept));
         }
     }
-    if let Some(kept) = stored(db, day)? {
+    Ok(stored(db, day)?)
+}
+
+pub fn for_day(db: &Connection, connection: &str, day: Date, now: i64) -> Result<Edition> {
+    if let Some(kept) = kept(db, day)? {
         return Ok(kept);
     }
-    let edition = rules(db, connection, day, &s)?;
+    let edition = rules(db, connection, day, &settings(db)?)?;
     save(db, &edition, now)?;
     Ok(edition)
 }

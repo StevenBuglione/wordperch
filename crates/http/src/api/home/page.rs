@@ -263,7 +263,12 @@ async fn edition<S: Services>(
         None => S::LibraryHomeEditions::today(now),
     };
     let edition = api
-        .db(move |store| store.write(|tx| S::LibraryHomeEditions::for_day(tx, &connection, day, now)))
+        .db(move |store| {
+            if let Some(kept) = store.read(|db| S::LibraryHomeEditions::kept(db, day))? {
+                return Ok(kept);
+            }
+            store.write(|tx| S::LibraryHomeEditions::for_day(tx, &connection, day, now))
+        })
         .await
         .ok();
     Ok((day, edition))

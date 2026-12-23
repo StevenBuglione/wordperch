@@ -6,9 +6,11 @@
 
 use std::collections::{HashMap, HashSet};
 use std::io::Read as _;
+use std::time::Instant;
 
 use flate2::read::GzDecoder;
 use serde_json::{Value, json};
+use wordperch_store::BUSY_TIMEOUT;
 use wordperch_testkit::large::Library;
 
 #[path = "large_library/server.rs"]
@@ -329,6 +331,33 @@ fn a_refresh_reads_only_what_changed_and_the_catalog_answers_meanwhile() {
     server.kavita.release_details();
     server.refreshed();
     assert_eq!(server.kavita.take_calls().get("Series/series-detail"), Some(&3));
+}
+
+#[test]
+fn browsing_during_a_refresh_waits_for_no_writer() {
+    let server = Server::started(FEW_BOOKS);
+    let asks = ["home", "books?sort=title", "search?query=lantern", "series", "authors"];
+    for path in asks {
+        server.get(0, path);
+    }
+    server.kavita.change(|library| {
+        let id = library.listed().next().unwrap().id;
+        library.revise(id, CHANGED[1]);
+    });
+    server.kavita.hold_details();
+    server.begin_refresh();
+    server.until("the refresh is under way", || server.kavita.details_waiting() == 1);
+    let writer = server.database();
+    writer.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let asked = Instant::now();
+    for path in asks {
+        server.get(0, path);
+    }
+    let taken = asked.elapsed();
+    writer.execute_batch("ROLLBACK").unwrap();
+    server.kavita.release_details();
+    assert!(taken < BUSY_TIMEOUT, "a reader waited {taken:?} for the writer");
+    server.refreshed();
 }
 
 #[test]
