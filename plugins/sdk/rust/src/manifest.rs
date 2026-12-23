@@ -5,6 +5,7 @@ use crate::text::{blank, length};
 
 pub mod declared;
 mod harness;
+mod pages;
 mod protocol;
 mod supply;
 mod terminal;
@@ -16,6 +17,7 @@ pub use declared::{
 };
 
 pub use harness::{Argument, HarnessSpec, Launch, ToolServer, Values};
+pub use pages::{Checkbox, Page, VendorChoice, VendorLink, VendorQuestion};
 pub use protocol::{Guard, Protocol};
 pub use supply::{LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};
 pub use terminal::{OwnerOnly, Phrases, StatusReport, Terminal};

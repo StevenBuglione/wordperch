@@ -81,11 +81,17 @@ fn a_harness_section_has_the_fields_the_sdk_reads() {
     supply["disclosure"] = json!({"adultsOnly": true, "points": ["Example keeps what you send."],
         "manage": "https://example.com/apps"});
     let given = &mut manifest["harness"];
+    given["supply"]["question"] = json!({"points": ["Example warns that programs make mistakes."],
+        "links": [{"label": "Terms", "address": "https://example.com/terms"}],
+        "choice": {"label": "Share", "about": "Example keeps what you say.", "reach": "It applies everywhere."}});
     given["terminal"] = json!({
         "keys": {"start": "/talk\r", "stop": "/quiet\r"},
         "status": {"command": "agent-status", "state": "/state", "version": "/version", "asking": "/asking",
             "transcript": "/transcript"},
         "phrases": {"started": ["Listening now"], "stopped": ["Voice is off"], "refused": ["Voice isn't here"]},
+        "pages": [{"name": "terms", "shows": ["Terms"], "press": "enter", "box": {"text": "I agree", "ticked": "[x]",
+            "hint": "enter Toggle", "toggle": "enter", "focus": ">", "moves": ["down"], "button": "[Done]",
+            "others": ["[Back]"]}}],
         "record": ["parec"], "play": ["paplay"], "patienceSeconds": 8, "environment": {"AGENT_VOICE": "1"},
         "files": {".agent/tools.json": {"url": "$toolsUrl", "token": "$toolsToken"}},
         "rules": ".agent/RULES.md"});
@@ -97,6 +103,8 @@ fn a_harness_section_has_the_fields_the_sdk_reads() {
         "/supply",
         "/supply/limits",
         "/supply/disclosure",
+        "/supply/question",
+        "/supply/question/choice",
         "/task",
         "/terminal",
         "/terminal/status",

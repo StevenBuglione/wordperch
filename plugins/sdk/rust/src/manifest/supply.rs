@@ -3,6 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use super::pages::VendorQuestion;
+
 const PLATFORMS: [&str; 2] = ["linux/amd64", "linux/arm64"];
 const MOST_MEMORY_MIB: i64 = 2048;
 const LEAST_MEMORY_MIB: i64 = 256;
@@ -51,6 +53,8 @@ pub struct Supply {
     pub sign_out: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disclosure: Option<Disclosure>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub question: Option<VendorQuestion>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -133,11 +137,11 @@ fn is_version(arguments: &[String]) -> bool {
     matches!(arguments, [only] if only == "--version")
 }
 
-fn label(text: &str) -> bool {
+pub(super) fn label(text: &str) -> bool {
     !text.trim().is_empty() && text.chars().count() <= 60 && !text.chars().any(char::is_control)
 }
 
-fn address(text: &str) -> bool {
+pub(super) fn address(text: &str) -> bool {
     text.len() <= 300
         && text
             .strip_prefix("https://")
@@ -252,6 +256,7 @@ impl Supply {
     pub(super) fn is_newer(&self) -> bool {
         !self.files.is_empty()
             || self.disclosure.is_some()
+            || self.question.is_some()
             || self.downloads.values().any(|download| !download.sha512.is_empty())
     }
 
@@ -269,6 +274,7 @@ impl Supply {
         self.sandboxed(&mut out);
         self.signed_in(account, &mut out);
         out.extend(self.disclosure.iter().flat_map(Disclosure::problems));
+        out.extend(self.question.iter().flat_map(VendorQuestion::problems));
         out
     }
 
@@ -390,6 +396,7 @@ mod tests {
             sign_in: ProgramSignIn::None,
             sign_out: None,
             disclosure: None,
+            question: None,
         }
     }
 

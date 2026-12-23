@@ -77,6 +77,7 @@ unmodified program a terminal and a sound device, and exchanges JSON lines with 
 | `keys` | The only text that can be typed, by name. `start` and `stop` are required. No message can carry other text. |
 | `status` | The command the program runs when its state changes, and where that JSON has the state, version, permission question and transcript path. Nothing else in it leaves the container. |
 | `phrases` | Exact words on the screen, only for what the status doesn't say: voice started, stopped or refused |
+| `pages` | Screens the program may show before it's ready, such as a welcome page, with their exact words and the one key that ends each. At most one has a `box`, which belongs to [`supply.question`](#a-question-the-vendor-asks). |
 | `record`, `play` | The sound tools the program starts. The helper answers to those names, takes any rate and resamples to 24 kHz. |
 | `patienceSeconds` | How long to wait for the program before giving up with a plain message |
 | `environment`, `files`, `rules` | What a conversation adds to the program's surroundings. The files get `$toolsUrl` and `$toolsToken`, and are put back when the conversation ends. |
@@ -100,6 +101,28 @@ the `version` the reader was shown, which is the SHA-256 of the program's name, 
 older version is refused with `agreement_changed`, and a missing `adult` with `adults_only` where it is needed. The answer
 is kept in `reader_ai_agreement`. A changed disclosure asks again, and a confirmed sign-out deletes the answer. A TV can't
 agree for a reader.
+
+### A question the vendor asks
+
+Some programs ask something on their own first screen, such as whether the vendor may use the conversations. The answer
+is the reader's. `supply.question` holds what the page says, its links, and the choice with a sentence about where it
+applies. WordPerch shows it after the sign-in with the choice off. `POST /api/v2/me/ai/{provider}/answer` keeps the
+answer in `reader_ai_answer`, and voice is refused with `voice_question_waiting` until there is one.
+
+The helper then answers the program's page with exactly that answer. It checks the page's words, makes the box match,
+checks that nothing else changed and that the button has the focus, and reads the box again right before it presses the
+button. If any of this can't be confirmed, or a screen isn't in `pages`, the start ends within seconds. The reader gets a
+plain message, and the server's log gets the page's name and the check that failed, never what the screen showed.
+
+| State | Meaning |
+| --- | --- |
+| `waiting` | Not answered in WordPerch |
+| `given` | Answered. It is passed on at the first conversation and can still be changed. |
+| `passed` | The program took it. WordPerch can't change it any more. |
+| `elsewhere` | The program became ready without asking, because the account already holds an answer. WordPerch shows no choice of its own. |
+
+Signing out deletes the answer. So does restoring a backup, because an older answer could be a yes that was taken back.
+A changed page or question asks again.
 
 ### WordPerch's tools and the conversation
 

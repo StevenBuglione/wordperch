@@ -175,6 +175,7 @@ pub enum Output {
     Usage(Usage),
     Account(AccountState),
     Models(Vec<Model>),
+    Question(bool),
     Ended(Outcome),
 }
 

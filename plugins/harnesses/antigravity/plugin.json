@@ -255,6 +255,46 @@
           "Live mode isn't available in this session."
         ]
       },
+      "pages": [
+        {
+          "name": "colors",
+          "shows": [
+            "Choose your color scheme:",
+            "> terminal",
+            "↑/↓ Navigate · enter Confirm"
+          ],
+          "press": "enter"
+        },
+        {
+          "name": "terms",
+          "shows": [
+            "Terms of Service & Data Use",
+            "AI coding agents are known to have certain security risks, including autonomous code execution, data exfiltration, prompt injection and supply chain risks.",
+            "Ensure that you monitor and verify all actions taken by the agent.",
+            "Yes, I agree to help improve Antigravity CLI by allowing Google to collect and use my Interactions data, subject to the Google Antigravity CLI Terms of Service and Google Privacy Policy.",
+            "I understand I can choose to opt out later whenever I want via my settings.",
+            "Terms of Service: https://antigravity.google/terms",
+            "Privacy Policy: https://policies.google.com/privacy"
+          ],
+          "press": "enter",
+          "box": {
+            "text": "Yes, I agree to help improve Antigravity CLI by allowing",
+            "ticked": "[x]",
+            "hint": "enter Toggle",
+            "toggle": "enter",
+            "focus": ">",
+            "moves": [
+              "down",
+              "right",
+              "down"
+            ],
+            "button": "[Done]",
+            "others": [
+              "[Previous]"
+            ]
+          }
+        }
+      ],
       "record": [
         "parec"
       ],
@@ -300,7 +340,7 @@
       "points": [
         "WordPerch starts Antigravity's voice by typing its voice command into the program for you. Google's terms don't mention this way of using it.",
         "Google could suspend your access to Antigravity because of it.",
-        "People at Google may review what you say and the answers, and Google uses them to improve its products."
+        "People at Google may review what you say and the answers. Google asks you separately whether it may also use them to improve Antigravity."
       ]
     },
     "supply": {
@@ -408,6 +448,26 @@
           "WordPerch sends your conversation, the passages it needs and what WordPerch's own tools look up in your books. It never sends a whole book."
         ],
         "manage": "https://myaccount.google.com/connections"
+      },
+      "question": {
+        "points": [
+          "Google warns that AI coding agents carry security risks, such as running code on their own or leaking data. WordPerch runs this one in a sandbox and allows only WordPerch's own tools."
+        ],
+        "links": [
+          {
+            "label": "Terms of Service",
+            "address": "https://antigravity.google/terms"
+          },
+          {
+            "label": "Privacy Policy",
+            "address": "https://policies.google.com/privacy"
+          }
+        ],
+        "choice": {
+          "label": "Help improve Antigravity",
+          "about": "Lets Google collect and use what you say and the answers.",
+          "reach": "Google saves this choice with your account, so it applies everywhere you use Antigravity."
+        }
       }
     }
   }

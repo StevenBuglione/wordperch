@@ -48,6 +48,7 @@ pub struct Call<T> {
     unheard: bool,
     answer: u32,
     said: String,
+    asked: bool,
     talker: PhantomData<T>,
 }
 
@@ -61,6 +62,7 @@ impl<T> Default for Call<T> {
             unheard: false,
             answer: 0,
             said: String::new(),
+            asked: false,
             talker: PhantomData,
         }
     }
@@ -101,9 +103,16 @@ impl<T: Talker> Call<T> {
         match text("event") {
             "state" => self.state(text("state"), replies),
             "voice" => self.voice(on, replies),
+            "answered" => {
+                self.asked = true;
+                replies.push(Output::Question(true));
+            }
             "failed" => {
                 let (problem, why) = reason(text("why"));
-                give_up(problem, why, replies);
+                match text("line") {
+                    at if checked(text("why")) && !at.is_empty() => give_up(problem, &format!("{why} ({at})"), replies),
+                    _ => give_up(problem, why, replies),
+                }
             }
             "hushed" => self.hushing = self.hushing.saturating_sub(1),
             "speaking" if self.hushing == 0 => self.speaking(on, replies),
@@ -129,6 +138,9 @@ impl<T: Talker> Call<T> {
             give_up(Problem::SignedOut, "needs you to sign in again", replies);
         } else if self.stage == Stage::Waiting && T::READY.contains(&state) {
             self.stage = Stage::Asked;
+            if !self.asked {
+                replies.push(Output::Question(false));
+            }
             replies.send(&json!({"do": "press", "key": "start"}));
         }
     }
@@ -209,6 +221,10 @@ impl<T: Talker> Call<T> {
     }
 }
 
+fn checked(why: &str) -> bool {
+    matches!(why, "changed_page" | "unknown_page")
+}
+
 fn reason(why: &str) -> (Problem, &'static str) {
     match why {
         "another_version" => (
@@ -223,6 +239,15 @@ fn reason(why: &str) -> (Problem, &'static str) {
             Problem::NotAllowed,
             "asked for a permission, which WordPerch never gives during a conversation",
         ),
+        "unknown_page" => (
+            Problem::Unsupported,
+            "showed a screen WordPerch doesn't know, so its voice was stopped",
+        ),
+        "changed_page" => (
+            Problem::Unsupported,
+            "asked its first question differently than WordPerch knows, so its voice was stopped",
+        ),
+        "unanswered_question" => (Problem::Account, "has a question for you to answer in WordPerch first"),
         _ => (Problem::Failed, "could not carry on the conversation"),
     }
 }

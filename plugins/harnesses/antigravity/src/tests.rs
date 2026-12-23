@@ -283,6 +283,9 @@ fn every_way_voice_can_fail_ends_the_conversation_and_closes_the_program() {
         ("not_listening", Problem::Unavailable),
         ("refused", Problem::Unavailable),
         ("asks_permission", Problem::NotAllowed),
+        ("unknown_page", Problem::Unsupported),
+        ("changed_page", Problem::Unsupported),
+        ("unanswered_question", Problem::Account),
         ("something_new", Problem::Failed),
     ] {
         let mut bench = ready();
@@ -297,6 +300,49 @@ fn every_way_voice_can_fail_ends_the_conversation_and_closes_the_program() {
     let mut ended = talking();
     ended.line(&json!({"event": "voice", "on": false}));
     assert_eq!(failure(&ended).0, Problem::Unavailable);
+}
+
+#[test]
+fn a_page_that_stops_the_start_is_named_without_what_it_shows() {
+    let mut bench = Bench::<Antigravity>::open(&spec(), talk());
+    bench.line(&json!({"event": "failed", "why": "changed_page", "line": "terms: focus"}));
+    assert_eq!(
+        failure(&bench).1,
+        "asked its first question differently than WordPerch knows, so its voice was stopped (terms: focus)"
+    );
+}
+
+#[test]
+fn the_server_hears_whether_google_asked_its_question() {
+    let asked = |bench: &Bench<Antigravity>| {
+        let outputs = bench.outputs.iter();
+        let kept = outputs.filter_map(|one| match one {
+            Output::Question(passed) => Some(*passed),
+            _ => None,
+        });
+        kept.collect::<Vec<_>>()
+    };
+    assert_eq!(asked(&ready()), [false]);
+    let mut bench = Bench::<Antigravity>::open(&spec(), talk());
+    bench.line(&json!({"event": "page", "line": "colors"}));
+    bench.line(&json!({"event": "answered", "line": "terms"}));
+    assert_eq!(asked(&bench), [true]);
+    bench.line(&state("idle"));
+    assert_eq!(asked(&bench), [true]);
+}
+
+#[test]
+fn googles_question_starts_as_its_page_words_it() {
+    let spec = spec();
+    let terminal = spec.terminal.unwrap();
+    let names: Vec<&str> = terminal.pages.iter().map(|page| page.name.as_str()).collect();
+    assert_eq!(names, ["colors", "terms"]);
+    assert!(terminal.asks());
+    let question = spec.supply.unwrap().question.unwrap();
+    let shown = terminal.pages[1].shows.join(" ");
+    for link in &question.links {
+        assert!(shown.contains(&link.address), "{}", link.address);
+    }
 }
 
 #[test]

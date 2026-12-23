@@ -228,6 +228,14 @@ impl HarnessSpec {
         if self.conversation.is_none() || self.supply.is_none() {
             out.push("harness.terminal needs a harness.conversation and a harness.supply".into());
         }
+        let question = self.supply.as_ref().is_some_and(|supply| supply.question.is_some());
+        if terminal.asks() != question {
+            out.push(
+                "harness.supply.question and a page with a box in harness.terminal need each other: the reader answers in WordPerch, \
+                 and WordPerch passes the answer on"
+                    .into(),
+            );
+        }
         if self.owner_only.is_none() {
             out.push(
                 "harness.terminal needs harness.ownerOnly: only the server's owner may use a program through its screen"

@@ -351,6 +351,7 @@
               # The host and the SDK read one definition of what a plugin declares.
               ./plugins/sdk/rust/src/manifest/declared.rs
               ./plugins/sdk/rust/src/manifest/harness.rs
+              ./plugins/sdk/rust/src/manifest/pages.rs
               ./plugins/sdk/rust/src/manifest/protocol.rs
               ./plugins/sdk/rust/src/manifest/supply.rs
               ./plugins/sdk/rust/src/manifest/terminal.rs

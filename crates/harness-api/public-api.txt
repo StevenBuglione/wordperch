@@ -4,6 +4,7 @@ contract::async fn it_describes_what_it_can_do (harness : & dyn Harness)
 contract::async fn it_refuses_an_operation_it_does_not_support (harness : & dyn Harness)
 contract::async fn lines_it_does_not_know_are_not_fatal_to_wordperch (harness : & dyn Harness)
 pub use harness :: { Argument , HarnessSpec , Launch , ToolServer , Values } ;
+pub use pages :: { Checkbox , Page , VendorChoice , VendorLink , VendorQuestion } ;
 pub use protocol :: { Guard , Protocol } ;
 pub use session :: { AccountState , Conversation , Failure , Fault , Harness , Harnesses , Image , Input , Loaded , Model , Opened , Operation , OperationKind , Outcome , Output , Pending , Problem , Session , Supplied , Support , Task , Tools , Usage , Voiced , } ;
 pub use supply :: { Disclosure , LibrarySource , ProgramSignIn , Source , Supply , SupplyLimits } ;

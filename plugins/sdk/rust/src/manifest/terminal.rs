@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::harness::{TOOLS_TOKEN, TOOLS_URL, ToolServer, names_tools};
+use super::pages::{self, Page};
 use super::supply::{file, path, plain, variable};
 
 const MOST: usize = 16;
@@ -21,6 +22,8 @@ pub struct Terminal {
     pub keys: BTreeMap<String, String>,
     pub status: StatusReport,
     pub phrases: Phrases,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pages: Vec<Page>,
     pub record: Vec<String>,
     pub play: Vec<String>,
     pub patience_seconds: u32,
@@ -116,12 +119,14 @@ fn filled(value: &Value, tools: ToolServer<'_>) -> Option<Value> {
 }
 
 impl Terminal {
-    pub fn description(&self, version: &str) -> String {
+    pub fn description(&self, version: &str, answer: Option<bool>) -> String {
         serde_json::json!({
             "version": version,
             "keys": self.keys,
             "status": self.status,
             "phrases": self.phrases,
+            "pages": self.pages,
+            "answer": answer,
             "record": self.record,
             "play": self.play,
             "patienceSeconds": self.patience_seconds,
@@ -157,6 +162,10 @@ impl Terminal {
         let files = files.iter();
         let files = files.map(|(name, fields)| (name.clone(), serde_json::to_string(fields).unwrap_or_default()));
         files.chain([(self.rules.clone(), rules.to_owned())]).collect()
+    }
+
+    pub fn asks(&self) -> bool {
+        self.pages.iter().any(|page| page.checkbox.is_some())
     }
 
     pub(super) fn problems(&self) -> Vec<String> {
@@ -202,6 +211,7 @@ impl Terminal {
         if self.environment.len() > MOST || !self.environment.keys().all(|name| variable(name)) {
             out.push(format!("harness.terminal.environment may hold {MOST} variables"));
         }
+        out.extend(pages::problems(&self.pages));
         self.placed(&mut out);
         out
     }
@@ -309,9 +319,10 @@ mod tests {
 
     #[test]
     fn the_helper_gets_only_what_it_needs() {
-        let described: Value = serde_json::from_str(&terminal().description("1.2.3")).unwrap();
+        let described: Value = serde_json::from_str(&terminal().description("1.2.3", Some(false))).unwrap();
         assert_eq!(described["version"], "1.2.3");
         assert_eq!(described["keys"]["start"], "/talk\r");
+        assert_eq!(described["answer"], false);
         assert_eq!(described.get("files"), None);
     }
 }

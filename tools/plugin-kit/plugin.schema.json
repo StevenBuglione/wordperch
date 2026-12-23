@@ -994,6 +994,84 @@
                   "description": "Where the reader removes the program's access to the account."
                 }
               }
+            },
+            "question": {
+              "type": "object",
+              "description": "What the vendor's program asks on its own screen the first time. WordPerch asks the reader instead, records the answer and passes on exactly that. It needs a page with a box in harness.terminal.",
+              "additionalProperties": false,
+              "required": [
+                "points",
+                "links",
+                "choice"
+              ],
+              "properties": {
+                "points": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 8,
+                  "description": "What the page tells the reader, one plain sentence each.",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  }
+                },
+                "links": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 4,
+                  "description": "The vendor's own pages the reader agrees to.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "label",
+                      "address"
+                    ],
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "address": {
+                        "type": "string",
+                        "maxLength": 300,
+                        "pattern": "^https://"
+                      }
+                    }
+                  }
+                },
+                "choice": {
+                  "type": "object",
+                  "description": "The box on the page. In WordPerch it starts off.",
+                  "additionalProperties": false,
+                  "required": [
+                    "label",
+                    "about",
+                    "reach"
+                  ],
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    },
+                    "about": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400,
+                      "description": "What it allows the vendor to do."
+                    },
+                    "reach": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400,
+                      "description": "Where the choice applies, such as everywhere the reader uses the program."
+                    }
+                  }
+                }
+              }
             }
           }
         },
@@ -1141,6 +1219,139 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  }
+                }
+              }
+            },
+            "pages": {
+              "type": "array",
+              "maxItems": 8,
+              "description": "Screens the program may show before it is ready. WordPerch answers only these, word for word. Any other screen ends the start.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "shows",
+                  "press"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z-]{1,20}$",
+                    "description": "What WordPerch calls the page when something is wrong with it."
+                  },
+                  "shows": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "description": "The exact words that must all be there. The first is what the page is recognised by.",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400
+                    }
+                  },
+                  "press": {
+                    "type": "string",
+                    "enum": [
+                      "enter",
+                      "space",
+                      "tab",
+                      "up",
+                      "down",
+                      "left",
+                      "right"
+                    ],
+                    "description": "The key that ends the page."
+                  },
+                  "box": {
+                    "type": "object",
+                    "description": "A checkbox for supply.question. WordPerch makes it match the reader's answer and reads it back before it presses the button. At most one page has one.",
+                    "additionalProperties": false,
+                    "required": [
+                      "text",
+                      "ticked",
+                      "hint",
+                      "toggle",
+                      "focus",
+                      "moves",
+                      "button"
+                    ],
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The words right after the mark, on one line."
+                      },
+                      "ticked": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 3,
+                        "description": "The mark when it is ticked, such as [x]."
+                      },
+                      "hint": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "What the page says while the box has the focus."
+                      },
+                      "toggle": {
+                        "type": "string",
+                        "enum": [
+                          "enter",
+                          "space",
+                          "tab",
+                          "up",
+                          "down",
+                          "left",
+                          "right"
+                        ],
+                        "description": "The key that changes the box."
+                      },
+                      "focus": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 3,
+                        "description": "The sign in front of what has the focus."
+                      },
+                      "moves": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 8,
+                        "description": "Keys to press one by one until the button has the focus.",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "enter",
+                            "space",
+                            "tab",
+                            "up",
+                            "down",
+                            "left",
+                            "right"
+                          ],
+                          "description": "A key."
+                        }
+                      },
+                      "button": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400,
+                        "description": "The button that sends the page."
+                      },
+                      "others": {
+                        "type": "array",
+                        "maxItems": 8,
+                        "description": "The buttons that must not have the focus then.",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400
+                        }
+                      }
+                    }
                   }
                 }
               }
