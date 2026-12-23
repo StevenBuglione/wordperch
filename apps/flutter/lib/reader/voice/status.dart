@@ -36,10 +36,12 @@ extension SpokenStatus on Conversation {
     TalkPhase.ended => w.studyVoiceEnded,
   };
 
-  String privacy(ReaderStrings w) => microphoneDenied
+  String privacy(ReaderStrings w) => saves
+      ? microphoneDenied
+            ? w.voiceSavedHere
+            : w.voiceLivePrivacy
+      : microphoneDenied || continuous
       ? w.phoneVoiceClear
-      : continuous
-      ? w.voiceLivePrivacy
       : w.phoneVoicePrivacy;
 
   String? goes(ReaderStrings w) =>

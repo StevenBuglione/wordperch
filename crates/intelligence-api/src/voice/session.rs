@@ -1,9 +1,14 @@
 use super::acts::Floor;
 use crate::Hosts;
 use crate::config::Config;
+use crate::providers::BoxFuture;
+use crate::providers::task::Aloud;
+use crate::rules::scope::Scope;
+use crate::tasks::model::ModelChoice;
+use crate::threads::SharedAccounts;
 use std::future::Future;
 use wordperch_core::db::Db;
-use wordperch_harness_api::Failure;
+use wordperch_harness_api::{EarlierMessage, Failure};
 use wordperch_voice_api::VoiceAgent;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,13 +66,53 @@ impl std::fmt::Debug for Reading {
     }
 }
 
+pub struct Saves<D: Db, I: Hosts<D>> {
+    pub threads: std::sync::Arc<I::Threads>,
+    pub accounts: SharedAccounts<D, I::ReaderAccounts>,
+    pub choice: Option<ModelChoice>,
+}
+
+impl<D: Db, I: Hosts<D>> std::fmt::Debug for Saves<D, I> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Saves")
+            .field("choice", &self.choice)
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Question {
+    pub id: String,
+    pub text: String,
+    pub aloud: Aloud,
+    pub over: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+pub trait Backing: Send + Sync {
+    fn ask(&self, question: Question) -> BoxFuture<'static, Result<String, String>>;
+    fn stop(&self, id: &str);
+}
+
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is one independent thing the app asked for"
+)]
 pub struct Talk<D: Db, I: Hosts<D>> {
+    pub id: String,
+    pub known: Option<String>,
+    pub saves: Option<Saves<D, I>>,
     pub tasks: std::sync::Arc<I::Tasks>,
     pub agent: std::sync::Arc<dyn VoiceAgent>,
+    pub backing: Option<std::sync::Arc<dyn Backing>>,
     pub reader: String,
-    pub book: String,
+    pub book: Option<String>,
     pub title: String,
     pub passage: String,
+    pub read: Option<Scope>,
+    pub thread: Option<String>,
+    pub earlier: Vec<EarlierMessage>,
+    pub model: Option<String>,
+    pub shows: bool,
     pub spoken: bool,
     pub language: String,
     pub voice: Option<String>,

@@ -15,6 +15,7 @@ pub type ReaderProviders<S> = <Ai<S> as wordperch_intelligence_api::Hosts<wordpe
 pub type Entry<S> = wordperch_intelligence_api::providers::accounts::Entry<wordperch_store::Sqlite, Ai<S>>;
 pub type Gated<'a, S> = wordperch_intelligence_api::gate::Gated<'a, wordperch_store::Sqlite, Ai<S>>;
 pub type Talk<S> = wordperch_intelligence_api::voice::session::Talk<wordperch_store::Sqlite, Ai<S>>;
+pub type Saves<S> = wordperch_intelligence_api::voice::session::Saves<wordperch_store::Sqlite, Ai<S>>;
 pub type SharedAccounts<S> =
     wordperch_intelligence_api::threads::SharedAccounts<wordperch_store::Sqlite, ReaderAccounts<S>>;
 pub type Answerer = wordperch_intelligence_api::threads::Answerer<wordperch_store::Sqlite>;

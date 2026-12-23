@@ -57,7 +57,15 @@ impl Translator for Antigravity {
                 replies.fail(Problem::Account.because("did not say whether an account is signed in"));
             }
             (Self::Account, Input::Stop) => replies.fail(Problem::Cancelled.because("was stopped")),
-            (Self::Account, Input::Line(_) | Input::Audio(_) | Input::Text(_) | Input::Interrupt) => {}
+            (
+                Self::Account,
+                Input::Line(_)
+                | Input::Audio(_)
+                | Input::Text(_)
+                | Input::Noticed(_)
+                | Input::Returned(_)
+                | Input::Interrupt,
+            ) => {}
         }
     }
 }

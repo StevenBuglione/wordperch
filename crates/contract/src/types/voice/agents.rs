@@ -70,6 +70,12 @@ pub struct VoiceAgentInfo {
         description = "Whether this reader agreed to send their voice to this destination. Absent when their own sign-in already covers it."
     )]
     pub allowed: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Whether this reader agreed after being told that the words of a live talk are saved in their chat. A talk that opens with `saves` needs it. Absent when `allowed` is."
+    )]
+    pub saves: Option<bool>,
     #[wire(description = "Language tags it speaks; empty when it speaks any")]
     pub languages: Vec<String>,
     pub voices: Vec<SpeechVoice>,
@@ -99,6 +105,12 @@ pub struct VoiceAgentChange {
     pub allowed: bool,
     #[wire(description = "The destination the reader was shown. Refused if it has changed since.")]
     pub destination: String,
+    #[serde(default)]
+    #[wire(
+        optional,
+        description = "Whether the reader was told that the words of a live talk are saved in their chat"
+    )]
+    pub saves: bool,
     #[serde(default)]
     #[wire(optional, description = "Makes this the agent Talk uses for the reader")]
     pub chosen: bool,

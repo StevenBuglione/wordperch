@@ -5,11 +5,13 @@ use base64::engine::general_purpose::STANDARD;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
 use serde_json::{Map, Value, json};
 
-use wordperch_harness::{AnswerAudio, AnswerPiece, HeardPiece, Outcome, Output, Problem, ProposedAction};
+use wordperch_harness::{AnswerAudio, AnswerPiece, Conversation, HeardPiece, Outcome, Output, Problem, WorkState};
 
+use crate::backing::{Backing, work};
 use crate::refusal;
 
 const PREFIX: &str = "thread/realtime/";
+const NO_TOOLS: &str = "No tools. No file access. Talk only about the passage the reader chose.";
 const RATE: i64 = 24_000;
 const MAX_CHUNK: usize = 24_000;
 const MAX_TEXT: usize = 2_000;
@@ -29,7 +31,7 @@ enum Waiting {
     Thread,
     Start,
     Notice,
-    Unwanted,
+    Aside,
     Stop,
 }
 
@@ -118,28 +120,21 @@ impl Answers {
 struct Turns {
     current: u32,
     speaking: bool,
-    finished: Option<u32>,
 }
 
 impl Turns {
-    fn heard(&mut self, last: bool) -> u32 {
-        if !self.speaking {
-            self.current += 1;
-        }
+    fn heard(&mut self, last: bool) -> (u32, bool) {
+        let begins = !self.speaking;
+        self.current += u32::from(begins);
         self.speaking = !last;
-        if last {
-            self.finished = Some(self.current);
-        }
-        self.current
+        (self.current, begins)
     }
 }
 
 #[derive(Debug)]
 pub(crate) struct Voice {
-    instructions: String,
-    context: String,
-    actions: Vec<String>,
-    offer: Option<String>,
+    asked: Conversation,
+    backing: Backing,
     ids: i64,
     pending: BTreeMap<i64, Waiting>,
     thread: Option<String>,
@@ -151,17 +146,10 @@ pub(crate) struct Voice {
 }
 
 impl Voice {
-    pub(crate) fn open(
-        instructions: String,
-        context: String,
-        actions: Vec<String>,
-        offer: Option<String>,
-    ) -> (Self, Vec<Output>) {
+    pub(crate) fn open(asked: Conversation) -> (Self, Vec<Output>) {
         let mut translator = Self {
-            instructions,
-            context,
-            actions,
-            offer,
+            backing: Backing::new(&asked),
+            asked,
             ids: 0,
             pending: BTreeMap::new(),
             thread: None,
@@ -192,6 +180,7 @@ impl Voice {
                 Some(Value::Object(params)) => self.notified(&method, params),
                 _ => Vec::new(),
             },
+            (Some(id), Some(_)) => vec![declined(id)],
             _ => Vec::new(),
         }
     }
@@ -214,11 +203,25 @@ impl Voice {
         let Some(thread) = &self.thread else { return Vec::new() };
         let params = json!({"threadId": thread, "text": take(question, MAX_TEXT), "role": "user"});
         self.answers.asked = true;
-        vec![self.call(Waiting::Notice, "thread/realtime/appendText", &params)]
+        let over = self.backing.asked();
+        let mut out = self.end_turn(over);
+        out.push(self.call(Waiting::Notice, "thread/realtime/appendText", &params));
+        out
     }
 
-    pub(crate) fn interrupt(&mut self) {
+    pub(crate) fn noticed(&mut self, what: &str) -> Vec<Output> {
+        if self.ended || !self.backing.works() {
+            return Vec::new();
+        }
+        let Some(thread) = &self.thread else { return Vec::new() };
+        let params = json!({"threadId": thread, "items": Backing::did(take(what, MAX_TEXT))});
+        vec![self.call(Waiting::Aside, "thread/inject_items", &params)]
+    }
+
+    pub(crate) fn interrupt(&mut self) -> Vec<Output> {
         self.answers.interrupt();
+        let over = self.backing.stop();
+        self.end_turn(over)
     }
 
     pub(crate) fn stop(&mut self) -> Vec<Output> {
@@ -252,7 +255,7 @@ impl Voice {
         if waiting == Waiting::Stop {
             return self.end(Output::Ended(Outcome::Finished(String::new())));
         }
-        if waiting == Waiting::Unwanted {
+        if waiting == Waiting::Aside {
             return Vec::new();
         }
         if let Some(error) = packet.get("error").and_then(Value::as_object) {
@@ -273,7 +276,7 @@ impl Voice {
                 self.opening.accepted = true;
                 self.opened()
             }
-            Waiting::Notice | Waiting::Unwanted | Waiting::Stop => Vec::new(),
+            Waiting::Notice | Waiting::Aside | Waiting::Stop => Vec::new(),
         }
     }
 
@@ -282,10 +285,17 @@ impl Voice {
         match account.map(|a| primitive(a.get("type"))) {
             None => self.failed((Problem::SignedOut, "has no sign-in")),
             Some(Some(kind)) if kind == "chatgpt" => {
-                let params = json!({"ephemeral": true, "cwd": "/work", "approvalPolicy": "never",
+                let instructions = if self.backing.works() {
+                    self.asked.work.as_str()
+                } else {
+                    NO_TOOLS
+                };
+                let mut params = json!({"ephemeral": true, "cwd": "/work", "approvalPolicy": "never",
                     "sandbox": "read-only", "allowProviderModelFallback": false, "dynamicTools": [],
-                    "useSearchMcp": false,
-                    "baseInstructions": "No tools. No file access. Talk only about the passage the reader chose."});
+                    "useSearchMcp": false, "baseInstructions": instructions});
+                if let (Some(model), Some(fields)) = (&self.asked.model, params.as_object_mut()) {
+                    fields.insert("model".to_owned(), model.as_str().into());
+                }
                 vec![self.call(Waiting::Thread, "thread/start", &params)]
             }
             Some(_) => self.failed((Problem::Account, "isn't signed in with ChatGPT")),
@@ -301,20 +311,43 @@ impl Voice {
         let Some(id) = id else {
             return self.failed((Problem::Failed, "opened no conversation"));
         };
-        let transport = match &self.offer {
+        let transport = match &self.asked.offer {
             Some(sdp) => json!({"type": "webrtc", "sdp": sdp}),
             None => json!({"type": "websocket"}),
         };
-        let params = json!({"threadId": id, "version": "v3", "outputModality": "audio",
-            "includeStartupContext": false, "clientManagedHandoffs": true, "delegationAckFiller": false,
-            "flushTranscriptTailOnSessionEnd": false, "backendReasoningStatus": false, "prompt": self.instructions,
-            "initialItems": [{"role": "developer", "text": self.context}], "transport": transport});
+        let mut params = json!({"threadId": id, "version": "v3", "outputModality": "audio",
+            "includeStartupContext": false, "flushTranscriptTailOnSessionEnd": false,
+            "backendReasoningStatus": false, "prompt": self.asked.instructions,
+            "initialItems": [{"role": "developer", "text": self.asked.context}], "transport": transport});
+        if let (Some(params), Value::Object(hands_off)) = (params.as_object_mut(), self.backing.hand_off()) {
+            params.extend(hands_off);
+        }
         self.thread = Some(id);
-        vec![self.call(Waiting::Start, "thread/realtime/start", &params)]
+        let earlier = self.remind();
+        let start = self.call(Waiting::Start, "thread/realtime/start", &params);
+        earlier.into_iter().chain([start]).collect()
+    }
+
+    fn remind(&mut self) -> Option<Output> {
+        let items = self.backing.earlier()?;
+        let params = json!({"threadId": self.thread.as_deref()?, "items": items});
+        Some(self.call(Waiting::Aside, "thread/inject_items", &params))
+    }
+
+    fn end_turn(&mut self, turn: Option<String>) -> Vec<Output> {
+        let Some(turn) = turn else { return Vec::new() };
+        let mut out = vec![work(&turn, WorkState::Stopped)];
+        out.extend(self.drop_turn(&turn));
+        out
+    }
+
+    fn drop_turn(&mut self, turn: &str) -> Option<Output> {
+        let params = json!({"threadId": self.thread.as_deref()?, "turnId": turn});
+        Some(self.call(Waiting::Aside, "turn/interrupt", &params))
     }
 
     fn opened(&mut self) -> Vec<Output> {
-        let ready = if self.offer.is_some() {
+        let ready = if self.asked.offer.is_some() {
             self.opening.accepted && self.opening.answer.is_some()
         } else {
             self.opening.accepted && self.opening.announced
@@ -343,8 +376,8 @@ impl Voice {
         {
             return Vec::new();
         }
-        if method == "turn/started" {
-            return self.unwanted(params).into_iter().collect();
+        if method.starts_with("turn/") || method.starts_with("item/") || method.starts_with("thread/tokenUsage/") {
+            return self.worked(method, params);
         }
         match method.strip_prefix(PREFIX) {
             Some("started") => {
@@ -355,7 +388,6 @@ impl Voice {
             Some("transcript/delta") => self.transcript(params, "delta", false),
             Some("transcript/done") => self.transcript(params, "text", true),
             Some("outputAudio/delta") => self.sound(params).into_iter().collect(),
-            Some("itemAdded") => self.proposal(params).into_iter().collect(),
             Some("error") => {
                 let message = primitive(params.get("message")).unwrap_or_default();
                 self.failed(refusal::classify(&message))
@@ -365,10 +397,17 @@ impl Voice {
         }
     }
 
-    fn unwanted(&mut self, params: &Map<String, Value>) -> Option<Output> {
-        let turn = params.get("turn")?.as_object()?.get("id")?.as_str()?;
-        let stop = json!({"threadId": self.thread.as_deref()?, "turnId": turn});
-        Some(self.call(Waiting::Unwanted, "turn/interrupt", &stop))
+    fn worked(&mut self, method: &str, params: &Map<String, Value>) -> Vec<Output> {
+        let told = match self.backing.told(method, params) {
+            Ok(told) => told,
+            Err(wrong) => return self.failed(wrong),
+        };
+        let mut out = told.outputs;
+        out.extend(told.unwanted.and_then(|turn| self.drop_turn(&turn)));
+        if told.forgot {
+            out.extend(self.remind());
+        }
+        out
     }
 
     fn transcript(&mut self, params: &Map<String, Value>, key: &str, last: bool) -> Vec<Output> {
@@ -377,9 +416,12 @@ impl Voice {
         };
         match primitive(params.get("role")).as_deref() {
             Some("user") => {
-                let turn = self.turns.heard(last);
+                let (turn, begins) = self.turns.heard(last);
+                let over = if begins { self.backing.asked() } else { None };
                 self.answers.asked |= last;
-                vec![Output::Heard(HeardPiece { turn, text, last })]
+                let mut out = self.end_turn(over);
+                out.push(Output::Heard(HeardPiece { turn, text, last }));
+                out
             }
             Some("assistant") => {
                 let answer = self.answers.unnamed();
@@ -409,17 +451,6 @@ impl Voice {
         (!pcm.is_empty() && pcm.len() <= MAX_AUDIO).then_some(Output::Audio(AnswerAudio { answer, pcm }))
     }
 
-    fn proposal(&mut self, params: &Map<String, Value>) -> Option<Output> {
-        let item = params.get("item")?.as_object()?;
-        if item.get("type")?.as_str()? != "handoff_request" {
-            return None;
-        }
-        let asked = item.get("input_transcript")?.as_str()?.trim();
-        let action = self.actions.iter().find(|action| *action == asked)?.clone();
-        let turn = self.turns.finished.take()?;
-        Some(Output::Proposed(ProposedAction { action, turn }))
-    }
-
     fn closed(&mut self, reason: &'static str) -> Vec<Output> {
         if self.stopping {
             self.end(Output::Ended(Outcome::Finished(String::new())))
@@ -440,6 +471,11 @@ impl Voice {
         self.pending.clear();
         vec![reply]
     }
+}
+
+fn declined(id: i64) -> Output {
+    let error = json!({"code": -32601, "message": "WordPerch doesn't do this."});
+    Output::Write(format!("{}\n", json!({"id": id, "error": error})))
 }
 
 fn primitive(value: Option<&Value>) -> Option<String> {

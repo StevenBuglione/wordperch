@@ -1,11 +1,12 @@
-use std::sync::Weak;
+use std::sync::{Arc, Weak};
 
 use wordperch_intelligence_api::providers::BoxFuture;
 use wordperch_intelligence_api::providers::turns::{Opened, ToolFn, Turn, Turns};
 use wordperch_intelligence_api::tasks::model::{ToolCall, ToolState};
 use wordperch_mcp_api::json::Json;
-use wordperch_mcp_api::tools::{PASSAGE_TOOL, Tools as _};
-use wordperch_mcp_api::turn::{ToolEvent, TurnBudget, TurnFor};
+use wordperch_mcp_api::tools::{Offers, Tool, Tools as _};
+use wordperch_mcp_api::turn::{Asked, Live, ToolEvent, TurnBudget, TurnFor, Unmet};
+use wordperch_voice_api::LiveTools;
 
 use super::Api;
 use super::mcp::turn_answer;
@@ -15,13 +16,49 @@ const BUDGET: TurnBudget = TurnBudget {
     calls: 40,
     chars: 400_000,
     seconds: 600,
+    whole: 40,
+    whole_chars: 400_000,
 };
 
-const SPOKEN: TurnBudget = TurnBudget {
-    calls: 200,
-    chars: 1_200_000,
-    seconds: 15 * 60,
+const READS: &str = "get_chapter";
+const TALK: TurnBudget = TurnBudget {
+    calls: 24,
+    chars: 400_000,
+    seconds: 16 * 60,
+    whole: 300,
+    whole_chars: 1_200_000,
 };
+
+fn live(tools: &Arc<dyn LiveTools>) -> Live {
+    let listed = tools.offered().into_iter().map(|tool| Tool {
+        name: tool.name,
+        title: tool.title,
+        description: tool.description,
+        write: tool.changes,
+        schema: serde_json::from_str(&tool.schema).unwrap_or_default(),
+        idempotent: !tool.changes,
+    });
+    let (asked, asking) = (Arc::clone(tools), Arc::clone(tools));
+    Live {
+        tools: listed.collect(),
+        call: Arc::new(move |name, arguments| {
+            let told = asked.call(name, arguments).map_err(|unmet| Unmet {
+                reason: unmet.reason,
+                words: unmet.words,
+            })?;
+            Ok(serde_json::json!({ "message": told }).to_string())
+        }),
+        question: Arc::new(move || {
+            let saved = asking.question();
+            Box::pin(async move {
+                saved.await.map(|saved| Asked {
+                    thread: saved.thread,
+                    message: saved.message,
+                })
+            })
+        }),
+    }
+}
 
 pub(super) struct Desk<S: Services>(pub(super) Weak<Api<S>>);
 
@@ -32,10 +69,16 @@ fn plain(value: &Json) -> Option<String> {
     }
 }
 
+fn chapter(event: &ToolEvent) -> Option<i64> {
+    let read = event.tool == READS && event.state == "done";
+    let (_, chapter) = event.args.iter().find(|(name, _)| read && name == "chapter")?;
+    plain(chapter)?.parse().ok()
+}
+
 fn shown<S: Services>(event: ToolEvent) -> ToolCall {
     let told = |name: &str| match event.tool.as_str() {
         "remember" => name == "text" && event.state == "done",
-        "list_chats" | "read_chat" => false,
+        "list_chats" | "read_chat" | "forget" => false,
         _ => true,
     };
     let args = event.args.iter().filter(|(name, _)| told(name));
@@ -62,29 +105,49 @@ impl<S: Services> Turns for Desk<S> {
         let Some(api) = self.0.upgrade() else {
             return Opened::default();
         };
-        let acts = turn
-            .book
-            .as_deref()
-            .is_some_and(|book| api.floor.reaches(&turn.reader, book));
-        let mut names = S::McpTools::turn_names(turn.book.is_some(), acts);
-        names.extend(turn.passage.as_ref().map(|_| PASSAGE_TOOL));
-        let budget = if turn.spoken { SPOKEN } else { BUDGET };
+        let live = turn.live.as_ref().map(live);
+        let may_act = turn.spoken || turn.live.is_none();
+        let tools = turn.live;
+        let reaches = |book: &str| api.floor.reaches(&turn.reader, book);
+        let acts = may_act && turn.book.as_deref().is_some_and(reaches);
+        let chats = turn.book.is_some() && api.ledgers.of(&turn.reader, &turn.id).is_some();
+        let mut names = S::McpTools::turn_names(Offers {
+            book: turn.book.is_some(),
+            acts,
+            chats,
+            passage: turn.passage.is_some(),
+        });
+        names.extend(live.iter().flat_map(|live| live.tools.iter().map(|tool| tool.name)));
+        let budget = if turn.spoken { TALK } else { BUDGET };
         let asked = TurnFor {
             reader: turn.reader,
             book: turn.book,
             thread: turn.thread,
             turn: turn.id,
+            live,
             passage: turn.passage,
             spoken: turn.spoken,
             acts,
+            chats,
         };
-        let listener = Box::new(move |event: ToolEvent| used(shown::<S>(event)));
+        let listener = Box::new(move |event: ToolEvent| {
+            if let Some((tools, chapter)) = tools.as_ref().zip(chapter(&event)) {
+                tools.opened(chapter);
+            }
+            used(shown::<S>(event));
+        });
         let Ok(token) = api.turns.mint(asked, budget, listener) else {
             return Opened::default();
         };
         Opened {
             token,
             names: names.into_iter().map(str::to_owned).collect(),
+        }
+    }
+
+    fn renew(&self, token: &str) {
+        if let Some(grant) = self.0.upgrade().and_then(|api| api.turns.grant(token)) {
+            grant.renew();
         }
     }
 

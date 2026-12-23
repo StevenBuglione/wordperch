@@ -91,7 +91,7 @@ class PreviewTalks {
 
 final _tones = <int, Uint8List>{};
 
-Uint8List _tone(double level) {
+Uint8List previewTone(double level) {
   final step = (level.clamp(0.0, 1.0) * 24).round();
   return _tones[step] ??= () {
     final bytes = ByteData(4800);
@@ -109,6 +109,8 @@ double _speech(int tick) {
 }
 
 class PreviewSound implements VoiceAudio {
+  @override
+  int get delay => 0;
   PreviewSound({this.denied = false});
   final bool denied;
   bool talking = false;
@@ -122,7 +124,7 @@ class PreviewSound implements VoiceAudio {
     if (denied) return false;
     _microphone?.cancel();
     _microphone = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      chunk(_tone(talking ? _speech(_tick++) : .24));
+      chunk(previewTone(talking ? _speech(_tick++) : .24));
     });
     return true;
   }
@@ -283,7 +285,7 @@ class _PreviewWire implements VoiceWire {
     _at(60, () => _tell(VoiceSpeaking(answer: answer)));
     for (var i = 0; i < seconds * 10; i++) {
       _at(80 + i * 100 - math.min(i, 3) * 60, () {
-        _frames.add(_tone(i % 23 > 20 ? .36 : _speech(i)));
+        _frames.add(previewTone(i % 23 > 20 ? .36 : _speech(i)));
       });
     }
     final cut = line.cutAt;
@@ -337,7 +339,7 @@ class _PreviewWire implements VoiceWire {
       _tell(VoiceAnswer(text: line.answered, final_: false, answer: answer));
       _tell(VoiceSpeaking(answer: answer));
       for (var i = 0; i < 1800; i++) {
-        _at(i * 100, () => _frames.add(_tone(_speech(i))));
+        _at(i * 100, () => _frames.add(previewTone(_speech(i))));
       }
     }
 

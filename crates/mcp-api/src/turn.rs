@@ -1,6 +1,8 @@
 use crate::json::Json;
 use crate::tokens::turn_shaped;
+use crate::tools::Tool;
 use std::collections::HashMap;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::PoisonError;
@@ -18,6 +20,8 @@ pub struct TurnBudget {
     pub calls: i32,
     pub chars: i32,
     pub seconds: u64,
+    pub whole: i32,
+    pub whole_chars: i32,
 }
 
 impl Default for TurnBudget {
@@ -26,6 +30,8 @@ impl Default for TurnBudget {
             calls: 24,
             chars: 200_000,
             seconds: 180,
+            whole: 24,
+            whole_chars: 200_000,
         }
     }
 }
@@ -44,15 +50,46 @@ pub struct ToolEvent {
 
 pub type Listener = Box<dyn Fn(ToolEvent) + Send + Sync>;
 
+pub type LiveCall = Arc<dyn Fn(&str, &str) -> Result<String, Unmet> + Send + Sync>;
+
+pub type LiveQuestion = Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Option<Asked>> + Send>> + Send + Sync>;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Asked {
+    pub thread: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unmet {
+    pub reason: &'static str,
+    pub words: String,
+}
+
+#[derive(Clone)]
+pub struct Live {
+    pub tools: Vec<Tool>,
+    pub call: LiveCall,
+    pub question: LiveQuestion,
+}
+
+impl std::fmt::Debug for Live {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Live({})", self.tools.len())
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct TurnFor {
     pub reader: String,
     pub book: Option<String>,
     pub thread: Option<String>,
     pub turn: String,
+    pub live: Option<Live>,
     pub passage: Option<String>,
     pub spoken: bool,
     pub acts: bool,
+    pub chats: bool,
 }
 
 pub struct TurnGrant {
@@ -60,14 +97,18 @@ pub struct TurnGrant {
     pub book: Option<String>,
     pub thread: Option<String>,
     pub turn: String,
+    pub live: Option<Live>,
     pub passage: Option<String>,
     pub spoken: bool,
     pub acts: bool,
+    pub chats: bool,
     pub budget: TurnBudget,
     pub listener: Listener,
     pub expires: Instant,
     pub calls: AtomicI32,
+    pub whole: AtomicI32,
     pub chars: AtomicI32,
+    pub whole_chars: AtomicI32,
     pub revoked: AtomicBool,
 }
 
@@ -85,23 +126,42 @@ impl TurnGrant {
     }
 
     pub fn chars_left(&self) -> i32 {
-        (self.budget.chars - self.chars.load(Ordering::Acquire)).max(0)
+        let turn = self.budget.chars.saturating_sub(self.chars.load(Ordering::Acquire));
+        let whole = self
+            .budget
+            .whole_chars
+            .saturating_sub(self.whole_chars.load(Ordering::Acquire));
+        turn.min(whole).max(0)
     }
 
     pub fn begin(&self) -> Option<String> {
-        let n = self.calls.fetch_add(1, Ordering::AcqRel) + 1;
-        (n <= self.budget.calls).then(|| format!("call-{n}"))
+        let turn = self.calls.fetch_add(1, Ordering::AcqRel) + 1;
+        let n = self.whole.fetch_add(1, Ordering::AcqRel) + 1;
+        (turn <= self.budget.calls && n <= self.budget.whole).then(|| format!("call-{n}"))
+    }
+
+    pub fn renew(&self) {
+        self.calls.store(0, Ordering::Release);
+        self.chars.store(0, Ordering::Release);
+    }
+
+    pub fn live_tools(&self) -> &[Tool] {
+        self.live.as_ref().map_or(&[], |live| live.tools.as_slice())
     }
 
     pub fn spend(&self, sent: i32) {
         self.chars.fetch_add(sent, Ordering::AcqRel);
+        self.whole_chars.fetch_add(sent, Ordering::AcqRel);
     }
 
     pub fn afford(&self, sent: i32) -> bool {
-        let before = self.chars.fetch_add(sent, Ordering::AcqRel);
-        let fits = before.saturating_add(sent) <= self.budget.chars;
+        let turn = self.chars.fetch_add(sent, Ordering::AcqRel);
+        let whole = self.whole_chars.fetch_add(sent, Ordering::AcqRel);
+        let fits =
+            turn.saturating_add(sent) <= self.budget.chars && whole.saturating_add(sent) <= self.budget.whole_chars;
         if !fits {
             self.chars.fetch_sub(sent, Ordering::AcqRel);
+            self.whole_chars.fetch_sub(sent, Ordering::AcqRel);
         }
         fits
     }
@@ -140,9 +200,11 @@ impl TurnTokens {
             book,
             thread,
             turn,
+            live,
             passage,
             spoken,
             acts,
+            chats,
         } = turn;
         assert!(!turn.trim().is_empty() && turn.chars().count() <= 100, "turn");
         let secret = prefixed_secret(TURN_TOKEN_PREFIX)?;
@@ -151,14 +213,18 @@ impl TurnTokens {
             book,
             thread,
             turn,
+            live,
             passage,
             spoken,
             acts,
+            chats,
             budget,
             listener,
             expires: Instant::now() + Duration::from_secs(budget.seconds + GRACE_SECONDS),
             calls: AtomicI32::new(0),
+            whole: AtomicI32::new(0),
             chars: AtomicI32::new(0),
+            whole_chars: AtomicI32::new(0),
             revoked: AtomicBool::new(false),
         };
         let mut grants = self.grants();

@@ -70,6 +70,30 @@ pub struct Conversation {
     pub voice: Option<String>,
     pub offer: Option<String>,
     pub actions: Vec<String>,
+    pub functions: Vec<VoiceFunction>,
+    pub tools: Tools,
+    pub work: String,
+    pub earlier: Vec<EarlierMessage>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Speaker {
+    Reader,
+    Agent,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EarlierMessage {
+    pub speaker: Speaker,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct VoiceFunction {
+    pub name: String,
+    pub description: String,
+    pub parameters: String,
+    pub waits: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,6 +121,8 @@ pub enum Input {
     Exited(Option<i32>),
     Audio(Vec<u8>),
     Text(String),
+    Noticed(String),
+    Returned { call: String, text: String },
     Interrupt,
     Stop,
 }
@@ -154,6 +180,14 @@ impl Failure {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WorkState {
+    Started,
+    Finished,
+    Stopped,
+    Failed,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
     Finished(String),
@@ -166,17 +200,82 @@ pub enum Output {
     CloseInput,
     Started(Option<String>),
     Reference(String),
-    Answer { answer: u32, text: String, last: bool },
-    Reasoning { text: String, last: bool },
-    Heard { turn: u32, text: String, last: bool },
-    Audio { answer: u32, pcm: Vec<u8> },
-    Proposed { action: String, turn: u32 },
+    Answer {
+        answer: u32,
+        text: String,
+        last: bool,
+    },
+    Reasoning {
+        text: String,
+        last: bool,
+    },
+    Heard {
+        turn: u32,
+        text: String,
+        last: bool,
+    },
+    Audio {
+        answer: u32,
+        pcm: Vec<u8>,
+    },
+    Proposed {
+        action: String,
+        turn: u32,
+    },
+    Called {
+        answer: u32,
+        call: String,
+        name: String,
+        arguments: String,
+    },
+    Work {
+        id: String,
+        state: WorkState,
+    },
     UsedTool(String),
     Usage(Usage),
     Account(AccountState),
     Models(Vec<Model>),
     Question(bool),
     Ended(Outcome),
+}
+
+impl Output {
+    pub fn question(&self) -> Option<u32> {
+        let Self::Heard { turn, text, last: true } = self else {
+            return None;
+        };
+        spoken(text).then_some(*turn)
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct Questions(Option<u32>);
+
+impl Questions {
+    pub fn ends(&mut self, turn: u32) -> bool {
+        let ends = self.0.is_none_or(|before| turn > before);
+        if ends {
+            self.0 = Some(turn);
+        }
+        ends
+    }
+
+    pub fn asks(&mut self, output: &Output) -> bool {
+        output.question().is_some_and(|turn| self.ends(turn))
+    }
+}
+
+fn spoken(text: &str) -> bool {
+    let mut inside = 0_u32;
+    text.chars().any(|letter| {
+        match letter {
+            '[' | '(' => inside += 1,
+            ']' | ')' => inside = inside.saturating_sub(1),
+            _ => {}
+        }
+        inside == 0 && letter.is_alphanumeric()
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -247,5 +346,55 @@ pub trait Harnesses: Send + Sync + Debug {
 
     fn connected(&self) -> Option<Vec<String>> {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn heard(turn: u32, text: &str, last: bool) -> Output {
+        Output::Heard {
+            turn,
+            text: text.to_owned(),
+            last,
+        }
+    }
+
+    #[test]
+    fn words_that_arrive_late_never_end_the_next_question() {
+        let mut questions = Questions::default();
+        assert!(questions.ends(0) && questions.ends(1));
+        assert!(!questions.ends(1) && !questions.ends(0));
+        assert!(questions.ends(2));
+    }
+
+    #[test]
+    fn only_a_question_the_reader_said_counts_and_only_once() {
+        let mut questions = Questions::default();
+        let own = Output::Answer {
+            answer: 1,
+            text: "Mara climbs the tower.".to_owned(),
+            last: true,
+        };
+        for quiet in [
+            own,
+            Output::Started(None),
+            heard(1, "", true),
+            heard(1, " … ", true),
+            heard(1, "[noise] (coughs)", true),
+            heard(1, "Who is", false),
+        ] {
+            assert!(!questions.asks(&quiet), "{quiet:?}");
+        }
+        assert!(
+            questions.asks(&heard(1, "[laughs] Who is Mara?", true)),
+            "its words came late"
+        );
+        assert!(
+            !questions.asks(&heard(1, "Who is Mara, then?", true)),
+            "the same question again"
+        );
+        assert!(questions.asks(&heard(2, "玛拉是谁？", true)));
     }
 }

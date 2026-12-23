@@ -37,7 +37,7 @@ class ChatHub {
   final LibrarySession session;
   final ValueChanged<String>? opened;
   final ListeningDock? listening;
-  final ValueChanged<CatalogBook>? read;
+  final ReadAt? read;
   String? _last;
   late final desk = ChatDesk(
     session,

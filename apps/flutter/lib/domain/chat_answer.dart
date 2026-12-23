@@ -1,6 +1,13 @@
 import 'chat_history.dart';
 import 'wire_values.dart';
 
+List<Json> keptPictures(Json message) => [
+  for (final page in parts(message, 'moments')) ...items(page, 'items'),
+  for (final card in parts(message, 'card'))
+    if (card case {'kind': 'picture', 'data': final Map<dynamic, dynamic> data})
+      data.cast<String, dynamic>(),
+];
+
 Iterable<Json> parts(Json message, String type) =>
     items(message, 'parts').where((p) => p['type'] == type);
 String bodyText(Json message) => parts(message, 'text')

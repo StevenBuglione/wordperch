@@ -117,7 +117,12 @@ run_with() {
     forge)
       RUSTFLAGS="${RUSTFLAGS:-} $flags" forge "$@" ;;
     cranelift)
-      RUSTFLAGS="${RUSTFLAGS:-} $flags" cargo --config "$repo/.cargo/cranelift.toml" "$@" ;;
+      local config=(--config "$repo/.cargo/cranelift.toml")
+      # Cranelift can't catch a panic, and the plugin SDK's contract tests do, so the SDK keeps LLVM.
+      if [[ $PWD/ == "$repo/plugins/"* || " $* " == *plugins/Cargo.toml* ]]; then
+        config+=(--config 'profile.dev.package.wordperch-plugin.codegen-backend="llvm"')
+      fi
+      RUSTFLAGS="${RUSTFLAGS:-} $flags" cargo "${config[@]}" "$@" ;;
     llvm)
       RUSTFLAGS="${RUSTFLAGS:-} $flags" cargo "$@" ;;
   esac

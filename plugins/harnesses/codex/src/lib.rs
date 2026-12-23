@@ -1,3 +1,4 @@
+mod backing;
 mod exec;
 mod models;
 mod refusal;
@@ -14,10 +15,6 @@ use wordperch_harness::checks;
 use exec::Exec;
 use voice::Voice;
 use wordperch_harness::{Failure, Input, Operation, OperationKind, Output, Problem, Replies, Support, Translator};
-
-const ACTIONS: [&str; 9] = [
-    "pause", "continue", "back", "forward", "chapter", "return", "bookmark", "note", "undo",
-];
 
 #[derive(Debug)]
 enum Codex {
@@ -37,7 +34,7 @@ impl Translator for Codex {
             reasoning: false,
             chooses_model: true,
             images: false,
-            actions: ACTIONS.map(str::to_owned).to_vec(),
+            actions: Vec::new(),
         }
     }
 
@@ -45,7 +42,7 @@ impl Translator for Codex {
         match operation {
             Operation::Task(task) => Ok(Self::Exec(Box::new(Exec::open(task, replies)))),
             Operation::Conversation(talk) => {
-                let (voice, first) = Voice::open(talk.instructions, talk.context, talk.actions, talk.offer);
+                let (voice, first) = Voice::open(talk);
                 for output in first {
                     replies.push(output);
                 }
@@ -69,10 +66,9 @@ impl Translator for Codex {
             Input::Line(line) => voice.line(&line),
             Input::Audio(pcm) => voice.audio(&pcm),
             Input::Text(question) => voice.text(&question),
-            Input::Interrupt => {
-                voice.interrupt();
-                Vec::new()
-            }
+            Input::Noticed(what) => voice.noticed(&what),
+            Input::Returned(_) => Vec::new(),
+            Input::Interrupt => voice.interrupt(),
             Input::Exited(_) => voice.exited(),
             Input::Stop => voice.stop(),
         };

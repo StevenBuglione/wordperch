@@ -3,6 +3,15 @@ use wordperch_harness::{AnswerAudio, AnswerPiece, HeardPiece, Output, Replies};
 
 const MOST_HELD: usize = 960_000;
 const UNHEARD: &str = "…";
+const MOST_FOLLOW_UPS: u32 = 3;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Given {
+    #[default]
+    Nothing,
+    Pictures,
+    Words,
+}
 
 #[derive(Debug, Default)]
 pub(crate) struct Answers {
@@ -13,8 +22,11 @@ pub(crate) struct Answers {
     expected: u32,
     unwanted: u32,
     follow: bool,
+    waiting: Option<String>,
     muted: bool,
     left: Option<String>,
+    given: Given,
+    rounds: u32,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -48,7 +60,9 @@ impl Answers {
         if !follows {
             self.newest += 1;
             self.said.clear();
+            self.rounds = 0;
         }
+        self.given = Given::Nothing;
         self.half = None;
         self.response = Some(id.to_owned());
         None
@@ -62,10 +76,12 @@ impl Answers {
     pub(crate) fn says(&mut self, response: &str, piece: &str) -> Option<u32> {
         let answer = self.number(response)?;
         self.said.push_str(piece);
+        self.given = Given::Words;
         Some(answer)
     }
 
     pub(crate) fn whole(&mut self, sound: Vec<u8>) -> Vec<u8> {
+        self.given = Given::Words;
         let mut whole: Vec<u8> = self.half.take().into_iter().chain(sound).collect();
         if !whole.len().is_multiple_of(2) {
             self.half = whole.pop();
@@ -77,10 +93,42 @@ impl Answers {
         self.follow = true;
     }
 
+    pub(crate) fn shows(&mut self) {
+        if self.given == Given::Nothing {
+            self.given = Given::Pictures;
+        }
+    }
+
+    pub(crate) fn waits(&mut self, call: &str) {
+        self.waiting = Some(call.to_owned());
+    }
+
+    pub(crate) fn returned(&mut self, call: &str) -> bool {
+        if self.waiting.take_if(|waiting| waiting == call).is_none() {
+            return false;
+        }
+        self.follow = true;
+        if self.response.is_some() {
+            return false;
+        }
+        self.expected += 1;
+        true
+    }
+
     pub(crate) fn done(&mut self, response: &str) -> Option<Done> {
         let answer = self.number(response)?;
         self.response = None;
+        if self.waiting.is_some() {
+            return Some(Done {
+                answer,
+                said: String::new(),
+                follow: false,
+            });
+        }
+        self.follow |= self.given == Given::Pictures;
+        self.follow &= self.rounds < MOST_FOLLOW_UPS;
         if self.follow {
+            self.rounds += 1;
             self.expected += 1;
         }
         Some(Done {
@@ -95,6 +143,7 @@ impl Answers {
     }
 
     pub(crate) fn talked_over(&mut self) {
+        self.waiting = None;
         self.muted = false;
         self.follow = false;
         self.said.clear();
@@ -117,6 +166,7 @@ impl Answers {
     pub(crate) fn interrupt(&mut self) -> Option<Value> {
         let running = self.response.take();
         let asked = running.is_some() || self.expected > 0;
+        self.waiting = None;
         self.unwanted = self.expected;
         self.muted = true;
         self.follow = false;

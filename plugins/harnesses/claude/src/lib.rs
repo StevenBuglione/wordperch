@@ -62,7 +62,7 @@ impl Translator for Claude {
             (Self::Task(events), Input::Line(line)) => events.line(&line, replies),
             (Self::Task(events), Input::Exited(_)) => events.exited(replies),
             (_, Input::Stop) => replies.fail(Problem::Cancelled.because("was stopped")),
-            (_, Input::Audio(_) | Input::Text(_) | Input::Interrupt) => {}
+            (_, Input::Audio(_) | Input::Text(_) | Input::Noticed(_) | Input::Returned(_) | Input::Interrupt) => {}
         }
     }
 }

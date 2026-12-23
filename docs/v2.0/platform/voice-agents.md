@@ -54,8 +54,8 @@ A `voice-agent` plugin's manifest has a `voice` part:
 | `actions` | Actions it may propose, from the [fixed list](#spoken-actions). In `protocol`, `$action` stands for any of those names. |
 | `protocol` | The shape of every message it may write |
 
-The app shows only what the agent declares. Without `typed` there is no text field, and without voices there is no voice
-list. Stop is always there, because WordPerch silences an answer itself.
+The app shows only what the agent declares. Without `typed` there is no text field and pictures
+take no taps that would need words. Without voices there is no voice list. Stop is always there, because WordPerch silences an answer itself.
 
 An agent program that also talks, such as Codex, lists its voices in the `voices` field of its `harness` part. The picked
 voice's `id` takes the place of `$voice` in the `conversation` arguments. An argument group with `$voice` is left out when
@@ -80,7 +80,9 @@ small format of its own and offers two agents.
 - **Listening.** Audio passes only after the reader chooses Speak. In a [live conversation](#a-live-conversation) it then
   passes until Mute, End, leaving, the background or a lost connection. For an older app, Speak opens one window that
   lasts until the sentence is heard, Stop, or 30 seconds. A talk ends after 3 idle minutes or 15 minutes in all.
-- **Records.** The receipt has the agent, the destination and the start and end times. Audio and words are never stored.
+- **Records.** The receipt has the agent, the destination and the start and end times. Audio is never stored. The words of
+  a live conversation are [saved in the reader's chat](#the-words-are-saved-in-the-chat). A talk through an older app isn't
+  saved at all.
 - **Actions.** An agent only asks for them. The server decides, and the app or the server does them. See
   [Spoken actions](#spoken-actions).
 
@@ -116,6 +118,16 @@ Every action is done by the talk's session, in
 A voice that hands its work to an agent says so in `Abilities.hands_off`. WordPerch then ignores proposals, so nothing
 is asked for twice, and its prompt tells the voice to pass requests on and never to say something is done before the
 agent does. The agent's tools are opened with `Turn.spoken`, so the evidence is what the reader just said.
+
+A voice that uses WordPerch's tools itself, such as Antigravity's, says so in `Abilities.tools`. It gets the agent's own
+instructions instead, and WordPerch ignores its proposals too. It reports no work of its own, so a question starts when
+the reader's words arrive and ends with the answer. Each question gets a fresh tool budget, and lets the voice draw again
+after a stop. Only words the reader said count: silence, noise, an unheard turn and the voice's own speech don't, and
+neither do more words for the same turn (`Questions` in `harness-api`).
+The whole call has limits no question resets: 300 tool calls and 1,200,000 characters.
+
+Both kinds are opened the same way: `VoiceAgent::open` takes a `Behind`, which holds the book, the chat, the talk's id and
+the live tools (pictures and questions). A sample or a connection test has no `Behind`.
 
 An agent may act on wording outside the table. If the reader's words match the table, their words decide the target, not
 the agent's arguments. If the target isn't in their words, as in “the chapter with the storm”, or they only said
@@ -163,8 +175,8 @@ The talk stays about the passage it opened with, even after a move.
 - **Ending** a conversation without a command never changes the reading position.
 
 An app must send `tracked: true` in `open` to get all this. Older apps are offered only `bookmark`, which they save
-themselves, and tools can't act in them. **Codex Talk proposes nothing.** It is meant to act through the agent behind it,
-once its hand-off is on ([#247](https://github.com/StevenBuglione/wordperch/issues/247)).
+themselves, and tools can't act in them. **Codex Talk proposes nothing.** It acts through
+[the agent behind it](../intelligence/live-show.md).
 
 ## Consent
 
@@ -260,12 +272,65 @@ read-only `ValueListenable<LiveVoice>`:
 | `phase` | `connecting`, `listening`, `thinking`, `speaking`, `interrupted`, `muted`, `reconnecting` or `ended` |
 | `problem` | Why it is `muted` or `ended`, when the reader didn't choose it: `refused`, `microphone`, `dropped`, `away`, `unanswered` or `unheard` |
 | `muted` | Whether the microphone is closed. An answer can play while it is. |
-| `input`, `output` | How loud each side is, from 0 to 1, about ten times a second |
+| `input`, `output` | How loud each side is, from 0 to 1, 25 times a second. `input` is exactly 0 while the microphone is closed. `output` follows what the reader hears, not what has arrived. |
 | `reader`, `answer` | The newest caption of each side, with `finished` and `stopped`. `Conversation.lines` has all of them. |
 | `agent`, `voice` | Their names |
+| `working`, `chapter` | Whether the agent behind the voice is working, and the chapter it last read |
+| `cited` | The newest quoted passage the reader has reached in this answer: `chapter`, `quote` and `place` |
+| `saves`, `thread` | Whether the words are being saved, and the chat they are in once there is one |
+| `orb` | One state for the whole screen, worked out from the fields above. See the next table. |
 
 `muted` is also the phase before the first Speak. `interrupted` lasts from the moment the reader talks over an answer to
-their first word. The screen acts through `speak`, `mute`, `interrupt`, `type`, `choose`, `resume` and `end`.
+their first word.
+
+| `orb` | When |
+| --- | --- |
+| `connecting`, `reconnecting` | The first connection, and any after a lost one |
+| `listening` | The microphone is open and nobody is answering |
+| `thinking` | The reader has asked, or the agent behind the voice is working |
+| `reading` | That agent has opened a chapter. `chapter` is its number. |
+| `speaking` | An answer is being heard. `muted` can be true at the same time. |
+| `muted` | The microphone is closed and nothing else is happening. `problem` says why if the reader didn't choose it. |
+| `ended` | The conversation is over, or hasn't begun |
+| `failed` | It was lost or refused. `problem` is `dropped` or `refused`, and `Conversation.status` has the words to show. |
+
+`speaking` stays for 0.6 seconds after the sound stops, so a pause between two answers never looks like listening.
+`thinking` stays for up to 2 seconds between the agent's work and the voice's first word. What the reader does or says
+ends either one at once.
+
+`output` is read behind the sound by `VoiceAudio.delay`, the time from handing sound to the device to hearing it. The
+browser gives `outputLatency`, or `baseLatency` where it has no such value. An iPhone gives the audio session's output
+latency and buffer length. Android compares the track's timestamp with how much it has taken.
+
+[`Conversation.heard`](../../../apps/flutter/lib/reader/voice/conversation.dart) says how much of the current answer was
+heard: its number, the characters, the milliseconds and whether it is finished. The characters are an estimate from the
+share of the sound that was heard, because no agent says when each word is spoken. `Conversation` is a
+[`StageFeed`](../../../apps/flutter/lib/reader/live/stage/feed.dart), so the stage takes its pictures, and gives back touches,
+directly.
+
+`Conversation.start(at, thread: id)` goes on in a chat. `start(null)` starts a conversation about no book: the voice gets no
+passage, no book tools, no pictures and no actions. The screen acts through `speak`, `mute`, `interrupt`, `type`, `choose`, `resume` and `end`.
+
+### The words are saved in the chat
+
+A live conversation is a chat that is spoken. What the reader and the voice say is saved as ordinary messages, so it can be
+read, searched, continued by typing, exported and deleted like any other chat. The backup and restore rules are the same too.
+
+- **Which chat.** `open` can name one with `thread`. It must be the reader's own and about the same book. Otherwise the
+  first saved words start a new one, and `saved` tells the app its id. Each message also arrives on the chat's event stream
+  (`GET /api/v2/me/ai/tasks/events`), so an open chat fills in during the conversation.
+- **Only what was heard.** The app sends `played` with the length it played when an answer ends, is stopped or is talked
+  over. The server cuts the text there, at a whole word, and adds “…”. If no report comes within 3 seconds, or the line is
+  lost, it estimates from the time and the sound it sent. An answer nobody heard isn't saved.
+- **In order.** The reader's words are saved as soon as they are final, after the answer before them.
+- **Pictures.** Up to 6 pictures that were reached are saved with the answer, as `card` parts of kind `picture`. `data` is
+  the `show` event, so the [live stage](../intelligence/live-stage.md) can draw it again. A picture with a quote from the
+  book also adds a `citation`.
+- **What the agent knows.** The voice, or [the agent behind it](../intelligence/live-show.md), gets that chat's messages, at most 16,000 characters, marked as
+  the past. Answers from further in the book than the reader is now are left out with their questions. Codex gets them again
+  after it shortens its own memory.
+- **Consent.** The app says that the words are saved and sends `saves` in `open`. An agreement given before that isn't
+  enough (`voice_consent.saves`), so the reader is asked once more. A chat deleted during a conversation stays deleted.
 
 ## Stopping an answer
 
@@ -316,8 +381,9 @@ Changes only add. Apps that don't ask for numbers get the same messages as befor
 - **Nothing here has run against a real service.** Every test uses stand-ins and synthetic audio. The realtime
   translator accepts both common spellings of the events, but each service needs its own check.
 - **Text messages only.** A service that sends audio as binary WebSocket messages isn't supported.
-- **Codex isn't told to stop.** Its protocol has no message for it, so after Stop it goes on generating an answer nobody
-  hears. It hears the reader talk over it and stops by itself.
+- **Codex's voice isn't told to stop.** Its protocol has no message for it, so after Stop it goes on generating an answer
+  nobody hears. It hears the reader talk over it and stops by itself. The agent behind it is stopped, with
+  `turn/interrupt`.
 - **Codex says late that the reader is talking.** The first sign is the first words of its transcript, so an answer goes
   on a little longer than with a service that reports the start of speech.
 - **OpenAI's Live API isn't supported as a service.** GPT-Live has its own message format, different from the realtime

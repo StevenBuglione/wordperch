@@ -1,6 +1,7 @@
 use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
+use wordperch_intelligence_api::voice::session::Backing;
 use wordperch_server::Domains;
 
 use rusqlite::Connection;
@@ -12,11 +13,13 @@ use wordperch_agents::images::ImageFacts;
 use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::{AgentRuntime, Installation};
 use wordperch_agents::service::Engines;
+use wordperch_intelligence::Intelligence;
 use wordperch_intelligence::providers::codex::{CodexProvider, Times, Vault, compact};
 use wordperch_intelligence::providers::hosting::Hosting;
 use wordperch_intelligence::tasks::store::Tasks;
 use wordperch_intelligence::voice::session::{Limits, Reading};
 use wordperch_intelligence::voice::{self, Incoming, Outgoing, Talk, Wire};
+use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::voice::acts::Floor;
 
 #[derive(Debug)]
@@ -36,6 +39,7 @@ impl Wire for Socket {
 }
 use wordperch_store::{DATABASE_FILE, Store, migrations};
 use wordperch_testkit::engine::{FakeEngine, Transcript};
+use wordperch_testkit::turns::OneTurn;
 use wordperch_voice_api::VoiceAgent;
 
 pub(crate) const PASSAGE: &str = "Jory keeps the key to the lighthouse, and nobody else knows where it hangs.";
@@ -67,6 +71,7 @@ pub(crate) struct World {
     pub(crate) tasks: Arc<Tasks>,
     pub(crate) image: String,
     pub(crate) floor: Floor,
+    pub(crate) turns: Arc<OneTurn>,
 }
 
 pub(crate) fn database(dir: &std::path::Path) -> Arc<Store> {
@@ -120,10 +125,11 @@ pub(crate) async fn world() -> World {
         sha256: "00".repeat(32),
         signed: None,
     };
+    let turns = Arc::new(OneTurn::default());
     let hosting = Hosting {
         desk: wordperch_intelligence::providers::desk::Desk::at(
             wordperch_testkit::turns::ADDRESS,
-            wordperch_testkit::turns::OneTurn::shared(),
+            Arc::<OneTurn>::clone(&turns),
         ),
         runtime: Some(runtime),
         verified: Arc::new(move |_| {
@@ -155,6 +161,7 @@ pub(crate) async fn world() -> World {
         tasks,
         image,
         floor: Floor::default(),
+        turns,
     }
 }
 
@@ -271,6 +278,19 @@ impl World {
         self.conversation(agent, "ann", limits, (true, true), unmoved())
     }
 
+    pub(crate) fn goes_on(
+        &self,
+        agent: Arc<dyn VoiceAgent>,
+        earlier: Vec<wordperch_harness_api::EarlierMessage>,
+        backing: Option<Arc<dyn Backing>>,
+    ) -> Device {
+        Self::begins(Talk {
+            earlier,
+            backing,
+            ..self.asked(agent, "ann", Limits::default(), (true, true), unmoved())
+        })
+    }
+
     pub(crate) fn live_reading(&self, agent: Arc<dyn VoiceAgent>, reading: Reading) -> Device {
         self.conversation(agent, "ann", Limits::default(), (true, true), reading)
     }
@@ -283,15 +303,54 @@ impl World {
         (numbered, live): (bool, bool),
         reading: Reading,
     ) -> Device {
-        let (to, incoming) = mpsc::channel(16);
-        let (outgoing, from) = mpsc::channel(16);
-        let talk = Talk {
+        Self::begins(self.asked(agent, reader, limits, (numbered, live), reading))
+    }
+
+    pub(crate) fn shown(&self, agent: Arc<dyn VoiceAgent>, reading: Reading) -> Device {
+        Self::begins(self.showing(agent, reading))
+    }
+
+    pub(crate) fn helped(&self, agent: Arc<dyn VoiceAgent>, backing: Arc<dyn Backing>, reading: Reading) -> Device {
+        Self::begins(Talk {
+            backing: Some(backing),
+            ..self.showing(agent, reading)
+        })
+    }
+
+    fn showing(&self, agent: Arc<dyn VoiceAgent>, reading: Reading) -> Talk {
+        let read = |db: &Connection| Intelligence::read_scope::<Domains>(db, "ann", "e1", "b1");
+        let read = self.store.read(read).unwrap();
+        Talk {
+            read: Some(read),
+            shows: true,
+            ..self.asked(agent, "ann", Limits::default(), (true, true), reading)
+        }
+    }
+
+    fn asked(
+        &self,
+        agent: Arc<dyn VoiceAgent>,
+        reader: &str,
+        limits: Limits,
+        (numbered, live): (bool, bool),
+        reading: Reading,
+    ) -> Talk {
+        Talk {
+            id: wordperch_store::uuid().unwrap(),
+            known: None,
+            backing: None,
             tasks: Arc::clone(&self.tasks),
             agent,
             reader: reader.into(),
-            book: "b1".into(),
+            book: Some("b1".into()),
             title: "The Lighthouse".into(),
             passage: PASSAGE.into(),
+            read: None,
+            saves: None,
+            thread: None,
+            earlier: Vec::new(),
+            model: None,
+            shows: false,
             spoken: true,
             language: "en".into(),
             voice: None,
@@ -301,7 +360,12 @@ impl World {
             reading,
             live,
             limits,
-        };
+        }
+    }
+
+    fn begins(talk: Talk) -> Device {
+        let (to, incoming) = mpsc::channel(16);
+        let (outgoing, from) = mpsc::channel(16);
         let session = tokio::spawn(async move {
             let mut socket = Socket { incoming, outgoing };
             voice::talk::<Domains>(talk, &mut socket).await;

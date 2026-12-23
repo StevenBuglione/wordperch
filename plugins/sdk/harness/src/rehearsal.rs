@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::bench::Bench;
 use crate::checks::{Agent, Event, Service, Talk};
-use crate::{Conversation, Input, Operation, Outcome, Output, Translator, VoiceSpec};
+use crate::{Conversation, Input, Operation, Outcome, Output, Tools, Translator, VoiceSpec};
 
 #[derive(Debug)]
 pub struct Rehearsal<T, S> {
@@ -118,6 +118,8 @@ fn event(output: &Output) -> Option<Event> {
         | Output::Started(_)
         | Output::Reference(_)
         | Output::Reasoning(_)
+        | Output::Called(_)
+        | Output::Work(_)
         | Output::UsedTool(_)
         | Output::Usage(_)
         | Output::Account(_)
@@ -177,6 +179,15 @@ impl<T: Translator, S: Service, F: Fn(Operation) -> Rehearsal<T, S>> Agent for R
             voice: None,
             offer: None,
             actions: offered.to_vec(),
+            functions: Vec::new(),
+            tools: Tools {
+                server: "wordperch".into(),
+                url: String::new(),
+                token: String::new(),
+                names: Vec::new(),
+            },
+            work: String::new(),
+            earlier: Vec::new(),
         }));
         assert!(talk.started(), "the conversation starts");
         ready(talk)

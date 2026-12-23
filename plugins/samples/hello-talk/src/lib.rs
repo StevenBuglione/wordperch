@@ -78,7 +78,7 @@ impl Translator for HelloTalk {
                 replies.finish("");
             }
             Input::Exited(_) => replies.fail(Problem::Unavailable.because("closed the connection")),
-            Input::Audio(_) | Input::Text(_) | Input::Interrupt => {}
+            Input::Audio(_) | Input::Text(_) | Input::Noticed(_) | Input::Returned(_) | Input::Interrupt => {}
         }
     }
 }

@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use wordperch_intelligence_api::providers::BoxFuture;
@@ -10,6 +11,7 @@ pub const TOKEN: &str = "wpt_test";
 pub struct OneTurn {
     opened: Mutex<Vec<Turn>>,
     closed: Mutex<Vec<String>>,
+    renewed: AtomicUsize,
 }
 
 impl OneTurn {
@@ -19,6 +21,10 @@ impl OneTurn {
 
     pub fn opened(&self) -> Vec<Turn> {
         self.opened.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    pub fn renewed(&self) -> usize {
+        self.renewed.load(Ordering::Acquire)
     }
 
     pub fn closed(&self) -> Vec<String> {
@@ -33,6 +39,10 @@ impl Turns for OneTurn {
             token: TOKEN.to_owned(),
             names: vec!["search_book".to_owned(), "read_conversation".to_owned()],
         }
+    }
+
+    fn renew(&self, _token: &str) {
+        self.renewed.fetch_add(1, Ordering::AcqRel);
     }
 
     fn close(&self, token: &str) {

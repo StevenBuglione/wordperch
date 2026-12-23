@@ -5,7 +5,7 @@ mod turn;
 pub use acts::{ACTS_INSTRUCTIONS, acting_tools};
 use serde_json::{Map, Value, json};
 pub use turn::{
-    OPEN_TURN_INSTRUCTIONS, TURN_INSTRUCTIONS, callable_tools, on_screen_tool, turn_names, turn_title, turn_tools,
+    CHATS_INSTRUCTIONS, OPEN_TURN_INSTRUCTIONS, TURN_INSTRUCTIONS, callable_tools, turn_names, turn_title, turn_tools,
 };
 pub use wordperch_mcp_api::tools::{AGENT_BOOK_CHARS, AGENT_PASSAGE_CHARS, CARDS, MAX_CARD, PASSAGE_TOOL, Tool};
 
@@ -285,6 +285,9 @@ fn explain_chats(reason: &str) -> Option<&'static str> {
         "memory_full" => "The reader has filled this book's list with their own sentences. Carry on with the answer.",
         "memory_readers_words" => "The reader wrote that one themselves, so only they can change it.",
         "memory_not_found" => "There's no such item. Use a key like k1 from what the chats already settled.",
+        "memory_not_asked" => {
+            "The reader's newest message doesn't ask to forget anything. They can also do it on the book's page."
+        }
         "no_passage_in_turn" => "No passage came with this question.",
         "memory_unplaced" | "memory_forgotten" => "Nothing can be kept from this chat. Carry on with the answer.",
         _ => return None,

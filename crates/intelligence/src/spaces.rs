@@ -3,9 +3,9 @@ mod memory;
 mod places;
 
 pub use chats::{brief, list_chats, name_sources, read_chat, search_chats};
-pub use memory::{correct, forget, forget_all, remember, shelf, space_of};
+pub use memory::{correct, forget, forget_all, forget_asked, kept_out, remember, shelf, space_of};
 pub use places::{
-    book_of_chat, chat_books, copy_places, fence, furthest, places, put_places, raise, retitled, unplaced,
+    book_of_chat, chat_books, copy_places, fence, furthest, place_new, places, put_places, raise, retitled, unplaced,
 };
 
 use wordperch_intelligence_api::spaces::Space;

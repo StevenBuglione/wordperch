@@ -4,6 +4,7 @@ pub mod conversation;
 pub mod debrief;
 pub mod history;
 pub mod names;
+pub mod pages;
 mod pattern;
 mod random;
 pub mod recap;

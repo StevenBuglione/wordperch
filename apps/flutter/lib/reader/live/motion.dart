@@ -2,49 +2,21 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../../ui/orb_light.dart';
 import '../voice/live.dart';
 
-typedef _Pose = ({
-  double open,
-  double light,
-  double waves,
-  double orbit,
-  double ink,
-});
-
 class LiveMotion extends ChangeNotifier {
-  double _swing = 0;
-  double time = 0,
-      level = 0,
-      open = 0,
-      light = 0,
-      waves = 0,
-      orbit = 0,
-      ink = 1;
-  bool outward = false, still = false;
+  double time = 0, level = 0, life = .5;
+  double hush = 0;
+  double _tail = 0, _outward = 0, _drift = 3, _spin = 0, _gather = 0;
+  bool still = false;
   LivePhase phase = LivePhase.connecting;
 
-  static _Pose _pose(LivePhase phase) => switch (phase) {
-    LivePhase.connecting => (open: .05, light: .3, waves: 0, orbit: 0, ink: 1),
-    LivePhase.listening => (open: .1, light: .42, waves: 1, orbit: 0, ink: 1),
-    LivePhase.thinking => (open: .2, light: .5, waves: 0, orbit: 1, ink: 1),
-    LivePhase.speaking => (open: .74, light: .88, waves: 1, orbit: 0, ink: 1),
-    LivePhase.interrupted => (
-      open: .03,
-      light: .22,
-      waves: 1,
-      orbit: 0,
-      ink: 1,
-    ),
-    LivePhase.muted => (open: 0, light: 0, waves: 0, orbit: 0, ink: .42),
-    LivePhase.reconnecting => (
-      open: 0,
-      light: .24,
-      waves: 0,
-      orbit: 0,
-      ink: .62,
-    ),
-    LivePhase.ended => (open: 0, light: 0, waves: 0, orbit: 0, ink: .8),
+  static double _life(LivePhase phase) => switch (phase) {
+    LivePhase.muted || LivePhase.ended => 0,
+    LivePhase.connecting => .7,
+    LivePhase.reconnecting => .34,
+    _ => 1,
   };
 
   void advance(
@@ -52,48 +24,57 @@ class LiveMotion extends ChangeNotifier {
     LivePhase next, {
     required double input,
     required double output,
+    bool muted = false,
   }) {
     phase = next;
     time += seconds;
-    final speaking = next == LivePhase.speaking;
-    if (speaking != outward &&
-        (speaking ||
-            next == LivePhase.listening ||
-            next == LivePhase.interrupted)) {
-      outward = speaking;
-    }
+    double near(double from, double to, double speed) =>
+        from + (to - from) * (1 - math.exp(-seconds * speed));
     final heard = switch (next) {
       LivePhase.speaking => output,
-      LivePhase.listening || LivePhase.interrupted => input,
+      LivePhase.listening ||
+      LivePhase.thinking ||
+      LivePhase.interrupted => input,
       _ => 0.0,
-    };
-    final rise = heard > level ? 22.0 : 9.0;
-    level += (heard.clamp(0.0, 1.0) - level) * math.min(1, seconds * rise);
-    final goal = _pose(next);
-    if (still) {
-      open = goal.open;
-      _swing = 0;
-    } else {
-      final aim = goal.open + (speaking ? (level - .4) * .13 : 0);
-      final stiff = next == LivePhase.interrupted ? 260.0 : 74.0;
-      final damp = next == LivePhase.interrupted ? 26.0 : 13.5;
-      _swing += ((aim - open) * stiff - _swing * damp) * seconds;
-      open = (open + _swing * seconds).clamp(-.02, 1.0);
+    }.clamp(0.0, 1.0);
+    level = near(level, heard, heard > level ? 20 : 4.2);
+    _tail = near(_tail, level, 6);
+    _outward = near(_outward, next == LivePhase.speaking ? 1 : 0, 5);
+    final off = muted || next == LivePhase.muted;
+    hush = near(hush, off ? 1 : 0, 9);
+    life = near(
+      life,
+      off && next != LivePhase.speaking ? 0 : _life(next) * (off ? .5 : 1),
+      6,
+    );
+    final waiting =
+        next == LivePhase.thinking ||
+        next == LivePhase.connecting ||
+        next == LivePhase.reconnecting;
+    _gather = near(_gather, waiting ? 1 : 0, 3.5);
+    final pace = still ? .2 : 1.0;
+    _drift += seconds * (.58 + .75 * level) * life * pace;
+    if (!still) {
+      final turn = .55 + .55 * level + .95 * _gather;
+      _spin = (_spin + seconds * turn * life) % (2 * math.pi);
     }
-    double near(double from, double to, double speed) =>
-        from + (to - from) * math.min(1, seconds * speed);
-    light = near(light, goal.light, 5);
-    waves = near(waves, goal.waves, 7);
-    orbit = near(orbit, goal.orbit, 5);
-    ink = near(ink, goal.ink, 5);
     notifyListeners();
   }
 
-  double get breath => still
-      ? 0
-      : switch (phase) {
-          LivePhase.connecting ||
-          LivePhase.reconnecting => math.sin(time * 2.6) * .5,
-          _ => math.sin(time * 1.3) * .12,
-        };
+  double get breath => .5 - .5 * math.cos(time * 1.15);
+
+  double get scale =>
+      still ? 1 : 1 + .05 * level + .008 * breath * life * (1 - level);
+
+  OrbPose get pose {
+    final rest = .07 * breath * life;
+    return (
+      drift: _drift,
+      core: (rest + _tail + (level - _tail) * _outward).clamp(0.0, 1.0),
+      rim: (rest * .6 + level + (_tail - level) * _outward).clamp(0.0, 1.0),
+      spin: _spin,
+      gather: _gather,
+      life: life,
+    );
+  }
 }

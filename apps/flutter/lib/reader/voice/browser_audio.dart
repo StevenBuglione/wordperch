@@ -9,6 +9,7 @@ external _BrowserDevice _device();
 
 extension type _BrowserDevice(JSObject _) implements JSObject {
   external JSPromise<JSBoolean> hear(JSFunction receive, JSFunction? lost);
+  external int delay();
   external void stopHearing();
   external void play(JSUint8Array bytes, JSFunction drained);
   external void silence();
@@ -17,6 +18,8 @@ extension type _BrowserDevice(JSObject _) implements JSObject {
 
 class DeviceAudio implements VoiceAudio {
   final _browser = _device();
+  @override
+  int get delay => _browser.delay();
   @override
   Future<bool> hear(
     ValueChanged<Uint8List> chunk, {

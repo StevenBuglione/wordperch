@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use wordperch_harness::{AnswerAudio, AnswerPiece, Outcome, Output, Problem, ProposedAction};
+use wordperch_harness::{AnswerAudio, AnswerPiece, Conversation, Outcome, Output, Problem, Tools};
 
 use super::Voice;
 
@@ -40,8 +40,29 @@ fn said(role: &str, text: &str) -> String {
     notice("transcript/done", json!({"role": role, "text": text}))
 }
 
+fn asked(offer: Option<&str>) -> Conversation {
+    Conversation {
+        instructions: "Prompt".into(),
+        context: "Passage".into(),
+        language: "en".into(),
+        model: None,
+        voice: None,
+        offer: offer.map(str::to_owned),
+        actions: Vec::new(),
+        functions: Vec::new(),
+        tools: Tools {
+            server: "wordperch".into(),
+            url: String::new(),
+            token: String::new(),
+            names: Vec::new(),
+        },
+        work: String::new(),
+        earlier: Vec::new(),
+    }
+}
+
 fn first() -> Voice {
-    let (translator, replies) = Voice::open("Prompt".into(), "Passage".into(), vec!["bookmark".into()], None);
+    let (translator, replies) = Voice::open(asked(None));
     assert_eq!(method(&replies), ["initialize"]);
     translator
 }
@@ -149,28 +170,6 @@ fn stopping_before_an_answer_arrives_drops_the_whole_answer() {
 }
 
 #[test]
-fn an_action_is_proposed_once_by_exact_name_after_a_finished_turn() {
-    let mut talk = opened();
-    let ask = |text: &str| {
-        notice(
-            "itemAdded",
-            json!({"item": {"type": "handoff_request", "input_transcript": text}}),
-        )
-    };
-    assert_eq!(talk.line(&ask("bookmark")), [], "nobody has spoken");
-    talk.line(&said("user", "Bookmark this."));
-    assert_eq!(talk.line(&ask("delete everything")), []);
-    assert_eq!(
-        talk.line(&ask("bookmark")),
-        [Output::Proposed(ProposedAction {
-            action: "bookmark".into(),
-            turn: 1
-        })]
-    );
-    assert_eq!(talk.line(&ask("bookmark")), []);
-}
-
-#[test]
 fn refusals_become_wordperchs_categories_without_the_programs_words() {
     for (message, problem) in [
         ("401 Unauthorized for ada@example.org", Problem::SignedOut),
@@ -226,7 +225,6 @@ fn noise_and_other_threads_are_ignored() {
         "not json",
         "[]",
         r#"{"id":99,"result":{}}"#,
-        r#"{"id":5,"method":"item/tool/call","params":{}}"#,
         r#"{"method":"thread/realtime/error","params":{"threadId":"t2","message":"boom"}}"#,
         r#"{"method":"thread/realtime/outputAudio/delta","params":{"threadId":"t1","audio":{"data":"AAA","sampleRate":48000,"numChannels":1}}}"#,
     ] {
@@ -235,10 +233,26 @@ fn noise_and_other_threads_are_ignored() {
 }
 
 #[test]
+fn whatever_codex_asks_of_wordperch_is_declined() {
+    let mut talk = opened();
+    for asked in [
+        "item/tool/call",
+        "item/commandExecution/requestApproval",
+        "mcpServer/elicitation/request",
+    ] {
+        let sent = wrote(&talk.line(&json!({"id": 5, "method": asked, "params": {}}).to_string()));
+        assert_eq!(
+            sent,
+            [json!({"id": 5, "error": {"code": -32601, "message": "WordPerch doesn't do this."}})]
+        );
+    }
+}
+
+#[test]
 fn a_webrtc_offer_waits_for_the_remote_sdp_answer() {
     let offer = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
     let answer = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
-    let (mut talk, _) = Voice::open("Prompt".into(), "Passage".into(), Vec::new(), Some(offer.into()));
+    let (mut talk, _) = Voice::open(asked(Some(offer)));
     talk.line(r#"{"id":1,"result":{}}"#);
     talk.line(r#"{"id":2,"result":{"account":{"type":"chatgpt"}}}"#);
     let started = wrote(&talk.line(r#"{"id":3,"result":{"thread":{"id":"t1"}}}"#));

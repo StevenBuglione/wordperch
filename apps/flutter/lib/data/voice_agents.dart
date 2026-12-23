@@ -63,6 +63,17 @@ extension UsableVoices on VoiceAgents {
   }
 }
 
+VoiceAgents _told(Json listed) => VoiceAgents.fromJson({
+  ...listed,
+  'agents': [
+    for (final agent in listed['agents'] as List)
+      if (agent case {'saves': false})
+        {...agent as Json, 'allowed': false}
+      else
+        agent,
+  ],
+});
+
 class VoiceDesk {
   VoiceDesk(this.api, this.reader, this.offer);
   final Api api;
@@ -87,9 +98,7 @@ class VoiceDesk {
 
   Future<VoiceAgents> refresh() async {
     try {
-      offer = VoiceAgents.fromJson(
-        await api.get(Operation.getMeVoiceAgents, reader: reader),
-      );
+      offer = _told(await api.get(Operation.getMeVoiceAgents, reader: reader));
       switches = true;
       return offer;
     } on ApiFailure catch (e) {
@@ -125,7 +134,7 @@ class VoiceDesk {
     VoiceAgentInfo agent, {
     required bool allowed,
     String? voice,
-  }) async => offer = VoiceAgents.fromJson(
+  }) async => offer = _told(
     await api.get(
       Operation.setMeVoiceAgent,
       path: {'agent': agent.id},
@@ -133,6 +142,7 @@ class VoiceDesk {
       body: VoiceAgentChange(
         allowed: allowed,
         destination: agent.destination,
+        saves: allowed,
         chosen: allowed,
         voice: voice,
       ).toJson(),

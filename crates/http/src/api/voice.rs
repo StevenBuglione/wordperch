@@ -1,5 +1,7 @@
 mod actions;
 mod agents;
+pub(super) mod chat;
+pub(super) mod helper;
 mod owner;
 mod private;
 mod sample;
@@ -9,6 +11,8 @@ use crate::hosts::Talk;
 use std::sync::Arc;
 use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
+use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_intelligence_api::tasks::store::Tasks as _;
 use wordperch_intelligence_api::threads::Threads as _;
 use wordperch_intelligence_api::voice::VoiceCalls as _;
@@ -103,12 +107,12 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     Ok(finish(Private::After, result))
 }
 
-fn refusal(found: &Found) -> Option<(&'static str, String)> {
+fn refusal(found: &Found, saves: bool) -> Option<(&'static str, String)> {
     if let Some(refusal) = &found.refusal {
         return Some((refusal.code, refusal.words.clone()));
     }
     let about = found.agent.about();
-    (!found.allowed).then(|| {
+    (!found.allowed || saves && !found.saves).then(|| {
         let words = voice::agree(&about.name, &about.destination);
         ("voice_consent_required", words)
     })
@@ -121,7 +125,7 @@ async fn availability<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<R
     let refusal = match &picked {
         Some(_) if listed.off() => Some(("voice_off", voice::OFF.to_owned())),
         None => Some(("codex_voice_unavailable", voice::NONE.to_owned())),
-        Some(picked) => refusal(&picked.found),
+        Some(picked) => refusal(&picked.found, false),
     };
     Ok(ok(&json!({
         "available": refusal.is_none(),
@@ -170,25 +174,14 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
     let Some((token, reader)) = admitted(api, &connection, socket).await else {
         return;
     };
-    let first = match tokio::time::timeout(OPENING, socket.incoming.recv()).await {
-        Ok(None) => return,
-        Ok(Some(frame)) => Some(frame),
-        Err(_) => None,
+    let Some(open) = asked::<S>(socket).await else {
+        return;
     };
-    let text = match &first {
-        Some(Incoming::Text(text)) => Some(text.as_str()),
-        _ => None,
-    };
-    let open = match voice::opening(text) {
-        Opening::Open(open) => open,
-        Opening::Denied(code, words) => return S::AiVoiceSession::deny(socket, code, words).await,
-        Opening::Dropped => return,
-    };
-    let Some(picked) = chosen(api, &reader, open.agent.as_deref(), socket).await else {
+    let Some(picked) = chosen(api, &reader, &open, socket).await else {
         return;
     };
     let held = token.clone();
-    let (title, passage) = match fence(api, token, &open).await {
+    let found = match fence(api, token, &open).await {
         Ok(found) => found,
         Err(Fence::Denied(code)) => {
             return S::AiVoiceSession::deny(socket, code, voice::passage_words(code)).await;
@@ -199,35 +192,105 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         Ok(threads) => Arc::clone(threads.tasks()),
         Err(_) => return,
     };
-    let (store, who) = (Arc::clone(tasks.store()), reader.clone());
-    let signed_in = move || {
-        let grant = S::AccountsReader::signed_in(&store, Some(&held), false, now());
-        grant.is_ok_and(|grant| grant.id == who)
+    let place = found.read.as_ref().and_then(|read| read.up_to);
+    let past = match chat::past(api, &reader, &open, place, picked.found.agent.as_ref()).await {
+        Ok(past) => past,
+        Err(Stop::Fail(Error::Failure(code))) => {
+            return S::AiVoiceSession::deny(socket, code, voice::passage_words(code)).await;
+        }
+        Err(_) => return,
     };
+    let Ok(id) = wordperch_store::uuid() else {
+        return;
+    };
+    let saves = past.saves.is_some();
+    let (_ledger, known) = chat::remembered(api, &reader, &open, saves, &id).await.unzip();
+    let backing = backing(api, &held, &open, &picked, &past).await;
+    let reading = reading::<S>(tasks.store(), held, &reader, &open);
     let talk = Talk::<S> {
+        id,
+        known: known.flatten(),
         tasks,
         agent: picked.found.agent,
+        backing,
         reader,
         book: open.book,
-        title,
-        passage,
+        title: found.title,
+        passage: found.passage,
+        read: found.read,
+        saves: past.saves,
+        thread: open.thread,
+        earlier: past.earlier,
+        model: past.model,
+        shows: open.shows,
         spoken: open.spoken,
         language: open.language,
         voice: picked.voice,
         actions: open.actions,
         floor: api.floor.clone(),
         numbered: open.numbered,
-        reading: voice::session::Reading {
-            href: open.href,
-            offset: open.offset,
-            until: open.until,
-            tracked: open.tracked,
-            signed_in: Arc::new(signed_in),
-        },
+        reading,
         live: open.live,
         limits: voice::session::Limits::default(),
     };
     S::AiVoiceSession::talk::<Ports<S>>(talk, socket).await;
+}
+
+async fn backing<S: Services>(
+    api: &Arc<Api<S>>,
+    token: &str,
+    open: &voice::Open,
+    picked: &Picked,
+    past: &chat::Past<S>,
+) -> Option<Arc<dyn voice::session::Backing>> {
+    let able = picked.found.agent.abilities();
+    if !able.functions || able.hands_off {
+        return None;
+    }
+    let about = helper::About {
+        book: open.book.clone(),
+        thread: open.thread.clone(),
+        saves: past.saves.is_some(),
+    };
+    helper::helper(api, token, about, past.picks.clone(), &past.earlier).await
+}
+
+fn reading<S: Services>(
+    store: &Arc<wordperch_store::Store>,
+    token: String,
+    reader: &str,
+    open: &voice::Open,
+) -> voice::session::Reading {
+    let (store, who) = (Arc::clone(store), reader.to_owned());
+    let signed_in = move || {
+        let grant = S::AccountsReader::signed_in(&store, Some(&token), false, now());
+        grant.is_ok_and(|grant| grant.id == who)
+    };
+    voice::session::Reading {
+        href: open.href.clone(),
+        offset: open.offset,
+        until: open.until,
+        tracked: open.tracked,
+        signed_in: Arc::new(signed_in),
+    }
+}
+
+async fn asked<S: Services>(socket: &mut Socket) -> Option<voice::Open> {
+    let first = match tokio::time::timeout(OPENING, socket.incoming.recv()).await {
+        Ok(None) => return None,
+        Ok(Some(frame)) => Some(frame),
+        Err(_) => None,
+    };
+    let text = match &first {
+        Some(Incoming::Text(text)) => Some(text.as_str()),
+        _ => None,
+    };
+    match voice::opening(text) {
+        Opening::Open(open) => return Some(open),
+        Opening::Denied(code, words) => S::AiVoiceSession::deny(socket, code, words).await,
+        Opening::Dropped => {}
+    }
+    None
 }
 
 async fn admitted<S: Services>(
@@ -247,7 +310,8 @@ async fn admitted<S: Services>(
     None
 }
 
-async fn chosen<S: Services>(api: &Arc<Api<S>>, reader: &str, asked: Option<&str>, socket: &Socket) -> Option<Picked> {
+async fn chosen<S: Services>(api: &Arc<Api<S>>, reader: &str, open: &voice::Open, socket: &Socket) -> Option<Picked> {
+    let asked = open.agent.as_deref();
     let Ok(listed) = agents::listed(api, reader).await else {
         let failed = Outgoing::Close(voice::session::INTERNAL, String::new());
         drop(socket.outgoing.send(failed).await);
@@ -264,7 +328,7 @@ async fn chosen<S: Services>(api: &Arc<Api<S>>, reader: &str, asked: Option<&str
     let refused = if listed.off() {
         Some(("voice_off", voice::OFF.to_owned()))
     } else {
-        refusal(&picked.found)
+        refusal(&picked.found, open.saves)
     };
     if let Some((code, words)) = refused {
         S::AiVoiceSession::deny(socket, code, &words).await;
@@ -278,27 +342,45 @@ enum Fence {
     Thrown,
 }
 
-async fn fence<S: Services>(api: &Arc<Api<S>>, token: String, open: &voice::Open) -> Result<(String, String), Fence> {
+#[derive(Default)]
+struct About {
+    title: String,
+    passage: String,
+    read: Option<Scope>,
+}
+
+async fn fence<S: Services>(api: &Arc<Api<S>>, token: String, open: &voice::Open) -> Result<About, Fence> {
     let thrown = |stop: Stop| match stop {
         Stop::Fail(Error::Failure(code)) => Fence::Denied(code),
         Stop::Fail(_) | Stop::Reply(_) | Stop::Library(_) => Fence::Thrown,
     };
     let reader = super::catalog::reader(api, Some(token), false).await.map_err(thrown)?;
+    let Some(book) = open.book.clone() else {
+        return Ok(About::default());
+    };
     if !voice::place_valid(&open.href, open.offset) {
         return Err(Fence::Denied("invalid_question"));
     }
-    let title = super::book::series_name(api, &reader, &open.book)
-        .await
-        .map_err(thrown)?;
-    let (id, book, href, offset) = (
-        reader.grant.id.clone(),
-        open.book.clone(),
-        open.href.clone(),
-        open.offset,
-    );
-    let passage = api
-        .db(move |store| store.read(|db| S::AiVoice::passage::<Ports<S>>(db, &id, &book, &href, offset)))
+    let title = super::book::series_name(api, &reader, &book).await.map_err(thrown)?;
+    let edition = if open.shows || open.saves {
+        super::books::edition(api, &reader, &book).await.ok()
+    } else {
+        None
+    };
+    let (id, href, offset) = (reader.grant.id.clone(), open.href.clone(), open.offset);
+    let (passage, read) = api
+        .db(move |store| {
+            store.read(|db| {
+                let passage = S::AiVoice::passage::<Ports<S>>(db, &id, &book, &href, offset)?;
+                let read = edition.map(|edition| S::AiScope::read_scope::<Ports<S>>(db, &id, &edition, &book));
+                Ok((passage, read.transpose()?))
+            })
+        })
         .await
         .map_err(|e| thrown(Stop::Fail(e)))?;
-    Ok((wordperch_core::utf16::take(&title, 200).into_owned(), passage))
+    Ok(About {
+        title: wordperch_core::utf16::take(&title, 200).into_owned(),
+        passage,
+        read,
+    })
 }

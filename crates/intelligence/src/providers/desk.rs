@@ -47,6 +47,10 @@ impl Connected {
             token: &self.tools.token,
         }
     }
+
+    pub fn renew(&self) {
+        self.turns.renew(&self.tools.token);
+    }
 }
 
 impl Drop for Connected {
@@ -76,17 +80,13 @@ impl Desk {
 
     pub async fn connect(&self, provider: &str, request: &mut TaskRequest) -> Result<Connected, Error> {
         let connected = self
-            .open(provider, request.turn(), Arc::clone(&request.on_tool))
+            .take_turn(provider, request.turn(), Arc::clone(&request.on_tool))
             .await?;
         request.tools.clone_from(&connected.tools.names);
         Ok(connected)
     }
 
-    pub async fn converse(&self, provider: &str, turn: Turn) -> Result<Connected, Error> {
-        self.open(provider, turn, Arc::new(|_| {})).await
-    }
-
-    async fn open(&self, provider: &str, turn: Turn, used: ToolFn) -> Result<Connected, Error> {
+    pub async fn take_turn(&self, provider: &str, turn: Turn, used: ToolFn) -> Result<Connected, Error> {
         let address = match &self.reach {
             Reach::Nowhere => return Err(Error::refused(NO_ENGINE)),
             Reach::Started(bridges) => bridges.address(provider).await?,

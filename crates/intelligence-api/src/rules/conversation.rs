@@ -7,6 +7,7 @@ use super::text::{int, squeeze, string, trim};
 use crate::tasks::model::{Context, Message, Part, Role};
 
 pub const CARD_TEXT_CHARS: usize = 2_000;
+pub const PICTURE: &str = "picture";
 
 const LISTED: usize = 20;
 const OPENING: usize = 160;
@@ -121,6 +122,13 @@ fn part_text(part: &Part, written: bool) -> Option<String> {
         Part::Citation {
             label, chapter, quote, ..
         } => Some(citation(label, *chapter, quote.as_deref())),
+        Part::Card { kind, data } if kind == PICTURE => {
+            if data.get("source").is_some_and(|source| source == "quoted") {
+                return Some("[Showed the cited passage]".to_owned());
+            }
+            let plain = data.get("plain").and_then(Value::as_str).unwrap_or_default();
+            Some(format!("[Showed a picture: {}]", utf16::take(plain, CARD_TEXT_CHARS)))
+        }
         Part::Card { kind, data } => {
             let data = data.to_string();
             Some(format!("[Card, {kind}: {}]", utf16::take(&data, CARD_TEXT_CHARS)))

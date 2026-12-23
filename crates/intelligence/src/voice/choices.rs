@@ -1,6 +1,6 @@
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_store::{Error, Result, Sqlite};
-use wordperch_voice_api::{Choices, Chosen, KeyChange, Saved, Service};
+use wordperch_voice_api::{Choices, Chosen, Consent, KeyChange, Saved, Service};
 
 use crate::{Intelligence, settings};
 
@@ -65,11 +65,21 @@ impl Choices<Sqlite> for Intelligence {
         )?)
     }
 
-    fn allow(db: &Connection, principal: &str, agent: &str, destination: &str, now: i64) -> Result<()> {
+    fn saves(db: &Connection, principal: &str, agent: &str, destination: &str) -> Result<bool> {
+        Ok(db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM voice_consent WHERE principal_id=? AND agent=? AND destination=? AND saves=1)",
+            [principal, agent, destination],
+            |r| r.get(0),
+        )?)
+    }
+
+    fn allow(db: &Connection, given: &Consent<'_>, now: i64) -> Result<()> {
         db.execute(
-            "INSERT INTO voice_consent(principal_id,agent,destination,given_at) VALUES(?,?,?,?)
-             ON CONFLICT(principal_id,agent) DO UPDATE SET destination=excluded.destination,given_at=excluded.given_at",
-            params![principal, agent, destination, now],
+            "INSERT INTO voice_consent(principal_id,agent,destination,given_at,saves) VALUES(?,?,?,?,?)
+             ON CONFLICT(principal_id,agent) DO UPDATE SET
+                saves=CASE WHEN destination=excluded.destination THEN max(saves,excluded.saves) ELSE excluded.saves END,
+                destination=excluded.destination,given_at=excluded.given_at",
+            params![given.principal, given.agent, given.destination, now, given.saves],
         )?;
         Ok(())
     }

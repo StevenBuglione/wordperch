@@ -6,6 +6,8 @@ import 'package:wordperch_playground/data/voice_wire.dart';
 import 'package:wordperch_playground/reader/voice/audio.dart';
 
 class Device implements VoiceAudio {
+  @override
+  int delay = 0;
   final samples = <Uint8List>[];
   final drains = <void Function()>[];
   void Function(Uint8List)? capture;

@@ -89,7 +89,7 @@ impl Translator for __Name__ {
             }
             Input::Exited(_) if self.stopping => replies.fail(Problem::Cancelled.because("was stopped")),
             Input::Exited(_) => replies.fail(Problem::Failed.because("ended before its answer")),
-            Input::Audio(_) | Input::Text(_) | Input::Interrupt => {}
+            Input::Audio(_) | Input::Text(_) | Input::Noticed(_) | Input::Returned(_) | Input::Interrupt => {}
         }
     }
 }

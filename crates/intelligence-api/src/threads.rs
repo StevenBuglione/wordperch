@@ -79,6 +79,17 @@ pub struct Question {
     pub link: Link,
 }
 
+#[derive(Debug, Clone)]
+pub struct Spoken {
+    pub thread: Option<String>,
+    pub book: Option<String>,
+    pub book_title: Option<String>,
+    pub choice: Option<ModelChoice>,
+    pub message: Message,
+    pub answers: Option<String>,
+    pub depends: Option<crate::spaces::Mark>,
+}
+
 pub const ACCOUNT_PREFIX: &str = "account:";
 
 pub const ANSWERED: [&str; 3] = ["ask", "explain", "words"];
@@ -128,6 +139,12 @@ pub trait Threads<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + '
         id: &str,
         accounts: AccountsOf<'_, D, I::ReaderAccounts>,
     ) -> Result<Thread, D::Failure>;
+    fn keep(
+        &self,
+        reader: &str,
+        said: Spoken,
+        accounts: AccountsOf<'_, D, I::ReaderAccounts>,
+    ) -> Result<Thread, D::Failure>;
     fn stop_task(
         &self,
         reader: &str,
@@ -151,4 +168,5 @@ pub trait ReaderAccounts<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::De
 pub trait ThreadsCalls<D: Db, I: Hosts<D>> {
     fn chosen(db: &D::Conn, reader: &str) -> Result<Vec<(String, ModelChoice)>, D::Failure>;
     fn recent(db: &D::Conn, reader: &str) -> Result<Vec<ModelChoice>, D::Failure>;
+    fn messages(db: &D::Conn, thread: &str) -> Result<Vec<Message>, D::Failure>;
 }
