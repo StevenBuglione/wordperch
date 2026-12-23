@@ -269,12 +269,12 @@ The orb floats at the bottom of a page when the reader can use a voice and the s
 
 - **What "this" means.** The app tells the server which page is open and which line is chosen, and again when either changes. With a line chosen, the orb asks what to change about just that line.
 - **On screen before it is said.** The server sends `wrote` after each change. The app reads the page, draws it and answers `painted`. Only then does the tool tell the agent that it is done. See [writing on a page](../platform/voice-agents.md#writing-on-a-page).
-- **Where the words go.** The reader's words show next to the orb and move into the note when they become a line. A page that is being read stays where it is on the screen. It scrolls only to show a new line that would be out of sight, and never while the reader is typing or scrolling.
+- **Where the words go.** The reader's words show next to the orb and move into the note when they become a line. A page that is being read stays where it is on the screen. It scrolls only to show the line being talked about or a new line that would be out of sight, and never for a new line while the reader is typing or scrolling. It stops where that line is clear of the spoken words and of the buttons at the top, with a whole line first. The rule is in `lib/domain/notebook/clear_view.dart`.
 - **Typing meanwhile.** The orb gets smaller and moves above the keyboard. The line being typed is never replaced, and both changes are kept.
 - **A new page** is made on the server when the talk starts, because the agent needs something to write on. If nothing was written on it, it is deleted when the reader leaves.
 - **Undo** by voice or with the button takes back one change at a time, the newest first.
 
-`lib/reader/notebook/page/talk.dart` has the orb's place and the spoken line, and `lib/reader/voice/open_note.dart` what is open. In Studio, open a page and tap the orb. The stand-in writes a heading, a paragraph and a callout, then undoes the last one. `flutter test test/page_talk_test.dart` checks the page and the call together.
+`lib/reader/notebook/page/talk.dart` has the orb's place and the spoken line, and `lib/reader/voice/open_note.dart` what is open. In Studio, open a page and tap the orb. The stand-in writes a heading, a paragraph and a callout, then undoes the last one. `flutter test test/page_talk_test.dart` checks the page and the call together. `test/page_talk_scroll_test.dart` checks that a note is in the clear before the app says it is shown.
 
 ## The visual pieces
 
