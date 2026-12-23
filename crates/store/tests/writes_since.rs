@@ -163,18 +163,14 @@ fn writes_after_a_snapshot_survive_a_rollback() {
         .collect();
     expected.insert(notes, kept);
     expected.insert("note revisions", now["note revisions"].clone());
-    expected
-        .get_mut("books")
-        .unwrap()
-        .retain(|row| row[0].as_deref() != Some("storm"));
-    expected
-        .get_mut("editions")
-        .unwrap()
-        .retain(|row| row[0].as_deref() != Some("storm-e"));
-    expected
-        .get_mut("which agent added a note")
-        .unwrap()
-        .retain(|row| row[0].as_deref() != Some("note-storm"));
+    for (name, id) in [
+        ("books", "storm"),
+        ("editions", "storm-e"),
+        ("which agent added a note", "note-storm"),
+    ] {
+        let rows = expected.get_mut(name).unwrap();
+        rows.retain(|row| row[0].as_deref() != Some(id));
+    }
     let revisions = "SELECT * FROM reader_note_revision ORDER BY 1, 2";
     assert_eq!(readers::rows(&promoted, revisions), readers::rows(&restored, revisions));
     for (name, rows) in &expected {
