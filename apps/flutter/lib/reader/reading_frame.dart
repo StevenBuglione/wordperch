@@ -11,6 +11,7 @@ import 'focus/canvas.dart';
 import 'focus/frame.dart';
 import 'focus/remote.dart';
 import 'library_session.dart';
+import 'page_room.dart';
 import 'reading_dock.dart';
 import 'reading_session.dart';
 
@@ -43,7 +44,10 @@ class ReadingFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final pageMode = page != null;
+    final edges = pageMode && pageMeetsEdges(context);
     final content = SafeArea(
+      top: !edges,
+      bottom: !edges,
       child: r.focus && d.couch
           ? RemotePlayer(session, book, r, dock: remoteDock)
           : r.focus

@@ -155,12 +155,12 @@ async def turn_page(page, display, state):
     if display not in ("tv", "web", "compact", "phone", "small"):
         return
     if display in ("phone", "small"):
-        await page.touchscreen.tap(200, 335)
-        await page.wait_for_function(
-            "async () => JSON.parse(await wpStudio('probe')).controls.includes('Reading mode')", timeout=5000)
-        await page.touchscreen.tap(200, 335)
-        await page.wait_for_function(
-            "async () => !JSON.parse(await wpStudio('probe')).controls.includes('Reading mode')", timeout=5000)
+        # A book opens with its controls showing. A tap hides them and another brings them back.
+        assert "Reading mode" in state["controls"]
+        for shown in ("!", ""):
+            await page.touchscreen.tap(200, 335)
+            await page.wait_for_function(
+                f"async () => {shown}JSON.parse(await wpStudio('probe')).controls.includes('Reading mode')", timeout=5000)
     for forward in (True, False):
         if display == "tv":
             await page.keyboard.press("ArrowRight" if forward else "ArrowLeft")

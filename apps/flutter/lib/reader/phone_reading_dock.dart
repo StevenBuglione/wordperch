@@ -15,24 +15,31 @@ class PhoneReadingDock extends StatelessWidget {
     required this.choosing,
     required this.toggle,
     required this.dismiss,
+    this.progress,
   });
+
+  static const _edge = 5.0, _row = 44.0;
+  static const heightWithProgress = 2 * _edge + 2 * _row;
 
   final ReadingSession reader;
   final String active;
   final List<(String, IconData, ValueChanged<BuildContext>)> actions;
   final bool choosing;
   final VoidCallback toggle, dismiss;
+  final Widget? progress;
 
   @override
   Widget build(BuildContext context) {
     final large = MediaQuery.textScalerOf(context).scale(1) > 1.25;
     final width = (large ? 120.0 : 90.0) + actions.length * 46;
     return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: width.clamp(250, 390)),
+      constraints: BoxConstraints(
+        maxWidth: width.clamp(progress == null ? 250 : 300, 390),
+      ),
       child: GlassSurface(
         radius: 27,
         child: Padding(
-          padding: const EdgeInsets.all(5),
+          padding: const EdgeInsets.all(_edge),
           child: TweenAnimationBuilder<double>(
             tween: Tween(end: choosing ? 1 : 0),
             duration: motion(context, 250),
@@ -40,6 +47,8 @@ class PhoneReadingDock extends StatelessWidget {
             builder: (context, t, _) => Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (progress case final track?)
+                  SizedBox(height: _row, child: track),
                 if (t > 0)
                   SizedBox(
                     height: 48 * t,
@@ -97,7 +106,7 @@ class PhoneReadingDock extends StatelessWidget {
                     toggle,
                     Container(
                       width: closed + (open - closed) * t,
-                      height: 44,
+                      height: _row,
                       padding: const EdgeInsets.symmetric(horizontal: 7),
                       decoration: pane(
                         fill: tones.control.withValues(

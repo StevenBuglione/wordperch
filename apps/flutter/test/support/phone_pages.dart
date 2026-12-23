@@ -406,7 +406,7 @@ final phonePages = <PhonePage>[
     await t.settle();
     await t.tapStarting('The old map shows a bridge');
   }),
-  PhonePage('The page', (t) => t.visit(['reader', 'test']), flows: false),
+  PhonePage('The page', (t) => t.visit(['reader', 'test'])),
   _link(
     'Page contents',
     ['reader', 'test'],
