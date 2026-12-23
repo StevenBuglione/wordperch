@@ -5,7 +5,9 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use wordperch_contract::types::{MarketplaceGet, PluginChange, PluginChangeHow, PluginInfo, PluginUpdateKind};
+use wordperch_contract::types::{
+    MarketplaceGet, PluginChange, PluginChangeHow, PluginInfo, PluginStatus, PluginUpdateKind,
+};
 use wordperch_plugins_api::market::{Changed, Connector, Decision, ShelfSource};
 use wordperch_plugins_api::registry::Failure;
 use wordperch_plugins_api::registry::wire::InstallRequest;
@@ -312,6 +314,57 @@ impl Market {
         Ok(())
     }
 
+    async fn stock(&self) -> Result<Vec<Shelved>, Error> {
+        let stock = Arc::clone(&self.shelf);
+        let packages = tokio::task::spawn_blocking(move || stock.packages()).await;
+        let packages = packages.map_err(|_| Failure::new("shelf_unavailable", 503, "The plugins couldn't be read."))?;
+        Ok(packages.map_err(|why| Failure::new("shelf_unavailable", 503, &why))?)
+    }
+
+    pub async fn adopt_waiting(&self) -> Result<Vec<String>, Error> {
+        let waiting = versions::waiting(&self.store)?;
+        if waiting.is_empty() {
+            return Ok(Vec::new());
+        }
+        let packages = self.stock().await?;
+        let mut adopted = Vec::new();
+        for id in waiting {
+            let installed = self.host.info(&id).map_err(failure)?;
+            let missing = installed.is_none_or(|info| info.status == PluginStatus::AwaitingApproval);
+            let shelved = packages.iter().find(|shelved| shelved.manifest.id == id);
+            if missing && !self.move_in(&id, shelved).await? {
+                continue;
+            }
+            versions::adopted(&self.store, &id)?;
+            if missing {
+                adopted.push(id);
+            }
+        }
+        Ok(adopted)
+    }
+
+    async fn move_in(&self, id: &str, shelved: Option<&Shelved>) -> Result<bool, Error> {
+        let Some(shelved) = shelved else {
+            tracing::warn!(id, "a part of the server isn't on the shelf; trying again next start");
+            return Ok(false);
+        };
+        let how = PluginChangeHow::Automatic;
+        let info = self
+            .host
+            .replace(Arc::clone(&shelved.bytes), &shelved.manifest.permissions, true, how)
+            .await
+            .map_err(failure)?;
+        self.note(&Changed {
+            kind: PluginUpdateKind::Plugin,
+            id: info.id,
+            name: info.name,
+            from: None,
+            to: info.version,
+            how,
+        })?;
+        Ok(true)
+    }
+
     pub async fn adopt(&self, programs: &[String]) -> Result<Vec<String>, Error> {
         let mut wanted = Vec::new();
         for program in programs {
@@ -322,11 +375,7 @@ impl Market {
         if wanted.is_empty() {
             return Ok(Vec::new());
         }
-        let stock = Arc::clone(&self.shelf);
-        let packages = tokio::task::spawn_blocking(move || stock.packages())
-            .await
-            .map_err(|_| Failure::new("shelf_unavailable", 503, "The plugins couldn't be read."))?
-            .map_err(|why| Failure::new("shelf_unavailable", 503, &why))?;
+        let packages = self.stock().await?;
         let mut adopted = Vec::new();
         for program in wanted {
             let Some(shelved) = packages.iter().find(|shelved| shelved.connects() == Some(program)) else {

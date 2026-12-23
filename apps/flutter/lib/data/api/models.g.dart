@@ -952,28 +952,16 @@ final class AdminMetadataJobs {
 
 final class AdminMusic {
   const AdminMusic({
-    required this.reachable,
-    required this.folders,
-    required this.available,
     required this.sources,
   });
 
   factory AdminMusic.fromJson(Json json) => AdminMusic(
-    reachable: switch (json['reachable']) { final v? => v as bool, _ => throw const FormatException('reachable') },
-    folders: switch (json['folders']) { final v? => [for (final e in v as List) MusicFolder.fromJson(e as Json)], _ => throw const FormatException('folders') },
-    available: switch (json['available']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('available') },
     sources: switch (json['sources']) { final v? => [for (final e in v as List) AdminMusicSource.fromJson(e as Json)], _ => throw const FormatException('sources') },
   );
 
-  final bool reachable;
-  final List<MusicFolder> folders;
-  final List<String> available;
   final List<AdminMusicSource> sources;
 
   Json toJson() => {
-    'reachable': reachable,
-    'folders': [for (final e in folders) e.toJson()],
-    'available': available,
     'sources': [for (final e in sources) e.toJson()],
   };
 }
@@ -983,22 +971,26 @@ final class AdminMusicSource {
     required this.id,
     required this.name_,
     required this.readers,
+    this.folders,
   });
 
   factory AdminMusicSource.fromJson(Json json) => AdminMusicSource(
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
     readers: switch (json['readers']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('readers') },
+    folders: switch (json['folders']) { null => null, final v => PluginFolders.fromJson(v as Json) },
   );
 
   final String id;
   final String name_;
   final List<String> readers;
+  final PluginFolders? folders;
 
   Json toJson() => {
     'id': id,
     'name': name_,
     'readers': readers,
+    if (folders != null) 'folders': folders!.toJson(),
   };
 }
 
@@ -10469,70 +10461,6 @@ final class MusicDetails {
   };
 }
 
-final class MusicFolder {
-  const MusicFolder({
-    required this.id,
-    required this.directory,
-    required this.tracks,
-    required this.playlists,
-    required this.unplayable,
-    required this.waiting,
-    required this.skipped,
-    this.scannedAt,
-    this.failure,
-  });
-
-  factory MusicFolder.fromJson(Json json) => MusicFolder(
-    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
-    directory: switch (json['directory']) { final v? => v as String, _ => throw const FormatException('directory') },
-    tracks: switch (json['tracks']) { final v? => (v as num).toInt(), _ => throw const FormatException('tracks') },
-    playlists: switch (json['playlists']) { final v? => (v as num).toInt(), _ => throw const FormatException('playlists') },
-    unplayable: switch (json['unplayable']) { final v? => (v as num).toInt(), _ => throw const FormatException('unplayable') },
-    waiting: switch (json['waiting']) { final v? => (v as num).toInt(), _ => throw const FormatException('waiting') },
-    skipped: switch (json['skipped']) { final v? => (v as num).toInt(), _ => throw const FormatException('skipped') },
-    scannedAt: switch (json['scannedAt']) { null => null, final v => (v as num).toInt() },
-    failure: switch (json['failure']) { null => null, final v => v as String },
-  );
-
-  final String id;
-  final String directory;
-  final int tracks;
-  final int playlists;
-  final int unplayable;
-  final int waiting;
-  final int skipped;
-  final int? scannedAt;
-  final String? failure;
-
-  Json toJson() => {
-    'id': id,
-    'directory': directory,
-    'tracks': tracks,
-    'playlists': playlists,
-    'unplayable': unplayable,
-    'waiting': waiting,
-    'skipped': skipped,
-    if (scannedAt != null) 'scannedAt': scannedAt!,
-    if (failure != null) 'failure': failure!,
-  };
-}
-
-final class MusicFolderChoice {
-  const MusicFolderChoice({
-    required this.directory,
-  });
-
-  factory MusicFolderChoice.fromJson(Json json) => MusicFolderChoice(
-    directory: switch (json['directory']) { final v? => v as String, _ => throw const FormatException('directory') },
-  );
-
-  final String directory;
-
-  Json toJson() => {
-    'directory': directory,
-  };
-}
-
 final class MusicFollowed {
   const MusicFollowed({
     this.music,
@@ -11744,6 +11672,94 @@ final class PluginDeveloperChange {
 
   Json toJson() => {
     'on': on,
+  };
+}
+
+final class PluginFolder {
+  const PluginFolder({
+    required this.id,
+    required this.directory,
+    required this.ready,
+    required this.waiting,
+    required this.unreadable,
+    this.lookedAt,
+    this.problem,
+  });
+
+  factory PluginFolder.fromJson(Json json) => PluginFolder(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    directory: switch (json['directory']) { final v? => v as String, _ => throw const FormatException('directory') },
+    ready: switch (json['ready']) { final v? => (v as num).toInt(), _ => throw const FormatException('ready') },
+    waiting: switch (json['waiting']) { final v? => (v as num).toInt(), _ => throw const FormatException('waiting') },
+    unreadable: switch (json['unreadable']) { final v? => (v as num).toInt(), _ => throw const FormatException('unreadable') },
+    lookedAt: switch (json['lookedAt']) { null => null, final v => (v as num).toInt() },
+    problem: switch (json['problem']) { null => null, final v => v as String },
+  );
+
+  final String id;
+  final String directory;
+  final int ready;
+  final int waiting;
+  final int unreadable;
+  final int? lookedAt;
+  final String? problem;
+
+  Json toJson() => {
+    'id': id,
+    'directory': directory,
+    'ready': ready,
+    'waiting': waiting,
+    'unreadable': unreadable,
+    if (lookedAt != null) 'lookedAt': lookedAt!,
+    if (problem != null) 'problem': problem!,
+  };
+}
+
+final class PluginFolderChoice {
+  const PluginFolderChoice({
+    required this.directory,
+  });
+
+  factory PluginFolderChoice.fromJson(Json json) => PluginFolderChoice(
+    directory: switch (json['directory']) { final v? => v as String, _ => throw const FormatException('directory') },
+  );
+
+  final String directory;
+
+  Json toJson() => {
+    'directory': directory,
+  };
+}
+
+final class PluginFolders {
+  const PluginFolders({
+    required this.label,
+    this.help,
+    required this.folders,
+    required this.available,
+    required this.reachable,
+  });
+
+  factory PluginFolders.fromJson(Json json) => PluginFolders(
+    label: switch (json['label']) { final v? => v as String, _ => throw const FormatException('label') },
+    help: switch (json['help']) { null => null, final v => v as String },
+    folders: switch (json['folders']) { final v? => [for (final e in v as List) PluginFolder.fromJson(e as Json)], _ => throw const FormatException('folders') },
+    available: switch (json['available']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('available') },
+    reachable: switch (json['reachable']) { final v? => v as bool, _ => throw const FormatException('reachable') },
+  );
+
+  final String label;
+  final String? help;
+  final List<PluginFolder> folders;
+  final List<String> available;
+  final bool reachable;
+
+  Json toJson() => {
+    'label': label,
+    if (help != null) 'help': help!,
+    'folders': [for (final e in folders) e.toJson()],
+    'available': available,
+    'reachable': reachable,
   };
 }
 

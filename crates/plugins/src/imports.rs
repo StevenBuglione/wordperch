@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
 use std::fmt::Debug;
+use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use wasmtime::StoreLimits;
@@ -8,9 +10,11 @@ use wasmtime::component::ResourceTable;
 use wordperch_store::Store;
 
 use crate::bindings::wordperch::plugin::{clock, http, library, log, reader_storage, settings, storage, types};
+use crate::folders::Shared;
 use crate::http::{Failure, Method, PluginHttp};
 use crate::manifest::declared::network_host;
 use crate::manifest::{LIBRARY_READ, NETWORK_PREFIX, STORAGE, length};
+use crate::records::Room;
 use crate::service::{Access, RESERVED};
 use crate::state;
 
@@ -33,6 +37,7 @@ pub struct Services {
     pub store: Arc<Store>,
     pub http: Arc<dyn PluginHttp>,
     pub library: Arc<dyn Library>,
+    pub folders: Arc<Shared>,
     pub log: Log,
     pub clock: Clock,
 }
@@ -52,6 +57,7 @@ impl Services {
             store,
             http: Arc::new(crate::http::Reqwest::new()?),
             library: Arc::new(NoLibrary),
+            folders: Arc::new(Shared::new(PathBuf::new())),
             log: Arc::new(|line| tracing::info!(target: "wordperch_plugins", "{line}")),
             clock: Arc::new(|| {
                 SystemTime::now()
@@ -69,6 +75,8 @@ pub(crate) struct Env {
     pub(crate) services: Services,
     pub(crate) loopback_http: bool,
     pub(crate) service: Option<Access>,
+    pub(crate) room: Room,
+    pub(crate) unfinished: AtomicBool,
 }
 
 pub(crate) struct State {

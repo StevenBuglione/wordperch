@@ -247,7 +247,13 @@ mod tests {
         std::fs::remove_file(copy.path().join("openlibrary.wasm")).unwrap();
         let shelf = Shelf::new(Some(copy.path().to_owned()), &[]);
         let ids: Vec<String> = shelf.packages().unwrap().into_iter().map(|one| one.entry.id).collect();
-        assert_eq!(ids, ["wordperch-codex", "wordperch-opencode", "wordperch-stump"]);
+        let rest = [
+            "wordperch-codex",
+            "wordperch-opencode",
+            "wordperch-stump",
+            "wordperch-music-files",
+        ];
+        assert_eq!(ids, rest);
         assert_eq!(shelf.package("wordperch-claude").unwrap_err().code, "item_not_found");
     }
 

@@ -23,18 +23,22 @@ regex = "1"
 # Plugins' outbound HTTPS (the `http` import), with rustls and ring.
 reqwest.workspace = true
 ring = "0.17"
+# Opening the owner's folders without following a link (#113).
+rustix = { version = "1", features = ["fs"] }
 rusqlite.workspace = true
 rustls.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 sha2 = "0.11"
 zeroize = "1"
+tempfile = "3"
 thiserror.workspace = true
-tokio = { version = "1", features = ["rt", "sync", "time"] }
+tokio = { version = "1", features = ["fs", "io-util", "rt", "sync", "time"] }
 tracing = "0.1"
 webpki-roots.workspace = true
 # OCI registries and cosign signatures (#307).
 wordperch-artifacts = { path = "../artifacts" }
+wordperch-content = { path = "../content" }
 wordperch-contract = { path = "../contract" }
 wordperch-crypto = { path = "../crypto" }
 wordperch-core = { path = "../core" }
@@ -56,7 +60,6 @@ futures-util = { version = "0.3", default-features = false, features = ["sink"] 
 tokio-tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }
 wordperch-music-api = { path = "../music-api", features = ["contract"] }
 wordperch-speech-api = { path = "../speech-api", features = ["contract"] }
-tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util"] }
 wordperch-plugins-api = { path = "../plugins-api", features = ["contract"] }
 wordperch-testkit = { path = "../testkit", features = ["provider-contract"] }

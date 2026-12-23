@@ -472,4 +472,11 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
         ],
     ),
     (115, &["UPDATE reader_note SET author='Desk helper' WHERE id='note-2'"]),
+    (
+        124,
+        &[
+            "INSERT INTO plugin_folder VALUES('folder-2','plugin.example','Papers',1700004700,1700004700,1700004800,3,0,1,NULL)",
+            "INSERT INTO plugin_record VALUES('plugin.example','papers','p-1','a','tide','{}')",
+        ],
+    ),
 ];

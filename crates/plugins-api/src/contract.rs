@@ -73,7 +73,7 @@ fn opened<D: Db, H: Host<D>>(bench: &Bench<D::Store>) -> Result<H, String>
 where
     D::Failure: Debug,
 {
-    let services = held("services", H::services(Arc::clone(&bench.store), None))?;
+    let services = held("services", H::services(Arc::clone(&bench.store), None, PathBuf::new()))?;
     held("open", H::open(bench.folder.clone(), services))
 }
 

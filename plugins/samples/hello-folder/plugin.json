@@ -1,0 +1,20 @@
+{
+  "id": "hello-folder",
+  "name": "Hello Folder",
+  "version": "1.0.0",
+  "api": 2,
+  "apiMinor": 4,
+  "description": "The plugin kit's sample for reading folders: it plays every song in the folders you choose, as one long list.",
+  "author": "WordPerch",
+  "permissions": ["folders:read", "storage"],
+  "provides": [{ "contract": "background-music", "version": 1 }],
+  "folders": { "label": "Song folders", "help": "Choose folders with songs in them." },
+  "music": { "plays": ["STREAMS"], "lists": ["TRACKS"] },
+  "data": {
+    "sends": "Nothing",
+    "to": "Nowhere. Your songs stay on your server",
+    "kept": "A list of your songs, on your server",
+    "paidBy": "NOBODY",
+    "signIn": "NONE"
+  }
+}

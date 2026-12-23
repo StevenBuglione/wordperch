@@ -116,6 +116,10 @@ enum AdminTask {
   }),
   lending(OwnerPlace.libraries, {'adminSettings', 'updateAdminSettings'}),
   runPlugins(OwnerPlace.plugins, {
+    'getAdminPluginFolders',
+    'addAdminPluginFolder',
+    'removeAdminPluginFolder',
+    'lookAdminPluginFolders',
     'getAdminPlugins',
     'adminPluginApprove',
     'adminPluginEnable',
@@ -190,13 +194,7 @@ enum AdminTask {
     'postAdminMetadataJobsIdCancel',
     'postAdminMetadataJobsIdRetry',
   }),
-  musicFolders(OwnerPlace.music, {
-    'getAdminMusic',
-    'addAdminMusicFolder',
-    'removeAdminMusicFolder',
-    'scanAdminMusic',
-    'setAdminMusicReaders',
-  }),
+  musicFolders(OwnerPlace.music, {'getAdminMusic', 'setAdminMusicReaders'}),
   activity(OwnerPlace.jobs, {'adminJobs', 'controlJob'}),
   serverDetails(OwnerPlace.settings, {
     'adminOverview',

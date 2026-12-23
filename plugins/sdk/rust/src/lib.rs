@@ -1,11 +1,14 @@
+pub mod audio_files;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod contract;
 mod contributions;
+pub mod folders;
 mod imports;
 pub mod manifest;
 pub mod media;
 pub mod music;
 mod plugin;
+pub mod records;
 mod router;
 pub mod service;
 pub mod sha256;

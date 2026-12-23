@@ -4,7 +4,7 @@ use wordperch_contract::types::{PluginChangeHow, PluginInfo, PluginStatus};
 
 use super::{Host, HostError, state};
 use crate::asks::{Now, asks};
-use crate::manifest::{API_MAJOR, API_MINOR, Manifest, SERVICE};
+use crate::manifest::{API_MAJOR, API_MINOR, FOLDERS, Manifest, SERVICE};
 use crate::package::{self, InvalidPlugin};
 use crate::registry::{self, Consent, Failure, Installed, ListingFields, PackageManifest};
 
@@ -85,7 +85,7 @@ impl registry::Host for Host {
             permissions: listing
                 .permissions
                 .iter()
-                .filter(|asked| *asked != SERVICE)
+                .filter(|asked| ![SERVICE, FOLDERS].contains(&asked.as_str()))
                 .cloned()
                 .collect(),
             settings: Vec::new(),
@@ -96,6 +96,7 @@ impl registry::Host for Host {
             harness: None,
             voice: None,
             music: None,
+            folders: None,
             main: None,
         }
         .problems()

@@ -243,8 +243,7 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
             Host = Self::PluginHost,
             Registries = Self::PluginRegistries,
         >;
-    type Music: wordperch_music_api::Folders<wordperch_store::Sqlite>
-        + wordperch_music_api::Access<wordperch_store::Sqlite>
+    type Music: wordperch_music_api::Access<wordperch_store::Sqlite>
         + wordperch_music_api::Places<wordperch_store::Sqlite>;
     type SpeechChoices: wordperch_speech_api::Choices<wordperch_store::Sqlite>;
     type SpeechConnect: wordperch_speech_api::Connect;

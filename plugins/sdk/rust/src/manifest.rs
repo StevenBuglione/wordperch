@@ -14,8 +14,8 @@ mod thinking;
 mod voice;
 
 pub use declared::{
-    BACKGROUND_MUSIC, CONTRACTS, DataUse, Declared, KeyHeader, KeyUse, Payer, Provided, READING_ALOUD, SERVICE,
-    ServiceSpec, SignIn, VOICE_AGENT,
+    BACKGROUND_MUSIC, CONTRACTS, DataUse, Declared, FOLDERS, FoldersSpec, KeyHeader, KeyUse, Payer, Provided,
+    READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT,
 };
 
 pub use music::{MusicCapability, MusicControl, MusicList, MusicPlays, MusicSpec};
@@ -29,7 +29,7 @@ pub use thinking::Thinking;
 pub use voice::{ACTIONS, AgentName, MODEL_SETTING, VoiceName, VoiceSpec};
 
 pub const API_MAJOR: i32 = 2;
-pub const API_MINOR: i32 = 3;
+pub const API_MINOR: i32 = 4;
 
 pub const STORAGE: &str = "storage";
 pub const LIBRARY_READ: &str = "library:read";
@@ -45,7 +45,7 @@ pub const EVENT_KINDS: [&str; 6] = [
     "book.added",
 ];
 
-pub const FIELDS: [&str; 16] = [
+pub const FIELDS: [&str; 17] = [
     "id",
     "name",
     "version",
@@ -62,6 +62,7 @@ pub const FIELDS: [&str; 16] = [
     "harness",
     "voice",
     "music",
+    "folders",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -95,6 +96,8 @@ pub struct Manifest {
     pub voice: Option<VoiceSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub music: Option<MusicSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folders: Option<FoldersSpec>,
 }
 
 fn is_default<T: Default + PartialEq>(value: &T) -> bool {
@@ -185,6 +188,7 @@ impl Manifest {
             harness: self.harness.as_ref(),
             voice: self.voice.as_ref(),
             music: self.music.as_ref(),
+            folders: self.folders.as_ref(),
             settings: &settings,
         };
         problems.extend(declared.problems());
@@ -309,6 +313,7 @@ pub fn known_permission(permission: &str) -> bool {
         "library:provide",
         "library:write",
         SERVICE,
+        FOLDERS,
     ]
     .contains(&permission)
     {

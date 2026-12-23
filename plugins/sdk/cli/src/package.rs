@@ -9,7 +9,7 @@ pub const MAX_PACKAGE: usize = 64 * 1024 * 1024;
 pub const MAX_MANIFEST: usize = 64 * 1024;
 pub const PACKAGE: &str = "wordperch:plugin";
 pub const VERSION: &str = "2.0.0";
-pub const IMPORTS: [&str; 11] = [
+pub const IMPORTS: [&str; 14] = [
     "types",
     "log",
     "clock",
@@ -21,6 +21,9 @@ pub const IMPORTS: [&str; 11] = [
     "service",
     "media",
     "music-types",
+    "records",
+    "folders",
+    "audio-files",
 ];
 pub const FIXTURE_IMPORT: &str = "testing";
 pub const EXPORTS: [&str; 7] = [
@@ -267,6 +270,9 @@ fn permission_advice(manifest: &Manifest, imports: &[String]) -> Vec<String> {
         ),
         ("service", manifest.asks(manifest::SERVICE), manifest::SERVICE),
         ("media", manifest.asks(manifest::SERVICE), manifest::SERVICE),
+        ("records", manifest.asks(manifest::STORAGE), "storage"),
+        ("folders", manifest.asks(manifest::FOLDERS), manifest::FOLDERS),
+        ("audio-files", manifest.asks(manifest::FOLDERS), manifest::FOLDERS),
     ];
     needs
         .iter()

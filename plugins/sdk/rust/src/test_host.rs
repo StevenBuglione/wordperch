@@ -1,18 +1,23 @@
+pub(crate) mod folders;
 mod http;
 pub(crate) mod imports;
 pub(crate) mod media;
 mod music;
+pub(crate) mod records;
 pub(crate) mod service;
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+pub use folders::TestFolder;
 pub use http::{Recorded, Sent};
 pub use music::Listener;
 pub use service::{ServiceAnswer, ServiceFault, ServiceSent, ServiceSession};
 
+use crate::folders::Progress;
 use crate::manifest::Manifest;
+use crate::records::Entry;
 use crate::{
     Audio, BookFacts, BookQuery, Caller, Contributions, HookFailure, MetadataCandidate, Method, Passage, Plugin,
     Question, ReaderEvent, Request, Response, SpeechFailure, SpeechRequest, Summary, ViewAction, ViewNode, ViewRequest,
@@ -45,6 +50,9 @@ pub(crate) struct State {
     pub(crate) sleeps: Vec<u32>,
     service: service::Recordings,
     destination: String,
+    folders: Vec<TestFolder>,
+    progress: BTreeMap<String, Progress>,
+    records: records::Lists,
 }
 
 impl State {
@@ -126,6 +134,9 @@ impl<P: Plugin + Default> TestHost<P> {
             sleeps: Vec::new(),
             service: service::Recordings::default(),
             destination: String::new(),
+            folders: Vec::new(),
+            progress: BTreeMap::new(),
+            records: records::Lists::new(),
         };
         Self {
             state: Rc::new(RefCell::new(state)),
@@ -179,6 +190,31 @@ impl<P: Plugin + Default> TestHost<P> {
     pub fn with_destination(self, id: &str) -> Self {
         id.clone_into(&mut self.state.borrow_mut().destination);
         self
+    }
+
+    #[must_use]
+    pub fn with_folder(self, folder: TestFolder) -> Self {
+        self.set_folder(folder);
+        self
+    }
+
+    pub fn set_folder(&self, folder: TestFolder) {
+        self.remove_folder(folder.id());
+        self.state.borrow_mut().folders.push(folder);
+    }
+
+    pub fn remove_folder(&self, id: &str) {
+        let mut state = self.state.borrow_mut();
+        state.folders.retain(|folder| folder.id() != id);
+        state.progress.remove(id);
+    }
+
+    pub fn progress(&self, folder: &str) -> Option<Progress> {
+        self.state.borrow().progress.get(folder).copied()
+    }
+
+    pub fn records(&self, list: &str) -> Vec<Entry> {
+        records::sorted(&self.state.borrow(), list)
     }
 
     pub fn destination(&self) -> String {

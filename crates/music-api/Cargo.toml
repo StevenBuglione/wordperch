@@ -1,6 +1,6 @@
 [package]
 name = "wordperch-music-api"
-description = "Background music's contract: the sources that stream or control music, the owner's folders and who may listen."
+description = "Background music's contract: the sources that stream or control music, and who may listen."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

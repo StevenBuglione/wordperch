@@ -218,7 +218,7 @@ class _OwnerPage extends State<OwnerPage> {
       OwnerPlace.advanced => OwnerAdvanced(api, openPhone),
       OwnerPlace.automations => MetadataJobs(api),
       OwnerPlace.customPlugins => CustomPluginsBody(api),
-      OwnerPlace.music => OwnerMusic(api),
+      OwnerPlace.music => OwnerMusic(api, phone ? openPhone : move),
     };
   }
 

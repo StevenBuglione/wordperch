@@ -13,6 +13,7 @@ use crate::bindings::exports::wordperch::plugin::{assistants, endpoints, views};
 use crate::bindings::wordperch::plugin::types;
 use crate::bindings::{WordperchPlugin, WordperchPluginPre};
 use crate::imports::{Caller, Env, State};
+use crate::manifest::FOLDERS;
 use wordperch_contract::types::PluginData;
 pub use wordperch_plugins_api::running::{CALL_TIMEOUT, CallError, LOOKUP_TIMEOUT, RENDER_TIMEOUT};
 use wordperch_plugins_api::types::Contributions;
@@ -25,6 +26,7 @@ pub(crate) use music::PlaysMusic;
 pub use music::PluginMusic;
 
 const STOP_TIMEOUT: Duration = Duration::from_secs(1);
+const CARRIES_ON_AFTER: Duration = Duration::from_secs(1);
 const READINGS: usize = 8;
 const LISTENERS: usize = 16;
 
@@ -72,6 +74,7 @@ pub struct Running {
     pool: Mutex<HashMap<Caller, Slot>>,
     closing: AtomicBool,
     stopping: tokio::sync::watch::Sender<bool>,
+    nudged: tokio::sync::watch::Sender<()>,
     schedules: Mutex<Vec<JoinHandle<()>>>,
     aloud: Option<ReadsAloud>,
     readings: Arc<tokio::sync::Semaphore>,
@@ -162,6 +165,7 @@ impl Running {
             pool: Mutex::new(HashMap::new()),
             closing: AtomicBool::new(false),
             stopping: tokio::sync::watch::Sender::new(false),
+            nudged: tokio::sync::watch::Sender::new(()),
             schedules: Mutex::new(Vec::new()),
             aloud,
             readings: Arc::new(tokio::sync::Semaphore::new(READINGS)),
@@ -447,9 +451,20 @@ impl Running {
             let every = Duration::from_secs(u64::from(schedule.every_seconds));
             let name = schedule.name.clone();
             let weak: Weak<Self> = Arc::downgrade(self);
-            let stopping = self.stopping.subscribe();
-            handles.push(tokio::spawn(repeat(weak, name, every, stopping)));
+            let wakes = Wakes {
+                stopping: self.stopping.subscribe(),
+                nudged: self.nudged.subscribe(),
+            };
+            handles.push(tokio::spawn(repeat(weak, name, every, wakes)));
         }
+    }
+
+    pub(crate) fn nudge(&self) {
+        self.nudged.send_replace(());
+    }
+
+    fn reads_folders(&self) -> bool {
+        self.env.granted.contains(FOLDERS)
     }
 
     pub(crate) async fn unload(&self) {
@@ -474,12 +489,22 @@ impl Drop for Running {
     }
 }
 
-async fn repeat(weak: Weak<Running>, name: String, every: Duration, mut stopping: tokio::sync::watch::Receiver<bool>) {
+struct Wakes {
+    stopping: tokio::sync::watch::Receiver<bool>,
+    nudged: tokio::sync::watch::Receiver<()>,
+}
+
+async fn repeat(weak: Weak<Running>, name: String, every: Duration, mut wakes: Wakes) {
+    let at_once = weak.upgrade().is_some_and(|running| running.reads_folders());
+    let mut wait = if at_once { Duration::ZERO } else { every };
     loop {
         tokio::select! {
-            () = tokio::time::sleep(every) => {}
-            _ = stopping.wait_for(|stop| *stop) => return,
+            () = tokio::time::sleep(wait) => {}
+            Ok(()) = wakes.nudged.changed() => {}
+            _ = wakes.stopping.wait_for(|stop| *stop) => return,
         }
+        wakes.nudged.mark_unchanged();
+        wait = every;
         let Some(running) = weak.upgrade() else { return };
         if running.closing() {
             return;
@@ -489,6 +514,8 @@ async fn repeat(weak: Weak<Running>, name: String, every: Duration, mut stopping
                 "plugin {} warning: scheduled task '{name}' failed ({error})",
                 running.env.id
             ));
+        } else if running.env.unfinished.swap(false, Ordering::AcqRel) {
+            wait = every.min(CARRIES_ON_AFTER);
         }
     }
 }

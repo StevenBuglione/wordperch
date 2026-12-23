@@ -2,7 +2,7 @@ use super::{Logged, State, current, fail};
 use crate::manifest;
 use crate::text::{length, take};
 
-fn granted(state: &State, permission: &str, import: &str) {
+pub(super) fn granted(state: &State, permission: &str, import: &str) {
     if !state.manifest().asks(permission) {
         fail(format!(
             "{import}: The owner has not granted '{permission}'. The server traps here, which stops the call."

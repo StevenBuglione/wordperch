@@ -1,4 +1,4 @@
-// WordPerch plugin API 2.3 (#269, #309, #113): the contract between the server's plugin host (crates/plugins, wasmtime)
+// WordPerch plugin API 2.4 (#269, #309, #113): the contract between the server's plugin host (crates/plugins, wasmtime)
 // and a plugin, a WebAssembly component built for wasm32-unknown-unknown with the wordperch-plugin SDK. This folder is
 // the source of truth: the host's and the SDK's bindings are generated from it, and nothing else defines the ABI.
 //
@@ -11,8 +11,8 @@
 // - Each (plugin, caller) pair gets its own instance: a reader (a display acts as its reader), the owner, or the plugin
 //   itself for calls with no caller (schedules, metadata lookups, hooks).
 // - A minor only adds. The package keeps its name, so a plugin built for 2.0 loads unchanged, and a contract added later
-//   (`service`, `media`, `speech`, `music` and each `music-*`) is optional: the host uses it when the manifest declares
-//   it.
+//   (`service`, `media`, `speech`, `music` and each `music-*`, `records`, `folders`, `audio-files`) is optional: the host
+//   uses it when the manifest declares it.
 // - Text that is JSON on the wire (endpoint bodies, view trees) stays JSON here. Everything else is typed.
 package wordperch:plugin@2.0.0;
 
@@ -167,6 +167,150 @@ interface media {
 
     /// GETs `path` from the byte `offset` on.
     open: func(path: string, offset: u64) -> result<opened, service-error>;
+}
+
+/// Many small entries kept in order, such as an index of the files in a folder (API 2.4). Needs `storage`, and is kept
+/// apart from it. Entries are in named lists, sorted by `order` byte by byte and then by `id`. A plugin keeps at most
+/// 1,500,000 entries. Names and ids are 1 to 200 characters.
+interface records {
+    record entry {
+        /// The entry's own in its list.
+        id: string,
+        /// Where it comes in the list, at most 4,000 characters. Write titles in lower case to sort them as people do.
+        order: string,
+        /// What `search` looks in, in lower case, at most 2,000 characters.
+        words: string,
+        /// Anything the plugin wants back, at most 16,000 characters.
+        value: string,
+    }
+
+    variant change {
+        /// Adds the entry to the list, or replaces the one with its id.
+        put(tuple<string, entry>),
+        /// Removes the entry with this id from the list.
+        delete(tuple<string, string>),
+        /// Removes every entry of the list whose `order` starts with this text.
+        clear(tuple<string, string>),
+    }
+
+    /// Where a page starts: right after the entry with this order and id, whether or not it is still there.
+    record position { order: string, id: string }
+
+    /// Makes at most 5,000 changes, in order. All of them are kept, or none.
+    write: func(changes: list<change>) -> result<_, string>;
+    /// The entries with these ids, at most 500 of them. One that isn't there is left out.
+    get: func(name: string, ids: list<string>) -> list<entry>;
+    /// At most `limit` entries, from 1 to 1,000, whose `order` starts with `prefix`.
+    page: func(name: string, prefix: string, after: option<position>, limit: u32) -> list<entry>;
+    /// The entries whose `words` hold every one of the first eight of these words, in order, without the first `skip`.
+    search: func(name: string, words: string, skip: u32, limit: u32) -> list<entry>;
+}
+
+/// The folders on the server the owner chose for this plugin, to read and never to change (API 2.4). Needs
+/// `folders:read` and the manifest's `folders` section.
+///
+/// A plugin never learns where a folder is. A path is relative to its folder, with `/` between names. The host never
+/// follows a symbolic link, and leaves out hidden files, names it can't show and anything deeper than 32 folders.
+interface folders {
+    record folder {
+        /// The same for as long as the folder is chosen.
+        id: string,
+        /// The folder's own name, or empty for the whole of what the owner can choose from.
+        name: string,
+        /// When the owner chose it or last asked for it to be looked at again, in seconds since 1970 UTC.
+        asked-at: s64,
+    }
+
+    record entry {
+        path: string,
+        size: u64,
+        /// Changes when the file does. What comes before its `/` stays the same when the file only moves.
+        stamp: string,
+    }
+
+    variant folder-failure {
+        /// The folder can't be read now, such as a disk that isn't connected.
+        unavailable,
+        /// There is no such folder or file, or it isn't one a plugin may read.
+        not-found,
+        /// The file is no longer the one with this stamp.
+        changed,
+        /// More than 250,000 files and folders.
+        too-large,
+        /// The server's own reader of audio files isn't there.
+        reader-unavailable,
+        /// The host's rules refused it.
+        refused(string),
+    }
+
+    /// The files of a folder, in the order of their paths byte by byte.
+    resource listing {
+        /// The next files, at most 1,000. Empty at the end.
+        next: func() -> result<list<entry>, folder-failure>;
+        /// How many links and names were left out so far.
+        skipped: func() -> u32;
+    }
+
+    /// A file being read. Dropping it closes the file.
+    resource opened {
+        /// The whole file's length in bytes.
+        size: func() -> u64;
+        /// The next part, at most 64 KiB, or none at the end.
+        read: func() -> result<option<list<u8>>, folder-failure>;
+    }
+
+    enum problem { unavailable, empty, too-large, reader-unavailable }
+
+    /// What the owner sees about a folder.
+    record progress {
+        /// Files the plugin offers.
+        ready: u32,
+        /// Files still to be read. While there are any, the host runs the plugin's schedules again after a second.
+        waiting: u32,
+        /// Files of the right kind that can't be read.
+        unreadable: u32,
+        /// What stopped the last look at the folder.
+        problem: option<problem>,
+    }
+
+    chosen: func() -> list<folder>;
+    /// Every file whose name ends with a dot and one of `endings`, such as `mp3`, in either case.
+    walk: func(folder: string, endings: list<string>) -> result<listing, folder-failure>;
+    /// The file as it is now.
+    stat: func(folder: string, path: string) -> result<entry, folder-failure>;
+    /// Reads the file from the byte `offset` on, as long as it still has this stamp.
+    open: func(folder: string, path: string, stamp: string, offset: u64) -> result<opened, folder-failure>;
+    /// Tells the owner how far the plugin is with a folder.
+    report: func(folder: string, progress: progress);
+}
+
+/// What audio files say about themselves, read by the server in its own sandbox (API 2.4). Needs `folders:read`.
+interface audio-files {
+    use folders.{folder-failure};
+
+    enum file-format { mp3, m4a, flac, wav, ogg, opus }
+
+    record tags {
+        format: file-format,
+        seconds: option<u32>,
+        title: option<string>,
+        artist: option<string>,
+        album: option<string>,
+        album-artist: option<string>,
+        disc: option<u32>,
+        number: option<u32>,
+        year: option<u32>,
+        genre: option<string>,
+    }
+
+    /// `tags` is none for a file that isn't audio the reader's devices can play. Offer only the others.
+    record audio-file { stamp: string, tags: option<tags> }
+
+    /// Reads at most 64 files of one folder. A file that is gone has none in its place.
+    describe: func(folder: string, paths: list<string>) -> result<list<option<audio-file>>, folder-failure>;
+    /// The cover inside the file, or the picture called cover, folder or front next to it, about `size` pixels wide and
+    /// high, from 64 to 1024. It is a JPEG or PNG of at most 1 MiB.
+    cover: func(folder: string, path: string, stamp: string, size: u32) -> result<option<list<u8>>, folder-failure>;
 }
 
 /// Books in the server's library, as far as `library:read` allows.
@@ -390,8 +534,8 @@ interface music-types {
 /// A call may reach a new instance: keep nothing in memory between calls.
 ///
 /// A music plugin is never told what is read: no title, author, chapter or place, and not which book the music is for.
-/// The host refuses one that asks for more than `storage` and `network:*`, that provides another contract, or that has a
-/// `book-detail` or `reader` view.
+/// The host refuses one that asks for more than `storage`, `folders:read` and `network:*`, that provides another
+/// contract, or that has a `book-detail` or `reader` view.
 interface music {
     use music-types.{item, music-failure};
 
@@ -626,6 +770,20 @@ world music-control-host {
 
 world music-destinations-host {
     export music-destinations;
+}
+
+/// What a plugin that keeps `records` or reads the owner's `folders` adds to `sdk`.
+world folders-plugin {
+    import records;
+    import folders;
+    import audio-files;
+}
+
+/// What the host adds for a plugin that keeps `records` or reads the owner's `folders`, next to `wordperch-plugin`.
+world folders-host {
+    import records;
+    import folders;
+    import audio-files;
 }
 
 /// A plugin with `testing`, for the server's own fixtures.

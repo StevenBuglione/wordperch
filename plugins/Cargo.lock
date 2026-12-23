@@ -488,6 +488,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-fixture-folder-lab"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "wordperch-plugin",
+]
+
+[[package]]
 name = "wordperch-fixture-greeter-v1"
 version = "0.0.0"
 dependencies = [
@@ -626,6 +634,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-music-files"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wordperch-plugin",
+]
+
+[[package]]
 name = "wordperch-open-library"
 version = "0.0.0"
 dependencies = [
@@ -680,6 +697,13 @@ name = "wordperch-sample-hello-assistant"
 version = "0.0.0"
 dependencies = [
  "serde_json",
+ "wordperch-plugin",
+]
+
+[[package]]
+name = "wordperch-sample-hello-folder"
+version = "0.0.0"
+dependencies = [
  "wordperch-plugin",
 ]
 

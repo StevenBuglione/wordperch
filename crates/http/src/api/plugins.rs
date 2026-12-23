@@ -1,5 +1,6 @@
 mod admin;
 mod endpoints;
+mod folders;
 pub(super) mod library;
 mod providers;
 pub(super) mod registries;
@@ -94,7 +95,7 @@ async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins<S>, String> {
     let store = api.store().map_err(|e| e.to_string())?;
     let books = Arc::new(library::Books::new::<S>(Arc::clone(&store)));
     let library: Arc<dyn Library> = Arc::<library::Books>::clone(&books);
-    let services = S::PluginHost::services(Arc::clone(&store), Some(library))?;
+    let services = S::PluginHost::services(Arc::clone(&store), Some(library), api.config.shared.clone())?;
     let registries = S::PluginRegistries::new(Arc::clone(&store)).map_err(|failure| failure.detail)?;
     let folder = api.config.plugins.folder.clone();
     let host = tokio::task::spawn_blocking(move || S::PluginHost::open(folder, services))
@@ -144,6 +145,16 @@ pub(super) async fn music<S: Services>(
     Ok(players)
 }
 
+pub(super) async fn folders<S: Services>(
+    api: &Arc<Api<S>>,
+    id: &str,
+) -> Result<Option<wordperch_contract::types::PluginFolders>, Stop> {
+    match api.running_plugins().await {
+        Some(plugins) => folders::of(&plugins, id).await,
+        None => Ok(None),
+    }
+}
+
 pub(super) async fn voices<S: Services>(
     api: &Arc<Api<S>>,
     reader: Option<&str>,
@@ -169,7 +180,7 @@ pub async fn install_stopped<S: Services>(
 ) -> Result<String, String> {
     let store = wordperch_store::Store::open(config.state.join(wordperch_store::DATABASE_FILE))
         .map_err(|e| format!("the database: {e}"))?;
-    let services = S::PluginHost::services(Arc::new(store), None)?;
+    let services = S::PluginHost::services(Arc::new(store), None, config.shared.clone())?;
     let folder = config.plugins.folder.clone();
     let host = tokio::task::spawn_blocking(move || S::PluginHost::open(folder, services))
         .await
@@ -234,6 +245,7 @@ pub(super) enum Route {
     Disable(String),
     Settings(String),
     Uninstall(String),
+    Folders(String, folders::Ask),
     Registries,
     AddRegistry,
     RemoveRegistry(String),
@@ -296,6 +308,13 @@ fn admin_route(method: &Method, rest: &str) -> Option<Route> {
         (&Method::POST, "enable") => Route::Enable(id),
         (&Method::POST, "disable") => Route::Disable(id),
         (&Method::PUT, "settings") => Route::Settings(id),
+        (&Method::GET, "folders") => Route::Folders(id, folders::Ask::List),
+        (&Method::POST, "folders") => Route::Folders(id, folders::Ask::Add),
+        (&Method::POST, "look") => Route::Folders(id, folders::Ask::Look),
+        (&Method::DELETE, folder) => {
+            let folder = super::segment(folder.strip_prefix("folders/")?)?;
+            Route::Folders(id, folders::Ask::Remove(folder))
+        }
         _ => return None,
     })
 }
@@ -360,6 +379,7 @@ async fn dispatch<S: Services>(
         Route::Disable(id) => admin::enable(api, plugins, &call.parts, id, false).await,
         Route::Settings(id) => admin::settings(api, plugins, call, id).await,
         Route::Uninstall(id) => admin::uninstall(api, plugins, &call.parts, id).await,
+        Route::Folders(id, ask) => folders::serve(api, plugins, call, id, ask).await,
         Route::Registries => registries::list(api, plugins, &call.parts).await,
         Route::AddRegistry => registries::add(api, plugins, call).await,
         Route::RemoveRegistry(id) => registries::remove(api, plugins, &call.parts, id).await,
@@ -393,6 +413,7 @@ async fn extension<S: Services>(
         | Route::Disable(_)
         | Route::Settings(_)
         | Route::Uninstall(_)
+        | Route::Folders(..)
         | Route::Registries
         | Route::AddRegistry
         | Route::RemoveRegistry(_)

@@ -22,6 +22,7 @@ use wordperch_plugins_api::market::Decision;
 use wordperch_testkit::registry::{Artifact, Entry, Registry, Serving, Signing};
 
 const CLAUDE: &str = "wordperch-claude";
+const FILES: &str = "wordperch-music-files";
 const KIND: PluginUpdateKind = PluginUpdateKind::Plugin;
 
 fn repository() -> PathBuf {
@@ -158,6 +159,7 @@ async fn the_marketplace_works_with_nothing_to_paste_and_nothing_installed() {
             ("wordperch-opencode", MarketplaceCategory::Ai, MarketplaceState::Get),
             ("wordperch-stump", MarketplaceCategory::Libraries, MarketplaceState::Get),
             ("openlibrary", MarketplaceCategory::BookDetails, MarketplaceState::Get),
+            (FILES, MarketplaceCategory::Other, MarketplaceState::Get),
         ]
     );
     assert_eq!(market.connectors(), []);
@@ -417,6 +419,63 @@ async fn connectors_in_use_are_adopted_once_and_a_missing_shelf_is_tried_again()
     shop.lab.host.uninstall(CLAUDE, false).await.unwrap();
     assert_eq!(market.adopt(&used).await.unwrap(), Vec::<String>::new());
     assert_eq!(market.connectors().len(), 1, "a removed one stays removed");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_part_of_the_server_in_use_becomes_a_plugin_once_and_the_owner_can_see_it() {
+    let shop = Shop::new();
+    let none = Vec::<String>::new();
+    assert_eq!(shop.shipping().adopt_waiting().await.unwrap(), none);
+    assert_eq!(shop.lab.host.list().unwrap(), []);
+    let waits = format!("INSERT INTO server_setting(name, value) VALUES('plugins.adopt.{FILES}', 'waiting')");
+    let set = |tx: &rusqlite::Transaction<'_>| -> wordperch_store::Result<usize> { Ok(tx.execute(&waits, [])?) };
+    shop.lab.store.write(set).unwrap();
+    let missing = shop.market(Path::new("/nowhere/shelf"), &[]);
+    assert_eq!(code(missing.adopt_waiting().await), "shelf_unavailable");
+    let without = shop.stocked("1.0.0", LAB_PERMISSIONS);
+    assert_eq!(without.adopt_waiting().await.unwrap(), none);
+    assert_eq!(shop.lab.host.list().unwrap(), []);
+
+    let market = shop.shipping();
+    assert_eq!(market.adopt_waiting().await.unwrap(), [FILES]);
+    let info = shop.lab.host.info(FILES).unwrap().unwrap();
+    assert_eq!(info.status, PluginStatus::Active);
+    let granted = ["folders:read".to_owned(), "storage".to_owned()];
+    assert_eq!(info.granted, Some(granted.to_vec()));
+    let recent = market.recent().unwrap();
+    let shown: Vec<_> = recent
+        .iter()
+        .map(|change| (change.name.as_str(), change.from.as_deref(), change.how))
+        .collect();
+    assert_eq!(shown, [("Music files", None, ALONE)]);
+
+    assert_eq!(market.adopt_waiting().await.unwrap(), none);
+    shop.lab.host.uninstall(FILES, false).await.unwrap();
+    assert_eq!(market.adopt_waiting().await.unwrap(), none);
+    assert_eq!(shop.lab.host.info(FILES).unwrap(), None, "a removed one stays removed");
+}
+
+#[tokio::test]
+async fn a_package_left_from_before_a_restore_is_taken_over_by_the_next_upgrade() {
+    let shop = Shop::new();
+    let waits = format!("INSERT INTO server_setting(name, value) VALUES('plugins.adopt.{FILES}', 'waiting')");
+    let restored = |tx: &rusqlite::Transaction<'_>| -> wordperch_store::Result<()> {
+        tx.execute("DELETE FROM server_setting WHERE name LIKE 'plugins.adopt.%'", [])?;
+        tx.execute("DELETE FROM plugin_record WHERE plugin_id = ?1", [FILES])?;
+        tx.execute("DELETE FROM plugin_installation WHERE id = ?1", [FILES])?;
+        tx.execute(&waits, [])?;
+        Ok(())
+    };
+    shop.lab.store.write(restored).unwrap();
+    assert_eq!(shop.shipping().adopt_waiting().await.unwrap(), [FILES]);
+    shop.lab.store.write(restored).unwrap();
+    shop.lab.host.reconcile().await.unwrap();
+    let left = shop.lab.host.info(FILES).unwrap().unwrap();
+    assert_eq!(left.status, PluginStatus::AwaitingApproval);
+
+    assert_eq!(shop.shipping().adopt_waiting().await.unwrap(), [FILES]);
+    let info = shop.lab.host.info(FILES).unwrap().unwrap();
+    assert_eq!(info.status, PluginStatus::Active);
 }
 
 #[test]
