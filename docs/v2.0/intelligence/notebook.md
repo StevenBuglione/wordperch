@@ -66,13 +66,21 @@ Alternatives considered:
 | Route | Does |
 |---|---|
 | `GET /api/v2/me/notebook` | What the Notes tab shows: recent pages, a journal for each book and one thing worth knowing |
-| `GET /api/v2/me/notebook/pages?q=&book=&kind=&before=` | Finds pages, newest first |
-| `POST /api/v2/me/notebook/pages` | Makes a page |
-| `GET`, `DELETE /api/v2/me/notebook/pages/{id}` | One page with its blocks and what links to it |
-| `POST /api/v2/me/notebook/pages/{id}/changes` | Applies operations and returns the new revision and the change |
-| `GET /api/v2/me/notebook/pages/{id}/changes` | What was changed, newest first |
-| `POST /api/v2/me/notebook/changes/{id}/undo` | Undoes one change, across every page it touched |
-| `GET /api/v2/me/notebook/books/{book}` | A book's journal: its pages, open questions and scraps not filed yet |
+| `GET /api/v2/me/notebook/pages?q=&book=&kind=&before=` | Finds pages, newest first, 60 at a time |
+| `POST /api/v2/me/notebook/pages` | Makes a page, with up to 500 blocks to start with |
+| `GET /api/v2/me/notebook/pages/{page}` | One page with its blocks, what it links to and what links to it |
+| `DELETE /api/v2/me/notebook/pages/{page}` | Deletes a page and returns the change, which can be undone for 30 days |
+| `POST /api/v2/me/notebook/pages/{page}/changes` | Applies operations and returns the page's new revision, the change and the blocks it touched |
+| `GET /api/v2/me/notebook/pages/{page}/changes?before=` | What was changed, newest first, 50 at a time |
+| `GET /api/v2/me/notebook/pages/{page}/markdown` | The page as Markdown |
+| `POST /api/v2/me/notebook/changes/{change}/undo` | Undoes one change, across every page it touched, and says what it left alone |
+| `GET /api/v2/me/notebook/books/{book}?before=` | A book's journal: its pages, open questions and scraps not filed yet |
+
+- **Order and nesting.** Blocks come in the order they are read. `depth` says how far one is nested under the blocks before it.
+- **Kinds** are the names the app's editor uses: `paragraph`, `heading`, `list`, `ordered`, `checklist`, `callout`, `divider`, `passage`, `link`, `character`, `table`, `research` and `prompt`, plus `picture`. A `prompt` is an open question until its `answer` field is filled in.
+- **Links.** A `link` or `character` block names the page in its `id` field. Words inside a paragraph link with a span whose `href` is `wordperch:page/` and the page's id.
+- **Sources.** `sources` lists every highlight, note, question or passage a block was made from. A scrap counts as filed once a block on a page names it. A page's `chapter` is the earliest one among its blocks' sources.
+- **Conflicts** answer 409 with `notebook_changed`, the page's card, the blocks that changed and the ids of those that are gone.
 
 The task stream sends `{"type": "notebook", "page": "…", "revision": 7, "change": "…"}` to that reader. Installed apps skip event types they don't know. Pages are in search, the account export and backups, and are deleted with the account. Markdown export keeps links as `[[Title]]`.
 

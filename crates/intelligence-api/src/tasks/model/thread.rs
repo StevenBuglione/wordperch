@@ -155,6 +155,11 @@ pub enum Event {
     Thread(Box<Thread>),
     Message(Box<Message>),
     Space(String),
+    Notebook {
+        page: String,
+        revision: i64,
+        change: String,
+    },
 }
 
 impl Wire for Event {
@@ -185,6 +190,11 @@ impl Wire for Event {
                 .with("message", message.as_ref(), mode)
                 .done(),
             Self::Space(book) => Obj::typed(mode, "space").put("book", book.as_str()).done(),
+            Self::Notebook { page, revision, change } => Obj::typed(mode, "notebook")
+                .put("page", page.as_str())
+                .put("revision", *revision)
+                .put("change", change.as_str())
+                .done(),
         }
     }
 }
