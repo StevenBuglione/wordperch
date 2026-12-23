@@ -14,15 +14,21 @@ import '../voice/scope.dart';
 import 'talk.dart';
 
 class LiveVoices extends StatefulWidget {
-  const LiveVoices(this.talk, {required this.sounding, super.key});
+  const LiveVoices(
+    this.talk, {
+    required this.sounding,
+    required this.start,
+    super.key,
+  });
   final LiveTalk talk;
   final ValueChanged<double> sounding;
+  final VoidCallback start;
 
   @override
-  State<LiveVoices> createState() => _LiveVoicesState();
+  State<LiveVoices> createState() => LiveVoicesState();
 }
 
-class _LiveVoicesState extends State<LiveVoices> {
+class LiveVoicesState extends State<LiveVoices> {
   late final VoiceDesk desk = widget.talk.voices!;
   late VoiceAgentInfo? agent = desk.offer.current;
   late int page = _of(agent?.voice);
@@ -30,7 +36,7 @@ class _LiveVoicesState extends State<LiveVoices> {
   late final sampler = VoiceSampler(desk, () => voiceAudio(context));
   Timer? settling, pulse;
   final clock = Stopwatch()..start();
-  bool failed = false;
+  bool failed = false, changed = false;
 
   List<SpeechVoice> get voices => agent?.voices ?? const [];
 
@@ -86,6 +92,22 @@ class _LiveVoicesState extends State<LiveVoices> {
     );
   }
 
+  bool get asks => agent?.allowed == false;
+
+  Future<bool> finish() async {
+    if (settling?.isActive ?? false) {
+      settling!.cancel();
+      await _use();
+    }
+    return changed;
+  }
+
+  Future<void> _begin() async {
+    settling?.cancel();
+    await _use(agreed: true);
+    if (mounted && !failed) widget.start();
+  }
+
   void _arrived(int next) {
     Haptics.select();
     setState(() => page = next);
@@ -97,13 +119,13 @@ class _LiveVoicesState extends State<LiveVoices> {
     });
   }
 
-  Future<void> _use() async {
+  Future<void> _use({bool agreed = false}) async {
     final now = agent;
-    if (now == null) return;
+    if (now == null || asks && !agreed) return;
     final voice = voices.isEmpty ? null : voices[page];
     try {
       await desk.change(now, allowed: true, voice: voice?.id);
-      await widget.talk.session?.speakAs(now, voice);
+      changed = true;
       if (mounted && failed) setState(() => failed = false);
     } on Object catch (_) {
       if (mounted) setState(() => failed = true);
@@ -111,6 +133,7 @@ class _LiveVoicesState extends State<LiveVoices> {
   }
 
   void _switch(VoiceAgentInfo next) {
+    if (next.connectable) return unawaited(widget.talk.signIn());
     if (next.id == agent?.id || next.problem != null) return;
     Haptics.select();
     sampler.stop();
@@ -179,6 +202,31 @@ class _LiveVoicesState extends State<LiveVoices> {
             ),
           ),
         ),
+        if (asks || widget.talk.asking)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 14, 24, 4),
+            child: Press(
+              ChatCopy.startTalking,
+              () => unawaited(_begin()),
+              Container(
+                constraints: const BoxConstraints(minHeight: 54),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: tone.ink,
+                  borderRadius: BorderRadius.circular(27),
+                ),
+                child: text(
+                  ChatCopy.startTalking,
+                  18,
+                  weight: FontWeight.w600,
+                  color: tone == Tones.paper
+                      ? Colors.white
+                      : const Color(0xff101012),
+                ),
+              ),
+              grow: false,
+            ),
+          ),
         gap(8),
       ],
     );
@@ -262,7 +310,7 @@ class _LiveVoicesState extends State<LiveVoices> {
                     style: TextStyle(color: tone.ink),
                     child:
                         ProviderMark.of(
-                          each.provider?.toLowerCase(),
+                          each.account ?? each.provider?.toLowerCase(),
                         )?.glyph(21, tinted: true) ??
                         WpGlyph(Icons.home_outlined, size: 21, color: tone.ink),
                   ),
@@ -281,7 +329,9 @@ class _LiveVoicesState extends State<LiveVoices> {
                           weight: chosen ? FontWeight.w600 : null,
                         ),
                         text(
-                          ChatCopy.goesTo(each.destination),
+                          ready || each.connectable
+                              ? ChatCopy.goesTo(each.destination)
+                              : each.reason ?? ChatCopy.voiceOff,
                           14.5,
                           color: tone.coverCaption,
                           height: 1.25,
@@ -292,7 +342,7 @@ class _LiveVoicesState extends State<LiveVoices> {
                 ),
                 if (chosen)
                   WpGlyph(Icons.check, size: 19, color: tone.accent)
-                else if (!ready)
+                else if (each.connectable)
                   text(
                     ChatCopy.signIn,
                     16,

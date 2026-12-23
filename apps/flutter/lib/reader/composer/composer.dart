@@ -267,7 +267,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
     Haptics.press();
     if (widget.live case final live?
         when live.active && desk.attachments.isEmpty) {
-      live.session!.type(desk.draft.text.trim());
+      live.type(desk.draft.text.trim());
       desk.clear();
       return;
     }
@@ -475,7 +475,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
 
   String get _hint {
     if (widget.live case final live? when live.active) {
-      return liveStatus(live.session!);
+      return liveStatus(live);
     }
     if (desk.offline) return ChatCopy.offline;
     if (desk.answering) return ChatCopy.answering;
@@ -556,7 +556,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
   Widget _buttons(BuildContext context) {
     final answering = desk.answering;
     final ready = desk.hasDraft;
-    final talking = widget.talk;
+    final talking = (widget.live?.ready ?? true) ? widget.talk : null;
     final live = !ready && !answering && talking != null;
     final shape = answering && !ready
         ? MorphShape.stop

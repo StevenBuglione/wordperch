@@ -14,8 +14,8 @@ import 'reader/composer/extras.dart';
 import 'reader/composer/page.dart';
 import 'reader/device_style.dart';
 import 'reader/listen_view.dart';
-import 'reader/live/session.dart';
 import 'reader/live/talk.dart';
+import 'reader/voice/live.dart';
 import 'reader/voice/talk.dart';
 import 'reader/workspace_control.dart';
 import 'speech/speaker.dart';
@@ -27,7 +27,6 @@ import 'studio/chat_preview/speech.dart';
 import 'studio/library.dart';
 import 'studio/sample_chapter.dart';
 import 'studio/speech.dart';
-import 'studio/voice.dart';
 
 @JS('wpPreview')
 external set _drive(JSFunction command);
@@ -61,7 +60,8 @@ Future<void> _start() async {
       tv: false,
       wrap: (inner) => client = ChatPreviewClient(inner, server, library.books),
     );
-    final steps = PreviewSteps(app, server, style, look);
+    final talks = PreviewTalks(() => library.books);
+    final steps = PreviewSteps(app, server, client, talks, style, look);
     runApp(
       PreviewFrame(
         look: look,
@@ -74,11 +74,10 @@ Future<void> _start() async {
           child: ChatExtras(
             pick: previewFile,
             thinking: ValueNotifier(ThinkingLevel.balanced),
-            live: (opening) =>
-                steps.live = PreviewLive(client, opening, voice: 'Marin'),
+            saveTalk: client.saveTalk,
             child: VoiceScope(
-              sampleConversation,
-              audio: SampleAudio.new,
+              talks.create,
+              audio: PreviewSound.new,
               child: ReaderApplication(
                 api,
                 key: app,
@@ -108,12 +107,20 @@ Future<ChatAttachment?> previewFile({required bool photo}) async =>
     );
 
 class PreviewSteps {
-  PreviewSteps(this.root, this.server, this.style, this.look);
+  PreviewSteps(
+    this.root,
+    this.server,
+    this.client,
+    this.talks,
+    this.style,
+    this.look,
+  );
+  final ChatPreviewClient client;
+  final PreviewTalks talks;
   final GlobalKey root;
   final ChatPreviewState server;
   final DeviceStyle style;
   final PreviewLook look;
-  PreviewLive? live;
 
   static const names = {
     'new': 'New chat',
@@ -134,6 +141,10 @@ class PreviewSteps {
     'live-interrupted': 'Interrupted',
     'live-muted': 'Muted',
     'live-reconnecting': 'Reconnecting',
+    'live-lost': 'Connection lost',
+    'live-denied': 'No microphone',
+    'live-turns': 'A voice that takes turns',
+    'live-asks': 'First time with a voice',
   };
 
   List<PreviewStep> get all => [
@@ -205,20 +216,20 @@ class PreviewSteps {
   );
 
   LiveTalk? get talking => switch (dock?.live) {
-    final now? when now.session != null => now,
+    final now? when now.on.value => now,
     _ => null,
   };
 
   void talk() => dock?.talk?.call();
 
   Future<void> listen() async {
+    await settled();
     final chat = desk;
-    final book = chat?.chat.book;
+    final book = dock?.live?.subject ?? chat?.chat.book;
     final app = workspace;
     if (chat == null || book == null || app == null) return;
-    if (app.reading != null) return;
-    app.listen(book);
-    for (var i = 0; i < 80; i++) {
+    if (app.reading == null) app.listen(book);
+    for (var i = 0; i < 80 && app.reading == null; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
       final view = _find(
         (element) => element.widget is ListenView,
@@ -253,20 +264,37 @@ class PreviewSteps {
     }
     final chat = desk;
     if (chat == null) return;
-    if (name.startsWith('live-')) {
-      final phase = LivePhase.values.byName(name.substring(5));
-      if (talking == null) {
-        workspace?.showChat();
-        chat.fresh();
-        talk();
-      }
-      live?.hold(phase);
-      return;
-    }
     if (talking case final now?) {
       await now.end();
       now.gone();
     }
+    talks
+      ..hold = null
+      ..opened = 0;
+    if (name.startsWith('live-')) {
+      final state = name.substring(5);
+      final turns = state == 'turns';
+      client
+        ..speaker = turns ? 'home' : 'chatgpt'
+        ..allow(yes: state != 'asks');
+      talks.hold = PreviewHold.values.asNameMap()[state];
+      workspace?.showChat();
+      chat.fresh();
+      await dock?.live?.findVoices();
+      talk();
+      if (state != 'muted') return;
+      for (var i = 0; i < 80; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        if (talking?.phase != LivePhase.listening) continue;
+        talking?.toggleMute();
+        return;
+      }
+      return;
+    }
+    client
+      ..speaker = 'chatgpt'
+      ..allow(yes: true);
+    await dock?.live?.findVoices();
     workspace?.showChat();
     if (chat.chat.responding) await chat.chat.stop();
     chat.focus.unfocus();

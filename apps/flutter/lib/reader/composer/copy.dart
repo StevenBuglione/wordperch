@@ -88,12 +88,16 @@ abstract final class ChatCopy {
   static const type = 'Type';
   static const typeInstead = 'Type instead';
   static const end = 'End';
+  static const endTalk = 'End the conversation';
+  static const startTalking = 'Start talking';
+  static const voiceOff = 'Not available right now';
+  static const waitTurn =
+      'It can’t hear you until the answer ends. Tap the book to stop it.';
   static const keepReading = 'Keep reading';
   static const interrupt = 'Interrupt';
   static const expand = 'Open the conversation';
   static const voices = 'Voices';
   static const yourVoice = 'Voice';
-  static String goesTo(String place) => 'Your voice goes to $place';
-  static String talked(int minutes) =>
-      minutes < 1 ? 'Talked for less than a minute' : 'Talked for $minutes min';
+  static String goesTo(String place) =>
+      'Your voice and this passage go to $place';
 }

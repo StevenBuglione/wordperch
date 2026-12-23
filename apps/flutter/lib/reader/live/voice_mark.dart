@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../voice/live.dart';
 import 'motion.dart';
-import 'session.dart';
 
 class VoiceMark extends StatelessWidget {
   const VoiceMark(this.motion, this.color, {this.size = 24, super.key});

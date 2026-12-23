@@ -5,6 +5,8 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/voice_agents.dart';
+import '../../domain/spoken_quote.dart';
 import '../../kit.dart';
 import '../../ui/cover_tint.dart';
 import '../../ui/haptics.dart';
@@ -15,13 +17,16 @@ import '../artwork.dart';
 import '../composer/book_tint.dart';
 import '../composer/chips.dart';
 import '../composer/copy.dart';
+import '../i18n/language.dart';
+import '../voice/live.dart';
 import 'live_book.dart';
-import 'session.dart';
 import 'talk.dart';
 import 'voice_mark.dart';
 import 'voices.dart';
 
-String liveStatus(LiveSession live) => switch (live.phase) {
+const endRed = Color(0xffe5352b);
+
+String liveStatus(LiveTalk live) => switch (live.phase) {
   LivePhase.connecting => ChatCopy.connecting,
   LivePhase.listening => ChatCopy.liveListening,
   LivePhase.thinking => ChatCopy.thinking,
@@ -47,7 +52,11 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
   final typing = TextEditingController();
   final typed = FocusNode(debugLabel: 'Live typing');
   Duration last = Duration.zero;
-  bool wanted = false, choosing = false, writing = false, docked = false;
+  bool wanted = false, writing = false, docked = false, barging = false;
+  late bool choosing = talk.asking;
+  double loud = 0, bargeUntil = 0, spoken = 0;
+  int shownWords = 0;
+  final voicesKey = GlobalKey<LiveVoicesState>();
   double sample = 0;
   Offset? held;
   Alignment corner = Alignment.bottomRight;
@@ -55,7 +64,6 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
   ImageProvider? cover;
 
   LiveTalk get talk => widget.talk;
-  LiveSession? get session => talk.session;
 
   @override
   void initState() {
@@ -85,10 +93,14 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
   }
 
   void _tick(Duration now) {
-    final seconds = ((now - last).inMicroseconds / 1e6).clamp(0.0, .05);
+    final real = ((now - last).inMicroseconds / 1e6).clamp(0.0, 1.0);
+    final seconds = math.min(real, .05);
     last = now;
-    final live = session;
-    if (live == null) return;
+    if (!talk.on.value) return;
+    final state = talk.state;
+    final heard = _level(state?.input ?? 0);
+    _notice(real, state?.input ?? 0);
+    _follows(real);
     talk.motion
       ..still = MediaQuery.disableAnimationsOf(context)
       ..advance(
@@ -97,25 +109,70 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
             ? sample > 0
                   ? LivePhase.speaking
                   : LivePhase.connecting
-            : talk.leaving
-            ? LivePhase.ended
-            : live.phase,
-        input: live.input.value,
-        output: choosing ? sample : live.output.value,
+            : barging
+            ? LivePhase.interrupted
+            : talk.phase,
+        input: heard,
+        output: choosing ? sample : _level(state?.output ?? 0),
       );
-    final home = _button();
+    final home = _home();
     if ((home != null) != docked) setState(() => docked = home != null);
   }
 
-  Rect? _button() {
-    if (!talk.buttonShown.value) return null;
-    final at = talk.talkButton.currentContext;
-    if (at == null || !at.mounted) return null;
-    if (ModalRoute.of(at)?.isCurrent == false) return null;
+  static double _level(double raw) => ((raw - .34) / .5).clamp(0.0, 1.0);
+
+  void _notice(double seconds, double input) {
+    final over =
+        talk.phase == LivePhase.speaking && !talk.takesTurns && !talk.muted;
+    loud = over && input > .6 ? loud + seconds : 0;
+    if (loud > .12) bargeUntil = talk.motion.time + .9;
+    final now = over && talk.motion.time < bargeUntil;
+    if (now != barging) setState(() => barging = now);
+  }
+
+  void _follows(double real) {
+    final said = talk.state?.answer?.text ?? '';
+    final all = wordsIn(said);
+    if (!talk.answering) {
+      spoken = 0;
+    } else if (talk.phase == LivePhase.speaking) {
+      if (talk.talk?.playing ?? false) {
+        spoken = math.min(all.toDouble(), spoken + real * 3);
+      }
+    } else {
+      spoken = all.toDouble();
+    }
+    final next = spoken.ceil();
+    if (next != shownWords) setState(() => shownWords = next);
+  }
+
+  Rect? _home() => _button() ?? _strip();
+
+  Rect? _strip() {
+    for (final at in talk.strips) {
+      if (!at.mounted || ModalRoute.of(at)?.isCurrent == false) continue;
+      if (!TickerMode.valuesOf(at).enabled) continue;
+      if (_bounds(at) case final found?) return found;
+    }
+    return null;
+  }
+
+  Rect? _bounds(BuildContext at) {
     final box = at.findRenderObject();
     final stage = context.findRenderObject();
     if (box is! RenderBox || !box.hasSize || stage is! RenderBox) return null;
     return box.localToGlobal(Offset.zero, ancestor: stage) & box.size;
+  }
+
+  Rect? _button() {
+    final at = talk.buttonShown.value
+        ? talk.talkButton.currentContext
+        : talk.writeShown.value
+        ? talk.writeButton.currentContext
+        : null;
+    if (at == null || !at.mounted) return null;
+    if (ModalRoute.of(at)?.isCurrent == false) return null;
+    return _bounds(at);
   }
 
   void _follow() {
@@ -125,7 +182,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     wanted = talk.expanded;
     if (!wanted) {
       typed.unfocus();
-      choosing = false;
+      if (choosing) unawaited(_leaveVoices());
     }
     unawaited(_glide(wanted ? 1 : 0));
   }
@@ -138,6 +195,17 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
       curve: const Cubic(.32, .72, 0, 1),
     );
     if (mounted && to == 0 && leaving) talk.gone();
+  }
+
+  Future<void> _leaveVoices({bool agreed = false}) async {
+    final changed = await voicesKey.currentState?.finish() ?? false;
+    if (!mounted || !choosing) return;
+    setState(() {
+      choosing = false;
+      sample = 0;
+    });
+    if (talk.asking && !agreed) return talk.end();
+    talk.chosen(changed: changed);
   }
 
   void _typing() {
@@ -195,15 +263,15 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
   );
 
   Widget _frame(BuildContext context, CoverTint tint) {
-    final live = session;
-    if (live == null) return const SizedBox.shrink();
+    final live = talk;
+    if (!live.on.value) return const SizedBox.shrink();
     final view = MediaQuery.of(context);
     final size = view.size;
     final p = lift.value;
-    final button = _button();
-    final rest = button ?? _resting(size, view.padding);
+    final home = _home();
+    final rest = home ?? _resting(size, view.padding);
     if (p == 0) {
-      if (button != null || talk.leaving) return const SizedBox.shrink();
+      if (home != null || talk.leaving) return const SizedBox.shrink();
       return _pill(context, size, rest);
     }
     final whole = Offset.zero & size;
@@ -223,17 +291,8 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
           rect: area,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(corners),
-            child: DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(
-                color:
-                    (button == null
-                            ? Tones.of(context).navigationCanvas
-                            : Tones.of(context).ink)
-                        .withValues(
-                          alpha: 1 - const Interval(.02, .24).transform(p),
-                        ),
-              ),
+            child: Opacity(
+              opacity: const Interval(0, .06).transform(p),
               child: OverflowBox(
                 alignment: Alignment.topCenter,
                 minWidth: size.width,
@@ -258,7 +317,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
   }
 
   Widget _pill(BuildContext context, Size size, Rect rest) {
-    final live = session!;
+    final live = talk;
     final book = talk.book;
     return Stack(
       children: [
@@ -313,7 +372,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
   Widget _stage(
     BuildContext context,
     CoverTint tint,
-    LiveSession live,
+    LiveTalk live,
     double shown,
   ) {
     final view = MediaQuery.of(context);
@@ -339,6 +398,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
         : open
         ? size.height * .43
         : top + 74 + tall / 2 + (large ? 0 : size.height * .012);
+    final filled = choosing ? null : talk.slots.stage;
     return Material(
       color: tone.navigationCanvas,
       child: Semantics(
@@ -363,58 +423,71 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                       talk.book,
                       const SizedBox.expand(),
                       navigation: true,
-                      dim: .18,
+                      dim: .1,
                     ),
                     if (tone == Tones.paper) PaperGlow(tint),
                     ColoredBox(
                       color: tone.navigationCanvas.withValues(
-                        alpha: tone == Tones.paper ? .3 : .52,
+                        alpha: (tone == Tones.paper ? .3 : .52) * shown,
                       ),
                     ),
                   ],
                 ),
               ),
-              AnimatedPositioned(
-                duration: motion(context, 460),
-                curve: const Cubic(.32, .72, 0, 1),
-                left: 0,
-                right: 0,
-                top: center - tall / 2,
-                height: tall,
-                child: Center(
-                  child: GestureDetector(
-                    onTap: live.phase == LivePhase.speaking
-                        ? () {
-                            Haptics.press();
-                            live.interrupt();
-                          }
-                        : null,
-                    child: Semantics(
-                      label: liveStatus(live),
-                      hint: live.phase == LivePhase.speaking
-                          ? ChatCopy.interrupt
+              if (filled case final fill?)
+                Positioned.fill(
+                  child: fill(context, talk, (
+                    top: top + 56,
+                    bottom: keyboard > 0
+                        ? keyboard + 74
+                        : bottom + (talk.slots.presence == null ? 118 : 178),
+                    shown: shown,
+                    tint: tint,
+                    cover: cover,
+                  )),
+                )
+              else
+                AnimatedPositioned(
+                  duration: motion(context, 460),
+                  curve: const Cubic(.32, .72, 0, 1),
+                  left: 0,
+                  right: 0,
+                  top: center - tall / 2,
+                  height: tall,
+                  child: Center(
+                    child: GestureDetector(
+                      onTap: live.phase == LivePhase.speaking
+                          ? () {
+                              Haptics.press();
+                              live.interrupt();
+                            }
                           : null,
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(end: tall),
-                        duration: motion(context, 460),
-                        curve: const Cubic(.32, .72, 0, 1),
-                        builder: (context, height, _) => LiveBook(
-                          talk.motion,
-                          tint: tint,
-                          height: height,
-                          presence: shown,
-                          cover: cover,
+                      child: Semantics(
+                        label: liveStatus(live),
+                        hint: live.phase == LivePhase.speaking
+                            ? ChatCopy.interrupt
+                            : null,
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween(end: tall),
+                          duration: motion(context, 460),
+                          curve: const Cubic(.32, .72, 0, 1),
+                          builder: (context, height, _) => LiveBook(
+                            talk.motion,
+                            tint: tint,
+                            height: height,
+                            presence: shown,
+                            cover: cover,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
               Positioned(
                 top: top,
                 left: 20,
                 right: 20,
-                child: _header(context, live),
+                child: Opacity(opacity: shown, child: _header(context, live)),
               ),
               if (choosing)
                 Positioned(
@@ -422,25 +495,37 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                   left: 0,
                   right: 0,
                   bottom: bottom,
-                  child: LiveVoices(talk, sounding: (level) => sample = level),
+                  child: LiveVoices(
+                    talk,
+                    key: voicesKey,
+                    sounding: (level) => sample = level,
+                    start: () => unawaited(_leaveVoices(agreed: true)),
+                  ),
                 )
               else ...[
-                Positioned(
-                  top: center + tall / 2 + (keyboard > 0 ? 16 : 30),
-                  left: 24,
-                  right: 24,
-                  bottom: keyboard > 0 ? keyboard + 74 : bottom + 118,
-                  child: _words(context, tint, live),
-                ),
+                if (filled == null)
+                  Positioned(
+                    top: center + tall / 2 + (keyboard > 0 ? 16 : 30),
+                    left: 24,
+                    right: 24,
+                    bottom: keyboard > 0 ? keyboard + 74 : bottom + 118,
+                    child: Opacity(
+                      opacity: shown,
+                      child: _words(context, tint, live),
+                    ),
+                  ),
                 Positioned(
                   left: 20,
                   right: 20,
                   bottom: keyboard > 0 ? keyboard + 10 : bottom + 12,
-                  child: AnimatedSwitcher(
-                    duration: motion(context, 220),
-                    child: writing
-                        ? _field(context, live)
-                        : _controls(context, live),
+                  child: Opacity(
+                    opacity: shown,
+                    child: AnimatedSwitcher(
+                      duration: motion(context, 220),
+                      child: writing
+                          ? _field(context, live)
+                          : _bottom(context, live),
+                    ),
                   ),
                 ),
               ],
@@ -451,13 +536,13 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     );
   }
 
-  Widget _header(BuildContext context, LiveSession live) =>
+  Widget _header(BuildContext context, LiveTalk live) =>
       MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.35,
         child: Builder(builder: (context) => _headerRow(context, live)),
       );
 
-  Widget _headerRow(BuildContext context, LiveSession live) {
+  Widget _headerRow(BuildContext context, LiveTalk live) {
     final tone = Tones.of(context);
     return SizedBox(
       height: 48,
@@ -469,7 +554,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
               choosing ? Icons.arrow_back_ios_new : Icons.expand_more,
               () {
                 if (choosing) {
-                  setState(() => choosing = false);
+                  unawaited(_leaveVoices());
                 } else {
                   talk.minimise();
                 }
@@ -488,10 +573,13 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                       tracking: -.3,
                     )
                   : talk.voices == null
-                  ? text(live.agent, 17, weight: FontWeight.w600, lines: 1)
+                  ? text(_named(live), 17, weight: FontWeight.w600, lines: 1)
                   : Press(
-                      '${ChatCopy.yourVoice}, ${live.voice ?? live.agent}',
-                      () => setState(() => choosing = true),
+                      '${ChatCopy.yourVoice}, ${_named(live)}',
+                      () {
+                        talk.hush();
+                        setState(() => choosing = true);
+                      },
                       Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 14,
@@ -502,7 +590,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                           children: [
                             Flexible(
                               child: text(
-                                live.voice ?? live.agent,
+                                _named(live),
                                 17,
                                 weight: FontWeight.w600,
                                 tracking: -.3,
@@ -544,48 +632,28 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     );
   }
 
-  Widget _words(BuildContext context, CoverTint tint, LiveSession live) {
+  Widget _words(BuildContext context, CoverTint tint, LiveTalk live) {
     final tone = Tones.of(context);
-    final problem = switch (live.problem) {
-      null => null,
-      LiveProblem.microphone => ChatCopy.micDenied,
-      _ => ChatCopy.lost,
-    };
-    final status = Semantics(
-      liveRegion: true,
-      child: AnimatedSwitcher(
-        duration: motion(context, 260),
-        switchInCurve: const Interval(.45, 1),
-        switchOutCurve: const Interval(.55, 1),
-        child: KeyedSubtree(
-          key: ValueKey(problem ?? liveStatus(live)),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              VoiceMark(talk.motion, tone.ink, size: 27),
-              gap(9),
-              Flexible(
-                child: text(
-                  problem ?? liveStatus(live),
-                  problem == null ? 20 : 17,
-                  weight: FontWeight.w600,
-                  tracking: -.35,
-                  align: TextAlign.center,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    final status = _status(context, live);
     if (!talk.captions) {
       return Align(alignment: Alignment.topCenter, child: status);
     }
-    final reader = live.reader, answer = live.answer, cited = live.cited;
+    final state = live.state;
+    final reader = state?.reader;
+    final answer = live.answering ? state?.answer : null;
+    final told = spokenQuote(wordsUpTo(answer?.text ?? '', shownWords));
     final title = talk.desk.bookTitle;
-    final answering = answer != null && answer.text.isNotEmpty;
+    final answering = answer != null;
     final view = MediaQuery.of(context);
     final growth = view.textScaler.scale(1);
+    final said = type(
+      27,
+      book: true,
+      optical: true,
+      color: tone.ink,
+      height: 1.27,
+      tracking: -.35,
+    );
     final large = MediaQuery(
       data: view.copyWith(
         textScaler: TextScaler.linear(growth > 1.35 ? 1.35 : growth),
@@ -594,10 +662,11 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          gap(18),
+          gap(24),
           if (reader == null &&
               answer == null &&
               live.phase != LivePhase.reconnecting &&
+              live.problem == null &&
               live.phase != LivePhase.ended)
             text(
               title == null ? ChatCopy.askAnything : ChatCopy.askAbout(title),
@@ -619,63 +688,48 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                 weight: answering ? FontWeight.w400 : FontWeight.w500,
               ),
             ),
-          if (cited != null)
-            _Risen(
-              key: ValueKey(cited.quote),
-              Padding(
-                padding: const EdgeInsets.only(top: 18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 5,
-                  children: [
-                    text(
-                      _quoted(cited.quote),
-                      21,
-                      book: true,
-                      height: 1.34,
-                      color: tone == Tones.paper
-                          ? HSLColor.fromColor(
-                              tint.start,
-                            ).withLightness(.27).toColor()
-                          : HSLColor.fromColor(
-                              tint.end,
-                            ).withLightness(.8).toColor(),
-                    ),
-                    if (cited.chapter case final chapter?)
-                      Press(
-                        '${ChatCopy.chapterName(chapter)}, ${ChatCopy.keepReading}',
-                        talk.readBook,
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: text(
-                            ChatCopy.chapterName(chapter),
-                            15,
-                            color: tone.coverCaption,
-                          ),
-                        ),
-                        grow: false,
-                      ),
-                  ],
-                ),
-              ),
-            ),
           if (answering)
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: AnimatedOpacity(
-                opacity: answer.stopped ? .5 : 1,
-                duration: motion(context, 240),
-                child: SettlingText(
-                  answer.text,
-                  style: type(
-                    27,
-                    book: true,
-                    optical: true,
-                    color: tone.ink,
-                    height: 1.27,
-                    tracking: -.35,
-                  ),
-                ),
+            AnimatedOpacity(
+              opacity: answer.stopped || barging ? .5 : 1,
+              duration: motion(context, 240),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (told.before.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: SettlingText(told.before, style: said),
+                    ),
+                  if (told.quote.isNotEmpty)
+                    _Risen(
+                      Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: Press(
+                          '${told.quote}. ${ChatCopy.keepReading}',
+                          talk.readBook,
+                          SettlingText(
+                            '“${told.quote}”',
+                            style: said.copyWith(
+                              color: tone == Tones.paper
+                                  ? HSLColor.fromColor(
+                                      tint.start,
+                                    ).withLightness(.27).toColor()
+                                  : HSLColor.fromColor(
+                                      tint.end,
+                                    ).withLightness(.8).toColor(),
+                            ),
+                          ),
+                          grow: false,
+                          radius: 10,
+                        ),
+                      ),
+                    ),
+                  if (told.after.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: SettlingText(told.after, style: said),
+                    ),
+                ],
               ),
             ),
         ],
@@ -684,23 +738,101 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     return Column(
       children: [
         status,
+        if (live.takesTurns && live.phase == LivePhase.speaking)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: text(
+              ChatCopy.waitTurn,
+              15,
+              color: tone.coverCaption,
+              align: TextAlign.center,
+              height: 1.3,
+            ),
+          ),
         Expanded(
-          child: ShaderMask(
-            blendMode: BlendMode.dstIn,
-            shaderCallback: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x00000000), Color(0xff000000)],
-              stops: [0, .07],
-            ).createShader,
-            child: _Newest(large),
+          child: LayoutBuilder(
+            builder: (context, room) => ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  const Color(0x00000000),
+                  const Color(0x00000000),
+                  const Color(0xff000000),
+                ],
+                stops: [0, 4 / room.maxHeight, 26 / room.maxHeight],
+              ).createShader,
+              child: _Newest(large),
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _controls(BuildContext context, LiveSession live) {
+  Widget _status(BuildContext context, LiveTalk live) {
+    final tone = Tones.of(context);
+    final problem = switch (live.problem) {
+      null => null,
+      LiveProblem.microphone => ChatCopy.micDenied,
+      LiveProblem.dropped => ChatCopy.lost,
+      LiveProblem.refused => live.refusal(context.words) ?? ChatCopy.lost,
+      _ => null,
+    };
+    final word = barging ? ChatCopy.goAhead : liveStatus(live);
+    return Semantics(
+      liveRegion: true,
+      child: AnimatedSwitcher(
+        duration: motion(context, 260),
+        switchInCurve: const Interval(.45, 1),
+        switchOutCurve: const Interval(.55, 1),
+        child: KeyedSubtree(
+          key: ValueKey(problem ?? word),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              VoiceMark(talk.motion, tone.ink, size: 27),
+              gap(9),
+              Flexible(
+                child: text(
+                  problem ?? word,
+                  problem == null ? 20 : 17,
+                  weight: FontWeight.w600,
+                  tracking: -.35,
+                  align: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bottom(BuildContext context, LiveTalk live) {
+    final presence = talk.slots.presence;
+    final controls = _controls(context, live);
+    if (presence == null) return controls;
+    return Column(
+      key: const ValueKey('controls'),
+      mainAxisSize: MainAxisSize.min,
+      spacing: 14,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 12,
+          children: [
+            presence(context, talk),
+            Flexible(child: _status(context, live)),
+          ],
+        ),
+        controls,
+      ],
+    );
+  }
+
+  Widget _controls(BuildContext context, LiveTalk live) {
     final tone = Tones.of(context);
     final inverse = tone == Tones.paper
         ? Colors.white
@@ -763,15 +895,20 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     return Row(
       key: const ValueKey('controls'),
       children: [
-        button(
-          live.muted ? ChatCopy.unmute : ChatCopy.mute,
-          live.muted ? Icons.mic_off_outlined : Icons.mic_none_rounded,
-          () {
-            Haptics.press();
-            live.mute(on: !live.muted);
-          },
-          on: live.muted,
-        ),
+        if (live.lost ||
+            live.problem == LiveProblem.refused ||
+            live.problem == LiveProblem.microphone)
+          button(ChatCopy.tryAgain, Icons.refresh, live.tryAgain)
+        else
+          button(
+            live.muted ? ChatCopy.unmute : ChatCopy.mute,
+            live.muted ? Icons.mic_off_outlined : Icons.mic_none_rounded,
+            () {
+              Haptics.press();
+              live.toggleMute();
+            },
+            on: live.muted,
+          ),
         if (live.canType)
           button(ChatCopy.type, Icons.keyboard_outlined, () {
             setState(() => writing = true);
@@ -780,12 +917,12 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
         button(ChatCopy.end, Icons.close_rounded, () {
           Haptics.commit();
           unawaited(talk.end());
-        }, fill: const Color(0xffe5352b)),
+        }, fill: endRed),
       ],
     );
   }
 
-  Widget _field(BuildContext context, LiveSession live) {
+  Widget _field(BuildContext context, LiveTalk live) {
     final tone = Tones.of(context);
     void send() {
       final words = typing.text.trim();
@@ -854,8 +991,14 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
   }
 }
 
-String _quoted(String words) =>
-    words.startsWith(RegExp('[“"‘]')) ? words : '“$words”';
+String _named(LiveTalk live) {
+  final agent = live.voices?.offer.current ?? live.agent;
+  if (agent == null) return '';
+  for (final voice in agent.voices) {
+    if (voice.id == agent.voice) return voice.name_;
+  }
+  return agent.name_;
+}
 
 class _Newest extends StatelessWidget {
   const _Newest(this.child);
@@ -875,7 +1018,7 @@ class _Newest extends StatelessWidget {
 }
 
 class _Risen extends StatelessWidget {
-  const _Risen(this.child, {super.key});
+  const _Risen(this.child);
   final Widget child;
 
   @override

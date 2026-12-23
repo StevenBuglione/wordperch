@@ -76,10 +76,7 @@ class ChatHub {
     await desk.chat.choose(model);
   }
 
-  VoidCallback? get talk => switch (ChatExtras.of(context)?.live) {
-    null => null,
-    final open => () => live.start(context, open),
-  };
+  void talk() => live.start(context);
 
   Future<void> start(
     String? id, {

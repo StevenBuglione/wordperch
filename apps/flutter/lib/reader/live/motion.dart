@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
-import 'session.dart';
+import '../voice/live.dart';
 
 typedef _Pose = ({
   double open,

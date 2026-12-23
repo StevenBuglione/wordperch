@@ -1,326 +1,371 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../../data/api.dart' show ApiFailure, Json;
 import '../../data/voice_agents.dart';
-import '../../reader/live/session.dart';
+import '../../data/voice_wire.dart';
+import '../../domain/spoken_quote.dart';
+import '../../reader/voice/audio.dart';
+import '../../reader/voice/conversation.dart';
 import '../sample_chapter.dart';
 import 'answers.dart';
-import 'server.dart';
 
-typedef _Line = ({
-  String asked,
-  String answered,
-  String? cited,
-  int citedAt,
-  int? cutAt,
-});
+enum PreviewHold {
+  connecting,
+  listening,
+  thinking,
+  speaking,
+  turns,
+  interrupted,
+  muted,
+  reconnecting,
+  lost,
+  denied,
+}
 
-class PreviewLive extends ChangeNotifier implements LiveSession {
-  PreviewLive(this.server, this.opening, {this.agent = 'ChatGPT', this.voice}) {
-    _watch.start();
-    _clock = Timer.periodic(const Duration(milliseconds: 16), (_) => _beat());
-    _at(1300, _listen);
+typedef _Line = ({String asked, String answered, double? cutAt});
+
+const _gate = <_Line>[
+  (
+    asked: 'Why does the old map matter so much?',
+    answered:
+        'Because it’s the first thing in the story that can be wrong. Listen to how the chapter says it. “$riverLine” And the map still insists the bridge is there.',
+    cutAt: null,
+  ),
+  (
+    asked: 'So who drew the second one?',
+    answered:
+        'Jory says one was made for the pilot and one for the keeper. The book hasn’t told you who held the pen, but look at the empty corner where her mother always put a compass rose.',
+    cutAt: .7,
+  ),
+  (
+    asked: 'Wait, her mother drew it?',
+    answered:
+        'It hints at that. Her mother always marked that corner, and here it’s blank. I won’t say more than chapter one does.',
+    cutAt: null,
+  ),
+];
+
+const _any = <_Line>[
+  (
+    asked: 'What should I be noticing here?',
+    answered:
+        'Watch what people avoid saying. The story keeps coming back to the same question in slightly different words, and nobody answers it.',
+    cutAt: null,
+  ),
+  (
+    asked: 'Does it get answered?',
+    answered:
+        'Not by your place in the book, so I’ll leave it there. You’re close, though.',
+    cutAt: null,
+  ),
+];
+
+class PreviewTalks {
+  PreviewTalks(this.books);
+  final List<Json> Function() books;
+  PreviewHold? hold;
+  int opened = 0;
+
+  Conversation create(VoiceAgentInfo agent) {
+    final sound = PreviewSound(denied: hold == PreviewHold.denied);
+    return Conversation(
+      () async {
+        opened++;
+        final failing =
+            hold == PreviewHold.lost && opened > 1 ||
+            hold == PreviewHold.reconnecting && opened > 3;
+        if (failing) throw const ApiFailure(0, 'voice_unavailable');
+        return _PreviewWire(this, sound, agent);
+      },
+      sound,
+      agent,
+      simulated: true,
+    );
   }
-  final ChatPreviewClient server;
-  final LiveOpening opening;
-  final _watch = Stopwatch();
-  final _spent = Stopwatch()..start();
-  final _pending = <Timer>[];
-  final _turns = <PreviewTurn>[];
-  Timer? _clock;
-  int _line = 0;
-  bool _loud = false, _closed = false;
-  LivePhase? _held;
+}
+
+final _tones = <int, Uint8List>{};
+
+Uint8List _tone(double level) {
+  final step = (level.clamp(0.0, 1.0) * 24).round();
+  return _tones[step] ??= () {
+    final bytes = ByteData(4800);
+    final height = (math.pow(10, (step / 24 * 60 - 60) / 20) * 32000).round();
+    for (var i = 0; i < 2400; i++) {
+      bytes.setInt16(i * 2, i.isEven ? height : -height, Endian.little);
+    }
+    return bytes.buffer.asUint8List();
+  }();
+}
+
+double _speech(int tick) {
+  final beat = math.sin(tick * .93).abs() * (.6 + .4 * math.sin(tick * .31));
+  return .5 + .36 * beat;
+}
+
+class PreviewSound implements VoiceAudio {
+  PreviewSound({this.denied = false});
+  final bool denied;
+  bool talking = false;
+  Timer? _microphone;
+  final _playing = <Timer>[];
+  final _clock = Stopwatch()..start();
+  int _ends = 0, _tick = 0;
 
   @override
-  String agent;
-  @override
-  String? voice;
-  @override
-  LivePhase phase = LivePhase.connecting;
-  @override
-  LiveProblem? problem;
-  @override
-  bool muted = false;
-  @override
-  bool get canType => true;
-  @override
-  final ValueNotifier<double> input = ValueNotifier(0);
-  @override
-  final ValueNotifier<double> output = ValueNotifier(0);
-  @override
-  LiveCaption? reader;
-  @override
-  LiveCaption? answer;
-  @override
-  LivePassage? cited;
-
-  late final List<_Line> _script = opening.book == 'test'
-      ? [
-          (
-            asked: 'Why does the old map matter so much?',
-            answered:
-                'Because it’s the first thing in the story that can be wrong. Listen to how the chapter says it. The bridge has gone, and the map still insists it’s there.',
-            cited: riverLine,
-            citedAt: 19,
-            cutAt: null,
-          ),
-          (
-            asked: 'So who drew the second one?',
-            answered:
-                'Jory says one was made for the pilot and one for the keeper. The book hasn’t told you who held the pen, but look at the empty corner where her mother',
-            cited: null,
-            citedAt: 0,
-            cutAt: 25,
-          ),
-          (
-            asked: 'Wait, her mother drew it?',
-            answered:
-                'It hints at that. Her mother always put a compass rose in that corner, and here it’s blank. I won’t say more than chapter one does.',
-            cited: null,
-            citedAt: 0,
-            cutAt: null,
-          ),
-        ]
-      : [
-          (
-            asked: 'What should I be noticing here?',
-            answered:
-                'Watch what people avoid saying. The story keeps coming back to the same question in slightly different words, and nobody answers it.',
-            cited: null,
-            citedAt: 0,
-            cutAt: null,
-          ),
-          (
-            asked: 'Does it get answered?',
-            answered:
-                'Not by your place in the book, so I’ll leave it there. You’re close, though.',
-            cited: null,
-            citedAt: 0,
-            cutAt: null,
-          ),
-        ];
-
-  void _at(int milliseconds, VoidCallback run) {
-    late final Timer timer;
-    timer = Timer(Duration(milliseconds: milliseconds), () {
-      _pending.remove(timer);
-      if (!_closed) run();
+  Future<bool> hear(ValueChanged<Uint8List> chunk, {VoidCallback? lost}) async {
+    if (denied) return false;
+    _microphone?.cancel();
+    _microphone = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      chunk(_tone(talking ? _speech(_tick++) : .24));
     });
-    _pending.add(timer);
+    return true;
+  }
+
+  @override
+  void stopHearing() {
+    _microphone?.cancel();
+    _microphone = null;
+  }
+
+  @override
+  void play(Uint8List pcm, VoidCallback drained) {
+    final now = _clock.elapsedMilliseconds;
+    _ends = math.max(_ends, now) + pcm.length ~/ 48;
+    _playing.add(Timer(Duration(milliseconds: _ends - now), drained));
+  }
+
+  @override
+  void silence() {
+    for (final timer in _playing) {
+      timer.cancel();
+    }
+    _playing.clear();
+    _ends = 0;
+  }
+
+  @override
+  void release() {
+    stopHearing();
+    silence();
+  }
+}
+
+class _PreviewWire implements VoiceWire {
+  _PreviewWire(this.talks, this.sound, this.agent);
+  final PreviewTalks talks;
+  final PreviewSound sound;
+  final VoiceAgentInfo agent;
+  final _frames = StreamController<Object>();
+  final _pending = <Timer>[];
+  List<_Line> _script = _any;
+  Json? _book;
+  int _line = 0, _turn = 0, _answer = 0;
+  bool _open = false, _busy = false;
+
+  @override
+  Stream<Object> get frames => _frames.stream;
+
+  @override
+  void close() {
+    _quiet();
+    if (!_frames.isClosed) unawaited(_frames.close());
   }
 
   void _quiet() {
-    for (final timer in [..._pending]) {
+    for (final timer in _pending) {
       timer.cancel();
     }
     _pending.clear();
-    _loud = false;
+    sound.talking = false;
+    _busy = false;
   }
 
-  void _enter(LivePhase next) {
-    phase = next;
-    notifyListeners();
+  void _at(num milliseconds, VoidCallback run) => _pending.add(
+    Timer(Duration(milliseconds: milliseconds.round()), () {
+      if (!_frames.isClosed) run();
+    }),
+  );
+
+  void _tell(VoiceServerMessage message) {
+    if (!_frames.isClosed) _frames.add(jsonEncode(message.toJson()));
   }
 
-  void _beat() {
-    final at = _watch.elapsedMilliseconds / 1000;
-    final syllable =
-        math.pow(math.sin(at * 8.7).abs(), .7) *
-        (.55 + .45 * math.sin(at * 2.1 + 1).abs());
-    final voiced = _loud ? (.16 + .84 * syllable).toDouble() : 0.0;
-    final speaking = phase == LivePhase.speaking;
-    input.value = muted || speaking ? 0 : math.max(voiced, .03);
-    output.value = speaking ? voiced : 0;
-  }
-
-  void _listen() {
-    _loud = false;
-    problem = null;
-    _enter(muted ? LivePhase.muted : LivePhase.listening);
-    if (muted || _line >= _script.length) return;
-    _at(1700, () => _hear(_script[_line].asked));
-  }
-
-  void _hear(String asked) {
-    reader = null;
-    answer = null;
-    cited = null;
-    _loud = true;
-    final words = asked.split(' ');
-    for (var i = 1; i <= words.length; i++) {
-      _at(i * 270, () {
-        reader = (
-          text: words.take(i).join(' '),
-          finished: i == words.length,
-          stopped: false,
+  @override
+  void send(Object message) {
+    if (message is! String) return;
+    final asked = jsonDecode(message) as Json;
+    switch (asked['type']) {
+      case 'open':
+        final id = asked['bookId'];
+        _book = talks.books().where((book) => book['id'] == id).firstOrNull;
+        if (id == 'test') _script = _gate;
+        if (talks.hold == PreviewHold.connecting) return;
+        if (talks.hold == PreviewHold.reconnecting && talks.opened > 1) return;
+        _at(
+          1100,
+          () => _tell(const VoiceConnected(numbered: true, live: true)),
         );
-        if (phase == LivePhase.interrupted && i > 2) {
-          phase = LivePhase.listening;
-        }
-        notifyListeners();
-      });
+      case 'listen':
+        _open = true;
+        if (talks.hold case final hold?) return _show(hold);
+        if (!_busy) _next(1500);
+      case 'mute':
+        _open = false;
+        if (sound.talking) _quiet();
+      case 'cancel':
+        _quiet();
+        _tell(VoiceStopped(answer: _answer));
+        if (_open && talks.hold == null) _next(2600);
+      case 'text':
+        _type(asked['text'] as String);
+      case 'end':
+        _quiet();
     }
-    _at(words.length * 270 + 420, () {
-      final line = _script[_line];
-      _line++;
-      _think(asked, line);
+  }
+
+  void _next(int wait) {
+    if (_line >= _script.length) return;
+    _at(wait, () {
+      if (_open && !_busy) _hear(_script[_line++]);
     });
   }
 
-  void _think(String asked, _Line line) {
-    _loud = false;
-    _turns.add((reader: true, words: asked, cited: null));
-    _enter(LivePhase.thinking);
-    _at(1700, () => _speak(line));
+  void _hear(_Line line, {bool over = false}) {
+    _busy = true;
+    sound.talking = true;
+    final turn = ++_turn;
+    final begins = over ? 520 : 180;
+    _at(begins, () => _tell(VoiceSpeech(turn: turn, answer: _answer)));
+    final words = line.asked.split(' ');
+    for (final (i, word) in words.indexed) {
+      _at(begins + (i + 1) * 270, () {
+        _tell(
+          VoiceHeard(text: i == 0 ? word : ' $word', final_: false, turn: turn),
+        );
+      });
+    }
+    final ends = begins + words.length * 270 + 500;
+    _at(ends - 250, () => sound.talking = false);
+    _at(ends, () {
+      _tell(VoiceHeard(text: line.asked, final_: true, turn: turn));
+    });
+    _at(ends + 1700, () => _say(line));
   }
 
-  void _speak(_Line line) {
-    _loud = true;
+  void _say(_Line line) {
+    _busy = true;
+    final answer = ++_answer;
     final words = line.answered.split(' ');
-    final last = line.cutAt ?? words.length;
-    _enter(LivePhase.speaking);
-    for (var i = 1; i <= last; i++) {
-      _at(i * 285, () {
-        answer = (
-          text: words.take(i).join(' '),
-          finished: i == words.length,
-          stopped: false,
+    final third = (words.length / 3).ceil();
+    for (var i = 0; i < 3; i++) {
+      final piece = words.skip(i * third).take(third).join(' ');
+      if (piece.isEmpty) continue;
+      _at(i * 260, () {
+        _tell(
+          VoiceAnswer(
+            text: i == 0 ? piece : ' $piece',
+            final_: false,
+            answer: answer,
+          ),
         );
-        if (line.cited case final quote? when i == line.citedAt) {
-          cited = (quote: quote, chapter: 1);
-        }
-        notifyListeners();
       });
     }
-    if (line.cutAt != null) {
-      _at(last * 285 + 160, _cut);
+    _at(900, () {
+      _tell(VoiceAnswer(text: line.answered, final_: true, answer: answer));
+    });
+    final seconds = wordsIn(line.answered) / 2.9;
+    _at(60, () => _tell(VoiceSpeaking(answer: answer)));
+    for (var i = 0; i < seconds * 10; i++) {
+      _at(80 + i * 100 - math.min(i, 3) * 60, () {
+        _frames.add(_tone(i % 23 > 20 ? .36 : _speech(i)));
+      });
+    }
+    final cut = line.cutAt;
+    if (cut != null && agent.interrupts && _line < _script.length) {
+      _at(seconds * 1000 * cut, () {
+        final next = _script[_line++];
+        sound.talking = true;
+        _at(520, () {
+          _quiet();
+          _hear(next, over: true);
+        });
+      });
       return;
     }
-    _at(last * 285 + 500, () {
-      _keep(line.cited);
-      _listen();
+    _at(seconds * 1000 + 300, () {
+      _busy = false;
+      if (_open) _next(1900);
     });
   }
 
-  void _keep([String? quote]) {
-    final said = answer?.text;
-    if (said == null || said.isEmpty) return;
-    _turns.add((reader: false, words: said, cited: quote));
-  }
-
-  void _cut() {
+  void _type(String words) {
     _quiet();
-    final said = answer;
-    if (said != null) {
-      answer = (text: said.text, finished: false, stopped: true);
-      _keep();
-    }
-    _enter(LivePhase.interrupted);
-    if (_line < _script.length) {
-      _at(420, () => _hear(_script[_line].asked));
-    } else {
-      _at(1600, _listen);
-    }
-  }
-
-  @override
-  void interrupt() {
-    if (phase == LivePhase.speaking) _cut();
-  }
-
-  @override
-  void mute({required bool on}) {
-    muted = on;
-    if (phase == LivePhase.speaking || phase == LivePhase.thinking) {
-      notifyListeners();
-      return;
-    }
-    _quiet();
-    _listen();
-  }
-
-  @override
-  void type(String words) {
-    _quiet();
-    _keep();
-    reader = (text: words, finished: true, stopped: false);
-    answer = null;
-    cited = null;
-    final book = server.books
-        .where((book) => book['id'] == opening.book)
-        .firstOrNull;
-    final script = scriptedAnswer(words, book);
+    final script = scriptedAnswer(words, _book);
     final plain = script.body
         .replaceAll(RegExp('[*#]'), '')
         .split('\n\n')
-        .take(2)
-        .join(' ');
-    _think(words, (
-      asked: words,
-      answered: plain,
-      cited: script.cited,
-      citedAt: 8,
-      cutAt: null,
-    ));
+        .first;
+    final cited = script.cited?.replaceAll('“', '‘').replaceAll('”', '’');
+    _busy = true;
+    _at(1500, () {
+      _say((
+        asked: words,
+        answered: cited == null ? plain : '$plain “$cited”',
+        cutAt: null,
+      ));
+    });
   }
 
-  @override
-  Future<void> speakAs(VoiceAgentInfo next, SpeechVoice? chosen) async {
-    agent = next.name_;
-    voice = chosen?.name_;
-    notifyListeners();
-  }
-
-  void hold(LivePhase next) {
+  void _show(PreviewHold hold) {
+    final line = _script.first;
     _quiet();
-    _held = next;
-    muted = next == LivePhase.muted;
-    reader = next == LivePhase.connecting || next == LivePhase.reconnecting
-        ? null
-        : (text: _script.first.asked, finished: true, stopped: false);
-    final told = _script.first;
-    final words = told.answered.split(' ');
-    answer = switch (next) {
-      LivePhase.speaking => (
-        text: words.take(21).join(' '),
-        finished: false,
-        stopped: false,
-      ),
-      LivePhase.interrupted => (
-        text: words.take(12).join(' '),
-        finished: false,
-        stopped: true,
-      ),
-      _ => null,
-    };
-    cited = next == LivePhase.speaking && told.cited != null
-        ? (quote: told.cited!, chapter: 1)
-        : null;
-    _loud = next == LivePhase.speaking || next == LivePhase.listening;
-    _enter(next);
-  }
+    _busy = true;
+    void asked() {
+      final turn = ++_turn;
+      _tell(VoiceSpeech(turn: turn, answer: _answer));
+      _tell(VoiceHeard(text: line.asked, final_: true, turn: turn));
+    }
 
-  bool get held => _held != null;
+    void talks() {
+      final answer = ++_answer;
+      _tell(VoiceAnswer(text: line.answered, final_: false, answer: answer));
+      _tell(VoiceSpeaking(answer: answer));
+      for (var i = 0; i < 1800; i++) {
+        _at(i * 100, () => _frames.add(_tone(_speech(i))));
+      }
+    }
 
-  @override
-  Future<String?> end() async {
-    if (phase == LivePhase.speaking) _keep();
-    _quiet();
-    phase = LivePhase.ended;
-    if (_turns.isEmpty) return opening.thread;
-    return server.saveTalk(opening, _turns, _spent.elapsed);
-  }
-
-  @override
-  void dispose() {
-    _closed = true;
-    _quiet();
-    _clock?.cancel();
-    input.dispose();
-    output.dispose();
-    super.dispose();
+    switch (hold) {
+      case PreviewHold.listening:
+        sound.talking = true;
+        final turn = ++_turn;
+        _at(150, () {
+          _tell(VoiceSpeech(turn: turn, answer: 0));
+          _tell(VoiceHeard(text: line.asked, final_: false, turn: turn));
+        });
+      case PreviewHold.thinking:
+        for (var i = 0; i < 40; i++) {
+          _at(i * 15000 + 100, asked);
+        }
+      case PreviewHold.speaking || PreviewHold.turns:
+        asked();
+        _at(300, talks);
+      case PreviewHold.interrupted:
+        asked();
+        _at(200, talks);
+        _at(5200, () {
+          _quiet();
+          _tell(VoiceSpeech(turn: ++_turn, answer: _answer));
+        });
+      case PreviewHold.muted || PreviewHold.connecting || PreviewHold.denied:
+        return;
+      case PreviewHold.reconnecting || PreviewHold.lost:
+        _at(500, close);
+    }
   }
 }
