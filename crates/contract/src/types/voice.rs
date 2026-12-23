@@ -16,13 +16,19 @@ pub enum VoiceReplies {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 #[wire(
-    description = "Opens the session on the reader's place: the server takes the passage from its own copy of the book, within what the reader has read. The first message, sent within 10 seconds of connecting."
+    description = "Opens the session. With a book it opens on the reader's place: the server takes the passage from its own copy of the book, within what the reader has read. The first message, sent within 10 seconds of connecting."
 )]
 pub struct VoiceOpen {
     #[wire(constant = "open")]
     pub r#type: String,
-    #[wire(min_length = 1, max_length = 128)]
-    pub book_id: String,
+    #[wire(
+        description = "The book the reader talks about. Leave it out for a conversation about no book, which needs `numbered` and `live` and gets no passage, no pictures and no actions.",
+        min_length = 1,
+        max_length = 128
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub book_id: Option<String>,
     #[wire(description = "The chapter, as the book names it. Missing reads as an empty href.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]
@@ -71,6 +77,12 @@ pub struct VoiceOpen {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub live: Option<bool>,
+    #[wire(
+        description = "Says the app can draw: it gets `show` and `working` and sends `touch`. Needs `live`. A server that shows things in this session says `shows` in `connected`."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub shows: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -144,6 +156,10 @@ pub struct VoiceConnected {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub live: Option<bool>,
+    #[wire(description = "Present when the app can draw. False when this session has nothing to show.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub shows: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -258,13 +274,17 @@ pub struct VoiceDenied {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[wire(
-    description = "The session is over: `closed`, `ended`, `stopped`, `dropped`, `idle` or `time_limit`, after so many seconds. The socket closes after it."
+    description = "The session is over: `closed`, `ended`, `stopped`, `dropped`, `idle`, `time_limit` or `turn_limit` (the agent behind the voice worked too often), after so many seconds. The socket closes after it."
 )]
 pub struct VoiceEnded {
     #[wire(constant = "ended")]
     pub r#type: String,
     pub reason: String,
     pub seconds: i64,
+    #[wire(description = "How many times the agent behind the voice worked. Sent to an app that asked for `shows`.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub turns: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
@@ -393,6 +413,109 @@ pub struct VoiceOutcome {
     pub undo: Option<bool>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[wire(description = "Exact words in the book, for a link that opens it there.")]
+pub struct VoiceSpan {
+    #[wire(description = "The chapter, as the book names it.")]
+    pub href: String,
+    #[wire(description = "Where the words start, in UTF-16 units.")]
+    pub start: i32,
+    pub end: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[wire(description = "What the agent is reading.")]
+pub struct VoiceLooking {
+    pub chapter: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "A picture to draw while an answer is heard. The server has checked it against what the reader has read. The app waits until the reader has heard `at` characters and `sound` milliseconds of the answer, and drops it when the answer is stopped first. Every event holds the whole picture, so one that was missed changes nothing."
+)]
+pub struct VoiceShow {
+    #[wire(constant = "show")]
+    pub r#type: String,
+    #[wire(description = "The answer it belongs to.")]
+    pub answer: i64,
+    #[wire(description = "Where in the answer's words it belongs, in UTF-16 units.")]
+    pub at: i64,
+    #[wire(description = "Milliseconds of the answer's sound that had arrived with that word.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub sound: Option<i64>,
+    #[wire(description = "Names the picture. The same name again changes it in place.")]
+    pub surface: String,
+    #[wire(
+        description = "`quoted`: the book's own words. `known`: what WordPerch's index of the book says. `reading`: the agent's reading of it. `whatif`: not in the book."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub source: Option<String>,
+    #[wire(description = "The picture in words, for a screen reader and for an app that can't draw it.")]
+    pub plain: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub chapter: Option<i64>,
+    #[wire(description = "The first words of the passage it comes from.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub quote: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub place: Option<VoiceSpan>,
+    #[wire(description = "The part of the picture before that this one grows out of.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub from: Option<String>,
+    #[wire(
+        description = "The chapter the agent has opened, or null once it is done. An event with it draws nothing else."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, nullable)]
+    pub looking: Option<VoiceLooking>,
+    #[wire(description = "A2UI messages that draw the picture.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub messages: Option<Vec<Value>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "Whether the agent behind the voice is working on what the reader asked, and the chapter it has open when it reads one. Sent to an app that asked for `shows`."
+)]
+pub struct VoiceWorking {
+    #[wire(constant = "working")]
+    pub r#type: String,
+    pub on: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub chapter: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "The reader touched a picture. A control keeps the value they gave it in every later picture. Anything else is asked as their next question, in the app's own words. The server ignores a picture that isn't up."
+)]
+pub struct VoiceTouch {
+    #[wire(constant = "touch")]
+    pub r#type: String,
+    pub surface: String,
+    #[wire(description = "The part they touched: its id, `answer`, `chapter:` with a number or `word:` with a word.")]
+    pub thing: String,
+    #[wire(description = "Where they set a control, or the id of the answer they chose.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, nullable)]
+    pub value: Option<Value>,
+    #[wire(
+        description = "The question it stands for, at most 200 characters.",
+        max_length = 200
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub words: Option<String>,
+}
+
 macro_rules! voice_union {
     ($description:literal $name:ident { $($tag:literal => $variant:ident($inner:ty)),* $(,)? }) => {
         #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -434,6 +557,7 @@ voice_union! {
         "place" => Place(VoiceAt),
         "performed" => Performed(VoicePerformed),
         "confirm" => Confirm(VoiceConfirm),
+        "touch" => Touch(VoiceTouch),
     }
 }
 
@@ -450,6 +574,8 @@ voice_union! {
         "question" => Question(VoiceQuestion),
         "unclear" => Unclear(VoiceUnclear),
         "outcome" => Outcome(VoiceOutcome),
+        "show" => Show(VoiceShow),
+        "working" => Working(VoiceWorking),
         "dropped" => Dropped(VoiceDropped),
         "denied" => Denied(VoiceDenied),
         "ended" => Ended(VoiceEnded),

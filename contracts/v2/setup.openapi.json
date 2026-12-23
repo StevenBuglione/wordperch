@@ -16025,7 +16025,8 @@
           {"$ref": "#/components/schemas/VoiceEnd"},
           {"$ref": "#/components/schemas/VoiceAt"},
           {"$ref": "#/components/schemas/VoicePerformed"},
-          {"$ref": "#/components/schemas/VoiceConfirm"}
+          {"$ref": "#/components/schemas/VoiceConfirm"},
+          {"$ref": "#/components/schemas/VoiceTouch"}
         ],
         "discriminator": {
           "propertyName": "type",
@@ -16039,7 +16040,8 @@
             "end": "#/components/schemas/VoiceEnd",
             "place": "#/components/schemas/VoiceAt",
             "performed": "#/components/schemas/VoicePerformed",
-            "confirm": "#/components/schemas/VoiceConfirm"
+            "confirm": "#/components/schemas/VoiceConfirm",
+            "touch": "#/components/schemas/VoiceTouch"
           }
         }
       },
@@ -16068,6 +16070,10 @@
           "live": {
             "type": "boolean",
             "description": "Present when the app asked for a continuous conversation and this is one."
+          },
+          "shows": {
+            "type": "boolean",
+            "description": "Present when the app can draw. False when this session has nothing to show."
           }
         }
       },
@@ -16099,12 +16105,16 @@
       },
       "VoiceEnded": {
         "type": "object",
-        "description": "The session is over: `closed`, `ended`, `stopped`, `dropped`, `idle` or `time_limit`, after so many seconds. The socket closes after it.",
+        "description": "The session is over: `closed`, `ended`, `stopped`, `dropped`, `idle`, `time_limit` or `turn_limit` (the agent behind the voice worked too often), after so many seconds. The socket closes after it.",
         "required": ["type", "reason", "seconds"],
         "properties": {
           "type": {"type": "string", "const": "ended"},
           "reason": {"type": "string"},
-          "seconds": {"type": "integer"}
+          "seconds": {"type": "integer"},
+          "turns": {
+            "type": "integer",
+            "description": "How many times the agent behind the voice worked. Sent to an app that asked for `shows`."
+          }
         }
       },
       "VoiceFirstAgent": {
@@ -16137,6 +16147,12 @@
         "required": ["type"],
         "properties": {"type": {"type": "string", "const": "listen"}}
       },
+      "VoiceLooking": {
+        "type": "object",
+        "description": "What the agent is reading.",
+        "required": ["chapter"],
+        "properties": {"chapter": {"type": "integer"}}
+      },
       "VoiceMute": {
         "type": "object",
         "description": "Stops passing the reader's speech on in a `live` conversation, until the next `listen`. The answer under way goes on, and what the reader had already said is still answered.",
@@ -16145,11 +16161,16 @@
       },
       "VoiceOpen": {
         "type": "object",
-        "description": "Opens the session on the reader's place: the server takes the passage from its own copy of the book, within what the reader has read. The first message, sent within 10 seconds of connecting.",
-        "required": ["type", "bookId"],
+        "description": "Opens the session. With a book it opens on the reader's place: the server takes the passage from its own copy of the book, within what the reader has read. The first message, sent within 10 seconds of connecting.",
+        "required": ["type"],
         "properties": {
           "type": {"type": "string", "const": "open"},
-          "bookId": {"type": "string", "minLength": 1, "maxLength": 128},
+          "bookId": {
+            "type": "string",
+            "description": "The book the reader talks about. Leave it out for a conversation about no book, which needs `numbered` and `live` and gets no passage, no pictures and no actions.",
+            "minLength": 1,
+            "maxLength": 128
+          },
           "href": {
             "type": ["string", "null"],
             "description": "The chapter, as the book names it. Missing reads as an empty href."
@@ -16184,6 +16205,10 @@
           "live": {
             "type": "boolean",
             "description": "Asks for one continuous conversation: the microphone stays open from `listen` until `mute`, and the reader interrupts by talking. Needs `numbered`. A server that can do it says `live` in `connected`."
+          },
+          "shows": {
+            "type": "boolean",
+            "description": "Says the app can draw: it gets `show` and `working` and sends `touch`. Needs `live`. A server that shows things in this session says `shows` in `connected`."
           }
         }
       },
@@ -16290,6 +16315,8 @@
           {"$ref": "#/components/schemas/VoiceQuestion"},
           {"$ref": "#/components/schemas/VoiceUnclear"},
           {"$ref": "#/components/schemas/VoiceOutcome"},
+          {"$ref": "#/components/schemas/VoiceShow"},
+          {"$ref": "#/components/schemas/VoiceWorking"},
           {"$ref": "#/components/schemas/VoiceDropped"},
           {"$ref": "#/components/schemas/VoiceDenied"},
           {"$ref": "#/components/schemas/VoiceEnded"}
@@ -16307,6 +16334,8 @@
             "question": "#/components/schemas/VoiceQuestion",
             "unclear": "#/components/schemas/VoiceUnclear",
             "outcome": "#/components/schemas/VoiceOutcome",
+            "show": "#/components/schemas/VoiceShow",
+            "working": "#/components/schemas/VoiceWorking",
             "dropped": "#/components/schemas/VoiceDropped",
             "denied": "#/components/schemas/VoiceDenied",
             "ended": "#/components/schemas/VoiceEnded"
@@ -16356,6 +16385,48 @@
           "voices": {"type": "array", "items": {"type": "string"}}
         }
       },
+      "VoiceShow": {
+        "type": "object",
+        "description": "A picture to draw while an answer is heard. The server has checked it against what the reader has read. The app waits until the reader has heard `at` characters and `sound` milliseconds of the answer, and drops it when the answer is stopped first. Every event holds the whole picture, so one that was missed changes nothing.",
+        "required": ["type", "answer", "at", "surface", "plain"],
+        "properties": {
+          "type": {"type": "string", "const": "show"},
+          "answer": {"type": "integer", "description": "The answer it belongs to."},
+          "at": {"type": "integer", "description": "Where in the answer's words it belongs, in UTF-16 units."},
+          "sound": {
+            "type": "integer",
+            "description": "Milliseconds of the answer's sound that had arrived with that word."
+          },
+          "surface": {"type": "string", "description": "Names the picture. The same name again changes it in place."},
+          "source": {
+            "type": "string",
+            "description": "`quoted`: the book's own words. `known`: what WordPerch's index of the book says. `reading`: the agent's reading of it. `whatif`: not in the book."
+          },
+          "plain": {
+            "type": "string",
+            "description": "The picture in words, for a screen reader and for an app that can't draw it."
+          },
+          "chapter": {"type": "integer"},
+          "quote": {"type": "string", "description": "The first words of the passage it comes from."},
+          "place": {"$ref": "#/components/schemas/VoiceSpan"},
+          "from": {"type": "string", "description": "The part of the picture before that this one grows out of."},
+          "looking": {
+            "oneOf": [{"$ref": "#/components/schemas/VoiceLooking"}, {"type": "null"}],
+            "description": "The chapter the agent has opened, or null once it is done. An event with it draws nothing else."
+          },
+          "messages": {"type": "array", "items": {}, "description": "A2UI messages that draw the picture."}
+        }
+      },
+      "VoiceSpan": {
+        "type": "object",
+        "description": "Exact words in the book, for a link that opens it there.",
+        "required": ["href", "start", "end"],
+        "properties": {
+          "href": {"type": "string", "description": "The chapter, as the book names it."},
+          "start": {"type": "integer", "description": "Where the words start, in UTF-16 units."},
+          "end": {"type": "integer"}
+        }
+      },
       "VoiceSpeaking": {
         "type": "object",
         "description": "The binary frames that follow are the sound of this answer. Sent only when answers are numbered.",
@@ -16396,11 +16467,43 @@
         "required": ["type"],
         "properties": {"type": {"type": "string", "const": "text"}, "text": {"type": ["string", "null"]}}
       },
+      "VoiceTouch": {
+        "type": "object",
+        "description": "The reader touched a picture. A control keeps the value they gave it in every later picture. Anything else is asked as their next question, in the app's own words. The server ignores a picture that isn't up.",
+        "required": ["type", "surface", "thing"],
+        "properties": {
+          "type": {"type": "string", "const": "touch"},
+          "surface": {"type": "string"},
+          "thing": {
+            "type": "string",
+            "description": "The part they touched: its id, `answer`, `chapter:` with a number or `word:` with a word."
+          },
+          "value": {
+            "oneOf": [{}, {"type": "null"}],
+            "description": "Where they set a control, or the id of the answer they chose."
+          },
+          "words": {
+            "type": "string",
+            "description": "The question it stands for, at most 200 characters.",
+            "maxLength": 200
+          }
+        }
+      },
       "VoiceUnclear": {
         "type": "object",
         "description": "The reader seemed to ask for something, but it isn't clear what, so nothing happened. `reason` is `action`, `back` (a paragraph, or to where they were), `chapter`, `passage` or `words` (an empty note).",
         "required": ["type", "reason"],
         "properties": {"type": {"type": "string", "const": "unclear"}, "reason": {"type": "string"}}
+      },
+      "VoiceWorking": {
+        "type": "object",
+        "description": "Whether the agent behind the voice is working on what the reader asked, and the chapter it has open when it reads one. Sent to an app that asked for `shows`.",
+        "required": ["type", "on"],
+        "properties": {
+          "type": {"type": "string", "const": "working"},
+          "on": {"type": "boolean"},
+          "chapter": {"type": "integer"}
+        }
       },
       "WordLocation": {
         "type": "object",
