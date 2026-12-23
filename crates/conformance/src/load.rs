@@ -15,6 +15,15 @@ enum Step {
     Bookmark { made: String, href: String },
 }
 
+impl Step {
+    const fn kind(&self) -> &'static str {
+        match self {
+            Self::Read(kind, _) => kind,
+            Self::Bookmark { .. } => "bookmark",
+        }
+    }
+}
+
 fn steps(book: &str, edition: &str, href: &str, block: &str) -> Vec<Step> {
     vec![
         Step::Read("me", "/api/v2/me".into()),
@@ -105,12 +114,19 @@ pub fn replay(
     name: Option<&str>,
     contract: &Arc<Contract>,
     passes: usize,
+    only: Option<&str>,
 ) -> anyhow::Result<usize> {
     let server = descriptor.server(name)?;
     let client = Client::lean_json(&server.origin, Arc::clone(contract))?;
     let cookie = descriptor.reader_cookie.as_str();
     let (edition, href, block) = opened(&client, cookie, &descriptor.book)?;
-    let steps = steps(&descriptor.book, &edition, &href, &block);
+    let mut steps = steps(&descriptor.book, &edition, &href, &block);
+    steps.retain(|step| only.is_none_or(|kind| step.kind() == kind));
+    anyhow::ensure!(
+        !steps.is_empty(),
+        "no replayed request is called {}",
+        only.unwrap_or_default()
+    );
     let mut timed = Vec::new();
     for _ in 0..passes {
         for step in &steps {
