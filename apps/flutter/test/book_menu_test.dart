@@ -1,0 +1,113 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/cover_press.dart';
+import 'package:wordperch_playground/reader/details.dart';
+import 'package:wordperch_playground/reader/finished_book.dart';
+import 'package:wordperch_playground/reader/remote_screen.dart';
+
+import 'support/phone_tour.dart';
+
+const phone = Size(402, 874);
+
+void main() {
+  setUpAll(PhoneTour.loadFonts);
+
+  testWidgets('A book just marked as finished can be rated and closed', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, (tour) async {
+      await tour.visit(['book', 'test']);
+      await tour.steps(['Book actions', 'Mark as finished']);
+      expect(find.byType(FinishedBook), findsOneWidget);
+      await tour.tap('Loved it');
+      final loved = tester.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, 'Loved it'),
+      );
+      expect(loved.selected, isTrue);
+      await tour.tap('Close');
+      expect(find.byType(FinishedBook), findsNothing);
+      await tour.tap('Book actions');
+      expect(find.text('Report a book issue'), findsOneWidget);
+    }, screen: phone);
+  });
+
+  testWidgets('The library still answers after a loan is given back', (
+    tester,
+  ) async {
+    await PhoneTour.run(
+      tester,
+      (tour) async {
+        await tour.visit(['book', 'test']);
+        await tour.steps([
+          'Book actions',
+          'Borrowed from Robin',
+          'Give it back to Robin',
+        ]);
+        expect(find.byType(BookDetails), findsNothing);
+        await tour.tap('Library');
+        expect(find.text('Authors').hitTestable(), findsOneWidget);
+      },
+      screen: phone,
+      replies: {
+        'GET books/test/loans': {
+          'enabled': true,
+          'borrowed': {
+            'id': 'loan',
+            'lender': 'Robin',
+            'dueAt': 1798675200,
+            'canRenew': true,
+          },
+          'lent': <Object>[],
+          'candidates': <Object>[],
+        },
+        'DELETE loans/loan': <String, Object>{},
+      },
+    );
+  });
+
+  testWidgets('The remote and the book still answer after sending to a TV', (
+    tester,
+  ) async {
+    await PhoneTour.run(
+      tester,
+      (tour) async {
+        await tour.visit(['book', 'test']);
+        await tour.steps(['Book actions', 'Read on Studio TV']);
+        expect(find.byType(RemoteScreen), findsOneWidget);
+        await tour.tap('Back');
+        expect(find.byType(RemoteScreen), findsNothing);
+        await tour.tap('Book actions');
+        expect(find.text('Report a book issue'), findsOneWidget);
+      },
+      screen: phone,
+      replies: {
+        'GET devices': [
+          {'id': 'sample-tv', 'name': 'Studio TV'},
+        ],
+        'GET devices/sample-tv/now': {
+          'deviceId': 'sample-tv',
+          'device': 'Studio TV',
+          'live': true,
+          'mode': 'home',
+        },
+        'POST devices/sample-tv/commands': <String, Object>{},
+      },
+    );
+  });
+
+  testWidgets('A book opened from its cover menu still answers', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, (tour) async {
+      final cover = find.byType(CoverPress);
+      await tester.ensureVisible(cover.first);
+      await tour.settle(2);
+      await tester.longPress(cover.first);
+      await tour.settle();
+      await tour.tap('About the book');
+      expect(find.byType(BookDetails), findsOneWidget);
+      await tour.tap('Book actions');
+      expect(find.text('Report a book issue'), findsOneWidget);
+    }, screen: phone);
+  });
+}
