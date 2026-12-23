@@ -127,7 +127,7 @@ fn only_people_whose_password_differs_are_named() {
     );
     assert_eq!(named(&install), ["Ann", "Dot"], "a first password goes away too");
     restore(&install, &install.backup());
-    assert!(named(&install).is_empty());
+    assert_eq!(named(&install), Vec::<String>::new());
     assert_eq!(
         install.list("SELECT password_hash FROM reader_account ORDER BY principal_id"),
         ["ann-then", "cal-then"]
