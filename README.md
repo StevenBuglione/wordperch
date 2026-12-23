@@ -59,16 +59,16 @@ docker tag "$(docker load -q -i "$(nix build --no-link --print-out-paths .#wordp
   | sed -n 's/^Loaded image: //p')" wordperch-server:local
 docker compose up --build -d --wait
 docker compose exec wordperch wordperch admin init-key
-docker compose exec wordperch wordperch admin claim
+docker compose logs wordperch
 ```
 
-Open [WordPerch on this computer](http://127.0.0.1:8785/reader/). Claim the installation with the one-time owner code. Keep it private.
+The log shows a setup link and code. They work once, for 15 minutes. Keep them private. Open the link on this computer, or paste it into the phone app if your server has an HTTPS address.
 
-1. **Create a reader account.** Choose **Create a WordPerch account** and save your recovery code. You can open Notebook without connecting a library.
+1. **Create a reader account.** Save your recovery code. You can open Notebook without connecting a library.
 2. **Add books.** In **Administration → Libraries**, import files, index a read-only folder or connect [Kavita](docs/v2.0/platform/kavita-component.md) or [Stump](docs/v2.0/platform/stump-component.md). The [account and library guide](docs/v2.0/platform/account-library-review.md) explains permissions, ordering, duplicate review and recovery.
 3. **Invite readers.** Open **Administration → Readers**. Give each reader their own invitation. Existing households can [add WordPerch sign-in](docs/v2.0/platform/independent-accounts.md#existing-household) while keeping their place and notes.
 
-You can skip any step after the first. Server admin shows **Finish setting up** until every step is done. A phone or TV that reaches the server before setup is finished shows a QR code that opens setup in a browser.
+You can skip any step after the first. Server admin shows **Finish setting up** until every step is done. The [setup guide](docs/v2.0/platform/household-setup.md) covers setting up from a phone. A TV that reaches the server before setup is finished shows a QR code that opens setup in a browser.
 
 The default install listens on the Docker host’s loopback address. Follow the [private access guide](deploy/README.md#private-proxy-and-tailscale) to reach it from another device. Back up the server data and encryption key before upgrading.
 

@@ -8,14 +8,15 @@ import '../data/reader_link.dart';
 import '../data/setup.dart';
 import '../data/wordperch_accounts.dart';
 import '../kit.dart';
+import '../ui/adaptive.dart';
 import '../ui/scan_code.dart';
 import '../ui/wp_glyph.dart';
 import 'account_enrollment.dart';
 import 'i18n/language.dart';
-import 'phone_sign_in.dart';
-import 'settings/form_sheet.dart';
-import 'settings/heading.dart';
-import 'settings/phone_rows.dart';
+import 'setup/phone_setup.dart';
+
+bool phoneSetup(BuildContext context, Access access) =>
+    displayOf(context).mobile || !access.browser;
 
 class SetupPage extends StatefulWidget {
   const SetupPage(
@@ -24,8 +25,13 @@ class SetupPage extends StatefulWidget {
     required this.done,
     required this.openAdmin,
     this.onCancelRecovery,
+    this.later,
+    this.changeServer,
+    this.code,
     super.key,
   });
+  final VoidCallback? later, changeServer;
+  final String? code;
   final Access access;
   final bool reading;
   final ValueChanged<ReaderIdentity?> done;
@@ -36,7 +42,11 @@ class SetupPage extends StatefulWidget {
 }
 
 class _SetupPageState extends State<SetupPage> {
-  late final state = SetupSession(widget.access, reading: widget.reading);
+  late final state = SetupSession(
+    widget.access,
+    reading: widget.reading,
+    code: widget.code,
+  );
   @override
   void initState() {
     super.initState();
@@ -49,8 +59,6 @@ class _SetupPageState extends State<SetupPage> {
     super.dispose();
   }
 
-  bool get phone => portraitSignIn(context);
-
   @override
   Widget build(BuildContext context) => PopScope<void>(
     onPopInvokedWithResult: (popped, _) {
@@ -61,12 +69,23 @@ class _SetupPageState extends State<SetupPage> {
         widget.onCancelRecovery?.call();
       }
     },
-    child: _page(context),
+    child: phoneSetup(context, widget.access)
+        ? ListenableBuilder(
+            listenable: state,
+            builder: (_, _) => PhoneSetup(
+              state,
+              done: widget.done,
+              later: widget.later,
+              openAdmin: widget.openAdmin,
+              changeServer: widget.changeServer,
+            ),
+          )
+        : _page(context),
   );
 
   Widget _page(BuildContext context) => Scaffold(
     body: DecoratedBox(
-      decoration: phone || !Tones.of(context).isDark
+      decoration: !Tones.of(context).isDark
           ? BoxDecoration(color: Tones.of(context).canvas)
           : const BoxDecoration(
               gradient: RadialGradient(
@@ -83,43 +102,32 @@ class _SetupPageState extends State<SetupPage> {
             final narrow = MediaQuery.sizeOf(c).width < 540;
             return Column(
               children: [
-                if (phone && Navigator.canPop(context))
-                  ExcludeFocus(
-                    excluding: state.busy,
-                    child: IgnorePointer(
-                      ignoring: state.busy,
-                      child: SettingsHeading(
-                        widget.access.api.server.authority,
-                      ),
-                    ),
-                  )
-                else
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 18, 8),
-                    child: Row(
-                      children: [
-                        if (Navigator.canPop(context))
-                          BackButton(
-                            style: narrow
-                                ? IconButton.styleFrom(
-                                    minimumSize: const Size(44, 44),
-                                    visualDensity: VisualDensity.standard,
-                                  )
-                                : null,
-                            onPressed: state.busy
-                                ? null
-                                : () => Navigator.maybePop(context),
-                          ),
-                        Expanded(
-                          child: Text(
-                            widget.access.api.server.authority,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 18, 8),
+                  child: Row(
+                    children: [
+                      if (Navigator.canPop(context))
+                        BackButton(
+                          style: narrow
+                              ? IconButton.styleFrom(
+                                  minimumSize: const Size(44, 44),
+                                  visualDensity: VisualDensity.standard,
+                                )
+                              : null,
+                          onPressed: state.busy
+                              ? null
+                              : () => Navigator.maybePop(context),
                         ),
-                      ],
-                    ),
+                      Expanded(
+                        child: Text(
+                          widget.access.api.server.authority,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
+                ),
                 if (state.busy) const LinearProgressIndicator(),
                 Expanded(
                   child: Center(
@@ -204,7 +212,9 @@ class _StepState extends State<_Step> {
         ? session.address ?? session.overview['kavitaOrigin'] as String? ?? ''
         : '',
   );
-  final secret = TextEditingController();
+  late final secret = TextEditingController(
+    text: session.step == 'owner' ? session.code : '',
+  );
   @override
   void dispose() {
     name.dispose();
@@ -212,36 +222,19 @@ class _StepState extends State<_Step> {
     super.dispose();
   }
 
-  bool get phone => portraitSignIn(context);
-
-  Widget field(
-    String label, {
-    bool private = false,
-    bool address = false,
-    bool grouped = false,
-  }) => TextField(
-    controller: private ? secret : name,
-    obscureText: private,
-    autocorrect: false,
-    enableSuggestions: !private,
-    enabled: !session.busy,
-    keyboardType: address ? TextInputType.url : TextInputType.text,
-    textInputAction: grouped && !private ? TextInputAction.next : null,
-    decoration: grouped
-        ? phoneCredential(context, label)
-        : InputDecoration(labelText: label),
-    onChanged: (_) => setState(() {}),
-  );
+  Widget field(String label, {bool private = false, bool address = false}) =>
+      TextField(
+        controller: private ? secret : name,
+        obscureText: private,
+        autocorrect: false,
+        enableSuggestions: !private,
+        enabled: !session.busy,
+        keyboardType: address ? TextInputType.url : TextInputType.text,
+        decoration: InputDecoration(labelText: label),
+        onChanged: (_) => setState(() {}),
+      );
   List<Widget> heading(String title, String detail) => [
-    Semantics(
-      header: true,
-      child: text(
-        title,
-        32,
-        weight: phone ? FontWeight.w700 : FontWeight.w600,
-        tracking: phone ? -1 : 0,
-      ),
-    ),
+    Semantics(header: true, child: text(title, 32, weight: FontWeight.w600)),
     gap(12),
     Text(
       detail,
@@ -255,15 +248,7 @@ class _StepState extends State<_Step> {
   ];
   Widget primary(String label, VoidCallback? run) => FilledButton(
     onPressed: session.busy ? null : run,
-    style: FilledButton.styleFrom(
-      minimumSize: const Size(56, 48),
-      backgroundColor: phone ? formAccent(Tones.of(context)) : null,
-      foregroundColor: phone ? formInk(Tones.of(context)) : null,
-      textStyle: phone ? type(19, weight: FontWeight.w600) : null,
-      padding: phone
-          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 13)
-          : null,
-    ),
+    style: FilledButton.styleFrom(minimumSize: const Size(56, 48)),
     child: Text(label, textAlign: TextAlign.center),
   );
   Widget skip() => TextButton(
@@ -312,10 +297,9 @@ class _StepState extends State<_Step> {
             recover
                 ? context.words.setupOwnerName
                 : context.words.setupYourName,
-            grouped: phone,
           ),
-          if (!phone) gap(12),
-          field(context.words.clientServerCode, private: true, grouped: phone),
+          gap(12),
+          field(context.words.clientServerCode, private: true),
         ];
         final command = SelectableText(
           'docker compose exec wordperch wordperch admin ${recover ? 'recover' : 'claim'}',
@@ -331,19 +315,10 @@ class _StepState extends State<_Step> {
                 : context.words.setupBecomeOwner,
             'Run this on the server host for a one-time code.',
           ),
-          if (phone)
-            Container(
-              decoration: pane(
-                radius: 14,
-                fill: Tones.of(context).surface(context),
-              ),
-              padding: const EdgeInsets.all(14),
-              child: command,
-            )
-          else
-            command,
+          command,
           gap(20),
-          if (phone) PhoneGroup(credentials) else ...[...credentials, gap(20)],
+          ...credentials,
+          gap(20),
           primary(
             recover
                 ? context.words.setupSignInAsOwner

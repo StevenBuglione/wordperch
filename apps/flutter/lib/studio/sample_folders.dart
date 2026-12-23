@@ -30,13 +30,9 @@ class SampleFolders {
     },
   ];
 
-  Json upload(int length) {
+  Json upload(String name, int length) {
     final n = ++_sequence;
-    _inbox.add({
-      'name': 'Sample $n.epub',
-      'bytes': length,
-      'stamp': 'sample-$n',
-    });
+    _inbox.add({'name': name, 'bytes': length, 'stamp': 'sample-$n'});
     return {'ok': true};
   }
 
@@ -91,6 +87,7 @@ class SampleFolders {
         'accounts': input['provider'] == 'wasm:sample',
         'readerAccounts': input['readerAccounts'] == true,
         'state': 'connected',
+        'first': false,
         'books': entries.length,
         'location': input['location'],
       });

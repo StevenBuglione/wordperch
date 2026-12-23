@@ -67,7 +67,7 @@ class _NativeReader extends State<NativeReader> {
   );
   final server = TextEditingController();
   Api? api;
-  String? waiting, invitation;
+  String? waiting, invitation, setupCode;
   DeviceStyle get style => widget.style;
   bool tv = false, busy = true, locked = false, restored = false;
   String Function(ReaderStrings)? error;
@@ -139,7 +139,7 @@ class _NativeReader extends State<NativeReader> {
       address = destination.server;
       final link = await setupLink(address, http.Client());
       if (!mounted) return;
-      if (link != null) {
+      if (link != null && tv) {
         if (waiting != null) error = (w) => w.setupFinishWebNotYet;
         waiting = link;
         return;
@@ -150,6 +150,7 @@ class _NativeReader extends State<NativeReader> {
       waiting = null;
       server.text = address.toString();
       invitation = destination.invitation;
+      setupCode = destination.setupCode;
       api = buildApi(address);
     } on FormatException {
       error = (w) => w.appConnectEnterAddress;
@@ -182,6 +183,7 @@ class _NativeReader extends State<NativeReader> {
       setState(() {
         api = null;
         invitation = null;
+        setupCode = null;
         server.clear();
       });
     }
@@ -193,6 +195,7 @@ class _NativeReader extends State<NativeReader> {
       return ReaderApplication(
         client,
         invitation: invitation,
+        setupCode: setupCode,
         style: style,
         changeServer: change,
       );
