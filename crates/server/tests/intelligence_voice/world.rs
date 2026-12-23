@@ -240,6 +240,20 @@ impl World {
     }
 
     pub(crate) fn talk_with(&self, agent: Arc<dyn VoiceAgent>, reader: &str, limits: Limits, numbered: bool) -> Device {
+        self.conversation(agent, reader, limits, (numbered, false))
+    }
+
+    pub(crate) fn live_with(&self, agent: Arc<dyn VoiceAgent>, limits: Limits) -> Device {
+        self.conversation(agent, "ann", limits, (true, true))
+    }
+
+    fn conversation(
+        &self,
+        agent: Arc<dyn VoiceAgent>,
+        reader: &str,
+        limits: Limits,
+        (numbered, live): (bool, bool),
+    ) -> Device {
         let (to, incoming) = mpsc::channel(16);
         let (outgoing, from) = mpsc::channel(16);
         let talk = Talk {
@@ -254,6 +268,7 @@ impl World {
             voice: None,
             actions: vec!["bookmark".into()],
             numbered,
+            live,
             limits,
         };
         let session = tokio::spawn(async move {

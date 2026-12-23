@@ -14564,7 +14564,7 @@
           "typed": {"type": "boolean", "description": "Whether it answers typed questions"},
           "interrupts": {
             "type": "boolean",
-            "description": "Whether it can be told to stop an answer. WordPerch stops playback either way."
+            "description": "Whether the reader can talk over an answer: it listens while it speaks. WordPerch stops playback either way."
           },
           "actions": {
             "type": "array",
@@ -14637,7 +14637,7 @@
       },
       "VoiceCancel": {
         "type": "object",
-        "description": "Closes the listening window and silences the answer under way.",
+        "description": "Silences the answer under way. It also closes the listening window, except in a `live` conversation.",
         "required": ["type"],
         "properties": {"type": {"type": "string", "const": "cancel"}}
       },
@@ -14657,6 +14657,7 @@
           {"$ref": "#/components/schemas/VoiceListen"},
           {"$ref": "#/components/schemas/VoiceText"},
           {"$ref": "#/components/schemas/VoiceCancel"},
+          {"$ref": "#/components/schemas/VoiceMute"},
           {"$ref": "#/components/schemas/VoiceChooseReplies"},
           {"$ref": "#/components/schemas/VoiceEnd"}
         ],
@@ -14667,6 +14668,7 @@
             "listen": "#/components/schemas/VoiceListen",
             "text": "#/components/schemas/VoiceText",
             "cancel": "#/components/schemas/VoiceCancel",
+            "mute": "#/components/schemas/VoiceMute",
             "replies": "#/components/schemas/VoiceChooseReplies",
             "end": "#/components/schemas/VoiceEnd"
           }
@@ -14683,6 +14685,10 @@
             "type": "array",
             "items": {"type": "string"},
             "description": "The actions the reader can ask for in this session."
+          },
+          "live": {
+            "type": "boolean",
+            "description": "Present when the app asked for a continuous conversation and this is one."
           }
         }
       },
@@ -14739,14 +14745,24 @@
         "properties": {
           "type": {"type": "string", "const": "heard"},
           "text": {"type": "string"},
-          "final": {"type": "boolean"}
+          "final": {"type": "boolean"},
+          "turn": {
+            "type": "integer",
+            "description": "The turn these words belong to, in a `live` conversation. The words of one turn can arrive after the reader has started the next."
+          }
         }
       },
       "VoiceListen": {
         "type": "object",
-        "description": "Opens one listening window: only then is the reader's speech passed on. It closes when their words are heard in full, on `cancel`, or after 30 seconds.",
+        "description": "Passes the reader's speech on from now. In a `live` conversation that lasts until `mute`. Otherwise it is one listening window, which closes when their words are heard in full, on `cancel`, or after 30 seconds.",
         "required": ["type"],
         "properties": {"type": {"type": "string", "const": "listen"}}
+      },
+      "VoiceMute": {
+        "type": "object",
+        "description": "Stops passing the reader's speech on in a `live` conversation, until the next `listen`. The answer under way goes on, and what the reader had already said is still answered.",
+        "required": ["type"],
+        "properties": {"type": {"type": "string", "const": "mute"}}
       },
       "VoiceOpen": {
         "type": "object",
@@ -14777,6 +14793,10 @@
           "numbered": {
             "type": "boolean",
             "description": "Asks the server to number answers, so the app can drop what is left of one it stopped. Then `connected` says `numbered`, `answer` has its number, `speaking` comes before an answer's sound and `stopped` answers each `cancel`."
+          },
+          "live": {
+            "type": "boolean",
+            "description": "Asks for one continuous conversation: the microphone stays open from `listen` until `mute`, and the reader interrupts by talking. Needs `numbered`. A server that can do it says `live` in `connected`."
           }
         }
       },
@@ -14809,6 +14829,7 @@
           {"$ref": "#/components/schemas/VoiceAnswer"},
           {"$ref": "#/components/schemas/VoiceSpeaking"},
           {"$ref": "#/components/schemas/VoiceStopped"},
+          {"$ref": "#/components/schemas/VoiceSpeech"},
           {"$ref": "#/components/schemas/VoiceAction"},
           {"$ref": "#/components/schemas/VoiceDropped"},
           {"$ref": "#/components/schemas/VoiceDenied"},
@@ -14822,6 +14843,7 @@
             "answer": "#/components/schemas/VoiceAnswer",
             "speaking": "#/components/schemas/VoiceSpeaking",
             "stopped": "#/components/schemas/VoiceStopped",
+            "speech": "#/components/schemas/VoiceSpeech",
             "action": "#/components/schemas/VoiceAction",
             "dropped": "#/components/schemas/VoiceDropped",
             "denied": "#/components/schemas/VoiceDenied",
@@ -14877,6 +14899,16 @@
         "description": "The binary frames that follow are the sound of this answer. Sent only when answers are numbered.",
         "required": ["type", "answer"],
         "properties": {"type": {"type": "string", "const": "speaking"}, "answer": {"type": "integer"}}
+      },
+      "VoiceSpeech": {
+        "type": "object",
+        "description": "The reader started to talk. Nothing more comes of `answer` or any before it, so the app silences it at once and drops what it hasn't played. `answer` is 0 before the first one. Sent only in a `live` conversation, once for each turn.",
+        "required": ["type", "turn", "answer"],
+        "properties": {
+          "type": {"type": "string", "const": "speech"},
+          "turn": {"type": "integer"},
+          "answer": {"type": "integer"}
+        }
       },
       "VoiceStopped": {
         "type": "object",
