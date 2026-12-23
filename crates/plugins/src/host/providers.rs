@@ -28,7 +28,7 @@ impl Host {
         });
         let writable = package.manifest.permissions.iter().any(|p| p == MODIFY);
         let remote = Remote::new(base, ca, writable, approved)?.with_queries(package.manifest.reads);
-        WasmLibraryProvider::connect(self.0.engine.clone(), package.component, remote).await
+        WasmLibraryProvider::connect(self.0.engine.clone(), &package.component, remote).await
     }
 }
 
@@ -49,7 +49,7 @@ impl Host {
             .ok()?;
         let writable = package.manifest.permissions.iter().any(|p| p == MODIFY);
         let remote = Remote::new(base, ca, writable, Arc::new(|| true))?.with_queries(package.manifest.reads.clone());
-        WasmLibraryProvider::connect(self.0.engine.clone(), package.component.clone(), remote).await
+        WasmLibraryProvider::connect(self.0.engine.clone(), &package.component, remote).await
     }
 }
 
