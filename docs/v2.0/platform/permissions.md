@@ -74,7 +74,7 @@ The check comes before the request is read, so someone who may not make a reques
 
 A handler that shows more to an admin asks the same function through `access::of(parts)?.may(...)`. `crates/architecture/tests/permissions.rs` rejects reading the administration cookie or an administration session anywhere else.
 
-`crates/http/src/api/mcp/tests/every_operation.rs` makes every declared request as a reader, as the same person as an admin with administration open and closed, with administration that expired, was revoked or belongs to another sign-in, with the server code, from a TV and with each kind of key.
+`crates/http/src/api/mcp/tests/every_operation.rs` makes every declared request as a reader, as the same person as an admin with administration open and closed, with administration that expired, was revoked or belongs to another sign-in, with the server code, from a TV and with each kind of key. Its other files ask for another person's notes, chats, shelves, progress and keys as an admin with administration open, and try the voice socket and a reading app.
 
 A live call asks again every ten seconds, so signing out or turning AI off ends it.
 
@@ -88,7 +88,9 @@ An admin changes a role on a person's card in Your server → Readers, or with `
 - A new admin's phone isn't trusted yet. It asks, and any admin's trusted phone can approve it.
 - The code from the server computer always starts over. Entering it removes every admin, and the person who entered it can become the admin. In that session they can also undo the link they just made.
 
-Upgrading keeps the existing admin, their trusted devices and everyone's switches. A backup from before roles gets the same admin when it is restored.
+Upgrading keeps the existing admin, their trusted devices and everyone's switches.
+
+Restoring a backup, older ones included, keeps today's admins who are also in the backup. Someone made a reader since the backup stays a reader. If nobody is left, the code from the server computer makes a new admin. While administration was open, versions before roles let a plugin keep an admin's own data under `owner`. The upgrade and a restore copy it to the admin when there is exactly one and the plugin has nothing of theirs yet, and keep the original.
 
 ## What stays in SQL
 
