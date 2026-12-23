@@ -34,7 +34,7 @@ if [[ $kind == source ]]; then
     plugins/sdk/harness/src/checks.rs
     plugins/voice-agents/realtime/src/service.rs
     # The agent runtime's Go helpers, which the server package carries (#268).
-    tools/dev/opencode/go.mod tools/dev/opencode/{egress,prepare,claudelaunch,relay,tools,bridge})
+    tools/dev/opencode/go.mod tools/dev/opencode/{egress,prepare,claudelaunch,relay,tools,bridge,terminal})
 elif [[ $kind == plugins ]]; then
   files+=(VERSION plugins/Cargo.toml plugins/Cargo.lock plugins/wit plugins/sdk plugins/fixtures
     plugins/samples plugins/open-library/{Cargo.toml,plugin.json,src}

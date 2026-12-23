@@ -62,14 +62,14 @@
         src = pkgs.lib.fileset.toSource {
           root = ./tools/dev/opencode;
           fileset = pkgs.lib.fileset.unions (map (p: ./tools/dev/opencode + "/${p}")
-            [ "go.mod" "egress" "prepare" "claudelaunch" "relay" "tools" "bridge" ]);
+            [ "go.mod" "egress" "prepare" "claudelaunch" "relay" "tools" "bridge" "terminal" ]);
         };
         vendorHash = null;
         env.CGO_ENABLED = "0";
         buildPhase = ''
           runHook preBuild
           for arch in amd64 arm64; do
-            for program in egress prepare claudelaunch relay tools bridge; do
+            for program in egress prepare claudelaunch relay tools bridge terminal; do
               GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags="-s -w -buildid=" \
                 -o "$out/libexec/wordperch/agent/$program-linux-$arch" "./$program"
             done
