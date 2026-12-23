@@ -7,9 +7,9 @@ import '../../data/reader_grants.dart';
 import '../../data/wordperch_accounts.dart';
 import '../../domain/settings_map.dart';
 import '../../kit.dart';
-import '../account_enrollment.dart';
 import '../connections/automations.dart';
 import '../connections/grants.dart';
+import '../finish_account.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../lock/app_lock_page.dart';
@@ -35,6 +35,11 @@ class PhoneAccountPage extends StatelessWidget {
       everywhere: everywhere,
     ),
   );
+
+  Future<void> _finish(BuildContext context) async {
+    final made = await finishAccount(context, session.api, session.reader);
+    if (made && context.mounted) SessionHost.finish(context);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -78,23 +83,14 @@ class PhoneAccountPage extends StatelessWidget {
           session.access,
           key: const ValueKey(PhoneSetting.providerSignIn),
         ),
-      if (online && !account)
-        FutureBuilder<bool>(
-          future: session.localAccounts,
-          builder: (context, snapshot) => snapshot.data == true
-              ? PhoneGroup([
-                  PhoneRow(
-                    w.phoneAddSignIn,
-                    key: const ValueKey(PhoneSetting.addSignIn),
-                    onTap: () => openEnrollment(
-                      context,
-                      session.access,
-                      EnrollmentKind.upgrade,
-                    ),
-                  ),
-                ])
-              : const SizedBox.shrink(),
-        ),
+      if (online && session.reader.finishAccount)
+        PhoneGroup([
+          PhoneRow(
+            w.finishAccountTitle,
+            key: const ValueKey(PhoneSetting.addSignIn),
+            onTap: () => unawaited(_finish(context)),
+          ),
+        ]),
       if (protection.isNotEmpty) PhoneGroup(protection),
       if (online)
         PhoneGroup([

@@ -56,7 +56,6 @@
     <string name="admin_ago_hours">⟦%1$d ĥöûŕš åĝö ŏñé⟧</string>
     <string name="admin_ago_days">⟦%1$d đåýš åĝö ŏñé⟧</string>
     <string name="admin_attention_no_library">⟦Ñö ļîƀŕåŕý çöññéçţéđ ŏñé ţŵ⟧</string>
-    <string name="admin_attention_no_library_detail">⟦Çöññéçţ ýöûŕ Ķåʋîţå šéŕʋéŕ šö ŕéåđéŕš çåñ šîĝñ îñ. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
     <string name="admin_attention_connect">⟦Çöññéçţ ŏñ⟧</string>
     <plurals name="admin_attention_plugins_waiting">
         <item quantity="one">⟦%1$s þļûĝîñ îš ŵåîţîñĝ ƒöŕ åþþŕöʋåļ ŏñé ţŵŏ ţ⟧</item>
@@ -126,7 +125,6 @@
     <string name="admin_checking">⟦Çĥéçķîñĝ… ŏñé⟧</string>
     <string name="admin_replace_activate">⟦Åçţîʋåţé ŕéþļåçéɱéñţ ŏñé ţŵ⟧</string>
     <string name="admin_replace_review">⟦Ŕéʋîéŵ ŕéþļåçéɱéñţ ŏñé ţ⟧</string>
-    <string name="admin_replace_done">⟦Ķåʋîţå ŕéþļåçéđ. Ţĥîš îš ļîƀŕåŕý ĝéñéŕåţîöñ %1$d; ŕéåđéŕš šîĝñ îñ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
     <string name="admin_replace_changed">⟦Ţĥé ŕéʋîéŵ öŕ Ķåʋîţå îñšţåļļåţîöñ çĥåñĝéđ. Ŕéʋîéŵ ţĥé ŕéþļåçéɱéñţ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧</string>
     <string name="admin_replace_needs_admin_key">⟦Éñţéŕ åñ Åûţĥ Ķéý ƒŕöɱ å Ķåʋîţå åđɱîñîšţŕåţöŕ. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="admin_replace_unverified">⟦Çöûļđ ñöţ ʋéŕîƒý ţĥé ŕéþļåçéɱéñţ. Çĥéçķ ţĥé šéŕʋéŕ åđđŕéšš, çéŕţîƒîçåţé åñđ ʋéŕîƒîçåţîöñ ķéý. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧</string>
@@ -151,7 +149,6 @@
     <string name="admin_reader_removed">⟦Ŕéɱöʋéđ ŏñ⟧</string>
     <string name="admin_reader_signed_in">⟦Šîĝñéđ îñ ŏñé⟧</string>
     <string name="admin_reader_signed_out">⟦Šîĝñéđ öûţ ŏñé⟧</string>
-    <string name="admin_sign_in_kavita_or_id">⟦Ķåʋîţå öŕ ÎĐ ŏñé⟧</string>
     <string name="admin_permissions">⟦Þéŕɱîššîöñš ŏñé⟧</string>
     <string name="admin_paired_tvs">⟦Þåîŕéđ ŢṼš ŏñé⟧</string>
     <string name="admin_column_device">⟦Đéʋîçé ŏñ⟧</string>
@@ -192,7 +189,6 @@
     <string name="admin_usage_cost_unknown">⟦Çöšţ ûñķñöŵñ ŏñé⟧</string>
     <string name="admin_usage_unconfirmed_label">⟦Ûñçöñƒîŕɱéđ ŏñé⟧</string>
     <string name="admin_usage_private">⟦Ţöţåļš öñļý. Ŵĥåţ %1$s åšķéđ åƀöûţ, åñđ ŵĥîçĥ ƀööķš, šţåýš þŕîʋåţé ţö ţĥéɱ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧</string>
-    <string name="admin_permissions_note">⟦Ţĥéšé åđđ ţö ŵĥåţ %1$s'š Ķåʋîţå åççöûñţ åļļöŵš. Ŕéåđîñĝ đåţå šţåýš ţĥéîŕ öŵñ éîţĥéŕ ŵåý. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧</string>
     <string name="admin_limit_invalid">⟦Ţĥé đåîļý ļîɱîţ çåñ’ţ ƀé ɱöŕé ţĥåñ ţĥé ɱöñţĥļý ļîɱîţ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧</string>
     <string name="admin_permissions_owner_again">⟦Šîĝñ îñ åš ţĥé öŵñéŕ åĝåîñ ţö çĥåñĝé þéŕɱîššîöñš. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
     <string name="admin_no_limit">⟦Ñö ļîɱîţ ŏñ⟧</string>
@@ -200,12 +196,7 @@
     <string name="admin_invite_owner_again">⟦Šîĝñ îñ åš ţĥé öŵñéŕ åĝåîñ ţö îñʋîţé å ŕéåđéŕ. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="admin_invite_failed">⟦Çöûļđ ñöţ çŕéåţé åñ îñʋîţåţîöñ. Ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="admin_cant_reach_server_sentence">⟦Çåñ'ţ ŕéåçĥ ýöûŕ šéŕʋéŕ. ŏñé ţŵŏ⟧</string>
-    <string name="admin_invite_intro">⟦Ŕéåđéŕš šîĝñ îñ ŵîţĥ ţĥéîŕ öŵñ Ķåʋîţå åççöûñţ. Åñ îñʋîţåţîöñ ļéţš öñé Ķåʋîţå ûšéŕ îñ, öñçé, éʋéñ ŵĥîļé ţĥîš šéŕʋéŕ ţåķéš ñö ñéŵ ŕéåđéŕš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñ⟧</string>
-    <string name="admin_invite_username">⟦Ķåʋîţå ûšéŕñåɱé ŏñé⟧</string>
-    <string name="admin_invite_username_placeholder">⟦Ţĥéîŕ éхåçţ ûšéŕñåɱé îñ Ķåʋîţå ŏñé ţŵŏ ţ⟧</string>
-    <string name="admin_invite_username_help">⟦Ûšé ţĥé ñåɱé éхåçţļý åš Ķåʋîţå ĥåš îţ. Ûþ ţö 80 çĥåŕåçţéŕš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
     <string name="admin_invitation_for">⟦Îñʋîţåţîöñ ƒöŕ %1$s ŏñé⟧</string>
-    <string name="admin_invite_share">⟦Šĥåŕé ţĥé çöđé öŕ ţĥé ļîñķ ŵîţĥ %1$s. Ţĥéý šîĝñ îñ ŵîţĥ ţĥéîŕ Ķåʋîţå åççöûñţ; ţĥé çöđé ŵöŕķš öñçé åñđ éхþîŕéš îñ öñé ĥöûŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ é⟧</string>
     <string name="admin_creating">⟦Çŕéåţîñĝ… ŏñé⟧</string>
     <string name="admin_create_another">⟦Çŕéåţé åñöţĥéŕ ŏñé⟧</string>
     <string name="admin_create_invite">⟦Çŕéåţé îñʋîţé ŏñé⟧</string>
@@ -492,7 +483,6 @@
     <string name="admin_set_by_groups">⟦Šéţ ƀý %1$s'š þŕöʋîđéŕ ĝŕöûþš: %2$s. Šåʋîñĝ å çĥåñĝé ĥéŕé šéţš ţĥéɱ ƀý ĥåñđ îñšţéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
     <string name="admin_set_by_hand">⟦Ýöû šéţ ţĥéšé ƀý ĥåñđ. Ţĥé þŕöʋîđéŕ'š ĝŕöûþš đöñ'ţ çĥåñĝé ţĥéɱ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
     <string name="admin_use_groups">⟦Ûšé ĝŕöûþš ŏñé⟧</string>
-    <string name="admin_sign_in_email">⟦Šîĝñ-îñ éɱåîļ ŏñé⟧</string>
     <string name="admin_saved">⟦Šåʋéđ. ŏñ⟧</string>
     <string name="admin_sign_in_email_note">⟦Ŵĥéñ %1$s šîĝñš îñ åţ ýöûŕ þŕöʋîđéŕ ŵîţĥ ţĥîš éɱåîļ, åñđ ţĥé þŕöʋîđéŕ ĥåš ʋéŕîƒîéđ îţ, ţĥéîŕ åççöûñţ îš ļîñķéđ ţö ţĥéɱ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ⟧</string>
     <string name="admin_provider_linked">⟦Þŕöʋîđéŕ åççöûñţ ļîñķéđ ŏñé ţŵŏ⟧</string>
@@ -509,7 +499,6 @@
     <string name="admin_email_in_use">⟦Åñöţĥéŕ ŕéåđéŕ åļŕéåđý ĥåš ţĥåţ éɱåîļ. ŏñé ţŵŏ ţĥŕ⟧</string>
     <string name="admin_invalid_email">⟦Ţĥåţ đöéšñ'ţ ļööķ ļîķé åñ éɱåîļ åđđŕéšš. ŏñé ţŵŏ ţĥŕé⟧</string>
     <string name="admin_invalid_group_permissions">⟦Ñåɱé éåçĥ ĝŕöûþ öñçé, îñ 128 çĥåŕåçţéŕš åţ ɱöšţ. ŏñé ţŵŏ ţĥŕéé⟧</string>
-    <string name="admin_sign_in_subtitle">⟦Ĥöŵ ŕéåđéŕš šîĝñ îñ: ýöûŕ îđéñţîţý þŕöʋîđéŕ, Ķåʋîţå þåššŵöŕđš åñđ ŵĥåţ éåçĥ þŕöʋîđéŕ ĝŕöûþ ɱåý đö. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх š⟧</string>
     <string name="admin_identity_provider">⟦Îđéñţîţý þŕöʋîđéŕ ŏñé ţ⟧</string>
     <string name="admin_issuer">⟦Îššûéŕ ŏñ⟧</string>
     <string name="admin_issuer_url">⟦Îššûéŕ ÛŔĻ ŏñé⟧</string>
@@ -527,16 +516,9 @@
     <string name="admin_register_at_provider">⟦Ŕéĝîšţéŕ ţĥéšé åţ ýöûŕ þŕöʋîđéŕ: ŏñé ţŵŏ ţĥ⟧</string>
     <string name="admin_redirect_uri">⟦Ŕéđîŕéçţ ÛŔÎ ŏñé⟧</string>
     <string name="admin_backchannel_logout">⟦Ɓåçķ-çĥåññéļ ļöĝöûţ ŏñé ţŵ⟧</string>
-    <string name="admin_provider_removed">⟦Ŕéɱöʋéđ. Ŕéåđéŕš šîĝñ îñ ŵîţĥ Ķåʋîţå. ŏñé ţŵŏ ţĥŕ⟧</string>
     <string name="admin_provider_saved">⟦Šåʋéđ. Ŕéåđéŕš çåñ šîĝñ îñ ŵîţĥ %1$s. ŏñé ţŵŏ ţĥ⟧</string>
-    <string name="admin_kavita_passwords">⟦Ķåʋîţå þåššŵöŕđš ŏñé ţ⟧</string>
-    <string name="admin_sign_in_with_kavita">⟦Šîĝñ îñ ŵîţĥ Ķåʋîţå ŏñé ţŵ⟧</string>
     <string name="admin_password_forced">⟦Ţĥé šéŕʋéŕ'š éñʋîŕöñɱéñţ ķééþš ţĥîš öñ (ŴÖŔĐÞÉŔÇĤ_ÞÅŠŠŴÖŔĐ_ŠÎĜÑ_ÎÑ=öñ). ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧</string>
-    <string name="admin_password_only">⟦Ŕéåđéŕš šîĝñ îñ ŵîţĥ ţĥéîŕ Ķåʋîţå þåššŵöŕđ öŕ ķéý. Šéţ ûþ å þŕöʋîđéŕ ţö ţûŕñ ţĥîš öƒƒ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
-    <string name="admin_password_also">⟦Ŕéåđéŕš ɱåý ûšé ţĥéîŕ Ķåʋîţå þåššŵöŕđ öŕ ķéý åš ŵéļļ åš %1$s. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
-    <string name="admin_provider_only">⟦Ŕéåđéŕš šîĝñ îñ ŵîţĥ %1$s öñļý. Åñ îñʋîţéđ ŕéåđéŕ šţîļļ ĵöîñš ŵîţĥ Ķåʋîţå öñçé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧</string>
     <string name="admin_your_provider">⟦ýöûŕ þŕöʋîđéŕ ŏñé⟧</string>
-    <string name="admin_password_recovery">⟦Îƒ ţĥé þŕöʋîđéŕ šţöþš ŵöŕķîñĝ, šéţ ŴÖŔĐÞÉŔÇĤ_ÞÅŠŠŴÖŔĐ_ŠÎĜÑ_ÎÑ=öñ öñ ţĥé šéŕʋéŕ ţö šîĝñ îñ ŵîţĥ Ķåʋîţå åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋé⟧</string>
     <string name="admin_permissions_by_group">⟦Þéŕɱîššîöñš ƀý ĝŕöûþ ŏñé ţŵ⟧</string>
     <string name="admin_permissions_by_group_note">⟦Éåçĥ šîĝñ-îñ šéţš å ŕéåđéŕ'š þéŕɱîššîöñš ƒŕöɱ ţĥéîŕ ĝŕöûþš. Å ŕéåđéŕ îñ šéʋéŕåļ ĝéţš éʋéŕýţĥîñĝ åñý öƒ ţĥéɱ åļļöŵš. Ŕéåđéŕš ýöû šéţ ƀý ĥåñđ îñ Ŕéåđéŕš åñđ đéʋîçéš ķééþ ýöûŕ çĥöîçé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñîñé ţéñ éļéʋé⟧</string>
     <plurals name="admin_group_libraries">

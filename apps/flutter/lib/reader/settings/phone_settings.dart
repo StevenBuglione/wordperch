@@ -2,12 +2,11 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/admin_door.dart';
 import '../../domain/settings_map.dart';
 import '../activity_page.dart';
-import '../admin/new_account.dart';
 import '../components.dart';
 import '../device_style.dart';
+import '../finish_account.dart' as account;
 import '../i18n/language.dart';
 import '../inbox.dart';
 import '../library_session.dart';
@@ -134,14 +133,15 @@ class _PhoneSettingsState extends State<PhoneSettings> {
   }
 
   Future<void> finishAccount() async {
-    final result = await openNewAccount(
+    final admin = standing.finishes;
+    final made = await account.finishAccount(
       context,
-      AdminDoor(session.api),
-      session.reader.name,
+      session.api,
+      session.reader,
     );
-    if (result == NewAccountResult.made) await session.refreshReader();
+    if (made) await session.refreshReader();
     if (!mounted) return;
-    if (result == NewAccountResult.made) {
+    if (made && admin) {
       setState(() => standing = const ServerStanding(linked: true));
       await open(SettingsRow.server);
     } else {
@@ -180,7 +180,7 @@ class _PhoneSettingsState extends State<PhoneSettings> {
       future: summary,
       builder: (context, facts) {
         return PhoneSettingsPage(w.settingsTitle, [
-          if (standing.finishes)
+          if (standing.finishes || session.reader.finishAccount)
             PhoneGroup([
               PhoneRow(
                 w.finishAccountTitle,
@@ -189,7 +189,9 @@ class _PhoneSettingsState extends State<PhoneSettings> {
                   SettingsRow.server.name,
                   Icons.person_add_alt_1_outlined,
                 ),
-                subtitle: w.finishAccountRow,
+                subtitle: standing.finishes
+                    ? w.finishAccountRow
+                    : w.finishAccountReaderRow,
                 onTap: () => unawaited(finishAccount()),
               ),
             ], elevated: sheet),

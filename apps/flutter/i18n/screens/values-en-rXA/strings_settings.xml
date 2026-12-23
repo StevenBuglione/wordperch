@@ -184,7 +184,6 @@
     <string name="settings_privacy_summary">⟦Ŵĥåţ ţĥé ÅÎ ŕéåđ ŏñé ţ⟧</string>
     <string name="settings_account">⟦Åççöûñţ ŏñ⟧</string>
     <string name="settings_sign_out">⟦Šîĝñ öûţ ŏñ⟧</string>
-    <string name="settings_signed_in_kavita">⟦Šîĝñéđ îñ ŵîţĥ ýöûŕ Ķåʋîţå åççöûñţ. ŏñé ţŵŏ ţĥ⟧</string>
     <string name="settings_remove_profile">⟦Ŕéɱöʋé þŕöƒîļé ŏñé⟧</string>
     <string name="settings_remove_profile_note">⟦Đéļéţîöñ ŕéɱöʋéš ýöûŕ ŴöŕđÞéŕçĥ ñöţéš åñđ ŕéåđîñĝ ĥîšţöŕý åçŕöšš đéʋîçéš. Ýöûŕ Ķåʋîţå åççöûñţ åñđ ƀööķš šţåý. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ⟧</string>
     <string name="settings_delete_profile">⟦Đéļéţé ɱý þŕöƒîļé ŏñé ţ⟧</string>
@@ -295,7 +294,6 @@
     <string name="settings_vault_note">⟦Ýöûŕ šéŕʋéŕ ķééþš ţĥéšé éñçŕýþţéđ åñđ ñéʋéŕ šĥöŵš ţĥéɱ åĝåîñ, ţö ýöû öŕ îţš öŵñéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧</string>
     <string name="settings_on_your_server">⟦Öñ ýöûŕ šéŕʋéŕ ŏñé⟧</string>
     <string name="settings_link">⟦Ļîñķ ŏ⟧</string>
-    <string name="settings_not_linked">⟦Ñöţ ļîñķéđ ŏñé⟧</string>
     <string name="settings_credential_rejected">⟦%1$s šţöþþéđ åççéþţîñĝ ţĥîš. Ŕéþļåçé îţ ţö ķééþ ûšîñĝ îţ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧</string>
     <string name="settings_credential_expired_note">⟦Ţĥîš ĥåš éхþîŕéđ. Ŕéþļåçé îţ ţö ķééþ ûšîñĝ îţ. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="settings_status">⟦Šţåţûš ŏñ⟧</string>

@@ -819,6 +819,11 @@ final class ApiCalls {
     return _decode(() => AccountRecoveryCode.fromJson(_json(reply) as Json));
   }
 
+  Future<AccountRecoveryCode> finishAccount({required AccountFinish body, String? reader}) async {
+    final reply = await api.call(Operation.finishAccount, body: body.toJson(), reader: reader);
+    return _decode(() => AccountRecoveryCode.fromJson(_json(reply) as Json));
+  }
+
   Future<Reader> signInWordPerch({required AccountLogin body, String? reader}) async {
     final reply = await api.call(Operation.signInWordPerch, body: body.toJson(), reader: reader);
     return _decode(() => Reader.fromJson(_json(reply) as Json));
@@ -854,11 +859,6 @@ final class ApiCalls {
 
   Future<void> clearPasskeys({required PasskeyPassword body, String? reader}) async {
     await api.call(Operation.clearPasskeys, body: body.toJson(), reader: reader);
-  }
-
-  Future<Reader> signInKavita({required SignInRequest body, String? reader}) async {
-    final reply = await api.call(Operation.signInKavita, body: body.toJson(), reader: reader);
-    return _decode(() => Reader.fromJson(_json(reply) as Json));
   }
 
   Future<void> signOut({String? reader}) async {
@@ -1638,11 +1638,6 @@ final class ApiCalls {
     return _decode(() => SetupProgress.fromJson(_json(reply) as Json));
   }
 
-  Future<ReaderInvitation> inviteReader({required InviteReaderRequest body, String? reader}) async {
-    final reply = await api.call(Operation.inviteReader, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderInvitation.fromJson(_json(reply) as Json));
-  }
-
   Future<LibraryConfigured> connectKavita({required LibraryConfiguration body, String? reader}) async {
     final reply = await api.call(Operation.connectKavita, body: body.toJson(), reader: reader);
     return _decode(() => LibraryConfigured.fromJson(_json(reply) as Json));
@@ -1770,11 +1765,6 @@ final class ApiCalls {
     return _decode(() => ReaderPermissionsPage.fromJson(_json(reply) as Json));
   }
 
-  Future<ReaderPermissionsPage> setReaderSignInEmail({required String id, required ReaderSignInEmail body, String? reader}) async {
-    final reply = await api.call(Operation.setReaderSignInEmail, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderPermissionsPage.fromJson(_json(reply) as Json));
-  }
-
   Future<ReaderPermissionsPage> unlinkReaderProviderAccount({required String id, String? reader}) async {
     final reply = await api.call(Operation.unlinkReaderProviderAccount, path: {'id': id}, reader: reader);
     return _decode(() => ReaderPermissionsPage.fromJson(_json(reply) as Json));
@@ -1792,11 +1782,6 @@ final class ApiCalls {
 
   Future<IdentitySetup> removeAdminSignIn({String? reader}) async {
     final reply = await api.call(Operation.removeAdminSignIn, reader: reader);
-    return _decode(() => IdentitySetup.fromJson(_json(reply) as Json));
-  }
-
-  Future<IdentitySetup> setPasswordSignIn({required PasswordSignInChange body, String? reader}) async {
-    final reply = await api.call(Operation.setPasswordSignIn, body: body.toJson(), reader: reader);
     return _decode(() => IdentitySetup.fromJson(_json(reply) as Json));
   }
 
@@ -2569,12 +2554,12 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.importMetadataBundle, 200) => MetadataImportSummary.fromJson(json as Json),
     (Operation.inviteAccount, 200) => ReaderInvitation.fromJson(json as Json),
     (Operation.enrollAccount, 200) => AccountRecoveryCode.fromJson(json as Json),
+    (Operation.finishAccount, 200) => AccountRecoveryCode.fromJson(json as Json),
     (Operation.signInWordPerch, 200) => Reader.fromJson(json as Json),
     (Operation.recoverAccount, 200) => AccountRecoveryCode.fromJson(json as Json),
     (Operation.beginPasskeyRegistration, 200) => PasskeyChallenge.fromJson(json as Json),
     (Operation.beginPasskeySignIn, 200) => PasskeyChallenge.fromJson(json as Json),
     (Operation.signInWithPasskey, 200) => Reader.fromJson(json as Json),
-    (Operation.signInKavita, 200) => Reader.fromJson(json as Json),
     (Operation.signInMethods, 200) => SignInMethods.fromJson(json as Json),
     (Operation.requestDisplayPairing, 201) => DisplayCode.fromJson(json as Json),
     (Operation.reviewDisplayPairing, 200) => DisplayCandidate.fromJson(json as Json),
@@ -2704,7 +2689,6 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.activateSourceReplacement, 200) => SourceReplacementResult.fromJson(json as Json),
     (Operation.setupProgress, 200) => SetupProgress.fromJson(json as Json),
     (Operation.changeSetup, 200) => SetupProgress.fromJson(json as Json),
-    (Operation.inviteReader, 201) => ReaderInvitation.fromJson(json as Json),
     (Operation.connectKavita, 200) => LibraryConfigured.fromJson(json as Json),
     (Operation.adminApiKeysList, 200) => ApiKeyList.fromJson(json as Json),
     (Operation.adminApiKeyCreate, 201) => ApiKeyCreated.fromJson(json as Json),
@@ -2729,12 +2713,10 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.adminReaderPermissions, 200) => ReaderPermissionsPage.fromJson(json as Json),
     (Operation.changeAdminReaderPermissions, 200) => ReaderPermissionsPage.fromJson(json as Json),
     (Operation.useGroupPermissions, 200) => ReaderPermissionsPage.fromJson(json as Json),
-    (Operation.setReaderSignInEmail, 200) => ReaderPermissionsPage.fromJson(json as Json),
     (Operation.unlinkReaderProviderAccount, 200) => ReaderPermissionsPage.fromJson(json as Json),
     (Operation.adminSignIn, 200) => IdentitySetup.fromJson(json as Json),
     (Operation.setAdminSignIn, 200) => IdentitySetup.fromJson(json as Json),
     (Operation.removeAdminSignIn, 200) => IdentitySetup.fromJson(json as Json),
-    (Operation.setPasswordSignIn, 200) => IdentitySetup.fromJson(json as Json),
     (Operation.setGroupPermissions, 200) => IdentitySetup.fromJson(json as Json),
     (Operation.adminFolders, 200) => [for (final e in json as List) FolderSource.fromJson(e as Json)],
     (Operation.folderInbox, 200) => [for (final e in json as List) FolderUpload.fromJson(e as Json)],

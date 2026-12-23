@@ -187,7 +187,7 @@ class SampleOwner {
       return {};
     }
     if (path == 'admin/account-invitations' && method == 'POST') {
-      return {'code': 'x' * 43, 'expiresAt': _now + 3600};
+      return {'code': 'STUDIO-${'x' * 36}', 'expiresAt': _now + 3600};
     }
     if (path.startsWith('admin/marketplace') ||
         path.startsWith('admin/plugin-updates')) {
@@ -214,14 +214,25 @@ class SampleOwner {
       return _page('admin/sign-in')..['groups'] = input;
     }
     if (input is! Json) return null;
-    if (path == 'admin/reader-invitations' && method == 'POST') {
-      final id = 'sample-${++_number}';
-      (_page('admin/readers')['readers'] as List).cast<Json>().add({
-        'name': input['upstreamName'],
-        'id': id,
-        'active': true,
-      });
-      return {'code': 'STUDIO-INVITE-$_number', 'expiresAt': _now + 86400};
+    if (path == 'admin/account-invitations' && method == 'POST') {
+      final readers = (_page('admin/readers')['readers'] as List).cast<Json>();
+      final known = readers
+          .where((r) => r['id'] == input['readerId'])
+          .firstOrNull;
+      final username = input['username'] ?? known?['name'];
+      if (known == null) {
+        readers.add({
+          'name': username,
+          'id': 'sample-${++_number}',
+          'active': true,
+          'wordPerchAccount': true,
+        });
+      }
+      return {
+        'code': 'STUDIO-INVITE-${++_number}',
+        'username': username,
+        'expiresAt': _now + 3600,
+      };
     }
     if (path == 'admin/keys' && method == 'POST') {
       final days = input['expiresInDays'] as int?;
@@ -264,9 +275,6 @@ class SampleOwner {
         ])
           if (input.containsKey(key)) key: input[key],
       });
-    }
-    if (path == 'admin/sign-in/password' && method == 'PUT') {
-      return _page('admin/sign-in')..['passwordSignIn'] = input['on'];
     }
     if (path.startsWith('admin/readers/') &&
         path.endsWith('/permissions') &&

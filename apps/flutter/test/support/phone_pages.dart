@@ -579,9 +579,20 @@ final phonePages = <PhonePage>[
   PhonePage('Reading log', (t) => t.prefer(ReadingLog(t.session.account))),
   PhonePage('Library accounts', (t) => t.prefer(LibraryConnections(t.session))),
   PhonePage(
-    'Add a WordPerch sign-in',
-    (t) => t.show(AccountEnrollment(t.session.access, EnrollmentKind.upgrade)),
+    'Accept an invitation',
+    (t) =>
+        t.show(AccountEnrollment(t.session.access, EnrollmentKind.invitation)),
   ),
+  PhonePage(
+    'Use a code from the admin',
+    (t) => t.show(AccountEnrollment(t.session.access, EnrollmentKind.code)),
+  ),
+  PhonePage(
+    'Reset a password',
+    (t) => t.show(AccountEnrollment(t.session.access, EnrollmentKind.recover)),
+  ),
+  PhonePage('Finish an account on opening', (_) async {}, state: 'unfinished'),
+  _settings('Connect Kavita', ['Library & downloads', 'Connect Kavita']),
   PhonePage(
     'Tabs',
     (t) => t.show(TabSettings(chats: true, account: t.session.account)),
@@ -624,7 +635,7 @@ final phonePages = <PhonePage>[
   _server('Server activity', 'jobs'),
   _server('Server details', 'settings'),
   _server('Add a library', 'libraries', ['Add WordPerch']),
-  _server('Invite a reader', 'readers', ['Invite a WordPerch reader']),
+  _server('Invite a reader', 'readers', ['Invite a reader']),
   _server('Server name', '', ['Server name']),
   _server('Server update', '', ['Updates']),
   _server('A backup', 'backups', ['Nightly · 1.2 GB']),
@@ -654,6 +665,7 @@ final phonePages = <PhonePage>[
     (t) => t.panel(ReaderPermissions(t.api, 'user', 'A reader')),
   ),
   PhonePage('Sign in', (_) async {}, signedOut: true),
+  PhonePage('Help signing in', (t) => t.tap('Can’t sign in?'), signedOut: true),
   PhonePage('Setup', (_) async {}, signedOut: true, path: const ['setup']),
   PhonePage('Welcome', (_) async {}, welcomed: false),
   PhonePage('No library yet', (_) async {}, state: 'independent'),
@@ -682,5 +694,4 @@ const unopened = <String, String>{
   'VoiceSettings': _wide,
   '_ArrangeTabs': _wide,
   '_Detail': _wide,
-  '_KeyDialog': _wide,
 };

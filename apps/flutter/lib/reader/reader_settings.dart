@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../data/release.dart';
 import '../data/wordperch_accounts.dart';
 import 'accessibility.dart';
-import 'account_enrollment.dart';
 import 'account_preferences.dart';
 import 'activity_page.dart';
 import 'archive_actions.dart';
@@ -12,6 +11,7 @@ import 'connections/credentials.dart';
 import 'connections/library.dart';
 import 'device_style.dart';
 import 'download_controls.dart';
+import 'finish_account.dart';
 import 'i18n/language.dart';
 import 'i18n/language_picker.dart';
 import 'inbox.dart';
@@ -288,20 +288,20 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                       icon: Icons.key_rounded,
                       onTap: () => PasskeySettings.open(context, session.api),
                     ),
-                  if (!session.reader.wordPerchAccount)
-                    FutureBuilder<bool>(
-                      future: session.localAccounts,
-                      builder: (context, snapshot) => snapshot.data == true
-                          ? SettingsItem(
-                              'Add WordPerch sign-in',
-                              icon: Icons.person_add_alt,
-                              onTap: () => openEnrollment(
-                                context,
-                                session.access,
-                                EnrollmentKind.upgrade,
-                              ),
-                            )
-                          : const SizedBox.shrink(),
+                  if (session.reader.finishAccount)
+                    SettingsItem(
+                      w.finishAccountTitle,
+                      icon: Icons.person_add_alt,
+                      onTap: () async {
+                        final made = await finishAccount(
+                          context,
+                          session.api,
+                          session.reader,
+                        );
+                        if (made && context.mounted) {
+                          SessionHost.finish(context);
+                        }
+                      },
                     ),
                   if (session.reader.wordPerchAccount)
                     SettingsItem(

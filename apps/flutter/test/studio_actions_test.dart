@@ -83,11 +83,11 @@ void main() {
     () async {
       final api = open(state: 'owner');
       final invitation = await api.get(
-        Operation.inviteReader,
-        body: {'upstreamName': 'Sample'},
+        Operation.inviteAccount,
+        body: {'username': 'sample'},
       );
       expect(invitation['code'], startsWith('STUDIO-'));
-      expect((await api.get(Operation.adminReaders))['readers'], hasLength(2));
+      expect((await api.get(Operation.adminReaders))['readers'], hasLength(1));
       final secret = await api.get(
         Operation.adminApiKeyCreate,
         body: {'label': 'Demo', 'expiresInDays': 30},

@@ -20,6 +20,7 @@ import 'components.dart';
 import 'device_style.dart';
 import 'devices/approval_watch.dart';
 import 'empty_library.dart';
+import 'finish_account.dart';
 import 'i18n/language.dart';
 import 'offline_home.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
@@ -84,7 +85,7 @@ class _ReaderApplication extends State<ReaderApplication> {
   int generation = 0;
   late ReaderNavigation routes = ReaderNavigation(widget.history);
   late ReaderLocation link = ReaderLocation(widget.startPath);
-  bool entered = false, setupLater = false;
+  bool entered = false, setupLater = false, finishAsked = false;
   @override
   void initState() {
     super.initState();
@@ -142,6 +143,20 @@ class _ReaderApplication extends State<ReaderApplication> {
           : Future.value((reader: identity, entrance: null, offline: null));
     });
   }
+
+  bool _firstFinish() {
+    final first = !finishAsked;
+    finishAsked = true;
+    return first;
+  }
+
+  Widget _finishing(ReaderIdentity reader, Widget child) =>
+      FinishAccountOnOpening(
+        widget.api,
+        reader,
+        first: _firstFinish,
+        child: child,
+      );
 
   void postponeSetup() {
     setupLater = true;
@@ -250,11 +265,7 @@ class _ReaderApplication extends State<ReaderApplication> {
                     (s.entrance?.resumeSetup == true &&
                         !setupLater &&
                         phoneSetup(context, access)) ||
-                    [
-                      AccessForm.claim,
-                      AccessForm.recover,
-                      AccessForm.connect,
-                    ].contains(s.entrance?.form);
+                    s.entrance?.form == AccessForm.claim;
                 if (setup ||
                     (ownerPath &&
                         s.reader == null &&
@@ -287,7 +298,7 @@ class _ReaderApplication extends State<ReaderApplication> {
                 if (!reader.libraryAvailable && !widget.api.isDisplay) {
                   entered = true;
                   widget.api.onUnauthorized = reset;
-                  return EmptyLibrary(access, reader);
+                  return _finishing(reader, EmptyLibrary(access, reader));
                 }
                 final style = StyleScope.of(context);
                 if (!widget.api.isDisplay &&
@@ -316,7 +327,12 @@ class _ReaderApplication extends State<ReaderApplication> {
                     ),
                   ),
                 );
-                return inside(workspace, kept: phone);
+                return inside(
+                  widget.api.isDisplay
+                      ? workspace
+                      : _finishing(reader, workspace),
+                  kept: phone,
+                );
               }
               if (widget.api.isDisplay) {
                 return PairScreen(widget.api, reset, widget.changeServer);

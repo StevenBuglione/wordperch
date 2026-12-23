@@ -184,7 +184,6 @@
     <string name="settings_privacy_summary">What the AI read</string>
     <string name="settings_account">Account</string>
     <string name="settings_sign_out">Sign out</string>
-    <string name="settings_signed_in_kavita">Signed in with your Kavita account.</string>
     <string name="settings_remove_profile">Remove profile</string>
     <string name="settings_remove_profile_note">Deletion removes your WordPerch notes and reading history across devices. Your Kavita account and books stay.</string>
     <string name="settings_delete_profile">Delete my profile</string>
@@ -295,7 +294,6 @@
     <string name="settings_vault_note">Your server keeps these encrypted and never shows them again, to you or its owner.</string>
     <string name="settings_on_your_server">On your server</string>
     <string name="settings_link">Link</string>
-    <string name="settings_not_linked">Not linked</string>
     <string name="settings_credential_rejected">%1$s stopped accepting this. Replace it to keep using it.</string>
     <string name="settings_credential_expired_note">This has expired. Replace it to keep using it.</string>
     <string name="settings_status">Status</string>

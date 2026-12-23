@@ -62,7 +62,6 @@
     <string name="admin_ago_days">Hace %1$d días</string>
 
     <string name="admin_attention_no_library">No hay ninguna biblioteca conectada</string>
-    <string name="admin_attention_no_library_detail">Conecta tu servidor de Kavita para que los lectores puedan iniciar sesión.</string>
     <string name="admin_attention_connect">Conectar</string>
     <plurals name="admin_attention_plugins_waiting">
         <item quantity="one">%1$s complemento espera tu aprobación</item>
@@ -133,7 +132,6 @@
     <string name="admin_checking">Comprobando…</string>
     <string name="admin_replace_activate">Activar el reemplazo</string>
     <string name="admin_replace_review">Revisar el reemplazo</string>
-    <string name="admin_replace_done">Kavita reemplazado. Esta es la generación %1$d de la biblioteca; los lectores vuelven a iniciar sesión.</string>
     <string name="admin_replace_changed">La revisión o la instalación de Kavita cambió. Vuelve a revisar el reemplazo.</string>
     <string name="admin_replace_needs_admin_key">Introduce una Auth Key de un administrador de Kavita.</string>
     <string name="admin_replace_unverified">No se pudo verificar el reemplazo. Comprueba la dirección del servidor, el certificado y la clave de verificación.</string>
@@ -159,7 +157,6 @@
     <string name="admin_reader_removed">Eliminado</string>
     <string name="admin_reader_signed_in">Sesión iniciada</string>
     <string name="admin_reader_signed_out">Sesión cerrada</string>
-    <string name="admin_sign_in_kavita_or_id">Kavita o ID</string>
     <string name="admin_permissions">Permisos</string>
     <string name="admin_paired_tvs">TV vinculadas</string>
     <string name="admin_column_device">Dispositivo</string>
@@ -201,7 +198,6 @@
     <string name="admin_usage_cost_unknown">Coste desconocido</string>
     <string name="admin_usage_unconfirmed_label">Sin confirmar</string>
     <string name="admin_usage_private">Solo totales. Lo que %1$s preguntó, y sobre qué libros, sigue siendo privado.</string>
-    <string name="admin_permissions_note">Esto se suma a lo que permite la cuenta de Kavita de %1$s. Sus datos de lectura siguen siendo suyos en cualquier caso.</string>
     <string name="admin_limit_invalid">El límite diario no puede ser mayor que el mensual.</string>
     <string name="admin_permissions_owner_again">Vuelve a iniciar sesión como propietario para cambiar los permisos.</string>
     <string name="admin_no_limit">Sin límite</string>
@@ -210,12 +206,7 @@
     <string name="admin_invite_owner_again">Vuelve a iniciar sesión como propietario para invitar a un lector.</string>
     <string name="admin_invite_failed">No se pudo crear la invitación. Inténtalo de nuevo.</string>
     <string name="admin_cant_reach_server_sentence">No se puede conectar con tu servidor.</string>
-    <string name="admin_invite_intro">Los lectores inician sesión con su propia cuenta de Kavita. Una invitación deja entrar a un usuario de Kavita, una sola vez, aunque este servidor no acepte lectores nuevos.</string>
-    <string name="admin_invite_username">Usuario de Kavita</string>
-    <string name="admin_invite_username_placeholder">Su nombre de usuario exacto en Kavita</string>
-    <string name="admin_invite_username_help">Escribe el nombre exactamente como aparece en Kavita. Hasta 80 caracteres.</string>
     <string name="admin_invitation_for">Invitación para %1$s</string>
-    <string name="admin_invite_share">Comparte el código o el enlace con %1$s. Inicia sesión con su cuenta de Kavita; el código sirve una vez y caduca en una hora.</string>
     <string name="admin_creating">Creando…</string>
     <string name="admin_create_another">Crear otra</string>
     <string name="admin_create_invite">Crear invitación</string>
@@ -518,7 +509,6 @@
     <string name="admin_set_by_groups">Definidos por los grupos del proveedor de %1$s: %2$s. Si guardas un cambio aquí, pasan a definirse a mano.</string>
     <string name="admin_set_by_hand">Los definiste a mano. Los grupos del proveedor no los cambian.</string>
     <string name="admin_use_groups">Usar grupos</string>
-    <string name="admin_sign_in_email">Correo de inicio de sesión</string>
     <string name="admin_saved">Guardado.</string>
     <string name="admin_sign_in_email_note">Cuando %1$s inicie sesión en tu proveedor con este correo, y el proveedor lo haya verificado, esa cuenta quedará vinculada a su lector.</string>
     <string name="admin_provider_linked">Cuenta del proveedor vinculada</string>
@@ -537,7 +527,6 @@
     <string name="admin_email_in_use">Otro lector ya tiene ese correo.</string>
     <string name="admin_invalid_email">Eso no parece una dirección de correo.</string>
     <string name="admin_invalid_group_permissions">Nombra cada grupo una sola vez, con 128 caracteres como máximo.</string>
-    <string name="admin_sign_in_subtitle">Cómo inician sesión los lectores: tu proveedor de identidad, las contraseñas de Kavita y lo que puede hacer cada grupo del proveedor.</string>
     <string name="admin_identity_provider">Proveedor de identidad</string>
     <string name="admin_issuer">Emisor</string>
     <string name="admin_issuer_url">URL del emisor</string>
@@ -555,16 +544,9 @@
     <string name="admin_register_at_provider">Registra estas direcciones en tu proveedor:</string>
     <string name="admin_redirect_uri">URI de redirección</string>
     <string name="admin_backchannel_logout">Cierre de sesión por canal secundario</string>
-    <string name="admin_provider_removed">Quitado. Los lectores inician sesión con Kavita.</string>
     <string name="admin_provider_saved">Guardado. Los lectores pueden iniciar sesión con %1$s.</string>
-    <string name="admin_kavita_passwords">Contraseñas de Kavita</string>
-    <string name="admin_sign_in_with_kavita">Iniciar sesión con Kavita</string>
     <string name="admin_password_forced">El entorno del servidor lo mantiene activado (WORDPERCH_PASSWORD_SIGN_IN=on).</string>
-    <string name="admin_password_only">Los lectores inician sesión con su contraseña o clave de Kavita. Configura un proveedor para desactivarlo.</string>
-    <string name="admin_password_also">Los lectores pueden usar su contraseña o clave de Kavita además de %1$s.</string>
-    <string name="admin_provider_only">Los lectores solo inician sesión con %1$s. Un lector invitado se une igualmente una vez con Kavita.</string>
     <string name="admin_your_provider">tu proveedor</string>
-    <string name="admin_password_recovery">Si el proveedor deja de funcionar, define WORDPERCH_PASSWORD_SIGN_IN=on en el servidor para volver a iniciar sesión con Kavita.</string>
     <string name="admin_permissions_by_group">Permisos por grupo</string>
     <string name="admin_permissions_by_group_note">Cada inicio de sesión define los permisos de un lector según sus grupos. Un lector que está en varios obtiene todo lo que permita cualquiera de ellos. Los lectores que configuraste a mano en Lectores y dispositivos conservan tu elección.</string>
     <plurals name="admin_group_libraries">

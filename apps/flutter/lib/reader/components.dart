@@ -38,6 +38,7 @@ String humanError(Object e) {
     if (e.code == 'api_key_limit') {
       return 'You have 20 live keys. Revoke one you no longer use first.';
     }
+    if (_accountProblem(e.code) case final String problem) return problem;
     if (e.code == 'borrower_has_book') return 'They can already open it.';
     if (e.code == 'loan_age_limit') return 'It’s outside their age limit.';
     if (e.code == 'lending_off') {
@@ -75,6 +76,16 @@ String humanError(Object e) {
   }
   return 'That didn’t work. Please try again.';
 }
+
+String? _accountProblem(String code) => switch (code) {
+  'app_update_required' => 'Update the app to keep using this server.',
+  'library_account_in_use' =>
+    'Another reader here already uses that Kavita account.',
+  'last_sign_in_method' => 'Keep at least one way to sign in.',
+  'admin_account_protected' =>
+    'This is the admin’s own account. Get a code on the server computer first.',
+  _ => null,
+};
 
 class Pending<T> extends StatelessWidget {
   const Pending(

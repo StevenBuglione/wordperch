@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';
@@ -7,6 +9,7 @@ import '../data/wordperch_accounts.dart';
 import '../kit.dart';
 import 'components.dart';
 import 'connections/credentials.dart';
+import 'finish_account.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'linked_libraries.dart';
@@ -47,6 +50,11 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
   Future<void> connect() async {
     final linked = await connectReaderLibrary(context, session);
     if (linked && mounted) SessionHost.finish(context);
+  }
+
+  Future<void> finish() async {
+    final made = await finishAccount(context, widget.access.api, widget.reader);
+    if (made && mounted) SessionHost.finish(context);
   }
 
   Future<void> continueSetup() async {
@@ -124,7 +132,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                         ConnectionState.done when owner && phone =>
                           words.setupPhoneContinueAbout,
                         ConnectionState.done when owner =>
-                          'Your reading account is ready. Add a library or invite readers from Administration.',
+                          'Your account is ready. Add books or invite readers from Administration.',
                         ConnectionState.done when hasMembers || kavita =>
                           words.accessLibraryReady,
                         ConnectionState.done => words.accessLibraryMissing,
@@ -154,8 +162,8 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                           if (kavita) ...[
                             action(
                               stale
-                                  ? 'Reconnect Kavita'
-                                  : 'Connect your Kavita account',
+                                  ? words.kavitaReconnect
+                                  : words.kavitaConnect,
                               Icons.link,
                               connect,
                             ),
@@ -165,6 +173,15 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                       );
                     },
                   ),
+                  if (widget.reader.finishAccount) ...[
+                    action(
+                      context.words.finishAccountTitle,
+                      Icons.person_add_alt_1_outlined,
+                      () => unawaited(finish()),
+                      primary: true,
+                    ),
+                    gap(12),
+                  ],
                   if (owner && phone) ...[
                     action(
                       context.words.setupContinueSetup,
