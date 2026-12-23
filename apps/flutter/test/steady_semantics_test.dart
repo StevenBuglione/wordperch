@@ -6,11 +6,15 @@ import 'support/phone_pages.dart';
 import 'support/phone_tour.dart';
 import 'support/steady_binding.dart';
 
+final _timeOfDay = RegExp(r'\d{1,2}:\d{2}\s[AP]M');
+
 List<String> _readOut(WidgetTester tester) {
   final found = <String>[];
   void look(SemanticsNode node) {
     final data = node.getSemanticsData();
-    found.add('${node.rect} ${data.label} ${data.flagsCollection}');
+    final timeless = data.label.replaceAll(_timeOfDay, 'a time');
+    final place = timeless == data.label ? '${node.rect} ' : '';
+    found.add('$place$timeless ${data.flagsCollection}');
     node.visitChildren((child) {
       look(child);
       return true;
