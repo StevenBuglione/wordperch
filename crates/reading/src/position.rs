@@ -3,7 +3,7 @@ mod service;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::reading::checkpoint::{self, Checkpoint, CheckpointRequest, Receipt, Save};
 use wordperch_core::reading::kavita::{self, KavitaProgress, ProgressLocator};
-pub use wordperch_reading_api::position::{RecoveryCode, RecoveryPreview, Saved, TvSave};
+pub use wordperch_reading_api::position::{RecoveryCode, RecoveryPreview, Saved, Stopped, TvSave};
 use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
@@ -25,6 +25,25 @@ pub fn checkpoint(db: &Connection, user: &str, edition: &str) -> Result<Option<C
             },
         )
         .optional()?)
+}
+
+pub fn stopped(db: &Connection, since: i64, quiet_from: i64) -> Result<Vec<Stopped>> {
+    Ok(db
+        .prepare_cached(
+            "SELECT c.principal_id, e.series_id, max(c.saved_at) FROM reading_checkpoint c
+             JOIN reading_edition e ON e.id=c.edition_id
+             WHERE c.saved_at>=?1 AND NOT EXISTS
+                (SELECT 1 FROM reading_checkpoint n WHERE n.principal_id=c.principal_id AND n.saved_at>?2)
+             GROUP BY c.principal_id, e.series_id ORDER BY max(c.saved_at), c.principal_id, e.series_id",
+        )?
+        .query_map([since, quiet_from], |r| {
+            Ok(Stopped {
+                reader: r.get(0)?,
+                book: r.get(1)?,
+                at: r.get(2)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?)
 }
 
 pub fn section_text(db: &Connection, edition: &str, href: &str) -> Result<Option<String>> {

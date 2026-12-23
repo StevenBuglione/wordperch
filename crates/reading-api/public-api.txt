@@ -149,6 +149,7 @@ position::# [derive (Debug , Clone , Copy)] pub struct TvSave < 'a > { pub href 
 position::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Saved { Saved (Checkpoint) , Stale (Option < Checkpoint >) , Conflict , }
 position::# [derive (Debug , Clone , PartialEq , Eq)] pub struct RecoveryCode { pub code : String , pub expires_at : i64 , }
 position::# [derive (Debug , Clone , PartialEq , Eq)] pub struct RecoveryPreview { pub source_generation : i32 , pub href : String , pub offset : i32 , }
+position::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Stopped { pub reader : String , pub book : String , pub at : i64 , }
 position::trait Position< D : Db >
 position::trait Position< D : Db >::fn book_of (db : & D :: Conn , edition : & str) -> Result < Option < String > , D :: Failure >
 position::trait Position< D : Db >::fn checkpoint (db : & D :: Conn , user : & str , edition : & str) -> Result < Option < Checkpoint > , D :: Failure >
@@ -162,6 +163,7 @@ position::trait Position< D : Db >::fn restore_recovery (db : & D :: Conn , read
 position::trait Position< D : Db >::fn save (db : & D :: Conn , user : & str , edition : & str , operation : & str , expected : i32 , request : & CheckpointRequest ,) -> Result < Saved , D :: Failure >
 position::trait Position< D : Db >::fn save_tv (db : & D :: Conn , user : & str , edition : & str , save : TvSave < '_ >) -> Result < (bool , Checkpoint) , D :: Failure >
 position::trait Position< D : Db >::fn section_hrefs (db : & D :: Conn , edition : & str) -> Result < Vec < String > , D :: Failure >
+position::trait Position< D : Db >::fn stopped (db : & D :: Conn , since : i64 , quiet_from : i64) -> Result < Vec < Stopped > , D :: Failure >
 prepared::# [derive (Debug , Clone , Copy , PartialEq , Eq , Default)] pub struct Carried { pub moved : i32 , pub lost_place : bool , }
 prepared::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Section { pub href : String , pub text : String , pub sha256 : String , }
 prepared::# [derive (Debug , Clone)] pub struct Contents < 'a > { pub sections : & 'a [Section] , pub blocks : & 'a [wordperch_content :: blocks :: Block] , pub metadata : & 'a str , }
