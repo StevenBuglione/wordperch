@@ -115,11 +115,12 @@ fn server(cx: &Context<'_>) -> anyhow::Result<()> {
     );
     let file = c.unrecorded()?.get(owner, SERVER_FILE)?.expect(200)?;
     ensure!(file.raw.is_some_and(|(bytes, _)| bytes > 0), "the file is empty");
-    refused(
-        &c.put(owner, COLLECTOR, &json!({ "address": "ftp://collector.example" }))?,
-        400,
-        "invalid_collector",
-    )?;
+    for (address, code) in [
+        ("ftp://collector.example", "invalid_collector"),
+        ("http://8.8.8.8:4318", "collector_needs_https"),
+    ] {
+        refused(&c.put(owner, COLLECTOR, &json!({ "address": address }))?, 400, code)?;
+    }
     let set = json!({ "address": "http://127.0.0.1:9", "key": "conformance-collector" });
     let kept = c.put(owner, COLLECTOR, &set)?.expect(200)?;
     ensure!(

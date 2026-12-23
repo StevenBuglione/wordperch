@@ -126,7 +126,9 @@ async fn post(service: &Service, path: &'static str, body: Vec<u8>, rest: Durati
             _ => Err(Unsent::Never("The collector refused what the server sent.")),
         },
         Err(ServiceError::KeyRejected) => Err(Unsent::Never("The collector refused the key.")),
-        Err(ServiceError::Refused(_)) => Err(Unsent::Never("The collector's address can't be used.")),
+        Err(ServiceError::Refused(_)) => Err(Unsent::Never(
+            "The collector's address now leads to the internet. Enter one that starts with https://.",
+        )),
         Err(ServiceError::Timeout) => Err(Unsent::Again("The collector took too long.", rest)),
         Err(ServiceError::Failed(_)) => Err(Unsent::Again("The collector couldn't be reached.", rest)),
     }

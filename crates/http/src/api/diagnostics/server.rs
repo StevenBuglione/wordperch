@@ -9,7 +9,7 @@ use wordperch_accounts_api::devices::Devices as _;
 use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_contract::types as t;
 use wordperch_crypto::aad;
-use wordperch_net::service::{Entered, KeyHeader, Service};
+use wordperch_net::service::{Entered, KeyHeader, Reach, Service};
 use wordperch_signals::record;
 use wordperch_store::{Error, now};
 use wordperch_telemetry_api::{Collector, Erase, Problem, Records as _, Settings as _};
@@ -135,6 +135,23 @@ pub(super) async fn file<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resul
     Ok(super::file(bytes))
 }
 
+const NEEDS_HTTPS: &str = "collector_needs_https";
+
+fn unusable(address: &str) -> &'static str {
+    let secure = address
+        .trim()
+        .strip_prefix("http://")
+        .map(|rest| format!("https://{rest}"));
+    let only_plain = secure.is_some_and(|address| {
+        let entered = Entered {
+            address: &address,
+            ..Entered::default()
+        };
+        Service::new(&entered).is_ok()
+    });
+    if only_plain { NEEDS_HTTPS } else { "invalid_collector" }
+}
+
 pub(super) async fn collect<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     signed_in_owner(api, &call.parts).await?;
     let input: t::TelemetryCollectorInput = call.json(8_000, "invalid_collector").await?;
@@ -145,8 +162,15 @@ pub(super) async fn collect<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> 
         header: KeyHeader::Bearer,
         ca: None,
     };
-    if input.address.len() > 500 || Service::new(&entered).is_err() {
-        return Err(Stop::Reply(error(StatusCode::BAD_REQUEST, "invalid_collector")));
+    let refused = |code| Stop::Reply(error(StatusCode::BAD_REQUEST, code));
+    if input.address.len() > 500 {
+        return Err(refused("invalid_collector"));
+    }
+    let service = Service::new(&entered).map_err(|_| refused(unusable(&input.address)))?;
+    match service.reach().await {
+        Reach::Fine => {}
+        Reach::OnTheInternet => return Err(refused(NEEDS_HTTPS)),
+        Reach::NotFound => return Err(refused("collector_not_found")),
     }
     let sealed_key = match key {
         None => None,

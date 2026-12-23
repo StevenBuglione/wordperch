@@ -98,13 +98,18 @@ async fn nothing_is_sent_until_the_owner_enters_a_collector_and_nothing_after_it
 #[tokio::test]
 async fn a_collector_that_refuses_is_told_in_plain_words() {
     let house = House::new();
-    for address in ["ftp://collector.test", "not an address"] {
+    for (address, code) in [
+        ("ftp://collector.test", "invalid_collector"),
+        ("not an address", "invalid_collector"),
+        ("http://8.8.8.8:4318", "collector_needs_https"),
+        ("http://collector.invalid", "collector_not_found"),
+    ] {
         let refused = house
             .call("PUT", COLLECTOR, &house.owner, json!({ "address": address }))
             .await;
         assert_eq!(
             (refused.status, &refused.body["code"]),
-            (400, &json!("invalid_collector")),
+            (400, &json!(code)),
             "{address}"
         );
     }

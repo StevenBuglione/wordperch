@@ -86,12 +86,12 @@ The oldest go first. Deleted records are overwritten on disk.
 
 - **Backups** leave the file out. A restore turns development mode off and keeps today's collector setting, so an old backup never starts recording or sending again.
 - **A reader's export** doesn't include it. The reader has their own file for that.
-- **Deleting an account** deletes its records and settings. Deleting a chat deletes every development record about it. Deleting a note deletes the development records that hold its id or its text. Records of a deleted account or chat that a crash left behind go within the hour.
+- **Deleting an account** deletes its records and settings. Deleting a chat deletes every development record about it. Deleting a note deletes the development records that hold its id, its text or any earlier wording kept in its history (the last 200). A wording under 12 letters is too short to look for, so only the note's id finds it. Records of a deleted account or chat that a crash left behind go within the hour.
 - **AI and plugins** have no tool, permission or route to it, and neither have API keys.
 
 ## Sending to the owner's collector
 
-`PUT /api/v2/admin/diagnostics/collector` takes an address and an optional key. The server then posts OTLP as JSON to `/v1/traces`, `/v1/logs` and `/v1/metrics` there. The key is sealed with the installation key and never shown again. An `http` address is accepted, since most home collectors have no certificate, but then the key and the records cross the home network unencrypted. Redirects are not followed. Development records are never sent. If the collector is down, 32 waiting batches are kept, each is tried 4 times, and the page says what is wrong in plain words.
+`PUT /api/v2/admin/diagnostics/collector` takes an address and an optional key. The server then posts OTLP as JSON to `/v1/traces`, `/v1/logs` and `/v1/metrics` there. The key is sealed with the installation key and never shown again. The address must start with `https`, unless it is on the owner's own network. Most home collectors have no certificate, so plain `http` works for a private, link-local or loopback address, including the 100.64.0.0/10 range home VPNs such as Tailscale use. The server looks a name up when the owner enters it, and refuses `http` if any address it finds is on the internet (`collector_needs_https`), whatever the name ends in. A `.local` or single-label name that isn't answering yet is accepted, and another name that leads nowhere is refused (`collector_not_found`). The name is looked up and checked again at each connection, so one that moves to the internet later gets nothing, and the page then asks for an `https` address. With `http`, the key and the records cross the home network unencrypted. Redirects are not followed. Development records are never sent. If the collector is down, 32 waiting batches are kept, each is tried 4 times, and the page says what is wrong in plain words.
 
 ## One file
 
