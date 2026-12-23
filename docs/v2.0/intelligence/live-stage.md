@@ -95,7 +95,7 @@ The app sends one A2UI action, `touch`, with these fields:
 
 A voice agent that takes quiet context gets the touch as context. For any other voice the app sends `words` as an ordinary turn. If the voice can't be interrupted, the touch is marked "Next" and waits until it finishes. A control sends once the finger lifts, never while it moves.
 
-A voice without `typed`, such as Antigravity's, can take no words during a call, because its terminal accepts only the commands that start and stop it. The app doesn't offer it taps: names, words and places aren't buttons, and answers are plain text to say. What the picture does by itself still works, such as opening a line it already holds, turning the book's pages and moving a control. The voice learns the control's value from the result of its next `change`.
+A voice without `typed`, such as Antigravity's, can take no words during a call, because its terminal accepts only the commands that start and stop it. The app doesn't offer it taps: names, words and places aren't buttons, and answers are plain text to say. What the picture does by itself still works, such as opening a line it already holds, turning the book's pages and moving a control. A control changes the picture at once, but the voice only learns its value from the result of its next `change`. Until then it may go on speaking about the old value.
 
 ## The five kinds
 

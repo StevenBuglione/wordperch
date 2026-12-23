@@ -242,10 +242,10 @@ pub enum Output {
 
 impl Output {
     pub fn question(&self) -> Option<u32> {
-        match self {
-            Self::Heard { turn, text, last: true } if spoken(text) => Some(*turn),
-            _ => None,
-        }
+        let Self::Heard { turn, text, last: true } = self else {
+            return None;
+        };
+        spoken(text).then_some(*turn)
     }
 }
 

@@ -53,6 +53,10 @@ impl Tool {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is one independent thing the turn may use"
+)]
 pub struct Offers {
     pub book: bool,
     pub acts: bool,

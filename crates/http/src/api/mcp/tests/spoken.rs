@@ -179,6 +179,16 @@ impl Spoken {
     }
 }
 
+fn reading(tracked: bool) -> Reading {
+    Reading {
+        href: "two".into(),
+        offset: 100,
+        until: None,
+        tracked,
+        signed_in: Arc::new(|| true),
+    }
+}
+
 fn scope(db: &rusqlite::Connection, book: &str) -> Scope {
     <Tested as Services>::AiScope::read_scope::<crate::Ports<Tested>>(db, "r1", "e1", book).unwrap()
 }
@@ -205,7 +215,12 @@ impl<W: Stage> Spoken<W> {
         let read = book.map(|book| scope(world.db(), book));
         let place = read.as_ref().and_then(|read| read.up_to);
         let past = match &asked {
-            Some(asked) => Some(chat::past(world.api(), "r1", asked, place, &agent).await.ok().unwrap()),
+            Some(asked) => Some(
+                Box::pin(chat::past(world.api(), "r1", asked, place, &agent))
+                    .await
+                    .ok()
+                    .unwrap(),
+            ),
             None => None,
         };
         let (saves, earlier, model) = past.map_or_default(|past| (past.saves, past.earlier, past.model));
@@ -233,13 +248,7 @@ impl<W: Stage> Spoken<W> {
             actions: wordperch_harness_api::ACTIONS.map(str::to_owned).to_vec(),
             floor: world.api().floor.clone(),
             numbered: true,
-            reading: Reading {
-                href: "two".into(),
-                offset: 100,
-                until: None,
-                tracked: book.is_some(),
-                signed_in: Arc::new(|| true),
-            },
+            reading: reading(book.is_some()),
             live: true,
             limits: Limits::default(),
         };

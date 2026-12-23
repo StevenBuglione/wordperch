@@ -40,7 +40,7 @@ async fn voice_waits_for_the_owners_answer_and_passes_on_exactly_that() {
         assert_eq!(booth.asked().answer, Answer::Given(choice));
         assert_eq!(booth.refused(ANN).await, None);
 
-        let live = booth.voice().await.open(ANN, talk(), behind()).await.unwrap();
+        let live = booth.voice().await.open(ANN, talk(), Some(behind())).await.unwrap();
         live.close().await;
         assert_eq!(told(&booth), [serde_json::json!(choice)]);
         assert_eq!(booth.asked().answer, Answer::Passed(choice));
@@ -74,7 +74,7 @@ async fn an_account_that_already_answered_is_not_shown_as_wordperchs_choice() {
     let booth = booth().await;
     let voice = booth.on().await;
     booth.agy.program.account().first = First::Settled;
-    let live = voice.open(ANN, talk(), behind()).await.unwrap();
+    let live = voice.open(ANN, talk(), Some(behind())).await.unwrap();
     live.close().await;
     assert_eq!(booth.asked().answer, Answer::Elsewhere);
     assert!(code(booth.answer(true)).ends_with("agreement_changed"));
@@ -97,7 +97,7 @@ async fn an_unknown_or_changed_page_ends_the_start_with_plain_words() {
         ),
     ] {
         booth.agy.program.account().first = first;
-        let failure = voice.open(ANN, talk(), behind()).await.unwrap_err();
+        let failure = voice.open(ANN, talk(), Some(behind())).await.unwrap_err();
         assert_eq!(failure.problem, Problem::Unsupported);
         assert_eq!(failure.detail.as_deref(), Some(detail));
         assert_eq!(booth.agy.world.engine.containers(), before);

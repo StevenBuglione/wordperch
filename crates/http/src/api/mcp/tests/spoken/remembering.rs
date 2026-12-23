@@ -211,7 +211,7 @@ async fn the_agent_an_owners_voice_asks_remembers_and_forgets_as_in_a_typed_chat
         text: "Hello again.".into(),
     }];
     let picks = vec![ModelChoice::account("account:small")];
-    let desk = helper(&world.api, &"A".repeat(43), about, picks, &earlier)
+    let desk = Box::pin(helper(&world.api, &"A".repeat(43), about, picks, &earlier))
         .await
         .unwrap();
     let ask = |text: &str, tools: Arc<Heard>, steps: Vec<Step>| {

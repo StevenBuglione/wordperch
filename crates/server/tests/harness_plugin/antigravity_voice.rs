@@ -141,13 +141,13 @@ impl LiveTools for Screen {
     fn opened(&self, _chapter: i64) {}
 }
 
-pub(super) fn behind() -> Option<Behind> {
-    Some(Behind {
+pub(super) fn behind() -> Behind {
+    Behind {
         book: Some(BOOK.into()),
         thread: Some(THREAD.into()),
         id: TALK.into(),
         tools: Arc::new(Screen),
-    })
+    }
 }
 
 pub(super) fn code(refused: Result<(), Error>) -> &'static str {
@@ -243,7 +243,7 @@ impl Booth {
 }
 
 pub(super) async fn problem(voice: &Arc<dyn VoiceAgent>, reader: &str) -> Problem {
-    voice.open(reader, talk(), behind()).await.unwrap_err().problem
+    voice.open(reader, talk(), Some(behind())).await.unwrap_err().problem
 }
 
 async fn ended(live: &mut Box<dyn Talking>) -> Problem {
@@ -305,7 +305,7 @@ async fn a_conversation_has_the_chats_tools_and_book_and_types_only_the_voice_co
     let unpacker = format!("sha256:{}", sha256(b"prepare"));
     booth.agy.world.engine.program(&unpacker, Arc::new(UnpacksLines));
     let voice = booth.on().await;
-    let mut live = voice.open(ANN, talk(), behind()).await.unwrap();
+    let mut live = voice.open(ANN, talk(), Some(behind())).await.unwrap();
     assert_eq!(
         problem(&voice, ANN).await,
         Problem::Unavailable,
@@ -398,7 +398,7 @@ async fn turning_voice_off_ends_the_conversation_that_is_running() {
     let booth = booth().await;
     let voice = booth.on().await;
     let before = booth.agy.world.engine.containers();
-    let mut live = voice.open(ANN, talk(), behind()).await.unwrap();
+    let mut live = voice.open(ANN, talk(), Some(behind())).await.unwrap();
     booth.accounts.end_owner_voice(&booth.id).unwrap();
     assert_eq!(ended(&mut live).await, Problem::NotAllowed);
     assert!(live.heard().await.is_none());
@@ -440,7 +440,7 @@ async fn a_chat_waits_its_turn_and_signing_out_ends_the_conversation() {
         connections.run(ANN, asked, &plain)
     };
     asked().await.unwrap();
-    let mut live = voice.open(ANN, talk(), behind()).await.unwrap();
+    let mut live = voice.open(ANN, talk(), Some(behind())).await.unwrap();
     assert!(asked().await.is_err(), "the account is in a conversation");
     let leaves = Arc::clone(&connections);
     let leaving = tokio::spawn(async move { leaves.disconnect(ANN).await });

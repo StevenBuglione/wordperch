@@ -422,12 +422,11 @@ impl Live<'_> {
                     return self.works(socket, WorkState::Started).await;
                 }
             }
+            Output::Answer { answer, .. } if !self.answers.wanted(answer) => {}
             Output::Answer { answer, text, last } => {
-                if self.answers.wanted(answer) {
-                    self.answered(socket, answer, &text, last).await;
-                    if last && self.asked.is_some() {
-                        return self.works(socket, WorkState::Finished).await;
-                    }
+                self.answered(socket, answer, &text, last).await;
+                if last && self.asked.is_some() {
+                    return self.works(socket, WorkState::Finished).await;
                 }
             }
             Output::Audio { answer, pcm } => {
