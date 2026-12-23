@@ -177,6 +177,12 @@ void main() {
     expect(await writer.bear(), isTrue);
   });
 
+  test('a page can still be left after the talk is gone', () {
+    final note = OpenNote(desk.reach)..turn((page: 'p', block: null));
+    note.dispose();
+    expect(() => note.leave('p'), returnsNormally);
+  });
+
   test('a long line shows its end, from a whole sentence or word', () {
     expect(spokenTail(' Short. '), 'Short.');
     final long = '${'word ' * 30}ends here. She waited by the gate.';

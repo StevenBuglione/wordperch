@@ -6,14 +6,22 @@ class OpenNote extends ChangeNotifier {
   OpenNote(this._reach);
   final Future<bool> Function(String page, String change, int revision) _reach;
   NoteSpot? _at;
+  bool _closed = false;
   Future<void> Function()? settled;
 
   NoteSpot? get at => _at;
 
   void turn(NoteSpot? next) {
-    if (next == _at) return;
+    if (_closed || next == _at) return;
     _at = next;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    settled = null;
+    super.dispose();
   }
 
   void leave(String page) {
