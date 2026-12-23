@@ -37,6 +37,7 @@ fn live(tools: &Arc<dyn LiveTools>) -> Live {
         write: tool.changes,
         schema: serde_json::from_str(&tool.schema).unwrap_or_default(),
         idempotent: !tool.changes,
+        removes: false,
     });
     let (asked, asking) = (Arc::clone(tools), Arc::clone(tools));
     Live {

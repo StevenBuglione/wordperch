@@ -3,6 +3,8 @@ mod acts;
 mod marks;
 mod notebook;
 mod quote;
+mod shelves;
+mod study;
 mod turn;
 
 use rusqlite::Connection;
@@ -32,6 +34,7 @@ use crate::Services;
 use marks::{bookmark, create_note};
 use notebook::{distinct, note, notes_of, titles, visible};
 use quote::{Quoted, find_read, is_high_surrogate, quote, unit};
+use shelves::Change;
 pub(super) use turn::turn;
 
 enum Fail {
@@ -94,6 +97,13 @@ async fn run<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, call: &Call) 
         "get_study_cards" => cards(api, access, &args).await?,
         "create_note" => create_note(api, access, &args).await?,
         "add_bookmark" => bookmark(api, access, &args).await?,
+        "recap" => Box::pin(study::recap(api, access, &args)).await?,
+        "list_shelves" => shelves::list(api, access).await?,
+        "get_shelf" => Box::pin(shelves::books(api, access, &args)).await?,
+        "create_collection" => shelves::create(api, access, &args).await?,
+        "add_to_collection" => shelves::change(api, access, &args, Change::Add).await?,
+        "remove_from_collection" => shelves::change(api, access, &args, Change::Remove).await?,
+        "start_study_session" => Box::pin(study::start(api, access, &args)).await?,
         "get_book" => to_json(&agent_book(api, access, &args).await?)?,
         "get_reading_position" => to_json(&agent_book(api, access, &args).await?.position())?,
         _ => return Err(Fail::Stop(super::super::account::misrouted())),

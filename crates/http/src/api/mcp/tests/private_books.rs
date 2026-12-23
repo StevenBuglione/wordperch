@@ -5,6 +5,7 @@ use axum::body::Body;
 use wordperch_mcp_api::tools::{Offers, Tools as _};
 
 use super::super::{Route, serve};
+use super::shelves::{SHELF, shelve};
 use super::*;
 use crate::Tested;
 use crate::api::ai::space::tests::script::{Step, say};
@@ -72,20 +73,31 @@ pub(super) fn library() -> Space {
     world
 }
 
-struct Agent<'a> {
+pub(super) struct Agent<'a> {
     world: &'a Space,
     token: String,
 }
 
 impl<'a> Agent<'a> {
-    fn new(world: &'a Space) -> Self {
-        let token = format!("wpa_{}", "A".repeat(43));
+    pub(super) fn new(world: &'a Space) -> Self {
+        Self::named(world, ANN, "Agent", true)
+    }
+
+    pub(super) fn named(world: &'a Space, reader: &str, label: &str, changes: bool) -> Self {
+        let made = world.count("SELECT count(*) FROM api_key");
+        let token = format!("wpa_{made}{}", "A".repeat(42));
         world
             .db
             .execute(
                 "INSERT INTO api_key(id,principal_id,label,hint,verifier,allow_changes,created_at)
-                 VALUES('key','r1','Agent','A',?,1,1)",
-                [wordperch_crypto::tokens::verifier(&token).as_slice()],
+                 VALUES('key'||?1,?2,?3,'A',?4,?5,1)",
+                rusqlite::params![
+                    made,
+                    reader,
+                    label,
+                    wordperch_crypto::tokens::verifier(&token).as_slice(),
+                    changes
+                ],
             )
             .unwrap();
         Self { world, token }
@@ -105,14 +117,14 @@ impl<'a> Agent<'a> {
         serde_json::from_slice(&bytes).unwrap()
     }
 
-    async fn calls(&self, tool: &str, arguments: &Value) -> Value {
+    pub(super) async fn calls(&self, tool: &str, arguments: &Value) -> Value {
         let params = json!({"name": tool, "arguments": arguments});
         self.asks(&json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}))
             .await["result"]
             .clone()
     }
 
-    async fn tools(&self) -> Vec<String> {
+    pub(super) async fn tools(&self) -> Vec<String> {
         let listed = self
             .asks(&json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}))
             .await;
@@ -137,6 +149,12 @@ fn agents_ways(tool: &str) -> Vec<Value> {
         "get_study_cards" => vec![json!({}), json!({"due_only": true})],
         "create_note" => vec![json!({"book_id": OTHER_BOOK, "quote": "Zyra walked past", "note": "Hm."})],
         "add_bookmark" => vec![book, json!({"book_id": OTHER_BOOK, "quote": "Zyra walked past"})],
+        "recap" => vec![book, json!({"book_id": OTHER_BOOK, "from": 1, "to": 1})],
+        "list_shelves" => vec![json!({})],
+        "get_shelf" => vec![json!({"shelf_id": SHELF}), json!({"shelf_id": SHELF, "offset": 1})],
+        "create_collection" => vec![json!({"name": "River books"})],
+        "add_to_collection" | "remove_from_collection" => vec![json!({"shelf_id": SHELF, "book_id": OTHER_BOOK})],
+        "start_study_session" => vec![book],
         new => panic!("say here how an agent could ask {new} about a private book"),
     }
 }
@@ -144,9 +162,10 @@ fn agents_ways(tool: &str) -> Vec<Value> {
 #[tokio::test]
 async fn an_agent_learns_nothing_of_a_private_book_from_any_tool() {
     let world = library();
+    shelve(&world, ANN, SHELF, &[BOOK, OTHER_BOOK]);
     let agent = Agent::new(&world);
     let tools = agent.tools().await;
-    assert_eq!(tools.len(), 10);
+    assert_eq!(tools.len(), 17);
     let mut open = String::new();
     for tool in &tools {
         for arguments in agents_ways(tool) {
@@ -161,7 +180,17 @@ async fn an_agent_learns_nothing_of_a_private_book_from_any_tool() {
 
     hide(&world, OTHER_BOOK);
     let kept = |table: &str| world.count(&format!("SELECT count(*) FROM {table} WHERE book_id='{OTHER_BOOK}'"));
-    let before = (kept("reader_note"), kept("reader_bookmark"), kept("agent_activity"));
+    let all = || {
+        [
+            "reader_note",
+            "reader_bookmark",
+            "agent_activity",
+            "reader_shelf_book",
+            "reader_study",
+        ]
+        .map(kept)
+    };
+    let before = all();
     for tool in &tools {
         for arguments in agents_ways(tool) {
             let told = agent.calls(tool, &arguments).await;
@@ -178,8 +207,7 @@ async fn an_agent_learns_nothing_of_a_private_book_from_any_tool() {
             assert_eq!(told["isError"], !expected.is_null(), "{tool} {arguments}: {told}");
         }
     }
-    let after = (kept("reader_note"), kept("reader_bookmark"), kept("agent_activity"));
-    assert_eq!(before, after, "nothing was added to it");
+    assert_eq!(before, all(), "nothing was added to it");
     let books = agent.calls("search_library", &json!({})).await;
     let books = books["structuredContent"]["books"].as_array().unwrap().clone();
     assert!(books.iter().any(|book| book["id"] == BOOK), "{books:?}");

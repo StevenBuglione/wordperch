@@ -27,17 +27,36 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   | `list_highlights` | Highlights, with the reader's words where they wrote any |
   | `get_study_cards` | Study cards from the reader's notes, soonest due first |
   | `get_passage` | A short quote, from read text only (see below) |
+  | `recap` | Material for a recap of a chapter range up to the reader's place: how each chapter opens and leaves off, and who is in it. The agent writes the recap with its own model. |
+  | `list_shelves` | The reader's own collections and smart shelves, by name and kind |
+  | `get_shelf` | The books on one of them, 30 at a time |
 
-  With **Allow changes** on, the token also lists `create_note` and `add_bookmark`. With it off, those tools aren't listed, and a call to one is a JSON-RPC `-32602` error, not a write. No tool deletes or overwrites anything, so no tool needs a confirmation step. Every tool declares `readOnlyHint`, `destructiveHint: false` and `openWorldHint: false`.
+  With **Allow changes** on, the token also lists these. With it off, they aren't listed, and a call to one is a JSON-RPC `-32602` error, not a write.
+
+  | Tool | Does |
+  | --- | --- |
+  | `create_note`, `add_bookmark` | Adds a note or bookmark on a read passage |
+  | `create_collection` | Makes a collection only the reader sees. A collection of theirs with the same name is returned instead of a second one. |
+  | `add_to_collection`, `remove_from_collection` | Puts one book in a collection or takes it out. Each undoes the other, and a repeated call changes nothing. |
+  | `start_study_session` | Starts a quiz for the reader to answer in WordPerch, or keeps the one they have open |
+
+  No tool deletes or overwrites what the reader wrote, so no tool needs a confirmation step. Every tool declares `readOnlyHint`, `destructiveHint` and `openWorldHint: false`. Only `remove_from_collection` declares `destructiveHint: true`, so a careful client asks first.
+- **Shelves.** An agent reaches the reader's own shelves only, never one another reader shares with them. It can't delete, rename or share a shelf, and can't change a smart shelf (`shelf_fills_itself`). No answer counts the books on a shelf. A book the reader joined from two copies is one book on a shelf, whichever id is used.
+- **The owner's AI accounts.** No tool an outside agent has can use one. `start_study_session` always asks for the questions WordPerch makes from the book itself, and fails rather than fall back to an account. It returns how many questions there are and how many are answered, not the questions. `recap` returns book text for the agent's own model to work from. So there is no daily or monthly AI limit to spend, and nothing is recorded against one.
+- **A note's author.** A note made with `create_note` keeps the token's label as its `author`, in `reader_note.author` since migration 115. The agent can't send a name: `author` is an unknown argument, and the reader's own API refuses the field too.
+  - The name is a copy, so it stays when the token is revoked, when the reader edits the note, and through a restore. When two notes are merged, the kept note keeps its author.
+  - Notes, the notebook, exports and the archive carry it. It goes with the note when the account is deleted. A note without one is the reader's own.
+  - Notes agents made before migration 115 have no author: the log doesn't say which note a line is about.
 - **The spoiler fence.** Book text reaches an agent only from the reader's confirmed reading: the same [`confirmed_reach`](../../../crates/reading/src/evidence.rs) prefix that limits Ask and study.
   - `get_passage` refuses an offset past that prefix and cuts at the reader's place.
   - A note's quote and a bookmark's quote must be found in read text. A bookmark without a quote goes at the reader's saved place.
 - **Books private from AI.** For an agent, a book the reader keeps private from AI doesn't exist.
   - `search_library`, `list_notes`, `list_highlights` and `get_study_cards` leave it out, and no answer says that something was left out. The tools' own descriptions say that private books are never listed.
   - Any tool given its id answers `book_private_from_ai`, with no title or other detail. `get_note` answers `note_not_found` for a note in it. Nothing is written to it.
+  - `get_shelf` leaves it out before it counts a page, so its pages and `more` are the same as if the book weren't on the shelf.
   - The check runs before every tool that takes a `book_id`, under every id the book goes by when the reader has joined two copies. It counts from the next call after the reader changes the switch.
   - Chats follow the same rule: see [what a chat leaves out](../intelligence/book-space.md#books-private-from-ai).
-- **No full-book export.** `get_passage` returns at most 2,000 characters a call. Each token may quote at most 12,000 characters of one book in 24 hours. After that it gets `passage_allowance_used`. Each quote is logged against the token with its length, so the reader sees what was quoted. Notes, highlights and metadata are the reader's own data and have no allowance.
+- **No full-book export.** `get_passage` returns at most 2,000 characters a call. Each token may quote at most 12,000 characters of one book in 24 hours. After that it gets `passage_allowance_used`. `recap` counts against the same allowance and returns at most 6,000 characters a call. A range that needs more gets `recap_too_wide`. Each quote is logged against the token with its length, so the reader sees what was quoted. Notes, highlights and metadata are the reader's own data and have no allowance.
 - **Writes.** `create_note` adds a note on a read passage. The reader sees it with their own notes, and study can use it. `add_bookmark` bookmarks a read quote or the reader's place. Each change is recorded under the token that made it: tool, book, a one-line summary and the time.
 - **Limits.** All agent calls, including refused ones, share one server-wide limit of 300 a minute. Request bodies are capped at 64 KB. Answers carry `Cache-Control: no-store`. A browser page from another site is refused: its `Origin` must match the server's own host.
 
@@ -145,7 +164,7 @@ The words are matched in English and Spanish. A request in another language gets
 - **The official MCP Rust SDK (`rmcp`) as the server.** The protocol subset WordPerch needs is small: `initialize`, `ping`, `tools/list` and `tools/call` over stateless HTTP, at the server's configured base path. It is a hand-written JSON-RPC layer in [`wordperch_mcp::rpc`](../../../crates/mcp/src/rpc.rs), so every reply matches its recorded vectors byte for byte. The official `rmcp` **client** is a test dependency and serves as the stand-in agent (`wordperch_testkit::mcp`), so interoperability is checked against the reference implementation.
 - **OAuth 2.1 authorization (the MCP authorization spec).** Some clients can sign in this way without pasting a token. It would need an authorization server, dynamic client registration and consent screens. Readers already understand per-app passwords from #129. A token per agent gives the same revocable, labelled, per-reader grant. OAuth is listed under Later.
 - **Propose-only writes ([#106](https://github.com/StevenBuglione/wordperch/issues/106)).** #106 suggests that plugins propose changes and the reader accepts them. For this slice the owner chose direct writes behind a per-token switch that is off by default:
-  - the two writes only add;
+  - the writes only add, or move a book in or out of a collection;
   - each is logged under the token;
   - the reader can delete a note or bookmark as usual.
 
@@ -171,9 +190,9 @@ The words are matched in English and Spanish. A request in another language gets
 ## Acceptance criteria
 
 1. A reader makes, labels and revokes tokens in Settings. Each secret is shown once and stored hashed. A token opens only `/mcp`, and the reader's other credentials don't.
-2. An MCP client connects over Streamable HTTP and lists the eight read tools. It lists the two write tools only when the token's Allow changes is on.
+2. An MCP client connects over Streamable HTTP and lists the read tools. It lists the tools that change something only when the token's Allow changes is on.
 3. Every tool keeps to the reader's libraries, owner narrowing and age limit, and never shows another reader's data. When the owner turns AI off for the reader, their agents stop.
-4. Book text comes only from confirmed reading: at most 2,000 characters a call and 12,000 per token per book a day, and nothing at all about a book marked private from AI.
+4. Book text comes only from confirmed reading: at most 2,000 characters a passage, 6,000 a recap and 12,000 per token per book a day, and nothing at all about a book marked private from AI.
 5. Notes and bookmarks are created only from read text, only with Allow changes on, and each is logged under the token.
 6. A page explains how to connect Claude Desktop and other clients.
 
@@ -192,6 +211,8 @@ The conformance suite's MCP scenarios ([`suite/mcp.rs`](../../../crates/conforma
 
 [`mcp/tests/private_books.rs`](../../../crates/http/src/api/mcp/tests/private_books.rs) makes a book private and calls every tool an agent or a chat has, and reads everything a provider receives, looking for the book's title, author, id, text and notes. It takes the tools from the server's own list, so a new tool fails the test until someone says how it could be asked about a private book.
 
+[`mcp/tests/shelves.rs`](../../../crates/http/src/api/mcp/tests/shelves.rs) and [`mcp/tests/study.rs`](../../../crates/http/src/api/mcp/tests/study.rs) cover the shelf, study and recap tools and a note's author ([#203](https://github.com/StevenBuglione/wordperch/issues/203)). They compare whole answers with and without a private book, and with different text ahead of the reader. They also check that starting a quiz writes to no AI table and asks no model.
+
 The Settings routes are in the [HTTP contract](../../../contracts/v2/setup.openapi.json), which `cargo xtask contract` writes from the server's own types.
 
 No desktop AI app was run against a live server for this slice. [Connecting an AI app](mcp-clients.md) records the client settings to use.
@@ -202,5 +223,3 @@ No desktop AI app was run against a live server for this slice. [Connecting an A
 - Resources for a book's notes, and change notifications.
 - A reader-reviewed queue for agent changes, if #106 settles on proposals.
 - Agent tokens as one kind of #149's scoped keys.
-- Notes that carry the agent as their author in the notebook, beside the per-token log.
-- The issue's other proposed tools: shelves and collections, and starting a study session or recap.

@@ -234,7 +234,7 @@ fn rows<S: Services>(
     Ok((found.rows.into_iter().take(take).collect(), next))
 }
 
-fn shelf_query<S: Services>(
+pub(super) fn shelf_query<S: Services>(
     db: &Connection,
     owner: Owner<'_>,
     id: &str,

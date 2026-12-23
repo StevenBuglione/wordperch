@@ -298,7 +298,10 @@ where
     let tools = field(&list, "/result/tools");
     for tool in some("the tools", tools.as_array())? {
         assert!(field(tool, "/inputSchema").is_object(), "{tool}");
-        assert_eq!(field(tool, "/annotations/destructiveHint"), false, "{tool}");
+        let removes = field(tool, "/name")
+            .as_str()
+            .is_some_and(|name| name.starts_with("remove_"));
+        assert_eq!(field(tool, "/annotations/destructiveHint"), removes, "{tool}");
         assert_eq!(field(tool, "/annotations/openWorldHint"), false, "{tool}");
     }
     Ok(())
@@ -480,6 +483,7 @@ where
         write: false,
         schema: json!({ "type": "object", "properties": { "query": {}, "limit": {}, "exact": {} } }),
         idempotent: true,
+        removes: false,
     };
     let values = [
         ("query".to_owned(), Json::String("  ".to_owned())),
