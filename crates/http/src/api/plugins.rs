@@ -73,7 +73,7 @@ impl<S: Services> Api<S> {
         match self.plugins.0.get_or_try_init(|| Box::pin(build(self))).await {
             Ok(plugins) => Some(plugins.clone()),
             Err(why) => {
-                tracing::warn!("the plugin host could not be built: {why}");
+                tracing::warn!(%why, "the plugin host could not be built");
                 None
             }
         }
@@ -102,7 +102,7 @@ async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins<S>, String> {
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())?;
     if let Err(why) = host.reconcile().await {
-        tracing::warn!("the plugins folder could not be read: {why}");
+        tracing::warn!(%why, "the plugins folder could not be read");
     }
     host.watch();
     let shelf = api.config.plugins.shelf.clone();

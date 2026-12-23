@@ -1,3 +1,4 @@
+use crate::watched::Watched as _;
 use reqwest::header::CONTENT_TYPE;
 use serde::Deserialize;
 use wordperch_library_provider_api::{LibraryCollection, Person, ProgressLocator, SeriesMetadata, SeriesRef};
@@ -80,7 +81,7 @@ impl Kavita {
             .header("x-api-key", key)
             .header(CONTENT_TYPE, "application/json")
             .body(body)
-            .send()
+            .asked("newest_series")
             .await;
         let (rows, pagination): (Vec<Obj<Row>>, _) = reply_with_header(sent, "Pagination").await?;
         let info = match pagination {
@@ -110,7 +111,7 @@ impl Kavita {
             self.http
                 .get(format!("{}?role=3", self.endpoint("Metadata/people-by-role")))
                 .header("x-api-key", key)
-                .send()
+                .asked("writers")
                 .await,
         )
         .await?;
@@ -128,7 +129,7 @@ impl Kavita {
             self.http
                 .get(self.endpoint("Collection"))
                 .header("x-api-key", key)
-                .send()
+                .asked("collections")
                 .await,
         )
         .await?;
@@ -148,7 +149,7 @@ impl Kavita {
         url.query_pairs_mut()
             .append_pair("queryString", query)
             .append_pair("includeChapterAndFiles", "false");
-        let Obj(found): Obj<Search> = reply(self.http.get(url).header("x-api-key", key).send().await).await?;
+        let Obj(found): Obj<Search> = reply(self.http.get(url).header("x-api-key", key).asked("search").await).await?;
         Ok(found
             .series
             .into_iter()
@@ -162,7 +163,7 @@ impl Kavita {
             self.http
                 .get(format!("{}?seriesId={series}", self.endpoint("Series/metadata")))
                 .header("x-api-key", key)
-                .send()
+                .asked("metadata")
                 .await,
         )
         .await?;
@@ -181,7 +182,7 @@ impl Kavita {
             .http
             .get(format!("{}?chapterId={chapter}", self.endpoint("Reader/get-progress")))
             .header("x-api-key", key)
-            .send()
+            .asked("progress")
             .await;
         let progress = match reply::<Obj<ReaderProgress>>(sent).await {
             Ok(Obj(p)) => p,

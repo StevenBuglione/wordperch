@@ -16,6 +16,8 @@ use crate::imports::{Caller, Env, State};
 use wordperch_contract::types::PluginData;
 pub use wordperch_plugins_api::running::{CALL_TIMEOUT, CallError, LOOKUP_TIMEOUT, RENDER_TIMEOUT};
 use wordperch_plugins_api::types::Contributions;
+use wordperch_signals::event::{self, Outcome};
+use wordperch_signals::{Label, Name};
 
 mod aloud;
 
@@ -212,7 +214,7 @@ impl Running {
         limit: Duration,
     ) -> Result<endpoints::Response, CallError> {
         request.caller = types::Caller::from(caller);
-        self.call(caller, limit, async |store, plugin| {
+        self.call("handle", caller, limit, async |store, plugin| {
             plugin.wordperch_plugin_endpoints().call_handle(store, &request).await
         })
         .await
@@ -227,7 +229,7 @@ impl Running {
         limit: Duration,
     ) -> Result<Option<String>, CallError> {
         request.caller = types::Caller::from(caller);
-        self.call(caller, limit, async |store, plugin| {
+        self.call("render", caller, limit, async |store, plugin| {
             plugin.wordperch_plugin_views().call_render(store, view, &request).await
         })
         .await
@@ -242,7 +244,7 @@ impl Running {
         limit: Duration,
     ) -> Result<Option<String>, CallError> {
         action.request.caller = types::Caller::from(caller);
-        self.call(caller, limit, async |store, plugin| {
+        self.call("act", caller, limit, async |store, plugin| {
             plugin.wordperch_plugin_views().call_act(store, view, &action).await
         })
         .await
@@ -256,7 +258,7 @@ impl Running {
         event: &ReaderEvent,
         limit: Duration,
     ) -> Result<Result<(), HookFailure>, CallError> {
-        self.call(caller, limit, async |store, plugin| {
+        self.call("deliver", caller, limit, async |store, plugin| {
             plugin.wordperch_plugin_hooks().call_deliver(store, hook, event).await
         })
         .await
@@ -268,7 +270,7 @@ impl Running {
         query: &BookQuery,
         limit: Duration,
     ) -> Result<Vec<MetadataCandidate>, CallError> {
-        self.call(&Caller::Plugin, limit, async |store, plugin| {
+        self.call("lookup", &Caller::Plugin, limit, async |store, plugin| {
             plugin
                 .wordperch_plugin_metadata()
                 .call_lookup(store, source, query)
@@ -279,7 +281,7 @@ impl Running {
     }
 
     pub async fn ready(&self, caller: &Caller, assistant: &str, limit: Duration) -> Result<bool, CallError> {
-        self.call(caller, limit, async |store, plugin| {
+        self.call("ready", caller, limit, async |store, plugin| {
             plugin.wordperch_plugin_assistants().call_ready(store, assistant).await
         })
         .await
@@ -292,7 +294,7 @@ impl Running {
         passage: &assistants::Passage,
         limit: Duration,
     ) -> Result<assistants::Question, CallError> {
-        self.call(caller, limit, async |store, plugin| {
+        self.call("study_question", caller, limit, async |store, plugin| {
             plugin
                 .wordperch_plugin_assistants()
                 .call_study_question(store, assistant, passage)
@@ -310,7 +312,7 @@ impl Running {
         language: &str,
         limit: Duration,
     ) -> Result<assistants::Summary, CallError> {
-        self.call(caller, limit, async |store, plugin| {
+        self.call("chapter_summary", caller, limit, async |store, plugin| {
             plugin
                 .wordperch_plugin_assistants()
                 .call_chapter_summary(store, assistant, passage, language)
@@ -321,7 +323,7 @@ impl Running {
     }
 
     pub async fn tick(&self, name: &str) -> Result<(), CallError> {
-        self.call(&Caller::Plugin, CALL_TIMEOUT, async |store, plugin| {
+        self.call("tick", &Caller::Plugin, CALL_TIMEOUT, async |store, plugin| {
             plugin.wordperch_plugin_schedules().call_tick(store, name).await
         })
         .await
@@ -330,6 +332,7 @@ impl Running {
 
     async fn call<R>(
         &self,
+        name: &'static str,
         caller: &Caller,
         limit: Duration,
         call: impl AsyncFnOnce(&mut Store<State>, &WordperchPlugin) -> wasmtime::Result<R>,
@@ -356,7 +359,15 @@ impl Running {
             *guard = Some(live);
             Ok(answer)
         });
-        outcome.await.unwrap_or(Err(CallError::Timeout))
+        let started = Instant::now();
+        let answer = outcome.await.unwrap_or(Err(CallError::Timeout));
+        wordperch_signals::send(event::Plugin {
+            plugin: Name::of(&self.env.id),
+            call: Label::new(name),
+            outcome: Outcome::from_ok(answer.is_ok()),
+            took: started.elapsed(),
+        });
+        answer
     }
 
     async fn fresh(&self, caller: &Caller, deadline: Instant) -> Result<Live, CallError> {

@@ -50,7 +50,7 @@ impl From<Told> for Answer {
     }
 }
 
-pub(in super::super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> String {
+pub(super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> String {
     let id = grant.begin();
     let event = |state: &'static str, summary: Option<String>| ToolEvent {
         call_id: id.clone().unwrap_or_else(|| "over-budget".to_owned()),

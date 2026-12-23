@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use rusqlite::{Connection, OpenFlags, OptionalExtension as _, Transaction, params};
+use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension as _, Transaction, params};
 use serde_json::{Map, Value};
 use wordperch_signals::hub::{self, Forget};
 use wordperch_signals::metric::{self, Histogram, Sample};
@@ -88,6 +88,13 @@ fn private(path: &Path) -> std::io::Result<()> {
         .mode(0o600)
         .open(path)
         .map(drop)
+}
+
+fn in_use(error: &rusqlite::Error) -> bool {
+    matches!(
+        error.sqlite_error_code(),
+        Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked)
+    )
 }
 
 fn discard(path: &Path) {
@@ -337,11 +344,14 @@ impl Records for Kept {
         fs::create_dir_all(folder)?;
         let path = folder.join(FILE);
         private(&path)?;
-        let db = prepared(&path).or_else(|_| {
-            discard(&path);
-            private(&path)?;
-            prepared(&path).map_err(RecordsError::from)
-        })?;
+        let db = match prepared(&path) {
+            Err(error) if !in_use(&error) => {
+                discard(&path);
+                private(&path)?;
+                prepared(&path)?
+            }
+            other => other?,
+        };
         Ok(Self {
             path,
             version: version.to_owned(),
@@ -505,13 +515,14 @@ impl Records for Kept {
     fn named(&self) -> Result<Named> {
         let db = self.reading()?;
         let mut readers = db.prepare("SELECT DISTINCT reader FROM record WHERE reader IS NOT NULL")?;
-        let mut threads = db.prepare("SELECT DISTINCT thread FROM record WHERE thread IS NOT NULL")?;
+        let mut threads =
+            db.prepare("SELECT DISTINCT reader, thread FROM record WHERE reader IS NOT NULL AND thread IS NOT NULL")?;
         Ok(Named {
             readers: readers
                 .query_map([], |row| row.get(0))?
                 .collect::<rusqlite::Result<_>>()?,
             threads: threads
-                .query_map([], |row| row.get(0))?
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
                 .collect::<rusqlite::Result<_>>()?,
         })
     }

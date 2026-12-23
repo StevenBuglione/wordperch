@@ -24,11 +24,11 @@ use wordperch_notify_api::hooks::Hooks as _;
 use wordperch_notify_api::targets::{Book, Chapter, Event, Highlight, NOTE_CHARS, Note, QUOTE_CHARS, Quiz};
 use wordperch_store::{Error, now};
 
-use super::Api;
 use super::account::{Call, Private, Stop, finish, no_content, ok, trusted, untrusted};
 use super::book::with_book;
 use super::catalog::{scheduled, with_upstream};
 use super::support::{cookie, failure_after_private, private_json};
+use super::{Api, diagnostics};
 use crate::Services;
 
 const READER_COOKIE: &str = "wordperch-reader";
@@ -308,7 +308,7 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
     let api = Arc::clone(api);
     tokio::spawn(async move {
         loop {
-            if api.serves_library().await && round(&api).await.is_err() {
+            if api.serves_library().await && diagnostics::round("automations", round(&api)).await.is_err() {
                 tracing::warn!("automation delivery round failed");
             }
             tokio::time::sleep(Duration::from_secs(2)).await;

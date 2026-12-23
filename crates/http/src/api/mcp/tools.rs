@@ -4,6 +4,7 @@ mod marks;
 mod notebook;
 mod quote;
 mod turn;
+mod watched;
 
 use rusqlite::Connection;
 use serde::Serialize;
@@ -32,7 +33,7 @@ use crate::Services;
 use marks::{bookmark, create_note};
 use notebook::{distinct, note, notes_of, titles, visible};
 use quote::{Quoted, find_read, is_high_surrogate, quote, unit};
-pub(super) use turn::turn;
+pub(super) use watched::turn;
 
 enum Fail {
     Stop(Stop),

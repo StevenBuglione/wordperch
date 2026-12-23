@@ -16,7 +16,7 @@ use wordperch_library_provider_api::SeriesListing;
 use wordperch_store::{Error, now};
 use zeroize::Zeroizing;
 
-use super::Api;
+use super::{Api, diagnostics};
 use crate::Services;
 
 const KIND: &str = "catalog_sync";
@@ -106,7 +106,7 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 async fn launch<S: Services>(api: &Arc<Api<S>>, connection: &str, run: &Run) {
-    let ended = match run_job(api, connection, run).await {
+    let ended = match diagnostics::job("catalog_sync", run_job(api, connection, run), |_| None).await {
         Ok(()) => Some(("done", None)),
         Err(Stop::Failed(reason)) => Some(("failed", Some(reason))),
         Err(Stop::Unexpected) => Some(("failed", Some("unexpected_error".to_owned()))),

@@ -25,9 +25,9 @@ use wordperch_notify_api::sender::Outcome;
 use wordperch_reading_api::inbox::Inbox;
 use wordperch_store::{Error, now};
 
-use super::Api;
 use super::account::{Call, Private, Stop, act, finish, no_content, ok, token, trusted, untrusted};
 use super::catalog::{Reader, scheduled, with_upstream};
+use super::{Api, diagnostics};
 use crate::Services;
 
 #[derive(Debug, Clone)]
@@ -234,7 +234,7 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
                 tokio::time::sleep(Duration::from_secs(1)).await;
                 continue;
             }
-            if round(&api).await.is_err() {
+            if diagnostics::round("push", round(&api)).await.is_err() {
                 tracing::warn!("push delivery round failed");
             }
             tokio::time::sleep(api.config.push_round).await;

@@ -3,6 +3,7 @@ use std::marker::PhantomData;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use wordperch_signals::turn::Asked;
 use wordperch_store::{Error, Result, Sqlite};
 
 use crate::rules::spaces::KeyFilter;
@@ -305,7 +306,19 @@ impl Sender<TaskResult> for Tasked<'_> {
         let mut request = self.request.clone();
         let task = receipt.task().task();
         request.turn = task.id;
-        request.thread = task.thread;
+        request.thread.clone_from(&task.thread);
+        let earlier: Vec<&str> = request.earlier.iter().map(|turn| turn.text.as_str()).collect();
+        receipt.task().signal.asked(Asked {
+            provider: task.provider.as_ref().map_or("unknown", |provider| &provider.id),
+            model: request.model.as_deref(),
+            question: request.question.as_deref(),
+            passages: &request.passages,
+            earlier: &earlier.join("\n\n"),
+            about: request.about.as_deref(),
+            known: request.known.as_deref(),
+            tools: &request.tools,
+            language: &request.language,
+        });
         let tools = Arc::clone(receipt.task());
         request.on_tool = Arc::new(move |call| tools.tool(call));
         let keyed = request.book.is_some() && request.thread.is_some();

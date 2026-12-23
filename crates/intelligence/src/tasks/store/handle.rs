@@ -2,9 +2,13 @@ use std::sync::{Mutex, Weak};
 
 use tokio::sync::watch;
 use wordperch_core::utf16;
+use wordperch_signals::event::Outcome;
+use wordperch_signals::turn::{Ended, Turn};
 
-use super::{MAX_STEPS, Tasks, done, lock, now_ms, one_line, summary, write};
-use crate::tasks::model::{Event, Queue, ReasoningSource, Sent, Status, Step, StepKind, Task, TaskProvider, ToolCall};
+use super::{MAX_STEPS, Tasks, done, lock, now_ms, one_line, signalled, summary, write};
+use crate::tasks::model::{
+    Event, Queue, ReasoningSource, Sent, Status, Step, StepKind, Task, TaskProvider, ToolCall, ToolState,
+};
 use crate::tasks::problems::{BUSY, RETRYABLE, explained};
 
 #[derive(Debug)]
@@ -16,17 +20,34 @@ struct State {
     running: bool,
 }
 
+const fn ending(status: Status) -> Outcome {
+    match status {
+        Status::Done => Outcome::Done,
+        Status::Stopped => Outcome::Stopped,
+        Status::Refused => Outcome::Refused,
+        Status::Failed | Status::Queued | Status::Running => Outcome::Failed,
+    }
+}
+
 #[derive(Debug)]
 pub struct Handle {
     tasks: Weak<Tasks>,
     pub reader: Option<String>,
     state: Mutex<State>,
     stop: watch::Sender<bool>,
+    pub signal: Turn,
 }
 
 impl Handle {
     pub(super) fn new(tasks: Weak<Tasks>, reader: Option<String>, task: Task, cancellable: bool) -> Self {
+        let signal = Turn::begin(
+            &task.id,
+            reader.as_deref(),
+            signalled(task.kind),
+            task.thread.as_deref(),
+        );
         Self {
+            signal,
             tasks,
             reader,
             state: Mutex::new(State {
@@ -214,6 +235,7 @@ impl Handle {
         if delta.is_empty() || task.status.ended() {
             return;
         }
+        self.signal.said(delta);
         if let Some(tasks) = self.tasks.upgrade() {
             let now = tasks.now();
             if let Some(trail) = lock(&tasks.trails).get(&task.id) {
@@ -231,6 +253,7 @@ impl Handle {
         if delta.is_empty() || task.status.ended() {
             return;
         }
+        self.signal.thought(delta);
         let source = if summary {
             ReasoningSource::Summary
         } else {
@@ -253,6 +276,9 @@ impl Handle {
         let task = self.task();
         if task.status.ended() {
             return;
+        }
+        if call.state == ToolState::Running {
+            self.signal.used_tool();
         }
         let shown = ToolCall {
             label: one_line(&call.label, 120),
@@ -329,6 +355,16 @@ impl Handle {
         let Some(ended) = ended else {
             return;
         };
+        let sent = ended.sent.as_ref();
+        let count = |of: fn(&Sent) -> i32| sent.map(of).and_then(|n| u32::try_from(n).ok()).unwrap_or_default();
+        self.signal.ended(Ended {
+            provider: ended.provider.as_ref().map(|provider| provider.id.as_str()),
+            model: ended.provider.as_ref().and_then(|provider| provider.model.as_deref()),
+            outcome: ending(ended.status),
+            problem: ended.problem.as_deref(),
+            passages: count(|sent| sent.passages),
+            notes: count(|sent| sent.notes),
+        });
         if let Some(tasks) = self.tasks.upgrade() {
             let mut live = lock(&tasks.live);
             if live.get(&ended.id).is_some_and(|h| std::ptr::eq(h.as_ref(), self)) {

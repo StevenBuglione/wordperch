@@ -18,8 +18,8 @@ use wordperch_library_api::home::date::Date;
 use wordperch_library_api::home::shelves;
 use wordperch_library_provider_api::AgeLimit;
 
-use super::Api;
 use super::account::{Call, Private, finish};
+use super::{Api, diagnostics};
 use crate::Services;
 
 #[derive(Debug, Clone)]
@@ -125,7 +125,7 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
                 }
             }
             let serves = api.serves_library().await;
-            if serves && let Err(error) = run(&api).await {
+            if serves && let Err(error) = diagnostics::round("home_edition", run(&api)).await {
                 tracing::warn!(error = %error, "Home edition");
             }
             wait = if serves { Duration::from_hours(1) } else { soon };

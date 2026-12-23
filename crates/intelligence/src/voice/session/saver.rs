@@ -16,6 +16,8 @@ use super::{Saves, Talk};
 use crate::spaces;
 use crate::tasks::model::{Message, Part, Role, Scope};
 
+mod told;
+
 const BYTES_IN_A_MILLISECOND: usize = 48;
 const PATIENCE: Duration = Duration::from_secs(3);
 const LONGEST_SILENCE: Duration = Duration::from_secs(10);
@@ -465,10 +467,12 @@ impl<'a> Saver<'a> {
             depends: self.depends::<C>().filter(|_| voice),
         };
         let (first, id) = (self.thread.is_none(), said.message.id.clone());
+        let words = told::words(&said.message.parts);
         match saves.threads.keep(&self.talk.reader, said, saves.accounts.as_ref()) {
             Ok(kept) => {
                 self.told |= first;
                 self.thread = Some(kept.id.clone());
+                told::tell(&self.talk.reader, &self.task, &kept.id, role, &words);
                 self.place::<C>();
                 if !voice {
                     self.asked = Some(id.clone());

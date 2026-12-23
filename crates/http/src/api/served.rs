@@ -123,6 +123,7 @@ pub(super) mod tests {
             ai: crate::AiOptions::default(),
             plugins: crate::api::Plugins::default(),
             upkeep: crate::api::Upkeep::default(),
+            development_mode: false,
         };
         Api::<crate::Tested>::new(config, String::new(), Startup::default())
     }

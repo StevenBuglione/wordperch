@@ -24,6 +24,8 @@ mod catalog;
 mod catalog_sync;
 mod covers;
 mod detail;
+mod diagnostics;
+pub(crate) use diagnostics::watched;
 mod display;
 mod edition;
 mod export;
@@ -107,6 +109,7 @@ pub struct ApiConfig {
     pub intelligence: Intelligence,
     pub plugins: Plugins,
     pub upkeep: Upkeep,
+    pub development_mode: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -178,6 +181,7 @@ pub struct Api<S: Services> {
     backups: backups::State,
     alerts: alerts::State,
     home: home::State,
+    diagnostics: diagnostics::State<S::TelemetryRecords>,
     started: std::time::Instant,
     services: std::marker::PhantomData<fn() -> S>,
 }
@@ -189,6 +193,7 @@ impl<S: Services> Api<S> {
         Self {
             config,
             routes: fallback::Tree::new(&base),
+            diagnostics: diagnostics::State::new(&base),
             base,
             store: OnceLock::new(),
             served: AtomicBool::new(false),
@@ -255,6 +260,7 @@ impl<S: Services> Api<S> {
     }
 
     pub(crate) fn start(self: &Arc<Self>) {
+        diagnostics::spawn(self);
         oidc::spawn_rounds(self);
         catalog_sync::spawn(self);
         prepare::start(self);
@@ -337,9 +343,12 @@ impl<S: Services> Api<S> {
         work: impl FnOnce(&Store) -> wordperch_store::Result<T> + Send + 'static,
     ) -> wordperch_store::Result<T> {
         let api = Arc::clone(self);
+        let trace = wordperch_signals::current();
         tokio::task::spawn_blocking(move || {
-            let store = api.store()?;
-            work(&store)
+            wordperch_signals::trace::inside(trace, || {
+                let store = api.store()?;
+                work(&store)
+            })
         })
         .await
         .unwrap_or_else(|_| Err(wordperch_store::Error::Internal("the request's database work failed")))

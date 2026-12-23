@@ -5,6 +5,19 @@ use wordperch_telemetry_api::{Collector, DEVELOPMENT_LASTS, Mode, Named, Setting
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Telemetry;
 
+fn missing_threads(
+    mut found: CachedStatement<'_>,
+    all: &[(String, String)],
+) -> rusqlite::Result<Vec<(String, String)>> {
+    let mut gone = Vec::new();
+    for (reader, thread) in all {
+        if !found.exists([thread, reader])? {
+            gone.push((reader.clone(), thread.clone()));
+        }
+    }
+    Ok(gone)
+}
+
 fn missing(mut found: CachedStatement<'_>, ids: &[String]) -> rusqlite::Result<Vec<String>> {
     let mut gone = Vec::new();
     for id in ids {
@@ -104,7 +117,10 @@ impl Settings<Sqlite> for Telemetry {
                 db.prepare_cached("SELECT 1 FROM library_reader WHERE id=?")?,
                 &named.readers,
             )?,
-            threads: missing(db.prepare_cached("SELECT 1 FROM ai_thread WHERE id=?")?, &named.threads)?,
+            threads: missing_threads(
+                db.prepare_cached("SELECT 1 FROM ai_thread WHERE id=? AND principal_id=?")?,
+                &named.threads,
+            )?,
         })
     }
 }

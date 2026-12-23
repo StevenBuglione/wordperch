@@ -140,7 +140,7 @@ impl Threads {
         let mut stopped = stop.subscribe();
         let operation = asked.operation.clone();
         let started = std::time::Instant::now();
-        tokio::spawn(async move {
+        tokio::spawn(wordperch_signals::trace::carry(async move {
             let reply = tokio::select! {
                 biased;
                 _ = stopped.wait_for(|s| *s) => Err(Error::Failure(STOPPED)),
@@ -164,7 +164,7 @@ impl Threads {
                 })
                 .await,
             );
-        });
+        }));
     }
 
     fn finish(&self, sending: Sending<'_>, reply: Answer, elapsed: i64, accounts: &SharedAccounts) {

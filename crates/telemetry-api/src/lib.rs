@@ -36,7 +36,7 @@ impl fmt::Debug for Collector {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Named {
     pub readers: Vec<String>,
-    pub threads: Vec<String>,
+    pub threads: Vec<(String, String)>,
 }
 
 pub trait Settings<D: Db> {

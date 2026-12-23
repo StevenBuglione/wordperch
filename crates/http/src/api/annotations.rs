@@ -20,6 +20,7 @@ use wordperch_accounts_api::reader::Grant;
 use wordperch_core::utf16;
 use wordperch_library_api::highlights::{ExportRequest, Filter};
 use wordperch_library_api::{loans, notebook, notes, suggestions};
+use wordperch_signals::hub::Forget;
 use wordperch_store::Error;
 
 use super::Api;
@@ -256,13 +257,20 @@ async fn delete_note<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) 
         expected: expected(parts, "X-WordPerch-Reader"),
         ..Gate::default()
     };
-    let (reader, book) = act(api, token, false, gate, true, move |db, g, _| {
-        let book = S::LibraryNotes::one(db, &g.id, &id)?.map(|(note, _)| note.book_id);
+    let (reader, note) = act(api, token, false, gate, true, move |db, g, _| {
+        let note = S::LibraryNotes::one(db, &g.id, &id)?.map(|(note, _)| note);
         S::LibraryNotes::delete(db, &g.id, &id)?;
-        Ok((g.id.clone(), book))
+        Ok((g.id.clone(), note))
     })
     .await?;
-    if let Some(book) = book {
+    if let Some(note) = note {
+        for text in [note.id, note.body] {
+            wordperch_signals::hub::forget(Forget::Mention {
+                reader: reader.clone(),
+                text,
+            });
+        }
+        let book = note.book_id;
         api.space_changed(&reader, &book);
     }
     Ok(no_content())

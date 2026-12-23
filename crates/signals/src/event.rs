@@ -39,6 +39,11 @@ impl Outcome {
     }
 }
 
+fn kept(outcome: Outcome, took: Duration) -> bool {
+    let detail = || crate::current().is_some_and(|trace| trace.development().is_some());
+    outcome == Outcome::Failed || took >= SLOW || detail()
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Request<'a> {
     pub trace: &'a Trace,
@@ -113,12 +118,14 @@ pub struct Job {
 impl From<Job> for Record {
     fn from(event: Job) -> Self {
         crate::metric::observe("wordperch.job.duration", event.job, event.outcome, event.took);
-        Record::everyday("job")
+        let mut record = Record::everyday("job")
             .with("wordperch.job", event.job)
             .with("wordperch.outcome", event.outcome.label())
             .maybe("error.type", event.reason)
             .severity(event.outcome.severity())
-            .span(event.took)
+            .span(event.took);
+        record.stored = kept(event.outcome, event.took);
+        record
     }
 }
 
@@ -139,7 +146,7 @@ impl From<Plugin> for Record {
             .with("wordperch.outcome", event.outcome.label())
             .severity(event.outcome.severity())
             .span(event.took);
-        record.stored = event.outcome != Outcome::Done || event.took >= SLOW;
+        record.stored = kept(event.outcome, event.took);
         record
     }
 }
@@ -159,7 +166,7 @@ impl From<Library> for Record {
             .with("wordperch.outcome", event.outcome.label())
             .severity(event.outcome.severity())
             .span(event.took);
-        record.stored = event.outcome != Outcome::Done || event.took >= SLOW;
+        record.stored = kept(event.outcome, event.took);
         record
     }
 }

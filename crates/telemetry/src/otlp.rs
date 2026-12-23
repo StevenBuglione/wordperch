@@ -6,6 +6,25 @@ use wordperch_telemetry_api::Batch;
 use crate::records::value;
 
 const PART: usize = 500;
+const BODY: usize = 900 * 1024;
+
+fn split(items: &[Value], wrap: &impl Fn(&[Value]) -> Value) -> Vec<Vec<u8>> {
+    items.chunks(PART).flat_map(|part| fitted(part, wrap)).collect()
+}
+
+fn fitted(items: &[Value], wrap: &impl Fn(&[Value]) -> Value) -> Vec<Vec<u8>> {
+    let body = wrap(items).to_string().into_bytes();
+    if body.len() <= BODY {
+        return vec![body];
+    }
+    if items.len() < 2 {
+        return Vec::new();
+    }
+    let (first, second) = items.split_at(items.len() / 2);
+    let mut bodies = fitted(first, wrap);
+    bodies.extend(fitted(second, wrap));
+    bodies
+}
 
 fn nanos(at: i64) -> String {
     i128::from(at).saturating_mul(1_000_000).to_string()
@@ -117,14 +136,10 @@ fn bodies(version: &str, spans: bool, device: bool, items: &[Value]) -> Vec<Vec<
     } else {
         ("resourceLogs", "scopeLogs", "logRecords")
     };
-    items
-        .chunks(PART)
-        .map(|part| {
-            json!({ whole: [{ "resource": resource(version, device), scoped: [{ "scope": scope(), each: part }] }] })
-                .to_string()
-                .into_bytes()
-        })
-        .collect()
+    split(
+        items,
+        &|part| json!({ whole: [{ "resource": resource(version, device), scoped: [{ "scope": scope(), each: part }] }] }),
+    )
 }
 
 fn metrics(version: &str, now: i64, samples: &[Sample], gauges: &[(&'static str, i64)]) -> Vec<Vec<u8>> {
@@ -144,16 +159,12 @@ fn metrics(version: &str, now: i64, samples: &[Sample], gauges: &[(&'static str,
             "gauge": { "dataPoints": [{ "timeUnixNano": nanos(now), "asInt": latest.to_string() }] },
         })
     }));
-    told.chunks(PART)
-        .map(|part| {
-            json!({ "resourceMetrics": [{
-                "resource": resource(version, false),
-                "scopeMetrics": [{ "scope": scope(), "metrics": part }],
-            }] })
-            .to_string()
-            .into_bytes()
-        })
-        .collect()
+    split(&told, &|part| {
+        json!({ "resourceMetrics": [{
+            "resource": resource(version, false),
+            "scopeMetrics": [{ "scope": scope(), "metrics": part }],
+        }] })
+    })
 }
 
 pub(crate) fn batch(
@@ -177,4 +188,26 @@ pub(crate) fn batch(
     }
     batch.metrics = metrics(version, now, samples, gauges);
     batch
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_large_batch_is_split_to_fit_a_message() {
+        let long = "x".repeat(20_000);
+        let items: Vec<Value> = (0..200).map(|n| json!({ "n": n, "text": long })).collect();
+        let bodies = split(&items, &|part| json!({ "all": part }));
+        assert!(bodies.len() > 4 && bodies.iter().all(|body| body.len() <= BODY));
+        let told: Vec<i64> = bodies
+            .iter()
+            .flat_map(|body| {
+                let read: Value = serde_json::from_slice(body).unwrap();
+                read["all"].as_array().unwrap().clone()
+            })
+            .map(|item| item["n"].as_i64().unwrap())
+            .collect();
+        assert_eq!(told, (0..200).collect::<Vec<_>>());
+    }
 }

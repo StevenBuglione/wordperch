@@ -208,6 +208,13 @@ pub fn queried(took: Duration) {
     let _ = CURRENT.try_with(|trace| trace.queried(took));
 }
 
+pub fn inside<T>(trace: Option<Trace>, work: impl FnOnce() -> T) -> T {
+    match trace {
+        Some(trace) => trace.within(work),
+        None => work(),
+    }
+}
+
 pub fn carry<F: Future>(work: F) -> impl Future<Output = F::Output> {
     let trace = current();
     async move {
