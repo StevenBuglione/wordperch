@@ -6,8 +6,8 @@ import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/reader_sheet.dart';
 import '../i18n/language.dart';
-import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
+import 'fixed_sheet.dart';
 
 class OwnerField {
   const OwnerField(
@@ -131,7 +131,15 @@ Future<Map<String, String>?> ownerForm(
                 decoration: InputDecoration(
                   labelText: f.label,
                   helperText: f.hint,
-                  helperMaxLines: 4,
+                  helperMaxLines: phone ? 12 : 4,
+                  helperStyle: phone
+                      ? type(
+                          PhoneType.note,
+                          color: Tones.of(c).secondary,
+                          tracking: -.1,
+                          height: 1.25,
+                        )
+                      : null,
                   border: phone ? InputBorder.none : null,
                   filled: phone ? false : null,
                   contentPadding: phone ? EdgeInsets.zero : null,
@@ -157,34 +165,6 @@ Future<Map<String, String>?> ownerForm(
         });
       }
 
-      final refused = problem == null
-          ? null
-          : Semantics(
-              liveRegion: true,
-              child: text(
-                problem!,
-                PhoneType.detail,
-                color: destructiveTint(c),
-                tracking: -.1,
-                height: 1.3,
-              ),
-            );
-      final action = FilledButton(
-        style: phone
-            ? FilledButton.styleFrom(
-                minimumSize: const Size(44, 50),
-                visualDensity: VisualDensity.standard,
-                textStyle: type(17, bold: true),
-              )
-            : null,
-        onPressed: ready && !busy ? finish : null,
-        child: busy
-            ? const SizedBox.square(
-                dimension: 22,
-                child: CircularProgressIndicator.adaptive(),
-              )
-            : Text(save, textAlign: TextAlign.center),
-      );
       if (!phone) {
         return AlertDialog(
           scrollable: true,
@@ -197,61 +177,41 @@ Future<Map<String, String>?> ownerForm(
               children: [
                 if (detail != null) Text(detail),
                 ...controls,
-                if (refused != null) ...[gap(16), refused],
+                if (problem case final said?) ...[gap(16), SheetProblem(said)],
               ],
             ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c), child: Text(cancel)),
-            action,
+            FilledButton(
+              onPressed: ready && !busy ? finish : null,
+              child: busy
+                  ? const SizedBox.square(
+                      dimension: 22,
+                      child: CircularProgressIndicator.adaptive(),
+                    )
+                  : Text(save, textAlign: TextAlign.center),
+            ),
           ],
         );
       }
-      return Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SheetGrip(),
-                SettingsHeading(
-                  title,
-                  leading: circle(
-                    cancel,
-                    Icons.close_rounded,
-                    () => Navigator.pop(c),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: PhoneGroup(controls, elevated: true, footer: detail),
-                ),
-                if (refused != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(36, 0, 34, 20),
-                    child: refused,
-                  ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: action,
-                ),
-              ],
-            ),
-          ),
-        ),
+      return FixedSheet(
+        title,
+        [
+          gap(18),
+          PhoneGroup(controls, elevated: true, footer: detail),
+          if (problem case final said?) SheetProblem(said),
+        ],
+        busy: busy,
+        main: (label: save, run: ready ? finish : null),
+        second: (label: cancel, run: () => Navigator.pop(c)),
       );
     },
   );
   if (!phone) return showDialog(context: context, builder: form);
-  return showReaderSheet<Map<String, String>>(
-    context: context,
-    backgroundColor: Tones.of(context).raised,
-    rounded: true,
+  return showFixedSheet<Map<String, String>>(
+    context,
+    Builder(builder: form),
     timing: SheetMotion.form,
-    builder: form,
   );
 }

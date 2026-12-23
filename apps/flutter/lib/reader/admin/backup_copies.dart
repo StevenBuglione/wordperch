@@ -113,12 +113,9 @@ class BackupCopiesGroup extends StatelessWidget {
     if (results == null || !context.mounted) return;
     final copy = await showPanel<StoredCopy>(context, CopyList(results.copies));
     if (copy == null || !context.mounted) return;
-    final agreed = await showDecision(
-      context,
-      w.copiesRestoreTitle,
-      [w.copiesRestoreBody(dateAt(context, copy.madeAt))],
-      w.backupsRestoreConfirm,
-    );
+    final agreed = await showDecision(context, w.copiesRestoreTitle, [
+      w.copiesRestoreBody(dateAt(context, copy.madeAt)),
+    ], w.backupsRestoreConfirm);
     if (agreed) restore({...results.search, 'copy': copy.id});
   }
 

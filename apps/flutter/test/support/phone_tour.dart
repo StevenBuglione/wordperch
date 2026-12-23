@@ -14,6 +14,7 @@ import 'package:wordperch_playground/data/device_storage.dart';
 import 'package:wordperch_playground/data/diagnostics/reports.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/domain/store_build.dart';
+import 'package:wordperch_playground/reader/admin/fixed_sheet.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
@@ -173,6 +174,11 @@ class PhoneTour {
 
   Future<void> panel(Widget content) async {
     start(showPanel<void>(context, content));
+    await settle();
+  }
+
+  Future<void> sheet(Widget content) async {
+    start(showFixedSheet<void>(context, content));
     await settle();
   }
 

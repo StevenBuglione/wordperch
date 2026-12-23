@@ -12,7 +12,13 @@ import 'package:wordperch_playground/studio/sample_copies.dart';
 import 'phone_pages.dart';
 import 'phone_tour.dart';
 
-const _made = 1766480400;
+int _yesterdayAtFour() {
+  final now = DateTime.now();
+  final at = DateTime(now.year, now.month, now.day - 1, 4);
+  return at.millisecondsSinceEpoch ~/ 1000;
+}
+
+final _made = _yesterdayAtFour();
 const _key = '4HKQ-9TWC-7NYD-PX3G-RM6E-VJ4A-C9FT-7QKX';
 
 Json _storage(Json more) => {
@@ -87,11 +93,11 @@ final backupPages = [
   _page('Backup storage', {'storage': _storage({})}, ['Storage']),
   _sheet(
     'Recovery key',
-    (tour) => tour.panel(RecoveryKeySheet(_key, (_) async {})),
+    (tour) => tour.sheet(RecoveryKeySheet(_key, (_) async {})),
   ),
   _sheet(
     'Confirm the recovery key',
-    (tour) => tour.panel(RecoveryKeySheet(null, (_) async {})),
+    (tour) => tour.sheet(RecoveryKeySheet(null, (_) async {})),
   ),
   _sheet(
     'Choose a backup copy',
@@ -104,13 +110,11 @@ final backupPages = [
   ),
   _sheet(
     'Restore a backup copy',
-    (tour) => tour.panel(
+    (tour) => tour.sheet(
       Builder(
-        builder: (context) => DecisionSheet(
-          context.words.copiesRestoreTitle,
-          [context.words.copiesRestoreBody(dateAt(context, _made))],
-          context.words.backupsRestoreConfirm,
-        ),
+        builder: (context) => DecisionSheet(context.words.copiesRestoreTitle, [
+          context.words.copiesRestoreBody(dateAt(context, _made)),
+        ], context.words.backupsRestoreConfirm),
       ),
     ),
   ),

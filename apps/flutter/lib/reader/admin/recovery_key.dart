@@ -6,6 +6,7 @@ import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
 import 'copy_words.dart';
+import 'fixed_sheet.dart';
 
 enum RecoveryKeyEnd { confirmed, lost }
 
@@ -13,7 +14,7 @@ Future<RecoveryKeyEnd?> showRecoveryKey(
   BuildContext context,
   String? shown,
   Future<void> Function(String end) confirm,
-) => showPanel(context, RecoveryKeySheet(shown, confirm));
+) => showFixedSheet(context, RecoveryKeySheet(shown, confirm));
 
 class RecoveryKeySheet extends StatefulWidget {
   const RecoveryKeySheet(this.shown, this.confirm, {super.key});
@@ -63,96 +64,78 @@ class _RecoveryKeySheetState extends State<RecoveryKeySheet> {
     }
   }
 
-  List<Widget> _key(ReaderStrings w, String key) => [
-    PhoneGroup([RecoveryKeyText(key)], elevated: true),
-    FilledButton(
-      onPressed: () => setState(() => _saved = true),
-      child: Text(w.copiesKeySaved),
+  Widget _note(String note) => Padding(
+    padding: const EdgeInsets.only(top: 10, bottom: 20),
+    child: text(
+      note,
+      PhoneType.row,
+      color: muted,
+      tracking: -.12,
+      height: 1.35,
     ),
-    gap(8),
-    TextButton(onPressed: _copy, child: Text(w.copiesKeyCopy)),
-  ];
+  );
 
-  List<Widget> _check(ReaderStrings w) => [
-    PhoneGroup([
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
-        child: TextField(
-          controller: _end,
-          enabled: !_busy,
-          autofocus: true,
-          autocorrect: false,
-          enableSuggestions: false,
-          textCapitalization: TextCapitalization.characters,
-          textInputAction: TextInputAction.done,
-          maxLength: _length,
-          decoration: InputDecoration(
-            labelText: w.copiesKeyEnd,
-            counterText: '',
-            border: InputBorder.none,
-            filled: false,
-            contentPadding: EdgeInsets.zero,
-          ),
-          onChanged: (_) => setState(() => _problem = null),
-          onSubmitted: (_) => _confirm(),
+  Widget _field(ReaderStrings w) => PhoneGroup([
+    Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
+      child: TextField(
+        controller: _end,
+        enabled: !_busy,
+        autofocus: true,
+        autocorrect: false,
+        enableSuggestions: false,
+        textCapitalization: TextCapitalization.characters,
+        textInputAction: TextInputAction.done,
+        maxLength: _length,
+        decoration: InputDecoration(
+          labelText: w.copiesKeyEnd,
+          counterText: '',
+          border: InputBorder.none,
+          filled: false,
+          contentPadding: EdgeInsets.zero,
         ),
+        onChanged: (_) => setState(() => _problem = null),
+        onSubmitted: (_) => _confirm(),
       ),
-    ], elevated: true),
-    if (_problem case final problem?) ...[
-      Semantics(
-        liveRegion: true,
-        child: text(
-          problem,
-          PhoneType.detail,
-          color: destructiveTint(context),
-          tracking: -.1,
-          height: 1.3,
-        ),
-      ),
-      gap(18),
+    ),
+  ], elevated: true);
+
+  Widget _show(ReaderStrings w, String key) => FixedSheet(
+    w.copiesKeyTitle,
+    [
+      _note(w.copiesKeyNote),
+      PhoneGroup([RecoveryKeyText(key)], elevated: true),
     ],
-    FilledButton(
-      onPressed: _busy || _end.text.trim().length < _length ? null : _confirm,
-      child: Text(w.copiesKeyConfirm),
-    ),
-    gap(8),
-    TextButton(
-      onPressed: _busy
-          ? null
-          : widget.shown == null
-          ? () => Navigator.pop(context, RecoveryKeyEnd.lost)
-          : () => setState(() => _saved = false),
-      child: Text(widget.shown == null ? w.copiesKeyLost : w.copiesKeyAgain),
-    ),
-  ];
+    main: (label: w.copiesKeySaved, run: () => setState(() => _saved = true)),
+    second: (label: w.copiesKeyCopy, run: _copy),
+  );
 
-  @override
-  Widget build(BuildContext context) {
-    final w = context.words;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: text(
-            _saved ? w.copiesKeyCheck : w.copiesKeyTitle,
-            23,
-            bold: true,
-          ),
-        ),
-        gap(10),
-        text(
-          _saved ? w.copiesKeyCheckNote : w.copiesKeyNote,
-          PhoneType.row,
-          color: muted,
-          tracking: -.12,
-          height: 1.35,
-        ),
-        gap(20),
-        if (_saved) ..._check(w) else ..._key(w, widget.shown!),
+  Widget _check(ReaderStrings w) {
+    final known = widget.shown != null;
+    final typed = _end.text.trim().length >= _length;
+    return FixedSheet(
+      w.copiesKeyCheck,
+      [
+        _note(w.copiesKeyCheckNote),
+        _field(w),
+        if (_problem case final problem?) SheetProblem(problem),
       ],
+      busy: _busy,
+      main: (label: w.copiesKeyConfirm, run: typed ? _confirm : null),
+      second: (
+        label: known ? w.copiesKeyAgain : w.copiesKeyLost,
+        run: _busy
+            ? null
+            : known
+            ? () => setState(() => _saved = false)
+            : () => Navigator.pop(context, RecoveryKeyEnd.lost),
+      ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) =>
+      _saved ? _check(context.words) : _show(context.words, widget.shown!);
 }
 
 class RecoveryKeyText extends StatelessWidget {
