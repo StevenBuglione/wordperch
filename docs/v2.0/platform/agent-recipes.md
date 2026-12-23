@@ -70,7 +70,7 @@ Each was read from a published checksum text. No program was downloaded.
 | Program | Source of the `linux/arm64` checksum |
 | --- | --- |
 | Claude Code 2.1.337 | Anthropic's `manifest.json` for the release |
-| Codex 0.177.4 | The digest GitHub reports for the release asset, as for x86-64. OpenAI publishes no checksum file for it |
+| Codex 0.180.0 | The digest GitHub reports for the release asset, as for x86-64. OpenAI publishes no checksum file for it |
 | OpenCode 2.5.1 | The release's `SHA256SUMS` |
 | Debian `libc6` 2.41-12+deb13u5 | Debian's package index, checked against its signed release file |
 

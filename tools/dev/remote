@@ -211,6 +211,8 @@ def run(arg):
     room(arg.machine, m)
     files = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=REPO,
                            capture_output=True, check=True).stdout
+    # Git still lists a file deleted here but not committed yet, and rsync stops on a file it can't find.
+    files = b"".join(p + b"\0" for p in files.split(b"\0") if p and os.path.lexists(REPO / os.fsdecode(p)))
     subprocess.run([*SSH, target, f"mkdir -p {shlex.quote(where)}"], check=True)
     subprocess.run(["rsync", "-a", "--from0", "--files-from=-", "-e", " ".join(SSH), "./", f"{target}:{where}/"],
                    cwd=REPO, input=files, check=True)
