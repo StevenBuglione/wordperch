@@ -51,6 +51,8 @@ pub struct TurnFor {
     pub thread: Option<String>,
     pub turn: String,
     pub passage: Option<String>,
+    pub spoken: bool,
+    pub acts: bool,
 }
 
 pub struct TurnGrant {
@@ -59,6 +61,8 @@ pub struct TurnGrant {
     pub thread: Option<String>,
     pub turn: String,
     pub passage: Option<String>,
+    pub spoken: bool,
+    pub acts: bool,
     pub budget: TurnBudget,
     pub listener: Listener,
     pub expires: Instant,
@@ -137,6 +141,8 @@ impl TurnTokens {
             thread,
             turn,
             passage,
+            spoken,
+            acts,
         } = turn;
         assert!(!turn.trim().is_empty() && turn.chars().count() <= 100, "turn");
         let secret = prefixed_secret(TURN_TOKEN_PREFIX)?;
@@ -146,6 +152,8 @@ impl TurnTokens {
             thread,
             turn,
             passage,
+            spoken,
+            acts,
             budget,
             listener,
             expires: Instant::now() + Duration::from_secs(budget.seconds + GRACE_SECONDS),

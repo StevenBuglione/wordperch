@@ -26,33 +26,41 @@ mod search;
 mod series;
 mod setup;
 mod showcase;
+mod signed_in;
 mod speech;
 mod voice;
 
 pub use admin::{
-    AdminAiTasks, AdminCredential, AdminCredentialKind, AdminCredentialState, AdminDevice, AdminHome, AdminHomeChange,
-    AdminHomeDate, AdminHomeDateInput, AdminHomeEdition, AdminHomeEditionSource, AdminHomeRow, AdminHomeTheme,
-    AdminLibraries, AdminLibrary, AdminLibraryState, AdminMetadataJob, AdminMetadataJobs, AdminOverview, AdminReader,
-    AdminReaders, AgentDownloadApproval, AgentImage, AgentRecipe, AgentRecipeOrigin, AgentRecipeProblem,
+    AdminAccess, AdminAiTasks, AdminApproval, AdminApprovalFinish, AdminApprovalRequest, AdminApprovalRequests,
+    AdminApprovalStatus, AdminCredential, AdminCredentialKind, AdminCredentialState, AdminDecision,
+    AdminDecisionChoice, AdminDevice, AdminDeviceSecret, AdminHome, AdminHomeChange, AdminHomeDate, AdminHomeDateInput,
+    AdminHomeEdition, AdminHomeEditionSource, AdminHomeRow, AdminHomeTheme, AdminLibraries, AdminLibrary,
+    AdminLibraryState, AdminMetadataJob, AdminMetadataJobs, AdminOpenRequest, AdminOverview, AdminReader, AdminReaders,
+    AdminTrustRequest, AgentDownloadApproval, AgentImage, AgentRecipe, AgentRecipeOrigin, AgentRecipeProblem,
     AgentRecipeRegistry, AgentRecipeRegistryInput, AgentRecipes, AgentRun, AgentRunKind, AgentRunOutcome,
     AgentRuntimeStatus, AgentRuntimeStatusUpdates, ApiKey, ApiKeyCreated, ApiKeyInput, ApiKeyInputScopesItem,
-    ApiKeyLibrary, ApiKeyList, ApiKeyUse, Approval, ContainerEngine, ContainerEngineKind, CuratorGrant,
-    CuratorGrantUpdate, EgressRefusalView, EgressView, EgressViewState, FeedbackChange, FeedbackChangeState,
-    FeedbackList, FeedbackReply, GroupPermission, HarnessCheck, HarnessCheckOutcome, HarnessInstall,
-    HarnessInstallPhase, HarnessReadiness, HarnessReadinessState, IdentitySetup, IdentitySetupChange,
+    ApiKeyLibrary, ApiKeyList, ApiKeyUse, Approval, BackupEffects, BackupOrigin, ContainerEngine, ContainerEngineKind,
+    CuratorGrant, CuratorGrantUpdate, EgressRefusalView, EgressView, EgressViewState, FeedbackChange,
+    FeedbackChangeState, FeedbackList, FeedbackReply, GroupPermission, HarnessCheck, HarnessCheckOutcome,
+    HarnessInstall, HarnessInstallPhase, HarnessReadiness, HarnessReadinessState, IdentitySetup, IdentitySetupChange,
     InviteReaderRequest, LibraryChange, LibraryConfiguration, LibraryConfigured, LibraryKind, LibraryOrder,
-    LocalProviderGrant, LocalProviderGrantUpdate, MatchBook, ModelOption, NewLibrary, PasswordSignInChange,
-    PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange, PluginInfo, PluginList,
-    PluginPayer, PluginProblem, PluginProgram, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction,
-    PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing,
-    PluginSignIn, PluginStatus, ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage,
-    ReaderPermissionsPageLibrariesItem, ReaderSignInEmail, ReaderUsage, ServerHealth, ServerJob, ServerJobActionsItem,
-    ServerJobState, ServerJobs, ServerSettings, ServerSettingsReaderOpenCode, SettingInfo, SettingSpec, SettingType,
-    SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep, SourceReplacementInput,
-    SourceReplacementPreview, SourceReplacementPreviewArchived, SourceReplacementResult, UsageSpend, UsageSummary,
-    UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches, WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision,
-    WorkMatchesLinksItem, WorkMatchesLinksItemLink, WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason,
-    WorkPair, WorkSplit,
+    LocalProviderGrant, LocalProviderGrantUpdate, Marketplace, MarketplaceCategory, MarketplaceGet, MarketplaceItem,
+    MarketplaceProgram, MarketplaceProgress, MarketplaceState, MarketplaceStep, MarketplaceStepName,
+    MarketplaceStepState, MarketplaceUnread, MatchBook, ModelOption, NewLibrary, PasswordSignInChange, PluginChange,
+    PluginChangeHow, PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange, PluginInfo,
+    PluginList, PluginPayer, PluginProblem, PluginProgram, PluginRegistry, PluginRegistryEntry,
+    PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList,
+    PluginRegistryListing, PluginSignIn, PluginStatus, PluginUpdate, PluginUpdateFailure, PluginUpdateKind,
+    PluginUpdateLater, PluginUpdates, PluginUpdatesChange, PluginUpdatesStarted, ProviderId, ReaderInvitation,
+    ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem, ReaderSignInEmail, ReaderUsage,
+    RestoreStatus, RestoreStatusState, SavedBackup, ServerAlert, ServerAlerts, ServerBackups, ServerHealth,
+    ServerInstall, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings,
+    ServerSettingsReaderOpenCode, ServerUpdate, SettingInfo, SettingSpec, SettingType, SettingsChange, SetupChange,
+    SetupFound, SetupProgress, SetupStep, SourceReplacementInput, SourceReplacementPreview,
+    SourceReplacementPreviewArchived, SourceReplacementResult, TrustedAdminDevice, TrustedAdminDevices, UsageSpend,
+    UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches, WorkMatchesDecisionsItem,
+    WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem, WorkMatchesLinksItemLink, WorkMatchesSuggestionsItem,
+    WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
 };
 pub use assistant::{
     AssistantActionReceipt, AssistantCandidateOption, AssistantCitation, AssistantTurnRequest, AssistantTurnResponse,
@@ -149,6 +157,10 @@ pub use search::{PersonResult, PersonResultKind, SearchResults};
 pub use series::{SeriesDetail, SeriesGroup, SeriesGroupStatus, SeriesGroups};
 pub use setup::{ClaimRequest, SetupStatus, SetupStatusState};
 pub use showcase::Showcase;
+pub use signed_in::{
+    DeviceName, HouseholdDevice, HouseholdDevices, SessionState, SessionStatus, SignOutOthers, SignedInDevice,
+    SignedInDeviceKind, SignedInDevices,
+};
 pub use speech::{
     SpeechConsent, SpeechPassage, SpeechService, SpeechServiceChange, SpeechSpeaker, SpeechSpeakers, SpeechVoice,
     SpeechVoices,
@@ -158,9 +170,10 @@ pub use voice::agents::{
     VoiceProblem, VoiceSampleRequest, VoiceService, VoiceServiceChange, VoiceTest,
 };
 pub use voice::{
-    VoiceAction, VoiceAnswer, VoiceCancel, VoiceChooseReplies, VoiceClientMessage, VoiceConnected, VoiceDenied,
-    VoiceDropped, VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceOpen, VoiceReplies, VoiceServerMessage,
-    VoiceSpeaking, VoiceStopped, VoiceText,
+    VoiceAction, VoiceAnswer, VoiceAt, VoiceCancel, VoiceChooseReplies, VoiceClientMessage, VoiceConfirm,
+    VoiceConnected, VoiceDenied, VoiceDropped, VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceOpen, VoiceOutcome,
+    VoicePerformed, VoicePlace, VoiceQuestion, VoiceReceipt, VoiceReplies, VoiceServerMessage, VoiceSpeaking,
+    VoiceStopped, VoiceText, VoiceUnclear,
 };
 
 pub fn register_all(registry: &mut crate::wire::Registry) {
@@ -173,6 +186,9 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     editions::register(registry);
     notebook::register(registry);
     speech::register(registry);
+    setup::register(registry);
+    signed_in::register(registry);
+    admin::register_access(registry);
     voice::agents::register(registry);
     register_sr_to_vo(registry);
     register_wo_to_xr(registry);
@@ -300,7 +316,6 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<CatchUp>();
     registry.include::<Challenge>();
     registry.include::<ChapterDebrief>();
-    registry.include::<ClaimRequest>();
     registry.include::<ConsentChange>();
     registry.include::<ConsentTerms>();
     registry.include::<ContainerEngine>();
@@ -512,7 +527,6 @@ fn register_se_to_sp(registry: &mut crate::wire::Registry) {
     registry.include::<SetupChange>();
     registry.include::<SetupFound>();
     registry.include::<SetupProgress>();
-    registry.include::<SetupStatus>();
     registry.include::<SetupStep>();
     registry.include::<SharedCommand>();
     registry.include::<SharedReply>();

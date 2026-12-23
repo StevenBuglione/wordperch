@@ -63,6 +63,8 @@ class Api {
     PersonalAccounts? personal,
     SessionCookies? cookies,
     this.timeout = const Duration(seconds: 30),
+    this.device,
+    this.uploadTimeout = const Duration(minutes: 10),
   }) : personal = isDisplay ? null : personal,
        _client = client,
        _cookies = cookies {
@@ -80,7 +82,8 @@ class Api {
   final bool isDisplay;
   final http.Client _client;
   final SessionCookies? _cookies;
-  final Duration timeout;
+  final Duration timeout, uploadTimeout;
+  final Future<Map<String, String>>? device;
   bool _closed = false;
   void Function()? onUnauthorized;
   final _inFlight = <Completer<void>>{};
@@ -221,6 +224,7 @@ class Api {
     }
     _inFlight.add(abort);
     Future<Reply> send() async {
+      if (device case final described?) headers.addAll(await described);
       final cookies = _cookies;
       if (cookies != null) {
         if (op.method != 'GET' && op.method != 'HEAD') {
@@ -280,7 +284,9 @@ class Api {
     }
 
     try {
-      return await send().timeout(requestTimeout ?? timeout);
+      return await send().timeout(
+        requestTimeout ?? (archive == null ? timeout : uploadTimeout),
+      );
     } on TimeoutException {
       if (!abort.isCompleted) abort.complete();
       throw const ApiFailure(0, 'timeout');

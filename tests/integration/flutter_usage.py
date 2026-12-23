@@ -39,6 +39,8 @@ def verify(engine, width, height):
             page.goto("about:blank")
             page.goto(wp.origin + "/reader/#/settings/intelligence")
             accessible(page)
+            if width < 600:
+                page.get_by_role("button", name=re.compile("^AI accounts")).first.click()
             page.get_by_role("button", name=re.compile("Recent activity")).click()
             expect(button(page, "Check again")).to_be_visible()
             assert "Plan allowance, not confirmed" in page.locator("body").aria_snapshot()

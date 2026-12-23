@@ -313,6 +313,22 @@
         meta.description = "WordPerch's plugin kit, inside and outside the repository, built and checked";
       };
 
+      # The shelf (#316): the reviewed plugins the marketplace offers, as files beside the server. A new plugin needs only
+      # its package and its entry in plugins/shelf, where the packages are links to the ones built for each plugin.
+      pluginShelf = pkgs:
+        let
+          inherit (pkgs.lib) fileset;
+          packages = fileset.fileFilter (file: file.hasExt "wasm") ./plugins;
+          src = fileset.toSource {
+            root = ./plugins;
+            fileset = fileset.union ./plugins/shelf
+              (fileset.difference packages (fileset.union (fileset.maybeMissing ./plugins/fixtures) (fileset.maybeMissing ./plugins/samples)));
+          };
+        in
+        pkgs.runCommandLocal "wordperch-plugin-shelf" { } ''
+          cp -rL ${src}/shelf $out
+        '';
+
       server = pkgs:
         let
           craneLib = (crane.mkLib pkgs).overrideToolchain (_: shipToolchain pkgs);
@@ -329,11 +345,9 @@
               # wordperch-plugins generates its host bindings from the plugin API's WIT at build time.
               ./plugins/wit
               ./plugins/kavita/wordperch-kavita.wasm
-              ./plugins/harnesses/opencode/wordperch-opencode.wasm
-              ./plugins/harnesses/codex/wordperch-codex.wasm
-              ./plugins/harnesses/claude/wordperch-claude.wasm
               ./plugins/voice-agents/realtime/wordperch-realtime.wasm
               ./plugins/fixtures/SHA256SUMS
+              ./plugins/shelf/blocked.json
               # The host and the SDK read one definition of what a plugin declares.
               ./plugins/sdk/rust/src/manifest/declared.rs
               ./plugins/sdk/rust/src/manifest/harness.rs
@@ -368,6 +382,8 @@
           postInstall = ''
             mkdir -p $out/libexec/wordperch
             ln -s ${agentHelpers pkgs}/libexec/wordperch/agent $out/libexec/wordperch/agent
+            mkdir -p $out/share/wordperch
+            ln -s ${pluginShelf pkgs} $out/share/wordperch/shelf
             wrapProgram $out/bin/wordperch --set TZDIR ${zoneinfo pkgs}
           '';
           meta.mainProgram = "wordperch";
@@ -412,6 +428,7 @@
       packages = forAllSystems (pkgs: rec {
         wordperch-server = server pkgs;
         wordperch-agent-helpers = agentHelpers pkgs;
+        wordperch-plugin-shelf = pluginShelf pkgs;
         wordperch-image = image pkgs;
         # Plain nixpkgs, without this flake's overlays: its rustc and LLD are the ones the fixtures were always built with.
         plugin-fixtures = pluginFixtures nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};

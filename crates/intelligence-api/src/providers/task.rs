@@ -100,6 +100,7 @@ impl TaskRequest {
             thread: self.thread.clone(),
             id: self.turn.clone(),
             passage: None,
+            spoken: false,
         }
     }
 }

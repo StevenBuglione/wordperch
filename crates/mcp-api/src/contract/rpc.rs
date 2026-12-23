@@ -17,10 +17,12 @@ const NOT_JSON_RPC: &str = "Not a JSON-RPC 2.0 message.";
 const TURN: Caller = Caller::Turn {
     book: true,
     passage: false,
+    acts: false,
 };
 const OPEN_TURN: Caller = Caller::Turn {
     book: false,
     passage: false,
+    acts: false,
 };
 const READER: Caller = Caller::Agent { allow_changes: false };
 const CHANGES: Caller = Caller::Agent { allow_changes: true };

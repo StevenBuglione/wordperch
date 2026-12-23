@@ -24,6 +24,8 @@ fn asked(turn: &str) -> TurnFor {
         thread: Some(THREAD.to_owned()),
         turn: turn.to_owned(),
         passage: None,
+        spoken: false,
+        acts: false,
     }
 }
 
@@ -81,6 +83,8 @@ where
         thread: None,
         turn: "turn-lapsed".to_owned(),
         passage: None,
+        spoken: false,
+        acts: false,
         budget: TurnBudget::default(),
         listener: quiet(),
         expires: Instant::now(),

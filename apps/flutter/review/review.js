@@ -12,10 +12,9 @@ const readerTours = {
   ]},
   profile: {name:'Explore settings', command:'accountMenu', actions:[
     ['shortcuts','Open quick settings'],['return','Go back to Account'],
-    ['settings','Open all settings'],['reading','Check reading preferences'],
-    ['speed','Review reading speeds'],['speedBack','Keep your speed'],['back','Back to Settings'],
-    ['access','Open Accessibility'],['textSize','Review text sizes'],['sizeBack','Keep your text size'],
-    ['accessBack','Back to Settings'],['personal','Open Personalize'],['personalBack','Return to Settings'],
+    ['settings','Open all settings'],['reading','Check theme and text'],
+    ['textSize','Review text sizes'],['sizeBack','Keep your text size'],['back','Back to Settings'],
+    ['news','Open Notifications'],['newsBack','Return to Settings'],
     ['close','Close Settings'],['reopen','Return to Account']
   ]},
   ask: {name:'Prepare a question', command:'askDraft', actions:[
@@ -43,10 +42,12 @@ const readerTours = {
 };
 function supportsTours(id){return model.touchTours.includes(id) || !!model.reviewLayouts[id];}
 const phoneBook={name:'Explore the book',command:'bookReview'};
+const phoneServer={name:'Review Your server',command:'ownerReview'};
 const phoneAppearance={name:'Adjust the page',command:'appearance'};
 function tourForDevice(id) {
   if(id==='phone' && $('scene').value==='details' && $('state').value==='standard')return phoneBook;
   if(id==='phone' && $('scene').value==='display' && $('state').value==='standard')return phoneAppearance;
+  if($('scene').value==='admin' && supportsTours(id) && !model.reviewLayouts[id])return $('state').value==='owner' ? phoneServer : null;
   const tour=readerTours[$('scene').value];
   if(tour?.display && id!==tour.display)return null;
   if(model.reviewLayouts[id] && tabletTours[$('scene').value]){
@@ -442,6 +443,7 @@ async function init(){
   }
   tabletTours.landscapeNavigation={...tabletTours.library,actions:model.landscapeNavigation};
   forms.actions=model.formReview;
+  phoneServer.actions=model.serverReview;
   for(const scene of ['pdf','scan','comic']) {
     readerTours[scene]={name:'Inspect original pages',command:'printReview',actions:model.printReview};
   }

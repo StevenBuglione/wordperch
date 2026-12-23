@@ -342,7 +342,9 @@ fn delivery(cx: &Context<'_>) -> anyhow::Result<()> {
     for request in stand.wait("/api/v2/highlights/", 2, 30)? {
         observe_readwise(cx, &request)?;
     }
-    settle();
+    for id in [&hook, &readwise, &folder] {
+        delivered(cx, id)?;
+    }
     observe_exports(cx, "after the round")?;
     for id in [&hook, &readwise, &folder] {
         cx.client
@@ -353,7 +355,7 @@ fn delivery(cx: &Context<'_>) -> anyhow::Result<()> {
         .post(cx.reader(), &format!("{}/retry", path(&hook)), &json!({}))?
         .expect(200)?;
     observe_webhook(cx, nth(&stand.wait("/hook/round", 3, 30)?, 2)?, &secret)?;
-    settle();
+    delivered(cx, &hook)?;
     cx.client
         .get(cx.reader(), &format!("{}/deliveries", path(&hook)))?
         .expect(200)?;
@@ -369,6 +371,13 @@ fn delivery(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn settle() {
-    crate::clock::pause(Duration::from_millis(1_000));
+fn delivered(cx: &Context<'_>, id: &str) -> anyhow::Result<()> {
+    cx.client
+        .wait_for(cx.reader(), &format!("{}/deliveries", path(id)), 30, |reply| {
+            reply.json().is_ok_and(|json| {
+                json.at("deliveries").as_array().is_some_and(|all| {
+                    all.len() >= 2 && all.iter().all(|delivery| !delivery.at("finishedAt").is_null())
+                })
+            })
+        })
 }

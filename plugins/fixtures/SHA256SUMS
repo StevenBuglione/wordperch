@@ -22,7 +22,7 @@ cc4d1bb395179119e28b9f2d0fc019cc22c2ffe25035122befbe699b08f8df7f  ../samples/hel
 733ba5a7e7c3c4770b15d3f865616f8eb2b2a6d10bb7a31f345b28ef4d91dcf6  ../stump/wordperch-stump.wasm
 4fec7656eaf3a07721008a94786d8b2e084710defcf575f9ae6ebfb812bcbd97  ../kavita/wordperch-kavita.wasm
 2ca39d374b1adda7b7ce162a32a4f3570d2f30f601a9bd3cf34a9bfd05aea04b  ../harnesses/opencode/wordperch-opencode.wasm
-5de57e12b794f7746a3ce5339966b9fabd9948cb0500f8b0696f783461a02bf4  ../harnesses/codex/wordperch-codex.wasm
+d6991273fa9341f93b489f2ea06492d91a15ce846a56401347c303c574a4ee18  ../harnesses/codex/wordperch-codex.wasm
 1fe1cfabdca8f6967c102451b88a2eaa9203c4b0f824caa17876beb44d41c61d  ../harnesses/claude/wordperch-claude.wasm
 6979a9ea0b34a393e5dd64de57c784c042b7b8eadef7568d219f8942d5396549  ../harnesses/antigravity/wordperch-antigravity.wasm
-2f97b873d5119040cbec4789a091d193b730b48f37880771d046a93eca1ef903  ../voice-agents/realtime/wordperch-realtime.wasm
+14de8a42e07fdfe7d8c38f25be59622d3bf5f1825d240973f54ed6f51fe45e53  ../voice-agents/realtime/wordperch-realtime.wasm

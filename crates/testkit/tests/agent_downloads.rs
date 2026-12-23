@@ -1,5 +1,7 @@
 #![cfg(test)]
 
+mod vendor;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
@@ -9,12 +11,10 @@ use std::time::{Duration, SystemTime};
 use serde_json::json;
 use wordperch_agents::cache::Placed;
 use wordperch_agents::discovery::EngineSocket;
-use wordperch_agents::host::{AgentHost, PlanSource};
-use wordperch_agents::images::{
-    ImageLayout, ImageUpdate, LayoutFn, MemoryLedger, ProgramSource, RecipeImages, SmokeFn,
-};
+use wordperch_agents::host::AgentHost;
+use wordperch_agents::images::{ImageUpdate, MemoryLedger, ProgramSource, RecipeImages, SmokeFn};
 use wordperch_agents::progress::{Installs, Phase};
-use wordperch_agents::recipes::book::{Recipes, Trust};
+use wordperch_agents::recipes::book::Recipes;
 use wordperch_agents::recipes::bundled;
 use wordperch_agents::recipes::document::{AMD64, ARM64, MEDIA_TYPE};
 use wordperch_agents::recipes::fetch::Refreshed;
@@ -22,88 +22,11 @@ use wordperch_agents::recipes::supply::Build;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::service::Engines;
 use wordperch_agents::sha256;
-use wordperch_agents::tar::{TarEntry, write};
-use wordperch_agents::updates::HarnessPlan;
 use wordperch_contract::types as t;
 use wordperch_testkit::engine::FakeEngine;
-use wordperch_testkit::registry::{Artifact, Registry, Serving, Signing};
+use wordperch_testkit::registry::{Artifact, Serving, Signing};
 
-const PROGRAM: &[u8] = b"synthetic program";
-
-fn debian_package(libraries: &[(&str, &[u8])]) -> Vec<u8> {
-    let entries: Vec<TarEntry> = libraries
-        .iter()
-        .map(|(name, bytes)| {
-            let path = format!("usr/lib/x86_64-linux-gnu/{name}");
-            TarEntry::new(&path, Some(bytes.to_vec()), 0o755).unwrap()
-        })
-        .collect();
-    let mut package = b"!<arch>\n".to_vec();
-    for (name, content) in [("debian-binary", b"2.0\n".to_vec()), ("data.tar", write(&entries))] {
-        let header = format!(
-            "{name:<16}{:<12}{:<6}{:<6}{:<8}{:<10}`\n",
-            0,
-            0,
-            0,
-            "100644",
-            content.len()
-        );
-        package.extend(header.into_bytes());
-        package.extend(content);
-    }
-    package
-}
-
-struct Vendor {
-    registry: Registry,
-    package: Vec<u8>,
-}
-
-impl Vendor {
-    fn start() -> Self {
-        let registry = Registry::start(Vec::new()).unwrap();
-        let package = debian_package(&[
-            ("ld-linux-x86-64.so.2", b"synthetic loader"),
-            ("libc.so.6", b"synthetic libc"),
-        ]);
-        registry.set_file("/vendor/claude", PROGRAM);
-        registry.set_file("/debian/libc6.deb", &package);
-        Self { registry, package }
-    }
-
-    fn publish(&self, version: &str, program_sha256: &str) {
-        let mut recipe = serde_json::to_value(bundled("claude").unwrap()).unwrap();
-        recipe["version"] = json!(version);
-        recipe["downloads"] = json!({AMD64: {
-            "source": format!("http://{}/vendor/claude", self.registry.host()),
-            "sha256": program_sha256,
-            "libraries": [{
-                "source": format!("http://{}/debian/libc6.deb", self.registry.host()),
-                "sha256": sha256(&self.package),
-                "files": ["ld-linux-x86-64.so.2", "libc.so.6"],
-            }],
-        }});
-        recipe["unavailable"] = json!({ARM64: "This stand-in has no build for it"});
-        self.registry.set_artifacts(vec![Artifact {
-            repository: "recipes/claude".into(),
-            tag: "latest".into(),
-            media: MEDIA_TYPE.into(),
-            bytes: recipe.to_string().into_bytes(),
-            signing: Signing::Registry,
-            serving: Serving::Exact,
-        }]);
-    }
-
-    async fn follow(&self, recipes: &Recipes) {
-        let address = format!("{}/recipes", self.registry.host());
-        recipes.use_registry(&address, &[self.registry.public_key()]).unwrap();
-        assert_eq!(recipes.refresh("claude", SystemTime::now()).await, Refreshed::Updated);
-    }
-}
-
-fn open(state: &Path) -> Recipes {
-    Recipes::open(state, Trust::allowing(Arc::new(|| true))).allowing_loopback_for_tests()
-}
+use vendor::{PROGRAM, Vendor, hosted, layout, open};
 
 fn placed(recipes: &Recipes, file: Option<&Path>) -> Option<Placed> {
     recipes.choose("claude", AMD64, file).unwrap().1
@@ -113,15 +36,6 @@ fn build(recipes: &Recipes) -> Build {
     let (chosen, placed) = recipes.choose("claude", AMD64, None).unwrap();
     let recipe = chosen.document.harness(AMD64).unwrap();
     recipes.build(&chosen, recipe, AMD64, placed.unwrap(), None).unwrap()
-}
-
-fn layout(build: &Build) -> LayoutFn {
-    let libraries = build.libraries.clone().unwrap();
-    Arc::new(move |bytes: &[u8]| {
-        let mut files = vec![TarEntry::new("opt/claude/claude", Some(bytes.to_vec()), 0o755).map_err(|e| e.0)?];
-        files.extend(libraries.entries(AMD64)?);
-        Ok(ImageLayout::new(files, vec!["/opt/claude/claude".into()]))
-    })
 }
 
 async fn images(state: &Path) -> (FakeEngine, RecipeImages) {
@@ -356,35 +270,6 @@ async fn plain_http_is_never_downloaded_outside_tests() {
     assert_eq!(out.len(), 0);
 }
 
-fn plans(smoke: SmokeFn) -> PlanSource {
-    Arc::new(move |_, _, hosting| {
-        let (chosen, placed) = hosting.recipes.choose("claude", AMD64, None).unwrap();
-        let recipe = chosen.document.harness(AMD64).unwrap();
-        let Some(placed) = placed else {
-            return vec![HarnessPlan::waiting(recipe.image_recipe().unwrap(), "Not approved")];
-        };
-        let build = hosting.recipes.build(&chosen, recipe, AMD64, placed, None).unwrap();
-        vec![HarnessPlan {
-            layout: layout(&build),
-            recipe: build.recipe,
-            source: build.source,
-            smoke: Arc::clone(&smoke),
-            unmanaged: false,
-        }]
-    })
-}
-
-async fn hosted(state: &Path, vendor: &Vendor, smoke: SmokeFn) -> (FakeEngine, AgentHost) {
-    let engine = FakeEngine::start(state).unwrap();
-    let recipes = open(state);
-    vendor.follow(&recipes).await;
-    let engines = Engines::at(vec![EngineSocket::private(engine.socket())]);
-    let host = AgentHost::on(engines, Arc::new(|_| None), state, plans(smoke), recipes)
-        .await
-        .unwrap();
-    (engine, host)
-}
-
 async fn allow(host: &AgentHost, approved: bool) {
     let terms = host.recipes.program("claude").unwrap().terms.to_string();
     let approval = t::AgentDownloadApproval { approved, terms };
@@ -517,4 +402,15 @@ fn a_program_asked_for_twice_installs_once_and_can_be_queued_again() {
     drop(install);
     assert_eq!(installs.phases(), BTreeMap::from([("claude".into(), Phase::Waiting)]));
     assert_eq!(installs.finished(), 1);
+}
+
+#[test]
+fn an_install_cancelled_before_it_starts_never_starts() {
+    let installs = Arc::new(Installs::default());
+    installs.queue("claude");
+    installs.cancel("claude");
+    assert!(installs.start_queued("claude").is_none());
+    assert!(installs.phases().is_empty());
+    installs.queue("claude");
+    assert!(installs.start_queued("claude").is_some());
 }

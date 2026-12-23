@@ -85,6 +85,15 @@ On December 12, 2026, Codex CLI 0.177.3 rejected `thread/realtime/listVoices` on
 
 On December 13, 2026 the workstation moved to Codex CLI 0.177.4 and the digest check refused it. Generating both schemas from 0.177.3 and 0.177.4 in the same empty sandbox produced byte-identical stable and experimental files, so the pin moved to the 0.177.4 executable. A later protocol change still needs a new review.
 
+On December 22, 2026 the pin moved to Codex CLI 0.180.0. All four archives matched the digests GitHub reports. The real x86-64 program then ran in a Bubblewrap sandbox with an empty home, no network and no account:
+
+- Its experimental schema differs from 0.177.4's only by additions in the messages the plugin sends. The realtime files are identical.
+- It accepted the plugin's own `initialize`, `account/read`, `thread/start`, `thread/realtime/start` and `thread/realtime/stop` messages, and knew `turn/interrupt`.
+- It lists all 26 voices in the plugin's manifest.
+- `web_search="disabled"` and `features.shell_tool=false` still take effect. `codex exec` now warns that `web_search` is a deprecated setting. Its replacement, `--web-search`, doesn't exist for App Server.
+
+It still starts an agent turn for each voice hand-off, whatever `clientManagedHandoffs` says, so the plugin stops that turn itself. No sign-in, model or voice call was made.
+
 ## Live voice preview
 
 *The voice-bookmark lab was retired with local models ([#271](https://github.com/StevenBuglione/wordperch/issues/271)): its routes, its Flutter entry point, `tools/dev/package-voice-preview` and the `codex_voice_*` tools are gone. They run only at [`1d93e258`](https://github.com/StevenBuglione/wordperch/tree/1d93e258). What follows is the record.*

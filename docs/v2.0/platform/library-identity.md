@@ -82,22 +82,27 @@ Confirming that two works are the same book keeps the older work's ID. The newer
 
 ## Carrying notes and position between editions
 
-The first time a reader opens an edition that they have no checkpoint on, while they do have one on another edition of the same work:
+The first time a reader opens an edition that they have no checkpoint on, while they do have one on another edition of the same work (including editions of a book the owner grouped into it):
 
 - **Position.** Core takes the passage at their latest checkpoint (up to 160 characters from the checkpoint's offset) and finds it word for word in the new edition, as the edition map's `locate` does: the same section first, then a single occurrence elsewhere. If it is found, the reader opens there. If it is not, they open at the start of the section whose title matches, else at the start, and are told "Your place was in another edition".
 - **Confirmed reading** is the spoiler fence for Ask, X-Ray and study. A confirmed range carries over only when both its ends are found word for word. Anything else stays on its own edition and doesn't widen what the fence lets through in the new one. Core never treats unmapped text as read.
 - **Notes** are always kept.
   - A note whose passage is found word for word is shown on the new edition at that place.
-  - A note whose passage isn't found keeps its own edition and place and gets the state **anchored to another edition**. Notes lists it with that label, the new edition highlights nothing for it, and the reader can place it with the existing placement flow (Place your notes) or leave it.
+  - A note whose passage isn't found keeps its own edition and place and gets the state **anchored to another edition**. Notes lists it with that label, the new edition highlights nothing for it, and the reader can place it on the **Review passages** page or leave it unplaced.
   - Opening the original edition again shows the note in place as before.
 - Positions and anchors are computed by core from its own parsed text (`wordperch-content`), never by a provider. Each mapping rule gets an entry in `tests/fixtures/reading.json`, checked by `./tools/verify fixture-parity`, so every client agrees on it.
 - **What is built (#188).**
   - The rules live in `wordperch_core::reading::edition_map`: `locate` for a passage, `place` and `place_before` for a point, `range` for a confirmed range, and `section` for a section with the same title (its first line). The `editions` block of `reading.json` has a case for each, including the ones that find nothing.
-  - The server applies them each time a reader prepares an edition (`wordperch_reading::prepared::carry_over`). The reading copy carries `placeNotice: "another_edition"` when the place wasn't found, and the reader shows "Your place was in another edition."
+  - A point at the end of a section, or with fewer than 16 characters after it, is found by the words before it. A file with the same name in another edition can hold another chapter, so its end is never taken for the reader's place.
+  - The server applies the rules each time a reader prepares an edition (`wordperch_reading::prepared::carry_over` for notes, `carry_places` for bookmarks, confirmed reading and the checkpoint). Editions are gathered through `work_alias`, so books the owner grouped share them, and **Start over** clears the place in all of them.
   - Confirmed reading is carried each time, not only the first, so reading done in one library's edition also counts in the other. Repeating it adds nothing twice, because ranges merge.
-  - Notes lists an anchored note as "Anchored to another edition", with **Place it** in place of **Read passage**.
-  - Placing a note uses the edition the reader last read, rather than the newest one prepared.
-  - The notice is shown on the open that carried the place. A book saved for offline reading before it was first opened carries the place during the save, so the reader isn't told.
+  - The reading copy carries `placeNotice: "another_edition"` until the reader's next saved place, not only on the first open. `reading_checkpoint.section_only` marks a place that is only the matched section. An edition opened at the start has no checkpoint, so the server works it out again each time. A book saved for offline reading keeps the notice in the saved copy until its place changes.
+  - With the library down, the copy the server kept (`offline_copy`) follows the same rules and carries the same notice. The app stores the notice with a downloaded book and with the chapters it keeps while reading, so the message also shows with no connection. Saving a place clears it. A copy stored before the notice existed opens without it.
+  - The phone reader shows "Your place was in another edition." over Page, Focus and Listen. When the chapter was matched, one tap goes to the beginning and back to the chapter. When it wasn't, one tap opens Contents. The message leaves when it is closed or the reader moves on. Tablets and the desktop web reader show the sentence as a brief notice. The TV's open route doesn't carry the notice yet.
+  - `reader_note_place` remembers where a note was in every edition it has been shown in, so opening the original edition again puts it back exactly, even after the reader placed it on a different passage in the new one. A note left unplaced is remembered for that edition only. Changing a note's passage clears what was remembered.
+  - Notes labels a note without a place "Anchored to another edition", with **Place it** in place of **Read passage**. The reader highlights only notes placed in the open edition.
+  - **Review passages** shows each waiting note with the closest passage, if there is one, and lets the reader use it, choose another paragraph from the book, or leave the note unplaced.
+  - `reader_open_edition` records the edition a reader opened last. New notes, Ask and Review passages use it, rather than the newest edition prepared by anyone.
 
 ## The migration
 

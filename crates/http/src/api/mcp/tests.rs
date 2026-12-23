@@ -154,6 +154,8 @@ impl World {
             thread: thread.map(str::to_owned),
             turn: turn.into(),
             passage: None,
+            spoken: false,
+            acts: false,
         };
         self.minted(asked, budget)
     }
@@ -365,6 +367,8 @@ async fn a_conversation_reads_the_passage_it_began_on() {
         thread: None,
         turn: "talk".into(),
         passage: Some("The key hung by the river.".into()),
+        spoken: true,
+        acts: false,
     };
     let talk = world.minted(asked, PLENTY);
     let list = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"});
@@ -445,3 +449,6 @@ async fn a_chat_without_a_book_sees_the_library_and_only_its_own_messages() {
     let last = events.last().unwrap();
     assert_eq!((last.state, last.card.is_some(), last.chars > 0), ("done", true, true));
 }
+
+#[path = "tests/acting.rs"]
+mod acting;

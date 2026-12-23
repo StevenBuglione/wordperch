@@ -47,9 +47,11 @@ impl<S: Services> State<S> {
     }
 
     pub(super) fn forget_session(&self, reader: &str, token: &str) {
-        let session = self
-            .operations
-            .session(reader, false, &wordperch_crypto::tokens::verifier(token));
+        self.forget_ended(reader, &wordperch_crypto::tokens::verifier(token));
+    }
+
+    pub(super) fn forget_ended(&self, reader: &str, session: &[u8; 32]) {
+        let session = self.operations.session(reader, false, session);
         self.operations.invalidate(reader, None, Some(&session));
     }
 }

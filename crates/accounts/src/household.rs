@@ -8,6 +8,7 @@ use crate::{Error, Result};
 pub use wordperch_accounts_api::household::{Change, Found, Progress, Step};
 
 const STEPS: [&str; 5] = ["owner", "library", "preview", "invite", "read"];
+const AI: &str = "ai";
 const CHOICES: &str = "setup_progress";
 const FOUND: &str = "setup_found";
 
@@ -81,9 +82,14 @@ pub fn record_found(tx: &Transaction<'_>, found: &Found) -> Result<()> {
 
 pub fn progress(db: &Connection) -> Result<Progress> {
     let choices = Choices::read(db)?;
-    let library = count(
+    let kavita = count(
         db,
         "SELECT count(*) FROM library_connection c JOIN library_active_source a ON a.connection_id=c.id WHERE a.singleton=1",
+    )? > 0;
+    let library = kavita || count(db, "SELECT count(*) FROM library_member")? > 0;
+    let connected = count(
+        db,
+        "SELECT count(*) FROM reader_credential WHERE kind='intelligence' AND state='linked'",
     )? > 0;
     let readers = count(db, "SELECT count(*) FROM library_reader")?;
     let invitations =
@@ -111,7 +117,14 @@ pub fn progress(db: &Connection) -> Result<Progress> {
             Step { id, state }
         })
         .collect();
-    let found = if library {
+    let ai = if connected {
+        "done"
+    } else if skipped(AI) {
+        "skipped"
+    } else {
+        "todo"
+    };
+    let found = if kavita {
         setting(db, FOUND)?.and_then(|text| serde_json::from_str(&text).ok())
     } else {
         None
@@ -120,6 +133,7 @@ pub fn progress(db: &Connection) -> Result<Progress> {
         next: steps.iter().find(|s| s.state == "todo").map(|s| s.id),
         finished: steps.iter().all(|s| s.state == "done"),
         steps,
+        ai,
         found,
         readers,
         invitations,
@@ -136,7 +150,7 @@ pub fn change(tx: &Transaction<'_>, change: &Change) -> Result<Progress> {
             let step = change
                 .step
                 .as_deref()
-                .filter(|s| STEPS.contains(s) && *s != "owner")
+                .filter(|s| *s == AI || (STEPS.contains(s) && *s != "owner"))
                 .ok_or_else(invalid)?;
             match action {
                 "skip" => add(&mut c.skipped, step),

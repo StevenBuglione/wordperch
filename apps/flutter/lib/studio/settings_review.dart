@@ -1,51 +1,39 @@
-final settingsReview = [
+typedef SettingsStep = ({
+  String id,
+  String label,
+  String target,
+  String expected,
+});
+
+final settingsReview = <SettingsStep>[
   for (final (id, section, mark) in const [
-    ('account', 'Reader', 'Reading account'),
-    ('activity', 'Your reading', 'Reading goals'),
-    ('voice', 'Voice and Ask', 'Voice sample'),
-    ('notes', 'Notes and export', 'Open your Notebook'),
-    ('spoilers', 'X-Ray and spoilers', 'Spoilers'),
-    ('notifications', 'Notifications', 'New books'),
-    ('privacy', 'Privacy', 'Saved on the server'),
-    ('library', 'Library and server', 'Server'),
-    ('accounts', 'Connected accounts', 'On your server'),
-    ('about', 'About', 'Contact administrator'),
+    ('account', 'Account', 'row:Your data'),
+    ('theme', 'Theme & text', 'row:App theme'),
+    ('ai', 'AI & voice', 'row:AI accounts'),
+    ('notifications', 'Notifications', 'text:Daily reading reminder'),
+    ('library', 'Library & downloads', 'row:Your libraries'),
+    ('help', 'Help', 'row:Contact your server’s admin'),
   ]) ...[
-    (
-      id: id,
-      label: id == 'account' ? 'Review your account' : 'Open $section',
-      target: 'row:$section',
-      expected: 'text:$mark',
-    ),
-    if (id == 'voice')
-      ..._choices('history', 'Keep Ask history for', '90 days'),
-    if (id == 'notifications') ...[
-      ..._choices('delivery', 'New books', 'Inbox only'),
-      ..._choices('quiet', 'Quiet hours', '10 PM to 7 AM'),
+    (id: id, label: 'Open $section', target: 'row:$section', expected: mark),
+    if (id == 'theme') ...const [
       (
-        id: 'inbox',
-        label: 'Check the spoiler limit in Inbox',
-        target: 'row:Inbox',
-        expected: 'text:Available after chapter 3',
+        id: 'size',
+        label: 'See the text sizes',
+        target: 'row:Text size',
+        expected: 'text:Larger',
       ),
       (
-        id: 'read',
-        label: 'Mark the sample updates as read',
-        target: 'Mark all as read',
-        expected: 'text:You’re caught up.',
-      ),
-      (
-        id: 'returnAlerts',
-        label: 'Return to Notifications',
-        target: 'Back',
-        expected: 'row:Inbox',
+        id: 'sizeKept',
+        label: 'Keep the current size',
+        target: '@back',
+        expected: 'row:Text size',
       ),
     ],
-    if (id == 'about') ...[
+    if (id == 'help') ...const [
       (
         id: 'feedback',
-        label: 'Preview Contact administrator',
-        target: 'row:Contact administrator',
+        label: 'Preview a message to the admin',
+        target: 'row:Contact your server’s admin',
         expected: '@input',
       ),
       (
@@ -55,10 +43,10 @@ final settingsReview = [
         expected: 'text:What happened?',
       ),
       (
-        id: 'returnAbout',
+        id: 'feedbackKept',
         label: 'Leave without sending',
         target: 'Back',
-        expected: 'row:Contact administrator',
+        expected: 'row:Contact your server’s admin',
       ),
     ],
     (
@@ -70,55 +58,10 @@ final settingsReview = [
   ],
 ];
 
-List<({String id, String label, String target, String expected})> _choices(
-  String id,
-  String title,
-  String current,
-) => [
-  (
-    id: id,
-    label: switch (id) {
-      'history' => 'Review Ask history duration',
-      'delivery' => 'See where new book alerts go',
-      _ => 'Review quiet hours',
-    },
-    target: 'row:$title',
-    expected: switch (id) {
-      'history' => 'text:Forever',
-      'delivery' => 'text:Phones only',
-      _ => 'text:9 PM to 7 AM',
-    },
-  ),
-  (
-    id: '${id}Back',
-    label: 'Keep $current',
-    target: '@back',
-    expected: 'row:$title',
-  ),
-];
-
-final formReview = [
+final formReview = <SettingsStep>[
   for (final (id, label, action, marker) in const [
-    (
-      'stats',
-      'Check today’s progress',
-      'row:Your reading',
-      'text:Reading goals',
-    ),
-    (
-      'goals',
-      'Inspect daily and yearly goals',
-      'text:Reading goals',
-      'Save goals',
-    ),
-    ('keepGoals', 'Keep both goals', 'Cancel', 'text:Reading goals'),
-    ('statsDone', 'Return to Settings', 'Back', 'row:Your reading'),
-    (
-      'notebook',
-      'Review notes and highlights',
-      'row:Notes and export',
-      'text:Export your data',
-    ),
+    ('profile', 'Open your account', 'row:Account', 'row:Your data'),
+    ('data', 'Inspect saved data', 'row:Your data', 'text:Export your data'),
     (
       'export',
       'Preview the ZIP contents',
@@ -142,10 +85,8 @@ final formReview = [
       'exportDone',
       'Leave without downloading',
       'Back',
-      'text:Open your Notebook',
+      'text:Export your data',
     ),
-    ('notebookDone', 'Return to Settings', 'Back', 'row:Notes and export'),
-    ('data', 'Inspect saved data', 'row:Privacy', 'text:Forget a book'),
     (
       'forget',
       'Find a book in progress',
@@ -164,17 +105,18 @@ final formReview = [
       'text:Cancel',
       'text:The River Gate',
     ),
-    ('forgetDone', 'Return to privacy', 'Back', 'text:Forget a book'),
-    ('dataDone', 'Return to Settings', 'Back', 'row:Privacy'),
+    ('forgetDone', 'Return to your data', 'Back', 'text:Forget a book'),
+    ('dataDone', 'Return to Account', 'Back', 'row:Your data'),
+    ('profileDone', 'Return to Settings', 'Back', 'row:Account'),
     (
       'linked',
-      'Inspect connected accounts',
-      'row:Connected accounts',
+      'Inspect connected libraries',
+      'row:Library & downloads',
       'text:Kavita account',
     ),
     ('key', 'Inspect the empty sample form', 'text:Kavita account', '@input'),
     ('keepKey', 'Cancel without linking', 'Cancel', 'text:Kavita account'),
-    ('linkedDone', 'Return to Settings', 'Back', 'row:Connected accounts'),
+    ('linkedDone', 'Return to Settings', 'Back', 'row:Library & downloads'),
   ])
     (id: id, label: label, target: action, expected: marker),
 ];

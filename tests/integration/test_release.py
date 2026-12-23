@@ -73,7 +73,8 @@ if [ "$(basename "$0")" = xcodebuild ]; then
 fi
 """)
                 file.chmod(0o755)
-            for name in ("tools/release/flutter-archive", "tools/dev/flutter-stage.sh", "VERSION"):
+            for name in ("tools/release/flutter-archive", "tools/dev/flutter-stage.sh", "tools/dev/stage_reuse.py",
+                         "VERSION"):
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(ROOT / name, root / name)
             for name in ("lib/native_main.dart", "pubspec.yaml", "pubspec.lock", "assets/river-gate.jpg",
@@ -142,3 +143,7 @@ fi
                     result = subprocess.run([sys.executable, hook, "message", message],
                                             cwd=folder, env=env, capture_output=True)
                     self.assertEqual(valid, result.returncode == 0, result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

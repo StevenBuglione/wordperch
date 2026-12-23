@@ -77,6 +77,10 @@ pub fn commit(db: &Connection, kept: Kept<'_>, before: &Note, after: &Note, revi
     if changed == 0 {
         return Err(Error::Failure("note_changed"));
     }
+    let passage = |n: &Note| (n.href.clone(), n.start, n.end, n.quote.clone());
+    if passage(before) != passage(&next) {
+        db.execute("DELETE FROM reader_note_place WHERE note_id=?", [&before.id])?;
+    }
     snapshot(db, kept, &next, revised)?;
     Ok(next)
 }

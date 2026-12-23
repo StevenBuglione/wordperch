@@ -8,9 +8,11 @@ export 'api/models.g.dart'
     show
         VoiceAction,
         VoiceAnswer,
+        VoiceAt,
         VoiceCancel,
         VoiceChooseReplies,
         VoiceClientMessage,
+        VoiceConfirm,
         VoiceConnected,
         VoiceDenied,
         VoiceDropped,
@@ -18,12 +20,18 @@ export 'api/models.g.dart'
         VoiceEnded,
         VoiceHeard,
         VoiceListen,
+        VoiceMute,
         VoiceOpen,
+        VoiceOutcome,
+        VoicePerformed,
+        VoiceQuestion,
         VoiceReplies,
         VoiceServerMessage,
         VoiceSpeaking,
+        VoiceSpeech,
         VoiceStopped,
-        VoiceText;
+        VoiceText,
+        VoiceUnclear;
 
 String encodeVoice(VoiceClientMessage message) => jsonEncode(message.toJson());
 

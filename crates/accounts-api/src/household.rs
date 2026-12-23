@@ -22,6 +22,7 @@ pub struct Step {
 pub struct Progress {
     pub steps: Vec<Step>,
     pub next: Option<&'static str>,
+    pub ai: &'static str,
     pub found: Option<Found>,
     pub readers: i64,
     pub invitations: i64,

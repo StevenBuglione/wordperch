@@ -31,6 +31,12 @@ pub struct VoiceOpen {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]
     pub offset: Option<i32>,
+    #[wire(
+        description = "Where the words the reader selected end, when they talk about a selection. A note is linked to exactly those words."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub until: Option<i32>,
     #[wire(description = "Spoken unless `text`.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]
@@ -53,11 +59,23 @@ pub struct VoiceOpen {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub numbered: Option<bool>,
+    #[wire(
+        description = "Says the app understands `question`, `unclear` and `outcome` and answers each `action` with `performed`. Without it only `bookmark` is offered, and the app saves it."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub tracked: Option<bool>,
+    #[wire(
+        description = "Asks for one continuous conversation: the microphone stays open from `listen` until `mute`, and the reader interrupts by talking. Needs `numbered`. A server that can do it says `live` in `connected`."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub live: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[wire(
-    description = "Opens one listening window: only then is the reader's speech passed on. It closes when their words are heard in full, on `cancel`, or after 30 seconds."
+    description = "Passes the reader's speech on from now. In a `live` conversation that lasts until `mute`. Otherwise it is one listening window, which closes when their words are heard in full, on `cancel`, or after 30 seconds."
 )]
 pub struct VoiceListen {
     #[wire(constant = "listen")]
@@ -75,9 +93,20 @@ pub struct VoiceText {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
-#[wire(description = "Closes the listening window and silences the answer under way.")]
+#[wire(
+    description = "Silences the answer under way. It also closes the listening window, except in a `live` conversation."
+)]
 pub struct VoiceCancel {
     #[wire(constant = "cancel")]
+    pub r#type: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "Stops passing the reader's speech on in a `live` conversation, until the next `listen`. The answer under way goes on, and what the reader had already said is still answered."
+)]
+pub struct VoiceMute {
+    #[wire(constant = "mute")]
     pub r#type: String,
 }
 
@@ -111,6 +140,21 @@ pub struct VoiceConnected {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub actions: Option<Vec<String>>,
+    #[wire(description = "Present when the app asked for a continuous conversation and this is one.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub live: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "The reader started to talk. Nothing more comes of `answer` or any before it, so the app silences it at once and drops what it hasn't played. `answer` is 0 before the first one. Sent only in a `live` conversation, once for each turn."
+)]
+pub struct VoiceSpeech {
+    #[wire(constant = "speech")]
+    pub r#type: String,
+    pub turn: i64,
+    pub answer: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -141,7 +185,22 @@ pub struct VoiceAction {
     #[wire(constant = "action")]
     pub r#type: String,
     pub action: String,
-    pub turn: i64,
+    #[wire(description = "The finished turn that asked. Missing when the reader agreed to a `question` instead.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub turn: Option<i64>,
+    #[wire(description = "Names this action, when actions are tracked. The app answers with `performed`.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub id: Option<String>,
+    #[wire(description = "Where to go. The server has checked it against its own copy of the book.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub place: Option<VoicePlace>,
+    #[wire(description = "Start reading aloud there. Only when the reader asked for that too.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub play: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -153,6 +212,12 @@ pub struct VoiceHeard {
     pub r#type: String,
     pub text: String,
     pub r#final: bool,
+    #[wire(
+        description = "The turn these words belong to, in a `live` conversation. The words of one turn can arrive after the reader has started the next."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub turn: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -202,6 +267,132 @@ pub struct VoiceEnded {
     pub seconds: i64,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[wire(description = "A place in the book.")]
+pub struct VoicePlace {
+    #[wire(description = "The chapter, as the book names it.")]
+    pub href: String,
+    #[wire(description = "Where in the chapter, in UTF-16 units.")]
+    pub offset: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+#[wire(
+    description = "What one voice action saved. An app that lost the answer reads this instead of asking for the action again."
+)]
+pub struct VoiceReceipt {
+    pub id: String,
+    #[wire(description = "`note` or `bookmark`.")]
+    pub action: String,
+    #[wire(description = "The note's or bookmark's id.")]
+    pub target: String,
+    pub undone: bool,
+    #[wire(description = "False once it is undone, an hour old, or when the bookmark was already there.")]
+    pub undoable: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "Where the reader is now. Sent when they move during a talk, so the next action starts from there. Used only when actions are tracked."
+)]
+pub struct VoiceAt {
+    #[wire(constant = "place")]
+    pub r#type: String,
+    pub href: String,
+    pub offset: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "What the app did with a numbered `action`: whether it did it, where the reader is now and whether the book is being read aloud. The server answers with `outcome`."
+)]
+pub struct VoicePerformed {
+    #[wire(constant = "performed")]
+    pub r#type: String,
+    pub id: String,
+    pub done: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub href: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub offset: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub playing: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(description = "The reader tapped an answer to a `question`. Saying yes or no does the same.")]
+pub struct VoiceConfirm {
+    #[wire(constant = "confirm")]
+    pub r#type: String,
+    pub id: String,
+    pub yes: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "Nothing has happened yet: the reader must agree first. For `note` it shows the words, the passage and the place that would be saved. For anything else, the reader's words didn't name it exactly, or the place is past what they have read. A yes by voice counts only in what they say next."
+)]
+pub struct VoiceQuestion {
+    #[wire(constant = "question")]
+    pub r#type: String,
+    pub id: String,
+    pub action: String,
+    pub place: VoicePlace,
+    #[wire(description = "True when `place` is past what the reader has read.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub ahead: Option<bool>,
+    #[wire(description = "The reader's own words, for a note.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub words: Option<String>,
+    #[wire(description = "The passage the note would be linked to.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub quote: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "The reader seemed to ask for something, but it isn't clear what, so nothing happened. `reason` is `action`, `back` (a paragraph, or to where they were), `chapter`, `passage` or `words` (an empty note)."
+)]
+pub struct VoiceUnclear {
+    #[wire(constant = "unclear")]
+    pub r#type: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "What became of an action. `done`: the reader app moved, paused or started. `saved`: stored and read back. `already`: that bookmark was there. `undone`, `dismissed`: nothing is kept. `edge`: already at the `first` or `last` passage or chapter. `failed`: nothing happened, with a safe code as the reason."
+)]
+pub struct VoiceOutcome {
+    #[wire(constant = "outcome")]
+    pub r#type: String,
+    pub id: String,
+    pub action: String,
+    pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub place: Option<VoicePlace>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub playing: Option<bool>,
+    #[wire(
+        description = "The reader can take it back: `DELETE /api/v2/me/voice/actions/{id}` for a note or bookmark, or the place they came from after a move."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub undo: Option<bool>,
+}
+
 macro_rules! voice_union {
     ($description:literal $name:ident { $($tag:literal => $variant:ident($inner:ty)),* $(,)? }) => {
         #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -237,8 +428,12 @@ voice_union! {
         "listen" => Listen(VoiceListen),
         "text" => Text(VoiceText),
         "cancel" => Cancel(VoiceCancel),
+        "mute" => Mute(VoiceMute),
         "replies" => Replies(VoiceChooseReplies),
         "end" => End(VoiceEnd),
+        "place" => Place(VoiceAt),
+        "performed" => Performed(VoicePerformed),
+        "confirm" => Confirm(VoiceConfirm),
     }
 }
 
@@ -250,7 +445,11 @@ voice_union! {
         "answer" => Answer(VoiceAnswer),
         "speaking" => Speaking(VoiceSpeaking),
         "stopped" => Stopped(VoiceStopped),
+        "speech" => Speech(VoiceSpeech),
         "action" => Action(VoiceAction),
+        "question" => Question(VoiceQuestion),
+        "unclear" => Unclear(VoiceUnclear),
+        "outcome" => Outcome(VoiceOutcome),
         "dropped" => Dropped(VoiceDropped),
         "denied" => Denied(VoiceDenied),
         "ended" => Ended(VoiceEnded),

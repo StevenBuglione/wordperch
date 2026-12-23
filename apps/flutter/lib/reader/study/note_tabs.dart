@@ -42,7 +42,7 @@ class _NoteTabsState extends State<NoteTabs> {
         !widget.session.offline &&
         book != null &&
         placedPassage(n) &&
-        n['placement'] != 'review';
+        !anchoredElsewhere(n);
     final active = !allowed && tab == 'Explain' ? 'Note' : tab;
     void choose(String name) {
       FocusManager.instance.primaryFocus?.unfocus();

@@ -38,6 +38,16 @@ impl wordperch_notify_api::push::Push<Sqlite> for crate::Notify {
     }
 
     #[inline]
+    fn elsewhere(db: &Connection, principal: &str, session: &[u8; 32]) -> rusqlite::Result<Vec<Device>> {
+        super::elsewhere(db, principal, session)
+    }
+
+    #[inline]
+    fn on_session(db: &Connection, session: &[u8; 32]) -> rusqlite::Result<Vec<Device>> {
+        super::on_session(db, session)
+    }
+
+    #[inline]
     fn device(db: &Connection, principal: &str, id: &str) -> rusqlite::Result<Option<Device>> {
         super::device(db, principal, id)
     }

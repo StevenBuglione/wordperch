@@ -10,7 +10,8 @@ def verify(engine, width, height):
         page = open_reader(browser, wp.origin, width, height, errors)
 
         def choose(label):
-            page.get_by_role("button", name=re.compile(label)).first.click()
+            name = re.compile(label)
+            page.get_by_role("button", name=name).or_(page.get_by_role("checkbox", name=name)).first.click()
 
         def select(language, tag):
             with page.expect_response(lambda r: r.url.endswith("/me/preferences") and
@@ -22,13 +23,14 @@ def verify(engine, width, height):
         try:
             for label in ("Close book", "Back", "Account", "Settings"):
                 click(page, label)
-            choose("^Personalize")
+            choose("^Theme & text" if width < 600 else "^Personalize")
             choose("^Language")
             select("Español", "es")
-            expect(page.get_by_role("heading", name="Personalizar")).to_be_visible()
+            expect(page.get_by_role("heading", name="Tema y texto" if width < 600 else "Personalizar")).to_be_visible()
             assert page.evaluate("localStorage.getItem('wordperch.ui.language')") == "es"
             if width < 600:
                 click(page, "Atrás")
+                click(page, "Cerrar")
             click(page, "Inicio")
             expect(button(page, "Inicio")).to_be_visible()
             expect(button(page, "Cuaderno")).to_be_visible()
@@ -44,10 +46,10 @@ def verify(engine, width, height):
                 click(page, "Inicio")
             click(page, "Cuenta")
             click(page, "Ajustes")
-            choose("^Personalizar")
+            choose("^Tema y texto" if width < 600 else "^Personalizar")
             choose("^Idioma")
             select("Idioma del dispositivo", "device")
-            expect(page.get_by_role("heading", name="Personalize")).to_be_visible()
+            expect(page.get_by_role("heading", name="Theme & text" if width < 600 else "Personalize")).to_be_visible()
             assert page.evaluate("localStorage.getItem('wordperch.ui.language')") is None
             assert not errors, errors
             print(engine.name, "Spanish, unchanged title, server preference, device default passed", flush=True)

@@ -281,7 +281,7 @@ class NotebookPageState extends State<NotebookPage> {
       } else if (!TickerMode.valuesOf(context).enabled) {
         return;
       }
-      final href = n['href'] as String?;
+      final href = anchoredElsewhere(n) ? null : n['href'] as String?;
       if (ask) {
         widget.ask?.call(book, question);
       } else if (href != null) {

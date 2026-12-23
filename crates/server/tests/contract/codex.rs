@@ -21,8 +21,8 @@ fn declaration() -> Declaration {
     let mut recipe = common::recipe(
         "codex",
         &wordperch_agents::recipes::bundled("codex").unwrap().version,
-        "https://github.com/openai/codex/releases/download/rust-v0.177.4/codex-x86_64-unknown-linux-musl.tar.gz",
-        "ce7f935d57c42f85e579062da33705e99bd1f88dd174d2abd866db077e63d22c",
+        "https://github.com/openai/codex/releases/download/rust-v0.180.0/codex-x86_64-unknown-linux-musl.tar.gz",
+        "5e71d014a798f154f0bf569f7b3b580b6506ddc3981fadbe8c7947c9bb8ea008",
         LaunchMode::StreamJson,
     );
     recipe.egress = common::hosts(&["openai.com", "*.openai.com", "chatgpt.com", "*.chatgpt.com"]);

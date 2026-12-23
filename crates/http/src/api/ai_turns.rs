@@ -17,9 +17,9 @@ const BUDGET: TurnBudget = TurnBudget {
     seconds: 600,
 };
 
-const CONVERSATION: TurnBudget = TurnBudget {
+const SPOKEN: TurnBudget = TurnBudget {
     calls: 200,
-    chars: 1_000_000,
+    chars: 1_200_000,
     seconds: 15 * 60,
 };
 
@@ -56,15 +56,21 @@ impl<S: Services> Turns for Desk<S> {
         let Some(api) = self.0.upgrade() else {
             return Opened::default();
         };
-        let mut names = S::McpTools::turn_names(turn.book.is_some());
+        let acts = turn
+            .book
+            .as_deref()
+            .is_some_and(|book| api.floor.reaches(&turn.reader, book));
+        let mut names = S::McpTools::turn_names(turn.book.is_some(), acts);
         names.extend(turn.passage.as_ref().map(|_| PASSAGE_TOOL));
-        let budget = if turn.passage.is_some() { CONVERSATION } else { BUDGET };
+        let budget = if turn.spoken { SPOKEN } else { BUDGET };
         let asked = TurnFor {
             reader: turn.reader,
             book: turn.book,
             thread: turn.thread,
             turn: turn.id,
             passage: turn.passage,
+            spoken: turn.spoken,
+            acts,
         };
         let listener = Box::new(move |event: ToolEvent| used(shown::<S>(event)));
         let Ok(token) = api.turns.mint(asked, budget, listener) else {

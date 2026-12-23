@@ -1,12 +1,12 @@
 # WordPerch accounts
 
-[Platform roadmap #87](https://github.com/StevenBuglione/wordperch/issues/87) · [Account milestone #302](https://github.com/StevenBuglione/wordperch/issues/302) · [Library identity](library-identity.md) · [Reader and owner workflow](account-library-review.md)
+[Platform roadmap #87](https://github.com/StevenBuglione/wordperch/issues/87) · [Account milestone #302](https://github.com/StevenBuglione/wordperch/issues/302) · [Library identity](library-identity.md) · [Reader and owner workflow](account-library-review.md) · [Devices and administration](devices.md)
 
 A reader can use WordPerch without a library connection. The installation owner controls admission. A reader account alone never grants administration or access to another person's books. Owner and reader sessions are separate even when the same person holds both.
 
 ## First reader
 
-1. Claim the installation with the one-time owner code. In setup choose **Create a WordPerch account**. For another reader open **Administration → Readers → Invite a WordPerch reader**. The named invitation expires in an hour and works once. Send its username and code privately.
+1. Claim the installation with the one-time owner code. On a phone, [setup](household-setup.md#on-a-phone) creates your account next. In a wider browser choose **Create a WordPerch account**. For another reader open **Administration → Readers → Invite a WordPerch reader**. The named invitation expires in an hour and works once. Send its username and code privately.
 2. Choose **I have an invitation**. Enter the username, invitation code and a unique password of at least 15 characters. Usernames accept 3–64 ASCII letters, numbers, periods, hyphens and underscores. Case is ignored.
 3. Save the recovery code with the username in your password manager. Confirm you saved it. Open Notebook immediately or connect to an available library. A disconnected reader keeps the same personal workspace. Book content requires an active grant.
 4. On a supported browser, choose **Passkeys** and confirm the password to add a discoverable passkey. Use the same HTTPS address when returning. Localhost works for development. Installed clients without an associated web origin use the other available methods. TV keeps the pairing flow.
@@ -22,7 +22,7 @@ The reader ID, notes, progress, vault entries and permissions stay with their or
 ## Recovery and boundaries
 
 - **Reset password** takes the username, the one-use recovery code and a new password. Save the new code. Recovery expires reader sessions, paired displays and registered passkeys. Sign in again. **Sign out everywhere** expires sessions and pairings without changing credentials.
-- Use the separate installation owner recovery command for lost owner access. This invalidates old owner sessions and pending WordPerch invitations. It does not reveal personal recovery codes. Keep backups secured. There is no email password reset.
+- Use the separate installation owner recovery command for lost owner access. This invalidates old owner sessions, the linked admin account, its trusted devices and pending WordPerch invitations. It does not reveal personal recovery codes. Keep backups secured. There is no email password reset.
 - The existing sign-in policy also controls local methods. Link configured OpenID Connect explicitly while signed in. WordPerch accounts require the linked issuer and subject even if an email matches. Pre-existing provider-only accounts retain their configured legacy mapping rules.
 - Credentials and invitations travel only to the trusted WordPerch origin. The server persists salted Argon2id password hashes, random token verifiers and WebAuthn public credentials. Password work is bounded and performed outside the database writer. Challenges expire after three minutes, are single-use and require user verification. Registration is tied to the initiating session.
 

@@ -11,6 +11,7 @@ import '../notes/writing.dart';
 
 import 'agents.dart';
 import 'conversation.dart';
+import 'deed_card.dart';
 import 'status.dart';
 import 'voice_controls.dart';
 import 'wave.dart';
@@ -72,6 +73,7 @@ class PhoneTalk extends StatelessWidget {
     final w = context.words;
     return switch (talk.phase) {
       TalkPhase.connecting => w.studyVoiceConnecting(talk.account),
+      TalkPhase.ready when talk.muted => talk.status(w),
       TalkPhase.ready =>
         talk.lines.isEmpty ? w.readerTalkPassage : w.phoneVoiceReply,
       _ => talk.progress(w),
@@ -83,11 +85,7 @@ class PhoneTalk extends StatelessWidget {
     final w = context.words;
     final display = displayOf(context);
     final phone = display.mobile && !display.short;
-    final privacy = talk.simulated
-        ? w.voiceSamplePrivacy
-        : talk.microphoneDenied
-        ? w.phoneVoiceClear
-        : w.phoneVoicePrivacy;
+    final privacy = talk.simulated ? w.voiceSamplePrivacy : talk.privacy(w);
     final output = talk.spoken
         ? (talk.simulated ? w.studyVoiceSpoken : w.studyVoiceDeviceSpeaker)
         : w.studyVoiceTextOnly;
@@ -96,10 +94,12 @@ class PhoneTalk extends StatelessWidget {
     final listening = talk.phase == TalkPhase.listening;
     final empty = talk.lines.isEmpty && talk.hearing.trim().isEmpty;
     final active = listening || talk.answering;
+    final asking = large && (talk.deeds?.latest != null);
     return LayoutBuilder(
       builder: (context, box) {
         final compact = box.maxHeight < 494 || keyboard;
         final tight = box.maxHeight < 240;
+        final live = talk.continuous && !tight && (active || talk.muted);
         final pinned = phone && !compact && !large && excerpt != null;
         final spaciousText = phone && !compact && large && box.maxHeight >= 640;
         final pinnedPrivacy = !compact && (!large || spaciousText);
@@ -181,9 +181,10 @@ class PhoneTalk extends StatelessWidget {
                                 child: TalkWave(active),
                               ),
                             ),
-                          if (empty && !readingPrompt ||
-                              talk.phase != TalkPhase.ready &&
-                                  !(phone && active))
+                          if (!live &&
+                              (empty && !readingPrompt ||
+                                  talk.phase != TalkPhase.ready &&
+                                      !(phone && active)))
                             Semantics(
                               liveRegion: true,
                               child: text(
@@ -216,8 +217,8 @@ class PhoneTalk extends StatelessWidget {
                 ),
               ),
             ),
-            if (listening && !phone) VoiceIndicator(talk),
-            if (!compact && (phone || !empty))
+            if (listening && !phone && !talk.continuous) VoiceIndicator(talk),
+            if (!compact && !asking && (phone || !empty))
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
@@ -230,6 +231,14 @@ class PhoneTalk extends StatelessWidget {
                   brief: phone && large,
                 ),
               ),
+            if (talk.deeds case final deeds?)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: DeedCard(
+                  deeds,
+                  tallest: tight ? box.maxHeight * .4 : box.maxHeight * .5,
+                ),
+              ),
             Padding(
               padding: EdgeInsets.fromLTRB(18, 4, 18, tight ? 4 : 12),
               child: VoiceControls(
@@ -237,7 +246,9 @@ class PhoneTalk extends StatelessWidget {
                 draft,
                 send: send,
                 singleLine: tight,
-                activity: phone && active
+                activity: live
+                    ? VoiceIndicator(talk)
+                    : phone && active
                     ? listening
                           ? VoiceIndicator(talk)
                           : Semantics(
@@ -252,7 +263,7 @@ class PhoneTalk extends StatelessWidget {
                     : null,
               ),
             ),
-            if (pinnedPrivacy)
+            if (pinnedPrivacy && !asking)
               Padding(
                 padding: const EdgeInsets.fromLTRB(32, 0, 32, 10),
                 child: text(

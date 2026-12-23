@@ -220,6 +220,7 @@ impl PluggedVoice {
             thread: None,
             id: wordperch_store::uuid().map_err(|_| Failure::new(Problem::Failed, "no identifier"))?,
             passage: Some(talk.context.clone()),
+            spoken: true,
         };
         let tools = inner.hosting.desk.converse(&self.supplied().id, turn).await;
         let tools = tools.map_err(|refused| shared(unavailable(refused.message())))?;

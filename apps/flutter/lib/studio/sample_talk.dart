@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../data/api.dart';
+import '../reader/voice/deeds.dart';
 
 const _harborVoices = [
   ('tide', 'Tide', 'Warm and unhurried', 'en'),
@@ -34,7 +35,7 @@ Json _agent(
   if (voices.isNotEmpty) 'samples': true,
   'typed': true,
   'interrupts': true,
-  'actions': ['bookmark'],
+  'actions': VoiceDeeds.can,
   ...more,
 };
 
@@ -86,6 +87,19 @@ class SampleTalk {
 
   http.Response reply(String path, String method, String body, String? state) {
     if (state == 'restricted') return http.Response('{}', 403);
+    if (path.startsWith('me/voice/actions/')) {
+      final id = path.split('/').last;
+      return http.Response(
+        jsonEncode({
+          'id': id,
+          'action': id == 'studio-3' ? 'bookmark' : 'note',
+          'target': id,
+          'undone': method == 'DELETE',
+          'undoable': method != 'DELETE',
+        }),
+        200,
+      );
+    }
     final id = path.split('/').elementAtOrNull(3);
     if (id != null) {
       final agent = agents.where((agent) => agent['id'] == id).firstOrNull;

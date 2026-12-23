@@ -12,6 +12,7 @@ import '../reader/artwork.dart';
 import '../reader/library_session.dart';
 import '../reader/voice/audio.dart';
 import '../reader/voice/conversation.dart';
+import '../reader/voice/deeds.dart';
 import '../reader/voice/panel.dart';
 import '../reader/voice/phone_talk.dart';
 import 'sample_chapter.dart';
@@ -24,7 +25,10 @@ VoidCallback? sampleBookTalk(
   if (book.id != 'test') return null;
   return () async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final talk = sampleConversation(voiceNamed('Studio · simulated audio'));
+    final talk = sampleConversation(
+      voiceNamed('Studio · simulated audio'),
+      null,
+    );
     try {
       unawaited(talk.start((bookId: book.id, href: 'a', offset: 0)));
       await showPhoneTalk(
@@ -44,13 +48,22 @@ VoidCallback? sampleBookTalk(
   };
 }
 
-Conversation sampleConversation(VoiceAgentInfo agent) =>
-    Conversation(() async => _Voice(), SampleAudio(), agent, simulated: true);
+Conversation sampleConversation(VoiceAgentInfo agent, VoiceDeeds? deeds) =>
+    Conversation(
+      () async => _Voice(acts: deeds != null),
+      SampleAudio(),
+      agent,
+      simulated: true,
+      deeds: deeds,
+    );
 
 class SampleAudio implements VoiceAudio {
   Timer? _playing;
   @override
-  Future<bool> hear(void Function(Uint8List) chunk) async => true;
+  Future<bool> hear(
+    void Function(Uint8List) chunk, {
+    void Function()? lost,
+  }) async => true;
   @override
   void stopHearing() {}
   @override
@@ -66,6 +79,11 @@ class SampleAudio implements VoiceAudio {
 }
 
 class _Voice implements VoiceWire {
+  _Voice({required this.acts});
+  final bool acts;
+  int _turns = 0;
+  String _href = '';
+  int _offset = 0;
   final _frames = StreamController<Object>();
   final _pending = <Timer>[];
   @override
@@ -98,13 +116,85 @@ class _Voice implements VoiceWire {
     );
   }
 
+  void _tell(int ms, Json frame) => _pending.add(
+    Timer(Duration(milliseconds: ms), () {
+      if (!_frames.isClosed) _frames.add(jsonEncode(frame));
+    }),
+  );
+
+  void _asked(int turn) {
+    final id = 'studio-$turn';
+    final here = {'href': _href, 'offset': _offset};
+    final (words, frame) = switch (turn % 4) {
+      1 => (
+        'Note that the bridge is missing from her map.',
+        {
+          'type': 'question',
+          'id': id,
+          'action': 'note',
+          'place': here,
+          'words': 'The bridge is missing from her map.',
+          'quote': riverLine,
+        },
+      ),
+      2 => (
+        'Go to chapter two.',
+        {
+          'type': 'action',
+          'id': id,
+          'action': 'chapter',
+          'place': {'href': 'b', 'offset': 0},
+        },
+      ),
+      3 => (
+        'Bookmark this.',
+        {
+          'type': 'outcome',
+          'id': id,
+          'action': 'bookmark',
+          'state': 'saved',
+          'undo': true,
+        },
+      ),
+      _ => ('Go to chapter nine.', {'type': 'unclear', 'reason': 'chapter'}),
+    };
+    _emit(1100, 'heard', words);
+    _tell(1300, frame);
+    _emit(1500, 'answer', 'One moment.');
+  }
+
   @override
   void send(Object message) {
     if (message is! String) return;
-    final type = (jsonDecode(message) as Json)['type'];
+    final sent = jsonDecode(message) as Json;
+    final type = sent['type'];
     switch (type) {
       case 'open':
+        _href = '${sent['href']}';
+        _offset = sent['offset'] as int? ?? 0;
         _emit(240, 'connected');
+      case 'place':
+        _href = '${sent['href']}';
+        _offset = sent['offset'] as int;
+      case 'confirm':
+        _tell(300, {
+          'type': 'outcome',
+          'id': sent['id'],
+          'action': 'note',
+          'state': sent['yes'] == true ? 'saved' : 'dismissed',
+          'undo': sent['yes'] == true,
+        });
+      case 'performed':
+        _tell(200, {
+          'type': 'outcome',
+          'id': sent['id'],
+          'action': 'chapter',
+          'state': sent['done'] == true ? 'done' : 'failed',
+          'undo': sent['done'] == true,
+          'place': {'href': sent['href'], 'offset': sent['offset']},
+        });
+      case 'listen' when acts && _turns++ > 0:
+        _asked(_turns - 1);
       case 'listen':
         _emit(1100, 'heard', 'What changed at the crossing?');
         _emit(

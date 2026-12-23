@@ -176,6 +176,10 @@ impl Registry {
         key_id(self.key.public_key().as_ref())
     }
 
+    pub fn signature(&self, bytes: &[u8]) -> Option<Vec<u8>> {
+        bundle(&self.key, &digest(bytes), false)
+    }
+
     pub fn set_entries(&self, entries: Vec<Entry>) {
         lock(&self.state).entries = entries;
         self.publish();

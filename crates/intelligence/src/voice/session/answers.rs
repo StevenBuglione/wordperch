@@ -17,6 +17,12 @@ impl Answers {
         self.stopped
     }
 
+    pub(super) const fn talked_over(&mut self) -> u32 {
+        self.muted = false;
+        self.stopped = self.newest;
+        self.stopped
+    }
+
     pub(super) fn wanted(&mut self, answer: u32) -> bool {
         self.newest = self.newest.max(answer);
         if self.muted {
@@ -69,5 +75,19 @@ mod tests {
         answers.ask();
         assert!(!answers.wanted(1) && !answers.wanted(2) && answers.wanted(3));
         assert!(answers.begins(3));
+    }
+
+    #[test]
+    fn talking_over_an_answer_drops_it_and_lets_the_next_one_through() {
+        let mut answers = Answers::default();
+        assert_eq!(answers.talked_over(), 0, "nothing had been said");
+        assert!(answers.wanted(1));
+        assert_eq!(answers.talked_over(), 1);
+        assert_eq!(answers.talked_over(), 1, "talked over again before the next answer");
+        assert!(!answers.wanted(1) && answers.wanted(2));
+        answers.stop();
+        assert!(!answers.wanted(3), "stopped before it was heard");
+        assert_eq!(answers.talked_over(), 3);
+        assert!(answers.wanted(4), "the reader's next words end the stop");
     }
 }

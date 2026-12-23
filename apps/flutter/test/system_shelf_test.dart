@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,6 +45,26 @@ void main() {
     expect(sent.last.arguments, [
       {'id': 'a', 'title': 'The River Gate'},
     ]);
+    const SystemShelf().stop();
+  });
+
+  test('A book chosen while the app is locked waits', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    messenger.setMockMethodCallHandler(
+      SystemShelf.channel,
+      (call) async => call.method == 'take' ? 'first' : null,
+    );
+    final unlocked = Completer<void>();
+    final opened = <String>[];
+    final listening = const SystemShelf().listen(
+      opened.add,
+      ready: () => unlocked.future,
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(opened, isEmpty);
+    unlocked.complete();
+    await listening;
+    expect(opened, ['first']);
     const SystemShelf().stop();
   });
 

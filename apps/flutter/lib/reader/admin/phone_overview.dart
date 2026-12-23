@@ -4,6 +4,7 @@ import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
+import 'health.dart';
 import 'place.dart';
 
 class PhoneOwnerOverview extends StatelessWidget {
@@ -17,7 +18,6 @@ class PhoneOwnerOverview extends StatelessWidget {
     final health = value['health'] as Json? ?? {};
     final origin = value['kavitaOrigin'] as String?;
     final waiting = value['pluginsWaiting'] as int? ?? 0;
-    final uptime = Duration(seconds: value['uptimeSeconds'] as int? ?? 0);
     final alerts = <Widget>[
       if (origin == null)
         PhoneRow(
@@ -81,44 +81,10 @@ class PhoneOwnerOverview extends StatelessWidget {
           OwnerPlace.feedback,
           OwnerPlace.settings,
         ]),
-        PhoneGroup([
-          if (origin != null && alerts.isNotEmpty)
-            PhoneRow(
-              'Kavita',
-              subtitle: origin,
-              onTap: () => open(OwnerPlace.libraries),
-            ),
-          for (final entry in {
-            'books': w.adminStatBooks,
-            'readers': w.adminReaders,
-            'devices': w.settingsSectionDevices,
-            'plugins': w.adminPlacePlugins,
-          }.entries)
-            PhoneRow(entry.value, value: value[entry.key]?.toString() ?? '—'),
-          for (final entry in {
-            'cpuPercent': w.adminHealthCpu,
-            'memoryPercent': w.adminHealthMemory,
-            'diskPercent': w.adminHealthDisk,
-          }.entries)
-            if (health[entry.key] case final int n)
-              PhoneRow(entry.value, value: '$n%'),
-          if (value['version'] case final String version)
-            PhoneRow(w.adminVersion, value: version),
-          if (value['uptimeSeconds'] != null)
-            PhoneRow(
-              w.adminUptime,
-              value: [
-                if (uptime.inDays > 0)
-                  w.adminUptimeDays(uptime.inDays, uptime.inDays),
-                if (uptime.inHours > 0)
-                  w.adminUptimeHours(uptime.inHours % 24, uptime.inHours % 24),
-                w.adminUptimeMinutes(
-                  uptime.inMinutes % 60,
-                  uptime.inMinutes % 60,
-                ),
-              ].join(' '),
-            ),
-        ], title: w.clientSystemHealth),
+        ServerHealthGroup(
+          value,
+          kavita: alerts.isEmpty ? null : () => open(OwnerPlace.libraries),
+        ),
       ],
     );
   }

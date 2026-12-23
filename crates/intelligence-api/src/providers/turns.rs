@@ -14,6 +14,7 @@ pub struct Turn {
     pub thread: Option<String>,
     pub id: String,
     pub passage: Option<String>,
+    pub spoken: bool,
 }
 
 #[derive(Clone, Default, PartialEq, Eq)]

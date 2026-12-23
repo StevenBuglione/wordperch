@@ -2,6 +2,7 @@ import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' show ClaimRequest;
 import 'catalog.dart';
+import 'offline/signed_out.dart';
 import 'sign_in_result.dart';
 
 class Access {
@@ -23,6 +24,7 @@ class Access {
       api.isDisplay ? Operation.currentDisplay : Operation.currentOwner,
       allow: {401, 403},
     );
+    if (response.status == 401) await leaveIfSignedOutRemotely(api);
     if (response.status != 200) return null;
     final profile = response.object;
     if (profile['role'] == 'instance_administrator') return null;
@@ -72,21 +74,16 @@ class Access {
 
   Future<Entrance> entrance() async {
     final needsOwner = await Accounts(api).status() == 'claim_required';
-    if (needsOwner) {
-      return Entrance(form: browser ? AccessForm.claim : AccessForm.wait);
-    }
+    if (needsOwner) return const Entrance(form: AccessForm.claim);
     final calls = ApiCalls(api);
     final caps = await calls.capabilities();
-    final admin = await owner() != null;
+    final overview = await owner();
+    final admin = overview != null;
     final methods = await calls.signInMethods();
     final local = methods.wordPerch == true;
     if (!caps.libraryConfigured && !local && methods.oidc == null) {
       return Entrance(
-        form: !browser
-            ? AccessForm.wait
-            : admin
-            ? AccessForm.connect
-            : AccessForm.recover,
+        form: admin ? AccessForm.connect : AccessForm.recover,
         admin: admin,
       );
     }
@@ -99,6 +96,7 @@ class Access {
           : AccessForm.external,
       wordPerch: local,
       admin: admin,
+      resumeSetup: admin && local && overview['readers'] == 0,
       kavita: enabled,
       oidc: methods.oidc?.name_,
     );
@@ -115,26 +113,18 @@ String? serverCode(String entry) =>
     _serverCode.firstMatch(entry)?.group(0) ??
     _serverCode.firstMatch(entry.replaceAll(RegExp(r'\s+'), ''))?.group(0);
 
-enum AccessForm {
-  claim,
-  recover,
-  connect,
-  wordPerch,
-  password,
-  key,
-  external,
-  wait,
-}
+enum AccessForm { claim, recover, connect, wordPerch, password, key, external }
 
 class Entrance {
   const Entrance({
     required this.form,
     this.admin = false,
+    this.resumeSetup = false,
     this.kavita = false,
     this.wordPerch = false,
     this.oidc,
   });
   final AccessForm form;
-  final bool admin, kavita, wordPerch;
+  final bool admin, resumeSetup, kavita, wordPerch;
   final String? oidc;
 }

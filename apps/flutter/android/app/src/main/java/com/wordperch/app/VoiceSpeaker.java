@@ -1,34 +1,34 @@
 package com.wordperch.app;
 
-import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
 import android.os.Handler;
 import android.os.Looper;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
 
 /** Write off the UI thread. A cancelled answer can never wake a later turn. */
 final class VoiceSpeaker {
     private static final int RATE = 24000;
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final BooleanSupplier conversation;
     private final IntConsumer drained;
     private ExecutorService writer;
     private AudioTrack track;
     private volatile int latest;
     private long written;
 
-    VoiceSpeaker(IntConsumer drained) {
+    VoiceSpeaker(BooleanSupplier conversation, IntConsumer drained) {
+        this.conversation = conversation;
         this.drained = drained;
     }
 
     private AudioTrack openTrack() {
         int min = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
         return new AudioTrack.Builder()
-                .setAudioAttributes(new AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANT)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                .setAudioAttributes(VoiceRoute.attributes(conversation.getAsBoolean()))
                 .setAudioFormat(new AudioFormat.Builder().setSampleRate(RATE)
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
@@ -73,6 +73,10 @@ final class VoiceSpeaker {
     private void finish(int id) {
         stop();
         drained.accept(id);
+    }
+
+    boolean isBusy() {
+        return track != null;
     }
 
     void stop() {

@@ -200,6 +200,18 @@ fn passkey_ceremonies_require_the_origin_password_and_original_session() {
         )
         .is_err()
     );
+    let asked = keys.confirm_challenge(&store, origin, &account.token, NOW).unwrap();
+    assert_eq!(asked.options["userVerification"], "required");
+    let shown = || wordperch_accounts_api::passkeys::Proof {
+        ticket: &asked.ticket,
+        credential: serde_json::Value::Null,
+    };
+    assert!(keys.authenticate(&store, origin, shown(), NOW).is_err());
+    assert!(keys.confirm(&store, origin, &account.token, shown(), NOW).is_err());
+    assert!(
+        keys.confirm_challenge(&store, origin, &"n".repeat(43), NOW).is_err(),
+        "only a signed-in reader confirms"
+    );
     assert!(keys.clear(&store, &account.token, NEW_PHRASE, NOW).is_err());
     keys.clear(&store, &account.token, PHRASE, NOW).unwrap();
     drop(store.write(|tx| local::revoke(tx, &account.token, NOW + 1)).unwrap());
@@ -312,4 +324,50 @@ fn local_oidc_requires_an_explicit_link_even_with_a_known_email() {
             Ok(())
         })
         .unwrap();
+}
+
+#[test]
+fn every_removed_passkey_leaves_its_id_behind() {
+    use wordperch_accounts::passkeys::Authenticator;
+    use wordperch_accounts_api::passkeys::Passkeys as _;
+    let (_dir, store) = store();
+    let owner = signed_in_owner(&store, NOW);
+    let joined = |name: &str| {
+        let invite = invitation(&store, &owner, name, None);
+        local::enroll(&store, request(name, &invite, None), NOW).unwrap()
+    };
+    let (ada, bob, cal) = (joined("ada"), joined("bob"), joined("cal"));
+    let add = |token: &str, credential: u8| {
+        let reader = id(&store, token).unwrap();
+        store
+            .write(|tx| {
+                tx.execute(
+                    "INSERT INTO reader_passkey(credential_id,principal_id,origin,record,added_at) VALUES(?,?,'','{}',1)",
+                    rusqlite::params![[0xAB, credential].as_slice(), reader],
+                )?;
+                Ok::<_, Error>(())
+            })
+            .unwrap();
+    };
+    add(&ada.token, 1);
+    add(&ada.token, 2);
+    add(&bob.token, 3);
+    add(&cal.token, 4);
+    let listed = |sql: &str| -> Vec<String> {
+        store
+            .read(|db| {
+                Ok::<_, Error>(
+                    db.prepare(sql)?
+                        .query_map([], |row| row.get(0))?
+                        .collect::<rusqlite::Result<_>>()?,
+                )
+            })
+            .unwrap()
+    };
+    let removed = "SELECT action FROM installation_audit WHERE action LIKE 'passkey-removed:%' ORDER BY action";
+    Authenticator::default().clear(&store, &ada.token, PHRASE, NOW).unwrap();
+    assert_eq!(listed(removed), ["passkey-removed:ab01", "passkey-removed:ab02"]);
+    local::recover(&store, "bob", &bob.recovery_code, NEW_PHRASE, NOW).unwrap();
+    assert_eq!(listed(removed).last().unwrap(), "passkey-removed:ab03");
+    assert_eq!(listed("SELECT lower(hex(credential_id)) FROM reader_passkey"), ["ab04"]);
 }

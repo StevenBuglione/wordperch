@@ -2,7 +2,7 @@ use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
 
-use wordperch_testkit::voice::checks::WORDS;
+use wordperch_testkit::voice::checks::{WORDS, speech};
 use wordperch_testkit::voice::{KEY, VoiceServer};
 
 use super::annotations::{pair_tv, signed_out};
@@ -15,6 +15,7 @@ const AVAILABILITY: &str = "/api/v2/me/voice";
 const LIVE: &str = "/api/v2/me/voice/live";
 const AGENTS: &str = "/api/v2/me/voice/agents";
 const AGENT: &str = "/api/v2/me/voice/agents/server";
+const DONE: &str = "/api/v2/me/voice/actions";
 const SERVICE: &str = "/api/v2/admin/voice";
 const SAMPLE: &str = "/api/v2/me/voice/agents/server/sample";
 const FIRST: &str = "/api/v2/admin/voice/first";
@@ -277,6 +278,7 @@ fn talking(cx: &Context<'_>) -> anyhow::Result<()> {
     connected(&booth)?;
     agreed(&booth)?;
     answered(&booth)?;
+    saved(&booth)?;
     switched(&booth)?;
     withheld(&booth)?;
     booth.client.delete(As::Cookie(&booth.owner), SERVICE)?.expect(204)?;
@@ -441,6 +443,15 @@ fn answered(booth: &Booth<'_>) -> anyhow::Result<()> {
         "{frames}"
     );
     ensure!(frames.at(1).at("answer") == 1, "{frames}");
+    if let Some(fields) = open.as_object_mut() {
+        fields.insert("live".into(), json!(true));
+    }
+    let live = booth.say(&open, 4)?;
+    let frames = live.json()?.at("frames");
+    ensure!(
+        *frames.at(0) == json!({"type": "connected", "numbered": true, "actions": ["bookmark"], "live": true}),
+        "{frames}"
+    );
     if let Some(agent) = open.get_mut("agent") {
         *agent = json!("nobody");
     }
@@ -454,6 +465,61 @@ fn answered(booth: &Booth<'_>) -> anyhow::Result<()> {
         .find(|message| *message.at("type") == "session.update");
     let session = update.context("no session was asked for")?.to_string();
     ensure!(session.contains("bass") && session.contains("bookmark"), "{session}");
+    Ok(())
+}
+
+fn saved(booth: &Booth<'_>) -> anyhow::Result<()> {
+    let reader = booth.cx.reader();
+    let mut open = booth.open.clone();
+    if let Some(fields) = open.as_object_mut() {
+        fields.insert("numbered".into(), json!(true));
+        fields.insert("tracked".into(), json!(true));
+        fields.insert("actions".into(), json!(["bookmark"]));
+    }
+    let send = [
+        Frame::Text(open.to_string()),
+        Frame::Text(json!({"type": "listen"}).to_string()),
+        Frame::Binary(speech("Please bookmark this page.", true)),
+    ];
+    let talk = Talk {
+        send: &send,
+        frames: 40,
+        seconds: 5,
+    };
+    let reply = booth.client.websocket(reader, LIVE, None, talk)?;
+    let frames = reply.json()?.at("frames");
+    let outcome = frames
+        .as_array()
+        .and_then(|frames| frames.iter().find(|frame| *frame.at("type") == "outcome"))
+        .with_context(|| format!("nothing was saved: {frames}"))?;
+    ensure!(
+        outcome.at("state") == "saved" && outcome.at("undo") == true,
+        "{outcome}"
+    );
+    let path = format!("{DONE}/{}", text(outcome, "id")?);
+    let found = booth.client.get(reader, &path)?.expect(200)?;
+    let found = found.json()?;
+    ensure!(
+        found.at("action") == "bookmark" && found.at("undoable") == true && found.at("undone") == false,
+        "{found}"
+    );
+    let other = booth
+        .cx
+        .state
+        .get("other")
+        .context("the admission scenario admitted no second reader")?;
+    let other = As::Cookie(&other);
+    refused(&booth.client.get(other, &path)?, 404, "voice_action_not_found")?;
+    refused(&booth.client.delete(other, &path)?, 404, "voice_action_not_found")?;
+    signed_out(booth.cx, &Method::DELETE, &path, None)?;
+    for turn in ["first", "repeated"] {
+        let undone = booth.client.delete(reader, &path)?.expect(200)?;
+        let undone = undone.json()?;
+        ensure!(
+            undone.at("undone") == true && undone.at("undoable") == false,
+            "{turn}: {undone}"
+        );
+    }
     Ok(())
 }
 

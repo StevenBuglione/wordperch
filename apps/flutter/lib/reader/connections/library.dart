@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/api.dart';
 import '../../data/reader_automations.dart';
 import '../../data/reader_grants.dart';
 import '../account_controls.dart';
@@ -12,7 +13,7 @@ import '../reader_exit.dart';
 import '../session_host.dart';
 import '../settings/heading.dart';
 import '../settings/item.dart';
-import '../settings/series_visibility.dart';
+import '../settings/phone_rows.dart';
 import 'automations.dart';
 import 'form.dart';
 import 'grants.dart';
@@ -47,16 +48,10 @@ class LibraryConnections extends StatelessWidget {
             padding: accountInsets(context, other: 18),
             children: [
               AccountGroup(context.words.settingsConnection, [
-                if (displayOf(context).mobile)
-                  SettingsItem(
-                    context.words.settingsServer,
-                    value: api.server.host,
-                  )
-                else
-                  SettingsItem(
-                    context.words.settingsServer,
-                    detail: api.server.host,
-                  ),
+                SettingsItem(
+                  context.words.settingsServer,
+                  detail: api.server.host,
+                ),
                 if (SessionHost.serverChange(context) case final change?)
                   SettingsItem(
                     context.words.settingsUseOtherServer,
@@ -71,8 +66,6 @@ class LibraryConnections extends StatelessWidget {
                     LibraryAccounts(session),
                   ),
               ]),
-              if (displayOf(context).mobile && !session.offline)
-                SeriesVisibility(session, key: ObjectKey(session)),
               if (!session.offline)
                 PluginSurface(PluginViews(api, PluginSlot.settings)),
               if (personal) ...[
@@ -83,7 +76,7 @@ class LibraryConnections extends StatelessWidget {
                   destination(
                     context.words.settingsPlugins,
                     context.words.clientTurnOnPluginsYourServerSOwner,
-                    _PluginList(ReaderPlugins(api)),
+                    PluginList(ReaderPlugins(api)),
                   ),
                 ]),
                 AccountGroup(context.words.settingsYourAutomations, [
@@ -124,40 +117,53 @@ String _permission(String value) => switch (value) {
   _ => value,
 };
 
-class _PluginList extends StatelessWidget {
-  const _PluginList(this.plugins);
+String _about(Json row) => [
+  if ((row['description'] ?? '') != '') row['description'],
+  if ((row['publisher'] ?? '') != '') 'From ${row['publisher']}',
+  for (final p in row['permissions'] as List? ?? []) _permission(p as String),
+].join('\n');
+
+class PluginList extends StatelessWidget {
+  const PluginList(this.plugins, {super.key});
   final ReaderPlugins plugins;
   @override
   Widget build(BuildContext context) => AccountPanel(
-    context.words.settingsPlugins,
+    displayOf(context).mobile
+        ? context.words.phonePluginAccess
+        : context.words.settingsPlugins,
     plugins.load,
     (c, list, change) => ListView(
       padding: flowInsets(context, const EdgeInsets.all(18)),
       children: [
-        AccountGroup(context.words.settingsPluginsAllowed, [
-          if (list.isEmpty)
-            ListTile(
-              title: Text(context.words.settingsNoneYet),
-              subtitle: Text(context.words.clientWhenYourServerSOwnerAllowsA),
-            ),
-          for (final row in list)
-            SwitchListTile.adaptive(
-              value: row['on'] == true,
-              title: Text(row['name'] as String),
-              subtitle: Text(
-                [
-                  if ((row['description'] ?? '') != '') row['description'],
-                  if ((row['publisher'] ?? '') != '')
-                    'From ${row['publisher']}',
-                  for (final p in row['permissions'] as List? ?? [])
-                    _permission(p as String),
-                ].join('\n'),
+        if (displayOf(context).mobile && list.isNotEmpty)
+          PhoneGroup([
+            for (final row in list)
+              PhoneToggle(
+                row['name'] as String,
+                row['on'] == true,
+                (on) =>
+                    change(() => plugins.choose(list, row['id'] as String, on)),
+                subtitle: _about(row),
               ),
-              onChanged: (on) =>
-                  change(() => plugins.choose(list, row['id'] as String, on)),
-            ),
-        ]),
-        Text(context.words.clientAPluginRunsForYouOnlyWhile),
+          ], footer: context.words.clientAPluginRunsForYouOnlyWhile)
+        else ...[
+          AccountGroup(context.words.settingsPluginsAllowed, [
+            if (list.isEmpty)
+              ListTile(
+                title: Text(context.words.settingsNoneYet),
+                subtitle: Text(context.words.clientWhenYourServerSOwnerAllowsA),
+              ),
+            for (final row in list)
+              SwitchListTile.adaptive(
+                value: row['on'] == true,
+                title: Text(row['name'] as String),
+                subtitle: Text(_about(row)),
+                onChanged: (on) =>
+                    change(() => plugins.choose(list, row['id'] as String, on)),
+              ),
+          ]),
+          Text(context.words.clientAPluginRunsForYouOnlyWhile),
+        ],
       ],
     ),
   );

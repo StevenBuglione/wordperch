@@ -414,6 +414,28 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
         ],
     ),
     (
+        97,
+        &[
+            "INSERT INTO plugin_previous VALUES('plugin.example','0.9.0','0000000000000000000000000000000000000000000000000000000000000000','[]',NULL,NULL,1700002200)",
+            "INSERT INTO plugin_version_choice VALUES('plugin','plugin.example','1.1.0','rejected',1700002201)",
+            "INSERT INTO plugin_change VALUES(1,'plugin','plugin.example','Example','0.9.0','1.0.0','owner',1700002202)",
+            "INSERT INTO plugin_setup VALUES('plugin.example','claude','alice','stopped','No connection',1700002203)",
+        ],
+    ),
+    (
+        98,
+        &["INSERT INTO plugin_block_list VALUES('wordperch',3,'{}',1700002300)"],
+    ),
+    (
+        100,
+        &[
+            "INSERT INTO reader_note_place VALUES('note-1','harbor-e','c1.xhtml',0,10,'The harbor',1)",
+            "INSERT INTO reader_note_place(note_id, edition_id) VALUES('card-1','night-e')",
+            "INSERT INTO reader_open_edition VALUES('alice','harbor','harbor-e',1700002200)",
+            "UPDATE reading_checkpoint SET section_only=1 WHERE principal_id='bob'",
+        ],
+    ),
+    (
         103,
         &[
             "INSERT INTO reader_ai_agreement VALUES('alice','p0123','2222222222222222222222222222222222222222222222222222222222222222',1,1700002200)",

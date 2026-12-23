@@ -24,7 +24,7 @@ const GENERATION: &str = "gen-1766000000-5eed000000000000";
 
 pub(crate) fn plan(program: &str, runtime: &AgentRuntime, env: &Env, hosting: &ImageHosting) -> Option<HarnessPlan> {
     match program {
-        "claude" => claude::plan(runtime, env, hosting, wordperch_plugins::harness::Shipped::shared()),
+        "claude" => claude::plan(runtime, env, hosting, crate::support::shelf::harnesses()),
         "codex" => codex::plan(runtime, env, hosting),
         _ => opencode::plan(runtime, env, &hosting.recipes),
     }

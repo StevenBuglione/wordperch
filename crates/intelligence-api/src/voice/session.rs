@@ -1,3 +1,4 @@
+use super::acts::Floor;
 use crate::Hosts;
 use crate::config::Config;
 use std::future::Future;
@@ -43,6 +44,23 @@ impl Default for Limits {
     }
 }
 
+#[derive(Clone)]
+pub struct Reading {
+    pub href: String,
+    pub offset: i32,
+    pub until: Option<i32>,
+    pub tracked: bool,
+    pub signed_in: std::sync::Arc<dyn Fn() -> bool + Send + Sync>,
+}
+
+impl std::fmt::Debug for Reading {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Reading")
+            .field("tracked", &self.tracked)
+            .finish_non_exhaustive()
+    }
+}
+
 pub struct Talk<D: Db, I: Hosts<D>> {
     pub tasks: std::sync::Arc<I::Tasks>,
     pub agent: std::sync::Arc<dyn VoiceAgent>,
@@ -54,7 +72,10 @@ pub struct Talk<D: Db, I: Hosts<D>> {
     pub language: String,
     pub voice: Option<String>,
     pub actions: Vec<String>,
+    pub floor: Floor,
     pub numbered: bool,
+    pub reading: Reading,
+    pub live: bool,
     pub limits: Limits,
 }
 

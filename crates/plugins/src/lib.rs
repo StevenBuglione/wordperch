@@ -1,7 +1,9 @@
 use workspace_hack as _;
 
 mod api;
+mod asks;
 pub mod bindings;
+pub mod blocks;
 pub mod contributions;
 mod convert;
 pub mod engine;
@@ -12,12 +14,15 @@ pub mod http;
 pub mod imports;
 pub mod library_provider;
 pub mod manifest;
+pub mod market;
 pub mod package;
 pub mod registry;
 pub mod reviewed;
 pub mod running;
 mod service;
+pub mod shelf;
 pub mod state;
+pub mod versions;
 
 pub use host::{Host, HostError, Options};
 pub use imports::{BookFacts, Caller, Library, NoLibrary, Services};

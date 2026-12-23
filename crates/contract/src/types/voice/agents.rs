@@ -84,7 +84,9 @@ pub struct VoiceAgentInfo {
     pub samples: bool,
     #[wire(description = "Whether it answers typed questions")]
     pub typed: bool,
-    #[wire(description = "Whether it can be told to stop an answer. WordPerch stops playback either way.")]
+    #[wire(
+        description = "Whether the reader can talk over an answer: it listens while it speaks. WordPerch stops playback either way."
+    )]
     pub interrupts: bool,
     #[wire(description = "What the reader can ask it to do. WordPerch checks and carries out each one.")]
     pub actions: Vec<String>,

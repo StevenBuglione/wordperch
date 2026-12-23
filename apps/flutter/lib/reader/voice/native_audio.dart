@@ -14,13 +14,17 @@ class DeviceAudio implements VoiceAudio {
   static int _next = 0;
   int? _input, _output;
   ValueChanged<Uint8List>? _receive;
-  VoidCallback? _drained;
+  VoidCallback? _drained, _lost;
 
   Future<void> _incoming(MethodCall call) async {
     if (_owner != this) return;
     final args = call.arguments as Map;
     if (call.method == 'chunk' && args['id'] == _input) {
       _receive?.call(args['pcm'] as Uint8List);
+    } else if (call.method == 'lost' && args['id'] == _input) {
+      final lost = _lost;
+      _forget();
+      lost?.call();
     } else if (call.method == 'drained' && args['id'] == _output) {
       _done();
     }
@@ -33,8 +37,9 @@ class DeviceAudio implements VoiceAudio {
   }
 
   @override
-  Future<bool> hear(ValueChanged<Uint8List> chunk) async {
+  Future<bool> hear(ValueChanged<Uint8List> chunk, {VoidCallback? lost}) async {
     _receive = chunk;
+    _lost = lost;
     _input = ++_next;
     return await _bridge.invokeMethod<bool>('hear', {'id': _input}) == true;
   }
@@ -45,10 +50,15 @@ class DeviceAudio implements VoiceAudio {
     }
   }
 
+  void _forget() {
+    _receive = null;
+    _lost = null;
+    _input = null;
+  }
+
   @override
   void stopHearing() {
-    _receive = null;
-    _input = null;
+    _forget();
     _command('stopHearing');
   }
 

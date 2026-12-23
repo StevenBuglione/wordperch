@@ -2,11 +2,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::harness::{TOOLS_TOKEN, TOOLS_URL, ToolServer, names_tools};
+use super::voice::ACTIONS;
 
 const TEXT: &str = "$text";
 const NUMBER: &str = "$number";
 const ID: &str = "$id";
 const REFUSAL: &str = "$refusal";
+const ACTION: &str = "$action";
 const MANY: &str = "$many";
 const OPTIONAL: char = '?';
 const DEEPEST: usize = 16;
@@ -54,9 +56,9 @@ fn wrong(shape: &Value, deeper: usize) -> Option<String> {
     };
     match shape {
         Value::String(text) if text.starts_with('$') => {
-            (![TEXT, NUMBER, ID, REFUSAL, TOOLS_URL, TOOLS_TOKEN].contains(&text.as_str())).then(|| {
+            (![TEXT, NUMBER, ID, REFUSAL, ACTION, TOOLS_URL, TOOLS_TOKEN].contains(&text.as_str())).then(|| {
                 format!(
-                    "has an unknown placeholder '{text}'; use {TEXT}, {NUMBER}, {ID}, {REFUSAL}, {TOOLS_URL} or {TOOLS_TOKEN}"
+                    "has an unknown placeholder '{text}'; use {TEXT}, {NUMBER}, {ID}, {REFUSAL}, {ACTION}, {TOOLS_URL} or {TOOLS_TOKEN}"
                 )
             })
         }
@@ -194,6 +196,7 @@ impl Guard {
             REFUSAL => value
                 .as_str()
                 .is_some_and(|id| self.refusals.iter().any(|offered| offered == id)),
+            ACTION => value.as_str().is_some_and(|name| ACTIONS.contains(&name)),
             _ => false,
         }
     }
@@ -296,6 +299,20 @@ mod tests {
     }
 
     #[test]
+    fn only_an_action_wordperch_knows_may_be_named() {
+        let lines = vec![json!({"tools?": [{"type": "function", "name": "$action"}, "$many"]})];
+        let mut guard = Guard::new(Protocol::Lines { lines }, String::new());
+        let tools = |names: &[&str]| {
+            let named = |name: &&str| json!({"type": "function", "name": name});
+            json!({"tools": names.iter().map(named).collect::<Vec<_>>()})
+        };
+        assert!(passes(&mut guard, &tools(&ACTIONS)));
+        for names in [&["bookmark", "delete"][..], &["Bookmark"], &["$action"]] {
+            assert!(!passes(&mut guard, &tools(names)), "{names:?}");
+        }
+    }
+
+    #[test]
     fn a_plain_program_gets_wordperchs_prompt_once() {
         let mut guard = Guard::new(Protocol::Prompt, "Explain this.".to_owned());
         assert_eq!(guard.allowed("Explain this.").as_deref(), Some("Explain this."));
@@ -313,7 +330,7 @@ mod tests {
             wrong.problems(),
             [
                 "protocol.lines[0] must be a JSON object",
-                "protocol.lines[1] has an unknown placeholder '$anything'; use $text, $number, $id, $refusal, $toolsUrl or $toolsToken",
+                "protocol.lines[1] has an unknown placeholder '$anything'; use $text, $number, $id, $refusal, $action, $toolsUrl or $toolsToken",
             ]
         );
         assert_eq!(

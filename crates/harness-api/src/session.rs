@@ -243,4 +243,8 @@ pub trait Harnesses: Send + Sync + Debug {
     fn supplied(&self) -> Vec<Arc<Supplied>> {
         Vec::new()
     }
+
+    fn connected(&self) -> Option<Vec<String>> {
+        None
+    }
 }

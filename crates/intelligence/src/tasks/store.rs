@@ -30,6 +30,14 @@ const RETENTION: i64 = 30 * 24 * 3600 * 1000;
 const RECENT: i64 = 7 * 24 * 3600 * 1000;
 const BUFFER: usize = 512;
 
+pub fn active_since(db: &Connection, millis: i64) -> Result<bool> {
+    Ok(db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM ai_task WHERE status IN ('queued','running') OR started_at>=?1 OR finished_at>=?1)",
+        [millis],
+        |row| row.get(0),
+    )?)
+}
+
 pub fn sweep(db: &Connection, now: i64) -> Result<usize> {
     let table: Option<i64> = db
         .query_row(
