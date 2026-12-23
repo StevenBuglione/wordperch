@@ -5,7 +5,9 @@
 #       'import ./tools/dev/chat_lab_vm.nix { checkout = toString ./.; }'
 #     NIX_DISK_IMAGE=$(mktemp -u) chat-lab-vm/bin/run-chat-lab-vm
 #
-# Make the folder lab-out and build the server (target/release/wordperch) first. The results go to lab-out.
+# First build the server (tools/dev/intelligence-lab chat build) and make the folder lab-out/old: the files wordperch and
+# wordperch-content-helper built from the revision OLD_REVISION in chat_lab.py, and that revision's plugins/shelf as
+# shelf, with files in place of its links. The rehearsal sets the lab up with those. The results go to lab-out.
 { checkout, programs ? "" }:
 let
   lock = builtins.fromJSON (builtins.readFile ../../flake.lock);
@@ -49,9 +51,10 @@ in
           WorkingDirectory = "/checkout";
           StandardOutput = "journal+console";
           StandardError = "journal+console";
-          ExecStart = "${pkgs.python3}/bin/python3 -I tools/dev/chat_lab.py rehearse ${programs} --out /home/lab/results";
+          ExecStart = "${pkgs.python3}/bin/python3 -I tools/dev/chat_lab.py rehearse ${programs} --out /home/lab/results --old /home/lab/old";
           # Only root can write to the shared folder, so the guest's root carries files in and out.
           ExecStartPre = "+${carry "in" ''
+            cp -r /out/old /home/lab/old; chown -R lab /home/lab/old
             if [ -d /out/go ]; then cp -r /out/go /home/lab/go; chown -R lab /home/lab/go; fi
           ''}";
           ExecStopPost = "+${carry "out" ''

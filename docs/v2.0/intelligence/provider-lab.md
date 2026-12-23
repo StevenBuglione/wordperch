@@ -25,21 +25,31 @@ The earlier server-backed live labs (the Claude reader lab and `intelligence-lab
 
 | Command | Who and when |
 | --- | --- |
-| `chat rehearse` | Anyone, on a builder. Runs both programs' stand-ins through the same steps as the live chat, in a throwaway folder. No account, and no request to a vendor. |
-| `chat status` | Whether each program is installed and signed in, in the lab's own server. It sends no question. |
+| `chat rehearse` | Anyone, on a builder. Runs both programs' stand-ins through the same steps as the live chat, in a throwaway folder that an earlier build set up (`--old`). No account, and no request to a vendor. |
+| `chat build` | Builds the server from this checkout into `target/lab`, with a note of what it was built from. |
+| `chat status` | Whether each program is installed and signed in, in the lab's own server, and whether the server, the plugin and the last chat's build are `current` or `old`. It updates nothing and sends no question. |
 | `chat setup claude` or `codex` | **The owner only**, in a terminal. It shows the vendor's terms and WordPerch's notice, and waits for a typed yes. Then the server downloads the program and the owner signs in on the vendor's page. |
 | `chat run claude --approved` or `codex` | One live chat of three questions, after the owner approved that chat. |
 | `chat sign-out claude` or `codex` | **The owner only.** Ends the lab's sign-in. Never part of a run. |
 
-It needs the Rust server (`WORDPERCH_RUST_SERVER`, by default `target/release/wordperch`), Go and Podman:
+It needs the server from `chat build`, Go and Podman. The server can be built on another machine and brought back with its note:
 
 ```bash
-nix shell --inputs-from . nixpkgs#go nixpkgs#podman --command tools/dev/intelligence-lab chat rehearse
+tools/dev/remote run MACHINE --back target/lab -- tools/dev/intelligence-lab chat build
+nix shell --inputs-from . nixpkgs#go nixpkgs#podman --command tools/dev/intelligence-lab chat status
 ```
 
-A builder without rootless Podman runs the rehearsal in a throwaway virtual machine instead: [`tools/dev/chat_lab_vm.nix`](../../../tools/dev/chat_lab_vm.nix) has the commands. It needs neither root nor KVM and has no way out to the internet.
+The rehearsal runs in a throwaway virtual machine, since our builders have no rootless Podman: [`tools/dev/chat_lab_vm.nix`](../../../tools/dev/chat_lab_vm.nix) has the commands and says how to make the earlier build's folder. It needs neither root nor KVM and has no way out to the internet.
 
 **Its own server and containers.** The lab keeps a database, key, book and results in `~/.local/state/wordperch/lab/chat`, closed to everyone else, and listens on loopback. Its Podman command names a store, a run folder and a network folder of the lab's own. A WordPerch server removes leftover WordPerch containers when it starts, so sharing a store with the reading installation would end that installation's answers. Sign-ins stay in the lab's own server and store. The lab never reads, copies or prints one, and never uses a sign-in made for another server.
+
+**This checkout only.** A chat costs the owner an approval, so `chat run` refuses to test anything but the committed checkout. All of this happens before an attempt is noted:
+
+- The checkout must have no uncommitted changes. The server must match its note, and the note must match the checkout's sources. An old server never starts, so it never opens the lab's database.
+- An installed plugin that differs from the checkout's is updated through `POST admin/plugin-updates/plugin/{id}/update`, as in the app. The server checks the package against its reviewed list, keeps the earlier one to go back to and writes its own record. No file is replaced by hand, and sign-ins aren't part of a plugin. If the new version asks for more permissions, or the server doesn't offer it, the run is refused.
+- The sign-in must still be connected afterwards.
+
+The result names the Git revision and the SHA-256 of the server and the plugin.
 
 **Once only.** `runs.json` notes each run before its first question. A second run is refused once anything may have been sent. A run in which no program was started to answer may be repeated once. When the owner approves another chat, say which approval it is, as in `chat run claude --approved 2`. Each covers one more chat and is written in `runs.json`.
 
@@ -47,7 +57,18 @@ A builder without rootless Podman runs the rehearsal in a throwaway virtual mach
 
 **What it keeps.** The lab listens to the standard output of the containers that answer, and to no sign-in, account check or standard error. It keeps field names, kinds and counts, never the program's text. The result also holds the made-up chat as the app shows it. An answer's token stays in memory: a small probe on the lab's own network asks for the list of tools before and after the stop.
 
-**Rehearsal · December 23, 2026.** Both stand-ins passed every check on Linux x86-64, in the virtual machine with Podman 6.1.4 and the production server at schema 115. The stand-ins report Claude Code 2.1.337 and Codex 0.180.0. On the workstation, `chat status` started the lab's server and sandbox beside the reading installation and left its containers alone. **No live chat has been made:** the lab has neither program installed and no sign-in, because the owner hasn't run `setup`. A stand-in shows that our side holds together. It is no evidence of what Claude or ChatGPT really send.
+**Live chats · December 23, 2026.** The owner approved two chats with each program. All four ended in the first question, and none of them tested the fixes in `0dbacaaef`: `chat run` still used the plugins and the server from the day's setup. Neither the later questions nor thinking was seen.
+
+| Program | What it sent | Where the plugin of that day stopped |
+| --- | --- | --- |
+| Claude Code 2.1.337 | 108 frames in the second chat. `search_book` and `recap` answered, then came 74 pieces of the answer. | The program's own note after the answer, a user text marked `isSynthetic` |
+| Codex 0.180.0 | 21 frames in the second chat, 17 in the first. Five book tools were called and all failed. | The first `exec`, Code Mode's script wrapper, before any book tool |
+
+`crates/plugins/tests/live_forms.rs` replays those chats through the built plugins, with made-up words in the recorded forms. A result keeps each form once, with how often it came, so the test places repeats where the program documents them. Today's plugins accept every line. ChatGPT's second chat completes. Claude's completes once the program's documented ending follows, which no live chat has reached.
+
+ChatGPT's tools failed because the answer was already over. Codex adds the field `mcp/www_authenticate`, holding a list, to a failed call only when the server answered 401 (`rmcp_client.rs`, `rust-v0.180.0`). The recorded calls have a field of that length and form, and WordPerch ends an answer's token with the answer. No second cause was found. A book tool that succeeds through Codex is still unproven live.
+
+**Rehearsal · December 23, 2026.** The server of `195c03ba6`, which had set the lab up that morning, set up a new lab with both stand-ins: schema 115, Claude plugin 1.1.0 and ChatGPT plugin 1.1.0. Then this checkout's server opened that lab, updated its database and both plugins (to 1.1.1 and 1.1.2), found both sign-ins still connected and passed all 15 checks with each program. It ran on Linux x86-64 in the virtual machine. The stand-ins report Claude Code 2.1.337 and Codex 0.180.0. A stand-in shows that our side holds together. It is no evidence of what Claude or ChatGPT really send.
 
 One thing to look for in the live chat: the app orders thinking and tools as they reach the server. A stand-in that called a tool in the same instant as its last thought had the two shown the other way round once, on the slow virtual machine. The stand-ins now wait 0.4 seconds, as a model does while it writes a call.
 

@@ -17,6 +17,7 @@ from unittest import TestCase, main
 
 ROOT = Path(__file__).resolve().parents[2]
 import chat_lab  # noqa: E402
+import chat_lab_build as built  # noqa: E402
 import chat_lab_story as story  # noqa: E402
 from chat_lab_frames import Frames, answers, shape  # noqa: E402
 
@@ -80,6 +81,151 @@ class Refusals(TestCase):
             linked.folder.symlink_to(lab.folder)
             with self.assertRaisesRegex(chat_lab.Refused, "closed to everyone else"):
                 linked._check_folder()
+
+
+class ThisCheckoutOnly(TestCase):
+    """A chat tests this checkout or doesn't start. The first two live chats ran an earlier server and earlier plugins."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name) / "checkout"
+        (self.root / "crates").mkdir(parents=True)
+        (self.root / "crates/main.rs").write_text("one")
+        (self.root / "crates/link").symlink_to("main.rs")
+        (self.root / ".gitignore").write_text("/target/\n")
+        self._git("init", "--quiet")
+        self._commit()
+        self.server = self.root / "target/lab/wordperch"
+        self.server.parent.mkdir(parents=True)
+        self.server.write_text("server")
+        self.note = self.server.with_name(built.NOTE)
+        self.note.write_text(json.dumps({"program": built.sha256(self.server), "sources": built.digest(self.root, built.SOURCES)}))
+
+    def _git(self, *words):
+        subprocess.run(["git", "-C", self.root, "-c", "user.name=t", "-c", "user.email=t@example.com", *words], check=True,
+                       capture_output=True)
+
+    def _commit(self):
+        self._git("add", "--all")
+        self._git("commit", "--quiet", "--no-verify", "--message", "test")
+
+    def refused(self, why):
+        with self.assertRaisesRegex(built.Old, why):
+            built.of_this_checkout(self.server, self.root)
+
+    def test_a_server_of_this_commit_is_named_with_its_revision(self):
+        told = built.of_this_checkout(self.server, self.root)
+        self.assertEqual(len(told["revision"]), 40)
+        self.assertEqual(told["server"], built.sha256(self.server))
+
+    def test_a_server_of_other_sources_is_refused_and_so_is_a_changed_checkout(self):
+        (self.root / "crates/main.rs").write_text("two")
+        self.refused("aren't committed")
+        self._commit()
+        self.refused("other sources")
+
+    def test_a_replaced_server_and_one_without_a_note_are_refused(self):
+        self.server.write_text("another server")
+        self.refused("replaced after it was built")
+        self.note.unlink()
+        self.refused("Nothing says what")
+
+    def test_a_builder_without_git_finds_the_same_sources(self):
+        with_git = built.digest(self.root, built.SOURCES)
+        (self.root / ".git").rename(self.root.parent / "away")
+        (self.root / "crates/target").mkdir()
+        (self.root / "crates/target/left").write_text("over")
+        self.assertEqual(built.digest(self.root, built.SOURCES), with_git)
+        self.assertIsNone(built.of_this_checkout(self.server, self.root, git_needed=False)["revision"])
+        self.refused("isn't a Git checkout")
+
+    def test_a_source_the_note_would_miss_is_found(self):
+        read = f"{self.root}/target/release/wordperch: {self.root}/crates/main.rs {self.root}/target/x.rs /nix/store/y {self.root}/docs/a.md"
+        self.assertEqual(built.uncovered(self.root, read), ["docs/a.md"])
+
+
+class LabWithPlugins(chat_lab.Lab):
+    """A lab whose server is a table: what is installed and what it offers."""
+
+    def __init__(self, folder, installed, offered, takes=True):
+        super().__init__(folder)
+        folder.mkdir(mode=0o700)
+        self.installed, self.offered, self.takes, self.asked = installed, offered, takes, []
+
+    def build(self, git_needed=True):
+        return {"revision": "r" * 40, "server": "s" * 64, "sources": "q" * 64}
+
+    def owners(self, path, **more):
+        self.asked.append((path, more.get("body")))
+        if path == "admin/agent-runtime":
+            return {"engine": "podman", "unavailable": None, "harnesses": []}
+        if path == "admin/plugins":
+            return {"plugins": self.installed}
+        if path == "admin/plugin-updates":
+            return {"available": self.offered}
+        if path.endswith("/update") and self.takes:
+            self.installed[0] |= {"version": more["body"]["version"], "sha256": chat_lab.shelved("claude")}
+
+
+class TheInstalledPlugin(TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name) / "lab"
+        self.old = {"id": "wordperch-claude", "version": "1.1.0", "sha256": "0" * 64, "status": "ACTIVE"}
+        self.offer = {"kind": "PLUGIN", "id": "wordperch-claude", "to": "9.9.9", "permissions": ["storage"], "asks": []}
+
+    def lab(self, installed, offered, **more):
+        return LabWithPlugins(self.folder, installed, offered, **more)
+
+    def refused(self, lab, why):
+        """A run that must end before an attempt is noted."""
+        with self.assertRaisesRegex(chat_lab.Refused, why):
+            chat_lab.run_chat(lab, "claude")
+        self.assertFalse((self.folder / "runs.json").exists())
+
+    def test_an_old_plugin_is_updated_through_the_app(self):
+        lab = self.lab([self.old], [self.offer])
+        told = lab.bring_current("claude")
+        self.assertEqual((told["sha256"], told["updatedFrom"]), (chat_lab.shelved("claude"), "0" * 64))
+        self.assertIn(("admin/plugin-updates/plugin/wordperch-claude/update", {"version": "9.9.9", "permissions": ["storage"]}), lab.asked)
+
+    def test_a_current_plugin_is_left_alone(self):
+        lab = self.lab([self.old | {"sha256": chat_lab.shelved("claude")}], [])
+        self.assertNotIn("updatedFrom", lab.bring_current("claude"))
+        self.assertEqual({path for path, _ in lab.asked}, {"admin/plugins"})
+
+    def test_a_run_that_cant_use_this_checkouts_plugin_notes_no_attempt(self):
+        for lab, why in (
+            (([], [self.offer]), "isn't installed"),
+            (([self.old], []), "offers no update"),
+            (([self.old], [self.offer | {"asks": ["reads the library"]}]), "the owner allows it first"),
+        ):
+            with self.subTest(why):
+                self.refused(self.lab(*lab), why)
+                self.folder.rmdir()
+        self.refused(self.lab([self.old], [self.offer], takes=False), "couldn't use this checkout's")
+
+    def test_a_run_with_an_old_server_notes_no_attempt(self):
+        lab = self.lab([self.old], [self.offer])
+        with tempfile.TemporaryDirectory() as folder:
+            server = Path(folder) / "wordperch"
+            server.write_text("an old server")
+            lab.binary = lambda: server
+            lab.build = lambda git_needed=True: chat_lab.Lab.build(lab, git_needed=False)
+            self.refused(lab, "Nothing says what")
+        self.assertEqual(lab.asked, [])
+
+    def test_the_status_says_current_or_old(self):
+        plugin = {"version": "1.1.0", "sha256": "0" * 64, "current": False}
+        build = {"revision": "r" * 40, "server": "s" * 64}
+        used = build | {"plugin": {"sha256": chat_lab.shelved("claude")}}
+        lines = chat_lab.standing(build, plugin, {"at": "today", "build": used}, "claude")
+        self.assertEqual(lines[0], "plugin 1.1.0 (000000000000): old")
+        self.assertEqual(lines[1].count("current"), 3)
+        self.assertEqual(chat_lab.standing(None, None, {"at": "today", "build": used}, "claude")[1].count("old"), 2)
+        self.assertIn("old, from before", chat_lab.standing(build, plugin, {"at": "today", "build": None}, "claude")[1])
 
 
 class Forms(TestCase):

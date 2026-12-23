@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """One short live chat with the reader's own Claude or ChatGPT plan, on a made-up book (#227, #218).
 
-    tools/dev/intelligence-lab chat rehearse          both programs' stand-ins, in a throwaway folder; no account
-    tools/dev/intelligence-lab chat status            is each program installed and signed in, in the lab's own server
+    tools/dev/intelligence-lab chat rehearse --old DIR   both programs' stand-ins, in a throwaway folder; no account
+    tools/dev/intelligence-lab chat build             the server from this checkout, for the lab
+    tools/dev/intelligence-lab chat status            is each program installed, signed in and current, in the lab's own server
     tools/dev/intelligence-lab chat run claude|codex --approved     the live chat: three questions, once
     tools/dev/intelligence-lab chat setup claude|codex      the owner only, in a terminal: terms, download, sign-in
     tools/dev/intelligence-lab chat sign-out claude|codex   the owner only: ends the lab's sign-in
@@ -11,11 +12,13 @@ The lab runs a WordPerch server of its own on loopback, with its own database, k
 ~/.local/state/wordperch/lab/chat. It never uses the reading installation or the containers of another server. The
 programs run in the server's sandbox and nowhere else.
 
-`run` refuses a second chat with a program once anything may have been sent. It repeats a failed run once, and only if
-no program was started to answer. It keeps the form of what the program sent, never its text (chat_lab_frames.py).
+`run` tests this checkout or nothing: it refuses a server built from anything else, and brings the installed plugin to
+this checkout's through the app's own update. It refuses a second chat with a program once anything may have been sent.
+It repeats a failed run once, and only if no program was started to answer. It keeps the form of what the program sent,
+never its text (chat_lab_frames.py).
 
-It needs the Rust server (WORDPERCH_RUST_SERVER, default target/release/wordperch), Go and Podman:
-    nix shell --inputs-from . nixpkgs#go nixpkgs#podman --command tools/dev/intelligence-lab chat rehearse
+It needs the Rust server (`chat build`, or WORDPERCH_RUST_SERVER with its note beside it), Go and Podman:
+    nix shell --inputs-from . nixpkgs#go nixpkgs#podman --command tools/dev/intelligence-lab chat status
 See docs/v2.0/intelligence/provider-lab.md.
 """
 import argparse
@@ -46,6 +49,7 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools/dev"), str(ROOT / "tests/integration")]
 import lab_state  # noqa: E402
+import chat_lab_build as built  # noqa: E402
 import chat_lab_story as story  # noqa: E402
 from chat_lab_frames import Tap  # noqa: E402
 
@@ -157,6 +161,7 @@ class Lab:
         self.socket = self.runtime / "lab.sock"
         self.helpers = folder / "helpers"
         self.server = self.engine = self.books = self.reader = None
+        self.earlier = None
 
     # -- files --
 
@@ -173,11 +178,8 @@ class Lab:
         web_folder(self.folder / "web")
         arch = architecture()
         self.helpers.mkdir(exist_ok=True)
-        for name in HELPERS:
-            if not (self.helpers / f"{name}-linux-{arch}").exists():
-                go_build(name, self.helpers / f"{name}-linux-{arch}")
-        if not (self.helpers / "probe").exists():
-            go_build("chatstub", self.helpers / "probe")
+        for name, out in [*((name, f"{name}-linux-{arch}") for name in HELPERS), ("chatstub", "probe")]:
+            self._helper(name, self.helpers / out)
         engine = shutil.which("podman")
         require(engine, "Podman isn't installed")
         options = [engine, "--root", self.folder / "store", "--runroot", self.runtime / "run", "--tmpdir", self.runtime / "tmp",
@@ -195,6 +197,20 @@ class Lab:
             require(found, f"{name} isn't installed")
             (tools / name).symlink_to(found)
 
+    def _helper(self, name, out):
+        """Builds a helper again when its source changed. The same bytes stay in place, so no image is made anew."""
+        within = [f"tools/dev/opencode/{part}" for part in (name, "go.mod", "go.sum")]
+        source, note = built.digest(ROOT, within), self.folder / f"{out.name}.source"
+        if out.exists() and note.exists() and note.read_text() == source:
+            return
+        new = self.folder / f"{out.name}.new"
+        go_build(name, new)
+        if out.exists() and built.sha256(out) == built.sha256(new):
+            new.unlink()
+        else:
+            new.replace(out)
+        note.write_text(source)
+
     def _check_folder(self):
         mode = self.folder.lstat()
         require(not self.folder.is_symlink() and mode.st_uid == os.getuid() and mode.st_mode & 0o077 == 0,
@@ -210,16 +226,25 @@ class Lab:
     # -- running --
 
     def binary(self):
-        found = Path(os.environ.get("WORDPERCH_RUST_SERVER") or ROOT / "target/release/wordperch")
-        require(found.is_file(), "Set WORDPERCH_RUST_SERVER to the Rust server, or build it")
+        if self.earlier:
+            return self.earlier / "wordperch"
+        found = Path(os.environ.get("WORDPERCH_RUST_SERVER") or ROOT / "target/lab/wordperch")
+        require(found.is_file(), "Build the server with tools/dev/intelligence-lab chat build, or set WORDPERCH_RUST_SERVER")
         return found.resolve()
+
+    def build(self, git_needed=True):
+        """The revision and the server this lab would run. Refuses a server that isn't this checkout's."""
+        try:
+            return built.of_this_checkout(self.binary(), git_needed=git_needed)
+        except built.Old as why:
+            raise Refused(str(why)) from None
 
     def environment(self):
         kept, at = self.settings(), self.folder
         env = {
             "HOME": at / "home", "PATH": at / "bin", "LANG": "C.UTF-8", "XDG_RUNTIME_DIR": os.environ["XDG_RUNTIME_DIR"],
             "WORDPERCH_STATE_DIR": at / "db", "WORDPERCH_ASSETS_DIR": at / "assets", "WORDPERCH_PLUGINS_DIR": at / "plugins",
-            "WORDPERCH_WEB_DIR": at / "web", "WORDPERCH_SHELF_DIR": ROOT / "plugins/shelf", "WORDPERCH_KEY_FILE": at / "key",
+            "WORDPERCH_WEB_DIR": at / "web", "WORDPERCH_SHELF_DIR": (self.earlier or ROOT / "plugins") / "shelf", "WORDPERCH_KEY_FILE": at / "key",
             "WORDPERCH_BIND_ADDRESS": "127.0.0.1", "WORDPERCH_PORT": kept["port"], "WORDPERCH_LOCAL_PORT": kept["port"],
             "WORDPERCH_ALLOW_READER_ADMISSION": "true", "WORDPERCH_ALLOW_PRIVATE_HTTP": "true",
             "WORDPERCH_KAVITA_URL": f"http://127.0.0.1:{kept['books']}",
@@ -291,11 +316,11 @@ class Lab:
 
     # -- the server's API --
 
-    def call(self, path, *, method=None, body=None, session=None, timeout=60):
+    def call(self, path, *, method=None, body=None, package=None, session=None, timeout=60):
         origin = f"http://127.0.0.1:{self.settings()['port']}"
-        headers = {"Origin": origin, "Content-Type": "application/json"} | ({"Cookie": session} if session else {})
-        request = Request(f"{origin}/api/v2/{path}", method=method, headers=headers,
-                          data=json.dumps(body).encode() if body is not None else None)
+        headers = {"Origin": origin, "Content-Type": "application/wasm" if package else "application/json"}
+        request = Request(f"{origin}/api/v2/{path}", method=method, headers=headers | ({"Cookie": session} if session else {}),
+                          data=package or (json.dumps(body).encode() if body is not None else None))
         try:
             with OPEN(request, timeout=timeout) as reply:
                 data = reply.read()
@@ -354,8 +379,40 @@ class Lab:
         found = self.both("me/ai", timeout=120)["connections"]
         return next((one for one in found if one["provider"] == program), None)
 
+    def plugin(self, program):
+        """The plugin installed for this program, and whether it is this checkout's."""
+        listed = self.owners("admin/plugins")["plugins"]
+        found = next((one for one in listed if one["id"] == f"wordperch-{program}"), None)
+        return found and {"id": found["id"], "version": found["version"], "sha256": found.get("sha256"),
+                          "works": found["status"] == "ACTIVE", "current": found.get("sha256") == shelved(program)}
+
+    def bring_current(self, program):
+        """Updates the installed plugin to this checkout's, the way the app does. The server checks the package, keeps the
+        old one to go back to and writes its own record. Sign-ins aren't part of a plugin."""
+        was = self.plugin(program)
+        require(was, f"{PROGRAMS[program]}'s plugin isn't installed in the lab. The owner runs setup first")
+        if not was["current"]:
+            offered = next((one for one in self.owners("admin/plugin-updates")["available"]
+                            if (one["kind"], one["id"]) == ("PLUGIN", was["id"])), None)
+            require(offered, f"The lab has {was['id']} {was['version']}, and its server offers no update to this checkout's")
+            require(not offered["asks"], f"{was['id']} {offered['to']} asks for more, so the owner allows it first: {offered['asks']}")
+            self.owners(f"admin/plugin-updates/plugin/{was['id']}/update", method="POST", timeout=300,
+                        body={"version": offered["to"], "permissions": offered["permissions"]})
+        now = self.plugin(program)
+        require(now["current"] and now["works"], f"The lab couldn't use this checkout's {was['id']}")
+        told = {name: now[name] for name in ("id", "version", "sha256")}
+        return told if was["current"] else told | {"updatedFrom": was["sha256"]}
+
+    def last_chat(self, program):
+        """The build the newest result came from. Results from before builds were recorded say nothing."""
+        results = sorted((self.folder / "results").glob(f"{program}-*.json"), key=lambda file: int(file.stem.rsplit("-", 1)[1]))
+        if not results:
+            return None
+        kept = json.loads(results[-1].read_text())
+        return {"at": kept["at"], "build": kept.get("build")}
+
     def status(self, program):
-        """Whether this program could answer now. Starts no sign-in and sends no question."""
+        """Whether this program could answer now. Starts no sign-in, updates nothing and sends no question."""
         wait_until("the sandbox", 300, lambda: self.owners("admin/agent-runtime")["engine"])
         ready, _ = self.readiness(program)
         connection = self.connection(program) if ready and ready["state"] == "ready" else None
@@ -408,6 +465,11 @@ class Lab:
     def sign_out(self, program):
         self.both(f"me/ai/{program}", method="DELETE", timeout=120)
         return self.connection(program)["state"]
+
+
+def shelved(program):
+    """The SHA-256 of the plugin package in this checkout."""
+    return built.sha256(ROOT / "plugins/shelf" / f"wordperch-{program}.wasm")
 
 
 def trust_store():
@@ -579,9 +641,14 @@ def load_probe(lab):
         require(done.returncode == 0, "The lab's own probe couldn't be put in its store")
 
 
-def run_chat(lab, program, approval=1):
-    """The three questions of one chat, and what was seen. Stops at the first answer that fails."""
+def run_chat(lab, program, approval=1, git_needed=True):
+    """The three questions of one chat, and what was seen. Stops at the first answer that fails.
+
+    Everything that can refuse does so before an attempt is noted."""
     attempts = Attempts(lab.folder)
+    build = lab.build(git_needed)
+    wait_until("the sandbox", 300, lambda: lab.owners("admin/agent-runtime")["engine"])
+    build["plugin"] = lab.bring_current(program)
     ready = lab.status(program)
     require(ready["state"] == "ready", f"{PROGRAMS[program]} isn't installed in the lab. The owner runs setup first")
     require(ready["signIn"] == "connected", f"The lab has no working {PROGRAMS[program]} sign-in: {ready['signIn']}")
@@ -589,7 +656,7 @@ def run_chat(lab, program, approval=1):
     attempts.begin(program, approval)
     tap = Tap(lab.socket, story.SECRET)
     record = {"program": program, "version": ready["installed"], "at": time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime()),
-              "model": MODELS[program] or "the program's own", "turns": []}
+              "model": MODELS[program] or "the program's own", "build": build, "turns": []}
     try:
         chat = Chat(lab, program, tap, attempts)
         chat.begin()
@@ -642,6 +709,11 @@ def checks(record):
 
 def show(record, out=sys.stdout):
     print(f"\n== {PROGRAMS[record['program']]}, version {record['version']}, model: {record['model']}", file=out)
+    if build := record.get("build"):
+        plugin = build["plugin"]
+        updated = f", updated from {plugin['updatedFrom'][:12]}" if plugin.get("updatedFrom") else ""
+        print(f"  revision {(build['revision'] or 'without Git')[:12]}, server {build['server'][:12]}, "
+              f"{plugin['id']} {plugin['version']} ({plugin['sha256'][:12]}{updated})", file=out)
     for held, name in ((held, name) for name, held in record["checks"].items()):
         print(f"  {'yes' if held else 'not seen' if held is None else 'NO':<9}{name}", file=out)
     for number, turn in enumerate(record["turns"], 1):
@@ -654,6 +726,21 @@ def show(record, out=sys.stdout):
             print(f"       stop: {turn['stop']}", file=out)
     if record.get("problem"):
         print(f"  Ended early: {record['problem']}", file=out)
+
+
+def standing(build, plugin, last, program):
+    """Whether what is installed, and what the last chat used, is this checkout's. `build` is None for an old server."""
+    lines = [f"plugin {plugin['version']} ({plugin['sha256'][:12]}): {'current' if plugin['current'] else 'old'}"
+             if plugin else "plugin: not installed"]
+    if last:
+        used, revision = last["build"], build and build["revision"]
+        same = {} if not used else {
+            f"revision {(used['revision'] or 'unknown')[:12]}": used["revision"] is not None and used["revision"] == revision,
+            f"server {used['server'][:12]}": bool(build) and used["server"] == build["server"],
+            f"plugin {used['plugin']['sha256'][:12]}": used["plugin"]["sha256"] == shelved(program)}
+        lines.append(f"last chat {last['at']}: " + (", ".join(f"{name}: {'current' if held else 'old'}" for name, held in same.items())
+                                                    or "old, from before a result named its build"))
+    return lines
 
 
 # ---- The owner, and the rehearsal's stand-in for them ----
@@ -733,7 +820,14 @@ def supply(lab, files):
         (cache / pin(file)).chmod(0o600)
 
 
-def rehearse(programs, out):
+# The build that set the lab up, whose plugins its first live chats used instead of the checkout's.
+OLD = {"claude": "24ba3f0ffc3347ea7a781ac436ee596cd91dc6271fac59874c45cc9ad226d3c0",
+       "codex": "91899e3782f92beded879d8a961c8c4ac9327bcabab471c9e538cb9136e0adf0"}
+OLD_REVISION = "195c03ba6"
+
+
+def rehearse(programs, out, old):
+    """The lab's whole life with stand-ins: set up by an earlier build, kept in the folder `old`, and run by this one."""
     with tempfile.TemporaryDirectory(prefix="wp-chat-", ignore_cleanup_errors=True) as temporary:
         lab = Lab(Path(temporary) / "lab")
         lab.prepare()
@@ -741,6 +835,7 @@ def rehearse(programs, out):
         made.mkdir()
         files, records = stand_ins(lab, made), []
         try:
+            lab.earlier = Path(old).resolve()
             with lab:
                 lab.owners("admin/plugin-developer", method="PUT", body={"on": True})
                 for program in programs:
@@ -748,16 +843,23 @@ def rehearse(programs, out):
                     require(before["signIn"] != "connected", "A new lab must start signed out")
                     supply(lab, files[program])
                     lab.setup(program, StandInOwner())
-                    print(f"{PROGRAMS[program]}'s stand-in is installed and signed in", flush=True)
-            # As it will be live: the sign-in is from an earlier day, and the server starts again.
+                    plugin = lab.plugin(program)
+                    require(plugin["sha256"] == OLD[program] and not plugin["current"], "The earlier plugin isn't the one installed")
+                    print(f"{PROGRAMS[program]}'s stand-in is installed and signed in, with {plugin['version']} of the plugin", flush=True)
+            lab.earlier = None
+            # As it will be live: the sign-in and the plugins are from an earlier day, and today's server starts.
             with lab:
                 for program in programs:
-                    records.append(run_chat(lab, program))
+                    records.append(run_chat(lab, program, git_needed=False))
                     show(records[-1])
+                    plugin = records[-1]["build"]["plugin"]
+                    require((plugin["sha256"], plugin.get("updatedFrom")) == (shelved(program), OLD[program]),
+                            "The chat didn't move from the earlier plugin to this checkout's")
                     require("problem" not in records[-1], f"The rehearsal with {PROGRAMS[program]} ended early")
                     try:
-                        run_chat(lab, program)
-                    except Refused:
+                        run_chat(lab, program, git_needed=False)
+                    except Refused as why:
+                        require("already made" in str(why), f"A second chat was refused for another reason: {why}")
                         continue
                     raise Refused("A second chat wasn't refused")
                 for program in programs:
@@ -783,6 +885,9 @@ def main(arguments=None):
     practice = steps.add_parser("rehearse")
     practice.add_argument("programs", nargs="*", metavar="claude|codex")
     practice.add_argument("--out", help="keep the results and the server's log in this folder")
+    practice.add_argument("--old", required=True, metavar="FOLDER",
+                          help=f"the server of revision {OLD_REVISION} and its plugin shelf, which set the lab up (chat_lab_vm.nix)")
+    steps.add_parser("build")
     steps.add_parser("status")
     for name in ("run", "setup", "sign-out"):
         step = steps.add_parser(name)
@@ -795,15 +900,31 @@ def main(arguments=None):
     try:
         if options.step == "rehearse":
             require(set(options.programs) <= set(PROGRAMS), "Name claude, codex or both")
-            return rehearse(options.programs or list(PROGRAMS), options.out)
+            return rehearse(options.programs or list(PROGRAMS), options.out, options.old)
+        if options.step == "build":
+            print(built.build())
+            return 0
         owner = AtTheTerminal() if options.step in ("setup", "sign-out") else None
         lab = Lab(lab_state.profile("chat"))
         lab.prepare()
+        build = None
+        if options.step == "status":
+            try:
+                build = lab.build()
+                print(f"Server   {build['server'][:12]}, from revision {build['revision'][:12]}: current")
+            except Refused as why:
+                print(f"Server   old: {why}")
+        elif options.step in ("run", "setup"):
+            # Before the lab's server starts, so an old one never opens its database.
+            lab.build()
         with lab:
             if options.step == "status":
                 found = [lab.status(program) for program in PROGRAMS]
                 for one in found:
-                    print(f"{PROGRAMS[one['program']]:<9}{one['state']}, version {one['installed']}, sign-in: {one['signIn']}")
+                    name = one["program"]
+                    print(f"{PROGRAMS[name]:<9}{one['state']}, version {one['installed']}, sign-in: {one['signIn']}")
+                    for line in standing(build, lab.plugin(name), lab.last_chat(name), name):
+                        print(f"         {line}")
                 return 0 if all(one["signIn"] == "connected" for one in found) else 1
             if options.step == "setup":
                 lab.setup(options.program, owner)
@@ -815,7 +936,7 @@ def main(arguments=None):
             record = run_chat(lab, options.program, options.approved)
             show(record)
             return 1 if record.get("problem") else 0
-    except Refused as refusal:
+    except (Refused, built.Old) as refusal:
         print(refusal, file=sys.stderr)
         return 1
 

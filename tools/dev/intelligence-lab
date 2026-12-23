@@ -15,5 +15,5 @@ fi
 if [[ $# == 1 && ( $1 == claude-console || $1 == antigravity ) ]]; then
     exec python3 -I tools/dev/intelligence_harness_lab.py "$1"
 fi
-echo "Usage: tools/dev/intelligence-lab claude-console|antigravity, desktop <sign-in checks...>, or chat rehearse|status|run|setup|sign-out" >&2
+echo "Usage: tools/dev/intelligence-lab claude-console|antigravity, desktop <sign-in checks...>, or chat rehearse|build|status|run|setup|sign-out" >&2
 exit 2
