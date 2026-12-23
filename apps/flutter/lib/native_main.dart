@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'data/api.dart';
 import 'data/app_lock.dart';
 import 'data/biometrics.dart';
+import 'data/diagnostics/reports.dart';
+import 'data/diagnostics/store_host.dart';
 import 'data/lock_device.dart';
 import 'data/native_session.dart';
 import 'data/offline/book_files_host.dart';
@@ -21,6 +23,7 @@ import 'native/server_field.dart';
 import 'native/start_over.dart';
 import 'reader/application.dart';
 import 'reader/device_style.dart';
+import 'reader/diagnostics/start.dart';
 import 'reader/i18n/language.dart';
 import 'reader/lock/gate.dart';
 import 'reader/server_step.dart';
@@ -33,8 +36,11 @@ Future<void> checkInbox() async {
   await pollInbox();
 }
 
+var _tv = false;
+
 void main() {
   SteadyBinding.ensureInitialized();
+  final reports = watchThisDevice(tv: () => _tv);
   final vault = Vault();
   const device = PhoneLockDevice();
   runApp(
@@ -43,17 +49,22 @@ void main() {
       erase: StartOver(
         installations: Installations(vault, allowLoopback: kDebugMode),
         device: device,
-        removeSaved: () => DeviceFiles().clear(),
+        removeSaved: () async {
+          await reports.signedOut();
+          await DeviceFiles().clear();
+          await PlatformReports().clear();
+        },
         clearVault: vault.clear,
       ).run,
-      app: (style) => NativeReader(style: style),
+      app: (style) => NativeReader(style: style, reports: reports),
     ),
   );
 }
 
 class NativeReader extends StatefulWidget {
-  const NativeReader({required this.style, super.key});
+  const NativeReader({required this.style, this.reports, super.key});
   final DeviceStyle style;
+  final DeviceReports? reports;
   @override
   State<NativeReader> createState() => _NativeReader();
 }
@@ -92,6 +103,7 @@ class _NativeReader extends State<NativeReader> {
     personal: accountPreview(address, tv: tv),
     cookies: NativeSession(address.origin, installations.vault),
     device: thisDevice(tv: tv),
+    watch: widget.reports,
   );
   Future<void> restore() async {
     if (!busy) {
@@ -104,7 +116,7 @@ class _NativeReader extends State<NativeReader> {
     try {
       final install = await installations.restore();
       if (!mounted) return;
-      tv = install.tv;
+      _tv = tv = install.tv;
       if (tv) {
         FocusManager.instance.highlightStrategy =
             FocusHighlightStrategy.alwaysTraditional;

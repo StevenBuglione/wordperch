@@ -9,9 +9,12 @@ import 'package:material_ui/material_ui.dart';
 import '../data/access.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
+import '../data/diagnostics/reports.dart';
+import '../data/offline/storage.dart' show ownerKey;
 import '../data/reader_account.dart';
 import '../data/system_shelf.dart';
 import '../domain/ai_account.dart';
+import '../domain/device_report.dart' show screenName;
 import '../kit.dart';
 import '../ui/clock_ink.dart';
 import 'access_page.dart';
@@ -82,7 +85,8 @@ class _ReaderApplication extends State<ReaderApplication> {
   );
   late Future<_Start> start;
   int generation = 0;
-  late ReaderNavigation routes = ReaderNavigation(widget.history);
+  late ReaderNavigation routes = _navigation();
+  late final reports = DeviceReports.of(widget.api);
   late ReaderLocation link = ReaderLocation(widget.startPath);
   bool entered = false, setupLater = false;
   @override
@@ -90,6 +94,31 @@ class _ReaderApplication extends State<ReaderApplication> {
     super.initState();
     widget.style?.addListener(_restyle);
     start = _restore();
+  }
+
+  ReaderNavigation _navigation() =>
+      ReaderNavigation(widget.history)..shown = reports == null ? null : _shown;
+
+  void _shown(ReaderLocation place) => scheduleMicrotask(
+    () => reports?.shows(
+      screenName(place.parts, tv: widget.api.isDisplay),
+      book: const {'book', 'reader'}.contains(place.key) ? place.id : null,
+    ),
+  );
+
+  void _belongs(String? reader) {
+    final reports = this.reports;
+    if (reports == null) return;
+    final api = widget.api;
+    unawaited(
+      reader == null
+          ? reports.signedOut()
+          : reports.signedIn(
+              api,
+              ownerKey(api.server, reader, display: api.isDisplay),
+            ),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => reports.started());
   }
 
   void _language(int version) {
@@ -112,8 +141,10 @@ class _ReaderApplication extends State<ReaderApplication> {
       if (!e.unavailable || link.key == 'admin' || link.key == 'setup') rethrow;
       final offline = await offlineLibrary(widget.api);
       if (offline == null) rethrow;
+      _belongs(offline.reader);
       return (reader: null, entrance: null, offline: offline);
     }
+    _belongs(identity?.id);
     if (identity == null) unawaited(const SystemShelf().clear());
     return (
       reader: identity,
@@ -131,12 +162,15 @@ class _ReaderApplication extends State<ReaderApplication> {
     PaintingBinding.instance.imageCache.clearLiveImages();
     setState(() {
       generation++;
-      if (identity != null) _language(generation);
+      if (identity != null) {
+        _belongs(identity.id);
+        _language(generation);
+      }
       if (entered || const {'setup', 'admin', 'signin'}.contains(link.key)) {
         link = ReaderLocation.home;
       }
       routes.close();
-      routes = ReaderNavigation(widget.history);
+      routes = _navigation();
       start = identity == null
           ? _restore()
           : Future.value((reader: identity, entrance: null, offline: null));

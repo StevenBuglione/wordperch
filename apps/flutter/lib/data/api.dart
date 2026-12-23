@@ -9,6 +9,7 @@ import '../domain/store_build.dart';
 import '../domain/wire_values.dart' show ApiFailure, Json;
 import 'api/operations.g.dart';
 import 'personal.dart';
+import 'request_watch.dart';
 import 'store_rules.dart';
 import 'voice_native.dart' if (dart.library.js_interop) 'voice_browser.dart';
 import 'voice_wire.dart';
@@ -68,6 +69,7 @@ class Api {
     this.device,
     this.uploadTimeout = const Duration(minutes: 10),
     this.powers = const PluginPowers(),
+    this.watch,
   }) : personal = isDisplay ? null : personal,
        _client = client,
        _cookies = cookies {
@@ -88,6 +90,7 @@ class Api {
   final Duration timeout, uploadTimeout;
   final Future<Map<String, String>>? device;
   final PluginPowers powers;
+  final RequestWatch? watch;
   bool _closed = false;
   void Function()? onUnauthorized;
   final _inFlight = <Completer<void>>{};
@@ -229,6 +232,23 @@ class Api {
           ? '*'
           : '"$revision"';
     }
+    final trace = watch?.trace();
+    if (trace != null) {
+      headers['traceparent'] = '00-${trace.trace}-${trace.span}-01';
+      watch!.asked(op, query, trace);
+    }
+    final took = Stopwatch()..start();
+    void answered(int? status) {
+      if (trace == null) return;
+      watch!.answered(
+        op,
+        trace,
+        took.elapsed,
+        status: status,
+        waits: onChunk != null || archive != null || fontFile != null,
+      );
+    }
+
     _inFlight.add(abort);
     Future<Reply> send() async {
       if (device case final described?) headers.addAll(await described);
@@ -269,6 +289,7 @@ class Api {
         }
       }
       check();
+      answered(response.statusCode);
       final reply = Reply(
         response.statusCode,
         out.takeBytes(),
@@ -296,8 +317,10 @@ class Api {
       );
     } on TimeoutException {
       if (!abort.isCompleted) abort.complete();
+      answered(null);
       throw const ApiFailure(0, 'timeout');
     } on http.ClientException {
+      if (!_closed && !abort.isCompleted) answered(null);
       throw ApiFailure(0, _closed ? 'cancelled' : 'network');
     } finally {
       _inFlight.remove(abort);
