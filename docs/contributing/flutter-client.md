@@ -137,11 +137,11 @@ The last page exposes the existing completion and Look back controls. Only the s
 
 On a phone, the Chats tab opens the composer with the current chat. **All chats** opens the list. On wider screens it opens with an empty draft. A book in progress can appear as a suggestion. Selecting it adds the book and checkpoint to the draft. Catch me up and Who’s who prepare editable questions with that scope. Sending is a separate action. Removing the book keeps the draft. Chats groups saved conversations by pin and date. The phone model selector sits above the single-row composer. On a wide display it sits inside the composer. The paired display uses its remote and on-screen keyboard. Opening a reader link never submits a question.
 
-In the reader, Ask opens a sheet below 840 logical pixels and docks on wider screens. The native tablet docks on the leading edge. The browser docks on the trailing edge. An existing `ask.pane` preference can reopen the floating layout. The book, chat and draft stay mounted as the reader resizes, minimizes and expands the conversation. TV offers Ask about this page in the reading controls and opens a full chat without selection.
+On tablets and wide browser windows, Ask in the reader opens a sheet below 840 logical pixels and docks above that. Phones open the chat instead ([inside a book](#inside-a-book)). The native tablet docks on the leading edge. The browser docks on the trailing edge. An existing `ask.pane` preference can reopen the floating layout. The book, chat and draft stay mounted as the reader resizes, minimizes and expands the conversation. TV offers Ask about this page in the reading controls and opens a full chat without selection.
 
 The web selection footer exposes the same actions as the native text toolbar. Highlight uses the current UTF-16 range, capped at 4,000 complete code units. An overlapping saved annotation reopens in the editor. Ask waits for input, while Explain submits the existing fixed question after the normal account and terms checks. Only the first message carries the selection. Reader links, plain Ask and reopening a chat do not submit.
 
-Run `tests/integration/flutter_pane.py` against the release reader for the draft and highlight round trip. It rejects any AI write. `test/reader_pane_test.dart` uses synthetic models to verify the Explain request body, the follow-up, keyboard insets and page state. The disposable Android upgrade check exercises the panel and system Back before the reading mode checks.
+Run `tests/integration/flutter_pane.py` against the release reader for the draft and highlight round trip. It rejects any AI write. It opens the phone chat from a selection, and the panel on a wide screen. `test/book_chat_test.dart` uses synthetic models to follow each way into the phone chat and voice and back to the same line. The disposable Android upgrade check exercises the panel and system Back before the reading mode checks.
 
 The per-session activity feed follows the existing newline-delimited task endpoint. A reconnect refreshes the list before reopening the stream, backing off from one second to 30 seconds. A signed-out or unsupported account stops the loop. The stream, partial answers and latest 50 completed tasks are discarded with the session. A thread opened during an answer merges saved turns with concurrent events by ID. Retries of interrupted sends use the same operation ID when the question, model and context are unchanged.
 
@@ -149,7 +149,7 @@ Run `tests/integration/flutter_chats.py` to pin, reopen, reload, observe a title
 
 ### The phone chat
 
-Phones and phone-width windows use the redesigned chat. Wider windows, tablets and TV keep the chat described above. A build with `--dart-define=WORDPERCH_NEW_CHAT=false` puts the old chat back on phones. The switch is `newChatOn` in `lib/reader/composer/switch.dart`.
+Phones and phone-width windows use the redesigned chat. Wider windows, tablets and TV keep the chat described above. Turning a phone sideways keeps the new one. `newChatOn` in `lib/reader/composer/switch.dart` decides.
 
 | Part | Where | What it does |
 | --- | --- | --- |
@@ -159,6 +159,18 @@ Phones and phone-width windows use the redesigned chat. Wider windows, tablets a
 | Model picker | `lib/reader/composer/model_picker.dart` | Real model names by account, last used first |
 | Drafts | `lib/data/chat_drafts.dart`, `lib/domain/chat_attachment.dart` | A draft and its attachments for each chat, on this device |
 | Live talk | `lib/reader/live` | The call around `Conversation` |
+
+#### Inside a book
+
+Ask, Explain, a word's meaning, X-Ray's questions, Talk, Focus and Listen all open the same chat and live call as the Chats tab. The chat slides over the page and Back returns to it.
+
+- **Way in.** `askHere` in `reading_page.dart` is the only one. `askInBook` in `lib/reader/composer/book_chat.dart` finds it from a sheet such as X-Ray. `OpenBook` in `open_book.dart` hands the chat and the call the page's book, position and voice actions.
+- **What goes along.** The book and the furthest point read. From a selection, also the passage, shown above the message box. The server still decides what may be read, and refuses private books.
+- **The place.** The page stays underneath and nothing moves it. Reading aloud and Focus pause for the chat or the call. On return, Listen goes on if it was reading, and Focus waits on its word for Play.
+- **Unsent words.** They wait with the chat, so the next Ask in the same book shows them again.
+- **One call.** A call started here goes on after its screen is minimized. The page keeps a small orb that returns to it.
+
+Tablets, wide browser windows and TV keep `ReaderAskHost`, `AskPage`, `AskWorkspace` and `TalkPanel`. `tool/layers.dart` lists the only files that may open them, and an assertion in debug builds fails if a phone does.
 
 #### The Chats page
 
@@ -210,13 +222,15 @@ The existing browser and Android one-shot speech prompt is independent of provid
 
 ## Talk about this passage
 
+This section describes the panel on tablets and in wide browser windows. A phone opens the [live call](#inside-a-book).
+
 The reader checks the existing server’s voice availability when an eligible reader opens Page mode. A paired TV, an offline book and a reader without Ask have no Talk action. Opening Talk connects to the same WordPerch origin. The opening frame contains the book ID, chapter link, visible UTF-16 offset and reply mode. The server resolves the passage. No provider credential crosses this socket.
 
 Only Speak requests microphone access. The microphone then stays open until Mute, End, leaving, the background or a lost connection, and the reader can talk over an answer. The reader can type if microphone access is denied. A lost connection needs an explicit reconnect, and the microphone stays closed until the next Speak. Leaving the sheet stops the audio. What was said is already [saved in the reader's chat](../v2.0/platform/voice-agents.md#the-words-are-saved-in-the-chat) when the server saves talks, and is discarded otherwise. Audio is in-memory mono PCM16 at 24 kHz. With a server that has no live conversations, Speak opens one window of eight seconds and waiting for an answer expires after twenty.
 
 `Conversation` in `lib/reader/voice/conversation.dart` holds the session. A screen reads `Conversation.state`. See [a live conversation](../v2.0/platform/voice-agents.md#a-live-conversation) for its fields and the messages.
 
-Run `tests/integration/flutter_voice.py` against the isolated release build. The browser check uses an intercepted WordPerch socket and synthetic Web Audio input and output. A second run uses Chromium's own capture and playback with a tone in place of the microphone. The Flutter tests cover the state transitions, all display presets, and a loopback native WebSocket upgrade with synthetic cookies. These checks do not establish real hardware audio quality or qualify a provider.
+Run `tests/integration/flutter_voice.py` against the isolated release build. It checks the panel at two tablet sizes. The browser check uses an intercepted WordPerch socket and synthetic Web Audio input and output. A second run uses Chromium's own capture and playback with a tone in place of the microphone. The Flutter tests cover the state transitions, all display presets, and a loopback native WebSocket upgrade with synthetic cookies. These checks do not establish real hardware audio quality or qualify a provider.
 
 ## Activity and book privacy
 
