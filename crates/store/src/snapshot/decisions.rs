@@ -6,13 +6,16 @@ use super::reset::{ADDED_TODAY, CLEARED, KEPT_TODAY};
 use crate::migrate::migrate;
 use crate::store::DATABASE_FILE;
 
-const CHANGED_BY_A_RESTORE: [&str; 8] = [
+const CHANGED_BY_A_RESTORE: [&str; 11] = [
     "ai_card_action",
     "ai_card_review",
     "ai_operation",
+    "api_key",
     "installation",
+    "installation_audit",
     "metadata_job",
     "metadata_schedule",
+    "reading_app_password",
     "server_job",
     "study_prompt_job",
 ];
@@ -24,14 +27,13 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 125] = [
+const AS_IN_THE_BACKUP: [&str; 122] = [
     "agent_activity",
     "ai_book_policy",
     "ai_message",
     "ai_preference",
     "ai_task",
     "ai_thread",
-    "api_key",
     "api_key_use",
     "ask_history",
     "assistant_turn",
@@ -66,7 +68,6 @@ const AS_IN_THE_BACKUP: [&str; 125] = [
     "home_edition",
     "home_featured",
     "home_setting",
-    "installation_audit",
     "legacy_board",
     "legacy_bookmark_receipt",
     "legacy_client_outbox",
@@ -133,7 +134,6 @@ const AS_IN_THE_BACKUP: [&str; 125] = [
     "reader_study",
     "reader_vault_key",
     "reading_app_download",
-    "reading_app_password",
     "reading_block",
     "reading_checkpoint",
     "reading_checkpoint_receipt",

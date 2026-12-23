@@ -376,6 +376,47 @@ fn a_restore_brings_the_backup_back_and_keeps_everyone_signed_in() {
 }
 
 #[test]
+fn a_restore_keeps_keys_revoked_and_names_whose_password_went_back() {
+    let server = Server::claimed();
+    let token = format!("wpk_{}", "A".repeat(43));
+    let leaked = format!("wpk_{}", "B".repeat(43));
+    server.sql(&format!(
+        "INSERT INTO api_key(id,kind,label,hint,verifier,scopes,created_at)
+           VALUES('k1','script','Mine','',x'{}','admin',1),('k2','script','Leaked','',x'{}','admin',1);
+         INSERT INTO reader_account(principal_id,username,password_hash,recovery_verifier,changed_at,legacy_sign_in)
+           VALUES('ann','ann','then',randomblob(32),1,1);",
+        digest(&token),
+        digest(&leaked)
+    ));
+    let with = |key: &str, path: &str| {
+        let bearer = format!("authorization: Bearer {key}\r\n");
+        server.send("GET", path, &bearer, None, None).unwrap()
+    };
+    let backup = server.back_up();
+    let check = format!("admin/backups/{backup}");
+    assert_eq!(server.as_owner("GET", &check).body, json!({"passwords": []}));
+    assert_eq!(with(&leaked, "admin/backups").status, 200);
+
+    server.sql(
+        "UPDATE api_key SET revoked_at=2 WHERE id='k2';
+         UPDATE reader_account SET password_hash='now',recovery_verifier=randomblob(32);",
+    );
+    assert_eq!(server.as_owner("GET", &check).body, json!({"passwords": ["Ann"]}));
+    assert_eq!(server.as_owner("GET", "admin/backups/another").status, 404);
+    assert_eq!(server.ask("GET", &check, None, None).status, 401);
+    assert_eq!(with(&token, &check).status, 403, "a key isn't told people's names");
+
+    let ended = server.restore(&backup);
+    assert_eq!(
+        (&ended["state"], &ended["keysKeptRevoked"], &ended["passwords"]),
+        (&json!("done"), &json!(true), &json!(["Ann"]))
+    );
+    assert_eq!(with(&leaked, "admin/backups").status, 401);
+    let seen = with(&token, "admin/backups");
+    assert_eq!((seen.status, &seen.body["restore"]["passwords"]), (200, &Value::Null));
+}
+
+#[test]
 fn a_damaged_backup_changes_nothing_and_the_server_keeps_serving() {
     let server = Server::claimed();
     let backup = server.back_up();

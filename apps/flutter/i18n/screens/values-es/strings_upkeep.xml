@@ -22,8 +22,14 @@
     <string name="backups_size">Tamaño</string>
     <string name="backups_restore">Restaurar esta copia</string>
     <string name="backups_restore_title">¿Restaurar esta copia?</string>
-    <string name="backups_restore_body">%1$s\n\nTu servidor vuelve a como estaba entonces. Se sustituyen las notas, los resaltados, las posiciones de lectura y los ajustes que cada lector haya cambiado desde ese momento. Las contraseñas y las claves de acceso también vuelven atrás.\n\nAntes, el servidor hace una copia de lo que tienes ahora, así que podrás deshacerlo. No estará disponible durante uno o dos minutos y nadie tendrá que volver a iniciar sesión.</string>
+    <string name="backups_restore_body">%1$s\n\nTu servidor vuelve a como estaba entonces. Se sustituyen las notas, los resaltados, las posiciones de lectura y los ajustes que cada lector haya cambiado desde ese momento. Las claves y contraseñas de aplicaciones que hayas revocado siguen revocadas.\n\nAntes, el servidor hace una copia de lo que tienes ahora, así que podrás deshacerlo. No estará disponible durante uno o dos minutos y nadie tendrá que volver a iniciar sesión.</string>
     <string name="backups_restore_confirm">Restaurar</string>
+    <string name="backups_people_more">%1$s y %2$d más</string>
+    <string name="backups_passwords_before">La contraseña de esta copia es distinta para: %1$s. Iniciarán sesión como lo hacían entonces, y la contraseña y el código de recuperación que tienen ahora dejarán de funcionar.</string>
+    <string name="backups_passwords_before_unknown">El servidor no pudo comprobar quién tiene una contraseña distinta en esta copia. Quien la haya cambiado desde entonces vuelve a la anterior.</string>
+    <string name="backups_passwords_after">La contraseña volvió a ser la de la copia para: %1$s. Su código de recuperación también volvió atrás. Si alguna contraseña se cambió porque otra persona la conocía, hay que cambiarla de nuevo.</string>
+    <string name="backups_passwords_after_unknown">El servidor no pudo comprobar quién volvió a una contraseña anterior. Quien la haya cambiado después de la copia tiene que cambiarla de nuevo.</string>
+    <string name="backups_keys_unknown">El servidor no pudo leer qué claves y contraseñas de aplicaciones se revocaron después de la copia, así que algunas pueden volver a funcionar. Revísalas y revoca las que no quieras.</string>
     <string name="backups_delete">Eliminar esta copia</string>
     <string name="backups_delete_title">¿Eliminar esta copia?</string>
     <string name="backups_delete_body">%1$s\n\nNo podrás recuperarla. Tus libros y notas en el servidor no cambian.</string>

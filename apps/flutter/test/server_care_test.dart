@@ -82,6 +82,30 @@ void main() {
     );
   });
 
+  test('a finished restore says whose password went back', () {
+    RestoreWatch done(Json more) =>
+        RestoreWatch(name, start)..heard({...restore('done'), ...more});
+    final told = done({
+      'keysKeptRevoked': true,
+      'passwords': ['Ann'],
+    });
+    expect(
+      (told.keysUnknown, told.passwordsUnknown, told.passwords.single),
+      (false, false, 'Ann'),
+    );
+    final unread = done({'keysKeptRevoked': false, 'passwords': null});
+    expect((unread.keysUnknown, unread.passwordsUnknown), (true, true));
+    final silent = done({});
+    expect((silent.keysUnknown, silent.passwordsUnknown), (false, false));
+  });
+
+  test('many people are named only in part', () {
+    final people = ['Ann', 'Bea', 'Cal', 'Dot', 'Eve', 'Fay', 'Gus'];
+    expect(namedPeople(people), (names: 'Ann, Bea, Cal, Dot, Eve', more: 2));
+    expect(namedPeople(people.sublist(0, 6)).more, 0);
+    expect(namedPeople(['Ann']), (names: 'Ann', more: 0));
+  });
+
   test('an answer about another restore is not this one', () {
     final watch = RestoreWatch('another', start)..heard(restore('done'));
     expect(watch.stage, RestoreStage.preparing);

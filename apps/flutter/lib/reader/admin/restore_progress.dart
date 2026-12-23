@@ -7,6 +7,29 @@ import '../settings/phone_rows.dart';
 import 'agent_program_row.dart';
 import 'common.dart';
 
+String _people(ReaderStrings w, List<String> people) {
+  final (:names, :more) = namedPeople(people);
+  return more == 0 ? names : w.backupsPeopleMore(names, more);
+}
+
+String restoreWarning(ReaderStrings w, String date, List<String>? passwords) =>
+    [
+      w.backupsRestoreBody(date),
+      if (passwords == null)
+        w.backupsPasswordsBeforeUnknown
+      else if (passwords.isNotEmpty)
+        w.backupsPasswordsBefore(_people(w, passwords)),
+    ].join('\n\n');
+
+String _finished(ReaderStrings w, RestoreWatch watch) => [
+  w.backupsStageDoneNote,
+  if (watch.keysUnknown) w.backupsKeysUnknown,
+  if (watch.passwordsUnknown)
+    w.backupsPasswordsAfterUnknown
+  else if (watch.passwords.isNotEmpty)
+    w.backupsPasswordsAfter(_people(w, watch.passwords)),
+].join('\n\n');
+
 class RestoreProgress extends StatelessWidget {
   const RestoreProgress(this.watch, this.leave, {super.key});
   final RestoreWatch watch;
@@ -26,7 +49,7 @@ class RestoreProgress extends StatelessWidget {
         w.backupsStageRestartingNote,
       ),
       RestoreStage.slow => (w.backupsStageSlow, w.backupsStageSlowNote),
-      RestoreStage.done => (w.backupsStageDone, w.backupsStageDoneNote),
+      RestoreStage.done => (w.backupsStageDone, _finished(w, watch)),
       RestoreStage.failed => (
         w.backupsStageFailed,
         [w.backupsStageFailedNote, watch.advice].nonNulls.join('\n\n'),

@@ -3,12 +3,16 @@ use std::path::Path;
 use rusqlite::types::Value;
 use rusqlite::{Connection, ErrorCode, OptionalExtension as _, Transaction, params_from_iter};
 
+use super::status::Effects;
+use super::{passwords, withdrawn};
 use crate::snapshot::{ADDED_TODAY, KEPT_TODAY};
 
-pub(super) fn today(current: &Path, staged: &Path) -> rusqlite::Result<()> {
+pub(super) fn today(current: &Path, staged: &Path) -> rusqlite::Result<Effects> {
     let from = Connection::open(current)?;
     let mut to = Connection::open(staged)?;
     to.pragma_update(None, "foreign_keys", true)?;
+    let withdrawn = withdrawn::known(&from).ok();
+    let passwords = passwords::differing(&from, &to).ok();
     let tx = to.transaction()?;
     for table in KEPT_TODAY.iter().rev() {
         if !columns(&tx, table)?.is_empty() {
@@ -20,7 +24,14 @@ pub(super) fn today(current: &Path, staged: &Path) -> rusqlite::Result<()> {
     }
     end_openings_without_their_device(&from, &tx)?;
     keep_owner(&from, &tx)?;
-    tx.commit()
+    if let Some(withdrawn) = &withdrawn {
+        withdrawn::keep(&tx, withdrawn)?;
+    }
+    tx.commit()?;
+    Ok(Effects {
+        keys_kept_revoked: withdrawn.is_some(),
+        passwords,
+    })
 }
 
 fn columns(db: &Connection, table: &str) -> rusqlite::Result<Vec<String>> {

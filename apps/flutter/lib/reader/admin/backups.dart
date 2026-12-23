@@ -108,6 +108,21 @@ class _BackupsPageState extends State<BackupsPage> {
     await _look();
   }
 
+  Future<List<String>?> _passwords(SavedBackup backup) async {
+    setState(() => _busy = true);
+    try {
+      final reply = await widget.api.call(
+        Operation.serverBackupEffects,
+        path: {'name': backup.name},
+      );
+      return changedPasswords(reply.object);
+    } on Object {
+      return null;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   String _date(int seconds) => dateAt(context, seconds) ?? '';
 
   Future<void> _open(SavedBackup backup) async {
@@ -120,10 +135,12 @@ class _BackupsPageState extends State<BackupsPage> {
     final date = _date(backup.at);
     switch (choice) {
       case BackupChoice.restore:
+        final passwords = await _passwords(backup);
+        if (!mounted) return;
         if (await confirm(
               context,
               w.backupsRestoreTitle,
-              w.backupsRestoreBody(date),
+              restoreWarning(w, date, passwords),
               w.backupsRestoreConfirm,
             ) &&
             mounted) {

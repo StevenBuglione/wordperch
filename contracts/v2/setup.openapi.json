@@ -6932,6 +6932,19 @@
           "schema": {"type": "string"}
         }
       ],
+      "get": {
+        "operationId": "serverBackupEffects",
+        "description": "Whose password would change if this backup were restored now, to show before the owner confirms. It needs the owner's signed-in session; an API key isn't enough.",
+        "responses": {
+          "200": {
+            "description": "What restoring it would change",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BackupEffects"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      },
       "delete": {
         "operationId": "deleteServerBackup",
         "description": "Deletes one backup for good. It needs the owner's signed-in session; an API key isn't enough. The backup being restored can't be deleted.",
@@ -6959,7 +6972,7 @@
       ],
       "post": {
         "operationId": "restoreServerBackup",
-        "description": "Puts the server back to a backup. It first backs up what is there now, prepares the chosen backup while still serving, then restarts. Everyone stays signed in. If any step fails, the server keeps what it had. It needs the owner's signed-in session; an API key isn't enough.",
+        "description": "Puts the server back to a backup. It first backs up what is there now, prepares the chosen backup while still serving, then restarts. Everyone stays signed in, and keys and app passwords revoked since the backup stay revoked. If any step fails, the server keeps what it had. It needs the owner's signed-in session; an API key isn't enough.",
         "responses": {
           "202": {
             "description": "The restore has started; poll the backups until it is done or failed",
@@ -11100,6 +11113,18 @@
           "detail": {"type": ["string", "null"]}
         }
       },
+      "BackupEffects": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["passwords"],
+        "properties": {
+          "passwords": {
+            "type": ["array", "null"],
+            "items": {"type": "string"},
+            "description": "The people whose password in this backup isn't the one they have now, by name. null when the server couldn't tell."
+          }
+        }
+      },
       "BlockDescriptor": {
         "type": "object",
         "required": ["id", "href", "spineIndex", "start", "end", "sha256"],
@@ -14056,7 +14081,16 @@
           },
           "at": {"type": "integer", "description": "When it reached this state, in Unix seconds"},
           "reason": {"type": ["string", "null"], "description": "Why it failed, as a code"},
-          "advice": {"type": ["string", "null"], "description": "What to do about the failure"}
+          "advice": {"type": ["string", "null"], "description": "What to do about the failure"},
+          "keysKeptRevoked": {
+            "type": ["boolean", "null"],
+            "description": "Once done: whether the keys and app passwords revoked since the backup stayed revoked. false when the server couldn't read which they were, so some may work again."
+          },
+          "passwords": {
+            "type": ["array", "null"],
+            "items": {"type": "string"},
+            "description": "Once done: the people whose password went back to the one in the backup. null when the server couldn't tell, and for an API key."
+          }
         }
       },
       "SavedBackup": {

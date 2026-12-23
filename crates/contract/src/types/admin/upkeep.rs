@@ -64,6 +64,28 @@ pub struct RestoreStatus {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub advice: Option<String>,
+    #[wire(
+        description = "Once done: whether the keys and app passwords revoked since the backup stayed revoked. false when the server couldn't read which they were, so some may work again."
+    )]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub keys_kept_revoked: Option<bool>,
+    #[wire(
+        description = "Once done: the people whose password went back to the one in the backup. null when the server couldn't tell, and for an API key."
+    )]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub passwords: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BackupEffects {
+    #[wire(
+        description = "The people whose password in this backup isn't the one they have now, by name. null when the server couldn't tell."
+    )]
+    #[wire(nullable)]
+    pub passwords: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

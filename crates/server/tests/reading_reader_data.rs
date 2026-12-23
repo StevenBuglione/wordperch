@@ -114,6 +114,32 @@ fn forgetting_a_book_keeps_the_rest() {
 }
 
 #[test]
+fn deleting_a_profile_records_its_keys_as_withdrawn() {
+    let (_dir, store) = store();
+    store
+        .write(|db| {
+            seed(db)?;
+            db.execute_batch(
+                "DELETE FROM reading_app_download; DELETE FROM reading_app_password; DELETE FROM agent_activity;
+                 DELETE FROM api_key_use; DELETE FROM api_key;
+                 INSERT INTO api_key(id,principal_id,label,hint,verifier,created_at)
+                   VALUES('k1','ann','Mine','','a',1),('k2','bob','Theirs','','b',1);
+                 INSERT INTO reading_app_password(id,principal_id,label,login,verifier,created_at)
+                   VALUES('p1','ann','Phone','a',x'01',1);",
+            )?;
+            forget::delete_profile(db, "ann")?;
+            let recorded: String = db.query_row(
+                "SELECT group_concat(action,' ') FROM installation_audit WHERE action LIKE 'key-withdrawn:%'",
+                [],
+                |r| r.get(0),
+            )?;
+            assert_eq!(recorded, "key-withdrawn:k1 key-withdrawn:p1");
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+}
+
+#[test]
 fn deleting_a_profile_takes_every_personal_row() {
     let (_dir, store) = store();
     store
