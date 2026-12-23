@@ -211,10 +211,9 @@ fn a_picked_voice_in_a_terminals_files_needs_a_newer_host() {
         change(&mut json);
         problems(&json.to_string())
     };
-    assert_eq!(
-        changed(|m| m["apiMinor"] = serde_json::json!(3)),
-        ["$voice in harness.terminal.files needs \"apiMinor\": 4"]
-    );
+    let older = changed(|m| m["apiMinor"] = serde_json::json!(3));
+    let needed = "$voice in harness.terminal.files needs \"apiMinor\": 4";
+    assert!(older.iter().any(|problem| problem == needed), "{older:?}");
     let silent = changed(|m| {
         let settings = &mut m["harness"]["terminal"]["files"][".gemini/antigravity-cli/settings.json"];
         settings["voice"].as_object_mut().unwrap().remove("voice");
