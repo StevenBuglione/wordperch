@@ -333,6 +333,9 @@ mod tests {
                 "service",
                 "media",
                 "music-types",
+                "records",
+                "folders",
+                "audio-files",
                 "storage-service",
             ],
             "a new import must not read the server's diagnostics"

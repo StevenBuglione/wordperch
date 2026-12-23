@@ -4,6 +4,7 @@ mod imports;
 pub mod reader;
 
 use std::fmt;
+use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -20,6 +21,7 @@ const DRAWN_AT_ONCE: usize = 2;
 
 pub struct Shared {
     root: PathBuf,
+    never: Vec<PathBuf>,
     reader: Arc<dyn AudioReader>,
     drawing: Semaphore,
 }
@@ -40,14 +42,43 @@ impl Shared {
     pub fn reading_with(root: PathBuf, reader: Arc<dyn AudioReader>) -> Self {
         Self {
             root,
+            never: Vec::new(),
             reader,
             drawing: Semaphore::new(DRAWN_AT_ONCE),
         }
     }
 
-    pub(crate) fn root(&self) -> &Path {
-        &self.root
+    #[must_use]
+    pub fn never_lending(mut self, never: Vec<PathBuf>) -> Self {
+        self.never = never;
+        self
     }
+
+    pub(crate) fn folder(&self, directory: &str) -> Option<File> {
+        let folder = files::folder(&self.root, directory)?;
+        self.lends(directory).then_some(folder)
+    }
+
+    fn directories(&self) -> Option<Vec<String>> {
+        let mut names = files::directories(&self.root)?;
+        names.retain(|name| self.lends(name));
+        Some(names)
+    }
+
+    fn lends(&self, directory: &str) -> bool {
+        let Some((root, folder)) = canonical(&self.root).zip(canonical(&self.root.join(directory))) else {
+            return false;
+        };
+        self.never.iter().filter_map(|own| canonical(own)).all(|own| {
+            let holds = own.starts_with(&folder);
+            let within = own.starts_with(&root) && folder.starts_with(&own);
+            !holds && !within
+        })
+    }
+}
+
+fn canonical(path: &Path) -> Option<PathBuf> {
+    std::fs::canonicalize(path).ok()
 }
 
 pub(crate) struct Chosen {
@@ -78,7 +109,7 @@ pub(crate) fn directory(db: &Connection, plugin: &str, id: &str) -> rusqlite::Re
     .optional()
 }
 
-pub(crate) fn overview(db: &Connection, plugin: &str, spec: &FoldersSpec, root: &Path) -> Result<Overview> {
+pub(crate) fn overview(db: &Connection, plugin: &str, spec: &FoldersSpec, shared: &Shared) -> Result<Overview> {
     let mut query = db.prepare_cached(
         "SELECT id, directory, ready, waiting, unreadable, looked_at, problem
          FROM plugin_folder WHERE plugin_id=? ORDER BY directory COLLATE NOCASE",
@@ -95,7 +126,7 @@ pub(crate) fn overview(db: &Connection, plugin: &str, spec: &FoldersSpec, root: 
         })
     })?;
     let folders: Vec<Folder> = folders.collect::<rusqlite::Result<_>>()?;
-    let directories = files::directories(root);
+    let directories = shared.directories();
     let reachable = directories.is_some();
     let taken = |name: &String| {
         folders
@@ -113,12 +144,12 @@ pub(crate) fn overview(db: &Connection, plugin: &str, spec: &FoldersSpec, root: 
     })
 }
 
-pub(crate) fn choose(tx: &Transaction<'_>, plugin: &str, root: &Path, directory: &str, now: i64) -> Result<()> {
+pub(crate) fn choose(tx: &Transaction<'_>, plugin: &str, shared: &Shared, directory: &str, now: i64) -> Result<()> {
     let already = chosen(tx, plugin)?;
     if already.iter().any(|other| other.directory == directory) {
         return Ok(());
     }
-    if directory.contains('/') || files::folder(root, directory).is_none() {
+    if directory.contains('/') || shared.folder(directory).is_none() {
         return Err(Error::Failure("plugin_folder_unavailable"));
     }
     let whole = directory.is_empty() || already.iter().any(|other| other.directory.is_empty());
@@ -146,4 +177,56 @@ pub(crate) fn look_again(tx: &Transaction<'_>, plugin: &str, now: i64) -> Result
         params![now, plugin],
     )?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn server() -> (tempfile::TempDir, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let top = dir.path().canonicalize().unwrap();
+        for folder in [
+            "Albums",
+            "server/state/music-files/Piano",
+            "server/state/diagnostics",
+            "keys",
+        ] {
+            std::fs::create_dir_all(top.join(folder)).unwrap();
+        }
+        std::fs::write(top.join("keys/key"), "synthetic").unwrap();
+        (dir, top)
+    }
+
+    fn lent(top: &Path, root: &str) -> Shared {
+        Shared::new(top.join(root)).never_lending(vec![
+            top.join("server/state"),
+            top.join("keys/key"),
+            top.join("gone"),
+        ])
+    }
+
+    #[test]
+    fn the_folder_in_the_servers_own_state_is_lent() {
+        let (_dir, top) = server();
+        let shared = lent(&top, "server/state/music-files");
+        assert_eq!(shared.directories().unwrap(), ["Piano"]);
+        assert!(shared.folder("").is_some() && shared.folder("Piano").is_some());
+    }
+
+    #[test]
+    fn a_folder_with_the_servers_own_files_is_never_lent() {
+        let (_dir, top) = server();
+        let around = lent(&top, "");
+        assert_eq!(around.directories().unwrap(), ["Albums"]);
+        assert!(around.folder("Albums").is_some());
+        for own in ["", "server", "keys"] {
+            assert!(around.folder(own).is_none(), "{own}");
+        }
+        let state = lent(&top, "server/state");
+        assert_eq!(state.directories().unwrap(), [""; 0]);
+        for own in ["", "diagnostics", "music-files"] {
+            assert!(state.folder(own).is_none(), "{own}");
+        }
+    }
 }

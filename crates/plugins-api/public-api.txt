@@ -33,6 +33,7 @@ contract::values::fn storage_prefixes_keep_each_reader_apart () -> Result < () ,
 contract::views::fn interactive_parts_name_declared_actions () -> Result < () , String >
 contract::views::fn trees_past_the_limits_are_judged () -> Result < () , String >
 contract::views::fn trees_round_trip_and_keep_within_the_limits () -> Result < () , String >
+folders::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Lent { pub root : PathBuf , pub never : Vec < PathBuf > , }
 folders::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Overview { pub label : String , pub help : String , pub folders : Vec < Folder > , pub available : Vec < String > , pub reachable : bool , }
 folders::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Folder { pub id : String , pub directory : String , pub ready : u32 , pub waiting : u32 , pub unreadable : u32 , pub looked_at : Option < i64 > , pub problem : Option < String > , }
 folders::const MOST_FOLDERS: usize
@@ -63,7 +64,7 @@ host::trait Host< D : Db >::fn plugin (& self , id : & str) -> Option < Arc < Se
 host::trait Host< D : Db >::fn reconcile (& self) -> impl Future < Output = Result < Vec < PluginInfo > , HostError < D :: Failure > > > + Send
 host::trait Host< D : Db >::fn remove_folder (& self , id : & str , folder : & str) -> Result < () , HostError < D :: Failure > >
 host::trait Host< D : Db >::fn running (& self) -> Vec < Arc < Self :: Running > >
-host::trait Host< D : Db >::fn services (store : Arc < D :: Store > , library : Option < Arc < dyn Library > > , folders : PathBuf ,) -> Result < Self :: Services , String >
+host::trait Host< D : Db >::fn services (store : Arc < D :: Store > , library : Option < Arc < dyn Library > > , folders : Lent ,) -> Result < Self :: Services , String >
 host::trait Host< D : Db >::fn set_developer (& self , on : bool) -> impl Future < Output = Result < () , HostError < D :: Failure > > > + Send
 host::trait Host< D : Db >::fn set_enabled (& self , id : & str , enabled : bool ,) -> impl Future < Output = Result < PluginInfo , HostError < D :: Failure > > > + Send
 host::trait Host< D : Db >::fn speakers (& self) -> Vec < PluginSpeaker >

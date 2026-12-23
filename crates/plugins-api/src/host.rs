@@ -9,7 +9,7 @@ use wordperch_music_api::Source;
 use wordperch_speech_api::Speaker;
 pub use wordperch_voice_api::{Dial, Line, Payer, Pending as VoicePending, Plugged, VoiceFormat};
 
-use crate::folders::Overview;
+use crate::folders::{Lent, Overview};
 use crate::library::Library;
 use crate::running::Running;
 
@@ -74,7 +74,7 @@ pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
     fn services(
         store: Arc<D::Store>,
         library: Option<Arc<dyn Library>>,
-        folders: PathBuf,
+        folders: Lent,
     ) -> Result<Self::Services, String>;
 
     fn open(folder: PathBuf, services: Self::Services) -> Result<Self, HostError<D::Failure>>;

@@ -1,3 +1,11 @@
+use std::path::PathBuf;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Lent {
+    pub root: PathBuf,
+    pub never: Vec<PathBuf>,
+}
+
 pub const MOST_FOLDERS: usize = 20;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

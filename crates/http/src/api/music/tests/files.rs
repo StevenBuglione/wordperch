@@ -66,3 +66,15 @@ async fn the_owner_chooses_folders_inside_the_shared_folder_only() {
     let set = world.reply("owner", "GET", FOLDERS, &Value::Null, &[]).await;
     assert_eq!(set.headers().get(header::CACHE_CONTROL).unwrap(), "no-store");
 }
+
+#[tokio::test]
+async fn the_servers_own_places_are_never_lent_to_a_plugin() {
+    let world = World::new().await;
+    let config = &world.api.config;
+    let lent = crate::api::plugins::lent(config);
+    assert_eq!(lent.root, config.shared);
+    for own in [&config.state, &config.backups, &config.plugins.folder] {
+        assert!(lent.never.contains(own), "{own:?}");
+    }
+    assert_eq!(config.key_file.as_ref(), lent.never.last());
+}

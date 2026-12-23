@@ -33,13 +33,13 @@ impl Host {
         let services = &self.0.services;
         services
             .store
-            .read(|db| folders::overview(db, id, &spec, services.folders.root()))
+            .read(|db| folders::overview(db, id, &spec, &services.folders))
             .map(Some)
     }
 
     pub fn choose_folder(&self, id: &str, directory: &str) -> Result<()> {
-        let root = self.0.services.folders.root();
-        self.change_folders(id, |tx, now| folders::choose(tx, id, root, directory, now))
+        let shared = &self.0.services.folders;
+        self.change_folders(id, |tx, now| folders::choose(tx, id, shared, directory, now))
     }
 
     pub fn remove_folder(&self, id: &str, folder: &str) -> Result<()> {
