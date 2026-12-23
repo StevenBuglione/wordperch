@@ -33,7 +33,7 @@ pub(super) fn kept(booth: &Booth<'_>) -> anyhow::Result<()> {
     let told = json!({"allowed": true, "destination": destination, "chosen": true, "voice": "bass", "saves": true});
     booth.change(&told)?.expect(200)?;
     ensure!(booth.agent()?.at("saves") == true, "the agreement wasn't kept");
-    let talk = booth.say(&asked, 2)?;
+    let talk = booth.say(&asked, 5)?;
     let frames = talk.json()?.at("frames");
     ensure!(frames.at(0).at("saves") == true, "{frames}");
     ensure!(frames.at(1).at("type") == "saved", "{frames}");
@@ -45,7 +45,7 @@ pub(super) fn kept(booth: &Booth<'_>) -> anyhow::Result<()> {
         line.at("role") == "reader" && line.at("parts").at(0).at("text") == WORDS,
         "{line}"
     );
-    let again = booth.say(&set("thread", json!(thread)), 1)?;
+    let again = booth.say(&set("thread", json!(thread)), 4)?;
     let first = again.json()?.at("frames").at(0);
     ensure!(first.at("type") == "connected", "{first}");
     let lost = booth.say(&set("thread", json!("nobody")), 4)?;
