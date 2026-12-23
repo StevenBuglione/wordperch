@@ -13,9 +13,9 @@ run-wrapper = "sealed"
 slow-timeout = { period = "30s", terminate-after = 4 }
 fail-fast = false
 
-# Copies more than a gigabyte there and back.
+# One copies more than a gigabyte there and back, the other goes through every step on two real storage servers.
 [[profile.default.overrides]]
-filter = "test(a_backup_over_a_gigabyte)"
+filter = "test(a_backup_over_a_gigabyte) + test(real_storage)"
 slow-timeout = { period = "120s", terminate-after = 3 }
 
 [profile.default.junit]

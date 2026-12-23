@@ -97,7 +97,7 @@ api_bind_addr = "127.0.0.1:{port}"
         for bucket in (BUCKET, SMALL):
             ask("bucket", "create", bucket)
             ask("bucket", "allow", "--read", "--write", bucket, "--key", key_id)
-        ask("bucket", "set-quotas", "--max-size", "2MiB", SMALL)
+        ask("bucket", "set-quotas", "--max-size", "12MiB", SMALL)
     except BaseException:
         server.stop()
         raise

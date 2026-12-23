@@ -14,13 +14,18 @@ fn copies_go_to_real_storage_and_come_back() {
         for extra in ["name", "small"] {
             storage.as_object_mut().unwrap().remove(extra);
         }
-        println!("{}", place["name"]);
+        let begun = Instant::now();
+        let done = |what: &str| println!("{} {what} after {:?}", place["name"], begun.elapsed());
         there_and_back(&storage);
+        done("gave everything back");
         wrong_details_are_refused(&storage);
+        done("refused wrong details");
         a_new_key_and_a_second_copy(&storage);
+        done("took a second copy and a new key");
         if let Some(small) = place["small"].as_str() {
             storage["bucket"] = json!(small);
             a_full_bucket_keeps_its_last_good_copy(&storage);
+            done("filled up");
         }
     }
 }

@@ -126,7 +126,7 @@ On a new server, people sign in again with the passwords they had. The owner is 
 
 ## What it was tried with
 
-The gate runs everything against a stand-in S3 server (`crates/testkit/src/s3.rs`), which checks signatures with its own code and can refuse, stall, fill up and cut off. It also starts two real, open-source servers from nixpkgs for `tests/integration/test_storage_servers.py`:
+The gate runs everything against a stand-in S3 server (`crates/testkit/src/s3.rs`), which checks signatures with its own code and can refuse, stall, fill up and cut off. In under a minute it also goes through two real, open-source servers from nixpkgs with `tests/integration/test_storage_servers.py`:
 
 | Server | Checked |
 |---|---|
