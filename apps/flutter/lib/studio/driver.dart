@@ -7,12 +7,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/chat_answer.dart';
 import '../domain/study_shortcuts.dart';
+import '../domain/text_anchor.dart';
 import '../reader/annotation_editor.dart';
 import '../reader/book_material.dart';
 import '../reader/chat/composer.dart';
 import '../reader/chat/message.dart';
 import '../reader/chat/phone_passage.dart';
 import '../reader/collection_page.dart';
+import '../reader/composer/hub.dart';
 import '../reader/composer/turns.dart';
 import '../reader/focus/appearance_controls.dart';
 import '../reader/focus/pace_ruler.dart';
@@ -21,6 +23,7 @@ import '../reader/focus/remote_key.dart';
 import '../reader/focus/speed.dart';
 import '../reader/focus/stage.dart';
 import '../reader/listen_view.dart';
+import '../reader/live/stage.dart';
 import '../reader/mini_player.dart';
 import '../reader/note_list.dart';
 import '../reader/notes/detail.dart';
@@ -136,6 +139,8 @@ class Driver {
         if (w.talk.simulated) found['@simulatedVoice'] = e;
         if (w.talk.canType) found['@voiceTurn${w.talk.lines.length}'] = e;
       }
+      if (w is ChatRoute) found['@bookChat'] = e;
+      if (w is LiveStage) found['@call'] = e;
       if (w is AnnotationEditor) found['@annotation'] = e;
       if (w is ManuscriptView) found['@manuscript'] = e;
       if (w is NoteList) found['@notebook'] = e;
@@ -324,17 +329,33 @@ class Driver {
       throw StateError('Choose a personal display to edit notes.');
     }
     final (_, action, expect) = journeys[name]![index];
+    if (preset(display()).mobile && privateJourneys.contains(name)) {
+      final (own, then) = phonePassageNote[index] ?? (action, expect);
+      return perform(own, then);
+    }
     await perform(action, expect);
   }
 
-  Future<void> explainSelection() async {
+  static const _picked =
+      'Only the river had changed. It was wider now, and the little bridge had gone.';
+
+  Future<(PageBody, ReadRange)> _selection() async {
     final body = (await _wait('@page')).widget as PageBody;
-    const line =
-        'Only the river had changed. It was wider now, and the little bridge had gone.';
-    final at = body.reader.text.indexOf(line);
-    if (at < 0 || body.ask == null) throw StateError('Missing passage');
+    final at = body.reader.text.indexOf(_picked);
+    if (at < 0) throw StateError('Missing passage');
     _recording?.begin();
-    body.ask!(line, true, (start: at, end: at + line.length));
+    return (body, (start: at, end: at + _picked.length));
+  }
+
+  Future<void> explainSelection() async {
+    final (body, range) = await _selection();
+    if (body.ask == null) throw StateError('Missing passage');
+    body.ask!(_picked, true, range);
+  }
+
+  Future<void> noteSelection() async {
+    final (body, range) = await _selection();
+    body.note(range);
   }
 
   Future<void> _guideReady() async {
@@ -367,6 +388,11 @@ class Driver {
       if (tv) return;
       await _wait('@page');
       await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (preset(display()).mobile) {
+        await (scene == 'passageDraft' ? noteSelection() : explainSelection());
+        await _wait(scene == 'passageDraft' ? '@annotation' : '@bookChat');
+        return;
+      }
       await explainSelection();
       await _wait('Selected passage');
       await Future<void>.delayed(const Duration(milliseconds: 640));
@@ -473,6 +499,10 @@ class Driver {
     if (target.isNotEmpty) {
       await _tap(target);
       await Future<void>.delayed(const Duration(milliseconds: 430));
+      if (preset(display()).mobile) {
+        if (scene == 'askPane') await _wait('@bookChat');
+        if (scene == 'talk') await _wait('@call');
+      }
       if (scene == 'person') await _tap('text:Mara');
     }
   }
@@ -777,6 +807,10 @@ class Driver {
         break;
       case '@center':
         await _tap('@focus|@page');
+      case '@note' when !tv:
+        await noteSelection();
+      case '@stay':
+        break;
       case '@start':
         await _wait('@art');
       default:
@@ -947,9 +981,6 @@ class Driver {
           (step) => step.$1 == parts.last,
         );
         await perform(step.$3, step.$4);
-        if (step.$1 == 'listen' || step.$1 == 'reopen') {
-          await _wait('@restoreQuestion');
-        }
       case 'phoneJourney':
       case 'catalogueReview':
       case 'discoveryReview':
@@ -963,6 +994,10 @@ class Driver {
       case 'passageReview':
         if (!_readerTours) {
           throw StateError('Select a phone, tablet or wide browser layout');
+        }
+        if (preset(display()).mobile &&
+            const {'questionReview', 'voiceReview'}.contains(parts.first)) {
+          throw StateError('Select a tablet or wide browser layout');
         }
         final plan = switch (parts.first) {
           'phoneJourney' => phoneJourney,

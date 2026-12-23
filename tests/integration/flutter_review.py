@@ -422,21 +422,19 @@ async def chapter_journey(page, args, steps):
         if step == "chapter":
             reading = (state["href"], state["visible"], state["offset"])
             assert reading[0] == "a" and reading[1], state
-        if step in ("answerBack", "minimize", "read", "page"):
+        if step in ("answered", "read", "page"):
             assert (state["href"], state["visible"], state["offset"]) == reading, state
-        if step in ("answerBack", "resume", "save"):
-            assert "@questionDraft" in controls and "@voicePanel" not in controls, state
-        if step in ("listen", "resume", "save", "hide", "close"):
+        if step == "explain":
+            assert "@bookChat" in controls and "@voicePanel" not in controls, state
+        if step in ("listen", "pause"):
             assert state["narrating"] is False, state
         if step in ("play", "dock", "home", "scroll", "reopen", "reverse"):
             assert state["narrating"] and state["offset"] >= offset, state
             offset = state["offset"]
         if step in ("dock", "home", "scroll"):
-            assert "@mini" in controls and "@restoreQuestion" not in controls, state
-        if step in ("listen", "reopen", "hide"):
-            assert "@restoreQuestion" in controls and "@listen" in controls, state
-        if step == "close":
-            assert "@restoreQuestion" not in controls, state
+            assert "@mini" in controls, state
+        if step in ("listen", "reopen", "pause"):
+            assert "@listen" in controls, state
         if step == "return":
             assert {"Navigation", "@nowReading", "Continue listening"} <= set(controls), state
             assert "@listen" not in controls and "@mini" not in controls, state
@@ -982,7 +980,8 @@ async def walkthrough(page, display, name, steps, args):
             elif index in (3, 4):
                 assert "@annotation" in state["controls"], state
             elif index == 5:
-                assert "@annotation" not in state["controls"] and "Selected passage" in state["controls"], state
+                assert "@annotation" not in state["controls"], state
+                assert ("Selected passage" in state["controls"]) != (display in ("phone", "small", "landscape")), state
             elif index == 6:
                 assert "Selected passage" not in state["controls"], state
                 assert location == (state["href"], state["offset"]), state
@@ -1182,7 +1181,7 @@ async def display_check(browser, model, display, args, limit):
                             assert ("Sign in" in state["controls"]) == (step != "owner"), state
                             assert "Account" not in state["controls"], state
                             await capture(page, name, args)
-                    if scene == "talk" and args.motion and reader_tours:
+                    if scene == "talk" and args.motion and tablet_layout:
                         for step, _, _ in model["voiceReview"]:
                             name = f"{display}-talk-{step}"
                             state = await sample_step(page, "voiceReview/" + step, name, args.output)
@@ -1213,7 +1212,7 @@ async def display_check(browser, model, display, args, limit):
                             if step == "evidence":
                                 assert "Close" in state["controls"], state
                             await capture(page, name, args)
-                    if scene == "selection" and args.motion and reader_tours:
+                    if scene == "selection" and args.motion and tablet_layout:
                         await phone_question(page, display, state, args, model["questionReview"])
                     if scene == "ask" and args.motion and reader_tours:
                         await phone_ask(page, display, state, args)
@@ -1518,7 +1517,8 @@ async def workspace(browser, args):
             role = "&state=owner" if scene == "admin" else ""
             if tour == "Review forms":
                 role = "&flow=Review+forms"
-            await page.goto(args.url + "#display=phone&scene=" + scene + role)
+            size = "tablet" if scene in ("selection", "talk") else "phone"
+            await page.goto(args.url + "#display=" + size + "&scene=" + scene + role)
             await expect(page.locator("#flow")).to_have_value(tour)
             await ready()
             original = page.frames[1]

@@ -111,6 +111,13 @@ const states = {
   'approval': 'Another phone asks',
 };
 const privateJourneys = {'From passage to note'};
+const phonePassageNote = <int, (String, String)>{
+  1: ('@explain', '@bookChat'),
+  2: ('Back', '@page'),
+  3: ('@note', '@annotation'),
+  5: ('text:Save', '@page'),
+  6: ('@stay', '@page'),
+};
 const journeys = <String, List<(String, String, String)>>{
   'Read and listen': [
     ('Home', '@start', 'Library'),
