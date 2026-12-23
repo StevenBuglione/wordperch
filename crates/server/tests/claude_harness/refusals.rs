@@ -49,7 +49,7 @@ async fn the_everyday_record_says_why_claude_was_stopped_and_never_what_it_sent(
             Some("unknown_form"),
             Some("user/text"),
             Some("wordperch-claude"),
-            Some("1.1.1"),
+            Some("1.1.2"),
             Some(VERSION),
         ]
     );

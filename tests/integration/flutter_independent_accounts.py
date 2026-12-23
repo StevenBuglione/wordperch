@@ -42,7 +42,7 @@ def enter(page, field, value):
     page.keyboard.insert_text(value)
 
 
-def check(browser, wp, invitation):
+def check(browser, wp, invitation, owner):
     page = browser.new_page(viewport={"width": 402, "height": 874})
     page.set_default_timeout(16000)
     origin = wp.origin.replace("127.0.0.1", "localhost")
@@ -100,6 +100,26 @@ def check(browser, wp, invitation):
     wp.request("auth/wordperch", body=dict(username="Alex", password=secret), status=401)
     profile, _ = wp.request("auth/wordperch", body=dict(username="Alex", password=changed))
     assert profile["wordPerchAccount"] and not profile["libraryAvailable"]
+
+    # Each code opens its own page, in the words the admin's boxes use.
+    click(page, "I have an invitation")
+    page.get_by_role("heading", name="Accept your invitation", exact=True).wait_for()
+    click(page, "Back")
+    reset, _ = wp.request("admin/account-invitations", session=owner, body={"readerId": profile["id"]})
+    click(page, "Can’t sign in?")
+    page.get_by_role("button", name=re.compile("^Use a code from the admin")).click()
+    page.wait_for_timeout(350)
+    page.get_by_role("heading", name="Use your code", exact=True).wait_for()
+    chosen = "Two kites above the harbour."
+    for label, value in [("Username", reset["username"]), ("One-time code", reset["code"]), ("New password", chosen)]:
+        enter(page, page.get_by_role("textbox", name=label, exact=True), value)
+    with page.expect_response(lambda r: r.url.endswith("/auth/enroll")) as returned:
+        click(page, "Continue")
+    assert returned.value.status == 200, returned.value.status
+    click(page, "I’ve saved them")
+    button(page, "Open Notebook").wait_for()
+    assert wp.request("auth/wordperch", body=dict(username="Alex", password=chosen))[0]["id"] == profile["id"]
+    wp.request("auth/wordperch", body=dict(username="Alex", password=changed), status=401)
     assert not errors, errors
     page.close()
 
@@ -208,6 +228,6 @@ if __name__ == "__main__":
     with sync_playwright() as pw, pw.chromium.launch(executable_path=os.environ.get("CHROME_BIN")) as browser:
         upgrade(browser)
         refused_key(browser)
-        with standalone() as (wp, invitation, _, _):
-            check(browser, wp, invitation)
+        with standalone() as (wp, invitation, owner, _):
+            check(browser, wp, invitation, owner)
     print("Standalone enrollment, WebAuthn registration, sign-in, logout and recovery with revocation passed")

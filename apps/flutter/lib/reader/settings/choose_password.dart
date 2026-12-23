@@ -166,9 +166,7 @@ class _ChoosePasswordPageState extends State<ChoosePasswordPage> {
     void typed(String _) => setState(() => problem = null);
     return SetupStepPage(
       title: w.choosePasswordTitle,
-      about: standing?.passkey ?? false
-          ? w.choosePasswordPasskeys
-          : w.choosePasswordAbout,
+      about: w.choosePasswordAbout,
       back: () => Navigator.maybePop(context),
       busy: busy,
       problem: problem,

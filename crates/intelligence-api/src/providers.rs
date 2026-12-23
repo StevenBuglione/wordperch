@@ -94,6 +94,7 @@ pub enum Problem {
     Credit,
     OutcomeUnknown,
     Quota,
+    NotAllowed,
 }
 
 impl Problem {
@@ -111,6 +112,7 @@ impl Problem {
             Self::Credit => "credit",
             Self::OutcomeUnknown => "outcome_unknown",
             Self::Quota => "quota",
+            Self::NotAllowed => "not_allowed",
         }
     }
 

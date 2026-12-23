@@ -5016,8 +5016,8 @@
     "es": "Restablece tu contraseña"
   },
   "resetAbout": {
-    "en": "This signs you out everywhere and disconnects your TVs.",
-    "es": "Esto cierra tu sesión en todas partes y desconecta tus televisores."
+    "en": "This signs you out everywhere, disconnects your TVs and removes any passkeys.",
+    "es": "Esto cierra tu sesión en todas partes, desconecta tus televisores y quita las llaves de acceso que tengas."
   },
   "resetCodeMissing": {
     "en": "Enter your recovery code.",
@@ -5108,8 +5108,8 @@
     "es": "¿Crear un nuevo código de inicio de sesión para %1$s?"
   },
   "readerCodeReplaces": {
-    "en": "Using it replaces their password, passkeys and recovery code, and signs them out everywhere. Their books, notes and progress stay.",
-    "es": "Al usarlo se reemplazan su contraseña, sus llaves de acceso y su código de recuperación, y se cierra su sesión en todas partes. Sus libros, notas y progreso se quedan."
+    "en": "With it they choose a new password, which you never see. Their other devices are signed out, and their passkeys and old recovery code stop working. Their books, notes and progress stay.",
+    "es": "Con él eligen una contraseña nueva, que tú nunca ves. Se cierra su sesión en sus otros dispositivos, y sus llaves de acceso y su código de recuperación anterior dejan de funcionar. Sus libros, notas y progreso se quedan."
   },
   "readerCodeFirst": {
     "en": "Choose a username for %1$s. They keep their books, notes and progress.",
@@ -5504,8 +5504,8 @@
     "es": "Elige una contraseña nueva"
   },
   "choosePasswordAbout": {
-    "en": "You stay signed in here. Your other devices and TVs are signed out.",
-    "es": "Tu sesión sigue abierta aquí. Se cierra en tus otros dispositivos y televisores."
+    "en": "You stay signed in here. Your other devices and TVs are signed out, and any passkeys are removed.",
+    "es": "Tu sesión sigue abierta aquí. Se cierra en tus otros dispositivos y televisores, y se quitan las llaves de acceso que tengas."
   },
   "choosePasswordPasskeys": {
     "en": "You stay signed in here. Your other devices and TVs are signed out, and your passkeys are removed.",
@@ -5550,5 +5550,9 @@
   "forgottenAdmin": {
     "en": "A phone that opens Your server with Face ID or a fingerprint can choose a new password without the old one.",
     "es": "Un teléfono que abre Tu servidor con Face ID o una huella puede elegir una contraseña nueva sin la anterior."
+  },
+  "readerInviteHow": {
+    "en": "On the sign-in page, choose “I have an invitation” and enter this username and code.",
+    "es": "En la página de inicio de sesión, elige «Tengo una invitación» y escribe este nombre de usuario y el código."
   }
 }
