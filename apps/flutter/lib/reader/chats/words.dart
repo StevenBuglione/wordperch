@@ -50,3 +50,6 @@ String bookLine(BuildContext context, List<ChatVolume> books) =>
         more.length,
       ),
     };
+
+bool largeWords(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(17) > 22;

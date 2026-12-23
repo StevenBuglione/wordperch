@@ -16,6 +16,7 @@ import '../../ui/cover_tint.dart';
 import '../../ui/shimmer.dart';
 import '../../ui/wp_glyph.dart';
 import '../chat/answer_text.dart';
+import '../chats/dock_edge.dart';
 import '../chats/words.dart' show chatDay;
 import '../components.dart';
 import '../i18n/language.dart';
@@ -178,11 +179,8 @@ class _TurnsState extends State<Turns> {
         ),
         ValueListenableBuilder(
           valueListenable: away,
-          builder: (context, far, child) => Positioned(
-            bottom: widget.bottom + 12,
-            left: 0,
-            right: 0,
-            child: IgnorePointer(
+          builder: (context, far, child) {
+            final button = IgnorePointer(
               ignoring: !far,
               child: ExcludeSemantics(
                 excluding: !far,
@@ -197,17 +195,27 @@ class _TurnsState extends State<Turns> {
                   ),
                 ),
               ),
-            ),
-          ),
-          child: Center(
-            child: GlassSurface(
-              child: circle(
-                context.words.composerLatest,
-                Icons.arrow_downward,
-                latest,
-                flat: true,
-                size: 44,
+            );
+            Widget above(double top) => Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: EdgeInsets.only(bottom: top + 12),
+                child: button,
               ),
+            );
+            return Positioned.fill(
+              child: DockLine.around(context)
+                  ? DockTop((_, top) => above(top))
+                  : above(widget.bottom),
+            );
+          },
+          child: GlassSurface(
+            child: circle(
+              context.words.composerLatest,
+              Icons.arrow_downward,
+              latest,
+              flat: true,
+              size: 44,
             ),
           ),
         ),

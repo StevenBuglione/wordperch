@@ -90,7 +90,7 @@ class ChatLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final large = MediaQuery.textScalerOf(context).scale(17) > 23;
+    final large = largeWords(context);
     final time = text(
       chatTime(context, chat.at, now),
       14,

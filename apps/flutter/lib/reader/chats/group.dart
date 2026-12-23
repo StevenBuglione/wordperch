@@ -44,7 +44,7 @@ class ChatGroupView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    final large = MediaQuery.textScalerOf(context).scale(17) > 23;
+    final large = largeWords(context);
     final wide = MediaQuery.sizeOf(context).width;
     final book = group.book;
     final room = book == null ? null : BookRoom(book, group.books.first.title);

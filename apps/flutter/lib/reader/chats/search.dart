@@ -316,7 +316,7 @@ class ChatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const width = 46.0;
-    final large = MediaQuery.textScalerOf(context).scale(17) > 23;
+    final large = largeWords(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(

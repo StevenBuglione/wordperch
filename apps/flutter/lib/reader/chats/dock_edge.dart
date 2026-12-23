@@ -20,6 +20,9 @@ class DockLine extends InheritedWidget {
   final double safeBottom;
   final bool raised;
 
+  static bool around(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<DockLine>() != null;
+
   static DockLine _of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<DockLine>()!;
 
@@ -91,9 +94,7 @@ class DockEdge extends StatelessWidget {
   static const reach = 28.0, rest = 40.0;
 
   static Widget? within(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<DockLine>() == null
-      ? null
-      : const DockEdge();
+      DockLine.around(context) ? const DockEdge() : null;
 
   @override
   Widget build(BuildContext context) {
