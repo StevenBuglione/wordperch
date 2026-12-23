@@ -318,7 +318,9 @@ async fn a_turn_reads_its_book_up_to_the_readers_place() {
 
     let events = world.events.lock().unwrap().clone();
     assert!(events.chunks(2).all(|pair| {
-        pair[0].state == "running" && ["done", "failed"].contains(&pair[1].state) && pair[0].call_id == pair[1].call_id
+        pair[0].state == "running"
+            && ["done", "failed", "refused"].contains(&pair[1].state)
+            && pair[0].call_id == pair[1].call_id
     }));
     let summaries: Vec<String> = events.into_iter().filter_map(|e| e.summary).collect();
     assert!(

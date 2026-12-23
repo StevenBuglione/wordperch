@@ -5,7 +5,7 @@ use wordperch_harness_api::{AccountState, Launch, Model, Problem as Told, Progra
 
 use super::formats::{RouterFormat, written_tasks};
 use super::hosting::Hosting;
-use super::task::{TaskRequest, TaskResult};
+use super::task::{Draft, TaskRequest, TaskResult};
 use super::{AccountProvider, AccountStatus, BoxFuture, Declaration, Disconnection, Failure, Problem, SignIn};
 use crate::gate::Usage;
 use crate::harness::{self, Listener};
@@ -297,11 +297,12 @@ impl Inner {
             tools: desk.tools.clone(),
             ..Task::default()
         };
+        let limit = request.patience(self.times.answer);
         let streamed = Streamed(&request);
         let listener: &dyn Listener = if format.prose() { &streamed } else { &Unheard };
         sandbox.configure().await?;
         let run = sandbox.start(format.name, &arguments).await?;
-        let answered = harness::answer(&sandbox.loaded, run.driven(), task, self.times.answer, listener).await;
+        let answered = harness::answer(&sandbox.loaded, run.driven(), task, limit, listener).await;
         run.close().await;
         let answer = answered.map_err(|failure| told(&supply.name, &failure))?;
         if let Some(reference) = &answer.reference {
@@ -312,7 +313,14 @@ impl Inner {
         } else {
             unfenced(&answer.text)
         };
-        let draft = format.draft(text, "");
+        let draft = if format.prose() && text.trim().is_empty() {
+            Some(Draft::Prose {
+                text: String::new(),
+                reasoning: String::new(),
+            })
+        } else {
+            format.draft(text, "")
+        };
         let draft = draft.ok_or_else(|| Failure::with(Problem::Failed, "the answer has another shape"))?;
         let units = |count: Option<u64>| count.and_then(|count| i64::try_from(count).ok());
         Ok(TaskResult {

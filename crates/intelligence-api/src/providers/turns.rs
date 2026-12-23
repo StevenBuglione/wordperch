@@ -7,7 +7,15 @@ use crate::tasks::model::ToolCall;
 
 pub const SERVER: &str = "wordperch";
 
-pub type ToolFn = Arc<dyn Fn(ToolCall) + Send + Sync>;
+pub const TURN_SECONDS: u64 = 600;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Used {
+    pub call: ToolCall,
+    pub spent: bool,
+}
+
+pub type ToolFn = Arc<dyn Fn(Used) + Send + Sync>;
 
 #[derive(Debug, Clone, Default)]
 pub struct Turn {

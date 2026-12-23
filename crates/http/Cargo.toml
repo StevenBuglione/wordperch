@@ -75,7 +75,7 @@ wordperch-reading = { path = "../reading" }
 wordperch-library = { path = "../library" }
 tempfile = "3"
 wordperch-jobs = { path = "../jobs" }
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util"] }
 tower = { version = "0.5", features = ["util"] }
 wordperch-study = { path = "../study" }
 wordperch-testkit = { path = "../testkit" }

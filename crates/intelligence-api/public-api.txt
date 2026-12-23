@@ -277,6 +277,7 @@ providers::task::impl Aloud::fn eq (& self , other : & Self) -> bool
 providers::task::impl TaskRequest : std :: fmt :: Debug
 providers::task::impl TaskRequest::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 providers::task::impl TaskRequest::fn new (reader : & str , task : & str , passages : Vec < String >) -> Self
+providers::task::impl TaskRequest::fn patience (& self , own : Duration) -> Duration
 providers::task::impl TaskRequest::fn turn (& self) -> ToolTurn
 providers::task::pub type ProgressFn = Arc < dyn Fn (& Draft) + Send + Sync > ;
 providers::task::pub type ReasoningFn = Arc < dyn Fn (& str , bool) + Send + Sync > ;
@@ -298,10 +299,12 @@ providers::trait SignIn::fn submit (& self , code : String) -> BoxFuture < '_ , 
 providers::trait SignIn::fn user_code (& self) -> Option < & str >
 providers::turns::# [derive (Clone , Default , PartialEq , Eq)] pub struct Opened { pub token : String , pub names : Vec < String > , }
 providers::turns::# [derive (Debug , Clone , Default)] pub struct Turn { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub id : String , pub live : Option < Arc < dyn LiveTools > > , pub passage : Option < String > , pub spoken : bool , }
+providers::turns::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Used { pub call : ToolCall , pub spent : bool , }
 providers::turns::const SERVER: & str
+providers::turns::const TURN_SECONDS: u64
 providers::turns::impl Opened : std :: fmt :: Debug
 providers::turns::impl Opened::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
-providers::turns::pub type ToolFn = Arc < dyn Fn (ToolCall) + Send + Sync > ;
+providers::turns::pub type ToolFn = Arc < dyn Fn (Used) + Send + Sync > ;
 providers::turns::trait Turns
 providers::turns::trait Turns::fn answer (& self , authorization : String , body : String) -> BoxFuture < 'static , (u16 , String) >
 providers::turns::trait Turns::fn close (& self , token : & str)
@@ -692,8 +695,10 @@ tasks::model::thread::impl ThreadPage : Wire
 tasks::model::thread::impl ThreadPage::fn wire (& self , mode : Mode) -> Value
 tasks::model::thread::impl Threads : Wire
 tasks::model::thread::impl Threads::fn wire (& self , mode : Mode) -> Value
+tasks::problems::const BUDGET: & str
 tasks::problems::const BUSY: [& str ; 2]
-tasks::problems::const RETRYABLE: [& str ; 10]
+tasks::problems::const EMPTY: & str
+tasks::problems::const RETRYABLE: [& str ; 11]
 tasks::problems::const STOPPED: & str
 tasks::problems::const UNUSABLE: & str
 tasks::problems::fn explained (mut task : Task) -> Task

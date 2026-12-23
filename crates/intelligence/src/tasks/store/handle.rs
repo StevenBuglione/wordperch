@@ -5,7 +5,7 @@ use wordperch_core::utf16;
 
 use super::{MAX_STEPS, Tasks, done, lock, now_ms, one_line, summary, write};
 use crate::tasks::model::{Event, Queue, ReasoningSource, Sent, Status, Step, StepKind, Task, TaskProvider, ToolCall};
-use crate::tasks::problems::{BUSY, RETRYABLE, explained};
+use crate::tasks::problems::{BUDGET, BUSY, EMPTY, RETRYABLE, explained};
 
 #[derive(Debug)]
 struct State {
@@ -14,6 +14,7 @@ struct State {
     cancellable: bool,
     stopped_by: Option<String>,
     running: bool,
+    spent: bool,
 }
 
 #[derive(Debug)]
@@ -35,6 +36,7 @@ impl Handle {
                 cancellable,
                 stopped_by: None,
                 running: false,
+                spent: false,
             }),
             stop: watch::channel(false).0,
         }
@@ -62,6 +64,18 @@ impl Handle {
 
     pub fn set_running(&self, running: bool) {
         lock(&self.state).running = running;
+    }
+
+    pub fn spend(&self) {
+        lock(&self.state).spent = true;
+    }
+
+    pub(super) fn reason(&self, reason: &'static str) -> &'static str {
+        if reason == EMPTY && lock(&self.state).spent {
+            BUDGET
+        } else {
+            reason
+        }
     }
 
     pub fn stop_signal(&self) -> watch::Receiver<bool> {
@@ -254,16 +268,17 @@ impl Handle {
         if task.status.ended() {
             return;
         }
-        let shown = ToolCall {
+        let mut shown = ToolCall {
             label: one_line(&call.label, 120),
             input: one_line(&call.input, 160),
             result: call.result.as_deref().map(|r| one_line(r, 160)),
             ..call
         };
-        if let Some(tasks) = self.tasks.upgrade()
-            && let Some(trail) = lock(&tasks.trails).get_or_insert(&task.id)
-        {
-            trail.call(shown.clone());
+        if let Some(tasks) = self.tasks.upgrade() {
+            let now = tasks.now();
+            if let Some(trail) = lock(&tasks.trails).get_or_insert(&task.id) {
+                shown = trail.call(shown, now);
+            }
         }
         self.publish(Event::Tool {
             id: task.id,

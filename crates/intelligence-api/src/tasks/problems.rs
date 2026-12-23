@@ -4,8 +4,10 @@ use super::model::{Refusal, Status, Task, TaskError};
 
 pub const STOPPED: &str = "ai_task_stopped";
 pub const UNUSABLE: &str = "ai_answer_unusable";
+pub const EMPTY: &str = "ai_answer_empty";
+pub const BUDGET: &str = "ai_turn_budget";
 
-pub const RETRYABLE: [&str; 10] = [
+pub const RETRYABLE: [&str; 11] = [
     "local_provider_unavailable",
     "provider_outcome_unknown",
     "server_restarted",
@@ -14,7 +16,8 @@ pub const RETRYABLE: [&str; 10] = [
     "server_error",
     "provider_unavailable",
     "upstream_unavailable",
-    "ai_answer_empty",
+    EMPTY,
+    BUDGET,
     UNUSABLE,
 ];
 
@@ -200,9 +203,12 @@ pub fn words(code: &str) -> &'static str {
         "ai_model_required" => "Connect an AI account in Settings, under Intelligence, to ask. Nothing was sent.",
         "voice_dropped" | "codex_voice_dropped" => "The voice session dropped. Start it again.",
         "server_restarted" => "The server restarted before the answer was written. Try again.",
-        "ai_answer_empty" => "The model didn't answer this time. Try again or pick another model.",
+        EMPTY => "The model didn't answer this time. Try again or pick another model.",
         UNUSABLE => {
             "The model answered, but WordPerch couldn't match it to your book, so it isn't shown. Try again or pick another model."
+        }
+        BUDGET => {
+            "This question took more time or more looking up than one answer may use. Try again, or ask about less at once."
         }
         "intelligence_conflict" => "Your reading place or AI settings changed. Start this again.",
         "ai_provider_not_found" => "Your server doesn't offer this AI account any more. Choose another in Settings.",
@@ -313,5 +319,6 @@ mod tests {
         assert!(words("claude_account").starts_with("Your Claude plan"));
         assert!(words("codex_unavailable").contains("setting it up or updating it"));
         assert_ne!(words(UNUSABLE), VAGUE);
+        assert_ne!(words(BUDGET), VAGUE);
     }
 }

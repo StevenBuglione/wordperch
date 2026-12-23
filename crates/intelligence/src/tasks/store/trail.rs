@@ -10,7 +10,19 @@ pub(super) struct Trail {
     source: Option<ReasoningSource>,
     started_at: Option<i64>,
     ended_at: Option<i64>,
-    calls: Vec<ToolCall>,
+    calls: Vec<Called>,
+}
+
+#[derive(Debug)]
+struct Called {
+    call: ToolCall,
+    at: i64,
+}
+
+const UNFINISHED: &str = "Not finished";
+
+fn seconds(from: i64, to: i64) -> i32 {
+    i32::try_from((to - from + 500) / 1000).unwrap_or(i32::MAX)
 }
 
 impl Trail {
@@ -32,12 +44,16 @@ impl Trail {
         }
     }
 
-    pub(super) fn call(&mut self, call: ToolCall) {
-        if let Some(known) = self.calls.iter_mut().find(|c| c.call_id == call.call_id) {
-            *known = call;
+    pub(super) fn call(&mut self, mut call: ToolCall, at: i64) -> ToolCall {
+        if let Some(known) = self.calls.iter_mut().find(|c| c.call.call_id == call.call_id) {
+            if call.state != ToolState::Running && call.seconds.is_none() {
+                call.seconds = Some(seconds(known.at, at)).filter(|taken| *taken > 0);
+            }
+            known.call = call.clone();
         } else if self.calls.len() < MAX_CALLS {
-            self.calls.push(call);
+            self.calls.push(Called { call: call.clone(), at });
         }
+        call
     }
 
     pub(super) fn parts(&self, at: i64) -> Vec<Part> {
@@ -45,19 +61,20 @@ impl Trail {
         if let Some(started) = self.started_at
             && !utf16::is_blank(&self.reasoning)
         {
-            let seconds = ((self.ended_at.unwrap_or(at) - started + 500) / 1000).max(1);
+            let seconds = seconds(started, self.ended_at.unwrap_or(at)).max(1);
             parts.push(Part::Reasoning {
                 text: utf16::trim(&self.reasoning).to_owned(),
-                seconds: Some(i32::try_from(seconds).unwrap_or(i32::MAX)),
+                seconds: Some(seconds),
                 state: ReasoningState::Done,
                 source: self.source.unwrap_or_default(),
                 started_at: Some(started),
             });
         }
-        parts.extend(self.calls.iter().map(|call| {
-            let mut call = call.clone();
+        parts.extend(self.calls.iter().map(|called| {
+            let mut call = called.call.clone();
             if call.state == ToolState::Running {
                 call.state = ToolState::Failed;
+                call.result.get_or_insert_with(|| UNFINISHED.to_owned());
             }
             Part::ToolCall(call)
         }));

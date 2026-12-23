@@ -354,6 +354,7 @@ impl Inner {
             prompt: format.prompt(request),
             schema: format.schema.as_ref().map_or_else(prose_schema, ToString::to_string),
             desk,
+            limit: request.patience(self.times.answer),
         };
         let answered = answer(program, &self.times, model, asked)
             .await

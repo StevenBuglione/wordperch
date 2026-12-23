@@ -153,7 +153,7 @@ impl Inner {
         let guard = self.claim(&reader)?;
         let step = Step::new(Arc::clone(&self), containers, &reader, stored, guard);
         let (_stop, stopped) = tokio::sync::oneshot::channel::<()>();
-        let limit = self.times.run;
+        let limit = request.patience(self.times.run);
         let ran = tokio::spawn(async move { stepped(step, harness, arguments, asked, limit, stopped).await }).await;
         let answer = ran.unwrap_or_else(|_| Err(CodexFailure::new(CodexProblem::Failed, "the step ended")));
         let answer = answer.map_err(|f| failure(&f))?;

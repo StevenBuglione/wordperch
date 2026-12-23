@@ -81,10 +81,12 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
 - **Budget.** A turn has 40 calls, 400,000 characters and 600 seconds.
   - Each call counts before anything is read.
   - What a call sends counts against the characters.
-  - A call past either limit gets `turn_budget_used`.
-  - The seconds and the Stop button belong to the thread (#212), which revokes the token.
+  - A call past either limit gets `turn_budget_used`. The model can still answer from what it has.
+  - At 600 seconds the server ends the turn and revokes the token.
+  - Stop revokes the token too, so a call that was running tells nobody anything and a later call is refused. The steps so far stay, and one that was running says "Not finished".
+  - A turn that ran out of time, or used its lookups and then answered nothing, ends with `ai_turn_budget`. One that answered nothing for another reason ends with `ai_answer_empty`. Neither repeats the question.
 - **Every agent gets them.** Claude, Codex, OpenCode and any other [agent harness](harness-contract.md#wordperchs-tools-and-the-conversation) must connect these tools on every task.
-- **Steps.** Each call reports an `AgentToolEvent` to the turn: once as it starts (`running`), and once as it ends (`done` or `failed`). The event carries:
+- **Steps.** Each call reports an `AgentToolEvent` to the turn: once as it starts (`running`), and once as it ends (`done`, `failed` or `refused`). `refused` means that a rule said no: text past the reader's place, a private book, another book, a used-up budget or something the reader didn't ask for. `failed` means that it went wrong. The event carries:
   - the call id, the tool and its arguments;
   - a summary with no book text ("3 matches", "4,210 words", or the reason it failed);
   - how many chapters or matches were sent, and how many characters.

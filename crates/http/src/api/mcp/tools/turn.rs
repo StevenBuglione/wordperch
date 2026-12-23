@@ -32,6 +32,22 @@ use crate::{Ports, Services};
 
 mod chats;
 
+const SPENT: &str = "turn_budget_used";
+
+fn rule(reason: &str) -> Option<&'static str> {
+    Some(match reason {
+        "passage_not_read" => "You haven't read that far yet",
+        "book_private_from_ai" | "book_private" => "You keep this book private from AI",
+        "book_not_in_turn" => "This chat is about one book only",
+        "permission_denied" => "AI is turned off for you on this server",
+        "memory_private" => "That looks private, so it wasn't kept",
+        "memory_not_asked" => "You didn't ask to forget anything",
+        "voice_action_not_asked" => "You didn't ask for that",
+        SPENT => "This answer has used all its lookups",
+        _ => return None,
+    })
+}
+
 pub(super) struct Answer {
     pub(super) json: String,
     pub(super) count: Option<i32>,
@@ -58,17 +74,25 @@ pub(in super::super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnG
         summary,
         count: None,
         chars: 0,
+        spent: false,
     };
     let failed = |summary: &str| {
         let summary = utf16::take(sentence(summary), 120).into_owned();
         grant.emit(event("failed", Some(summary)));
     };
+    let unmet = |reason: &str, words: &str| match rule(reason) {
+        Some(told) => grant.emit(ToolEvent {
+            spent: reason == SPENT,
+            ..event("refused", Some(told.to_owned()))
+        }),
+        None => failed(words),
+    };
     let refused = |reason: &str| {
-        failed(&S::McpTools::explain(reason));
+        unmet(reason, &S::McpTools::explain(reason));
         S::McpRpc::refused(reason)
     };
     if id.is_none() {
-        return refused("turn_budget_used");
+        return refused(SPENT);
     }
     grant.emit(event("running", None));
     if let Some(live) = grant.live.as_ref().filter(|live| live.tools.contains(&call.tool)) {
@@ -77,9 +101,9 @@ pub(in super::super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnG
                 grant.emit(event("done", Some(call.tool.title.to_owned())));
                 S::McpRpc::result(&told)
             }
-            Err(unmet) => {
-                failed(&unmet.words);
-                S::McpRpc::tool_error(&unmet.words, Some(unmet.reason))
+            Err(stage) => {
+                unmet(stage.reason, &stage.words);
+                S::McpRpc::tool_error(&stage.words, Some(stage.reason))
             }
         };
     }
@@ -87,7 +111,7 @@ pub(in super::super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnG
         Ok(answer) => {
             let sent = i32::try_from(utf16::utf16_len(&answer.json)).unwrap_or(i32::MAX);
             if !grant.afford(sent) && !call.tool.write {
-                return refused("turn_budget_used");
+                return refused(SPENT);
             }
             grant.emit(ToolEvent {
                 count: answer.count,
@@ -301,7 +325,7 @@ fn notes<S: Services>(open: &Open<'_>, limit: i32, room: i32) -> wordperch_store
         })
         .collect();
     if shown.is_empty() && found > 0 {
-        return Err(Error::Failure("turn_budget_used"));
+        return Err(Error::Failure(SPENT));
     }
     let count = i32::try_from(shown.len()).unwrap_or(i32::MAX);
     Ok(Told {
@@ -320,7 +344,7 @@ async fn conversation<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, args: &
     let thread = grant.thread.clone().ok_or_else(|| failure("no_thread_in_turn"))?;
     let page = MESSAGE_CHARS.min(grant.chars_left() - 400);
     if page <= 0 {
-        return Err(failure("turn_budget_used"));
+        return Err(failure(SPENT));
     }
     let (reader, book) = (grant.reader.clone(), grant.book.clone());
     let threads = api.threads()?;

@@ -80,6 +80,7 @@ pub struct Asked {
     pub prompt: String,
     pub schema: String,
     pub desk: Arc<Connected>,
+    pub limit: Duration,
 }
 
 pub async fn answer(
@@ -115,8 +116,8 @@ pub async fn answer(
         .reaching(&asked.desk.address)
         .start(Step::Answer, &arguments)
         .await?;
-    let answered = harness::answer(&program.harness, driven(&run), task, times.answer, &Quiet).await;
-    finish(&run, times.answer, answered).await
+    let answered = harness::answer(&program.harness, driven(&run), task, asked.limit, &Quiet).await;
+    finish(&run, asked.limit, answered).await
 }
 
 pub async fn explain(
@@ -132,6 +133,7 @@ pub async fn explain(
         prompt: passage.into(),
         schema: schema(),
         desk,
+        limit: times.answer,
     };
     let answered = answer(program, times, model, asked).await?;
     passage_answer(&answered.text, passage).ok_or_else(|| ClaudeFailure::new(ClaudeProblem::Evidence))

@@ -2,14 +2,16 @@ use std::future::Future;
 use std::marker::PhantomData;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
+use wordperch_intelligence_api::providers::turns::{TURN_SECONDS, Used};
 use wordperch_store::{Error, Result, Sqlite};
 
 use crate::rules::spaces::KeyFilter;
 
 use crate::providers::{TaskRequest, TaskResult};
 use crate::tasks::model::{Origin, Sent, StepKind};
-use crate::tasks::problems::STOPPED;
+use crate::tasks::problems::{BUDGET, STOPPED};
 use crate::tasks::store::{Handle, Start, Tasks};
 
 mod ledger;
@@ -277,17 +279,38 @@ impl Sender<Reply> for Plain<'_> {
     }
 }
 
-#[derive(Default)]
+type Filter = Option<Mutex<KeyFilter>>;
+
 struct Streamed {
-    text: Mutex<KeyFilter>,
-    reasoning: Mutex<KeyFilter>,
+    text: Filter,
+    reasoning: Filter,
 }
 
-fn sent(filter: &Mutex<KeyFilter>, delta: &str, send: impl FnOnce(&str)) {
+impl Streamed {
+    fn new(keyed: bool) -> Self {
+        let filter = || keyed.then(Mutex::default);
+        Self {
+            text: filter(),
+            reasoning: filter(),
+        }
+    }
+}
+
+fn sent(filter: &Filter, delta: &str, send: impl FnOnce(&str)) {
+    let Some(filter) = filter else {
+        return send(delta);
+    };
     let clean = filter.lock().unwrap_or_else(PoisonError::into_inner).push(delta);
     if !clean.is_empty() {
         send(&clean);
     }
+}
+
+fn rest(filter: &Filter) -> String {
+    let filter = filter.as_ref();
+    filter.map_or_else(String::new, |filter| {
+        filter.lock().unwrap_or_else(PoisonError::into_inner).finish()
+    })
 }
 
 struct Tasked<'a> {
@@ -307,33 +330,68 @@ impl Sender<TaskResult> for Tasked<'_> {
         request.turn = task.id;
         request.thread = task.thread;
         let tools = Arc::clone(receipt.task());
-        request.on_tool = Arc::new(move |call| tools.tool(call));
-        let keyed = request.book.is_some() && request.thread.is_some();
-        if !self.stream {
-            return self.account.run(self.reader, request, receipt);
-        }
-        if !keyed {
-            let (text, reasoning) = (Arc::clone(receipt.task()), Arc::clone(receipt.task()));
-            request.on_text = Arc::new(move |delta: &str| text.text(delta));
-            request.on_reasoning = Arc::new(move |delta: &str, summary: bool| reasoning.reasoning(delta, summary));
-            return self.account.run(self.reader, request, receipt);
-        }
-        let streamed = Arc::new(Streamed::default());
-        let (text, filter) = (Arc::clone(receipt.task()), Arc::clone(&streamed));
-        request.on_text = Arc::new(move |delta: &str| sent(&filter.text, delta, |clean| text.text(clean)));
-        let (reasoning, filter) = (Arc::clone(receipt.task()), Arc::clone(&streamed));
-        request.on_reasoning = Arc::new(move |delta: &str, summary: bool| {
-            sent(&filter.reasoning, delta, |clean| reasoning.reasoning(clean, summary));
+        request.on_tool = Arc::new(move |used: Used| {
+            if used.spent {
+                tools.spend();
+            }
+            tools.tool(used.call);
         });
-        let handle = Arc::clone(receipt.task());
+        let chat = request.thread.is_some();
+        let streamed = self
+            .stream
+            .then(|| Arc::new(Streamed::new(chat && request.book.is_some())));
+        if let Some(streamed) = &streamed {
+            let (text, filter) = (Arc::clone(receipt.task()), Arc::clone(streamed));
+            request.on_text = Arc::new(move |delta: &str| sent(&filter.text, delta, |clean| text.text(clean)));
+            let (reasoning, filter) = (Arc::clone(receipt.task()), Arc::clone(streamed));
+            request.on_reasoning = Arc::new(move |delta: &str, summary: bool| {
+                sent(&filter.reasoning, delta, |clean| reasoning.reasoning(clean, summary));
+            });
+        }
         Box::pin(async move {
-            let result = self.account.run(self.reader, request, receipt).await;
-            let rest = streamed.text.lock().unwrap_or_else(PoisonError::into_inner).finish();
+            let running = self.account.run(self.reader, request, receipt);
+            let result = if chat {
+                within_the_turn(running).await
+            } else {
+                running.await
+            };
+            let rest = streamed.map(|streamed| rest(&streamed.text)).unwrap_or_default();
             if !rest.is_empty() {
-                handle.text(&rest);
+                receipt.task().text(&rest);
             }
             result
         })
+    }
+}
+
+async fn within_the_turn<T>(running: impl Future<Output = Result<T>>) -> Result<T> {
+    tokio::time::timeout(Duration::from_secs(TURN_SECONDS), running)
+        .await
+        .unwrap_or(Err(Error::Failure(BUDGET)))
+}
+
+struct Cut<'a> {
+    tasks: &'a Tasks,
+    reader: &'a str,
+    operation: Option<String>,
+}
+
+impl Cut<'_> {
+    fn settle(&mut self) {
+        if let Some(operation) = self.operation.take() {
+            let now = wordperch_store::now();
+            drop(
+                self.tasks
+                    .store()
+                    .write(|tx| settle(tx, self.reader, &operation, "cancelled", now)),
+            );
+        }
+    }
+}
+
+impl Drop for Cut<'_> {
+    fn drop(&mut self) {
+        self.settle();
     }
 }
 
@@ -368,19 +426,18 @@ async fn run_with<C: crate::Config, T: Send>(
     start.origin = if background { Origin::Background } else { Origin::Reader };
     start.book.clone_from(&call.book);
     start.provider = Some(call.choice.route.provider.clone());
-    let id = operation.clone();
+    let mut cut = Cut {
+        tasks,
+        reader: &call.reader,
+        operation: call.study.is_none().then(|| operation.clone()),
+    };
     let result = tasks
         .within(gated.current, gated.link, start, |handle| {
             dispatch::<C, _>(gated, call, operation, handle, request, sender)
         })
         .await;
-    if call.study.is_none() && matches!(result, Err(Error::Failure(STOPPED))) {
-        let now = wordperch_store::now();
-        drop(
-            tasks
-                .store()
-                .write(|tx| settle(tx, &call.reader, &id, "cancelled", now)),
-        );
+    if !matches!(result, Err(Error::Failure(STOPPED))) {
+        cut.operation = None;
     }
     result
 }
