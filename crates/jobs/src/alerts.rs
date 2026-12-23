@@ -36,12 +36,22 @@ fn kept(db: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
 }
 
 pub fn standing(db: &Connection, now: i64) -> rusqlite::Result<Vec<Finding>> {
+    findings(db, now, false)
+}
+
+pub fn set_aside(db: &Connection, now: i64) -> rusqlite::Result<Vec<Finding>> {
+    findings(db, now, true)
+}
+
+fn findings(db: &Connection, now: i64, put_off: bool) -> rusqlite::Result<Vec<Finding>> {
     let rows: Vec<(String, String, String, i64)> = db
         .prepare(
-            "SELECT kind, subject, name, since FROM server_alert WHERE snoozed_until IS NULL OR snoozed_until <= ?
+            "SELECT kind, subject, name, since FROM server_alert WHERE (COALESCE(snoozed_until, 0) > ?1) = ?2
              ORDER BY since, kind, subject",
         )?
-        .query_map([now], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?
+        .query_map(params![now, put_off], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })?
         .collect::<rusqlite::Result<_>>()?;
     Ok(rows
         .into_iter()

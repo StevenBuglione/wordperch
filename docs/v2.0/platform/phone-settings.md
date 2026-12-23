@@ -8,10 +8,10 @@ An admin sees eight rows. Everyone else sees seven, without Your server.
 | --- | --- |
 | Account | Profile, sign-in, passkeys, [App lock](app-lock.md), **Your data**, sign out. **Advanced** has the reader's own automations and scripts. |
 | Theme & text | App theme, text size, font, the reader's own fonts, Focus theme, language, and switches for what the device can't tell us. |
-| AI & voice | AI accounts, one model, the voice agent and its voice, reading aloud, what AI has read, other AI apps. |
+| AI & voice | AI accounts, one model, live voice and its voice, what AI has read, other AI apps. Setting up voice shows only while there is no voice agent, and speaking a question only when this phone can’t do it. Listen’s own controls set its voice and speed. |
 | Devices | Phones, browsers and TVs signed in to this account. |
 | Notifications | On or off for each kind of news, a daily reminder and alerts on this phone. |
-| Library & downloads | The server's address, connected libraries, saved books, reading apps, plugins. |
+| Library & downloads | The server's address, connected libraries, saved books, reading apps. **Plugin access** shows once the admin allows a plugin. |
 | Your server | Admins only. See below. |
 | Help | Contact the admin, the version, licenses. |
 
@@ -19,7 +19,7 @@ Spacing, margins and alignment are in the book's **Aa** menu only.
 
 ## Your server
 
-The first line says **Everything's running**, or a card names each problem the server found, with the fix and **Not now**. What setup left comes next, with **I'm done**. Below it are People, Libraries, Plugins, Backups, Updates, the server's name and Advanced. **Updates** is about WordPerch on the server; plugins have their own **Plugin updates** page, inside Plugins.
+The first line says **Everything's running**, or a card names each problem the server found, with the fix and **Not now**. **Not now** puts a card away for three days; until then the page says **1 thing set aside**, which opens it again. What setup left comes next, with **I'm done**. Below it are People, Libraries, Plugins, Backups, Updates, the server's name and Advanced. **Updates** is about WordPerch on the server; plugins have their own **Plugin updates** page, inside Plugins.
 
 | Before | On a phone now |
 | --- | --- |
@@ -46,6 +46,7 @@ These are gone from the phone. A saved value stays saved and still applies, beca
 - The size of the offline store.
 - Quiet hours. The phone's own settings decide. A saved choice other than 10 PM to 7 AM shows a switch that turns it off.
 - Reading speed for time estimates.
+- Listen's voice sample and speed. Listen has both.
 
 Old links such as `#/settings/privacy` and `#/admin/home` open the page that has the setting now.
 

@@ -2,7 +2,7 @@
 import re
 from playwright.sync_api import expect, sync_playwright
 
-from flutter_reader import accessible, button, click, open_reader, reading_server
+from flutter_reader import accessible, button, click, open_reader, reading_server, sign_out
 
 DEVICE = """() => {
   const log = window.alertLog = { asked: 0, subscriptions: 0, removed: 0 };
@@ -86,7 +86,7 @@ def verify(engine, width, height):
             else:
                 click(page, "Home")
             click(page, "Account")
-            click(page, "Sign out")
+            sign_out(page)
             expect(button(page, "Sign in")).to_be_visible()
             assert [c[0] for c in calls] == ["PUT", "POST", "DELETE"]
             assert page.evaluate("alertLog.removed") == 1

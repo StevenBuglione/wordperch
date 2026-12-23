@@ -140,6 +140,11 @@ impl Alerts<Sqlite> for Jobs {
     }
 
     #[inline]
+    fn set_aside(db: &Connection, now: i64) -> rusqlite::Result<Vec<Finding>> {
+        crate::alerts::set_aside(db, now)
+    }
+
+    #[inline]
     fn snooze(db: &Connection, kind: AlertKind, subject: &str, until: i64) -> rusqlite::Result<bool> {
         crate::alerts::snooze(db, kind, subject, until)
     }

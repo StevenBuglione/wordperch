@@ -14707,12 +14707,17 @@
       "ServerAlerts": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["alerts"],
+        "required": ["alerts", "setAside"],
         "properties": {
           "alerts": {
             "type": "array",
             "items": {"$ref": "#/components/schemas/ServerAlert"},
             "description": "What needs the owner now, oldest first, without those put off"
+          },
+          "setAside": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/ServerAlert"},
+            "description": "Problems that still stand but were put off, oldest first"
           }
         }
       },

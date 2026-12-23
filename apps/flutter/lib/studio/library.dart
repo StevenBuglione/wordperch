@@ -267,6 +267,14 @@ class StudioLibrary {
         'passwordToSignOutOthers': !_devices.trusted,
       });
     }
+    if (!tv && !_signedOut && path.startsWith('me/plugins')) {
+      final reply = _owner.plugins.forReader(
+        r.method,
+        path,
+        r.body.isEmpty ? <String, dynamic>{} : jsonDecode(r.body) as Json,
+      );
+      return reply == null ? http.Response('{}', 404) : jsonReply(reply);
+    }
     if (!tv && !_signedOut && path == 'me/devices/sample-tv') {
       return _display.reply(r.method, 'devices/sample-tv', const {}) == true
           ? http.Response('', 204)

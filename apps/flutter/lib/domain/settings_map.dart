@@ -48,7 +48,7 @@ enum PhoneSetting {
   model(SettingsRow.intelligence),
   oneModel(SettingsRow.intelligence, kept: true),
   voiceAgent(SettingsRow.intelligence),
-  readingAloud(SettingsRow.intelligence),
+  speechInput(SettingsRow.intelligence, kept: true),
   aiReadingLog(SettingsRow.intelligence),
   aiApps(SettingsRow.intelligence),
 

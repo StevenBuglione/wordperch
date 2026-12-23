@@ -78,8 +78,10 @@ fn not_now_hides_one_alert_for_a_while() {
     assert!(Jobs::snooze(&db, AlertKind::ServerUpdate, "1.2.0", 500).unwrap());
     assert!(!Jobs::snooze(&db, AlertKind::ServerUpdate, "9.9.9", 500).unwrap());
     assert_eq!(Jobs::standing(&db, 300).unwrap(), std::slice::from_ref(&disk));
+    assert_eq!(Jobs::set_aside(&db, 300).unwrap(), std::slice::from_ref(&update));
     assert_eq!(Jobs::settle(&db, &round(&[update.clone(), disk.clone()])).unwrap(), []);
     assert_eq!(Jobs::standing(&db, 500).unwrap(), [disk, update]);
+    assert_eq!(Jobs::set_aside(&db, 500).unwrap(), []);
     let newer = finding(AlertKind::ServerUpdate, "1.3.0", 400);
     assert_eq!(
         Jobs::settle(&db, &round(std::slice::from_ref(&newer))).unwrap(),

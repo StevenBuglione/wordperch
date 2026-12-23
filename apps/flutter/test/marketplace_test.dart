@@ -113,8 +113,7 @@ void main() {
     expect(shelves.categories.keys, [
       MarketplaceCategory.ai,
       MarketplaceCategory.libraries,
-      MarketplaceCategory.bookDetails,
-    ]);
+    ], reason: 'an installed plugin is listed once, under Installed');
     expect(shelves.installed.single.id, 'details');
     expect(shelves.busy, isTrue);
   });

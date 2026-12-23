@@ -102,7 +102,11 @@ class MarketplaceShelves {
        categories = {
          if (powers.browse)
            for (final category in MarketplaceCategory.values)
-             if (found.items.where((item) => item.category == category).toList()
+             if (found.items
+                     .where(
+                       (item) => item.category == category && !item.isInstalled,
+                     )
+                     .toList()
                  case final items when items.isNotEmpty)
                category: items,
        },

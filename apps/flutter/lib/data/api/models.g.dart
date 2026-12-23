@@ -13584,16 +13584,20 @@ final class ServerAlert {
 final class ServerAlerts {
   const ServerAlerts({
     required this.alerts,
+    required this.setAside,
   });
 
   factory ServerAlerts.fromJson(Json json) => ServerAlerts(
     alerts: switch (json['alerts']) { final v? => [for (final e in v as List) ServerAlert.fromJson(e as Json)], _ => throw const FormatException('alerts') },
+    setAside: switch (json['setAside']) { final v? => [for (final e in v as List) ServerAlert.fromJson(e as Json)], _ => throw const FormatException('setAside') },
   );
 
   final List<ServerAlert> alerts;
+  final List<ServerAlert> setAside;
 
   Json toJson() => {
     'alerts': [for (final e in alerts) e.toJson()],
+    'setAside': [for (final e in setAside) e.toJson()],
   };
 }
 

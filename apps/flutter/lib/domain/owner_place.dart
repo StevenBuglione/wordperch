@@ -67,6 +67,16 @@ enum AdminTask {
     'changeAdminReaderPermissions',
     'useGroupPermissions',
   }),
+  personDevices(OwnerPlace.readers, {
+    'adminReaderDevices',
+    'adminSignOutReaderDevice',
+  }),
+  devicesThatOpen(OwnerPlace.readers, {
+    'linkAdminAccount',
+    'unlinkAdminAccount',
+    'adminTrustedDevices',
+    'adminDistrustDevice',
+  }),
   personSignIn(OwnerPlace.readers, {
     'setReaderSignInEmail',
     'unlinkReaderProviderAccount',

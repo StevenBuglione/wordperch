@@ -32,7 +32,7 @@ const placeFiles = {
     '$admin/server_alerts.dart',
     '$admin/server_update.dart',
   ],
-  OwnerPlace.readers: ['$admin/readers.dart'],
+  OwnerPlace.readers: ['$admin/readers.dart', '$admin/trusted_devices.dart'],
   OwnerPlace.feedback: ['$admin/feedback.dart'],
   OwnerPlace.libraries: ['$admin/libraries.dart', '$admin/lending.dart'],
   OwnerPlace.plugins: [
@@ -135,7 +135,6 @@ void main() {
       for (final group in pageFiles.values) ...group,
       '$settings/ask_history.dart',
       '$settings/series_visibility.dart',
-      '$settings/reading_aloud.dart',
     ];
     for (final key in [
       "'textScale'",
@@ -150,7 +149,6 @@ void main() {
       "'ask.keepDays'",
       "'library.missingVolumes'",
       'chooseAppearance',
-      'setRate',
     ]) {
       final writers = files.where((path) => source(path).contains(key));
       expect(writers, hasLength(1), reason: key);
@@ -169,6 +167,7 @@ void main() {
         'notify.whileReading',
         'offlineCacheGb',
         'byFeature',
+        'setRate',
       ]) {
         expect(code, isNot(contains(gone)), reason: path);
       }

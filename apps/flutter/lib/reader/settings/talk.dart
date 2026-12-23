@@ -78,10 +78,48 @@ class _TalkSettingsState extends State<TalkSettings> {
     if (mounted) await load(desk.refresh);
   }
 
+  Widget _phone(ReaderStrings w, VoiceAgents? offer) {
+    if (offer == null) {
+      return problem == null
+          ? const SizedBox.shrink()
+          : PhoneGroup([
+              PhoneRow(
+                w.talkTitle,
+                value: w.commonTryAgain,
+                disclosure: false,
+                onTap: () => load(desk.refresh),
+              ),
+            ], footer: problem);
+    }
+    if (offer.agents.isEmpty) {
+      return owner
+          ? PhoneGroup([
+              PhoneRow(w.talkSetUp, onTap: setUp),
+            ], footer: w.talkSetUpNote)
+          : const SizedBox.shrink();
+    }
+    final on = offer.off != true;
+    final current = offer.current;
+    final voice = current?.voices
+        .where((voice) => voice.id == current.voice)
+        .firstOrNull;
+    return PhoneGroup([
+      if (desk.switches)
+        PhoneToggle(w.talkTitle, on, (next) => load(() => desk.turn(on: next))),
+      if (on)
+        PhoneRow(
+          w.talkVoice,
+          value: voice?.name_ ?? current?.name_ ?? w.talkChoose,
+          onTap: choose,
+        ),
+    ], footer: problem ?? (on ? w.talkNote : w.talkOff));
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = context.words;
     final offer = this.offer;
+    if (displayOf(context).mobile) return _phone(w, offer);
     if (offer == null) {
       return OptionGroup(
         [
@@ -154,7 +192,9 @@ class _AgentsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    final title = voices ? w.talkVoice : w.talkAgent;
+    final title = voices || displayOf(context).mobile
+        ? w.talkVoice
+        : w.talkAgent;
     final choices = AgentChoices(session, desk, voices: voices);
     if (displayOf(context).mobile) return PhoneSettingsPage(title, [choices]);
     return PreferencePage(

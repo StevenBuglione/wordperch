@@ -45,6 +45,22 @@ void main() {
     expect(found('done').unrestored(at(100060)), isNull);
   });
 
+  test('an alert put off is kept apart, and older servers have none', () {
+    Json alert(String kind) => {
+      'id': '$kind:',
+      'kind': kind,
+      'name': '',
+      'since': 5,
+    };
+    final data = {
+      'alerts': [alert('disk_full')],
+      'setAside': [alert('backup_failed'), alert('not_known_here')],
+    };
+    expect(ServerAlert.all(data).single.id, 'disk_full:');
+    expect(ServerAlert.setAside(data).single.id, 'backup_failed:');
+    expect(ServerAlert.setAside({'alerts': <Json>[]}), isEmpty);
+  });
+
   test('sizes are short and round the way people read them', () {
     expect(
       [

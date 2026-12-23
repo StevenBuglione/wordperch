@@ -517,3 +517,26 @@ fn alerts_and_updates_are_quiet_on_a_healthy_server() {
     assert_eq!(one.status, 404);
     assert!([401, 403].contains(&server.ask("GET", "admin/alerts", None, None).status));
 }
+
+#[test]
+fn an_alert_put_off_is_kept_apart_from_the_others() {
+    let server = Server::claimed();
+    server.sql("INSERT INTO server_alert(kind,subject,name,since) VALUES('approval_waiting','org.example:x','Maps',5)");
+    let maps = "approval_waiting:org.example:x";
+    let put_off = server.ask(
+        "POST",
+        &format!("admin/alerts/{maps}/snooze"),
+        Some(&server.owner),
+        None,
+    );
+    assert_eq!(put_off.status, 200);
+    let kept = put_off.body["setAside"].as_array().unwrap();
+    assert!(kept.iter().any(|alert| alert["id"] == maps && alert["name"] == "Maps"));
+    assert!(
+        put_off.body["alerts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|alert| alert["id"] != maps)
+    );
+}

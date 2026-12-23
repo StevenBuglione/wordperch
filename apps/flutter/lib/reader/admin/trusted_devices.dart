@@ -121,14 +121,17 @@ class _AdminDevicesCard extends State<AdminDevicesCard> {
             onTap: busy ? null : link,
           ),
         if (widget.list)
-        PhoneRow(
-          w.adminTrustedDevices,
-          leading: const PreferenceIcon('devices', Icons.phone_iphone),
-          onTap: () async {
-            await openPreference<void>(context, TrustedDevicesPage(widget.api));
-            if (mounted) await load();
-          },
-        ),
+          PhoneRow(
+            w.adminTrustedDevices,
+            leading: const PreferenceIcon('devices', Icons.phone_iphone),
+            onTap: () async {
+              await openPreference<void>(
+                context,
+                TrustedDevicesPage(widget.api),
+              );
+              if (mounted) await load();
+            },
+          ),
       ],
       indent: 62,
       footer: offer ? w.adminLinkNote : null,

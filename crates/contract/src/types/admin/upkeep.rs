@@ -115,6 +115,8 @@ pub struct ServerAlert {
 pub struct ServerAlerts {
     #[wire(description = "What needs the owner now, oldest first, without those put off")]
     pub alerts: Vec<ServerAlert>,
+    #[wire(description = "Problems that still stand but were put off, oldest first")]
+    pub set_aside: Vec<ServerAlert>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
