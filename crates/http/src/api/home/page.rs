@@ -161,7 +161,13 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
     }
     let api2 = Arc::clone(api);
     let home = api
-        .db(move |store| store.write(|tx| assemble::<S>(tx, &api2.home, &ask)))
+        .db(move |store| {
+            if ask.source.ready() {
+                store.read(|db| assemble::<S>(db, &api2.home, &ask))
+            } else {
+                store.write(|tx| assemble::<S>(tx, &api2.home, &ask))
+            }
+        })
         .await?;
     Ok(ok(&home))
 }

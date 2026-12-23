@@ -21,6 +21,7 @@ use crate::Services;
 
 const KIND: &str = "catalog_sync";
 const LANES: usize = 8;
+const LISTED_AT_ONCE: usize = 1_000;
 const POLL: Duration = Duration::from_secs(1);
 const STOPPED_BY_OWNER: &str = "cancelled";
 const KEY_REJECTED: &str = "upstream_key_rejected";
@@ -146,7 +147,18 @@ async fn run_job<S: Services>(api: &Arc<Api<S>>, connection: &str, run: &Run) ->
         key: &key,
         run,
     };
-    match sync_now(api, syncing, &libraries, restricted).await {
+    let (c, p) = (connection.to_owned(), principal.clone());
+    let browsed = api
+        .db(move |store| store.read(|db| Ok(S::LibraryCatalogSync::ready(db, &p, &c)?)))
+        .await
+        .map_err(|_| Stop::Unexpected)?;
+    let synced = sync_now(api, syncing, &libraries, restricted).await;
+    if browsed && synced.is_ok() {
+        super::home::catalog_refreshed(api).await;
+    } else {
+        api.home.catalog_changed();
+    }
+    match synced {
         Ok(()) => Ok(()),
         Err(SyncStop::Superseded) => {
             let (c, p, subject) = (connection.to_owned(), principal.clone(), run.subject.clone());
@@ -310,15 +322,6 @@ async fn write<S: Services, T: Send + 'static>(
     api.db(move |store| store.write(work)).await
 }
 
-async fn catalog_write<S: Services, T: Send + 'static>(
-    api: &Arc<Api<S>>,
-    work: impl FnOnce(&Transaction<'_>) -> wordperch_store::Result<T> + Send + 'static,
-) -> Result<T, SyncStop> {
-    let result = write(api, work).await?;
-    api.home.catalog_changed();
-    Ok(result)
-}
-
 async fn progress<S: Services>(api: &Arc<Api<S>>, run: &Run, done: usize, total: usize) -> Result<(), SyncStop> {
     let run = run.clone();
     let current = write(api, move |tx| {
@@ -369,7 +372,7 @@ async fn sync_now<S: Services, K: Client>(
     } = syncing;
     let generation = millis();
     let (c, p) = (connection.to_owned(), principal.to_owned());
-    catalog_write(api, move |tx| Ok(S::LibraryCatalogSync::begin(tx, &p, &c, now())?)).await?;
+    write(api, move |tx| Ok(S::LibraryCatalogSync::begin(tx, &p, &c, now())?)).await?;
     let mut listed: Vec<SeriesListing> = Vec::new();
     let mut page = 1;
     loop {
@@ -382,18 +385,23 @@ async fn sync_now<S: Services, K: Client>(
         page += 1;
     }
     let listed: Arc<[SeriesListing]> = Arc::from(listed);
-    let (c, p, l) = (connection.to_owned(), principal.to_owned(), Arc::clone(&listed));
-    let stale = catalog_write(api, move |tx| {
-        S::LibraryCatalogSync::store_listed(tx, &p, &c, &l, generation)
-    })
-    .await?;
+    let mut stale = Vec::new();
+    for from in (0..listed.len()).step_by(LISTED_AT_ONCE) {
+        let (c, p, l) = (connection.to_owned(), principal.to_owned(), Arc::clone(&listed));
+        let found = write(api, move |tx| {
+            let part = l.get(from..l.len().min(from + LISTED_AT_ONCE)).unwrap_or_default();
+            S::LibraryCatalogSync::store_listed(tx, &p, &c, part, generation)
+        })
+        .await?;
+        stale.extend(found);
+    }
     let (c, p, total, fresh) = (
         connection.to_owned(),
         principal.to_owned(),
         listed.len(),
         listed.len() - stale.len(),
     );
-    catalog_write(api, move |tx| {
+    write(api, move |tx| {
         Ok(S::LibraryCatalogSync::totals(tx, &p, &c, total, fresh)?)
     })
     .await?;
@@ -405,7 +413,7 @@ async fn sync_now<S: Services, K: Client>(
         libraries.to_vec(),
         run.clone(),
     );
-    catalog_write(api, move |tx| {
+    write(api, move |tx| {
         let now = now();
         let sync = wordperch_library_api::catalog::sync::Finish {
             principal: &p,
@@ -467,14 +475,14 @@ async fn read_again<S: Services, K: Client>(
                 continue;
             };
             let (c, p) = (connection.to_owned(), principal.to_owned());
-            catalog_write(api, move |tx| {
+            write(api, move |tx| {
                 S::LibraryCatalogSync::store_books(tx, &p, &c, &series, &found, now())
             })
             .await?;
         }
         done += chunk.len();
         let (c, p) = (connection.to_owned(), principal.to_owned());
-        catalog_write(api, move |tx| Ok(S::LibraryCatalogSync::done(tx, &p, &c, done)?)).await?;
+        write(api, move |tx| Ok(S::LibraryCatalogSync::done(tx, &p, &c, done)?)).await?;
         progress(api, run, done, listed.len()).await?;
     }
     Ok(())

@@ -82,7 +82,8 @@ fn count_genres(taste: &mut HashMap<String, i64>, genres: &[String]) {
 struct Rules<'a> {
     ask: &'a Ask<'a>,
     by_id: HashMap<&'a str, &'a Book>,
-    by_series: Vec<(&'a str, Vec<&'a Book>)>,
+    by_series: Vec<Vec<&'a Book>>,
+    place: HashMap<&'a str, usize>,
     used: HashSet<String>,
     finished: HashSet<&'a str>,
     started: HashSet<&'a str>,
@@ -91,14 +92,18 @@ struct Rules<'a> {
 
 impl<'a> Rules<'a> {
     fn new(ask: &'a Ask<'a>) -> Self {
-        let mut by_series: Vec<(&str, Vec<&Book>)> = Vec::new();
+        let mut by_series: Vec<Vec<&Book>> = Vec::new();
+        let mut place: HashMap<&str, usize> = HashMap::new();
         for b in ask.books.iter().filter(|b| b.series_books > 1) {
-            match by_series.iter_mut().find(|(s, _)| *s == b.series) {
-                Some((_, list)) => list.push(b),
-                None => by_series.push((&b.series, vec![b])),
+            let at = *place.entry(&b.series).or_insert_with(|| {
+                by_series.push(Vec::new());
+                by_series.len() - 1
+            });
+            if let Some(list) = by_series.get_mut(at) {
+                list.push(b);
             }
         }
-        for (_, list) in &mut by_series {
+        for list in &mut by_series {
             list.sort_by(|a, b| {
                 let numbers = match (a.number, b.number) {
                     (Some(x), Some(y)) => x.total_cmp(&y),
@@ -116,6 +121,7 @@ impl<'a> Rules<'a> {
             ask,
             by_id: ask.books.iter().map(|b| (b.id.as_str(), b)).collect(),
             by_series,
+            place,
             used: ask.history.taken.iter().cloned().collect(),
             finished,
             started: ask.history.started.iter().map(String::as_str).collect(),
@@ -124,10 +130,7 @@ impl<'a> Rules<'a> {
     }
 
     fn series_of(&self, series: &str) -> Option<&[&'a Book]> {
-        self.by_series
-            .iter()
-            .find(|(s, _)| *s == series)
-            .map(|(_, l)| l.as_slice())
+        self.by_series.get(*self.place.get(series)?).map(Vec::as_slice)
     }
 
     fn untouched(&self, b: &Book) -> bool {
@@ -223,7 +226,7 @@ impl<'a> Rules<'a> {
     fn series(&mut self) -> Option<Row> {
         let mut notes: Vec<(String, String)> = Vec::new();
         let mut next: Vec<String> = Vec::new();
-        for (_, s) in &self.by_series {
+        for s in &self.by_series {
             let Some(last) = s.iter().rposition(|b| self.finished.contains(b.id.as_str())) else {
                 continue;
             };

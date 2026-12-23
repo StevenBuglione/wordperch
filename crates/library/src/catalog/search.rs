@@ -1,5 +1,6 @@
 mod service;
 
+use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -104,25 +105,23 @@ pub fn nearest_spelling(query: &str, names: &[String]) -> Option<String> {
         _ => 3,
     };
     let near = |text: &str| utf16::utf16_len(text).abs_diff(units.len()) <= allowed;
-    let mut whole: Vec<&str> = Vec::new();
-    for name in names.iter().map(|n| utf16::trim(n)) {
-        if !name.is_empty() && near(name) && !whole.contains(&name) {
-            whole.push(name);
-        }
-    }
-    if let Some(found) = nearest(&units, allowed, whole.into_iter()) {
+    let mut seen: HashSet<&str> = HashSet::new();
+    let whole = names
+        .iter()
+        .map(|n| utf16::trim(n))
+        .filter(|name| !name.is_empty() && near(name) && seen.insert(name));
+    if let Some(found) = nearest(&units, allowed, whole) {
         return Some(found.to_owned());
     }
     if q.contains(' ') {
         return None;
     }
-    let mut words: Vec<&str> = Vec::new();
-    for word in names.iter().flat_map(|n| WORDS.find_iter(n).map(|m| m.as_str())) {
-        if !words.contains(&word) {
-            words.push(word);
-        }
-    }
-    nearest(&units, allowed, words.into_iter().filter(|w| near(w))).map(str::to_owned)
+    let mut seen: HashSet<&str> = HashSet::new();
+    let words = names
+        .iter()
+        .flat_map(|n| WORDS.find_iter(n).map(|m| m.as_str()))
+        .filter(|word| near(word) && seen.insert(word));
+    nearest(&units, allowed, words).map(str::to_owned)
 }
 
 #[cfg(test)]
