@@ -26,6 +26,7 @@ pub struct Chat {
     pub question: String,
     pub history: History,
     pub about: Option<String>,
+    pub known: Option<String>,
     pub passages: Vec<String>,
 }
 

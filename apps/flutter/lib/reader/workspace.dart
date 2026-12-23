@@ -38,6 +38,7 @@ import 'intelligence/activity_button.dart';
 import 'library_session.dart';
 import 'listening_dock.dart';
 import 'live/call_strip.dart';
+import 'lock/scope.dart';
 import 'mini_player.dart';
 import 'nested_phone_bar.dart';
 import 'notebook.dart';
@@ -103,8 +104,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       !widget.access.browser &&
       !session.api.isDisplay &&
       defaultTargetPlatform == TargetPlatform.android;
+  late final _lock = AppLockScope.of(context);
   Future<void> takeInbox() async {
     try {
+      await _lock?.whenOpen();
       final open = await _inbox.invokeMethod<bool>('take');
       if (open == true && mounted) {
         await links.visit(const ReaderLocation(['inbox'], 'Inbox'));
@@ -454,7 +457,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         unawaited(takeInbox());
       }
       if (!session.api.isDisplay) {
-        unawaited(const SystemShelf().listen(openShelved));
+        unawaited(
+          const SystemShelf().listen(openShelved, ready: _lock?.whenOpen),
+        );
       }
       final prefs = StyleScope.of(context)?.settings.chrome;
       if (widget.initial.key == 'home' &&

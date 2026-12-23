@@ -29,7 +29,7 @@ def verify(engine, width, height):
         page.goto("about:blank")
         page.goto(wp.origin + "/reader/#/settings")
         accessible(page)
-        page.get_by_role("button", name=re.compile("^Connected accounts")).first.click()
+        page.get_by_role("button", name=re.compile("^Library & downloads" if width < 600 else "^Connected accounts")).first.click()
         account()
         click(page, "Replace")
         field = page.locator('input[type=password]')
@@ -52,7 +52,7 @@ def verify(engine, width, height):
         click(page, "Remove")
         with page.expect_response(lambda r: r.url.endswith("/credentials/" + key["handle"])
                                   and r.request.method == "DELETE") as removed:
-            page.get_by_role("button", name="Remove", exact=True).last.click()
+            page.get_by_role("alertdialog").get_by_role("button", name="Remove", exact=True).click()
         assert removed.value.status == 204
         key_choice(page)
         assert calls == ["PUT", "DELETE"]

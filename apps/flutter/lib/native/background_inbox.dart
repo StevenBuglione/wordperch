@@ -8,6 +8,7 @@ import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/native_session.dart';
 import '../data/reader_account.dart';
+import '../data/this_device.dart';
 import '../domain/alert_policy.dart';
 import 'installation.dart';
 
@@ -41,6 +42,7 @@ Future<void> pollInbox() async {
       uri,
       client: http.Client(),
       cookies: cookies,
+      device: Future.value(deviceHeaders(device.form, device.name)),
       timeout: const Duration(seconds: 6),
     );
     if (await cookies.load(api.address(Operation.readerInbox)) == null) return;

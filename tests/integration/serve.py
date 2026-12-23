@@ -95,6 +95,10 @@ def ready(wp, process, seconds=120):
     raise TimeoutError("serve: the server did not start")
 
 
+# The plugins a server built with Cargo offers: a packaged server has them beside it.
+SHELF = Path(__file__).resolve().parents[2] / "plugins/shelf"
+
+
 def copy_state(source: Path, target: Path):
     """An identical copy of a running install's state: a consistent database snapshot and its files."""
     (target / "db").mkdir(parents=True)
@@ -553,6 +557,7 @@ def fresh_install(server, env, tmp: Path):
     state.mkdir()
     run_env = dict(env, WORDPERCH_STATE_DIR=str(state / "db"), WORDPERCH_ASSETS_DIR=str(state / "assets"),
                    WORDPERCH_PLUGINS_DIR=str(state / "plugins"), WORDPERCH_KEY_FILE=str(state / "key"),
+                   WORDPERCH_SHELF_DIR=str(SHELF),
                    WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port), HOME=str(state))
     run_env.pop("WORDPERCH_KAVITA_URL", None)
 
@@ -584,6 +589,7 @@ def plan(kinds, state: Path, env):
         plans.append((kind, copy, port, dict(
             env, WORDPERCH_STATE_DIR=str(copy / "db"), WORDPERCH_ASSETS_DIR=str(copy / "assets"),
             WORDPERCH_PLUGINS_DIR=str(copy / "plugins"), WORDPERCH_KEY_FILE=str(copy / "key"),
+            WORDPERCH_SHELF_DIR=str(SHELF),
             WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port), HOME=str(copy))))
     return plans
 
@@ -593,7 +599,9 @@ def start(plans, processes, provider=None, owner=None, label=""):
     servers = []
     for index, (kind, state, port, run_env) in enumerate(plans):
         # Each server's own folder for readers' Markdown automations.
-        run_env = dict(run_env, WORDPERCH_AUTOMATION_EXPORT_DIR=str(state / "exports"))
+        # They never ask GitHub for a newer version, and make no backup of their own.
+        run_env = dict(run_env, WORDPERCH_AUTOMATION_EXPORT_DIR=str(state / "exports"),
+                       WORDPERCH_UPDATE_CHECK="off", WORDPERCH_NIGHTLY_BACKUPS="off")
         executable = rust_server()
         recovery = subprocess.check_output([executable, "admin", "recover"], env=run_env,
                                            stderr=subprocess.DEVNULL, text=True).strip()

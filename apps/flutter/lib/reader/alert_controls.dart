@@ -64,10 +64,7 @@ class _Controls extends State<AlertControls> {
           'background' => w.appAlertsClosedBackground(device),
           'unavailable' => w.appAlertsClosedUnavailable(device),
           'failed' => w.appAlertsClosedFailed,
-          'none' when displayOf(c).mobile =>
-            phone
-                ? w.appAlertsClosedNonePhone(device)
-                : w.appAlertsClosedNone(device),
+          'none' when displayOf(c).mobile => w.appAlertsClosedNonePhone(device),
           'none' =>
             'No kind of news is set to alert on this $form. Choose ${phone ? "All devices or Phone alerts" : "All devices"} above.',
           _ => w.appAlertsClosedOff(device),

@@ -232,6 +232,15 @@ pub(super) async fn token<S: Services>(api: &Api<S>, parts: &Parts, display: boo
     Ok(cookie(headers, READER_COOKIE).map(str::to_owned))
 }
 
+pub(super) fn reader_session<S: Services>(parts: &Parts) -> Option<String> {
+    if super::script_keys::of(parts).is_some() {
+        return None;
+    }
+    cookie(&parts.headers, READER_COOKIE)
+        .filter(|t| S::Accounts::token_shaped(t))
+        .map(str::to_owned)
+}
+
 pub(super) async fn personal<S: Services, T: Send + 'static>(
     api: &Arc<Api<S>>,
     parts: &Parts,
@@ -239,12 +248,11 @@ pub(super) async fn personal<S: Services, T: Send + 'static>(
     write: bool,
     block: impl FnOnce(&Connection, &Grant, i64) -> wordperch_store::Result<T> + Send + 'static,
 ) -> Result<T, Stop> {
-    let raw = cookie(&parts.headers, READER_COOKIE).filter(|t| S::Accounts::token_shaped(t));
-    if display || raw.is_none() || super::script_keys::of(parts).is_some() {
+    let session = reader_session::<S>(parts);
+    if display || session.is_none() {
         let token = token(api, parts, display).await?;
         return act(api, token, display, write, block).await;
     }
-    let session = raw.map(str::to_owned);
     Ok(api
         .db(move |store| {
             let perform = |db: &Connection| {

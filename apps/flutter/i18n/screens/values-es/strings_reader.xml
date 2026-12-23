@@ -452,5 +452,19 @@
     <string name="reader_chapter_brief_minutes_left">%1$d % · %2$d min</string>
     <!-- The selection menu's action that looks up the selected word. -->
     <string name="reader_selection_word">Palabra</string>
+    <string name="reader_place_same_chapter">Estás al principio del mismo capítulo.</string>
+    <string name="reader_place_no_chapter">Esta edición no tiene ese capítulo, así que estás al principio.</string>
+    <string name="reader_place_at_beginning">Estás al principio del libro.</string>
+    <string name="reader_place_go_to_start">Ir al principio</string>
+    <string name="reader_place_back_to_chapter">Volver al capítulo</string>
+    <string name="reader_place_choose">Elegir un pasaje</string>
+    <string name="reader_place_choose_other">Elegir otro pasaje</string>
+    <string name="reader_place_choose_hint">Toca el párrafo al que corresponde tu nota.</string>
+    <string name="reader_place_explain">Estas notas pertenecen a pasajes que no están en esta edición. Siguen en Notas y no se resalta nada en el libro hasta que las ubiques.</string>
+    <string name="reader_place_none_waiting">Todas las notas tienen su lugar en esta edición.</string>
+    <string name="reader_place_your_passage">Tu pasaje</string>
+    <string name="reader_place_closest">Lo más parecido en esta edición</string>
+    <string name="reader_place_closest_chapter">Lo más parecido en esta edición, capítulo %1$s</string>
+    <string name="reader_place_no_match">No hay nada parecido en esta edición.</string>
     <string name="reader_place_other_edition">Tu lugar estaba en otra edición.</string>
 </resources>

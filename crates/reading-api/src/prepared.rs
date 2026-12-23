@@ -22,6 +22,13 @@ pub struct Carried {
     pub lost_place: bool,
 }
 
+impl Carried {
+    #[must_use]
+    pub fn place_notice(self) -> Option<String> {
+        self.lost_place.then(|| "another_edition".to_owned())
+    }
+}
+
 pub trait Prepared<D: Db> {
     fn prepared_from(db: &D::Conn, book: &str, digest: &str) -> Result<Option<(String, String)>, D::Failure>;
     fn store(

@@ -3,6 +3,7 @@ use crate::contract::{
 };
 
 mod admin;
+mod admin_access;
 mod assistant;
 mod auth;
 mod authors;
@@ -32,6 +33,7 @@ mod search;
 mod series;
 mod setup;
 mod showcase;
+mod signed_in;
 mod speech;
 mod voice;
 
@@ -42,6 +44,7 @@ pub fn paths() -> Vec<&'static PathItem> {
         me::account::PATHS,
         me::ai_tasks::PATHS,
         me::ai_threads::PATHS,
+        me::ai_spaces::PATHS,
         me::preferences::PATHS,
         me::shelves::PATHS,
         me::fonts::PATHS,
@@ -74,11 +77,14 @@ pub fn paths() -> Vec<&'static PathItem> {
         display::progress::PATHS,
         display::pages::PATHS,
         devices::PATHS,
+        signed_in::PATHS,
+        admin_access::PATHS,
         reader::PATHS,
         books::catalog::PATHS,
         books::intelligence::PATHS,
         books::xray::PATHS,
         admin::setup::PATHS,
+        admin::upkeep::PATHS,
         admin::overview::PATHS,
         admin::recipes::PATHS,
         admin::readers::PATHS,
@@ -86,6 +92,7 @@ pub fn paths() -> Vec<&'static PathItem> {
         admin::libraries::PATHS,
         admin::curation::PATHS,
         admin::plugins::PATHS,
+        admin::marketplace::PATHS,
         home::PATHS,
         authors::PATHS,
         series::PATHS,

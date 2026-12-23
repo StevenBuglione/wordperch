@@ -10,12 +10,7 @@ impl Host {
         let record = state::record(&self.0.services.store, id).ok()??;
         if !package.provider()
             || record.setting(PIN) != Some(package.sha256.as_str())
-            || blocker(
-                &package,
-                Some(&record),
-                self.developer().is_ok_and(|setting| setting.on),
-            )
-            .is_some()
+            || blocker(&package, Some(&record), &self.standing().ok()?).is_some()
         {
             return None;
         }

@@ -118,10 +118,11 @@ fn set(db: &Connection, principal: &str, book: &str, name: &str, on: bool, now: 
 }
 
 pub fn start_over(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<()> {
-    let editions = "AND edition_id IN (SELECT id FROM reading_edition WHERE series_id=?)";
+    let editions = "AND edition_id IN (SELECT id FROM reading_edition
+        WHERE series_id=?2 OR series_id IN (SELECT alias FROM work_alias WHERE work_id=?2))";
     for table in ["reading_checkpoint_receipt", "reading_checkpoint"] {
         db.execute(
-            &format!("DELETE FROM {table} WHERE principal_id=? {editions}"),
+            &format!("DELETE FROM {table} WHERE principal_id=?1 {editions}"),
             params![principal, book],
         )?;
     }

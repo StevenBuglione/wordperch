@@ -21,6 +21,23 @@ platform=ios
 cd "$root/apps/flutter"
 mkdir -p build
 source "$root/tools/dev/flutter-stage.sh"
+# Signed releases share one folder of their own on the Mac, which no development build uses.
+folder="$PWD/build/archive-signed.noindex"
+if [[ $3 == --unsigned ]]; then
+  folder="$PWD/build/archive-unsigned.noindex"
+elif [[ $out == "$HOME/WordPerchReleases/"* ]]; then
+  folder="$HOME/WordPerchReleases/reuse.noindex"
+fi
+claim_reused "$folder"
+# Written again once the archive passes its checks. A release that stops half way makes the next one start clean.
+rm -f "$reuse/tools"
+# Dart code, assets and the app itself are always built from nothing. Only downloaded packages and the
+# compilation cache of the Swift and Objective-C code are kept.
+rm -rf "$stage/.dart_tool" "$reuse/DerivedData"
+stage_reader "$stage"
+stage_host "$stage"
+cd "$stage"
+locked_packages
 flutter build ios --release --config-only --no-codesign "${args[@]}"
 cd ios
 pod install --deployment
@@ -28,14 +45,10 @@ signing=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
 if [[ $3 != --unsigned ]]; then
   signing=(DEVELOPMENT_TEAM="$3" CODE_SIGN_STYLE=Automatic)
 fi
-derived="$stage/DerivedData"
-if [[ -n ${WORDPERCH_IOS_DERIVED_DATA:-} ]]; then
-  derived="$WORDPERCH_IOS_DERIVED_DATA"
-elif [[ $out == "$HOME/WordPerchReleases/"* ]]; then
-  derived="$HOME/WordPerchReleases/DerivedData"
-fi
+compilation_cache "$reuse/compilation.noindex"
 xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Release \
-  -destination 'generic/platform=iOS' -archivePath "$archive" -derivedDataPath "$derived" \
+  -destination 'generic/platform=iOS' -archivePath "$archive" -derivedDataPath "$reuse/DerivedData" \
+  -clonedSourcePackagesDirPath "$stage/build/ios/SourcePackages" COMPILER_INDEX_STORE_ENABLE=NO "${cached[@]}" \
   WORDPERCH_APP_NAME=WordPerch "${signing[@]}" archive
 app="$archive/Products/Applications/WordPerch.app"
 for binary in WordPerch Frameworks/App.framework/App Frameworks/Flutter.framework/Flutter; do
@@ -47,4 +60,5 @@ test "$(plist CFBundleExecutable)" = WordPerch
 test "$(plist CFBundleShortVersionString)" = "$version"
 test "$(plist CFBundleVersion)" = "$build"
 test "$(plist CFBundleSupportedPlatforms:0)" = iPhoneOS
+printf '%s\n' "$tools" >"$reuse/tools"
 echo "Checked WordPerch $version ($build) archive"

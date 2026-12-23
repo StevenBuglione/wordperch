@@ -452,5 +452,19 @@
     <string name="reader_chapter_brief_minutes_left">%1$d% · %2$d min</string>
     <!-- The selection menu's action that looks up the selected word. -->
     <string name="reader_selection_word">Word</string>
+    <string name="reader_place_same_chapter">You’re at the start of the same chapter.</string>
+    <string name="reader_place_no_chapter">This edition doesn’t have that chapter, so you’re at the beginning.</string>
+    <string name="reader_place_at_beginning">You’re at the beginning of the book.</string>
+    <string name="reader_place_go_to_start">Go to the beginning</string>
+    <string name="reader_place_back_to_chapter">Back to the chapter</string>
+    <string name="reader_place_choose">Choose a passage</string>
+    <string name="reader_place_choose_other">Choose another passage</string>
+    <string name="reader_place_choose_hint">Tap the paragraph your note belongs to.</string>
+    <string name="reader_place_explain">These notes belong to passages that aren’t in this edition. They stay in Notes, and nothing is highlighted in the book until you place them.</string>
+    <string name="reader_place_none_waiting">Every note has its place in this edition.</string>
+    <string name="reader_place_your_passage">Your passage</string>
+    <string name="reader_place_closest">Closest in this edition</string>
+    <string name="reader_place_closest_chapter">Closest in this edition, Chapter %1$s</string>
+    <string name="reader_place_no_match">Nothing close to it is in this edition.</string>
     <string name="reader_place_other_edition">Your place was in another edition.</string>
 </resources>

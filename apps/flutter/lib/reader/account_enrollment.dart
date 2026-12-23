@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/access.dart';
 import '../data/api.dart';
 import '../data/wordperch_accounts.dart';
+import '../domain/account_rules.dart';
 import '../kit.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -57,14 +58,14 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
     FocusScope.of(context).unfocus();
     final username = name.text.trim();
     final secret = password.text;
-    if (!RegExp(r'^[A-Za-z0-9._-]{3,64}$').hasMatch(username)) {
+    if (!validUsername(username)) {
       setState(
         () => problem =
             'Use 3–64 letters, numbers, periods, underscores or hyphens for your username.',
       );
       return;
     }
-    if (secret.trim().runes.length < 15) {
+    if (!longEnoughPassword(secret)) {
       setState(
         () => problem = 'Use a longer password with at least 15 characters.',
       );

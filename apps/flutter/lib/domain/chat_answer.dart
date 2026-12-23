@@ -72,6 +72,9 @@ String? lookedUp(Json message) {
     if (uses('list_notes') > 0) 'checked your notes',
     if (uses('search_library') > 0) 'searched your library',
     if (uses('read_conversation') > 0) 'reread this chat',
+    if (uses('search_chats') + uses('read_chat') + uses('list_chats') > 0)
+      'looked in your other chats',
+    if (uses('remember') > 0) 'kept something for next time',
   ];
   if (all.isEmpty) return null;
   final line = all.join(', ');

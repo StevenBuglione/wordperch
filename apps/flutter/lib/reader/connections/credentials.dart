@@ -44,7 +44,7 @@ class _ConnectedAccountsState extends State<ConnectedAccounts> {
       Pending(request, (list) {
         final note = tv
             ? context.words.settingsManageElsewhere
-            : 'Your server keeps these encrypted and never shows them again, to you or its owner.${widget.session.reader.canAsk ? ' AI accounts are under Intelligence.' : ''}';
+            : 'Your server keeps these encrypted and never shows them again, to you or its owner.${widget.session.reader.canAsk ? ' AI accounts have their own page in Settings.' : ''}';
         final entries = [
           if (!tv)
             SettingsItem(

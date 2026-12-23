@@ -1,12 +1,9 @@
 use std::collections::BTreeSet;
 
-use crate::readers::FACTS;
+use crate::readers::facts;
 
 pub(crate) fn checked() -> BTreeSet<String> {
-    FACTS
-        .iter()
-        .flat_map(|fact| tables_read_by(fact.sql(u64::MAX)))
-        .collect()
+    facts().flat_map(|fact| tables_read_by(fact.sql(u64::MAX))).collect()
 }
 
 fn tables_read_by(sql: &str) -> Vec<String> {
@@ -38,6 +35,17 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
             "oidc_sign_in",
             "oidc_sign_in_display",
             "oidc_logout_token",
+            "session_device",
+            "signed_out_session",
+        ],
+    ),
+    (
+        "which sign-ins may open administration; a restore ends them and the owner links again",
+        &[
+            "admin_account",
+            "admin_trusted_device",
+            "admin_approval",
+            "admin_session_device",
         ],
     ),
     ("the schema history the walk itself reads", &["flyway_schema_history"]),
@@ -57,6 +65,16 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "the index of what was said in chats, kept from the messages by triggers",
+        &[
+            "ai_message_search",
+            "ai_message_search_config",
+            "ai_message_search_data",
+            "ai_message_search_docsize",
+            "ai_message_search_idx",
+        ],
+    ),
+    (
         "a receipt that answers a retried request, not the data it wrote",
         &[
             "reading_checkpoint_receipt",
@@ -64,6 +82,7 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
             "metadata_import_receipt",
             "display_command_receipt",
             "shared_reading_receipt",
+            "voice_action",
         ],
     ),
     (
@@ -73,6 +92,10 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
     (
         "the server's queue of work, which a restore empties; what it made is kept where each job wrote it",
         &["server_job"],
+    ),
+    (
+        "what the server told its owner and the newest version it saw; its next check finds both again",
+        &["server_alert", "server_release"],
     ),
     (
         "a live reading or voice session; a restore ends it",

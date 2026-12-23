@@ -246,6 +246,7 @@ notebook::impl Entry::fn study (id : String , title : String , book_title : Stri
 notebook::pub type Card = (String , String , Option < i32 > , String , String , i32 , i64) ;
 notebook::pub type NoteText = (String , String , Option < i32 >) ;
 notebook::trait Notebook< D : Db >
+notebook::trait Notebook< D : Db >::fn book_of_review (db : & D :: Conn , principal : & str , review : & str) -> Result < Option < String > , D :: Failure >
 notebook::trait Notebook< D : Db >::fn brief (db : & D :: Conn , principal : & str , limit : i64) -> Result < Vec < Entry > , D :: Failure >
 notebook::trait Notebook< D : Db >::fn cards (db : & D :: Conn , principal : & str , due : bool , limit : i32 , now : i64) -> Result < Vec < Card > , D :: Failure >
 notebook::trait Notebook< D : Db >::fn cards_due (db : & D :: Conn , principal : & str , now : i64) -> Result < i64 , D :: Failure >
@@ -253,6 +254,7 @@ notebook::trait Notebook< D : Db >::fn entries (db : & D :: Conn , principal : &
 notebook::trait Notebook< D : Db >::fn forms () -> serde_json :: Value
 notebook::trait Notebook< D : Db >::fn grade (db : & D :: Conn , principal : & str , input : & Grade , now : i64) -> Result < Review , D :: Failure >
 notebook::trait Notebook< D : Db >::fn note_counts (db : & D :: Conn , principal : & str , book : & str) -> Result < Vec < (String , i32) > , D :: Failure >
+notebook::trait Notebook< D : Db >::fn notes_due (db : & D :: Conn , principal : & str , book : & str , now : i64) -> Result < Vec < String > , D :: Failure >
 notebook::trait Notebook< D : Db >::fn notes_in_order (db : & D :: Conn , principal : & str , book : & str) -> Result < Vec < NoteText > , D :: Failure >
 notebook::trait Notebook< D : Db >::fn recent_notes (db : & D :: Conn , principal : & str , limit : i32) -> Result < Vec < Note > , D :: Failure >
 notes::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_fields)] pub struct Input { pub href : String , pub start : i32 , pub end : i32 , pub quote : String , # [serde (default)] pub body : String , # [serde (default)] pub chapter : Option < i32 > , # [serde (default)] pub id : Option < String > , }
@@ -277,7 +279,6 @@ notes::trait Notes< D : Db >::fn for_book (db : & D :: Conn , principal : & str 
 notes::trait Notes< D : Db >::fn insert (db : & D :: Conn , principal : & str , book : & str , edition : & str , input : & Input , now : i64 ,) -> Result < Note , D :: Failure >
 notes::trait Notes< D : Db >::fn insert_quietly (db : & D :: Conn , principal : & str , book : & str , edition : & str , input : & Input , now : i64 ,) -> Result < Note , D :: Failure >
 notes::trait Notes< D : Db >::fn leave (db : & D :: Conn , principal : & str , note : & str) -> Result < () , D :: Failure >
-notes::trait Notes< D : Db >::fn newest_edition (db : & D :: Conn , book : & str , principal : & str) -> Result < Option < String > , D :: Error >
 notes::trait Notes< D : Db >::fn one (db : & D :: Conn , principal : & str , id : & str) -> Result < Option < (Note , String) > , D :: Error >
 notes::trait Notes< D : Db >::fn place (db : & D :: Conn , principal : & str , note : & str , edition : & str , spot : & Place , now : i64 ,) -> Result < Note , D :: Failure >
 notes::trait Notes< D : Db >::fn restore (db : & D :: Conn , principal : & str , id : & str , revision : i32 , expected : i32 , now : i64 ,) -> Result < Note , D :: Failure >

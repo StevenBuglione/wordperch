@@ -44,6 +44,42 @@ fn labels_of(value: Option<&Value>) -> BTreeMap<String, String> {
     })
 }
 
+async fn finished<T: Send + 'static>(
+    work: impl Future<Output = Result<T, Error>> + Send + 'static,
+) -> Result<T, Error> {
+    tokio::spawn(work)
+        .await
+        .unwrap_or_else(|_| Err(Error::engine("Starting the container was interrupted")))
+}
+
+struct Unclaimed {
+    process: Option<ContainerProcess>,
+    tasks: tokio::runtime::Handle,
+}
+
+impl Unclaimed {
+    fn new(process: ContainerProcess) -> Self {
+        Self {
+            process: Some(process),
+            tasks: tokio::runtime::Handle::current(),
+        }
+    }
+
+    fn claim(mut self) -> Result<ContainerProcess, Error> {
+        self.process
+            .take()
+            .ok_or_else(|| Error::engine("The container was already claimed"))
+    }
+}
+
+impl Drop for Unclaimed {
+    fn drop(&mut self) {
+        if let Some(process) = self.process.take() {
+            self.tasks.spawn(async move { process.destroy().await });
+        }
+    }
+}
+
 pub type LimitsFn = Arc<dyn Fn(&str) -> Option<Limits> + Send + Sync>;
 
 #[derive(Clone)]
@@ -167,6 +203,12 @@ impl AgentRuntime {
     }
 
     pub async fn start(&self, run: &Run) -> Result<ContainerProcess, Error> {
+        let (runtime, run) = (self.clone(), run.clone());
+        let started = finished(async move { runtime.launch(&run).await.map(Unclaimed::new) }).await?;
+        started.claim()
+    }
+
+    async fn launch(&self, run: &Run) -> Result<ContainerProcess, Error> {
         let id = self.create(run).await?;
         let started = async {
             let api = self.api()?;
@@ -185,6 +227,11 @@ impl AgentRuntime {
     }
 
     async fn run_to_end(&self, run: &Run, limit: Duration) -> Result<i64, Error> {
+        let (runtime, run) = (self.clone(), run.clone());
+        finished(async move { runtime.whole_run(&run, limit).await }).await
+    }
+
+    async fn whole_run(&self, run: &Run, limit: Duration) -> Result<i64, Error> {
         let id = self.create(run).await?;
         let ran = async {
             let api = self.api()?;

@@ -1,4 +1,5 @@
 pub(super) mod connected;
+pub(super) mod space;
 mod threads;
 
 use crate::hosts::{ReaderAccounts, Threads};
@@ -22,6 +23,7 @@ use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use space::{correct_route, forget_all_route, forget_route, space_route};
 use threads::{change_route, create_route, delete_route, send_route, stop_route, thread_route, threads_route};
 use tokio::io::AsyncWriteExt as _;
 use wordperch_intelligence_api::catalog;
@@ -32,6 +34,14 @@ use wordperch_store::Error;
 
 const PING: Duration = Duration::from_secs(25);
 const BEHIND: usize = 256;
+
+#[derive(Debug, Clone)]
+pub(super) enum SpaceRoute {
+    Read { book: String },
+    ForgetAll { book: String },
+    Correct { id: String },
+    Forget { id: String },
+}
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -48,6 +58,7 @@ pub(super) enum Route {
     Delete { id: String, display: bool },
     Stop { id: String, display: bool },
     Send { id: String, display: bool },
+    Space(SpaceRoute),
     Admin,
     AdminCancel { id: String },
 }
@@ -77,6 +88,23 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::POST, "threads") => Route::Create { display },
         (&Method::GET, "models") => Route::Models { display },
         (&Method::PUT, "models/favorites") => Route::Favorites { display },
+        (method, rest) if !display && rest.starts_with("books/") => {
+            let (book, part) = rest.strip_prefix("books/")?.split_once('/')?;
+            let book = id(book)?;
+            match (method, part) {
+                (&Method::GET, "space") => Route::Space(SpaceRoute::Read { book }),
+                (&Method::DELETE, "known") => Route::Space(SpaceRoute::ForgetAll { book }),
+                _ => return None,
+            }
+        }
+        (method, rest) if !display && rest.starts_with("known/") => {
+            let id = id(rest.strip_prefix("known/")?)?;
+            match *method {
+                Method::PATCH => Route::Space(SpaceRoute::Correct { id }),
+                Method::DELETE => Route::Space(SpaceRoute::Forget { id }),
+                _ => return None,
+            }
+        }
         (method, rest) if rest.starts_with("tasks/") => {
             let path = rest.strip_prefix("tasks/")?;
             match (method, path.split_once('/')) {
@@ -124,6 +152,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Delete { id, display } => delete_route(api, &call.parts, id, display).await,
         Route::Stop { id, display } => stop_route(api, &call.parts, id, display).await,
         Route::Send { id, display } => send_route(api, &mut call, id, display).await,
+        Route::Space(route) => serve_space(api, &mut call, route).await,
         Route::Admin => {
             let listed = admin_route(api, &call.parts).await;
             return Ok(finish(Private::After, listed));
@@ -134,7 +163,19 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     Ok(if ndjson_only { refused_json(reply) } else { reply })
 }
 
+async fn serve_space<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: SpaceRoute) -> Result<Response, Stop> {
+    match route {
+        SpaceRoute::Read { book } => space_route(api, &call.parts, book).await,
+        SpaceRoute::ForgetAll { book } => forget_all_route(api, &call.parts, book).await,
+        SpaceRoute::Correct { id } => correct_route(api, call, id).await,
+        SpaceRoute::Forget { id } => forget_route(api, &call.parts, id).await,
+    }
+}
+
 pub(super) async fn accounts_possible<S: Services>(api: &Arc<Api<S>>) -> bool {
+    if let Some(market) = api.plugin_market().await {
+        return super::marketplace::connected_programs::<S>(&market).is_none_or(|programs| !programs.is_empty());
+    }
     if api.config.intelligence.ai_providers {
         return true;
     }

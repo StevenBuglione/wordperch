@@ -308,6 +308,13 @@ class _NoteRow extends StatelessWidget {
                   maxLines: dense ? 1 : 2,
                   overflow: TextOverflow.ellipsis,
                 ),
+                if (n.elsewhere)
+                  text(
+                    context.words.notesAnchoredElsewhere,
+                    tv ? 22 : 13,
+                    lines: 2,
+                    color: muted,
+                  ),
               ],
             ),
           ),
@@ -441,6 +448,13 @@ class _RecentNote extends StatelessWidget {
                   lines: 2,
                   color: muted,
                 ),
+                if (note.elsewhere)
+                  text(
+                    context.words.notesAnchoredElsewhere,
+                    tv ? 22 : 14,
+                    lines: 2,
+                    color: muted,
+                  ),
               ],
             ),
           ),

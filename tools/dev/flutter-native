@@ -34,7 +34,8 @@ build=${WORDPERCH_BUILD_NUMBER:-201}
 case "$target" in
   android|tv-household|emulator*|tv-preview)
     if [[ -f /etc/NIXOS && -z ${WP_FLUTTER_JDK:-} ]]; then
-      if [[ ! -f build/android-sdk/libexec/android-sdk/platforms/android-37.0/android.jar ]]; then
+      if ! ANDROID_HOME="$PWD/build/android-sdk/libexec/android-sdk" \
+          python3 "$root/tools/dev/builder-setup" --check-android 2>/dev/null; then
         nix-build "$root/tools/android/flutter-sdk.nix" -o build/android-sdk
       fi
       export ANDROID_HOME="$(realpath build/android-sdk/libexec/android-sdk)"
@@ -45,11 +46,22 @@ case "$target" in
     if [[ -n ${WP_FLUTTER_JDK:-} ]]; then
       export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
     fi
+    # Before anything starts: Flutter and Gradle would install what is missing, and accept its license, by themselves.
+    python3 "$root/tools/dev/builder-setup" --check-android
     platform=android ;;
-  *) platform=ios ;;
+  *)
+    platform=ios
+    # tools/dev/remote gives the Mac's bare SSH environment: no Homebrew, and no UTF-8 locale for CocoaPods.
+    export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 PATH="$PATH:/opt/homebrew/bin" ;;
 esac
 source "$root/tools/dev/flutter-stage.sh"
 if [[ $platform == android ]]; then
+  stage="$(mktemp -d "$PWD/build/host.XXXXXX")"
+  trap 'rm -rf -- "$stage"' EXIT
+  stage_reader "$stage"
+  stage_host "$stage"
+  cd "$stage"
+  locked_packages
   # A concurrent detached job can own the Gradle process and stop it when
   # its unit finishes. Each temporary host must finish its own build.
   args+=(--no-android-gradle-daemon)
@@ -98,20 +110,58 @@ PY
   cp "$apk" "$out/reader.tmp"
   mv "$out/reader.tmp" "$out/reader.apk"
 else
+  folder=$target configuration=Release sdk=iphoneos device=iOS
+  config=(--release --no-codesign)
+  # Debug symbols stay in the build folder. Only a release archive needs a separate dSYM.
+  settings=(DEBUG_INFORMATION_FORMAT=dwarf CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
   if [[ $target == simulator ]]; then
+    configuration=Debug sdk=iphonesimulator device='iOS Simulator'
+    config=(--debug --simulator)
+    # The app runs in this Mac's simulators, so one processor type is enough.
+    settings=("ARCHS=$(uname -m)")
     if [[ ${WORDPERCH_ACCOUNT_PREVIEW:-} == 1 ]]; then
-      echo 'SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) DEBUG WORDPERCH_ACCOUNT_PREVIEW' >> ios/Flutter/Debug.xcconfig
+      folder=simulator-preview
       args+=(--dart-define=WORDPERCH_ACCOUNT_PREVIEW=true)
     fi
-    flutter build ios --debug --simulator "${args[@]}"
-    product=build/ios/iphonesimulator/Runner.app
-  else
-    flutter build ios --release --no-codesign "${args[@]}"
-    product=build/ios/iphoneos/Runner.app
   fi
+  # Outside the checkout: every worktree on the Mac builds here in turn, never a release.
+  builds="${WORDPERCH_IOS_BUILDS:-$HOME/.cache/wordperch/ios-builds.noindex}"
+  claim_reused "$builds/$folder" "$root"
+  printf '%s\n' "$tools" >"$reuse/tools"
+  stage_reader "$stage"
+  project="$(python3 "$stage_tool" project "$PWD" "${config[@]}" "${args[@]}")"
+  if [[ -f $reuse/project && $(cat "$reuse/project") == "$project" ]] && python3 "$stage_tool" ready "$stage"; then
+    stage_swift "$stage"
+    cd "$stage"
+  else
+    rm -f "$reuse/project"
+    stage_host "$stage"
+    cd "$stage"
+    if [[ $folder == simulator-preview ]]; then
+      echo 'SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) DEBUG WORDPERCH_ACCOUNT_PREVIEW' >>ios/Flutter/Debug.xcconfig
+    fi
+    # Flutter keeps separate results for every version and build number. Drop the ones no longer used.
+    if [[ -d .dart_tool/flutter_build ]]; then
+      find .dart_tool/flutter_build -mindepth 1 -maxdepth 1 -type d -mtime +3 -exec rm -rf -- {} +
+    fi
+    locked_packages
+    flutter build ios --config-only "${config[@]}" "${args[@]}"
+    printf '%s\n' "$project" >"$reuse/project"
+  fi
+  compilation_cache "$builds/compilation"
+  product="$reuse/DerivedData/Build/Products/$configuration-$sdk/Runner.app"
+  # The app is put together again from its parts every time, so nothing removed since can stay in it.
+  rm -rf "$product"
+  # Flutter seals its framework before it removes assets that are gone, which would leave them in the seal.
+  rm -rf "$reuse/DerivedData/Build/Products/$configuration-$sdk/App.framework/flutter_assets"
+  xcodebuild -quiet -workspace ios/Runner.xcworkspace -scheme Runner -configuration "$configuration" -sdk "$sdk" \
+    -destination "generic/platform=$device" -derivedDataPath "$reuse/DerivedData" \
+    -clonedSourcePackagesDirPath "$stage/build/ios/SourcePackages" COMPILER_INDEX_STORE_ENABLE=NO \
+    "${settings[@]}" "${cached[@]}" build
   test -s "$product/Runner"
   rm -rf "$out/Runner.previous"
   if [[ -d "$out/Runner.app" ]]; then mv "$out/Runner.app" "$out/Runner.previous"; fi
-  mv "$product" "$out/Runner.app"
+  # Copied without using more disk space where the disk supports it.
+  cp -cR "$product" "$out/Runner.app" 2>/dev/null || { rm -rf "$out/Runner.app"; cp -R "$product" "$out/Runner.app"; }
 fi
 echo "Built $version ($build) at $out"

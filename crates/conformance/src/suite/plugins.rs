@@ -88,6 +88,14 @@ pub(super) fn remove(cx: &Context<'_>, id: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+fn found(listed: &Value, id: &str) -> Value {
+    let plugins = listed.at("plugins").as_array();
+    plugins
+        .and_then(|all| all.iter().find(|plugin| plugin.at("id") == id))
+        .cloned()
+        .unwrap_or_default()
+}
+
 fn admin_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = owner(cx);
     let owner = As::Cookie(&owner);
@@ -102,7 +110,7 @@ fn admin_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     let listed = cx.client.get(owner, ADMIN)?.expect(200)?;
     ensure!(
-        *listed.json()?.at("plugins") == json!([]),
+        found(listed.json()?, GREETER).is_null(),
         "plugins at the start: {}",
         listed.json()?
     );
@@ -431,7 +439,7 @@ fn lifecycle(cx: &Context<'_>) -> anyhow::Result<()> {
     )?;
     switched(cx, &owner, &hello)?;
     let stopped = developer(cx, false)?;
-    let stopped = stopped.json()?.at("plugins").at(0);
+    let stopped = found(stopped.json()?, GREETER);
     ensure!(
         stopped.at("status") == "DISABLED" && *stopped.at("reviewed") == json!(false),
         "{stopped}"
@@ -452,7 +460,7 @@ fn lifecycle(cx: &Context<'_>) -> anyhow::Result<()> {
         "plugin_not_found",
     )?;
     let listed = cx.client.get(As::Cookie(&owner), ADMIN)?.expect(200)?;
-    ensure!(*listed.json()?.at("plugins") == json!([]), "{}", listed.json()?);
+    ensure!(found(listed.json()?, GREETER).is_null(), "{}", listed.json()?);
     Ok(())
 }
 
@@ -559,7 +567,7 @@ fn guarded(cx: &Context<'_>) -> anyhow::Result<()> {
     );
     let listed = cx.client.get(As::Cookie(&owner), ADMIN)?.expect(200)?;
     ensure!(
-        listed.json()?.at("plugins").at(0).at("problem").is_string(),
+        found(listed.json()?, "fixture.broken").at("problem").is_string(),
         "{}",
         listed.json()?
     );

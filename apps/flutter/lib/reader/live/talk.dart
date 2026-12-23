@@ -9,6 +9,7 @@ import '../composer/extras.dart';
 import '../i18n/language.dart';
 import '../listening_dock.dart';
 import '../voice/conversation.dart';
+import '../voice/deeds.dart';
 import '../voice/live.dart';
 import '../voice/scope.dart';
 import '../voice/status.dart';
@@ -55,7 +56,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   VoiceDesk? voices;
   CatalogBook? book;
   OverlayEntry? _entry;
-  Conversation Function(VoiceAgentInfo)? _create;
+  Conversation Function(VoiceAgentInfo, VoiceDeeds?)? _create;
   SaveTalk? _save;
   _Face? _face;
   String? _thread, _from;
@@ -144,7 +145,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     final audio = made == null ? voiceAudio(context) : null;
     _create =
         made ??
-        (agent) => Conversation(
+        (agent, _) => Conversation(
           desk.session.api.openReaderVoice,
           audio!,
           agent,
@@ -170,7 +171,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _open(VoiceAgentInfo agent) async {
     _drop();
     _spoken = lost = false;
-    final now = talk = _create!(agent);
+    final now = talk = _create!(agent, null);
     now
       ..addListener(_changed)
       ..state.addListener(_changed);

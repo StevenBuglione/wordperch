@@ -9,15 +9,30 @@ import 'package:http/http.dart' as http;
 import '../data/api.dart';
 import '../data/native_session.dart';
 import '../data/reader_link.dart';
+import '../domain/setup_plan.dart';
 
-({Uri server, String? invitation}) enteredDestination(
+typedef Destination = ({Uri server, String? invitation, String? setupCode});
+
+Destination enteredDestination(
   String input, {
   required bool tv,
   required Installations installations,
 }) {
   final uri = Uri.tryParse(input.trim());
   if (uri == null || !uri.hasFragment) {
-    return (server: installations.entered(input, tv: tv), invitation: null);
+    return (
+      server: installations.entered(input, tv: tv),
+      invitation: null,
+      setupCode: null,
+    );
+  }
+  final page = uri.removeFragment().toString();
+  if (setupLinkCode(input) case final code? when !tv) {
+    return (
+      server: installations.entered(page, tv: false),
+      invitation: null,
+      setupCode: code,
+    );
   }
   final route = Uri.tryParse(uri.fragment);
   final code = route?.queryParameters['invite'];
@@ -34,8 +49,9 @@ import '../data/reader_link.dart';
     throw const FormatException('Invalid invitation');
   }
   return (
-    server: installations.entered(uri.removeFragment().toString(), tv: false),
+    server: installations.entered(page, tv: false),
     invitation: code,
+    setupCode: null,
   );
 }
 
@@ -126,6 +142,7 @@ class Vault implements CookieVault {
   Future<void> write(String origin, String? value) async => value == null
       ? _storage.delete(key: await _key(origin))
       : _storage.write(key: await _key(origin), value: value);
+  Future<void> clear() => _storage.deleteAll();
 }
 
 typedef Installation = ({Uri? server, bool tv});

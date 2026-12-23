@@ -16,7 +16,7 @@ fn asked() -> Bench<Codex> {
         images: Vec::new(),
         schema: None,
         model: None,
-        program_version: "0.177.4".into(),
+        program_version: "0.180.0".into(),
         tools: wordperch_harness::contract::tools(),
     };
     let bench = Bench::open(&spec(), Operation::Task(task));

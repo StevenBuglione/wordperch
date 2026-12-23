@@ -241,7 +241,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                         name: "q",
                         location: Location::Query,
                         required: Some(false),
-                        description: Some("Words in a title or anything said."),
+                        description: Some("Words in a title or anything said, up to the reader's place in each book."),
                         deprecated: false,
                         schema: Schema::Json(r#"{"type": "string"}"#),
                     },

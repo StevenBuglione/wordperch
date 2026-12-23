@@ -1,9 +1,14 @@
+#[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
+mod tests;
+
 use super::super::Api;
 use super::super::account::Stop;
 use super::super::catalog::Reader;
 use crate::Services;
 use std::sync::Arc;
-use wordperch_library_api::{loans::Loans as _, offline::Offline as _};
+use wordperch_library_api::{loans::Loans as _, offline::Offline as _, works::Works as _};
+use wordperch_reading_api::prepared::Prepared as _;
 use wordperch_store::{Error, now};
 
 use super::{ReadingCopy, lock, prepare, still};
@@ -30,13 +35,16 @@ pub(super) async fn offline_copy<S: Services>(
                     return Ok(None);
                 };
                 S::LibraryOffline::read(tx, &sha, now)?;
+                let work = S::LibraryWorks::canonical(tx, &book)?;
+                S::ReadingPrepared::carry_over(tx, &reader.grant.id, &work, &edition, now)?;
+                let carried = S::ReadingPrepared::carry_places(tx, &reader.grant.id, &work, &edition)?;
                 Ok(Some(ReadingCopy {
                     edition_id: edition,
                     title,
                     source_sha256: sha,
                     text_version: version,
                     layout: None,
-                    place_notice: None,
+                    place_notice: carried.place_notice(),
                 }))
             })
         })

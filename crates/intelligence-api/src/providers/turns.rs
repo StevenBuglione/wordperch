@@ -13,6 +13,7 @@ pub struct Turn {
     pub book: Option<String>,
     pub thread: Option<String>,
     pub id: String,
+    pub spoken: bool,
 }
 
 #[derive(Clone, Default, PartialEq, Eq)]

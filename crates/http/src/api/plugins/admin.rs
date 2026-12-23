@@ -192,7 +192,7 @@ fn admin(result: Result<PluginInfo, HostError<Error>>) -> Result<Response, Stop>
     }
 }
 
-fn host_failure(error: HostError<Error>) -> Stop {
+pub(in crate::api) fn host_failure(error: HostError<Error>) -> Stop {
     match error {
         HostError::Store(store) => Stop::Reply(failure(&store)),
         other @ (HostError::NotFound | HostError::Invalid(_) | HostError::Package(_) | HostError::Io(_)) => {

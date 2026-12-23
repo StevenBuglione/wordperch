@@ -669,23 +669,23 @@ async def player_motion(page, display, args, *, panels):
 async def switch_motion(page, display, args):
     await open_screen(page, args.url, display, "accessibility")
     await page.clock.pause_at((await page.evaluate("Date.now()") + 1500) / 1000)
-    state = await command(page, "boldSwitch")
+    state = await command(page, "accessSwitch")
     assert not state["value"]
     x, y = state["x"], state["y"]
-    for step, sign, expected in (("boldOn", 1, True), ("boldOff", -1, False)):
+    for step, sign, expected in (("solidOn", 1, True), ("solidOff", -1, False)):
         stem = f"{display}-accessibility-{step}"
         await page.mouse.move(x - sign * 12, y)
         await page.mouse.down()
         for i, dx in enumerate((-12, 0, 12)):
             await page.mouse.move(x + sign * dx, y, steps=5)
             await page.clock.run_for(80)
-            assert (await command(page, "boldSwitch"))["value"] != expected
+            assert (await command(page, "accessSwitch"))["value"] != expected
             await capture(page, f"{stem}-frame{i}", args)
         await page.mouse.up()
         await page.clock.run_for(80)
         await capture(page, f"{stem}-frame3", args)
         await page.clock.run_for(320)
-        assert (await command(page, "boldSwitch"))["value"] == expected, stem
+        assert (await command(page, "accessSwitch"))["value"] == expected, stem
         await capture(page, stem, args)
         (args.output / f"{stem}.json").write_text(json.dumps([{"virtualMs": ms} for ms in (80, 160, 240, 320)]))
 
@@ -695,7 +695,7 @@ async def submenu_swipes(page, display, args):
     await page.clock.pause_at((await page.evaluate("Date.now()") + 1500) / 1000)
     x, y = {"phone": (161, 183), "small": (119, 157), "landscape": (579, 134)}[display]
     await swipe_pair(page, display, args, (x, y), (73, 184), ("swipeCancel", "swipeBack"),
-                     ("Reading", "Quick settings"))
+                     ("Theme & text", "Quick settings"))
     await page.clock.resume()
     await command(page, "accountMenu/settings")
     await command(page, "accountMenu/reading")
@@ -789,13 +789,13 @@ async def timed_preference(page, step, name, args):
         window.preferenceResult = null;
         wpStudio(action).then(reply => { window.preferenceResult = reply; });
     }""", "settingsReview/" + step)
-    times = (350, 710, 945, 1190) if step == "stats" else (144, 208, 288, 400)
+    times = (144, 208, 288, 400)
     previous = 0
     for index, ms in enumerate(times):
         await page.clock.run_for(ms - previous)
         await capture(page, f"{name}-frame{index}", args)
         previous = ms
-    await page.clock.run_for(1206 if step == "activity" else 416)
+    await page.clock.run_for(416)
     for _ in range(20):
         result = await page.evaluate("window.preferenceResult")
         if result is not None:
@@ -813,10 +813,8 @@ async def phone_preferences(page, display, initial, args, steps, timed=False):
             await timed_preference(page, step, name, args)
         else:
             await sample_step(page, "settingsReview/" + step, name, args.output)
-            if step in ("activity", "stats"):
-                await page.wait_for_timeout(1050)
-        expected = "Close" if step.endswith("Done") and step not in ("exportDone", "forgetDone") else "Back"
-        if step.endswith("Back") and step not in ("historyBack", "quietBack", "deliveryBack"):
+        expected = "Close" if step.endswith("Done") and step not in ("exportDone", "forgetDone", "dataDone") else "Back"
+        if step.endswith("Back"):
             expected = "Close"
         if step in ("goals", "key"):
             expected = "@input"
@@ -833,8 +831,6 @@ async def phone_preferences(page, display, initial, args, steps, timed=False):
                 await page.wait_for_timeout(80)
         else:
             raise AssertionError((display, step, expected))
-        if step in ("inbox", "read"):
-            assert ("Mark all as read" in controls) == (step == "inbox"), (display, step, controls)
         if step in ("feedback", "problem"):
             assert "@input" in controls and "Send" not in controls, (display, step, controls)
         await capture(page, name, args)
@@ -861,21 +857,17 @@ async def phone_admin(page, display, initial, args, steps):
 async def phone_account(page, display, initial, args):
     assert {"Quick settings", "Inbox", "Settings", "Reading activity", "Sign out"} <= set(initial["controls"])
     steps = (
-        ("shortcuts", {"Reading", "Voice", "Back"}, {"Sign out"}),
-        ("return", {"Quick settings"}, {"Reading"}),
+        ("shortcuts", {"Theme & text", "AI & voice", "Back"}, {"Sign out"}),
+        ("return", {"Quick settings"}, {"Theme & text"}),
         ("settings", {"Close"}, {"Quick settings"}),
         ("reading", {"Back"}, {"Close"}),
-        ("speed", {"Back"}, {"Close"}),
-        ("speedBack", {"Back"}, {"Close"}),
-        ("back", {"Close"}, {"Back", "Quick settings"}),
-        ("access", {"Back"}, {"Close"}),
         ("textSize", {"Back"}, {"Close"}),
         ("sizeBack", {"Back"}, {"Close"}),
-        ("accessBack", {"Close"}, {"Back"}),
-        ("personal", {"Back"}, {"Close"}),
-        ("personalBack", {"Close"}, {"Back"}),
+        ("back", {"Close"}, {"Back", "Quick settings"}),
+        ("news", {"Back"}, {"Close"}),
+        ("newsBack", {"Close"}, {"Back"}),
         ("close", {"Account"}, {"Close"}),
-        ("reopen", {"Quick settings"}, {"Reading"}),
+        ("reopen", {"Quick settings"}, {"Theme & text"}),
     )
     for step, present, absent in steps:
         name = f"{display}-profile-{step}"
@@ -1172,7 +1164,8 @@ async def display_check(browser, model, display, args, limit):
                         state = await open_screen(page, args.url, display, scene)
                         await phone_preferences(page, display, state, args, model["formReview"])
                     if scene == "admin" and args.motion and reader_tours:
-                        await phone_admin(page, display, state, args, model["ownerReview"])
+                        plan = "ownerReview" if display in model["reviewLayouts"] else "serverReview"
+                        await phone_admin(page, display, state, args, model[plan])
                     if scene == "profile" and args.motion and phone_forms:
                         await phone_account(page, display, state, args)
                     if scene == "person" and args.motion and reader_tours:
@@ -1529,13 +1522,13 @@ async def workspace(browser, args):
             ("person", "Follow a connection", 4), ("bookAsk", "Recap and test yourself", 16),
             ("comic", "Inspect original pages", 5),
             ("listenXray", "Explore while listening", 7),
-            ("profile", "Explore settings", 15), ("ask", "Prepare a question", 6),
+            ("profile", "Explore settings", 11), ("ask", "Prepare a question", 6),
             ("talk", "Talk about the crossing", 7),
             ("editor", "Edit and revisit a note", 10),
             ("notes", "Organize notes", 8), ("note", "Review and trace a note", 9),
-            ("settings", "Review preferences", 32),
-            ("settings", "Review forms", 21),
-            ("admin", "Review administration", 26),
+            ("settings", "Review preferences", 17),
+            ("settings", "Review forms", 17),
+            ("admin", "Review Your server", 22),
         ):
             role = "&state=owner" if scene == "admin" else ""
             if tour == "Review forms":

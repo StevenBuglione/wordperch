@@ -222,7 +222,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "changeSetup",
                 summary: None,
                 description: Some(
-                    "Skip a step, mark Preview done, take a skipped step back up, or say setup is finished.",
+                    "Skip a step, mark Preview done, take a skipped step back up, or say setup is finished. Connecting an AI can be skipped too.",
                 ),
                 public: false,
                 parameters: &[],

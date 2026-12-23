@@ -47,6 +47,7 @@ Future<void> _start() async {
     if (scene.startsWith('listen')) 'reader.way': 'listen',
     if (scene == 'pdf') 'reader.pdfView.test': 'original',
     if (query['theme'] == 'paper') 'mode': 'PAPER',
+    'reader.theme': ?query['page'],
     if (query['theme'] == 'contrast') 'mode': 'CONTRAST',
   });
   await storage.isolate(() async {

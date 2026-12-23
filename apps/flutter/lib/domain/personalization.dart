@@ -35,6 +35,25 @@ class Personalization {
   Personalization change(String name, Object value) =>
       Personalization._({..._fields, name: value});
 
+  static const _usual = <String, Object>{
+    'start': 'home',
+    'labels': true,
+    'resume': true,
+    'ask': false,
+    'libraryTabs': false,
+    'ambient': true,
+    'playerProgress': false,
+    'focusProgress': true,
+  };
+  bool get rearranged =>
+      order.join() != destinations.join() ||
+      _usual.entries.any((e) => (_fields[e.key] ?? e.value) != e.value);
+  Personalization get usual => Personalization._({
+    for (final field in _fields.entries)
+      if (field.key != 'order' && !_usual.containsKey(field.key))
+        field.key: field.value,
+  });
+
   List<String> get order {
     final value = _fields['order'];
     final ordered = value is List

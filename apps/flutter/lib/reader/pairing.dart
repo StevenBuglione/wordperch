@@ -8,12 +8,10 @@ import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'admin/decision.dart';
 import 'components.dart';
+import 'devices/phone_devices.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'remote_screen.dart';
-import 'settings/heading.dart';
-import 'settings/item.dart';
-import 'settings/phone_rows.dart';
 
 class DevicesPage extends StatefulWidget {
   const DevicesPage(this.session, {super.key, this.initialCode});
@@ -25,7 +23,9 @@ class DevicesPage extends StatefulWidget {
 
 class _DevicesPage extends State<DevicesPage> {
   late final service = Pairing(widget.session.api);
-  late Future<List<Json>> list = service.devices();
+  late Future<List<Json>> list = displayOf(context).mobile
+      ? Future.value(const [])
+      : service.devices();
   final field = TextEditingController();
   bool busy = false;
   @override
@@ -34,7 +34,7 @@ class _DevicesPage extends State<DevicesPage> {
     if (widget.initialCode case final code?) {
       field.text = code;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(approve());
+        if (mounted && !displayOf(context).mobile) unawaited(approve());
       });
     }
   }
@@ -90,60 +90,17 @@ class _DevicesPage extends State<DevicesPage> {
     }
   }
 
-  Widget _phoneDevices(List<Json> devices) {
-    final w = context.words;
-    final tones = Tones.of(context);
-    if (devices.isEmpty) {
-      return PhoneGroup([
-        PhoneRow(w.clientNoPairedDevices, tint: tones.secondary),
-      ]);
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final device in devices)
-          PhoneGroup([
-            PhoneRow(
-              device['name'] as String,
-              leading: const WpGlyph(Icons.tv, size: 24),
-              value: w.settingsRemote,
-              onTap: busy
-                  ? null
-                  : () => showRemote(
-                      context,
-                      widget.session,
-                      device['id'] as String,
-                      device['name'] as String,
-                    ),
-            ),
-            SettingsItem(
-              w.settingsDisconnect,
-              action: SettingAction.destructive,
-              onTap: busy ? null : () => approve(device),
-            ),
-          ]),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final phone = displayOf(context).mobile;
+    if (displayOf(context).mobile) {
+      return PhoneDevices(widget.session, initialCode: widget.initialCode);
+    }
     final w = context.words;
     final input = TextField(
       controller: field,
       enabled: !busy,
       autocorrect: false,
-      style: phone ? type(17, color: Tones.of(context).ink) : null,
-      decoration: InputDecoration(
-        labelText: phone ? null : w.clientCodeOnYourTV,
-        hintText: phone ? w.clientCodeOnYourTV : null,
-        filled: phone ? false : null,
-        border: phone ? InputBorder.none : null,
-        contentPadding: phone
-            ? const EdgeInsets.symmetric(horizontal: 20, vertical: 15)
-            : null,
-      ),
+      decoration: InputDecoration(labelText: w.clientCodeOnYourTV),
       onSubmitted: (_) => approve(),
     );
     final linked = Pending(list, (devices) {
@@ -171,34 +128,8 @@ class _DevicesPage extends State<DevicesPage> {
             ),
           ),
       ];
-      if (phone) return _phoneDevices(devices);
       return Column(children: rows);
     }, retry: refresh);
-    if (phone) {
-      final tones = Tones.of(context);
-      return PhoneSettingsPage(w.settingsSectionDevices, [
-        PhoneGroup(title: w.clientConnectTV, [
-          input,
-          ValueListenableBuilder(
-            valueListenable: field,
-            builder: (context, value, _) {
-              final ready = value.text.trim().length >= 4 && !busy;
-              return PhoneRow(
-                w.clientReviewDevice,
-                leading: WpGlyph(
-                  Icons.tv,
-                  color: ready ? tones.accent : tones.secondary,
-                ),
-                disclosure: false,
-                tint: ready ? tones.accent : tones.secondary,
-                onTap: ready ? approve : null,
-              );
-            },
-          ),
-        ]),
-        linked,
-      ]);
-    }
     return Subpage(
       w.settingsSectionDevices,
       Center(

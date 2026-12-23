@@ -310,7 +310,7 @@ fn podman_parts(runs: &AgentRuns) -> ViewParts<'_> {
 #[test]
 fn the_owners_view_matches_the_vectors() {
     let claude = Harness::new("claude", "Claude", "2.1.337");
-    let codex = Harness::new("codex", "ChatGPT plan with Codex", "0.177.4");
+    let codex = Harness::new("codex", "ChatGPT plan with Codex", "0.180.0");
     let report = |engine, warning: Option<&str>, unavailable: Option<&str>, harnesses| RuntimeReport {
         engine,
         warning: warning.map(str::to_owned),

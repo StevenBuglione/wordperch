@@ -6,6 +6,7 @@ import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'components.dart';
+import 'devices/sign_in_notice.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'settings/phone_feedback.dart';
@@ -53,6 +54,10 @@ class Inbox extends StatelessWidget {
             markRead,
             refresh,
             (id) => fromAccount(c, session, id, open),
+            (item) async {
+              await answerSecurityNotice(c, session, item);
+              await refresh?.call();
+            },
           );
         }
         if (entries.isEmpty) return Notice(context.words.clientYouReCaughtUp);
@@ -88,7 +93,9 @@ class Inbox extends StatelessWidget {
               title: Text(row.title),
               subtitle: Text(row.body),
               trailing: id != null ? const WpGlyph(Icons.chevron_right) : null,
-              onTap: id == null
+              onTap: row.security
+                  ? () => answerSecurityNotice(c, session, row)
+                  : id == null
                   ? null
                   : () => fromAccount(c, session, id, open),
             );

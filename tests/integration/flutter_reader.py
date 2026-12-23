@@ -23,6 +23,14 @@ def click(page, name):
     page.wait_for_timeout(350)
 
 
+def sign_out(page):
+    """Sign out from the menu or Settings. A phone asks first."""
+    click(page, "Sign out")
+    if page.viewport_size["width"] < 600:
+        page.get_by_role("button", name="Sign out", exact=True).last.click()
+        page.wait_for_timeout(350)
+
+
 def key_choice(page):
     """The sign-in page's Kavita API key button. A portrait phone keeps it behind More sign-in options."""
     size = page.viewport_size
@@ -204,16 +212,19 @@ def verify():
             click(page, "Settings")
             page.get_by_role("button", name=re.compile("^Notifications( Inbox)?$")).first.click()
             if page == first:
+                expect(page.get_by_role("switch", name=re.compile("^New books"))).to_be_attached()
+                expect(page.get_by_role("switch", name=re.compile("^Quiet hours"))).to_have_count(0)
+            else:
                 click(page, "Quiet hours 10 PM to 7 AM")
                 click(page, "9 PM to 7 AM")
-            expect(button(page, "Quiet hours 9 PM to 7 AM")).to_be_attached()
+                expect(button(page, "Quiet hours 9 PM to 7 AM")).to_be_attached()
             if page.viewport_size["width"] < 600:
                 click(page, "Back")
                 click(page, "Close")
             else:
                 click(page, "Home")
             click(page, "Account")
-            click(page, "Sign out")
+            sign_out(page)
             expect(button(page, "Sign in")).to_be_visible()
         assert not errors, errors
         print("Chromium and WebKit passed reader, conditional save, conflict, session restore, tabs, cross-browser bookmarks, per-device speed, preferences, note handoff and sign-out.")

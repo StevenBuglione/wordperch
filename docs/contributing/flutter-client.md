@@ -54,7 +54,7 @@ For a manual sample run, leave `WORDPERCH_DEV_KAVITA` unset and use `python3 -I 
 
 ## Interface language
 
-Settings → Personalize → Language applies the device default, English or Spanish immediately. The reader stores `ui.language` on the device and uses the existing account preference when restoring a session. A delayed response cannot replace a more recent choice. Debug builds also expose the pseudo-locale. Book content, titles, user writing and provider responses keep their original language.
+Settings → Personalize → Language, or Theme & text → Language on a phone, applies the device default, English or Spanish immediately. The reader stores `ui.language` on the device and uses the existing account preference when restoring a session. A delayed response cannot replace a more recent choice. Debug builds also expose the pseudo-locale. Book content, titles, user writing and provider responses keep their original language.
 
 Run `python3 tools/i18n/flutter_catalog.py` after changing the [interface catalogs](../../apps/flutter/i18n) or the Flutter-specific labels in `apps/flutter/l10n/reader.json`. The review check detects stale generated Dart. Some dynamic messages and status labels still need translation.
 
@@ -62,7 +62,7 @@ Run `python3 tools/i18n/flutter_catalog.py` after changing the [interface catalo
 
 ## Settings
 
-On phones, open the account card or choose a category from the grouped list. Tablets and web keep primary navigation above the category list and the active panel. On TV, move down the category list to preview a section, press Right or Select to enter and Left to return. The signed-in reader and paired display use their existing account permissions. Administration opens separately after the owner check.
+Phones have one page of eight rows for an admin and seven for everyone else. [Settings on a phone](../v2.0/platform/phone-settings.md) lists them and where each earlier page went. The rest of this section describes tablets, the web and TV. Tablets and web keep primary navigation above the category list and the active panel. On TV, move down the category list to preview a section, press Right or Select to enter and Left to return. The signed-in reader and paired display use their existing account permissions. Administration opens separately after the owner check.
 
 Reading speed changes time estimates. The Focus pace, Listen speed and player progress switch keep their own device keys. Voice and chats has the speech sample and the question history preference. Notifications has quiet hours and alerts. Notes and export leads to Notebook and personal backups. Account contains sign-out and profile deletion. The library label follows the public showcase name and uses the existing `serverName` preference.
 
@@ -147,9 +147,9 @@ The per-session activity feed follows the existing newline-delimited task endpoi
 
 Run `tests/integration/flutter_chats.py` to pin, reopen, reload, observe a title changed from another session, unpin and remove one synthetic thread. The browser only permits PATCH and DELETE on that thread. `test/reader_feed_test.dart` uses synthetic events for answers, citations, task labels and reconnection. `test/reader_chats_test.dart` exercises the composer and existing message payloads at the 12 reference sizes with synthetic responses.
 
-### The next phone chat
+### The phone chat
 
-The redesigned phone chat waits for the owner's approval behind one build switch. A build without `--dart-define=WORDPERCH_NEW_CHAT=true` keeps the chat described above, and tablets, the web and TV keep it too. Only the tab's name, Chats, is shared. The switch is `newChatOn` in `lib/reader/composer/switch.dart`.
+Phones and phone-width windows use the redesigned chat. Wider windows, tablets and TV keep the chat described above. A build with `--dart-define=WORDPERCH_NEW_CHAT=false` puts the old chat back on phones. The switch is `newChatOn` in `lib/reader/composer/switch.dart`.
 
 | Part | Where | What it does |
 | --- | --- | --- |
@@ -183,7 +183,7 @@ A book's page, What WordPerch remembers and projects show sample data in the pre
 Run `lib/chat_preview.dart` to review it. The preview is a simulation with invented books: `lib/studio/chat_preview` answers chat requests, plays a scripted conversation through the real `Conversation`, and never opens a microphone or makes a sound. It shows how the design looks and feels, not that a service works. Its list of states covers failures that are hard to cause. Add `?frame=1&theme=paper&scale=2&w=360&h=800&motion=reduced` to a capture, or `cover=white`, `black`, `yellow`, `red`, `neon` or `grey` to check colors against a different book.
 
 ```bash
-flutter run -d web-server --target=lib/chat_preview.dart --dart-define=WORDPERCH_NEW_CHAT=true
+flutter run -d web-server --target=lib/chat_preview.dart
 ```
 
 Three things need work outside the app before they are real. Photos and files need an upload in the chat API, so the app doesn't offer them. The thinking level needs a field in the AI model choice, so it stays hidden. The server keeps no voice conversation, so ending a call only adds it to the chat in the preview.
@@ -360,15 +360,15 @@ Run `python3 tests/integration/flutter_history.py` against the release bundle. I
 
 ## Setup and pairing
 
-Native clients start at **Connect to your server**. Type a hostname or a complete HTTPS address. Only manual entry fills in an omitted HTTPS scheme. Stored addresses still require explicit transport validation. Phones and tablets focus the field on entry. On a TV press Down to focus it, then Select to edit. A fresh, credential-free client checks the server status and capabilities before creating any reader or display connection. New or unconfigured installations show the existing browser setup address and QR code. Check again keeps the same address until setup is complete. A manual connection resets the last reader marker without moving pending work to a new account.
+Native clients start at **Connect to your server**. Type a hostname or a complete HTTPS address. Only manual entry fills in an omitted HTTPS scheme. Stored addresses still require explicit transport validation. Phones and tablets focus the field on entry. On a TV press Down to focus it, then Select to edit. A fresh, credential-free client checks the server status and capabilities before creating any reader or display connection. On a TV, new or unconfigured installations show the browser setup address and QR code. Check again keeps the same address until setup is complete. Phones and tablets go straight into setup, and the address field also accepts the setup link the server prints. A manual connection resets the last reader marker without moving pending work to a new account.
 
 Run `flutter test test/server_step_test.dart test/installation_test.dart` for the field and keyboard, unavailable setup, device layout, QR destination, public request boundaries and installation validation. The native step uses all twelve review dimensions for layout tests. The in-browser product keeps its own same-origin entry point.
 
-Open `/reader/#/setup` in a browser. The first-run flow uses the server’s existing five setup steps. Skipped steps remain available from administration. Reloading retains the step and drops the temporary Kavita key. A reader on a phone or TV with an unconfigured server gets the browser setup address. The sign-in wall fetches only public numbered showcase slots.
+Phones and installed apps use the four-step setup in `lib/reader/setup`. A wider browser uses the five-step wizard in `lib/reader/setup_page.dart`. Both share `SetupSession`. Open either at `/reader/#/setup`. Skipped steps remain available from administration. Reloading retains the step and drops the temporary Kavita key. `tool/phone_tasks.dart` lists every admin operation in the API and checks that phones can reach it. It fails on an operation no phone screen calls, a file picker or link that does nothing on phones, a browser-only condition in admin or setup code, and a button with an empty action. `test/phone_tasks_test.dart` runs it with the other Flutter tests and proves each failure on a planted example. The check reads source, so it can't tell whether a screen is laid out well or hidden by a size check. An exception needs a reason in that file. The sign-in wall fetches only public numbered showcase slots.
 
 A TV requests its own code and keeps the exchange proof on the device. Scanning opens the browser on the same server and preserves the pending code for up to ten minutes across sign-in. The reader has to review and approve the TV by name. Replacing a code cancels the previous offer.
 
-Use `python3 tests/integration/flutter_setup.py` and `python3 tests/integration/flutter_pair.py` after building the release web bundle and server. Both run on loopback in Chromium and WebKit with disposable data. The second test exercises a QR link directly. It does not measure camera readability.
+Use `python3 tests/integration/flutter_setup.py` and `python3 tests/integration/flutter_pair.py` after building the release web bundle and server. Both run on loopback in Chromium and WebKit with disposable data. The setup test covers the phone setup and the browser wizard. Add `--phone-only --screens DIR` to save a screenshot of each phone step at normal and double text size. The second test exercises a QR link directly. It does not measure camera readability.
 
 ### TV remote
 
@@ -688,11 +688,13 @@ tools/dev/lock mac -- tools/dev/remote run mac --role ios -- tools/dev/flutter-n
 tools/dev/lock mac -- tools/dev/remote run mac --role ios -- python3 tests/integration/flutter_apple.py
 ```
 
+The first build on a Mac takes about a minute and a half. Later ones reuse what hasn't changed, in every worktree: see [Fast iPhone builds](ios-builds.md). The simulator build contains only this Mac's processor type.
+
 The iPhone build uses no distribution signature. The simulator test creates temporary devices, seeds only synthetic stored preferences and checks requests against a loopback fixture before and after restart. After restore it removes and reinstalls the app on that temporary simulator and checks for any contact with the old fixture over six seconds. Vision checks the visible book title and the fresh server entry screen. It removes the devices on exit. The test also seeds a saved book with a pending position in Application Support and verifies that a newer, further server position replaces it without losing text. The packaged server is exercised separately.
 
 ### Local Apple archive rehearsal
 
-The release archive must contain `WordPerch.app/WordPerch` under `Products/Applications`. The regular local Flutter build keeps `Runner.app`. Both paths use the same production entry point, locked dependencies and Swift sources. The staging script excludes sample jackets, local signing files and build output.
+The release archive must contain `WordPerch.app/WordPerch` under `Products/Applications`. The regular local Flutter build keeps `Runner.app`. Both paths use the same production entry point, locked dependencies and Swift sources. The staging script excludes sample jackets, local signing files and build output. An archive reuses only downloaded packages and compiled Swift and Objective-C code, and [never anything from a development build](ios-builds.md#releases-stay-separate).
 
 On a development Mac, run this from a trusted checkout with Xcode, CocoaPods and Flutter on PATH. When using a configured remote Mac, send the command with `tools/dev/lock mac -- tools/dev/remote run mac --role ios --` as above. Supply a new empty folder. The rehearsal creates an unsigned device archive and verifies its identity, version, executable, platform and Flutter frameworks. It does not install or upload an app.
 

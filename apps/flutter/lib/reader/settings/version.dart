@@ -100,12 +100,6 @@ class _VersionDetailsState extends State<VersionDetails> {
                     onTap: _notes,
                   ),
               ], footer: line.detail),
-              PhoneGroup([
-                PhoneRow(
-                  w.settingsConnectedTo,
-                  value: widget.api.server.authority,
-                ),
-              ]),
             ],
           );
         },

@@ -402,3 +402,69 @@ fn a_restore_ends_unfinished_model_runs_as_unknown() {
         .unwrap();
     assert_eq!(live, "running");
 }
+
+#[test]
+fn a_later_snapshot_links_the_originals_an_earlier_one_holds() {
+    use std::os::unix::fs::MetadataExt as _;
+
+    let dir = tempfile::tempdir().unwrap();
+    let (store, digests) = install(dir.path(), &[b"Synthetic original one", b"Synthetic original two"]);
+    let assets = dir.path().join("assets");
+    let (first, second) = (dir.path().join("first"), dir.path().join("second"));
+    snapshot::write(&store, &first, Some(&assets), &mut |_, _| true, &captured).unwrap();
+    let held = |folder: &Path, digest: &str| folder.join(format!("originals/{digest}.epub"));
+    let damaged = held(&first, &digests[1]);
+    fs::write(&damaged, b"Synthetic damage").unwrap();
+    let sources = snapshot::Sources {
+        assets: Some(&assets),
+        earlier: Some(&first),
+    };
+    snapshot::write_from(&store, &second, sources, &mut |_, _| true, &captured).unwrap();
+    snapshot::verify(&second).unwrap();
+    let inode = |path: &Path| fs::metadata(path).unwrap().ino();
+    assert_eq!(
+        inode(&held(&first, &digests[0])),
+        inode(&held(&second, &digests[0])),
+        "an unchanged original takes no more space"
+    );
+    assert_ne!(
+        inode(&damaged),
+        inode(&held(&second, &digests[1])),
+        "a damaged one is copied again"
+    );
+    fs::remove_dir_all(&first).unwrap();
+    snapshot::verify(&second).unwrap();
+}
+
+#[test]
+fn a_symlink_in_an_earlier_snapshot_is_never_followed() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, digests) = install(dir.path(), &[b"Synthetic original one"]);
+    let assets = dir.path().join("assets");
+    let earlier = dir.path().join("earlier");
+    fs::create_dir_all(earlier.join("originals")).unwrap();
+    let name = format!("originals/{}.epub", digests[0]);
+    std::os::unix::fs::symlink(assets.join(&name), earlier.join(&name)).unwrap();
+    let sources = snapshot::Sources {
+        assets: Some(&assets),
+        earlier: Some(&earlier),
+    };
+    let later = dir.path().join("later");
+    snapshot::write_from(&store, &later, sources, &mut |_, _| true, &captured).unwrap();
+    assert!(fs::symlink_metadata(later.join(&name)).unwrap().is_file());
+}
+
+#[test]
+fn the_space_a_snapshot_needs_leaves_out_what_an_earlier_one_holds() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, _) = install(dir.path(), &[&[b'a'; 1_000], &[b'b'; 500]]);
+    let assets = dir.path().join("assets");
+    let earlier = dir.path().join("earlier");
+    snapshot::write(&store, &earlier, Some(&assets), &mut |_, _| true, &captured).unwrap();
+    let needed = |assets, earlier| snapshot::space_needed(&store, snapshot::Sources { assets, earlier }).unwrap();
+    let database = needed(None, None);
+    assert!(database > 0);
+    assert_eq!(needed(Some(assets.as_path()), None), database + 1_500);
+    assert_eq!(needed(Some(assets.as_path()), Some(earlier.as_path())), database);
+    assert!(snapshot::free_space(dir.path()).unwrap() > 0);
+}

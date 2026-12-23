@@ -568,6 +568,7 @@ async fn inbox<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> 
     let upstream = combined(api, &reader).await?;
     let view = upstream.view();
     let (g, c) = (reader.grant, reader.connection);
+    let notices = super::signed_in::Notices::of(parts, display);
     let inbox = api
         .db(move |store| {
             store.write(|tx| {
@@ -586,6 +587,7 @@ async fn inbox<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> 
                     seen.extend(ids.iter().filter(|id| borrowed.contains(*id)).cloned());
                     Ok(seen)
                 })
+                .and_then(|inbox| notices.shown::<S>(tx, &g, inbox, now))
             })
         })
         .await?;

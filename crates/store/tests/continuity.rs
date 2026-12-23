@@ -4,6 +4,8 @@
 mod coverage;
 #[path = "common/readers.rs"]
 mod readers;
+#[path = "common/restored.rs"]
+mod restored;
 #[path = "common/schema.rs"]
 mod schema;
 
@@ -183,7 +185,10 @@ fn restore_at_the_newest_schema_keeps_what_readers_made() {
     snapshot::restore(&snap, &restored, migrations()).unwrap();
     migrate(&restored, &root.join("restored-assets")).unwrap();
     let db = Connection::open(restored.join(DATABASE_FILE)).unwrap();
-    assert_eq!(readers::read(&db, walk.newest), walk.facts);
+    assert_eq!(
+        readers::read(&db, walk.newest),
+        restored::after_a_restore(walk.facts.clone())
+    );
     assert_eq!(
         readers::rows(
             &db,

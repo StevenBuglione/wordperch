@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../ui/adaptive.dart';
 
-const newChat = bool.fromEnvironment('WORDPERCH_NEW_CHAT');
+const newChat = bool.fromEnvironment('WORDPERCH_NEW_CHAT', defaultValue: true);
 
 @visibleForTesting
 bool? newChatInTests;

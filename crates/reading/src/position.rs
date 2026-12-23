@@ -52,6 +52,18 @@ pub fn book_of(db: &Connection, edition: &str) -> Result<Option<String>> {
         .optional()?)
 }
 
+pub fn read_editions(db: &Connection, user: &str, book: &str) -> Result<Vec<String>> {
+    Ok(db
+        .prepare_cached(
+            "SELECT e.id FROM reading_edition e WHERE e.series_id=?1 AND (
+                EXISTS (SELECT 1 FROM reading_checkpoint c WHERE c.edition_id=e.id AND c.principal_id=?2)
+                OR EXISTS (SELECT 1 FROM confirmed_reading_range r WHERE r.edition_id=e.id AND r.principal_id=?2))
+             ORDER BY e.id",
+        )?
+        .query_map([book, user], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
 pub fn save(
     db: &Connection,
     user: &str,
@@ -105,7 +117,8 @@ pub fn save(
                 "INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision,saved_at,saved_by)
                  VALUES(?,?,?,?,?,CAST(strftime('%s','now') AS INTEGER),?)
                  ON CONFLICT(principal_id,edition_id) DO UPDATE SET href=excluded.href,
-                    utf16_offset=excluded.utf16_offset,revision=excluded.revision,saved_at=excluded.saved_at,saved_by=excluded.saved_by",
+                    utf16_offset=excluded.utf16_offset,revision=excluded.revision,saved_at=excluded.saved_at,saved_by=excluded.saved_by,
+                    section_only=0",
                 params![user, edition, saved.href, saved.offset, saved.revision, saved.saved_by],
             )?;
             db.execute(
@@ -156,7 +169,8 @@ pub fn save_tv(db: &Connection, user: &str, edition: &str, tv: TvSave<'_>) -> Re
             utf16_offset = excluded.utf16_offset,
             revision = reading_checkpoint.revision + 1,
             saved_at = excluded.saved_at,
-            saved_by = excluded.saved_by",
+            saved_by = excluded.saved_by,
+            section_only = 0",
         params![user, edition, href, safe, saved_by],
     )?;
     crate::prepared::write_through(db, user, edition)?;

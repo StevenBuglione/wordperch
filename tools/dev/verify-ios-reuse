@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Prove on a Mac that a reused iPhone build holds what a clean one would, and nothing else.
+
+    tools/dev/remote run mac --role ios -- tools/dev/verify-ios-reuse
+
+Works on a copy of this checkout in apps/flutter/build/verify-ios.noindex and builds unsigned apps there. It changes,
+adds and deletes one input of each kind, builds again and looks inside the app. Then it compares reused builds with
+clean ones of the same sources: the files, Info.plist, assets and symbols. Nothing is signed or installed. It takes
+about ten minutes. Give `development` or `release` to check only one kind of build.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+WORK = ROOT / "apps/flutter/build/verify-ios.noindex"
+COPY = WORK / "checkout"
+APP = COPY / "apps/flutter"
+# Its own, so a clean build finds nothing cached and other worktrees keep their builds.
+BUILDS = WORK / "builds.noindex"
+PATHS = ("VERSION", "tools/dev", "tools/release", "apps/flutter/pubspec.yaml", "apps/flutter/pubspec.lock",
+         "apps/flutter/lib", "apps/flutter/assets", "apps/flutter/shaders", "apps/flutter/ios")
+
+
+def check(ok, what):
+    print(("  ok      " if ok else "  FAILED  ") + what, flush=True)
+    if not ok:
+        sys.exit(1)
+
+
+def copy():
+    COPY.mkdir(parents=True, exist_ok=True)
+    for name in PATHS:
+        source = ROOT / name
+        (COPY / name).parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["rsync", "-rlp", "--checksum", "--delete", str(source) + ("/" if source.is_dir() else ""),
+                        str(COPY / name) + ("/" if source.is_dir() else "")], check=True)
+
+
+def run(title, *command, **env):
+    started = time.monotonic()
+    result = subprocess.run(command, cwd=COPY, env=dict(os.environ, **env), text=True, capture_output=True)
+    if result.returncode:
+        sys.exit(f"{title} failed\n{result.stdout[-4000:]}\n{result.stderr[-4000:]}")
+    print(f"{title}: {time.monotonic() - started:.1f} s", flush=True)
+
+
+def develop(title, build="201"):
+    run(title, "tools/dev/flutter-native", "iphone", WORDPERCH_BUILD_NUMBER=build, WORDPERCH_IOS_BUILDS=str(BUILDS))
+    return APP / "build/native/iphone/Runner.app"
+
+
+def release(title, build="201"):
+    out = WORK / "archive"
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir()
+    run(title, "tools/release/flutter-archive", build, str(out), "--unsigned")
+    return out / "WordPerch.xcarchive/Products/Applications/WordPerch.app"
+
+
+def inventory(app):
+    """What must be the same in two builds of the same sources. Mach-O files are compared by their symbols and
+    sections, because Xcode's linker gives each link its own identifiers. Xcode writes the App Intents phrases in a
+    different order every time, also in two clean builds, and once more in a compressed file. So JSON is compared by
+    value, the phrases as a sorted list, and the compressed file only by being there. The asset
+    catalogue holds the time it was made, so it is compared by its list of contents and their checksums."""
+    found = {}
+    for path in sorted(app.rglob("*")):
+        name = str(path.relative_to(app))
+        if path.is_symlink():
+            found[name] = "link to " + os.readlink(path)
+        elif path.is_file():
+            data = path.read_bytes()
+            if data[:4] in (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"):
+                symbols = subprocess.run(["nm", "-a", str(path)], capture_output=True).stdout
+                sections = subprocess.run(["size", "-m", str(path)], capture_output=True).stdout
+                found[name] = [hashlib.sha256(re.sub(rb"(?m)^[0-9a-f]{16} ", b"", symbols)).hexdigest(),
+                               sections.decode().replace(str(app), "")]
+            elif name == "Assets.car":
+                listed = json.loads(subprocess.run(["assetutil", "--info", str(path)], check=True,
+                                                   capture_output=True).stdout)
+                found[name] = json.dumps([{key: value for key, value in entry.items() if key != "Timestamp"}
+                                          for entry in listed], sort_keys=True)
+            elif name.endswith("nlu.lzfse"):
+                found[name] = "present"
+            elif path.suffix == ".json":
+                found[name] = json.dumps(json.loads(data), sort_keys=True)
+            elif name.endswith(".ssu.yaml"):
+                found[name] = sorted(data.decode().splitlines())
+            elif name == "Info.plist":
+                found[name] = json.loads(json.dumps(plistlib.loads(data), sort_keys=True, default=str))
+            else:
+                found[name] = hashlib.sha256(data).hexdigest()
+    return found
+
+
+def sealed(app):
+    result = subprocess.run(["codesign", "--verify", "--strict", str(app / "Frameworks/App.framework")],
+                            capture_output=True, text=True)
+    check(result.returncode == 0, "the seal of Flutter's framework matches its files" + result.stderr.rstrip())
+
+
+def same(first, second, what):
+    different = sorted(name for name in first.keys() | second.keys() if first.get(name) != second.get(name))
+    check(not different, what + (f": {different}" if different else f" ({len(first)} files)"))
+
+
+def text(path):
+    return path.read_bytes()
+
+
+def edits(build):
+    """Changes every kind of input, building after each, then takes all of it back."""
+    dart, page = APP / "lib/data/release.dart", APP / "lib/data/verify_reuse.dart"
+    swift, asset = APP / "ios/Runner/AlertBridge.swift", APP / "assets/verify-reuse.txt"
+    info, version = APP / "ios/Runner/Info.plist", COPY / "VERSION"
+    kept = {path: path.read_text() for path in (dart, swift, info, version)}
+    asset.write_text("reuse-asset-one")
+    page.write_text("String verifyReuse() => 'reuse-dart-one';\n")
+    dart.write_text(kept[dart].replace("import 'api.dart';", "import 'api.dart';\nimport 'verify_reuse.dart';", 1)
+                    .replace("? '$version Beta'", "? '$version Beta${verifyReuse()}'", 1))
+    swift.write_text(kept[swift] + '\n@objc public final class VerifyReuse: NSObject {\n'
+                     '  @objc public static func mark() -> String { "reuse-swift-one-long-enough" }\n}\n')
+    app = build("Added a Dart file, a Swift class and an asset")
+    code, binary = app / "Frameworks/App.framework/App", app / plistlib.loads(text(app / "Info.plist"))["CFBundleExecutable"]
+    copied = app / "Frameworks/App.framework/flutter_assets/assets/verify-reuse.txt"
+    check(b"reuse-dart-one" in text(code), "the new Dart code is in the app")
+    check(b"reuse-swift-one" in text(binary), "the new Swift code is in the app")
+    check(copied.read_text() == "reuse-asset-one", "the new asset is in the app")
+
+    asset.write_text("reuse-asset-two")
+    page.write_text(page.read_text().replace("one", "two"))
+    swift.write_text(swift.read_text().replace("reuse-swift-one", "reuse-swift-two"))
+    app = build("Changed them without changing their size")
+    check(b"reuse-dart-two" in text(code) and b"reuse-dart-one" not in text(code), "only the changed Dart code is in the app")
+    check(b"reuse-swift-two" in text(binary) and b"reuse-swift-one" not in text(binary),
+          "only the changed Swift code is in the app")
+    check(copied.read_text() == "reuse-asset-two", "the changed asset is in the app")
+
+    version.write_text("9.8.7\n")
+    info.write_text(kept[info].replace("<dict>", "<dict>\n\t<key>VerifyReuse</key>\n\t<string>plist</string>", 1))
+    app = build("Changed the version, build number and Info.plist", "202")
+    values = plistlib.loads(text(app / "Info.plist"))
+    check((values["CFBundleShortVersionString"], values["CFBundleVersion"], values.get("VerifyReuse"))
+          == ("9.8.7", "202", "plist"), "Info.plist has the new version, number and key")
+    check(b"9.8.7" in text(code), "the Dart code has the new version")
+
+    asset.unlink()
+    page.unlink()
+    for path, original in kept.items():
+        path.write_text(original)
+    app = build("Took everything back")
+    check(not copied.exists(), "the deleted asset is gone")
+    check(b"reuse-dart" not in text(code) and b"9.8.7" not in text(code), "the deleted Dart code and old version are gone")
+    check(b"reuse-swift" not in text(binary), "the deleted Swift code is gone")
+    check("VerifyReuse" not in plistlib.loads(text(app / "Info.plist")), "the deleted Info.plist key is gone")
+    sealed(app)
+    return inventory(app)
+
+
+def excluded(stage):
+    left = [name for name in ("lib/studio", "lib/studio.dart", "lib/experiments", "lib/main.dart") if (stage / name).exists()]
+    check(not left and not list((stage / "assets").glob("*.jpg")), "Studio, experiments and sample jackets were never staged")
+
+
+def main():
+    kinds = sys.argv[1:] or ["development", "release"]
+    if sys.platform != "darwin" or not set(kinds) <= {"development", "release"}:
+        sys.exit(__doc__)
+    for kind in kinds:
+        print(kind.capitalize() + " builds", flush=True)
+        build, folder = (develop, BUILDS / "iphone/current") if kind == "development" else \
+            (release, APP / "build/archive-unsigned.noindex")
+        copy()
+        shutil.rmtree(BUILDS if kind == "development" else folder, ignore_errors=True)
+        clean = inventory(build("Clean"))
+        same(clean, inventory(build("Nothing changed")), "a reused build equals the clean one")
+        same(clean, edits(build), "after every change was taken back, the app equals the clean one")
+        excluded(folder / "app")
+    shutil.rmtree(WORK)
+    print("Verified.")
+
+
+if __name__ == "__main__":
+    main()

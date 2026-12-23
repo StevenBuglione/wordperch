@@ -193,6 +193,14 @@
           },
           {
             "id": "$id",
+            "method": "turn/interrupt",
+            "params": {
+              "threadId": "$text",
+              "turnId": "$text"
+            }
+          },
+          {
+            "id": "$id",
             "method": "thread/realtime/stop",
             "params": {
               "threadId": "$text"

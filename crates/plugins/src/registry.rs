@@ -1,5 +1,6 @@
 mod assess;
 mod oci;
+mod offers;
 mod rows;
 
 use std::collections::{HashMap, HashSet};
@@ -10,18 +11,22 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ring::rand::{SecureRandom as _, SystemRandom};
 use wordperch_artifacts::signing::{self, Keys};
+use wordperch_contract::types::PluginChangeHow;
 use wordperch_core::utf16;
 use wordperch_store::{Connection, Store, StoreError};
 
 pub use assess::compare_versions;
 use assess::{Check, Context, assess};
-pub use oci::CATALOG;
 use oci::Oci;
+pub use oci::{BLOCKED, CATALOG};
+pub(crate) use offers::Offered;
 use wire::{
     CatalogEntry, InstallRequest, Listing, ListingEntry, ReaderPluginOut, ReaderPlugins, RegistryInput, RegistryList,
     RegistryOut,
 };
 pub use wordperch_plugins_api::registry::{Failure, Gate, wire};
+
+use crate::blocks::{Blocks, Subject, blocked};
 
 pub const API: (u32, u32) = (2, 0);
 pub const MAX_PACKAGE: u64 = 64 * 1024 * 1024;
@@ -74,6 +79,12 @@ pub struct PackageManifest {
     pub permissions: Vec<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Consent {
+    pub allow: bool,
+    pub how: PluginChangeHow,
+}
+
 pub trait Host: Sync {
     type Info: Send;
 
@@ -88,6 +99,7 @@ pub trait Host: Sync {
         package: Vec<u8>,
         permissions: Vec<String>,
         reviewed: bool,
+        consent: Consent,
     ) -> impl Future<Output = Result<Self::Info, Failure>> + Send;
 }
 
@@ -105,6 +117,7 @@ pub struct Registries {
     store: Arc<Store>,
     oci: Oci,
     now: Clock,
+    wordperch: Keys,
 }
 
 impl std::fmt::Debug for Registries {
@@ -115,11 +128,34 @@ impl std::fmt::Debug for Registries {
     }
 }
 
+fn asked_for<'a>(listed: &'a [CatalogEntry], request: &InstallRequest) -> Result<&'a CatalogEntry, Failure> {
+    let entry = listed
+        .iter()
+        .find(|entry| entry.id == request.plugin && entry.version == request.version)
+        .ok_or_else(|| {
+            Failure::new(
+                "registry_plugin_not_found",
+                404,
+                "The registry no longer lists that version.",
+            )
+        })?;
+    if set(&request.permissions) == set(&entry.permissions) {
+        Ok(entry)
+    } else {
+        Err(Failure::new(
+            "permissions_changed",
+            409,
+            "The plugin now asks for different permissions. Review them again.",
+        ))
+    }
+}
+
 impl Registries {
     pub fn new(store: Arc<Store>) -> Result<Self, Failure> {
         Ok(Self {
             store,
             oci: Oci::new()?,
+            wordperch: signing::wordperch_keys(),
             now: Arc::new(|| {
                 SystemTime::now()
                     .duration_since(UNIX_EPOCH)
@@ -138,6 +174,13 @@ impl Registries {
     #[must_use]
     pub fn allowing_loopback_http_for_tests(mut self) -> Self {
         self.oci = self.oci.allowing_loopback_http_for_tests();
+        self
+    }
+
+    #[doc(hidden)]
+    #[must_use]
+    pub fn trusting_for_tests(mut self, wordperch: Keys) -> Self {
+        self.wordperch = wordperch;
         self
     }
 
@@ -210,12 +253,7 @@ impl Registries {
     }
 
     pub async fn listing(&self, id: &str, host: &impl Host) -> Result<Listing, Error> {
-        let (registry, keys) = self
-            .blocking({
-                let id = id.to_owned();
-                move |db| registry_and_keys(db, &id)
-            })
-            .await?;
+        let (registry, keys) = self.trusted(id).await?;
         let opened = self.oci.catalog(&registry.url, &keys).await?;
         let installed: HashMap<String, Installed> = host.plugins().into_iter().map(|p| (p.id.clone(), p)).collect();
         let origins = self.blocking(|db| Ok(rows::installs(db)?)).await?;
@@ -249,33 +287,25 @@ impl Registries {
     }
 
     pub async fn install<H: Host>(&self, id: &str, request: &InstallRequest, host: &H) -> Result<H::Info, Error> {
-        let (registry, keys) = self
-            .blocking({
-                let id = id.to_owned();
-                move |db| registry_and_keys(db, &id)
-            })
-            .await?;
+        let consent = Consent {
+            allow: true,
+            how: PluginChangeHow::Owner,
+        };
+        self.install_with(id, request, host, consent).await
+    }
+
+    pub async fn install_with<H: Host>(
+        &self,
+        id: &str,
+        request: &InstallRequest,
+        host: &H,
+        consent: Consent,
+    ) -> Result<H::Info, Error> {
+        let (registry, keys) = self.trusted(id).await?;
         let opened = self.oci.catalog(&registry.url, &keys).await?;
-        let entry = opened
-            .catalog
-            .plugins
-            .iter()
-            .find(|entry| entry.id == request.plugin && entry.version == request.version)
-            .ok_or_else(|| {
-                Failure::new(
-                    "registry_plugin_not_found",
-                    404,
-                    "The registry no longer lists that version.",
-                )
-            })?;
-        if set(&request.permissions) != set(&entry.permissions) {
-            return Err(Failure::new(
-                "permissions_changed",
-                409,
-                "The plugin now asks for different permissions. Review them again.",
-            )
-            .into());
-        }
+        let entry = asked_for(&opened.catalog.plugins, request)?;
+        let blocks = self.blocks().await?;
+        refuse_blocked(&blocks, &registry.id, entry, &opened.signed_by, None)?;
         let current = host.plugins().into_iter().find(|p| p.id == entry.id);
         let origins = self.blocking(|db| Ok(rows::installs(db)?)).await?;
         let check = assess(
@@ -291,6 +321,13 @@ impl Registries {
             return Err(refusal(&check).into());
         }
         let download = self.oci.package(&registry.url, entry, &keys).await?;
+        refuse_blocked(
+            &blocks,
+            &registry.id,
+            entry,
+            &download.signed_by,
+            Some(&download.sha256),
+        )?;
         let manifest = host
             .manifest(&download.package)
             .map_err(|detail| Failure::new("invalid_plugin", 422, &detail))?;
@@ -306,7 +343,8 @@ impl Registries {
             .install(
                 download.package,
                 manifest.permissions.clone(),
-                signing::wordperch_keys().contains_key(&download.signed_by),
+                self.wordperch.contains_key(&download.signed_by),
+                consent,
             )
             .await?;
         let mut permissions = manifest.permissions;
@@ -440,12 +478,28 @@ fn matches(manifest: &PackageManifest, entry: &CatalogEntry) -> bool {
         && set(&manifest.permissions) == set(&entry.permissions)
 }
 
-fn registry_and_keys(db: &Connection, id: &str) -> Result<(RegistryOut, Keys), Error> {
+fn refuse_blocked(
+    blocks: &Blocks,
+    registry: &str,
+    entry: &CatalogEntry,
+    key: &str,
+    sha256: Option<&str>,
+) -> Result<(), Failure> {
+    let subject = Subject {
+        id: &entry.id,
+        version: &entry.version,
+        sha256,
+        registry: Some(registry),
+        key: Some(key),
+    };
+    blocks.why(&subject).map_or(Ok(()), |why| Err(blocked(&why)))
+}
+
+fn registry_and_keys(db: &Connection, id: &str, mut keys: Keys) -> Result<(RegistryOut, Keys), Error> {
     let registry = rows::registries(db)?
         .into_iter()
         .find(|registry| registry.id == id)
         .ok_or_else(|| Failure::new("registry_not_found", 404, "That registry isn't added."))?;
-    let mut keys = signing::wordperch_keys();
     keys.extend(rows::keys(db, id)?);
     Ok((registry, keys))
 }

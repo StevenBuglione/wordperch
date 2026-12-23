@@ -12,7 +12,7 @@ import subprocess
 from playwright.sync_api import sync_playwright
 
 from flutter_contract import reading_server
-from flutter_reader import accessible, button, click, focus_field
+from flutter_reader import accessible, button, click, focus_field, sign_out
 from intelligence_demo import fixture_server, stop, wait_for_server
 
 
@@ -77,10 +77,10 @@ def check(browser, wp, invitation):
         click(page, "Add passkey")
     assert added.value.status == 204
     button(page, "Sign out").wait_for()
-    click(page, "Sign out")
+    sign_out(page)
     click(page, "Use a passkey")
     button(page, "Open Notebook").wait_for()
-    click(page, "Sign out")
+    sign_out(page)
     button(page, "Use a passkey").wait_for()
     click(page, "Reset password")
     changed = "Three umbrellas in the park."

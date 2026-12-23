@@ -59,7 +59,8 @@ seed() {
     fi
   done
 }
-seed
+# flutter-gate starts several of these at once in one worktree, so only one at a time may copy.
+(flock 7; seed) 7>"$gate/.seed-lock"
 # Each step names itself and how long the one before it took, so a slow gate shows where the time went.
 started=$SECONDS last=$SECONDS last_step=
 step() {

@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""List the old iPhone build folders on the Mac, and remove them only when told to.
+
+    tools/dev/remote run mac --role ios -- python3 tools/release/ios-folders
+    tools/dev/remote run mac --role ios -- python3 tools/release/ios-folders --delete --installed 241
+
+Runs on the Mac and contacts no phone. It looks at two places:
+
+- releases in ~/WordPerchReleases, named by commit and build number. The newest finished release, the build given
+  with --installed, anything touched in the last day and an unfinished signing job always stay.
+- Xcode's folders for WordPerch builds whose temporary source folder no longer exists.
+
+Everything else there, including ~/WordPerchReleases/reuse.noindex, is left alone. --delete can't be undone. Take the
+installed build number from `tools/release/household status --iphone`.
+"""
+import argparse
+from dataclasses import dataclass
+from pathlib import Path
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+RELEASE = re.compile(r"[0-9a-f]{40}(?:-([1-9][0-9]{0,8}))?(?:\.(?:failed|interrupted)-[0-9]+)?")
+TEMPORARY = re.compile(r"/apps/flutter/build/(?:host\.[A-Za-z0-9]{6}|frames/[a-z]+\.[A-Za-z0-9]{8})/ios/Runner\.xcworkspace")
+DAY = 24 * 60 * 60
+
+
+@dataclass
+class Folder:
+    path: Path
+    number: int
+    changed: float
+    finished: bool
+    keep: str = ""
+
+
+def releases(home, installed, now):
+    root = home / "WordPerchReleases"
+    found = []
+    for path in sorted(root.iterdir()) if root.is_dir() and not root.is_symlink() else []:
+        name = RELEASE.fullmatch(path.name)
+        if not name or path.is_symlink() or not path.is_dir():
+            continue
+        result = path / "build.exit"
+        done = result.is_file() and result.read_text().strip() == "0" and "." not in path.name
+        found.append(Folder(path, int(name[1] or 0), path.stat().st_mtime, done))
+    newest = max((f.number for f in found if f.finished), default=None)
+    for folder in found:
+        if folder.finished and folder.number == newest:
+            folder.keep = "newest release"
+        if installed is not None and folder.number == installed:
+            folder.keep = "installed on the iPhone"
+        elif not folder.keep and (folder.path / "build.plist").is_file() and not (folder.path / "build.exit").exists():
+            folder.keep = "signing job has not finished"
+        elif not folder.keep and now - folder.changed < DAY:
+            folder.keep = "changed in the last day"
+    return found
+
+
+def leftovers(home, now):
+    root = home / "Library/Developer/Xcode/DerivedData"
+    found = []
+    for path in sorted(root.glob("Runner-*")):
+        try:
+            workspace = plistlib.loads((path / "info.plist").read_bytes())["WorkspacePath"]
+        except (OSError, KeyError, plistlib.InvalidFileException):
+            continue
+        if path.is_symlink() or not TEMPORARY.search(workspace) or Path(workspace).exists():
+            continue
+        changed = path.stat().st_mtime
+        found.append(Folder(path, 0, changed, True, "changed in the last day" if now - changed < DAY else ""))
+    return found
+
+
+def size(path):
+    return int(subprocess.run(["du", "-sk", str(path)], text=True, capture_output=True).stdout.split()[0]) * 1024
+
+
+def main(argv=None, home=None, now=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--installed", type=int, help="Build number installed on the iPhone, which always stays")
+    parser.add_argument("--delete", action="store_true", help="Remove what the list marks as removable, for good")
+    arg = parser.parse_args(argv)
+    home, now = home or Path.home(), now or time.time()
+    old = releases(home, arg.installed, now)
+    if arg.delete:
+        if arg.installed is None:
+            sys.exit("Give the build installed on the iPhone with --installed. Nothing was removed.")
+        if not any(f.finished and f.number == arg.installed for f in old):
+            sys.exit(f"There is no finished release {arg.installed} here, so the number may be wrong. Nothing was removed.")
+    freed = 0
+    for title, folders in (("Releases", old), ("Xcode folders of builds that are gone", leftovers(home, now))):
+        print(title)
+        for folder in sorted(folders, key=lambda f: (f.number, f.changed)):
+            bytes_used = size(folder.path)
+            state = "keep: " + folder.keep if folder.keep else "removed" if arg.delete else "removable"
+            if not folder.keep:
+                if arg.delete:
+                    shutil.rmtree(folder.path)
+                freed += bytes_used
+            print(f"  {bytes_used / 1e9:6.2f} GB  {time.strftime('%Y-%m-%d', time.localtime(folder.changed))}  "
+                  f"{folder.path.name}  {state}", flush=True)
+    print(f"{'Removed' if arg.delete else 'Removable:'} {freed / 1e9:.1f} GB"
+          + ("" if arg.delete else ". Nothing was removed. See --help for how to remove it."))
+
+
+if __name__ == "__main__":
+    main()

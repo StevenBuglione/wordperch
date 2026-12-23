@@ -10,6 +10,7 @@ import '../../data/voice_wire.dart';
 import '../../domain/spoken_quote.dart';
 import '../../reader/voice/audio.dart';
 import '../../reader/voice/conversation.dart';
+import '../../reader/voice/deeds.dart';
 import '../sample_chapter.dart';
 import 'answers.dart';
 
@@ -70,7 +71,7 @@ class PreviewTalks {
   PreviewHold? hold;
   int opened = 0;
 
-  Conversation create(VoiceAgentInfo agent) {
+  Conversation create(VoiceAgentInfo agent, VoiceDeeds? deeds) {
     final sound = PreviewSound(denied: hold == PreviewHold.denied);
     return Conversation(
       () async {
@@ -83,6 +84,7 @@ class PreviewTalks {
       sound,
       agent,
       simulated: true,
+      deeds: deeds,
     );
   }
 }

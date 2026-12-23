@@ -1,6 +1,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use wordperch_accounts_api::vault;
+use wordperch_agents::recipes::programs::PROGRAMS;
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_harness_api::{ProgramSignIn, Supplied};
 use wordperch_store::Store;
@@ -74,7 +75,21 @@ struct Listed {
     open_router: Option<String>,
 }
 
+const ONCE_CONNECTED: [&str; 2] = ["claude", "codex"];
+
 fn environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Listed {
+    let mut listed = named(env);
+    if wiring.hosting.harnesses.connected().is_some() {
+        for id in ONCE_CONNECTED {
+            if !listed.iter().any(|known| known == id) {
+                listed.push(id.to_owned());
+            }
+        }
+    }
+    offered(&listed, env, wiring)
+}
+
+fn named(env: &dyn Fn(&str) -> Option<String>) -> Vec<String> {
     let named: Vec<String> = env("WORDPERCH_AI_PROVIDERS")
         .unwrap_or_default()
         .split(',')
@@ -92,11 +107,15 @@ fn environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Listed 
             listed.push(name.clone());
         }
     }
+    listed
+}
+
+fn offered(listed: &[String], env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Listed {
     let mut entries = Vec::new();
     let mut voice = None;
     let mut claude = None;
     let mut open_router = None;
-    for id in &listed {
+    for id in listed {
         match id.as_str() {
             "openrouter" => match RouterRoute::from_env(env) {
                 Ok(route) => {
@@ -407,6 +426,7 @@ fn free_ceiling() -> Decimal {
 pub struct Accounts {
     wiring: Wiring,
     listed: Vec<Entry>,
+    added: Vec<Entry>,
     lists_openrouter: bool,
     owner: Mutex<Option<(ReaderOpenCode, Vec<Entry>)>>,
     claude: Option<ClaudeProvider>,
@@ -433,6 +453,7 @@ impl Accounts {
         Self {
             wiring,
             listed,
+            added: Vec::new(),
             lists_openrouter,
             owner: Mutex::new(None),
             claude,
@@ -442,8 +463,23 @@ impl Accounts {
         }
     }
 
+    #[must_use]
+    pub fn adding(mut self, entry: Entry) -> Self {
+        self.added.push(entry);
+        self
+    }
+
     pub fn voice(&self) -> Option<&CodexProvider> {
-        self.voice.as_ref()
+        self.voice.as_ref().filter(|_| self.connected("codex"))
+    }
+
+    fn connected(&self, id: &str) -> bool {
+        let Some(programs) = self.wiring.hosting.harnesses.connected() else {
+            return true;
+        };
+        PROGRAMS
+            .iter()
+            .any(|program| program.provider == id && programs.iter().any(|connected| *connected == program.id))
     }
 
     fn plugged(&self) -> Vec<Entry> {
@@ -461,8 +497,10 @@ impl Accounts {
 
     fn all(&self) -> wordperch_store::Result<Vec<Entry>> {
         let mut entries = self.listed.clone();
+        entries.retain(|entry| self.connected(&entry.id));
+        entries.extend(self.added.iter().cloned());
         entries.extend(self.plugged());
-        if self.lists_openrouter {
+        if self.lists_openrouter || !self.connected("openrouter") {
             return Ok(entries);
         }
         let choice = self.wiring.store.read(settings::reader_open_code)?;

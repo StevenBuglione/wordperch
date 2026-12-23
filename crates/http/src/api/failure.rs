@@ -4,6 +4,7 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
     refusals(code)
         .or_else(|| missing(code))
         .or_else(|| conflicts(code))
+        .or_else(|| voice_conflicts(code))
         .or_else(|| provider_conflicts(code))
         .or_else(|| refused_input(code))
         .or_else(|| unreadable_books(code))
@@ -48,6 +49,9 @@ fn refusals(code: &str) -> Option<u16> {
         | "oidc_reader_inactive"
         | "book_not_in_turn"
         | "permission_denied"
+        | "admin_device_not_trusted"
+        | "admin_proof_rejected"
+        | "account_password_needed"
         | "loan_age_limit"
         | "lending_off"
         | "agent_changes_off"
@@ -70,6 +74,7 @@ fn missing(code: &str) -> Option<u16> {
         | "page_not_found"
         | "display_pairing_invalid"
         | "display_not_found"
+        | "device_not_found"
         | "checkpoint_recovery_missing"
         | "checkpoint_recovery_invalid"
         | "study_job_not_found"
@@ -97,6 +102,7 @@ fn missing(code: &str) -> Option<u16> {
         | "intelligence_receipt_not_found"
         | "ai_task_not_found"
         | "ai_thread_not_found"
+        | "ai_known_not_found"
         | "library_not_found"
         | "reading_app_not_found"
         | "home_date_not_found"
@@ -108,6 +114,7 @@ fn missing(code: &str) -> Option<u16> {
         | "loan_not_found"
         | "speaker_not_found"
         | "voice_agent_not_found"
+        | "voice_action_not_found"
         | "ai_provider_not_found" => 404,
         _ => return None,
     })
@@ -116,6 +123,14 @@ fn missing(code: &str) -> Option<u16> {
 fn conflicts(code: &str) -> Option<u16> {
     Some(match code {
         "account_exists"
+        | "admin_linked_elsewhere"
+        | "admin_needs_password"
+        | "admin_device_already_trusted"
+        | "admin_no_trusted_device"
+        | "admin_approval_waiting"
+        | "admin_approval_refused"
+        | "admin_approval_expired"
+        | "device_notifications_off"
         | "invitation_limit"
         | "display_pairing_pending"
         | "operation_reused"
@@ -180,11 +195,18 @@ fn conflicts(code: &str) -> Option<u16> {
         | "automation_target_unavailable"
         | "loan_exists"
         | "speech_destination_changed"
-        | "voice_destination_changed"
         | "loan_renewed"
         | "borrower_has_book" => 409,
         _ => return None,
     })
+}
+
+fn voice_conflicts(code: &str) -> Option<u16> {
+    matches!(
+        code,
+        "voice_destination_changed" | "voice_action_changed" | "voice_action_expired"
+    )
+    .then_some(409)
 }
 
 fn provider_conflicts(code: &str) -> Option<u16> {
@@ -202,6 +224,7 @@ fn refused_input(code: &str) -> Option<u16> {
         "invalid_account_request"
         | "invalid_account_password"
         | "invalid_account_name"
+        | "invalid_device_name"
         | "intelligence_spend_invalid"
         | "invalid_kavita_origin"
         | "invalid_display_request"
@@ -228,6 +251,7 @@ fn refused_input(code: &str) -> Option<u16> {
         | "invalid_word"
         | "invalid_xray"
         | "invalid_ai_thread"
+        | "invalid_ai_known"
         | "ai_thread_mode_unsupported"
         | "ai_model_required"
         | "invalid_markup"
@@ -325,6 +349,8 @@ fn unavailable(code: &str) -> Option<u16> {
         | "loan_limit"
         | "passage_allowance_used"
         | "voice_sample_busy"
+        | "admin_locked"
+        | "admin_approval_limit"
         | "openrouter_free_busy" => 429,
         "installation_key_required"
         | "invalid_kavita_ca"

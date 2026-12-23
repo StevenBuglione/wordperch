@@ -35,6 +35,11 @@ impl wordperch_reading_api::library::Library<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn remember_note_place(db: &Connection, note: &str) -> Result<()> {
+        crate::notes::remember(db, note)
+    }
+
+    #[inline]
     fn note_drafts(db: &Connection, principal: &str) -> rusqlite::Result<Vec<Draft>> {
         <Self as Notes<Sqlite>>::drafts(db, principal)
     }

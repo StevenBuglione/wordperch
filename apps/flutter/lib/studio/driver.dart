@@ -100,8 +100,8 @@ class Driver {
       if (w is CollectionPage) found['@${w.type.name}'] = e;
       if (w is PhoneSwitch &&
           e.findAncestorWidgetOfExactType<PhoneToggle>()?.title ==
-              'Bold text') {
-        found['@boldSwitch'] = e;
+              'Reduce transparency') {
+        found['@accessSwitch'] = e;
       }
       if (w is PhoneRow && w.onTap != null) {
         found['row:${w.title}'] = e;
@@ -289,7 +289,12 @@ class Driver {
       await _wait('Account');
       await Future<void>.delayed(const Duration(milliseconds: 530));
       await perform('Account', 'Quick settings');
-      if (scene == 'quick') await perform('Quick settings', 'text:Reading');
+      if (scene == 'quick') {
+        await perform(
+          'Quick settings',
+          preset(display()).mobile ? 'text:Theme & text' : 'text:Reading',
+        );
+      }
       return;
     }
     if (const {'selection', 'source', 'passageDraft'}.contains(scene)) {
@@ -355,6 +360,11 @@ class Driver {
     }
     if (scene == 'account' || scene.startsWith('connect')) {
       final service = scene == 'connectKey' ? 'OpenRouter' : 'ChatGPT';
+      if (preset(display()).mobile) {
+        await _wait('row:AI accounts');
+        await Future<void>.delayed(const Duration(milliseconds: 510));
+        await _tap('row:AI accounts');
+      }
       await _wait('text:$service');
       await Future<void>.delayed(const Duration(milliseconds: 510));
       await _tap('text:$service');
@@ -784,8 +794,10 @@ class Driver {
       await Future<void>.delayed(Duration(milliseconds: settling));
     }
     switch (parts.first) {
-      case 'boldSwitch':
-        final element = await _wait('@boldSwitch');
+      case 'accessSwitch':
+        final element = await _wait('@accessSwitch');
+        await Scrollable.ensureVisible(element, alignment: .5);
+        await WidgetsBinding.instance.endOfFrame;
         final render = element.findRenderObject()! as RenderBox;
         final point = render.localToGlobal(render.size.center(Offset.zero));
         return jsonEncode({
@@ -899,26 +911,22 @@ class Driver {
         if (!_readerTours) {
           throw StateError('Select a phone, tablet or wide browser layout');
         }
-        final step = ownerReview.singleWhere((s) => s.id == parts.last);
+        final steps = preset(display()).mobile ? serverReview : ownerReview;
+        final step = steps.singleWhere((s) => s.id == parts.last);
         await perform(step.target, step.expected);
       case 'accountMenu':
         if (!preset(display()).mobile) {
           throw StateError('Select a phone layout');
         }
         final (action, expected) = switch (parts.last) {
-          'shortcuts' => ('Quick settings', 'Reading'),
+          'shortcuts' => ('Quick settings', 'Theme & text'),
           'return' => ('Back', 'Quick settings'),
-          'settings' => ('Settings', 'text:Personalize'),
-          'reading' => ('text:Reading', 'text:Preview'),
-          'speed' => ('text:Reading speed', 'text:300 words a minute'),
-          'speedBack' => ('@back', 'text:App theme'),
-          'access' => ('text:Accessibility', 'text:Bold text'),
+          'settings' => ('Settings', 'text:Theme & text'),
+          'reading' => ('text:Theme & text', 'text:App theme'),
           'textSize' => ('text:Text size', 'text:Larger'),
-          'sizeBack' => ('Back', 'text:Bold text'),
-          'personal' => ('text:Personalize', 'text:Show labels'),
-          'back' ||
-          'accessBack' ||
-          'personalBack' => ('Back', 'text:Personalize'),
+          'sizeBack' => ('@back', 'text:App theme'),
+          'news' => ('text:Notifications', 'text:New books'),
+          'back' || 'newsBack' => ('Back', 'text:Theme & text'),
           'close' => ('Close', 'Account'),
           'reopen' => ('Account', 'Quick settings'),
           _ => throw StateError('Unknown settings action'),

@@ -69,9 +69,7 @@ class ChapterStyle {
       }
     }
     for (final note in annotations) {
-      if (note.href == href &&
-          note.placement != 'unplaced' &&
-          note.matches(source)) {
+      if (note.href == href && note.anchoredHere && note.matches(source)) {
         _annotations.add(note);
         styles.add((
           start: note.start,

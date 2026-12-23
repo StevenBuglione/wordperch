@@ -25,6 +25,12 @@ impl Debug for Proof<'_> {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Confirmed {
+    pub principal: String,
+    pub session: [u8; 32],
+}
+
 pub trait Passkeys<D: Db>: Debug + Send + Sync + Default + 'static {
     fn register(
         &self,
@@ -37,5 +43,14 @@ pub trait Passkeys<D: Db>: Debug + Send + Sync + Default + 'static {
     fn save(&self, store: &D::Store, origin: &str, token: &str, proof: Proof<'_>, now: i64) -> Result<(), D::Failure>;
     fn challenge(&self, origin: &str, now: i64) -> Result<Ceremony, D::Failure>;
     fn authenticate(&self, store: &D::Store, origin: &str, proof: Proof<'_>, now: i64) -> Result<String, D::Failure>;
+    fn confirm_challenge(&self, store: &D::Store, origin: &str, token: &str, now: i64) -> Result<Ceremony, D::Failure>;
+    fn confirm(
+        &self,
+        store: &D::Store,
+        origin: &str,
+        token: &str,
+        proof: Proof<'_>,
+        now: i64,
+    ) -> Result<Confirmed, D::Failure>;
     fn clear(&self, store: &D::Store, token: &str, password: &str, now: i64) -> Result<(), D::Failure>;
 }
