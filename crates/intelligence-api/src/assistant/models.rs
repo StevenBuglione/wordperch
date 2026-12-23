@@ -1,4 +1,6 @@
 use crate::Hosts;
+use crate::gate::Usage;
+use crate::providers::task::Written;
 use crate::rules::ask::AskAnswer;
 use crate::rules::ask::Draft as AskDraft;
 use crate::rules::ask::Pending;
@@ -6,6 +8,7 @@ use crate::rules::ask::Prose;
 use crate::rules::history::History;
 use crate::rules::words::WordDraft;
 use crate::tasks::model::TaskProvider;
+use serde_json::Value;
 use std::sync::Arc;
 use wordperch_core::db::Db;
 
@@ -31,6 +34,23 @@ pub struct Chat {
     pub aloud: Option<crate::providers::task::Aloud>,
 }
 
+pub const TIDY: &str = "tidy";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Form {
+    pub task: &'static str,
+    pub title: String,
+    pub written: Written,
+    pub passages: Vec<String>,
+    pub operation: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Filled {
+    pub answer: Value,
+    pub usage: Usage,
+}
+
 pub trait ModelsCalls<D: Db, I: Hosts<D>> {
     fn run_answer<C: crate::config::Config<D>>(
         runner: &Runner<'_, D, I>,
@@ -46,6 +66,11 @@ pub trait ModelsCalls<D: Db, I: Hosts<D>> {
         chat: Chat,
         operation: Option<&str>,
     ) -> impl Future<Output = Result<Prose, D::Failure>> + Send;
+    fn run_form<C: crate::config::Config<D>>(
+        runner: &Runner<'_, D, I>,
+        choice: &I::Choice,
+        form: Form,
+    ) -> impl Future<Output = Result<Filled, D::Failure>> + Send;
     fn run_word<C: crate::config::Config<D>>(
         runner: &Runner<'_, D, I>,
         choice: &I::Choice,

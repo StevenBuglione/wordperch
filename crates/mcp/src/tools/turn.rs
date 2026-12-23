@@ -265,6 +265,9 @@ fn looking_tools() -> Vec<Tool> {
 }
 
 pub fn callable_tools(offers: Offers) -> Vec<Tool> {
+    if offers.nothing {
+        return Vec::new();
+    }
     let mut tools = looking_tools();
     if offers.chats {
         tools.extend(chat_tools());
@@ -290,6 +293,7 @@ pub fn turn_names(offers: Offers) -> Vec<&'static str> {
 
 pub fn turn_title(name: &str) -> &'static str {
     let all = Offers {
+        nothing: false,
         book: true,
         acts: true,
         chats: true,

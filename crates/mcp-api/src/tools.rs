@@ -58,6 +58,7 @@ impl Tool {
     reason = "each flag is one independent thing the turn may use"
 )]
 pub struct Offers {
+    pub nothing: bool,
     pub book: bool,
     pub acts: bool,
     pub chats: bool,

@@ -8,7 +8,7 @@ use crate::rules::words::WordDraft;
 use crate::tasks::model::TaskProvider;
 use rusqlite::Connection;
 use std::sync::Arc;
-use wordperch_intelligence_api::assistant::models::{Chat, Runner};
+use wordperch_intelligence_api::assistant::models::{Chat, Filled, Form, Runner};
 use wordperch_store::Result;
 
 impl wordperch_intelligence_api::assistant::models::Choice<wordperch_store::Sqlite, crate::Intelligence> for Choice {
@@ -72,6 +72,18 @@ impl wordperch_intelligence_api::assistant::models::ModelsCalls<wordperch_store:
             book: runner.book,
         };
         async move { local.chat::<C>(choice, chat, operation).await }
+    }
+    fn run_form<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        runner: &Runner<'_, wordperch_store::Sqlite, crate::Intelligence>,
+        choice: &Choice,
+        form: Form,
+    ) -> impl Future<Output = Result<Filled>> + Send {
+        let local = crate::assistant::models::Runner {
+            gated: runner.gated,
+            reader: runner.reader,
+            book: runner.book,
+        };
+        async move { local.fill::<C>(choice, form).await }
     }
     fn run_word<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
         runner: &Runner<'_, wordperch_store::Sqlite, crate::Intelligence>,

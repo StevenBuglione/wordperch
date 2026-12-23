@@ -2,12 +2,12 @@ use serde_json::{Map, Value, json};
 use wordperch_core::utf16;
 
 use super::Capability;
-use super::task::{Citation, Draft, StudyItem, StudySpec, TaskRequest};
+use super::task::{Citation, Draft, StudyItem, StudySpec, TaskRequest, Written};
 
 mod conversation;
 
 pub(crate) use conversation::KNOWN;
-use conversation::{CHAT_CHARS, CONVERSATION, chats, conversation, numbered, tools};
+use conversation::{CHAT_CHARS, chats, conversation, numbered, tools};
 
 pub const SINGLE: i64 = 600;
 const TEXT: usize = 1200;
@@ -31,6 +31,7 @@ pub struct RouterFormat {
     pub instruction: String,
     pub ask: Option<String>,
     pub schema: Option<Value>,
+    whole: bool,
     parse: Parse,
 }
 
@@ -76,7 +77,7 @@ impl RouterFormat {
     }
 
     pub fn instructions(&self, request: &TaskRequest) -> String {
-        if self.name == CONVERSATION {
+        if self.whole {
             return self.instruction.clone();
         }
         let sources = if request.tools.is_empty() {
@@ -97,7 +98,7 @@ impl RouterFormat {
     }
 
     pub fn prompt(&self, request: &TaskRequest) -> String {
-        if self.name == CONVERSATION {
+        if self.whole {
             return self.ask.clone().unwrap_or_default();
         }
         [
@@ -143,6 +144,9 @@ impl RouterFormat {
 
     pub fn of(request: &TaskRequest) -> Option<Self> {
         let n = request.passages.len();
+        if let Some(written) = &request.written {
+            return Some(form(written));
+        }
         if let Some(study) = &request.study {
             return if study.mode == request.task {
                 study_set(study, n)
@@ -263,11 +267,24 @@ fn single(
         instruction: instruction.to_owned(),
         ask: None,
         schema: Some(object_of(&[(first, string()), (quote, string())])),
+        whole: false,
         parse: Box::new(move |fields| {
             let t = text(fields, first, TEXT)?;
             let q = text(fields, quote, QUOTE)?;
             (!t.is_empty() && !q.is_empty()).then(|| make(t, q))
         }),
+    }
+}
+
+fn form(written: &Written) -> RouterFormat {
+    RouterFormat {
+        name: written.name,
+        budget: written.budget,
+        instruction: written.instructions.clone(),
+        ask: Some(written.prompt.clone()),
+        schema: Some(written.schema.clone()),
+        whole: true,
+        parse: Box::new(|fields| Some(Draft::Data(Value::Object(fields.clone())))),
     }
 }
 
@@ -298,6 +315,7 @@ fn answer(request: &TaskRequest, n: usize) -> RouterFormat {
             ("citations", many(&citation(n))),
             ("followUps", many(&string())),
         ])),
+        whole: false,
         parse: Box::new(move |fields| {
             let title = text(fields, "title", LINE).filter(|t| !t.is_empty())?;
             let because = text(fields, "because", TEXT).filter(|t| !t.is_empty())?;
@@ -333,6 +351,7 @@ fn entity(subject: &str, n: usize) -> RouterFormat {
             ("facts", many(&string())),
             ("citations", many(&citation(n))),
         ])),
+        whole: false,
         parse: Box::new(move |fields| {
             let name = text(fields, "name", LINE).filter(|t| *t == wanted)?;
             let description = text(fields, "description", TEXT).filter(|t| !t.is_empty())?;
@@ -377,6 +396,7 @@ fn word(request: &TaskRequest, word: &str) -> RouterFormat {
             ("translation", string()),
             ("sentence", string()),
         ])),
+        whole: false,
         parse: Box::new(move |fields| {
             let definition = text(fields, "definition", TEXT).filter(|t| !t.is_empty())?;
             let translation = text(fields, "translation", LINE)?;
@@ -462,6 +482,7 @@ fn study_set(spec: &StudySpec, n: usize) -> Option<RouterFormat> {
         ),
         ask: None,
         schema: Some(object_of(&[("items", many(&item))])),
+        whole: false,
         parse: Box::new(move |fields| study_items(fields, n, limit, explain, quiz, allowed)),
     })
 }
