@@ -16,7 +16,7 @@ use crate::api::Api;
 use crate::api::account::{Call, Stop};
 use crate::api::support::{cookie, error, failure, private, private_json};
 
-pub(super) fn refused(error: registry::Error<Error>) -> Stop {
+pub(in crate::api) fn refused(error: registry::Error<Error>) -> Stop {
     match error {
         registry::Error::Refused(Failure { code, status, detail }) => Stop::Reply(private_json(
             StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),

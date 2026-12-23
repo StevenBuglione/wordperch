@@ -14,18 +14,25 @@ def verify(engine, width, height):
         def row(title):
             return page.get_by_role("button", name=re.compile(re.escape(title))).first
 
-        def settings():
+        def settings(title):
             page.goto("about:blank")
             page.goto(wp.origin + "/reader/#/settings")
             accessible(page)
-            row("Library and server").click()
+            if width >= 600:
+                row("Library and server").click()
+                row(title).click()
+                return
+            for step in {"Reading apps": ["Library & downloads", "Other reading apps"],
+                         "AI agents": ["AI & voice", "Other AI apps"],
+                         "API keys": ["Account", "Advanced", "Your scripts"],
+                         "Plugins": ["Library & downloads"]}[title]:
+                row(step).click()
 
         for title, end, field, label in [
                 ("Reading apps", "reading-apps", "password", "Reading app"),
                 ("AI agents", "agents", "token", "AI agent"),
                 ("API keys", "keys", "key", "Script")]:
-            settings()
-            row(title).click()
+            settings(title)
             path = wp.origin + "/api/v2/me/" + end
             with page.expect_response(lambda r: r.request.method == "POST" and r.url == path) as response:
                 click(page, "Make " + field)
@@ -60,9 +67,13 @@ def verify(engine, width, height):
             assert revoked.value.status == 204
             expect(row("Revoke " + field)).to_have_count(0)
             print(engine.name, title, "created, dismissed, refreshed and revoked", flush=True)
-        settings()
-        row("Plugins").click()
-        expect(page.get_by_text("None yet", exact=False).first).to_be_attached()
+        settings("Plugins")
+        if width < 600:
+            expect(row("Other reading apps")).to_be_visible()
+            expect(row("Plugin access")).to_have_count(0)
+        else:
+            nothing = page.get_by_text("None yet", exact=False).or_(page.get_by_role("group", name=re.compile("^None yet")))
+            expect(nothing.first).to_be_attached()
         assert not errors, errors
 
 

@@ -3,13 +3,14 @@ use std::fmt;
 use std::sync::Mutex;
 use std::time::Duration;
 use wordperch_store::CachedReads as _;
+use wordperch_store::replace::PASSKEY_REMOVED;
 
-use rusqlite::{Connection, OptionalExtension as _, params};
+use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde_json::Value;
 use webauthn_rs::prelude::{
     DiscoverableAuthentication, Passkey, PasskeyRegistration, Url, Uuid, Webauthn, WebauthnBuilder,
 };
-use wordperch_accounts_api::passkeys::{Ceremony, Passkeys, Proof};
+use wordperch_accounts_api::passkeys::{Ceremony, Confirmed, Passkeys, Proof};
 use wordperch_crypto::{password, tokens::verifier};
 use wordperch_store::{Sqlite, Store};
 
@@ -25,6 +26,10 @@ enum Operation {
         state: PasskeyRegistration,
     },
     Login(DiscoverableAuthentication),
+    Confirm {
+        session: [u8; 32],
+        state: DiscoverableAuthentication,
+    },
 }
 
 struct Pending {
@@ -84,8 +89,66 @@ fn confirm(store: &Store, token: &str, secret: &str, now: i64) -> Result<(String
     Ok((reader, username))
 }
 
+pub(crate) fn remove_all(tx: &Transaction<'_>, reader: &str, now: i64) -> Result<()> {
+    tx.execute(
+        "INSERT INTO installation_audit(action,occurred_at)
+         SELECT ?||lower(hex(credential_id)),? FROM reader_passkey WHERE principal_id=?",
+        params![PASSKEY_REMOVED, now, reader],
+    )?;
+    tx.execute("DELETE FROM reader_passkey WHERE principal_id=?", [reader])?;
+    Ok(())
+}
+
 fn serialized(key: &Passkey) -> Result<String> {
     serde_json::to_string(key).map_err(|_| Error::Internal("could not save passkey"))
+}
+
+struct Assertion {
+    reader: String,
+    credential: Vec<u8>,
+    before: String,
+    after: String,
+}
+
+impl Assertion {
+    fn verified(store: &Store, origin: &str, state: DiscoverableAuthentication, credential: Value) -> Result<Self> {
+        let response = serde_json::from_value(credential).map_err(|_| DENIED)?;
+        let party = relying_party(origin)?;
+        let (user, id) = party
+            .identify_discoverable_authentication(&response)
+            .map_err(|_| DENIED)?;
+        let reader = user.to_string();
+        let before = store.read(|db| -> Result<_> {
+            db.query_row_cached(
+                "SELECT record FROM reader_passkey WHERE credential_id=? AND principal_id=? AND origin=?",
+                params![id, reader, origin],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()?
+            .ok_or(DENIED)
+        })?;
+        let mut key: Passkey = serde_json::from_str(&before).map_err(|_| DENIED)?;
+        let proof = party
+            .finish_discoverable_authentication_v2(&response, state, &key)
+            .map_err(|_| DENIED)?;
+        if !proof.user_verified() || key.update_credential(&proof).is_none() {
+            return Err(DENIED);
+        }
+        Ok(Self {
+            reader,
+            credential: id.to_vec(),
+            before,
+            after: serialized(&key)?,
+        })
+    }
+
+    fn record(&self, tx: &Transaction<'_>, origin: &str) -> Result<()> {
+        let changed = tx.execute(
+            "UPDATE reader_passkey SET record=? WHERE credential_id=? AND principal_id=? AND origin=? AND record=?",
+            params![self.after, self.credential, self.reader, origin, self.before],
+        )?;
+        if changed == 1 { Ok(()) } else { Err(DENIED) }
+    }
 }
 
 impl Authenticator {
@@ -212,38 +275,47 @@ impl Passkeys<Sqlite> for Authenticator {
         let Operation::Login(state) = self.take(origin, ticket, now)? else {
             return Err(DENIED);
         };
-        let response = serde_json::from_value(credential).map_err(|_| DENIED)?;
-        let party = relying_party(origin)?;
-        let (user, id) = party
-            .identify_discoverable_authentication(&response)
+        let used = Assertion::verified(store, origin, state, credential)?;
+        store.write(|tx| {
+            used.record(tx, origin)?;
+            local::session(tx, &used.reader, now)
+        })
+    }
+
+    fn confirm_challenge(&self, store: &Store, origin: &str, token: &str, now: i64) -> Result<Ceremony> {
+        store.read(|db| subject(db, token, now))?;
+        let (request, state) = relying_party(origin)?
+            .start_discoverable_authentication()
             .map_err(|_| DENIED)?;
-        let reader = user.to_string();
-        let record = store.read(|db| -> Result<_> {
-            db.query_row_cached(
-                "SELECT record FROM reader_passkey WHERE credential_id=? AND principal_id=? AND origin=?",
-                params![id, reader, origin],
-                |r| r.get::<_, String>(0),
-            )
-            .optional()?
-            .ok_or(DENIED)
-        })?;
-        let mut key: Passkey = serde_json::from_str(&record).map_err(|_| DENIED)?;
-        let proof = party
-            .finish_discoverable_authentication_v2(&response, state, &key)
-            .map_err(|_| DENIED)?;
-        if !proof.user_verified() || key.update_credential(&proof).is_none() {
+        let options = serde_json::to_value(request.public_key).map_err(|_| DENIED)?;
+        let session = verifier(token);
+        self.issue(origin, now, Operation::Confirm { session, state }, options)
+    }
+
+    fn confirm(
+        &self,
+        store: &Store,
+        origin: &str,
+        token: &str,
+        Proof { ticket, credential }: Proof<'_>,
+        now: i64,
+    ) -> Result<Confirmed> {
+        let Operation::Confirm { session, state } = self.take(origin, ticket, now)? else {
+            return Err(DENIED);
+        };
+        if verifier(token) != session {
             return Err(DENIED);
         }
-        let changed = serialized(&key)?;
+        let used = Assertion::verified(store, origin, state, credential)?;
         store.write(|tx| {
-            if tx.execute(
-                "UPDATE reader_passkey SET record=? WHERE credential_id=? AND principal_id=? AND origin=? AND record=?",
-                params![changed, id, reader, origin, record],
-            )? != 1
-            {
+            if subject(tx, token, now)? != used.reader {
                 return Err(DENIED);
             }
-            local::session(tx, &reader, now)
+            used.record(tx, origin)
+        })?;
+        Ok(Confirmed {
+            principal: used.reader,
+            session,
         })
     }
 
@@ -253,8 +325,7 @@ impl Passkeys<Sqlite> for Authenticator {
             if subject(tx, token, now)? != id {
                 return Err(DENIED);
             }
-            tx.execute("DELETE FROM reader_passkey WHERE principal_id=?", [id])?;
-            Ok(())
+            remove_all(tx, &id, now)
         })
     }
 }

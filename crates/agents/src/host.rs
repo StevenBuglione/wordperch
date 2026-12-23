@@ -532,7 +532,11 @@ fn managed(
                 .map_or(true, |n| n > 0)
         })
     });
-    let updates = Arc::new(ImageUpdates::new(Arc::clone(&images), plans, busy, clock).refreshing(refresh));
+    let updates = Arc::new(
+        ImageUpdates::new(Arc::clone(&images), plans, busy, clock)
+            .refreshing(refresh)
+            .only_when_allowed(),
+    );
     if schedule == "daily" {
         drop(updates.start(Duration::from_secs(120), Duration::from_secs(300)));
     }

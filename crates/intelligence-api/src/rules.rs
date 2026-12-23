@@ -8,6 +8,7 @@ mod pattern;
 mod random;
 pub mod recap;
 pub mod scope;
+pub mod spaces;
 pub mod study;
 mod text;
 pub mod turns;

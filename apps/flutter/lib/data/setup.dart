@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../domain/setup_plan.dart';
 import 'access.dart';
 import 'api.dart';
 import 'api/models.g.dart'
     show InviteReaderRequest, LibraryConfiguration, SetupChange;
 import 'catalog.dart';
 import 'discovery.dart';
+import 'wordperch_accounts.dart';
 
 const setupSteps = {
   'owner': 'Owner',
@@ -18,18 +20,29 @@ const setupSteps = {
 };
 
 class SetupSession extends ChangeNotifier {
-  SetupSession(this.access, {required this.reading});
+  SetupSession(this.access, {required this.reading, this.code});
+  final String? code;
   final Access access;
   final bool reading;
   Api get api => access.api;
   String step = 'loading';
   String? _key, address, problem;
-  bool busy = false, closed = false;
+  Object? failure;
+  ReaderIdentity? reader;
+  bool busy = false, closed = false, ownAccounts = true;
   Json progress = {}, overview = {};
   Json? found, invitation;
   int invitations = 0;
   bool get linked => overview['kavitaOrigin'] != null;
   bool get canStart => _key != null;
+  bool get unclaimed => step == 'welcome' || step == 'owner';
+  bool get needsOwner => step == 'recover';
+  bool get hasAccount =>
+      reading || reader != null || (overview['readers'] as int? ?? 0) > 0;
+  SetupPlan get plan => overview.isEmpty
+      ? SetupPlan.fresh
+      : SetupPlan.read(progress, hasAccount: !needsAccount);
+  bool get needsAccount => ownAccounts && !hasAccount;
   List<Json> get steps => items(progress, 'steps');
   String? status(String id) =>
       steps.where((s) => s['id'] == id).firstOrNull?['state'] as String?;
@@ -44,6 +57,7 @@ class SetupSession extends ChangeNotifier {
   void show(String next) {
     if (closed) return;
     problem = null;
+    failure = null;
     step = next;
     notifyListeners();
   }
@@ -52,6 +66,7 @@ class SetupSession extends ChangeNotifier {
     if (closed || busy) return;
     busy = true;
     problem = null;
+    failure = null;
     notifyListeners();
     try {
       if (!access.holdsOwner) {
@@ -59,6 +74,7 @@ class SetupSession extends ChangeNotifier {
       }
       await action();
     } on Object catch (e) {
+      failure = e;
       problem = e is ApiFailure
           ? switch (e.status) {
               401 || 403 => 'Check the address, credentials and server code.',
@@ -76,6 +92,17 @@ class SetupSession extends ChangeNotifier {
     }
   }
 
+  ServerKeyMissing? get keyMissing => switch (ServerKey.read(progress)) {
+    ServerKey.ready => null,
+    final key => ServerKeyMissing(lost: key == ServerKey.lost),
+  };
+
+  void requireSuccess() {
+    if (failure case final Object problem) {
+      Error.throwWithStackTrace(problem, StackTrace.current);
+    }
+  }
+
   Future<void> refresh() => _run(_load);
   Future<void> _load({String? select}) async {
     if (await Accounts(api).status() == 'claim_required') {
@@ -88,6 +115,8 @@ class SetupSession extends ChangeNotifier {
       return;
     }
     overview = owner;
+    reader = await access.restore();
+    if (!hasAccount) ownAccounts = await WordPerchAccounts(api).supported();
     progress = await api.get(Operation.setupProgress);
     found ??= progress['found'] as Json?;
     step =
@@ -138,6 +167,12 @@ class SetupSession extends ChangeNotifier {
       );
     }
   });
+  Future<void> enterOwner(String code) => _run(() async {
+    final entry = await access.recover(code, remember: !access.browser);
+    if (closed) return;
+    if (entry != OwnerEntry.entered) throw OwnerRefused(entry);
+    await _load();
+  });
   Future<void> invite(String name) => _run(() async {
     final result = await api.get(
       Operation.inviteReader,
@@ -155,4 +190,9 @@ class SetupSession extends ChangeNotifier {
     final identity = await Accounts(api).signIn(key: key);
     if (!closed) enter(identity);
   });
+}
+
+class OwnerRefused implements Exception {
+  const OwnerRefused(this.entry);
+  final OwnerEntry entry;
 }

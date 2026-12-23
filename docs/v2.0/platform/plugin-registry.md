@@ -1,10 +1,10 @@
 # Signed plugin registry
 
-Decision record for [#95](https://github.com/StevenBuglione/wordperch/issues/95). A server owner can install plugins from a registry they trust. WordPerch checks each package's signature and digest before anything runs. The owner approves what each plugin may do, and each reader then decides whether to use it. [Publishing a plugin](plugin-publishing.md) shows publishers how to publish a catalog and sign packages.
+Decision record for [#95](https://github.com/StevenBuglione/wordperch/issues/95). A server owner can install plugins from a registry they trust. WordPerch checks each package's signature and digest before anything runs. The owner approves what each plugin may do, and each reader then decides whether to use it. The [plugin marketplace](plugin-marketplace.md) lists what WordPerch ships first and these registries second. [Publishing a plugin](plugin-publishing.md) shows publishers how to publish a catalog and sign packages.
 
 [#307](https://github.com/StevenBuglione/wordperch/issues/307) replaced this record's first format, a JSON index over HTTPS (`wordperch-registry-1`) with ed25519 signatures of WordPerch's own, with an ordinary OCI registry and cosign signatures. The approval flow, permission checks, per-reader switches, downgrade refusal, size limits and direct upload are unchanged. The old format is gone: a registry added before this stays listed, and browsing it asks the owner to remove it and add its new address. Plugins already installed keep running. To move one to the new address, uninstall it, which keeps its data, and install it again from there.
 
-WordPerch 1.0 ships no third-party plugins ([#88](https://github.com/StevenBuglione/wordperch/issues/88)). An owner who turns on [developer plugins](wasm-runtime.md#developer-plugins) can install them from a registry they trust. This record covers the trust chain and the approval flow of the WebAssembly plugin host. A package is one WebAssembly component (`.wasm`). An entry's plugin API range must start at 2; entries for 1.x are listed as unavailable ("…this server has 2.0.").
+WordPerch ships its own reviewed plugins on a [shelf](plugin-marketplace.md#the-shelf) and no third-party ones ([#88](https://github.com/StevenBuglione/wordperch/issues/88)). An owner who turns on [developer plugins](wasm-runtime.md#developer-plugins) can install them from a registry they trust. This record covers the trust chain and the approval flow of the WebAssembly plugin host. A package is one WebAssembly component (`.wasm`). An entry's plugin API range must start at 2; entries for 1.x are listed as unavailable ("…this server has 2.0.").
 
 ## Decision
 
@@ -35,10 +35,10 @@ WordPerch 1.0 ships no third-party plugins ([#88](https://github.com/StevenBugli
 
 ## Answers to the research questions
 
-- **Who runs the default registry?** Nobody yet. WordPerch ships an empty key list, so no registry is trusted by default. When a WordPerch-run registry exists, its key goes in that list and a release ships it.
+- **Who runs the default registry?** Nobody yet. WordPerch ships an empty key list, so no registry is trusted by default. Until there is one, reviewed plugins come with the server, on the [shelf](plugin-marketplace.md#the-shelf). When a WordPerch-run registry exists, its key goes in that list and a release ships it.
 - **How are other registries added, and how is a catalog mirrored?** The owner adds a catalog's address and its publisher's public key in Admin. Because trust sits in the package signatures, a mirror is a copy on another registry, signatures included, with the same key.
 - **Children's accounts.** Readers, including children, can only turn on what the owner approved, under the permissions the owner set for them. A per-reader allowlist is Later.
-- **Screens.** Admin → Plugins lists installed plugins, then Registries: add one (name, registry address, public key), browse it, and Install, Update or see why not. Settings → Library and server → Plugins lists the approved plugins with their publisher and what each may do, each with a switch. Neither appears on a TV.
+- **Screens.** Admin → Plugins is the [marketplace](plugin-marketplace.md#in-the-app). Registries are under Custom plugins there: add one (name, registry address, public key), browse it, and Install, Update or see why not. Settings → Library and server → Plugins lists the approved plugins with their publisher and what each may do, each with a switch. Neither appears on a TV.
 
 ## Alternatives considered
 
@@ -46,7 +46,7 @@ WordPerch 1.0 ships no third-party plugins ([#88](https://github.com/StevenBugli
 - **TUF, or Sigstore's identities and public log.** TUF protects against freeze and rollback attacks on the catalog. Sigstore can tie signatures to an identity and a public log. Both need online services a household server and a small publisher don't have, so WordPerch uses cosign with a plain key. It already refuses downgrades, and the recorded manifest digest catches a changed package for the same version (`package_changed`). Revisit when there's a WordPerch-run registry with several publishers.
 - **The `sigstore` crates.** `sigstore` 0.16 says it isn't stable before 1.0. `sigstore-verify` 0.18 brings certificate, log and timestamp checks a plain key doesn't use, and a second TLS crypto library as an option. The check WordPerch needs is one P-256 signature over one JSON statement, so [`signing`](../../../crates/artifacts/src/signing.rs) does it with `ring`, which the server already ships. `oci-client` 0.20 is the registry client, on the server's own TLS settings, size caps and redirect rule.
 - **Signing only the packages, or only the catalog.** Signing packages keeps mirrors verifiable. Signing the catalog keeps its descriptions, permissions and versions the publisher's own. Both are signed.
-- **Automatic updates.** Not now. Every install and update is the owner's action, so a compromised publisher key can't push code by itself.
+- **Automatic updates.** Still never for a plugin from an added registry, so a compromised publisher key can't push code by itself. This record first said the same for every plugin. [#316](https://github.com/StevenBuglione/wordperch/issues/316) added an overnight job for reviewed ones, which is off until the owner turns it on. [Why it changed, and what has to exist before it can be on by default](plugin-marketplace.md#automatic-updates).
 - **No separate setting for unreviewed plugins.** This record first said a developer mode adds nothing while only the owner can upload. [#309](https://github.com/StevenBuglione/wordperch/issues/309) reversed that: anyone may write a plugin, so an owner should decide once, knowingly, to run code WordPerch hasn't reviewed. See [Developer plugins](wasm-runtime.md#developer-plugins).
 - **Readers installing plugins themselves.** Rejected: the owner approves once for the household, and readers choose among approved plugins.
 
@@ -54,6 +54,10 @@ WordPerch 1.0 ships no third-party plugins ([#88](https://github.com/StevenBugli
 
 - Builds on the [plugin host](../../../crates/plugins) and its permission approval (migration V30).
 - 1.0 ships no third-party plugins (#88). Running one needs the owner's [developer plugins](wasm-runtime.md#developer-plugins) setting (#309).
+
+## Block lists
+
+A registry can publish a [block list](plugin-marketplace.md#block-list) as the tag `blocked` beside its catalog: an OCI artifact with one layer of type `application/vnd.wordperch.plugin.blocked.v1+json`, signed with the same key. It can stop only that registry's own plugins, and an older list is never accepted over a newer one.
 
 ## Storage
 
@@ -87,8 +91,6 @@ The upgrade walk checks the tables.
 
 ## Later
 
-- A revocation list for keys and versions.
 - An expiry for catalogs. Today a registry could keep serving an older signed catalog; it can hide an update, but a downgrade is refused.
 - Registries that need an account.
-- Owner-chosen automatic updates when no new permissions are asked.
 - A per-reader allowlist for children.

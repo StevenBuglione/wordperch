@@ -84,15 +84,12 @@ class _SpeechAvailabilityState extends State<SpeechAvailability> {
       final w = context.words;
       final ready = s.data == true;
       if (displayOf(context).mobile) {
-        return PhoneGroup(
-          [
-            PhoneRow(
-              w.settingsSpeakQuestion,
-              value: ready ? w.settingsMicReady : w.settingsTypeInstead,
-            ),
-          ],
-          footer: ready ? w.settingsSpeakQuestionNote : w.settingsNoSpeechInput,
-        );
+        if (ready || s.connectionState != ConnectionState.done) {
+          return const SizedBox.shrink();
+        }
+        return PhoneGroup([
+          PhoneRow(w.settingsSpeakQuestion, value: w.settingsTypeInstead),
+        ], footer: w.settingsNoSpeechInput);
       }
       return ListTile(
         leading: const WpGlyph(Icons.mic_none),

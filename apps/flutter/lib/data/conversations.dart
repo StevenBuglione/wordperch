@@ -17,6 +17,26 @@ class Conversations {
     await api.get(Operation.listReaderAiThreads, reader: reader),
     'threads',
   );
+  Future<List<Json>> find(String words, {String? book}) async => items(
+    await api.get(
+      Operation.listReaderAiThreads,
+      query: {'q': words, 'book': ?book},
+      reader: reader,
+    ),
+    'threads',
+  );
+  Future<AiBookSpace> space(String book) =>
+      ApiCalls(api).readerAiBookSpace(book: book, reader: reader);
+  Future<AiKnown> correct(String id, String text) =>
+      ApiCalls(api).correctReaderAiKnown(
+        id: id,
+        body: AiKnownChange(text: text),
+        reader: reader,
+      );
+  Future<void> forget(String id) =>
+      ApiCalls(api).forgetReaderAiKnown(id: id, reader: reader);
+  Future<void> forgetBook(String book) =>
+      ApiCalls(api).forgetReaderAiBook(book: book, reader: reader);
   Future<Map<String, Json>> tasks() async {
     final result = await api.get(Operation.listReaderAiTasks, reader: reader);
     return {

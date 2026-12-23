@@ -19,6 +19,15 @@ const AGENTS: Response = reply(
     }],
 );
 
+const RECEIPT: Response = reply(
+    "200",
+    "What the action saved",
+    &[Media {
+        media_type: "application/json",
+        schema: Schema::of::<t::VoiceReceipt>(),
+    }],
+);
+
 pub(super) const PATHS: &[PathItem] = &[
     PathItem {
         path: "/api/v2/admin/voice",
@@ -179,6 +188,45 @@ pub(super) const PATHS: &[PathItem] = &[
             ],
             display: Display::No,
         }],
+    },
+    PathItem {
+        path: "/api/v2/me/voice/actions/{id}",
+        parameters: &[Parameter {
+            name: "id",
+            location: Location::Path,
+            required: Some(true),
+            description: None,
+            deprecated: false,
+            schema: Schema::Json(r#"{"type": "string", "maxLength": 64}"#),
+        }],
+        operations: &[
+            Operation {
+                method: Method::Get,
+                id: "getMeVoiceAction",
+                summary: None,
+                description: Some(
+                    "What a voice action saved, for an app that lost the answer. Kept for a day, and only for the reader who asked.",
+                ),
+                public: false,
+                parameters: &[],
+                body: None,
+                responses: &[RECEIPT, error("401"), error("404")],
+                display: Display::No,
+            },
+            Operation {
+                method: Method::Delete,
+                id: "undoMeVoiceAction",
+                summary: None,
+                description: Some(
+                    "Undoes one note or bookmark saved by voice in the last hour, and nothing else. A note that was changed since is kept: `voice_action_changed`. Asking again gives the same receipt.",
+                ),
+                public: false,
+                parameters: &[],
+                body: None,
+                responses: &[RECEIPT, error("401"), error("403"), error("404"), error("409")],
+                display: Display::No,
+            },
+        ],
     },
     PathItem {
         path: "/api/v2/me/voice/agents/{agent}/sample",

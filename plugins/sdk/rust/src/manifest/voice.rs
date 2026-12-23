@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use super::protocol::Protocol;
 
-pub const ACTIONS: [&str; 1] = ["bookmark"];
+pub const ACTIONS: [&str; 9] = [
+    "pause", "continue", "back", "forward", "chapter", "return", "bookmark", "note", "undo",
+];
 pub const MODEL_SETTING: &str = "model";
 const MOST_VOICES: usize = 200;
 const MOST_LANGUAGES: usize = 200;
@@ -256,7 +258,7 @@ mod tests {
                 "voice.languages must be language tags, such as en or pt-BR",
                 "voice.voices may list 200 voices, each with its own id, a name, and if known a language tag and a \
                  description of 1 to 100 characters",
-                "voice.actions has an unknown action 'erase'; the actions are bookmark",
+                "voice.actions has an unknown action 'erase'; the actions are pause, continue, back, forward, chapter, return, bookmark, note, undo",
             ]
         );
     }

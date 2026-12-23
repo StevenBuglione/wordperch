@@ -12,6 +12,7 @@ import '../domain/text_anchor.dart';
 import '../kit.dart';
 import 'annotation_editor.dart';
 import 'book_search.dart';
+import 'carried_place.dart';
 import 'chapter_end.dart';
 import 'chat/parked_question.dart';
 import 'chat/reader_pane.dart';
@@ -147,7 +148,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
 
   late final talkDesk = voiceDesk(widget.session);
   TvPlaces? tvPlaces;
-  bool busy = false, controls = false, showModes = false;
+  bool busy = false, controls = false, showModes = false, carried = false;
   bool listeningIndex = false;
 
   void dismissIndex() => setState(() => listeningIndex = false);
@@ -220,7 +221,18 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       if (widget.session.api.isDisplay) {
         tvPlaces = TvPlaces(r, active, () => offerFurther(context, r));
       }
-      setState(() => reader = r);
+      setState(() {
+        reader = r;
+        carried =
+            r.edition.placeNotice != null &&
+            widget.resume == null &&
+            widget.href == null;
+      });
+      if (carried && !displayOf(context).mobile) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) toast(context, context.words.readerPlaceOtherEdition);
+        });
+      }
       if (widget.person case final String person
           when widget.session.reader.canAsk) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -908,6 +920,20 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                       ],
                     ),
             ),
+            if (reader case final r? when carried && displayOf(context).mobile)
+              CarriedPlace(
+                r,
+                hidden: controls,
+                go: load,
+                contents: () => chapters(
+                  context,
+                  r,
+                  places,
+                  load,
+                  offline: widget.session.offline,
+                ),
+                close: () => setState(() => carried = false),
+              ),
             if (reader == null && saved == null) cancelOpening(context),
           ],
         ),

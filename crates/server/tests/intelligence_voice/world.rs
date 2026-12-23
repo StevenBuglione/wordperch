@@ -15,8 +15,9 @@ use wordperch_agents::service::Engines;
 use wordperch_intelligence::providers::codex::{CodexProvider, Times, Vault, compact};
 use wordperch_intelligence::providers::hosting::Hosting;
 use wordperch_intelligence::tasks::store::Tasks;
-use wordperch_intelligence::voice::session::Limits;
+use wordperch_intelligence::voice::session::{Limits, Reading};
 use wordperch_intelligence::voice::{self, Incoming, Outgoing, Talk, Wire};
+use wordperch_intelligence_api::voice::acts::Floor;
 
 #[derive(Debug)]
 pub(crate) struct Socket {
@@ -65,6 +66,7 @@ pub(crate) struct World {
     pub(crate) provider: CodexProvider,
     pub(crate) tasks: Arc<Tasks>,
     pub(crate) image: String,
+    pub(crate) floor: Floor,
 }
 
 pub(crate) fn database(dir: &std::path::Path) -> Arc<Store> {
@@ -134,7 +136,7 @@ pub(crate) async fn world() -> World {
             Box::pin(async move { Ok(prepare) })
         }),
         runs: Arc::new(AgentRuns::default()),
-        harnesses: wordperch_plugins::harness::Shipped::shared(),
+        harnesses: crate::shelf::harnesses(),
     };
     let times = Times {
         prompt: Duration::from_secs(5),
@@ -152,6 +154,7 @@ pub(crate) async fn world() -> World {
         provider,
         tasks,
         image,
+        floor: Floor::default(),
     }
 }
 
@@ -223,6 +226,16 @@ pub(crate) struct Device {
     pub(crate) session: tokio::task::JoinHandle<()>,
 }
 
+fn unmoved() -> Reading {
+    Reading {
+        href: "c1.xhtml".into(),
+        offset: 0,
+        until: None,
+        tracked: false,
+        signed_in: Arc::new(|| true),
+    }
+}
+
 impl World {
     pub(crate) fn folder(&self) -> &std::path::Path {
         self.dir.path()
@@ -240,11 +253,26 @@ impl World {
     }
 
     pub(crate) fn talk_with(&self, agent: Arc<dyn VoiceAgent>, reader: &str, limits: Limits, numbered: bool) -> Device {
-        self.conversation(agent, reader, limits, (numbered, false))
+        self.talk_reading(agent, reader, limits, numbered, unmoved())
+    }
+
+    pub(crate) fn talk_reading(
+        &self,
+        agent: Arc<dyn VoiceAgent>,
+        reader: &str,
+        limits: Limits,
+        numbered: bool,
+        reading: Reading,
+    ) -> Device {
+        self.conversation(agent, reader, limits, (numbered, false), reading)
     }
 
     pub(crate) fn live_with(&self, agent: Arc<dyn VoiceAgent>, limits: Limits) -> Device {
-        self.conversation(agent, "ann", limits, (true, true))
+        self.conversation(agent, "ann", limits, (true, true), unmoved())
+    }
+
+    pub(crate) fn live_reading(&self, agent: Arc<dyn VoiceAgent>, reading: Reading) -> Device {
+        self.conversation(agent, "ann", Limits::default(), (true, true), reading)
     }
 
     fn conversation(
@@ -253,6 +281,7 @@ impl World {
         reader: &str,
         limits: Limits,
         (numbered, live): (bool, bool),
+        reading: Reading,
     ) -> Device {
         let (to, incoming) = mpsc::channel(16);
         let (outgoing, from) = mpsc::channel(16);
@@ -266,8 +295,10 @@ impl World {
             spoken: true,
             language: "en".into(),
             voice: None,
-            actions: vec!["bookmark".into()],
+            actions: wordperch_harness_api::ACTIONS.map(str::to_owned).to_vec(),
+            floor: self.floor.clone(),
             numbered,
+            reading,
             live,
             limits,
         };

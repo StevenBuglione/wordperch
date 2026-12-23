@@ -61,7 +61,7 @@ async fn the_plan_waits_for_the_archive_and_checks_the_version() {
     assert!(matches!(plan.source, wordperch_agents::images::ProgramSource::Local(_)));
     world
         .engine
-        .queue(&world.image, Transcript::new(0).stdout("codex-cli 0.177.4\n"));
+        .queue(&world.image, Transcript::new(0).stdout("codex-cli 0.180.0\n"));
     assert_eq!((plan.smoke)(world.image.clone()).await.len(), 0);
     world
         .engine

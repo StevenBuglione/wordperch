@@ -67,6 +67,7 @@ pub(super) async fn create_note<S: Services>(
         Ok(note)
     })
     .await?;
+    api.space_changed(&reader.grant.id, &made.book_id);
     let mut out = Map::new();
     out.insert("id".into(), made.id.into());
     out.insert("bookId".into(), made.book_id.into());

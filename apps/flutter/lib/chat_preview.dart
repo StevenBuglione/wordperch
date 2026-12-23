@@ -86,12 +86,12 @@ Future<void> _start() async {
             thinking: ValueNotifier(ThinkingLevel.balanced),
             saveTalk: client.saveTalk,
             child: VoiceScope(
-              (agent) => switch (stageScripts[steps.script]) {
+              (agent, deeds) => switch (stageScripts[steps.script]) {
                 final script? => steps.staged = StagedConversation(
                   script,
                   agent,
                 ),
-                _ => talks.create(agent),
+                _ => talks.create(agent, deeds),
               },
               audio: PreviewSound.new,
               child: ReaderApplication(

@@ -30,6 +30,10 @@ impl wordperch_intelligence_api::tasks::store::Tasks<wordperch_store::Sqlite, cr
         Tasks::store(self)
     }
     #[inline]
+    fn announce(&self, reader: &str, event: Event) {
+        self.announce(reader, event);
+    }
+    #[inline]
     fn running(&self, id: &str) -> Option<Arc<Handle>> {
         Tasks::running(self, id)
     }
@@ -135,5 +139,9 @@ impl wordperch_intelligence_api::tasks::store::StoreCalls<wordperch_store::Sqlit
     #[inline]
     fn sweep(db: &Connection, now: i64) -> Result<usize> {
         crate::tasks::store::sweep(db, now)
+    }
+    #[inline]
+    fn active_since(db: &Connection, millis: i64) -> Result<bool> {
+        crate::tasks::store::active_since(db, millis)
     }
 }

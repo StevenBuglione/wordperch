@@ -87,7 +87,7 @@ pub struct AiTaskError {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 #[wire(
-    description = "One line of the task stream, told apart by type: snapshot (tasks), task (task), step (id, step), text (id, delta), reasoning (id, delta, source), tool (id, call), ping, thread (thread) or message (message)."
+    description = "One line of the task stream, told apart by type: snapshot (tasks), task (task), step (id, step), text (id, delta), reasoning (id, delta, source), tool (id, call), ping, thread (thread), message (message) or space (book): what a book's page shows has changed, so read it again."
 )]
 pub struct AiTaskEvent {
     pub r#type: AiTaskEventType,
@@ -118,6 +118,9 @@ pub struct AiTaskEvent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub message: Option<AiMessage>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub book: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
@@ -150,6 +153,8 @@ pub enum AiTaskEventType {
     Thread,
     #[serde(rename = "message")]
     Message,
+    #[serde(rename = "space")]
+    Space,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]

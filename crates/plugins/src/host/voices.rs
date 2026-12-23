@@ -88,8 +88,7 @@ impl Host {
         let (_, package) = self.valid(id)?;
         let spec = package.manifest.voice.clone()?;
         let record = state::record(&self.0.services.store, id).ok()??;
-        let developer = self.developer().is_ok_and(|setting| setting.on);
-        let clear = blocker(&package, Some(&record), developer).is_none();
+        let clear = blocker(&package, Some(&record), &self.standing().ok()?).is_none();
         clear.then_some((package, spec, record))
     }
 

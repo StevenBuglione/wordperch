@@ -2030,3 +2030,7 @@ print({str(store)!r})
                             CompletedProcess([], code) for code in (42, 42, 0, 0)]):
             self.h["iphone"](202, install=True)
         self.assertEqual([sha], built)
+
+
+if __name__ == "__main__":
+    unittest.main()

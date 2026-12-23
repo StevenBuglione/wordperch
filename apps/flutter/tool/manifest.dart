@@ -98,6 +98,9 @@ void main() {
       'settingsReview': [
         for (final step in settingsReview) [step.id, step.label],
       ],
+      'serverReview': [
+        for (final step in serverReview) [step.id, step.label, step.scene],
+      ],
       'ownerReview': [
         for (final step in ownerReview) [step.id, step.label, step.scene],
       ],

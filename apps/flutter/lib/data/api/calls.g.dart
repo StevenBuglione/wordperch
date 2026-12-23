@@ -145,6 +145,24 @@ final class ApiCalls {
     return _decode(() => ModelReceipt.fromJson(_json(reply) as Json));
   }
 
+  Future<AiBookSpace> readerAiBookSpace({required String book, String? reader}) async {
+    final reply = await api.call(Operation.readerAiBookSpace, path: {'book': book}, reader: reader);
+    return _decode(() => AiBookSpace.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> forgetReaderAiBook({required String book, String? reader}) async {
+    await api.call(Operation.forgetReaderAiBook, path: {'book': book}, reader: reader);
+  }
+
+  Future<AiKnown> correctReaderAiKnown({required String id, required AiKnownChange body, String? reader}) async {
+    final reply = await api.call(Operation.correctReaderAiKnown, path: {'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => AiKnown.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> forgetReaderAiKnown({required String id, String? reader}) async {
+    await api.call(Operation.forgetReaderAiKnown, path: {'id': id}, reader: reader);
+  }
+
   Future<ReaderPreferences> readerPreferences({String? reader}) async {
     final reply = await api.call(Operation.readerPreferences, reader: reader);
     return _decode(() => ReaderPreferences.fromJson(_json(reply) as Json));
@@ -1342,6 +1360,99 @@ final class ApiCalls {
     await api.call(Operation.postDevicesIdCommands, path: {'id': id}, body: body.toJson(), reader: reader);
   }
 
+  Future<SessionState> sessionState({String? reader}) async {
+    final reply = await api.call(Operation.sessionState, reader: reader);
+    return _decode(() => SessionState.fromJson(_json(reply) as Json));
+  }
+
+  Future<SignedInDevices> listMyDevices({String? reader}) async {
+    final reply = await api.call(Operation.listMyDevices, reader: reader);
+    return _decode(() => SignedInDevices.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> signOutMyOtherDevices({required SignOutOthers body, String? reader}) async {
+    await api.call(Operation.signOutMyOtherDevices, body: body.toJson(), reader: reader);
+  }
+
+  Future<void> renameMyDevice({required String id, required DeviceName body, String? reader}) async {
+    await api.call(Operation.renameMyDevice, path: {'id': id}, body: body.toJson(), reader: reader);
+  }
+
+  Future<void> signOutMyDevice({required String id, String? reader}) async {
+    await api.call(Operation.signOutMyDevice, path: {'id': id}, reader: reader);
+  }
+
+  Future<PushTestResult> testMyDevice({required String id, String? reader}) async {
+    final reply = await api.call(Operation.testMyDevice, path: {'id': id}, reader: reader);
+    return _decode(() => PushTestResult.fromJson(_json(reply) as Json));
+  }
+
+  Future<HouseholdDevices> adminReaderDevices({required String id, String? reader}) async {
+    final reply = await api.call(Operation.adminReaderDevices, path: {'id': id}, reader: reader);
+    return _decode(() => HouseholdDevices.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> adminSignOutReaderDevice({required String id, required String device, String? reader}) async {
+    await api.call(Operation.adminSignOutReaderDevice, path: {'id': id, 'device': device}, reader: reader);
+  }
+
+  Future<AdminAccess> adminAccess({String? reader}) async {
+    final reply = await api.call(Operation.adminAccess, reader: reader);
+    return _decode(() => AdminAccess.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminDeviceSecret> openAdmin({required AdminOpenRequest body, String? reader}) async {
+    final reply = await api.call(Operation.openAdmin, body: body.toJson(), reader: reader);
+    return _decode(() => AdminDeviceSecret.fromJson(_json(reply) as Json));
+  }
+
+  Future<PasskeyChallenge> adminPasskeyChallenge({String? reader}) async {
+    final reply = await api.call(Operation.adminPasskeyChallenge, reader: reader);
+    return _decode(() => PasskeyChallenge.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminDeviceSecret> openAdminWithPasskey({required PasskeyFinish body, String? reader}) async {
+    final reply = await api.call(Operation.openAdminWithPasskey, body: body.toJson(), reader: reader);
+    return _decode(() => AdminDeviceSecret.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminApproval> askForAdmin({String? reader}) async {
+    final reply = await api.call(Operation.askForAdmin, reader: reader);
+    return _decode(() => AdminApproval.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminDeviceSecret> finishAdminRequest({required AdminApprovalFinish body, String? reader}) async {
+    final reply = await api.call(Operation.finishAdminRequest, body: body.toJson(), reader: reader);
+    return _decode(() => AdminDeviceSecret.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminApprovalRequests> adminRequests({String? reader}) async {
+    final reply = await api.call(Operation.adminRequests, reader: reader);
+    return _decode(() => AdminApprovalRequests.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> answerAdminRequest({required String id, required AdminDecision body, String? reader}) async {
+    await api.call(Operation.answerAdminRequest, path: {'id': id}, body: body.toJson(), reader: reader);
+  }
+
+  Future<AdminDeviceSecret> linkAdminAccount({required AdminTrustRequest body, String? reader}) async {
+    final reply = await api.call(Operation.linkAdminAccount, body: body.toJson(), reader: reader);
+    return _decode(() => AdminDeviceSecret.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> unlinkAdminAccount({String? reader}) async {
+    await api.call(Operation.unlinkAdminAccount, reader: reader);
+  }
+
+  Future<TrustedAdminDevices> adminTrustedDevices({String? reader}) async {
+    final reply = await api.call(Operation.adminTrustedDevices, reader: reader);
+    return _decode(() => TrustedAdminDevices.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> adminDistrustDevice({required String id, String? reader}) async {
+    await api.call(Operation.adminDistrustDevice, path: {'id': id}, reader: reader);
+  }
+
   Future<ReaderCapabilities> readerCapabilities({String? reader}) async {
     final reply = await api.call(Operation.readerCapabilities, reader: reader);
     return _decode(() => ReaderCapabilities.fromJson(_json(reply) as Json));
@@ -1551,6 +1662,41 @@ final class ApiCalls {
   Future<ServerJobs> controlJob({required String id, required String action, String? reader}) async {
     final reply = await api.call(Operation.controlJob, path: {'id': id, 'action': action}, reader: reader);
     return _decode(() => ServerJobs.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerBackups> serverBackups({String? reader}) async {
+    final reply = await api.call(Operation.serverBackups, reader: reader);
+    return _decode(() => ServerBackups.fromJson(_json(reply) as Json));
+  }
+
+  Future<BackupEffects> serverBackupEffects({required String name_, String? reader}) async {
+    final reply = await api.call(Operation.serverBackupEffects, path: {'name': name_}, reader: reader);
+    return _decode(() => BackupEffects.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerBackups> deleteServerBackup({required String name_, String? reader}) async {
+    final reply = await api.call(Operation.deleteServerBackup, path: {'name': name_}, reader: reader);
+    return _decode(() => ServerBackups.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerBackups> restoreServerBackup({required String name_, String? reader}) async {
+    final reply = await api.call(Operation.restoreServerBackup, path: {'name': name_}, reader: reader);
+    return _decode(() => ServerBackups.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerAlerts> serverAlerts({String? reader}) async {
+    final reply = await api.call(Operation.serverAlerts, reader: reader);
+    return _decode(() => ServerAlerts.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerAlerts> snoozeServerAlert({required String id, String? reader}) async {
+    final reply = await api.call(Operation.snoozeServerAlert, path: {'id': id}, reader: reader);
+    return _decode(() => ServerAlerts.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerUpdate> serverUpdate({String? reader}) async {
+    final reply = await api.call(Operation.serverUpdate, reader: reader);
+    return _decode(() => ServerUpdate.fromJson(_json(reply) as Json));
   }
 
   Future<AdminOverview> adminOverview({String? reader}) async {
@@ -1865,6 +2011,55 @@ final class ApiCalls {
     return _decode(() => PluginInfo.fromJson(_json(reply) as Json));
   }
 
+  Future<Marketplace> getMarketplace({String? reader}) async {
+    final reply = await api.call(Operation.getMarketplace, reader: reader);
+    return _decode(() => Marketplace.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> removeMarketplaceItem({required String id, String? signIns, String? reader}) async {
+    await api.call(Operation.removeMarketplaceItem, path: {'id': id}, query: {'signIns': ?signIns}, reader: reader);
+  }
+
+  Future<MarketplaceItem> getMarketplaceItem({required String id, required MarketplaceGet body, String? reader}) async {
+    final reply = await api.call(Operation.getMarketplaceItem, path: {'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => MarketplaceItem.fromJson(_json(reply) as Json));
+  }
+
+  Future<MarketplaceItem> cancelMarketplaceItem({required String id, String? reader}) async {
+    final reply = await api.call(Operation.cancelMarketplaceItem, path: {'id': id}, reader: reader);
+    return _decode(() => MarketplaceItem.fromJson(_json(reply) as Json));
+  }
+
+  Future<PluginUpdates> getPluginUpdates({String? reader}) async {
+    final reply = await api.call(Operation.getPluginUpdates, reader: reader);
+    return _decode(() => PluginUpdates.fromJson(_json(reply) as Json));
+  }
+
+  Future<PluginUpdates> setPluginUpdates({required PluginUpdatesChange body, String? reader}) async {
+    final reply = await api.call(Operation.setPluginUpdates, body: body.toJson(), reader: reader);
+    return _decode(() => PluginUpdates.fromJson(_json(reply) as Json));
+  }
+
+  Future<PluginUpdatesStarted> updateAllPlugins({String? reader}) async {
+    final reply = await api.call(Operation.updateAllPlugins, reader: reader);
+    return _decode(() => PluginUpdatesStarted.fromJson(_json(reply) as Json));
+  }
+
+  Future<PluginUpdates> updatePlugin({required String kind, required String id, required MarketplaceGet body, String? reader}) async {
+    final reply = await api.call(Operation.updatePlugin, path: {'kind': kind, 'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => PluginUpdates.fromJson(_json(reply) as Json));
+  }
+
+  Future<PluginUpdates> postponePluginUpdate({required String kind, required String id, required PluginUpdateLater body, String? reader}) async {
+    final reply = await api.call(Operation.postponePluginUpdate, path: {'kind': kind, 'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => PluginUpdates.fromJson(_json(reply) as Json));
+  }
+
+  Future<PluginUpdates> goBackPluginUpdate({required String kind, required String id, String? reader}) async {
+    final reply = await api.call(Operation.goBackPluginUpdate, path: {'kind': kind, 'id': id}, reader: reader);
+    return _decode(() => PluginUpdates.fromJson(_json(reply) as Json));
+  }
+
   Future<Home> readerHome({String? query, int? wpm, int? utcOffset, String? reader}) async {
     final reply = await api.call(Operation.readerHome, query: {'query': ?query, 'wpm': ?wpm?.toString(), 'utcOffset': ?utcOffset?.toString()}, reader: reader);
     return _decode(() => Home.fromJson(_json(reply) as Json));
@@ -1964,6 +2159,16 @@ final class ApiCalls {
   Future<VoiceAgents> setMeVoiceAgent({required String agent, required VoiceAgentChange body, String? reader}) async {
     final reply = await api.call(Operation.setMeVoiceAgent, path: {'agent': agent}, body: body.toJson(), reader: reader);
     return _decode(() => VoiceAgents.fromJson(_json(reply) as Json));
+  }
+
+  Future<VoiceReceipt> getMeVoiceAction({required String id, String? reader}) async {
+    final reply = await api.call(Operation.getMeVoiceAction, path: {'id': id}, reader: reader);
+    return _decode(() => VoiceReceipt.fromJson(_json(reply) as Json));
+  }
+
+  Future<VoiceReceipt> undoMeVoiceAction({required String id, String? reader}) async {
+    final reply = await api.call(Operation.undoMeVoiceAction, path: {'id': id}, reader: reader);
+    return _decode(() => VoiceReceipt.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> sampleMeVoiceAgent({required String agent, required VoiceSampleRequest body, String? reader}) async {
@@ -2145,6 +2350,8 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.readerModelUsage, 200) => [for (final e in json as List) ModelReceipt.fromJson(e as Json)],
     (Operation.readerModelReceipt, 200) => ModelReceipt.fromJson(json as Json),
     (Operation.resolveModelReceipt, 200) => ModelReceipt.fromJson(json as Json),
+    (Operation.readerAiBookSpace, 200) => AiBookSpace.fromJson(json as Json),
+    (Operation.correctReaderAiKnown, 200) => AiKnown.fromJson(json as Json),
     (Operation.readerPreferences, 200) => ReaderPreferences.fromJson(json as Json),
     (Operation.readerChangePreferences, 200) => ReaderPreferences.fromJson(json as Json),
     (Operation.readingStats, 200) => ReadingStats.fromJson(json as Json),
@@ -2342,6 +2549,19 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.displayReaderChapterMarkup, 200) => ChapterMarkup.fromJson(json as Json),
     (Operation.listDisplays, 200) => DisplayDevices.fromJson(json),
     (Operation.getDevicesIdNow, 200) => RemoteNow.fromJson(json as Json),
+    (Operation.sessionState, 200) => SessionState.fromJson(json as Json),
+    (Operation.listMyDevices, 200) => SignedInDevices.fromJson(json as Json),
+    (Operation.testMyDevice, 200) => PushTestResult.fromJson(json as Json),
+    (Operation.adminReaderDevices, 200) => HouseholdDevices.fromJson(json as Json),
+    (Operation.adminAccess, 200) => AdminAccess.fromJson(json as Json),
+    (Operation.openAdmin, 200) => AdminDeviceSecret.fromJson(json as Json),
+    (Operation.adminPasskeyChallenge, 200) => PasskeyChallenge.fromJson(json as Json),
+    (Operation.openAdminWithPasskey, 200) => AdminDeviceSecret.fromJson(json as Json),
+    (Operation.askForAdmin, 200) => AdminApproval.fromJson(json as Json),
+    (Operation.finishAdminRequest, 200) => AdminDeviceSecret.fromJson(json as Json),
+    (Operation.adminRequests, 200) => AdminApprovalRequests.fromJson(json as Json),
+    (Operation.linkAdminAccount, 200) => AdminDeviceSecret.fromJson(json as Json),
+    (Operation.adminTrustedDevices, 200) => TrustedAdminDevices.fromJson(json as Json),
     (Operation.readerCapabilities, 200) => ReaderCapabilities.fromJson(json as Json),
     (Operation.readerShelf, 200) => Shelf.fromJson(json as Json),
     (Operation.bookDetail, 200) => ShelfBook.fromJson(json as Json),
@@ -2381,6 +2601,13 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.adminJobs, 200) => ServerJobs.fromJson(json as Json),
     (Operation.startBackupJob, 200) => ServerJobs.fromJson(json as Json),
     (Operation.controlJob, 200) => ServerJobs.fromJson(json as Json),
+    (Operation.serverBackups, 200) => ServerBackups.fromJson(json as Json),
+    (Operation.serverBackupEffects, 200) => BackupEffects.fromJson(json as Json),
+    (Operation.deleteServerBackup, 200) => ServerBackups.fromJson(json as Json),
+    (Operation.restoreServerBackup, 202) => ServerBackups.fromJson(json as Json),
+    (Operation.serverAlerts, 200) => ServerAlerts.fromJson(json as Json),
+    (Operation.snoozeServerAlert, 200) => ServerAlerts.fromJson(json as Json),
+    (Operation.serverUpdate, 200) => ServerUpdate.fromJson(json as Json),
     (Operation.adminOverview, 200) => AdminOverview.fromJson(json as Json),
     (Operation.adminAgentRuntime, 200) => AgentRuntimeStatus.fromJson(json as Json),
     (Operation.adminRollBackAgentImage, 200) => json,
@@ -2438,6 +2665,15 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.adminPluginEnable, 200) => PluginInfo.fromJson(json as Json),
     (Operation.adminPluginDisable, 200) => PluginInfo.fromJson(json as Json),
     (Operation.adminPluginSettings, 200) => PluginInfo.fromJson(json as Json),
+    (Operation.getMarketplace, 200) => Marketplace.fromJson(json as Json),
+    (Operation.getMarketplaceItem, 202) => MarketplaceItem.fromJson(json as Json),
+    (Operation.cancelMarketplaceItem, 200) => MarketplaceItem.fromJson(json as Json),
+    (Operation.getPluginUpdates, 200) => PluginUpdates.fromJson(json as Json),
+    (Operation.setPluginUpdates, 200) => PluginUpdates.fromJson(json as Json),
+    (Operation.updateAllPlugins, 202) => PluginUpdatesStarted.fromJson(json as Json),
+    (Operation.updatePlugin, 202) => PluginUpdates.fromJson(json as Json),
+    (Operation.postponePluginUpdate, 200) => PluginUpdates.fromJson(json as Json),
+    (Operation.goBackPluginUpdate, 200) => PluginUpdates.fromJson(json as Json),
     (Operation.readerHome, 200) => Home.fromJson(json as Json),
     (Operation.readerAuthors, 200) => Authors.fromJson(json as Json),
     (Operation.readerAuthorDetail, 200) => AuthorDetail.fromJson(json as Json),
@@ -2455,6 +2691,8 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.testAdminVoice, 200) => VoiceTest.fromJson(json as Json),
     (Operation.getMeVoiceAgents, 200) => VoiceAgents.fromJson(json as Json),
     (Operation.setMeVoiceAgent, 200) => VoiceAgents.fromJson(json as Json),
+    (Operation.getMeVoiceAction, 200) => VoiceReceipt.fromJson(json as Json),
+    (Operation.undoMeVoiceAction, 200) => VoiceReceipt.fromJson(json as Json),
     (Operation.release, 200) => ServerRelease.fromJson(json as Json),
     (Operation.readerJobs, 200) => ServerJobs.fromJson(json as Json),
     (Operation.readerSearch, 200) => SearchResults.fromJson(json as Json),

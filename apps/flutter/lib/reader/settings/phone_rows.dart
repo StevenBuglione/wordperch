@@ -94,6 +94,42 @@ class PhoneGroup extends StatelessWidget {
   }
 }
 
+Color destructiveTint(BuildContext context) {
+  final tone = Tones.of(context);
+  if (tone == Tones.contrast) return tone.ink;
+  return tone == Tones.paper
+      ? const Color(0xffba1a1a)
+      : const Color(0xffff6961);
+}
+
+class PhoneSignOut extends StatelessWidget {
+  const PhoneSignOut(this.title, this.onTap, {super.key});
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: InkWell(
+      onTap: onTap,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: Tones.of(context).ink.withValues(alpha: .1),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 52),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
+        child: text(
+          title,
+          PhoneType.row,
+          tracking: -.12,
+          align: TextAlign.center,
+          color: destructiveTint(context),
+        ),
+      ),
+    ),
+  );
+}
+
 class PhoneRow extends StatelessWidget {
   const PhoneRow(
     this.title, {
@@ -273,16 +309,16 @@ class PreferenceIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
     final color = Color(switch (name) {
-      'reading' || 'libraries' => 0xffff8b12,
-      'activity' || 'jobs' => 0xff28b856,
-      'personalize' => 0xff5856d6,
-      'accessibility' || 'privacy' || 'identity' => 0xff087fff,
-      'intelligence' => 0xff9b50ed,
+      'reading' || 'libraries' || 'library' => 0xffff8b12,
+      'activity' || 'jobs' || 'backups' => 0xff28b856,
+      'personalize' || 'theme' => 0xff5856d6,
+      'accessibility' || 'privacy' || 'identity' || 'updates' => 0xff087fff,
+      'intelligence' || 'automations' => 0xff9b50ed,
       'voice' || 'feedback' => 0xffef3261,
-      'xray' || 'plugins' => 0xff00a5b9,
+      'xray' || 'plugins' || 'customPlugins' => 0xff00a5b9,
       'notes' || 'keys' => 0xffe8aa00,
       'notifications' || 'home' => 0xffff3c32,
-      'connections' => 0xff34b781,
+      'connections' || 'server' => 0xff34b781,
       'devices' || 'readers' => 0xff3979ea,
       _ => 0xff787880,
     });

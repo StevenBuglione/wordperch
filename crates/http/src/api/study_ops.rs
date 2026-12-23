@@ -47,9 +47,11 @@ impl<S: Services> State<S> {
     }
 
     pub(super) fn forget_session(&self, reader: &str, token: &str) {
-        let session = self
-            .operations
-            .session(reader, false, &wordperch_crypto::tokens::verifier(token));
+        self.forget_ended(reader, &wordperch_crypto::tokens::verifier(token));
+    }
+
+    pub(super) fn forget_ended(&self, reader: &str, session: &[u8; 32]) {
+        let session = self.operations.session(reader, false, session);
         self.operations.invalidate(reader, None, Some(&session));
     }
 }
@@ -279,6 +281,7 @@ async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, dis
     let ticket = found.ok_or_else(stale)?;
     let page = ticket.completed(now())?;
     with_book(api, &reader, &book).await?;
+    let (who, about) = (reader.grant.id.clone(), book.clone());
     let note = api
         .db(move |store| {
             ticket.save(&selection, now(), |previous| {
@@ -295,6 +298,7 @@ async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, dis
             })
         })
         .await?;
+    api.space_changed(&who, &about);
     let mut reply = json(StatusCode::OK, &serde_json::json!({ "noteId": note }));
     private(reply.headers_mut());
     Ok(reply)

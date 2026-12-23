@@ -60,6 +60,19 @@ fn seed(db: &Connection) -> rusqlite::Result<()> {
             "INSERT INTO ai_message(id, thread_id, principal_id, role, parts, created_at, seq) VALUES(?, ?, ?, 'reader', '[]', 1, 1)",
             params![n, n, who],
         )?;
+        db.execute(
+            "INSERT INTO ai_memory(id, principal_id, space, space_id, kind, text, learned, created_at, updated_at)
+             VALUES(?1, ?2, 'book', ?3, 'view', 'Suspects Jory.', 'Suspects Jory.', 1, 1)",
+            params![n, who, book],
+        )?;
+        db.execute(
+            "INSERT INTO ai_memory_source(memory_id, message_id) VALUES(?1, ?1)",
+            [&n],
+        )?;
+        db.execute(
+            "INSERT INTO ai_place(subject, subject_id, edition_id, section, own) VALUES('item', ?1, 'e1', 0, 1), ('message', ?1, 'e1', 0, 1), ('title', ?1, 'e1', 0, 1)",
+            [&n],
+        )?;
     }
     for who in ["ann", "bob"] {
         db.execute(
@@ -102,12 +115,45 @@ fn forgetting_a_book_keeps_the_rest() {
             assert_eq!(count(db, "SELECT count(*) FROM ai_operation WHERE principal_id='ann'"), 1);
             assert_eq!(count(db, "SELECT count(*) FROM ai_operation WHERE principal_id='bob'"), 1);
             assert_eq!(count(db, "SELECT count(*) FROM ai_message WHERE principal_id='ann'"), 1);
+            for rows in ["ai_memory", "ai_memory_source", "ai_place"] {
+                let column = if rows == "ai_memory_source" { "memory_id" } else { "id" };
+                let column = if rows == "ai_place" { "subject_id" } else { column };
+                let gone = format!("SELECT count(*) FROM {rows} WHERE {column}='ann-lantern'");
+                assert_eq!(count(db, &gone), 0, "{rows}");
+                assert!(count(db, &format!("SELECT count(*) FROM {rows}")) > 0, "{rows}");
+            }
             assert_eq!(count(db, "SELECT count(*) FROM reader_book_mark WHERE book_id='lantern'"), 1);
             let result: String = db.query_row("SELECT result FROM note_operation", [], |r| r.get(0))?;
             assert_eq!(
                 result,
                 r#"{"accepted":["s1"],"changed":[{"id":"n2","bookId":"harbour","href":"a.xhtml","start":0,"end":3,"quote":"The","body":"","createdAt":1,"updatedAt":1}]}"#
             );
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+}
+
+#[test]
+fn deleting_a_profile_records_its_keys_as_withdrawn() {
+    let (_dir, store) = store();
+    store
+        .write(|db| {
+            seed(db)?;
+            db.execute_batch(
+                "DELETE FROM reading_app_download; DELETE FROM reading_app_password; DELETE FROM agent_activity;
+                 DELETE FROM api_key_use; DELETE FROM api_key;
+                 INSERT INTO api_key(id,principal_id,label,hint,verifier,created_at)
+                   VALUES('k1','ann','Mine','','a',1),('k2','bob','Theirs','','b',1);
+                 INSERT INTO reading_app_password(id,principal_id,label,login,verifier,created_at)
+                   VALUES('p1','ann','Phone','a',x'01',1);",
+            )?;
+            forget::delete_profile(db, "ann")?;
+            let recorded: String = db.query_row(
+                "SELECT group_concat(action,' ') FROM installation_audit WHERE action LIKE 'key-withdrawn:%'",
+                [],
+                |r| r.get(0),
+            )?;
+            assert_eq!(recorded, "key-withdrawn:k1 key-withdrawn:p1");
             Ok::<_, Error>(())
         })
         .unwrap();
@@ -124,6 +170,7 @@ fn deleting_a_profile_takes_every_personal_row() {
                 "ai_operation",
                 "ai_thread",
                 "ai_message",
+                "ai_memory",
                 "plugin_reader_choice",
                 "note_operation",
             ] {

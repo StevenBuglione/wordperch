@@ -165,7 +165,7 @@ async fn without_an_agent_to_check_the_answers_are_the_recorded_lines_and_no_eng
                 ("WORDPERCH_AI_PROVIDERS", "codex, openrouter,gemini,OpenAI,Codex"),
                 ("WORDPERCH_OPENROUTER_MODEL", "x"),
             ],
-            r#"{"ready":false,"providers":{"codex":{"ready":false,"reason":"Place OpenAI's Codex 0.177.4 archive on your server and set WORDPERCH_CODEX_ARCHIVE to it"},"openrouter":{"ready":false,"reason":"OpenRouter needs WORDPERCH_OPENROUTER_ENDPOINT, WORDPERCH_OPENROUTER_CEILING_USD"},"gemini":{"ready":false,"reason":"This build of WordPerch doesn't offer gemini"},"openai":{"ready":false,"reason":"OpenAI API keys run only once their route qualifies (#170)."}}}"#,
+            r#"{"ready":false,"providers":{"codex":{"ready":false,"reason":"Place OpenAI's Codex 0.180.0 archive on your server and set WORDPERCH_CODEX_ARCHIVE to it"},"openrouter":{"ready":false,"reason":"OpenRouter needs WORDPERCH_OPENROUTER_ENDPOINT, WORDPERCH_OPENROUTER_CEILING_USD"},"gemini":{"ready":false,"reason":"This build of WordPerch doesn't offer gemini"},"openai":{"ready":false,"reason":"OpenAI API keys run only once their route qualifies (#170)."}}}"#,
         ),
         (&[], r#"{"ready":false,"providers":{}}"#),
         (
@@ -185,7 +185,7 @@ async fn without_an_agent_to_check_the_answers_are_the_recorded_lines_and_no_eng
                 ("WORDPERCH_OPENROUTER_CEILING_USD", "0.5"),
                 ("WORDPERCH_CODEX_ARCHIVE", "  "),
             ],
-            r#"{"ready":false,"providers":{"openrouter":{"ready":false,"reason":"WORDPERCH_OPENROUTER_MODEL is openrouter/auto:free: it must name one OpenRouter model, such as meta/muse-ember-1.1:free."},"codex":{"ready":false,"reason":"Place OpenAI's Codex 0.177.4 archive on your server and set WORDPERCH_CODEX_ARCHIVE to it"}}}"#,
+            r#"{"ready":false,"providers":{"openrouter":{"ready":false,"reason":"WORDPERCH_OPENROUTER_MODEL is openrouter/auto:free: it must name one OpenRouter model, such as meta/muse-ember-1.1:free."},"codex":{"ready":false,"reason":"Place OpenAI's Codex 0.180.0 archive on your server and set WORDPERCH_CODEX_ARCHIVE to it"}}}"#,
         ),
         (
             &[

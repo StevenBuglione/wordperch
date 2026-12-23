@@ -1,8 +1,10 @@
 pub(super) mod curation;
 pub(super) mod folders;
 pub(super) mod libraries;
+pub(super) mod marketplace;
 pub(super) mod overview;
 pub(super) mod plugins;
 pub(super) mod readers;
 pub(super) mod recipes;
 pub(super) mod setup;
+pub(super) mod upkeep;

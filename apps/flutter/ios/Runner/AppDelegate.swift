@@ -33,6 +33,8 @@ import UIKit
     inbox.check { done($0 ? .newData : .failed) }
   }
 
+  private var biometrics: BiometricsBridge?
+  private var lock: LockBridge?
   private var voice: VoiceBridge?
   private var speech: SpeechBridge?
   private var audio: AudioBridge?
@@ -70,6 +72,8 @@ import UIKit
     AccountPreview.register(engineBridge.applicationRegistrar.messenger())
     #endif
     alerts = AlertBridge(engineBridge.applicationRegistrar.messenger())
+    biometrics = BiometricsBridge(engineBridge.applicationRegistrar.messenger())
+    lock = LockBridge(engineBridge.applicationRegistrar.messenger())
     voice = VoiceBridge(engineBridge.applicationRegistrar.messenger())
     speech = SpeechBridge(engineBridge.applicationRegistrar.messenger())
     audio = AudioBridge(engineBridge.applicationRegistrar.messenger())

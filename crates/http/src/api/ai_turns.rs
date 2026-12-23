@@ -17,6 +17,12 @@ const BUDGET: TurnBudget = TurnBudget {
     seconds: 600,
 };
 
+const SPOKEN: TurnBudget = TurnBudget {
+    calls: 200,
+    chars: 1_200_000,
+    seconds: 15 * 60,
+};
+
 pub(super) struct Desk<S: Services>(pub(super) Weak<Api<S>>);
 
 fn plain(value: &Json) -> Option<String> {
@@ -27,7 +33,13 @@ fn plain(value: &Json) -> Option<String> {
 }
 
 fn shown<S: Services>(event: ToolEvent) -> ToolCall {
-    let input: Vec<String> = event.args.iter().filter_map(|(_, value)| plain(value)).collect();
+    let told = |name: &str| match event.tool.as_str() {
+        "remember" => name == "text" && event.state == "done",
+        "list_chats" | "read_chat" => false,
+        _ => true,
+    };
+    let args = event.args.iter().filter(|(name, _)| told(name));
+    let input: Vec<String> = args.filter_map(|(_, value)| plain(value)).collect();
     ToolCall {
         label: S::McpTools::turn_title(&event.tool).to_owned(),
         call_id: event.call_id,
@@ -50,15 +62,22 @@ impl<S: Services> Turns for Desk<S> {
         let Some(api) = self.0.upgrade() else {
             return Opened::default();
         };
-        let names = S::McpTools::turn_names(turn.book.is_some());
+        let acts = turn
+            .book
+            .as_deref()
+            .is_some_and(|book| api.floor.reaches(&turn.reader, book));
+        let names = S::McpTools::turn_names(turn.book.is_some(), acts);
+        let budget = if turn.spoken { SPOKEN } else { BUDGET };
         let asked = TurnFor {
             reader: turn.reader,
             book: turn.book,
             thread: turn.thread,
             turn: turn.id,
+            spoken: turn.spoken,
+            acts,
         };
         let listener = Box::new(move |event: ToolEvent| used(shown::<S>(event)));
-        let Ok(token) = api.turns.mint(asked, BUDGET, listener) else {
+        let Ok(token) = api.turns.mint(asked, budget, listener) else {
             return Opened::default();
         };
         Opened {

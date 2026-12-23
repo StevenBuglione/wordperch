@@ -514,7 +514,11 @@ pub(crate) const FACTS: &[Fact] = &[
     Fact {
         name: "ai messages",
         since: 83,
-        sql: Sql::Same("SELECT * FROM ai_message ORDER BY id"),
+        sql: Sql::Changed {
+            at: 104,
+            before: "SELECT id, thread_id, principal_id, role, parts, text, task_id, provider, sent, elapsed_ms, scope, created_at, seq, context, 0 FROM ai_message ORDER BY id",
+            after: "SELECT id, thread_id, principal_id, role, parts, text, task_id, provider, sent, elapsed_ms, scope, created_at, seq, context, kept_out FROM ai_message ORDER BY id",
+        },
     },
     Fact {
         name: "independent accounts",

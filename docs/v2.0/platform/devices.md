@@ -1,0 +1,59 @@
+# Signed-in devices and administration
+
+[WordPerch accounts](independent-accounts.md) · [Issue #315](https://github.com/StevenBuglione/wordperch/issues/315)
+
+Settings → Devices lists every phone, tablet, browser and TV signed in to a reading account. A reader can rename one, send it a test notification or sign it out. An owner can link that account and open **Your server** without a terminal code.
+
+## What the server keeps
+
+`session_device` holds one row for each reader sign-in: a device id, a type, the name the device gave, the name its reader chose, when it signed in and when it was last used. A TV keeps its last use in `display_device`. No address and no location is stored anywhere.
+
+- The app sends `X-WordPerch-Device-Kind` (`phone`, `tablet`, `tv` or `browser`) and a percent-encoded `X-WordPerch-Device-Name`. A browser is named from its User-Agent, such as "Safari on Mac".
+- Last use is written at most every five minutes for each sign-in. An in-memory record keeps the other requests from touching the database.
+- Sign-ins from before this change stay signed in. They read as "Unknown device" until they are next used.
+- An admin sees a name, a type and the last use of someone else's devices. The book open on a TV is told only to its own reader.
+
+## Signing a device out
+
+Signing out one device ends that session, its push registration and its access to administration. The session's verifier stays in `signed_out_session`, so `GET auth/session` can answer `signed_out_remotely` when the device next connects. The app then deletes every saved book, including books with an unsent reading place, and its administration secret. A sign-in that simply expired, or that the reader ended on the device itself, deletes nothing.
+
+If the books can't be deleted, the app keeps the old cookie and tries again at the next start.
+
+**Sign out all other devices** asks for the account password first, so a stolen sign-in can't shut its owner out. `GET me/devices` says whether it is needed in `passwordToSignOutOthers`. A device trusted for administration doesn't need it. Neither does an account without a WordPerch password, because it has nothing to enter. Signing out a single device never asks.
+
+## A new sign-in
+
+The reader's other devices get an inbox notice and a push message. **It isn't me** signs the new device out. The first sign-in of an account, a repeated sign-in in the same browser and a paired TV aren't announced. These notices ignore quiet hours and the notification topics, but not the switch that turns notifications off for the whole device.
+
+A client that doesn't send the device headers receives the notice with the `admin` kind, because older clients reject unknown kinds.
+
+## Opening Your server
+
+Three things are needed: a reading account linked as the admin, a trusted device signed in to that account, and a proof made at that moment.
+
+1. The owner opens administration once with a server code and chooses to open it with Face ID next time. That takes the password of the account signed in on the device, entered at that moment, so an administration session someone left open can't link an account by itself. It links the account and trusts the device. Only one account can be linked, and it needs a WordPerch password.
+2. To open it later, the device sends the account password, a passkey confirmation, or its own secret. The secret is random and shown once. The phone keeps it behind its biometrics and the server keeps only a verifier.
+3. A success opens administration for one hour on that device.
+
+Another device signed in to the same account can ask for approval. A trusted device shows "Is this you?" with the device name, account and time. Approving needs the same proof as opening. A request lasts five minutes, works once and belongs to the session that asked. A refusal holds further requests from that device for 15 minutes.
+
+Rules the server enforces:
+
+- An API key, a plugin, a TV or an account that isn't linked can never open, ask, approve or link.
+- Every change checks the request's origin.
+- Five wrong proofs lock a device for 15 minutes. All attempts on the server share a rate limit.
+- Signing out a device, changing or recovering the password, and signing out everywhere end its trust and any administration it has open.
+- Recovering the installation with a server code removes the linked account and every trusted device.
+- The app lock never counts as a confirmation, whether it was opened with its password or with Face ID.
+
+### With the app lock
+
+Opening **Your server** asks again even when Face ID or a fingerprint opened the app a moment earlier. The phone releases the administration secret only after its own prompt, once for each use. Skipping that prompt would need a second copy of the secret that opens without one.
+
+The prompts that start by themselves wait until the app is unlocked: "Is this you?", a sign-in notice and the first Face ID prompt on **Your server**.
+
+The server code from `wordperch admin recover` remains the last resort.
+
+## Passkeys in the phone app
+
+A passkey works in the browser at the server's HTTPS address. The phone apps don't offer one. iOS needs the server's domain in the app's signed entitlements and fetches the association file through Apple's service. Android needs a public Digital Asset Links file. A self-hosted private address can satisfy neither, so the phone uses its own secret instead.

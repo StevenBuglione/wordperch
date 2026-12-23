@@ -253,3 +253,22 @@ fn a_webrtc_offer_waits_for_the_remote_sdp_answer() {
         [Output::Started(Some(answer.into()))]
     );
 }
+
+#[test]
+fn a_hand_off_never_runs_a_turn_whose_answer_nobody_hears() {
+    let mut talk = opened();
+    let turn = |thread: &str, id: &str| {
+        json!({"method": "turn/started", "params": {"threadId": thread, "turn": {"id": id, "status": "inProgress"}}})
+            .to_string()
+    };
+    for id in ["turn-1", "turn-2"] {
+        let sent = wrote(&talk.line(&turn("t1", id)));
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0]["method"], "turn/interrupt");
+        assert_eq!(sent[0]["params"], json!({"threadId": "t1", "turnId": id}));
+        let already_over = json!({"id": sent[0]["id"], "error": {"code": -32600, "message": "no active turn"}});
+        assert_eq!(talk.line(&already_over.to_string()), [], "the conversation goes on");
+    }
+    assert_eq!(talk.line(&turn("another", "turn-3")), []);
+    assert_eq!(wrote(&talk.text("Who is Mara?")).len(), 1);
+}

@@ -6,6 +6,7 @@ import '../../data/voice_agents.dart';
 import '../../data/voice_wire.dart';
 import '../../domain/voice_playback.dart';
 import 'audio.dart';
+import 'deeds.dart';
 import 'live.dart';
 
 enum TalkPhase {
@@ -34,6 +35,7 @@ class Conversation extends ChangeNotifier {
     this.simulated = false,
     this.language = '',
     this.actions = const {},
+    this.deeds,
     int Function()? now,
   }) : _now = now ?? _since(Stopwatch()..start());
   static int Function() _since(Stopwatch watch) =>
@@ -42,6 +44,7 @@ class Conversation extends ChangeNotifier {
   final bool simulated;
   final String language;
   final VoiceActions actions;
+  final VoiceDeeds? deeds;
   final Future<VoiceWire> Function() _open;
   final VoiceAudio _audio;
   final VoiceAgentInfo agent;
@@ -179,6 +182,8 @@ class Conversation extends ChangeNotifier {
           language: language.isEmpty ? null : language,
           actions: _able.isEmpty ? null : _able,
           numbered: true,
+          tracked: deeds == null ? null : true,
+          until: deeds?.until,
           live: true,
         ),
       );
@@ -189,7 +194,9 @@ class Conversation extends ChangeNotifier {
 
   List<String> get _able => [
     for (final action in agent.actions)
-      if (actions.containsKey(action)) action,
+      if (deeds != null && VoiceDeeds.can.contains(action) ||
+          actions.containsKey(action))
+        action,
   ];
 
   void _lost({bool denied = false}) {
@@ -278,6 +285,16 @@ class Conversation extends ChangeNotifier {
     }
   }
 
+  void quiet() {
+    if (_wire == null) return;
+    if (_microphone) {
+      _stopHearing();
+      _send(const VoiceMute());
+    }
+    if (answering || playing) _cancel(listening: true);
+    _enter(TalkPhase.ready);
+  }
+
   void choose(bool aloud) {
     if (aloud == spoken || phase == TalkPhase.ended) return;
     spoken = aloud;
@@ -310,6 +327,7 @@ class Conversation extends ChangeNotifier {
 
   Future<void> speak() async {
     if (!canSpeak) return;
+    if (deeds?.hands case final hands? when hands.playing) hands.pause();
     final over = _live && answering;
     final take = ++_take;
     _microphone = _begun = true;
@@ -365,6 +383,7 @@ class Conversation extends ChangeNotifier {
 
   void _asked(String words) {
     acted = null;
+    deeds?.heardMore();
     _answeredTurn = false;
     _mayPlayTail = false;
     lines.add((reader: true, text: words, stopped: false));
@@ -407,7 +426,10 @@ class Conversation extends ChangeNotifier {
     }
     hearing = '';
     _talkedOver = false;
-    if (words.isNotEmpty) acted = null;
+    if (words.isNotEmpty) {
+      acted = null;
+      deeds?.heardMore();
+    }
     if (answered) {
       notifyListeners();
     } else if (words.isEmpty) {
@@ -473,6 +495,12 @@ class Conversation extends ChangeNotifier {
         _live = _numbered && live == true;
         _again = false;
         _offered = {...?actions};
+        if (_at case final at?) {
+          deeds?.attach(_send, (
+            href: at.href,
+            offset: at.offset,
+          ), quiet: quiet);
+        }
         if (phase == TalkPhase.connecting) _enter(TalkPhase.ready);
       case VoiceDenied(:final code):
         refusal = code;
@@ -484,8 +512,16 @@ class Conversation extends ChangeNotifier {
         if (answer > _stopped) _stopped = answer;
       case VoiceSpeaking(:final answer):
         _sounding = answer;
+      case final VoiceAction asked when asked.id != null:
+        unawaited(deeds?.perform(asked, wanted: _stopping == 0));
       case VoiceAction(:final action):
         if (_stopping == 0) unawaited(_act(action));
+      case final VoiceQuestion question:
+        deeds?.asked(question);
+      case final VoiceUnclear message:
+        deeds?.unclear(message);
+      case final VoiceOutcome outcome:
+        deeds?.became(outcome);
       case VoiceSpeech(:final turn, :final answer):
         _spoke(turn, answer);
       case VoiceHeard(:final text, final_: final done, :final turn):
@@ -551,6 +587,7 @@ class Conversation extends ChangeNotifier {
   void _disconnect() {
     _session++;
     _timer?.cancel();
+    deeds?.detach();
     _wire?.close();
     _wire = null;
     _cancel();

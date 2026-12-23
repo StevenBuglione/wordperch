@@ -154,7 +154,7 @@ class ActivityJob {
       '',
     );
     final title = row['bookTitle'];
-    const settings = 'Settings → Intelligence';
+    const settings = 'Settings → AI accounts';
     final page = account == null ? settings : '$settings → $name';
     Refusal line(String why, [JobFix? fix]) => (explanation: why, fix: fix);
     Refusal approval(String why) =>

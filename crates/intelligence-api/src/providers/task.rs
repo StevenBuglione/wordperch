@@ -39,6 +39,7 @@ pub struct TaskRequest {
     pub earlier: Vec<Turn>,
     pub left_out: usize,
     pub about: Option<String>,
+    pub known: Option<String>,
     pub book: Option<String>,
     pub thread: Option<String>,
     pub turn: String,
@@ -75,6 +76,7 @@ impl TaskRequest {
             earlier: Vec::new(),
             left_out: 0,
             about: None,
+            known: None,
             book: None,
             thread: None,
             turn: String::new(),
@@ -99,6 +101,7 @@ impl TaskRequest {
             book: self.book.clone(),
             thread: self.thread.clone(),
             id: self.turn.clone(),
+            spoken: false,
         }
     }
 }

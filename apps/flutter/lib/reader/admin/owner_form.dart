@@ -18,11 +18,12 @@ class OwnerField {
     this.date = false,
     this.optional = false,
     this.multiline = false,
+    this.exact = false,
     this.hint,
   });
   final String key, label, value;
   final String? hint;
-  final bool secret, optional, multiline, date;
+  final bool secret, optional, multiline, date, exact;
 }
 
 Future<Map<String, String>?> ownerForm(
@@ -126,7 +127,8 @@ Future<Map<String, String>?> ownerForm(
                   filled: phone ? false : null,
                   contentPadding: phone ? EdgeInsets.zero : null,
                 ),
-                onChanged: (v) => rebuild(() => values[f.key] = v.trim()),
+                onChanged: (v) =>
+                    rebuild(() => values[f.key] = f.exact ? v : v.trim()),
               ),
             ),
       ];

@@ -157,6 +157,9 @@ fn parts() -> Vec<Part> {
         start: full.then_some(10),
         end: full.then_some(20),
         n: full.then_some(1),
+        origin: None,
+        thread: None,
+        message_id: None,
     };
     vec![
         Part::Text {
@@ -232,6 +235,8 @@ fn thread(full: bool) -> Thread {
         preview: full.then(|| "Where did…".into()),
         live_task: full.then(|| "t1".into()),
         messages: if full { 4 } else { 0 },
+        later: false,
+        found: None,
     }
 }
 

@@ -101,6 +101,12 @@ pub enum Part {
         end: Option<i32>,
         #[serde(default)]
         n: Option<i32>,
+        #[serde(default)]
+        origin: Option<String>,
+        #[serde(default)]
+        thread: Option<String>,
+        #[serde(default)]
+        message_id: Option<String>,
     },
     #[serde(rename = "openui")]
     OpenUi {
@@ -141,10 +147,16 @@ impl Part {
     pub fn searchable(&self) -> String {
         match self {
             Self::Text { text } => text.clone(),
-            Self::Citation { quote, label, .. } => quote.clone().unwrap_or_else(|| label.clone()),
+            Self::Citation {
+                quote,
+                label,
+                origin: None,
+                ..
+            } => quote.clone().unwrap_or_else(|| label.clone()),
             Self::Problem { message, .. } => message.clone(),
             Self::FollowUps { items } => items.join("\n"),
-            Self::OpenUi { .. }
+            Self::Citation { origin: Some(_), .. }
+            | Self::OpenUi { .. }
             | Self::Action { .. }
             | Self::Card { .. }
             | Self::Reasoning { .. }
@@ -165,6 +177,9 @@ impl Wire for Part {
                 start,
                 end,
                 n,
+                origin,
+                thread,
+                message_id,
             } => Obj::typed(mode, "citation")
                 .put("label", label.as_str())
                 .opt("chapter", *chapter)
@@ -173,6 +188,9 @@ impl Wire for Part {
                 .opt("start", *start)
                 .opt("end", *end)
                 .opt("n", *n)
+                .some("origin", origin.as_deref())
+                .some("thread", thread.as_deref())
+                .some("messageId", message_id.as_deref())
                 .done(),
             Self::OpenUi { program, components } => Obj::typed(mode, "openui")
                 .put("program", program.as_str())

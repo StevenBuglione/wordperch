@@ -10,6 +10,7 @@ WordPerch brings a household’s Kavita library to the screens people read on. E
 | --- | --- | --- |
 | [Reading experience](../tv-redesign/ux-lockdown-handoff.md) | One Flutter UI across touch, keyboard and remote, the browser reader included. | Check real touch, directional focus, screen readers and reduced motion on target devices. |
 | [WordPerch accounts](platform/independent-accounts.md) | Invitations, recovery, local credentials, browser passkeys and linked OIDC. | Test keychains and handoff on target devices. |
+| [Phone app lock](platform/app-lock.md) | An optional password, Face ID or fingerprint before the phone app opens. | Test Face ID, Touch ID, fingerprints and the app switcher on real phones. |
 | [Server and library](../contributing/rust.md#server-map) | The Rust server authenticates each reader, consults Kavita, prepares editions and owns durable reading data. | Exercise disconnection, access changes and recovery with two readers. |
 | [Study and Intelligence](11-intelligence.md) | Source-based study is available without a model. Provider and voice previews are isolated. | Follow [account and task qualification](intelligence/qualification.md) before enabling any new provider. |
 | [Plugins and core boundary](platform/core-boundary.md) | Core owns identity, reading state, the spoiler fence, consent, receipts and sandboxes. Library, AI and voice become plugins behind versioned contracts. | Retire the local Ollama paths (#271), then put Kavita behind the library contract (#209). |
@@ -22,6 +23,7 @@ WordPerch brings a household’s Kavita library to the screens people read on. E
 | [Agent harness contract](platform/harness-contract.md) | A harness plugin is a recipe plus a Wasm translator with no imports (#310). OpenCode, Codex and Claude run on it, and a plugin can bring another vendor's program. | Try it with a real program once the owner approves one. |
 | [Reading aloud](platform/reading-aloud.md) | Listen can use a speech service the owner connects by address, or a plugin (#309). Readers agree first, and private books are never sent. | Check playback on real devices. |
 | [Plugin UI as data](platform/plugin-ui.md) | Plugins add settings pages, a card on a book's Details and an entry in the reader's More menu as data from a closed catalog. The apps draw it with the kit; every action runs on the server, so nothing runs on a device. | Store rules for each slot with #105. |
+| [Settings on a phone](platform/phone-settings.md) | One page of settings, with Your server for admins (#318). The map of where each earlier page went. | Review tablets, the web and TV. |
 | [Credential vault](platform/credential-vault.md) | Each reader's library accounts and AI keys are sealed on the server under a key of their own, wrapped by the installation key. Clients get a handle and a state, never a value. | Let #172 and #101 read and write their slots. |
 | [Operations](WP-10-OPERATIONS.md) | Build from source and run the local Docker Compose checks. Preserve state, assets and the encryption key. | Rehearse upgrades, rollback and private ingress on the target host. |
 

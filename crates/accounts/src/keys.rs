@@ -226,6 +226,9 @@ const ROUTES: &[(&str, &str, &str)] = &[
     ("GET", "/api/v2/admin/settings", "admin"),
     ("GET", "/api/v2/admin/feedback", "admin"),
     ("GET", "/api/v2/admin/jobs", "admin"),
+    ("GET", "/api/v2/admin/backups", "admin"),
+    ("GET", "/api/v2/admin/alerts", "admin"),
+    ("GET", "/api/v2/admin/server-update", "admin"),
     ("GET", "/api/v2/admin/libraries", "admin"),
     ("GET", "/api/v2/admin/intelligence", "admin"),
     ("GET", "/api/v2/admin/intelligence/usage", "admin"),
@@ -363,6 +366,9 @@ mod tests {
         assert_eq!(scope_for("PATCH", "/api/v2/admin/feedback/f"), Some("admin"));
         assert_eq!(scope_for("POST", "/api/v2/admin/jobs/j/cancel"), Some("admin"));
         assert_eq!(scope_for("POST", "/api/v2/admin/jobs/backup"), Some("admin"));
+        assert_eq!(scope_for("GET", "/api/v2/admin/backups"), Some("admin"));
+        assert_eq!(scope_for("DELETE", "/api/v2/admin/backups/b"), None);
+        assert_eq!(scope_for("POST", "/api/v2/admin/backups/b/restore"), None);
         assert_eq!(scope_for("GET", "/api/v2/books/"), None);
         assert_eq!(scope_for("GET", "/api/v2/books//cover"), None);
         assert_eq!(scope_for("GET", "/api/v2/me/keys"), None);

@@ -17,6 +17,8 @@ impl wordperch_http::Services for Wired {
     type StudySearch = wordperch_study::Study;
     type StudyReading = wordperch_reading::Reading<wordperch_library::Library>;
     type Accounts = wordperch_accounts::Accounts;
+    type AccountsAdminTrust = wordperch_accounts::Accounts;
+    type AccountsDevices = wordperch_accounts::Accounts;
     type AccountsDisplay = wordperch_accounts::Accounts;
     type AccountsHousehold = wordperch_accounts::Accounts;
     type AccountsIdentity = wordperch_accounts::Accounts;
@@ -93,6 +95,7 @@ impl wordperch_http::Services for Wired {
     type McpTools = wordperch_mcp::Mcp;
     type PluginHost = wordperch_plugins::Host;
     type PluginRegistries = wordperch_plugins::registry::Registries;
+    type PluginMarket = wordperch_plugins::market::Market;
     type SpeechChoices = wordperch_speech::Speech;
     type SpeechConnect = wordperch_speech::Speech;
     type VoiceChoices = wordperch_intelligence::Intelligence;
@@ -109,6 +112,7 @@ impl wordperch_http::Services for Wired {
     type AiLedger = wordperch_intelligence::Intelligence;
     type AiPreferences = wordperch_intelligence::Intelligence;
     type AiSettings = wordperch_intelligence::Intelligence;
+    type AiSpaces = wordperch_intelligence::Intelligence;
     type AiStudyModel = wordperch_intelligence::Intelligence;
     type AiStudySettings = wordperch_intelligence::Intelligence;
     type AiStudyStore = wordperch_intelligence::Intelligence;

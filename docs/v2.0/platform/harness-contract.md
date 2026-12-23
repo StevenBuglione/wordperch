@@ -50,7 +50,7 @@ handle: func(input: input) -> list<output>;
 - **`protocol`** lists what the translator may write:
   - `NOTHING`: no input at all.
   - `PROMPT`: the request's text, once, then the end of input.
-  - `LINES`: JSON messages. Each must match one of the listed shapes, in which `$text`, `$number`, `$id` and `$refusal`
+  - `LINES`: JSON messages. Each must match one of the listed shapes, in which `$text`, `$action`, `$number`, `$id` and `$refusal`
     are the only parts that may vary, and `?` marks a field that may be left out. Sandbox, tool and MCP fields are
     fixed values here.
 - **`supply`** is for a program WordPerch doesn't ship a recipe for: its name, vendor and terms, the vendor's https
@@ -68,6 +68,7 @@ Since contract revision 2, two things are required of every agent harness:
   book, the conversation so far with the model that wrote each answer, the passages, and the new message. No program
   resumes a session of its own, so changing models between two messages loses nothing. Long conversations keep the first
   message and the newest ones. The prompt says how many are left out, and `read_conversation` reads them.
+  A chat about a book also gets [what the reader's other chats about it settled](../intelligence/book-space.md).
 
 The contract tests in the SDK check both, for WordPerch's own Claude, Codex and OpenCode plugins too.
 
@@ -93,6 +94,10 @@ writes those. So the server doesn't rely on it:
 installation to answer, and tests these limits with a stand-in for Podman.
 [`crates/plugins/tests/harness_contract.rs`](../../../crates/plugins/tests/harness_contract.rs) has the translator that
 misbehaves on request.
+
+### Where WordPerch's own connectors are
+
+The Claude, Codex and OpenCode translators ship as reviewed packages on the [shelf](plugin-marketplace.md#the-shelf), not in the server binary. One runs only while its plugin is installed and on.
 
 ### Who may add a program
 

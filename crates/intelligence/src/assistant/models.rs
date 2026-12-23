@@ -191,6 +191,7 @@ impl Runner<'_> {
         let request = TaskRequest {
             question: Some(brief.question.clone()),
             about: brief.about.clone(),
+            known: brief.known.clone(),
             earlier: earlier.collect(),
             subject: subject.map(str::to_owned),
             ..TaskRequest::new(
@@ -262,6 +263,7 @@ impl Runner<'_> {
             earlier: chat.history.turns,
             left_out: chat.history.left_out,
             about: chat.about,
+            known: chat.known,
             prose: true,
             ..TaskRequest::new(self.reader, "ask", chat.passages)
         };

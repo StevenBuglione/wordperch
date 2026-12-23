@@ -30,6 +30,7 @@ class HomeRows {
   final Map<String, bool> visible;
   String get stored =>
       visible.entries.map((e) => e.value ? e.key : '-${e.key}').join(',');
+  bool get rearranged => stored != HomeRows.read(null).stored;
   HomeRows show(String id, bool value) => HomeRows._({...visible, id: value});
   HomeRows first(String id) => HomeRows._({id: visible[id]!, ...visible});
   Iterable<String> get shown => visible.keys.where((key) => visible[key]!);

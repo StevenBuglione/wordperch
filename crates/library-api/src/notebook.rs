@@ -103,6 +103,8 @@ pub trait Notebook<D: Db> {
     fn recent_notes(db: &D::Conn, principal: &str, limit: i32) -> Result<Vec<Note>, D::Failure>;
     fn cards(db: &D::Conn, principal: &str, due: bool, limit: i32, now: i64) -> Result<Vec<Card>, D::Failure>;
     fn cards_due(db: &D::Conn, principal: &str, now: i64) -> Result<i64, D::Failure>;
+    fn notes_due(db: &D::Conn, principal: &str, book: &str, now: i64) -> Result<Vec<String>, D::Failure>;
+    fn book_of_review(db: &D::Conn, principal: &str, review: &str) -> Result<Option<String>, D::Failure>;
     fn grade(db: &D::Conn, principal: &str, input: &Grade, now: i64) -> Result<Review, D::Failure>;
     fn forms() -> serde_json::Value;
     fn entries(

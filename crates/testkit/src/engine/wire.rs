@@ -55,7 +55,16 @@ pub(super) fn serve(engine: &str, stream: UnixStream, state: &Mutex<State>) -> s
     let mut writer = stream;
     while let Some(request) = read_request(&mut reader)? {
         let answer = routes::route(engine, &request, state);
+        let created = request.line() == "POST /containers/create";
         lock(state).requests.push(request);
+        let delay = lock(state).creating.filter(|_| created);
+        if let Some(delay) = delay {
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "each fake engine connection is served on a thread of its own"
+            )]
+            std::thread::sleep(delay);
+        }
         if let Some(attach) = answer.attach {
             return attached(&attach, answer.hold.is_some(), &mut reader, &mut writer, state);
         }

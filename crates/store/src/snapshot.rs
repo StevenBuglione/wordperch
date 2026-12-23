@@ -1,5 +1,10 @@
+#[cfg(test)]
+mod decisions;
+mod originals;
+mod reset;
+
 use std::fs::{self, DirBuilder, File};
-use std::io::{self, Read as _, Write as _};
+use std::io::{self, Read as _};
 use std::os::unix::fs::{DirBuilderExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 
@@ -11,6 +16,11 @@ use crate::error::{SchemaError, StoreError};
 use crate::history;
 use crate::migration::Migration;
 use crate::store::{DATABASE_FILE, Store};
+
+use originals::{check_original, copy_originals, digests_in, original_digests, original_path};
+pub(crate) use originals::{missing_originals, put_back_originals};
+use reset::reset;
+pub(crate) use reset::{ADDED_TODAY, KEPT_TODAY};
 
 pub const MANIFEST_FILE: &str = "manifest.json";
 pub const STAGING_PREFIX: &str = ".wordperch-snapshot-";
@@ -115,10 +125,27 @@ fn quoted(text: &str) -> String {
     serde_json::Value::String(text.to_owned()).to_string()
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Sources<'a> {
+    pub assets: Option<&'a Path>,
+    pub earlier: Option<&'a Path>,
+}
+
 pub fn write(
     store: &Store,
     destination: &Path,
     assets: Option<&Path>,
+    step: &mut dyn FnMut(u64, u64) -> bool,
+    captured_at: &dyn Fn() -> String,
+) -> Result<Manifest, SnapshotError> {
+    let sources = Sources { assets, earlier: None };
+    write_from(store, destination, sources, step, captured_at)
+}
+
+pub fn write_from(
+    store: &Store,
+    destination: &Path,
+    Sources { assets, earlier }: Sources<'_>,
     step: &mut dyn FnMut(u64, u64) -> bool,
     captured_at: &dyn Fn() -> String,
 ) -> Result<Manifest, SnapshotError> {
@@ -134,7 +161,9 @@ pub fn write(
             return Err(SnapshotError::Stopped);
         }
         let originals = match assets {
-            Some(assets) => copy_originals(&file, assets, staging, &mut |copied| step(1 + copied, 1 + count))?,
+            Some(assets) => copy_originals(&file, assets, earlier, staging, &mut |copied| {
+                step(1 + copied, 1 + count)
+            })?,
             None => Vec::new(),
         };
         let schema = inspect(&file)?;
@@ -153,7 +182,31 @@ pub fn write(
     })
 }
 
-pub fn verify(source: &Path) -> Result<Manifest, SnapshotError> {
+pub fn space_needed(store: &Store, Sources { assets, earlier }: Sources<'_>) -> Result<u64, SnapshotError> {
+    let (database, digests) = store.read(|db| {
+        let pages: i64 = db.query_row("PRAGMA page_count", [], |r| r.get(0))?;
+        let size: i64 = db.query_row("PRAGMA page_size", [], |r| r.get(0))?;
+        let bytes = u64::try_from(pages.saturating_mul(size)).unwrap_or(0);
+        Ok::<_, SnapshotError>((bytes, digests_in(db)?))
+    })?;
+    let Some(assets) = assets else {
+        return Ok(database);
+    };
+    let new = digests
+        .iter()
+        .filter(|sha| !earlier.is_some_and(|folder| is_regular(&folder.join("originals").join(format!("{sha}.epub")))));
+    Ok(new.fold(database, |total, sha| {
+        let path = assets.join("originals").join(format!("{sha}.epub"));
+        total.saturating_add(fs::metadata(path).map_or(0, |found| found.len()))
+    }))
+}
+
+pub fn free_space(folder: &Path) -> io::Result<u64> {
+    let found = rustix::fs::statvfs(folder)?;
+    Ok(found.f_bavail.saturating_mul(found.f_frsize))
+}
+
+pub fn read_manifest(source: &Path) -> Result<Manifest, SnapshotError> {
     let file = source.join(DATABASE_FILE);
     let manifest = source.join(MANIFEST_FILE);
     check(
@@ -164,7 +217,12 @@ pub fn verify(source: &Path) -> Result<Manifest, SnapshotError> {
         (1..=4_000_000).contains(&fs::metadata(&manifest)?.len()),
         "Invalid database backup manifest size.",
     )?;
-    let info = Manifest::parse(&fs::read_to_string(&manifest)?)?;
+    Manifest::parse(&fs::read_to_string(&manifest)?)
+}
+
+pub fn verify(source: &Path) -> Result<Manifest, SnapshotError> {
+    let info = read_manifest(source)?;
+    let file = source.join(DATABASE_FILE);
     let size = fs::metadata(&file)?.len();
     check(
         (1..=2).contains(&info.format) && info.bytes > 0 && info.bytes == size && info.sha256 == file_digest(&file)?,
@@ -196,94 +254,32 @@ pub fn restore(source: &Path, destination: &Path, migrations: &[Migration]) -> R
     let info = verify(source)?;
     publish(destination, |staging| {
         let file = staging.join(DATABASE_FILE);
-        copy_new(&source.join(DATABASE_FILE), &file)?;
-        fs::set_permissions(&file, fs::Permissions::from_mode(0o600))?;
-        check(
-            file_digest(&file)? == info.sha256,
-            "The database snapshot changed during restore.",
-        )?;
+        copy_database(source, &info, &file)?;
         if info.format == 2 {
             check(
-                copy_originals(&file, source, staging, &mut |_| true)? == info.originals,
+                copy_originals(&file, source, None, staging, &mut |_| true)? == info.originals,
                 "An EPUB changed during restore.",
             )?;
         }
-        let rows = history::history(&open_immutable(&file)?)?.unwrap_or_default();
-        history::newer(&rows, migrations)?;
-        reset(&file)?;
-        inspect(&file)?;
+        settle_database(&file, migrations)?;
         Ok(info.clone())
     })
 }
 
-fn reset(file: &Path) -> Result<(), SnapshotError> {
-    let mut db = Connection::open(file)?;
-    let tx = db.transaction()?;
-    tx.execute_batch("PRAGMA defer_foreign_keys=ON")?;
-    let table = |name: &str| -> rusqlite::Result<bool> {
-        Ok(tx
-            .query_row(
-                "SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?",
-                [name],
-                |_| Ok(()),
-            )
-            .optional()?
-            .is_some())
-    };
-    for name in [
-        "admin_session",
-        "bootstrap_challenge",
-        "library_replacement_review",
-        "shared_reading_receipt",
-        "shared_reading",
-        "voice_bookmark_turn",
-        "display_command_receipt",
-        "display_reader_session",
-        "display_device",
-        "display_pairing",
-        "reading_evidence_writer",
-        "account_session",
-        "account_invitation",
-        "reader_session",
-        "local_provider_grant",
-    ] {
-        if table(name)? {
-            tx.execute(&format!("DELETE FROM {name}"), [])?;
-        }
-    }
-    if table("ai_operation")? {
-        tx.execute(
-            "UPDATE ai_operation SET state='unknown',finished_at=unixepoch() WHERE finished_at IS NULL",
-            [],
-        )?;
-    }
-    if table("ai_card_review")? {
-        tx.execute("DELETE FROM ai_card_action", [])?;
-        tx.execute("UPDATE ai_card_review SET id=lower(hex(randomblob(16)))", [])?;
-    }
-    if table("metadata_schedule")? {
-        tx.execute(
-            "UPDATE metadata_schedule SET paused=1,etag=lower(hex(randomblob(16)))",
-            [],
-        )?;
-        tx.execute(
-            "UPDATE metadata_job SET state='blocked',fence=NULL,reason='restored_work_requires_review' \
-             WHERE state IN ('queued','running')",
-            [],
-        )?;
-    }
-    if table("server_job")? {
-        tx.execute("DELETE FROM server_job", [])?;
-    }
-    if table("study_prompt_job")? {
-        tx.execute(
-            "UPDATE study_prompt_job SET state='failed',fence=NULL,reason='restored_work_requires_review' \
-             WHERE state IN ('queued','running')",
-            [],
-        )?;
-    }
-    tx.commit()?;
-    db.query_row("PRAGMA journal_mode=DELETE", [], |_| Ok(()))?;
+pub(crate) fn copy_database(source: &Path, info: &Manifest, file: &Path) -> Result<(), SnapshotError> {
+    copy_new(&source.join(DATABASE_FILE), file)?;
+    fs::set_permissions(file, fs::Permissions::from_mode(0o600))?;
+    check(
+        file_digest(file)? == info.sha256,
+        "The database snapshot changed during restore.",
+    )
+}
+
+pub(crate) fn settle_database(file: &Path, migrations: &[Migration]) -> Result<(), SnapshotError> {
+    let rows = history::history(&open_immutable(file)?)?.unwrap_or_default();
+    history::newer(&rows, migrations)?;
+    reset(file)?;
+    inspect(file)?;
     Ok(())
 }
 
@@ -313,7 +309,7 @@ pub fn inspect(path: &Path) -> Result<i32, SnapshotError> {
     version.ok_or(SnapshotError::Check("The snapshot has no WordPerch migrations."))
 }
 
-fn open_immutable(path: &Path) -> Result<Connection, SnapshotError> {
+pub(crate) fn open_immutable(path: &Path) -> Result<Connection, SnapshotError> {
     let absolute = std::path::absolute(path)?;
     let mut uri = String::from("file:");
     for c in absolute.to_string_lossy().chars() {
@@ -331,110 +327,8 @@ fn open_immutable(path: &Path) -> Result<Connection, SnapshotError> {
     )?)
 }
 
-fn original_digests(database: &Path) -> Result<Vec<String>, SnapshotError> {
-    let db = open_immutable(database)?;
-    let table = |name: &str| -> Result<bool, SnapshotError> {
-        Ok(db
-            .query_row(
-                "SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?",
-                [name],
-                |_| Ok(()),
-            )
-            .optional()?
-            .is_some())
-    };
-    if !table("reading_edition")? {
-        return Ok(Vec::new());
-    }
-    let kept = if table("offline_original")? {
-        " WHERE source_sha256 NOT IN (SELECT sha256 FROM offline_original WHERE evicted_at IS NOT NULL)"
-    } else {
-        ""
-    };
-    let digests = db
-        .prepare(&format!(
-            "SELECT DISTINCT source_sha256 FROM reading_edition{kept} ORDER BY source_sha256"
-        ))?
-        .query_map([], |r| r.get(0))?
-        .collect::<Result<_, _>>()?;
-    Ok(digests)
-}
-
-fn original_path(root: &Path, sha: &str) -> Result<PathBuf, SnapshotError> {
-    check(
-        sha.len() == 64 && sha.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')),
-        "Invalid edition digest in snapshot.",
-    )?;
-    let folder = root.join("originals");
-    check(
-        fs::symlink_metadata(&folder).is_ok_and(|m| m.is_dir()),
-        "The originals directory is missing or is a symlink.",
-    )?;
-    Ok(folder.join(format!("{sha}.epub")))
-}
-
 pub(crate) fn is_regular(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|m| m.is_file())
-}
-
-fn check_original(path: &Path, sha: &str) -> Result<u64, SnapshotError> {
-    check(is_regular(path), "A referenced original EPUB is missing.")?;
-    let size = fs::metadata(path)?.len();
-    check(
-        (1..=MAX_ORIGINAL_BYTES).contains(&size) && file_digest(path)? == sha,
-        "A referenced original EPUB does not match its edition digest.",
-    )?;
-    Ok(size)
-}
-
-fn copy_originals(
-    database: &Path,
-    source: &Path,
-    staging: &Path,
-    copied: &mut dyn FnMut(u64) -> bool,
-) -> Result<Vec<Original>, SnapshotError> {
-    let folder = staging.join("originals");
-    DirBuilder::new().mode(0o700).create(&folder)?;
-    let mut originals = Vec::new();
-    for (index, sha) in original_digests(database)?.into_iter().enumerate() {
-        let from = original_path(source, &sha)?;
-        let target = folder.join(format!("{sha}.epub"));
-        check(
-            is_regular(&from) && (1..=MAX_ORIGINAL_BYTES).contains(&fs::metadata(&from)?.len()),
-            "A referenced original EPUB is missing or too large.",
-        )?;
-        copy_bounded(&from, &target)?;
-        fs::set_permissions(&target, fs::Permissions::from_mode(0o600))?;
-        originals.push(Original {
-            bytes: check_original(&target, &sha)?,
-            sha256: sha,
-        });
-        if !copied(u64::try_from(index).unwrap_or(u64::MAX) + 1) {
-            return Err(SnapshotError::Stopped);
-        }
-    }
-    Ok(originals)
-}
-
-fn copy_bounded(from: &Path, to: &Path) -> Result<(), SnapshotError> {
-    let mut input = File::open(from)?;
-    let mut output = File::create(to)?;
-    let mut buffer = vec![0u8; 32 * 1024];
-    let mut total = 0u64;
-    loop {
-        let count = input.read(&mut buffer)?;
-        if count == 0 {
-            break;
-        }
-        total += u64::try_from(count).unwrap_or(u64::MAX);
-        check(
-            total <= MAX_ORIGINAL_BYTES,
-            "A referenced original EPUB grew during the snapshot.",
-        )?;
-        output.write_all(filled(&buffer, count)?)?;
-    }
-    output.flush()?;
-    Ok(())
 }
 
 pub fn file_digest(path: &Path) -> io::Result<String> {

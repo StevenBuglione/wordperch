@@ -23,8 +23,8 @@ fn tool_lists_match_the_vectors() {
     let lists = &v["lists"];
     let reader = tools::tool_list(&tools::agent_tools(false));
     let changes = tools::tool_list(&tools::agent_tools(true));
-    let turn = tools::tool_list(&tools::turn_tools(true));
-    let open = tools::tool_list(&tools::turn_tools(false));
+    let turn = tools::tool_list(&tools::turn_tools(true, false));
+    let open = tools::tool_list(&tools::turn_tools(false, false));
     assert_eq!(reader.to_string(), lists["reader"].to_string());
     assert_eq!(changes.to_string(), lists["allowChanges"].to_string());
     assert_eq!(turn.to_string(), lists["turn"].to_string());
@@ -80,7 +80,10 @@ fn served(name: &str, request: &Value) -> (u16, String) {
         }
         Some("Bearer <reader token>") => Caller::Agent { allow_changes: false },
         Some("Bearer <changes token>") => Caller::Agent { allow_changes: true },
-        Some("Bearer <turn token>") => Caller::Turn { book: true },
+        Some("Bearer <turn token>") => Caller::Turn {
+            book: true,
+            acts: false,
+        },
         _ => return (401, rpc::UNAUTHORIZED.into()),
     };
     let bytes = body(request);
@@ -112,8 +115,10 @@ fn replies_match_the_vectors() {
 fn the_tool_list_is_valid_mcp() {
     for (offered, count) in [
         (tools::agent_tools(true), 10),
-        (tools::turn_tools(true), 8),
-        (tools::turn_tools(false), 2),
+        (tools::turn_tools(true, false), 12),
+        (tools::turn_tools(true, true), 21),
+        (tools::turn_tools(false, false), 2),
+        (tools::turn_tools(false, true), 2),
     ] {
         let list = tools::tool_list(&offered);
         let parsed: rmcp::model::ListToolsResult = serde_json::from_value(list).expect("MCP's ListToolsResult");
@@ -123,9 +128,47 @@ fn the_tool_list_is_valid_mcp() {
 
 #[test]
 fn a_turns_tools_are_named_and_titled_without_cards() {
-    assert_eq!(tools::turn_names(true).len(), 8);
-    assert_eq!(tools::turn_names(false), ["search_library", "read_conversation"]);
-    assert!(!tools::turn_names(true).contains(&"render_card"));
+    assert_eq!(tools::turn_names(true, false).len(), 12);
+    assert!(
+        tools::turn_tools(true, false)
+            .iter()
+            .all(|tool| tool.write == (tool.name == "remember"))
+    );
+    assert_eq!(tools::turn_names(false, false), ["search_library", "read_conversation"]);
+    assert!(!tools::turn_names(true, true).contains(&"render_card"));
     assert_eq!(tools::turn_title("search_book"), "Search the book");
     assert_eq!(tools::turn_title("elsewhere"), "Looked it up");
+}
+
+#[test]
+fn an_agent_is_offered_actions_only_while_the_reader_can_be_moved() {
+    let acts = [
+        "pause_reading",
+        "continue_reading",
+        "go_back",
+        "go_forward",
+        "go_to_chapter",
+        "return_to_place",
+        "bookmark_passage",
+        "write_note",
+        "undo_last",
+    ];
+    let offered = tools::turn_names(true, true);
+    assert_eq!(offered.get(12..), Some(&acts[..]));
+    for tool in tools::turn_tools(true, true) {
+        let writes = acts.contains(&tool.name) || tool.name == "remember";
+        assert_eq!(tool.write, writes, "{}", tool.name);
+        assert_eq!(tool.schema["additionalProperties"], false, "{}", tool.name);
+    }
+    let call = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"go_back","arguments":{}}}"#;
+    let ask = |acts| rpc::handle(None, false, &parse(call.as_bytes()), Caller::Turn { book: true, acts });
+    assert!(matches!(ask(true), Outcome::Call(_)));
+    assert!(matches!(ask(false), Outcome::Reply(Reply { body: Some(body), .. }) if body.contains("Unknown tool")));
+    for allow_changes in [true, false] {
+        let agent = rpc::handle(None, false, &parse(call.as_bytes()), Caller::Agent { allow_changes });
+        assert!(
+            matches!(agent, Outcome::Reply(_)),
+            "a token of the reader's own never moves them"
+        );
+    }
 }

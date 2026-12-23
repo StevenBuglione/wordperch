@@ -97,8 +97,9 @@ const BY_EDITION_AFTER: [&str; 4] = [
     "reader_chapter_completion",
 ];
 
-const BY_BOOK: [&str; 7] = [
+const BY_BOOK: [&str; 8] = [
     "voice_bookmark_turn",
+    "voice_action",
     "reader_bookmark",
     "ai_operation",
     "ai_book_policy",
@@ -107,7 +108,8 @@ const BY_BOOK: [&str; 7] = [
     "ai_thread",
 ];
 
-const BY_BOOK_AFTER: [&str; 10] = [
+const BY_BOOK_AFTER: [&str; 11] = [
+    "reader_open_edition",
     "reader_book_mark",
     "reading_app_download",
     "agent_activity",
@@ -175,7 +177,9 @@ pub fn forget_book<L: wordperch_reading_api::library::Library<wordperch_store::S
     Ok(())
 }
 
-const PERSONAL: [&str; 74] = [
+const PERSONAL: [&str; 79] = [
+    "admin_account",
+    "ai_forgotten",
     "metadata_schedule",
     "metadata_batch",
     "metadata_unbound_import",
@@ -186,6 +190,7 @@ const PERSONAL: [&str; 74] = [
     "confirmed_reading_range",
     "reader_chapter_completion",
     "reader_note",
+    "reader_open_edition",
     "reader_bookmark",
     "note_search_fts",
     "saved_study_note",
@@ -207,6 +212,7 @@ const PERSONAL: [&str; 74] = [
     "reading_evidence_writer",
     "local_provider_grant",
     "voice_bookmark_turn",
+    "voice_action",
     "ai_operation",
     "ai_book_policy",
     "ai_preference",
@@ -247,10 +253,21 @@ const PERSONAL: [&str; 74] = [
     "reader_shelf_book",
     "reader_shelf",
     "server_job",
+    "ai_memory",
     "ai_message",
     "ai_thread",
     "ai_task",
 ];
+
+fn record_withdrawn_keys(db: &Connection, principal: &str) -> rusqlite::Result<()> {
+    db.execute(
+        "INSERT INTO installation_audit(action,occurred_at)
+         SELECT ?2||id,unixepoch() FROM api_key WHERE principal_id=?1
+         UNION ALL SELECT ?2||id,unixepoch() FROM reading_app_password WHERE principal_id=?1",
+        [principal, wordperch_store::replace::KEY_WITHDRAWN],
+    )?;
+    Ok(())
+}
 
 pub fn delete_profile(db: &Connection, principal: &str) -> Result<()> {
     db.execute_batch("PRAGMA defer_foreign_keys=ON")?;
@@ -266,6 +283,7 @@ pub fn delete_profile(db: &Connection, principal: &str) -> Result<()> {
         "DELETE FROM automation_delivery WHERE automation_id IN (SELECT id FROM automation WHERE principal_id=?)",
         [principal],
     )?;
+    record_withdrawn_keys(db, principal)?;
     for table in PERSONAL {
         delete_where(db, table, "principal_id", "", &[principal])?;
     }

@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/picker.dart'
     if (dart.library.js_interop) '../../data/web_picker.dart';
 import '../i18n/language.dart';
+import '../market/plugins_page.dart';
+import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
 import 'disclosures.dart';
@@ -19,6 +21,18 @@ class OwnerIntelligence extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      if (displayOf(context).readerChrome)
+        PhoneGroup([
+          PhoneRow(
+            context.words.marketManageAi,
+            subtitle: context.words.marketManageAiHelp,
+            leading: const PreferenceIcon('plugins', Icons.extension_outlined),
+            onTap: () => openPreference<void>(
+              context,
+              PluginsPage(api, custom: !displayOf(context).mobile),
+            ),
+          ),
+        ]),
       ContainerStatus(api),
       OwnerSection(api, Operation.adminSettings, (c, value, page) {
         final operator = value['codexOperator'] == true;
@@ -69,37 +83,46 @@ class OwnerIntelligence extends StatelessWidget {
         }
 
         final open = value['readerOpenCode'] as Json?;
+        final phone = displayOf(c).readerChrome;
+        bool asks(String key, String offered) =>
+            !phone || value[offered] == true && value[key] != true;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (open != null) _OpenModels(open, update),
-            section(context.words.adminClaudeReaders),
-            gate(
-              'Allow readers to connect their own Claude plan',
-              'claudeReaders',
-              value['claudeOffered'] == true,
-              claudeTerms,
-            ),
-            section(context.words.adminCodexOperator),
-            gate(
-              'Allow the operator’s ChatGPT plan through Codex',
-              'codexOperator',
-              value['codexOffered'] == true,
-              codexTerms,
-            ),
-            section(context.words.adminVoiceAgents),
-            gate(
-              'Allow the operator’s ChatGPT voice through Codex',
-              'codexVoice',
-              operator,
-              voiceTerms,
-            ),
+            if (asks('claudeReaders', 'claudeOffered')) ...[
+              section(context.words.adminClaudeReaders),
+              gate(
+                'Allow readers to connect their own Claude plan',
+                'claudeReaders',
+                value['claudeOffered'] == true,
+                claudeTerms,
+              ),
+            ],
+            if (asks('codexOperator', 'codexOffered')) ...[
+              section(context.words.adminCodexOperator),
+              gate(
+                'Allow the operator’s ChatGPT plan through Codex',
+                'codexOperator',
+                value['codexOffered'] == true,
+                codexTerms,
+              ),
+            ],
+            if (!phone || operator) ...[
+              section(context.words.adminVoiceAgents),
+              gate(
+                'Allow the operator’s ChatGPT voice through Codex',
+                'codexVoice',
+                operator,
+                voiceTerms,
+              ),
+            ],
           ],
         );
       }),
       VoiceServicePanel(api),
       SpeechServicePanel(api),
-      MetadataJobs(api),
+      if (!displayOf(context).mobile) MetadataJobs(api),
     ],
   );
 }
@@ -133,27 +156,28 @@ class _OpenModels extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PhoneGroup([
-            PhoneToggle(
-              w.adminOpencodeSwitch,
-              open['on'] == true,
-              fixed ? null : allow,
+          if (open['on'] != true && !fixed)
+            PhoneGroup([
+              PhoneToggle(w.adminOpenRouterSwitch, false, allow),
+            ], footer: w.adminOpenRouterNote),
+          if (open['on'] == true)
+            PhoneGroup(
+              [
+                PhoneRow(
+                  w.settingsFreeModel,
+                  value: model ?? w.settingsNotSet,
+                  onTap: fixed ? null : () => change(context),
+                ),
+                if (!fixed)
+                  PhoneRow(
+                    w.adminFindFreeModels,
+                    disclosure: false,
+                    tint: Tones.of(context).accent,
+                    onTap: openFreeModels,
+                  ),
+              ],
+              footer: fixed ? '$freeTrade ${w.adminOpencodeFixed}' : freeTrade,
             ),
-          ], footer: openNote),
-          PhoneGroup([
-            PhoneRow(
-              w.settingsFreeModel,
-              value: model ?? w.settingsNotSet,
-              onTap: fixed ? null : () => change(context),
-            ),
-            if (!fixed)
-              PhoneRow(
-                w.adminFindFreeModels,
-                disclosure: false,
-                tint: Tones.of(context).accent,
-                onTap: openFreeModels,
-              ),
-          ], footer: fixed ? '$freeTrade ${w.adminOpencodeFixed}' : freeTrade),
         ],
       );
     }

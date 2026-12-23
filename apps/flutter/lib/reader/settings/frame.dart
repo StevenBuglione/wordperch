@@ -68,26 +68,14 @@ class _SettingsFrameState extends State<SettingsFrame> {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final tv = d.couch;
-    final compact = d.mobile;
     final sections = widget.sections;
     final current =
         sections.where((e) => e.id == chosen).firstOrNull ?? sections.first;
     void select(SettingsSection item, {bool preview = false}) {
-      if (item.external || compact) {
+      if (item.external) {
         if (!preview) {
-          final inSheet =
-              compact && ModalRoute.of(context) is ModalBottomSheetRoute;
           unawaited(
-            compact
-                ? Navigator.of(context).push(
-                    SettingsDetail<void>(
-                      sheet: inSheet && !item.external,
-                      builder: (_) => item.page,
-                      settings: RouteSettings(arguments: item.location),
-                      reduced: MediaQuery.disableAnimationsOf(context),
-                    ),
-                  )
-                : showPage<void>(context, item.page, location: item.location),
+            showPage<void>(context, item.page, location: item.location),
           );
         }
         return;
@@ -101,11 +89,9 @@ class _SettingsFrameState extends State<SettingsFrame> {
     final menu = SettingsMenu(
       sections,
       widget.name,
-      selected: compact ? null : current.id,
+      selected: current.id,
       select: select,
     );
-    if (compact && widget.initial == current.id) return current.page;
-    if (compact) return menu;
     final margin = tv
         ? d.w * .047
         : d.w < 900

@@ -4,14 +4,19 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/api/models.g.dart';
 import 'package:wordperch_playground/data/voice_agents.dart';
+import 'package:wordperch_playground/data/voice_receipts.dart';
 import 'package:wordperch_playground/data/voice_wire.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/voice/conversation.dart';
+import 'package:wordperch_playground/reader/voice/deeds.dart';
 import 'package:wordperch_playground/reader/voice/status.dart';
 
 import 'support/voice.dart';
+import 'voice_deeds_test.dart' show Hands;
 
 const w = ReaderStrings('en');
 const at = (bookId: 'book', href: 'chapter', offset: 4);
@@ -241,6 +246,33 @@ void main() {
     expect(socket.incoming.isClosed, isTrue);
     expect(socket.sent, isEmpty);
   });
+  test(
+    'a talk that can act says so and never offers what it cannot do',
+    () async {
+      final socket = Socket();
+      final deeds = VoiceDeeds(
+        Hands(),
+        VoiceReceipts(
+          Api(
+            Uri.parse('https://books.test'),
+            client: MockClient((_) async => http.Response('{}', 404)),
+          ),
+        ),
+        until: 9,
+      );
+      final session = Conversation(
+        () async => socket,
+        audio,
+        homeVoice(actions: ['note', 'delete', 'bookmark']),
+        deeds: deeds,
+      );
+      await session.start(at);
+      final open = socket.sent.single as Map<String, dynamic>;
+      expect((open['tracked'], open['until']), (true, 9));
+      expect(open['actions'], ['note', 'bookmark']);
+      session.dispose();
+    },
+  );
   test('text frames follow the contract and unknown ones are ignored', () {
     expect(
       jsonDecode(

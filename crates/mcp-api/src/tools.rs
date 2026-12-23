@@ -10,6 +10,7 @@ pub const CHAPTER_CHARS: i32 = 12_000;
 
 pub const MESSAGE_CHARS: i32 = 8_000;
 
+pub const KINDS: [&str; 4] = ["interest", "view", "question", "settled"];
 pub const CARDS: [&str; 5] = ["quiz", "compare", "timeline", "character", "recap"];
 
 pub const MAX_CARD: usize = 16 * 1024;
@@ -52,7 +53,7 @@ impl Tool {
 pub trait Tools<D: Db> {
     fn explain(reason: &str) -> String;
 
-    fn turn_names(book: bool) -> Vec<&'static str>;
+    fn turn_names(book: bool, acts: bool) -> Vec<&'static str>;
 
     fn turn_title(name: &str) -> &'static str;
 }

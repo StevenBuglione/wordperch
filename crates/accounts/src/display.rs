@@ -114,14 +114,16 @@ pub fn redeem(db: &Transaction<'_>, id: &str, proof: &str, now: i64) -> Result<(
         permissions: None,
     };
     db.execute(
-        "INSERT INTO display_device VALUES(?,?,?,?,?)
-         ON CONFLICT(id) DO UPDATE SET verifier=excluded.verifier, expires_at=excluded.expires_at",
+        "INSERT INTO display_device(id,principal_id,name,verifier,expires_at,last_active_at) VALUES(?,?,?,?,?,?)
+         ON CONFLICT(id) DO UPDATE SET verifier=excluded.verifier, expires_at=excluded.expires_at,
+         last_active_at=excluded.last_active_at",
         params![
             device.id,
             principal,
             device.name,
             verifier(&token).as_slice(),
-            device.expires_at
+            device.expires_at,
+            now
         ],
     )?;
     db.execute(

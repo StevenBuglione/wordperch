@@ -43,11 +43,6 @@ impl wordperch_library_api::notes::Notes<Sqlite> for crate::Library {
     }
 
     #[inline]
-    fn newest_edition(db: &Connection, book: &str, principal: &str) -> rusqlite::Result<Option<String>> {
-        super::newest_edition(db, book, principal)
-    }
-
-    #[inline]
     fn chapter(db: &Connection, edition: &str, href: &str) -> rusqlite::Result<Option<i32>> {
         super::chapter(db, edition, href)
     }
