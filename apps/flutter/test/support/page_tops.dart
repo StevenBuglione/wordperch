@@ -1,0 +1,193 @@
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/ui/typography.dart';
+
+import 'page_measure.dart';
+import 'phone_pages.dart';
+import 'phone_tour.dart';
+
+const _above = 59.0, _below = 34.0, _backdrop = 700.0;
+final _pictures = Platform.environment['PAGE_PICTURES'];
+final _appearance = Platform.environment['PAGE_APPEARANCE'] ?? 'DARK';
+
+String _span(Piece piece) =>
+    '${piece.name} (${piece.place.top.round()} to '
+    '${piece.place.bottom.round()})';
+
+bool _solid(Piece piece) => piece.place.height < _backdrop;
+
+List<String> _covered(PageMeasure page, Size screen, {required bool atTop}) {
+  final area = switch (page.scroll) {
+    final scroll? => placeOf(scroll)!,
+    _ => Offset.zero & screen,
+  };
+  final near = math.min(area.height / 2, 200);
+  final scrolling = page.content.where((p) => p.scrolls && _solid(p)).toList();
+  final fixed = page.content
+      .where((p) => !p.scrolls && p.name != 'a picture')
+      .followedBy(page.bars)
+      .toList();
+  final wrong = <String>[];
+  for (final bar in fixed) {
+    final beside = atTop
+        ? bar.place.center.dy < area.top + near
+        : bar.place.center.dy > area.bottom - near;
+    if (!beside) continue;
+    for (final piece in scrolling) {
+      if (_overlap(piece, bar)) {
+        wrong.add('${_span(piece)} is under ${_span(bar)}');
+      }
+    }
+  }
+  final placed = atTop
+      ? fixed.where((p) => p.name != 'a button')
+      : const <Piece>[];
+  for (final piece in [...scrolling, ...placed]) {
+    if (atTop && piece.place.top < _above - 1) {
+      wrong.add('${_span(piece)} is under the status bar');
+    }
+    final reach = piece.scrolls && atTop ? double.infinity : screen.height;
+    if (piece.place.bottom > reach - _below + (piece.scrolls ? 1 : 11)) {
+      wrong.add('${_span(piece)} is under the home indicator');
+    }
+  }
+  return wrong;
+}
+
+bool _overlap(Piece piece, Piece bar) {
+  final shared = piece.place.intersect(bar.place);
+  return shared.height > 1 && (piece.name != 'a picture' || shared.width > 1);
+}
+
+List<String> _low(WidgetTester tester) => [
+  for (final title in find.byType(PhoneTitle).hitTestable().evaluate())
+    if (placeOf(title) case final place? when place.top > _above + 24)
+      '"${(title.widget as PhoneTitle).label}" starts low, at ${place.top.round()}',
+];
+
+List<String> _cut(PageMeasure measure) {
+  final position = measure.position, page = measure.page;
+  if (position == null || page == null || !measure.wholePage) return const [];
+  if (position.maxScrollExtent <= position.minScrollExtent) return const [];
+  final area = placeOf(measure.scroll!)!;
+  return [
+    if (area.top > page.top + 1 && !measure.unclipped)
+      'scrolling stops at ${area.top.round()}, below the top',
+    if (area.bottom < page.bottom - 1 && !measure.unclipped)
+      'scrolling stops at ${area.bottom.round()}, above the bottom',
+  ];
+}
+
+void checkPageTops(Size screen, {double textScale = 1}) {
+  setUpAll(PhoneTour.loadFonts);
+  final seen = <String>{};
+  var opened = 0;
+  for (final (index, page) in phonePages.indexed) {
+    testWidgets('${page.name} clears its bars', (tester) async {
+      await PhoneTour.run(
+        tester,
+        (tour) async {
+          Future<void> photograph(String moment) async {
+            if (_pictures == null) return;
+            final name = page.name.replaceAll(RegExp('[^A-Za-z0-9]+'), '-');
+            await tour.photograph(
+              '$_pictures/${'$index'.padLeft(3, '0')}-$name-$moment.png',
+            );
+          }
+
+          await page.open(tour);
+          await tour.loadPictures();
+          final found = <String>[];
+          var measure = PageMeasure(tester);
+          final position = measure.position;
+          final upward = measure.direction == AxisDirection.up;
+          Future<void> reach({required bool top}) async {
+            if (position == null) return;
+            for (var i = 0; i < 6; i++) {
+              final end = top == upward
+                  ? position.maxScrollExtent
+                  : position.minScrollExtent;
+              position.jumpTo(
+                end.isFinite
+                    ? end
+                    : position.pixels + position.viewportDimension,
+              );
+              await tour.settle(3);
+            }
+            measure = PageMeasure(tester);
+          }
+
+          await photograph('rest');
+          if (upward) await reach(top: true);
+          found
+            ..addAll(_covered(measure, screen, atTop: true))
+            ..addAll(_low(tester))
+            ..addAll(page.flows ? _cut(measure) : const []);
+          seen.addAll(measure.kinds);
+          if (position != null && position.maxScrollExtent > 0) {
+            position.jumpTo(math.min(90, position.maxScrollExtent));
+            await tour.settle(3);
+            measure = PageMeasure(tester);
+            if (page.flows) {
+              found.addAll(measure.bands.map((b) => '$b is behind a bar'));
+            }
+            await photograph('scrolled');
+          }
+          await reach(top: false);
+          await photograph('end');
+          found.addAll(_covered(measure, screen, atTop: false));
+          expect(
+            found,
+            isEmpty,
+            reason: '${page.name}: ${found.toSet().join('; ')}',
+          );
+          opened++;
+        },
+        screen: screen,
+        textScale: textScale,
+        appearance: _appearance,
+        state: page.state,
+        signedOut: page.signedOut,
+        welcomed: page.welcomed,
+        path: page.path,
+        layout: page.layout,
+        replies: page.replies,
+      );
+    });
+  }
+  test('Every page in the source is opened or named', () {
+    if (opened < phonePages.length) return;
+    expect(pageClasses().difference(seen), unopened.keys.toSet());
+  });
+}
+
+final _frame = RegExp(
+  r'(?<![\w.])(?:Scaffold|PreferencePage|PhoneSettingsPage|Subpage|MarketPage'
+  r'|AccountPanel|_AccountPanel|ReachTop|PageTop|PhoneForm|SettingsHeading'
+  r'|StatusRoom|UnderFloating|UnderHeading|studyPage)(?:\.\w+)?\(',
+);
+final _class = RegExp(
+  r'^(?:\w+ )*class (\w+)(?:<[^{]*?>)?(?: extends State<(\w+))?',
+  multiLine: true,
+);
+
+Set<String> pageClasses() {
+  final found = <String>{};
+  final files = Directory('lib/reader')
+      .listSync(recursive: true)
+      .whereType<File>()
+      .where((f) => f.path.endsWith('.dart'));
+  for (final file in files) {
+    final source = file.readAsStringSync();
+    final classes = _class.allMatches(source).toList();
+    for (final use in _frame.allMatches(source)) {
+      final owner = classes.where((c) => c.start < use.start).lastOrNull;
+      if (owner == null || owner.end > use.start) continue;
+      found.add(owner[2] ?? owner[1]!);
+    }
+  }
+  return found;
+}

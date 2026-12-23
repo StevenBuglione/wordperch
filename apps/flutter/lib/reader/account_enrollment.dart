@@ -10,7 +10,9 @@ import 'components.dart';
 import 'i18n/language.dart';
 import 'phone_sign_in.dart';
 import 'session_host.dart';
+import 'settings/heading.dart';
 import 'settings/phone_rows.dart';
+import 'settings/route.dart';
 
 enum EnrollmentKind { owner, invitation, upgrade, recover }
 
@@ -140,114 +142,110 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
     final receipt = savedCode;
     return PopScope(
       canPop: !busy && receipt == null,
-      child: Scaffold(
-        appBar: AppBar(automaticallyImplyLeading: !busy && receipt == null),
-        body: SafeArea(
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.all(24),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 442),
-                child: AutofillGroup(
-                  onDisposeAction: AutofillContextAction.cancel,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: text(
-                          receipt == null ? title : 'Save your recovery code',
-                          30,
-                          bold: true,
-                          tracking: -.7,
-                        ),
+      child: _EnrollmentFrame(
+        back: !busy && receipt == null,
+        (context) => SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: flowInsets(context, const EdgeInsets.all(24)),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 442),
+              child: AutofillGroup(
+                onDisposeAction: AutofillContextAction.cancel,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: text(
+                        receipt == null ? title : 'Save your recovery code',
+                        30,
+                        bold: true,
+                        tracking: -.7,
                       ),
-                      gap(12),
-                      if (receipt != null) ...[
-                        const Text(
-                          'Save this code with your username in a password manager. It works once and won’t be shown again.',
+                    ),
+                    gap(12),
+                    if (receipt != null) ...[
+                      const Text(
+                        'Save this code with your username in a password manager. It works once and won’t be shown again.',
+                      ),
+                      gap(22),
+                      SelectableText(
+                        name.text.trim(),
+                        style: type(17, weight: FontWeight.w600),
+                      ),
+                      gap(10),
+                      SelectableText(receipt, style: type(19)),
+                      gap(32),
+                      PhoneSignInButton(
+                        busy: false,
+                        label: 'I’ve saved my code',
+                        submit: () => SessionHost.finish(context),
+                      ),
+                    ] else ...[
+                      Text(message),
+                      gap(20),
+                      PhoneGroup([
+                        TextField(
+                          controller: name,
+                          enabled: !busy,
+                          autocorrect: false,
+                          autofillHints: const [AutofillHints.username],
+                          textInputAction: TextInputAction.next,
+                          decoration: phoneCredential(
+                            context,
+                            context.words.settingsUsername,
+                          ),
                         ),
-                        gap(22),
-                        SelectableText(
-                          name.text.trim(),
-                          style: type(17, weight: FontWeight.w600),
-                        ),
-                        gap(10),
-                        SelectableText(receipt, style: type(19)),
-                        gap(32),
-                        PhoneSignInButton(
-                          busy: false,
-                          label: 'I’ve saved my code',
-                          submit: () => SessionHost.finish(context),
-                        ),
-                      ] else ...[
-                        Text(message),
-                        gap(20),
-                        PhoneGroup([
+                        if (!owner)
                           TextField(
-                            controller: name,
+                            controller: code,
                             enabled: !busy,
+                            obscureText: true,
                             autocorrect: false,
-                            autofillHints: const [AutofillHints.username],
+                            enableSuggestions: false,
+                            autofillHints: null,
                             textInputAction: TextInputAction.next,
                             decoration: phoneCredential(
                               context,
-                              context.words.settingsUsername,
+                              recovering ? 'Recovery code' : 'Invitation code',
                             ),
                           ),
-                          if (!owner)
-                            TextField(
-                              controller: code,
-                              enabled: !busy,
-                              obscureText: true,
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              autofillHints: null,
-                              textInputAction: TextInputAction.next,
-                              decoration: phoneCredential(
-                                context,
-                                recovering
-                                    ? 'Recovery code'
-                                    : 'Invitation code',
-                              ),
-                            ),
-                          TextField(
-                            controller: password,
-                            enabled: !busy,
-                            autocorrect: false,
-                            enableSuggestions: false,
-                            obscureText: true,
-                            autofillHints: const [AutofillHints.newPassword],
-                            onSubmitted: (_) => submit(),
-                            decoration: phoneCredential(
-                              context,
-                              'New WordPerch password',
-                            ),
+                        TextField(
+                          controller: password,
+                          enabled: !busy,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          obscureText: true,
+                          autofillHints: const [AutofillHints.newPassword],
+                          onSubmitted: (_) => submit(),
+                          decoration: phoneCredential(
+                            context,
+                            'New WordPerch password',
                           ),
-                        ]),
-                        gap(10),
-                        text(
-                          'Use at least 15 characters. Choose a unique password.',
-                          15,
-                          color: tone.secondary,
                         ),
-                        if (problem case final error?) ...[
-                          gap(8),
-                          Semantics(
-                            liveRegion: true,
-                            child: text(error, 16, color: tone.notice),
-                          ),
-                        ],
-                        gap(20),
-                        PhoneSignInButton(
-                          busy: busy,
-                          label: title,
-                          submit: submit,
+                      ]),
+                      gap(10),
+                      text(
+                        'Use at least 15 characters. Choose a unique password.',
+                        15,
+                        color: tone.secondary,
+                      ),
+                      if (problem case final error?) ...[
+                        gap(8),
+                        Semantics(
+                          liveRegion: true,
+                          child: text(error, 16, color: tone.notice),
                         ),
                       ],
+                      gap(20),
+                      PhoneSignInButton(
+                        busy: busy,
+                        label: title,
+                        submit: submit,
+                      ),
                     ],
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -256,4 +254,27 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
       ),
     );
   }
+}
+
+class _EnrollmentFrame extends StatelessWidget {
+  const _EnrollmentFrame(this.content, {required this.back});
+  final WidgetBuilder content;
+  final bool back;
+
+  @override
+  Widget build(BuildContext context) => displayOf(context).mobile
+      ? Scaffold(
+          backgroundColor: preferenceBackground(context),
+          body: UnderHeading(
+            SettingsHeading(
+              '',
+              leading: back ? null : const SizedBox(width: 44),
+            ),
+            Builder(builder: content),
+          ),
+        )
+      : Scaffold(
+          appBar: AppBar(automaticallyImplyLeading: back),
+          body: SafeArea(child: Builder(builder: content)),
+        );
 }

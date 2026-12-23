@@ -10,7 +10,6 @@ import 'i18n/language.dart';
 import 'settings/form_sheet.dart';
 import 'settings/heading.dart';
 import 'settings/phone_rows.dart';
-import 'settings/route.dart';
 
 class ExportPage extends StatefulWidget {
   const ExportPage(this.api, {this.book, this.title, super.key});
@@ -153,7 +152,6 @@ class _ExportPage extends State<ExportPage> {
     final large = MediaQuery.textScalerOf(context).scale(20) > 26;
     final split =
         phone && display.short && display.w - 2 * display.side >= 700 && !large;
-    final compact = phone && (display.short || large);
     final moveHelp = !split && (display.w < 380 || display.h < 840 || large);
     const zipHelp =
         'Includes a backup and your choice of Markdown, CSV and JSON files.';
@@ -247,39 +245,74 @@ class _ExportPage extends State<ExportPage> {
           child: text(source, 17.5, tracking: -.18, color: muted),
         ),
     ];
-    final surface = preferenceBackground(context);
-    final soften =
-        split &&
-        tone != Tones.contrast &&
-        !AccessScope.opaque(context) &&
-        MediaQuery.viewInsetsOf(context).bottom == 0;
-    final scroll = ListView(
-      padding: phone
-          ? EdgeInsets.fromLTRB(16, 6, 16, soften ? 40 : 4)
-          : const EdgeInsets.all(18),
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      children: [
-        if (!phone) ...[Text(source), gap(18)],
-        if (split)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: selector),
-              const SizedBox(width: 20),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: details,
+    final groups = [
+      if (split)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: selector),
+            const SizedBox(width: 20),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: details,
+              ),
+            ),
+          ],
+        )
+      else ...[
+        selector,
+        ...details,
+      ],
+    ];
+    if (phone) {
+      final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+      return PreferencePage.flowing(
+        w.settingsExport,
+        (context) => CustomScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            const SliverToBoxAdapter(child: HeadingRoom()),
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      6,
+                      16,
+                      8 + MediaQuery.paddingOf(context).bottom,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ...groups,
+                        const Spacer(),
+                        if (busy) const LinearProgressIndicator(),
+                        if (!typing) ...[
+                          gap(4),
+                          text(
+                            summary,
+                            16,
+                            color: muted,
+                            align: TextAlign.center,
+                            lines: 2,
+                          ),
+                          gap(8),
+                          action,
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ],
-          )
-        else ...[
-          selector,
-          ...details,
-        ],
-      ],
-    );
+            ),
+          ],
+        ),
+      );
+    }
     return PreferencePage(
       w.settingsExport,
       Center(
@@ -288,78 +321,30 @@ class _ExportPage extends State<ExportPage> {
           child: Column(
             children: [
               Expanded(
-                child: soften
-                    ? Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          scroll,
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            height: 62,
-                            child: IgnorePointer(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                      surface.withValues(alpha: 0),
-                                      surface.withValues(alpha: .86),
-                                    ],
-                                    stops: const [.38, 1],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      )
-                    : scroll,
+                child: ListView(
+                  padding: const EdgeInsets.all(18),
+                  children: [Text(source), gap(18), ...groups],
+                ),
               ),
               if (busy) const LinearProgressIndicator(),
-              if (!phone || MediaQuery.viewInsetsOf(context).bottom == 0)
-                SafeArea(
-                  top: false,
-                  bottom: phone,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 8,
-                    ),
-                    child: phone && !compact
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              text(
-                                summary,
-                                16,
-                                color: muted,
-                                align: TextAlign.center,
-                                lines: 2,
-                              ),
-                              gap(8),
-                              action,
-                            ],
-                          )
-                        : Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  summary,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (large && phone)
-                                Flexible(child: action)
-                              else
-                                action,
-                            ],
-                          ),
-                  ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 8,
                 ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        summary,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    action,
+                  ],
+                ),
+              ),
             ],
           ),
         ),

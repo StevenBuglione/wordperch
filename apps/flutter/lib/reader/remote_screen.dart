@@ -8,7 +8,7 @@ import '../data/remote.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
-import 'ask.dart';
+import 'asking_page.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
@@ -159,7 +159,7 @@ class _RemoteScreen extends State<RemoteScreen> {
               onPressed: busy || error != null ? null : () => command(name),
             ),
           );
-    final body = state == null
+    Widget body(BuildContext context) => state == null
         ? error == null
               ? const Center(child: CircularProgressIndicator.adaptive())
               : Notice(error!, retry: poll)
@@ -168,7 +168,10 @@ class _RemoteScreen extends State<RemoteScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 18, 22, 90),
+                padding: flowInsets(
+                  context,
+                  const EdgeInsets.fromLTRB(22, 18, 22, 90),
+                ),
                 children: [
                   if (immersive)
                     Center(
@@ -273,9 +276,11 @@ class _RemoteScreen extends State<RemoteScreen> {
                             Icons.auto_awesome_outlined,
                             () => showPage<void>(
                               context,
-                              Subpage(
+                              askingPage(
+                                context,
+                                widget.session,
                                 context.words.appTabAsk,
-                                AskPage(widget.session, book: state.book),
+                                book: state.book,
                               ),
                             ),
                           ),
@@ -351,7 +356,13 @@ class _RemoteScreen extends State<RemoteScreen> {
             ),
           );
     return immersive
-        ? studyPage(context, widget.session, state.book, state.name, body)
-        : Subpage(state?.name ?? widget.name, body);
+        ? studyPage(
+            context,
+            widget.session,
+            state.book,
+            state.name,
+            Builder(builder: body),
+          )
+        : Subpage.flowing(state?.name ?? widget.name, body);
   }
 }

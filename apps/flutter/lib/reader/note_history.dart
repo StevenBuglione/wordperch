@@ -86,80 +86,85 @@ class _NoteHistory extends State<NoteHistory> {
     Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),
-        child: Pending(
-          versions,
-          (list) => ListView.separated(
-            padding: EdgeInsets.all(phoneWriting(context) ? 20 : 24),
-            itemCount: list.length,
-            separatorBuilder: (c, _) =>
-                Divider(height: 44, color: Tones.of(c).control),
-            itemBuilder: (c, i) {
-              final v = list[i], number = v['revision'] as int;
-              final current = number == widget.original.revision;
-              final phone = phoneWriting(c), w = c.words;
-              final date = DateTime.fromMillisecondsSinceEpoch(
-                (v['createdAt'] as int) * 1000,
-              ).toLocal();
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  text(
-                    '${current ? w.notesHistoryCurrent : w.notesHistoryVersion(number)}   ·   ${MaterialLocalizations.of(c).formatMediumDate(date)}',
-                    phone ? 16 : 15,
-                    bold: phone,
-                    color: phone
-                        ? (current
-                              ? GlassSurface.selection(c)
-                              : Tones.of(c).secondary)
-                        : gold,
-                  ),
-                  if (phone) ...[
-                    if (i == 0 || list[i - 1]['quote'] != v['quote']) ...[
-                      gap(14),
-                      WritingQuote(v['quote'] as String),
+        child: Builder(
+          builder: (context) => Pending(
+            versions,
+            (list) => ListView.separated(
+              padding: flowInsets(
+                context,
+                EdgeInsets.all(phoneWriting(context) ? 20 : 24),
+              ),
+              itemCount: list.length,
+              separatorBuilder: (c, _) =>
+                  Divider(height: 44, color: Tones.of(c).control),
+              itemBuilder: (c, i) {
+                final v = list[i], number = v['revision'] as int;
+                final current = number == widget.original.revision;
+                final phone = phoneWriting(c), w = c.words;
+                final date = DateTime.fromMillisecondsSinceEpoch(
+                  (v['createdAt'] as int) * 1000,
+                ).toLocal();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    text(
+                      '${current ? w.notesHistoryCurrent : w.notesHistoryVersion(number)}   ·   ${MaterialLocalizations.of(c).formatMediumDate(date)}',
+                      phone ? 16 : 15,
+                      bold: phone,
+                      color: phone
+                          ? (current
+                                ? GlassSurface.selection(c)
+                                : Tones.of(c).secondary)
+                          : gold,
+                    ),
+                    if (phone) ...[
+                      if (i == 0 || list[i - 1]['quote'] != v['quote']) ...[
+                        gap(14),
+                        WritingQuote(v['quote'] as String),
+                      ],
+                    ] else ...[
+                      gap(10),
+                      SelectableText(
+                        '“${v["quote"]}”',
+                        style: type(
+                          20,
+                          book: true,
+                          height: 1.4,
+                          color: Tones.of(context).secondary,
+                        ),
+                      ),
                     ],
-                  ] else ...[
-                    gap(10),
+                    gap(14),
                     SelectableText(
-                      '“${v["quote"]}”',
+                      v['body'] as String,
                       style: type(
-                        20,
-                        book: true,
-                        height: 1.4,
-                        color: Tones.of(context).secondary,
+                        phone ? 17 : 18,
+                        height: phone ? 1.36 : 1.5,
+                        color: Tones.of(context).ink,
                       ),
                     ),
+                    if (!current && number < widget.original.revision) ...[
+                      gap(16),
+                      if (phone && !saving)
+                        action(
+                          w.notesRestoreVersion(number),
+                          Icons.restore,
+                          () => restore(number),
+                        )
+                      else
+                        TextButton.icon(
+                          icon: const WpGlyph(Icons.restore),
+                          onPressed: saving ? null : () => restore(number),
+                          label: Text(w.notesRestoreVersion(number)),
+                        ),
+                    ],
                   ],
-                  gap(14),
-                  SelectableText(
-                    v['body'] as String,
-                    style: type(
-                      phone ? 17 : 18,
-                      height: phone ? 1.36 : 1.5,
-                      color: Tones.of(context).ink,
-                    ),
-                  ),
-                  if (!current && number < widget.original.revision) ...[
-                    gap(16),
-                    if (phone && !saving)
-                      action(
-                        w.notesRestoreVersion(number),
-                        Icons.restore,
-                        () => restore(number),
-                      )
-                    else
-                      TextButton.icon(
-                        icon: const WpGlyph(Icons.restore),
-                        onPressed: saving ? null : () => restore(number),
-                        label: Text(w.notesRestoreVersion(number)),
-                      ),
-                  ],
-                ],
-              );
-            },
-          ),
-          retry: () => setState(
-            () => versions = widget.notes.revisions(widget.original),
+                );
+              },
+            ),
+            retry: () => setState(
+              () => versions = widget.notes.revisions(widget.original),
+            ),
           ),
         ),
       ),

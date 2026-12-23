@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../../ui/editor/manuscript.dart';
 import '../../ui/glass_menu.dart';
+import '../../ui/riding_title.dart';
 import '../i18n/language.dart';
 
 class WritingBar extends StatelessWidget implements PreferredSizeWidget {
@@ -78,9 +79,11 @@ class WritingBar extends StatelessWidget implements PreferredSizeWidget {
             ?sidebar,
             gap(12),
             Expanded(
-              child: Semantics(
-                header: true,
-                child: text(title, 17, weight: FontWeight.w600, lines: 1),
+              child: RidingTitle(
+                Semantics(
+                  header: true,
+                  child: text(title, 17, weight: FontWeight.w600, lines: 1),
+                ),
               ),
             ),
             ListenableBuilder(

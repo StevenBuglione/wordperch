@@ -122,7 +122,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
         : displayOf(context).mobile
         ? context.words.phoneAiAccounts
         : 'Intelligence';
-    final body = Pending(request, (list) {
+    Widget body(BuildContext context) => Pending(request, (list) {
       final accounts = chat ? chatAccounts(list.all).toList() : list.all;
       final mobile = displayOf(context).mobile;
       final offers = mobile && !widget.session.api.isDisplay
@@ -218,7 +218,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
         ],
       );
     }, retry: reload);
-    if (chat && widget.embedded) return body;
+    if (chat && widget.embedded) return body(context);
     if (chat) {
       return Column(
         children: [
@@ -237,17 +237,17 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
               ),
             ],
           ),
-          Expanded(child: body),
+          Expanded(child: body(context)),
         ],
       );
     }
-    return PreferencePage(
+    return PreferencePage.flowing(
       title,
-      Align(
+      (context) => Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: tv ? 1220 : 720),
-          child: body,
+          child: body(context),
         ),
       ),
     );

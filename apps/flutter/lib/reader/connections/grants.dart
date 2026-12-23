@@ -47,7 +47,7 @@ class GrantPage extends StatelessWidget {
         ),
       };
       return SingleChildScrollView(
-        padding: const EdgeInsets.all(18),
+        padding: flowInsets(context, const EdgeInsets.all(18)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

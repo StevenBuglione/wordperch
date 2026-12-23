@@ -93,17 +93,25 @@ class _NoteSuggestions extends State<NoteSuggestions> {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    final phone = displayOf(context).mobile;
+    final intro = text(w.notesSuggestionsIntro, 16, color: muted, height: 1.45);
+    final suggestions = Pending(pending, comparisons, retry: reload);
+    if (displayOf(context).mobile) {
+      return Subpage.flowing(
+        w.notesSuggestionsTitle,
+        (context) => ListView(
+          padding: flowInsets(
+            context,
+            const EdgeInsets.fromLTRB(20, 12, 20, 12),
+          ),
+          children: [intro, gap(18), suggestions],
+        ),
+      );
+    }
     final back = widget.fromNotebook ? w.appBackNotebook : w.commonBack;
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            phone ? 20 : 40,
-            phone ? 2 : 32,
-            phone ? 20 : 40,
-            phone ? 12 : 28,
-          ),
+          padding: const EdgeInsets.fromLTRB(40, 32, 40, 28),
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
@@ -135,19 +143,10 @@ class _NoteSuggestions extends State<NoteSuggestions> {
                       container: true,
                       header: true,
                       headingLevel: 2,
-                      child: text(
-                        w.notesSuggestionsTitle,
-                        phone ? 30 : 28,
-                        bold: true,
-                      ),
+                      child: text(w.notesSuggestionsTitle, 28, bold: true),
                     ),
-                    text(
-                      w.notesSuggestionsIntro,
-                      16,
-                      color: muted,
-                      height: 1.45,
-                    ),
-                    Pending(pending, comparisons, retry: reload),
+                    intro,
+                    suggestions,
                   ],
                 ),
               ),

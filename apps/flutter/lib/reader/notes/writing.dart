@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../settings/heading.dart';
 
 bool phoneWriting(BuildContext context) {
   final display = displayOf(context);
@@ -152,41 +153,7 @@ class WritingHistory extends StatelessWidget {
     if (!phoneWriting(context)) return Subpage(title, child);
     return Scaffold(
       backgroundColor: Tones.of(context).canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 5, 16, 6),
-              child: Row(
-                children: [
-                  GlassSurface(
-                    child: circle(
-                      context.words.commonBack,
-                      Icons.arrow_back_ios_new,
-                      () => Navigator.maybePop(context),
-                      flat: true,
-                    ),
-                  ),
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: text(
-                        title,
-                        17,
-                        weight: FontWeight.w600,
-                        lines: 2,
-                        align: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 44),
-                ],
-              ),
-            ),
-            Expanded(child: child),
-          ],
-        ),
-      ),
+      body: UnderHeading(SettingsHeading(title), child),
     );
   }
 }

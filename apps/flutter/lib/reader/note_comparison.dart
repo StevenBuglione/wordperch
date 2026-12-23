@@ -40,9 +40,9 @@ class _NoteComparison extends State<NoteComparison> {
   }
 
   @override
-  Widget build(BuildContext context) => Subpage(
+  Widget build(BuildContext context) => Subpage.flowing(
     context.words.notesCompareTitle,
-    Pending(synced, (server) {
+    (context) => Pending(synced, (server) {
       final wide = displayOf(context).split;
       final mine = widget.change['body'] as String;
       Widget version(String title, String body) => Column(
@@ -68,7 +68,7 @@ class _NoteComparison extends State<NoteComparison> {
           constraints: const BoxConstraints(maxWidth: 1060),
           child: ListView(
             shrinkWrap: true,
-            padding: const EdgeInsets.all(24),
+            padding: flowInsets(context, const EdgeInsets.all(24)),
             children: [
               text(context.words.notesCompareIntro, 23, book: true, lines: 5),
               gap(25),
