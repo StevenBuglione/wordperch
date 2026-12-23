@@ -295,7 +295,12 @@ class PreviewSteps {
           stageBook(id) ??
           client.books
               .where((book) => book['id'] == id)
-              .map(CatalogBook.fromJson)
+              .map(
+                (book) => CatalogBook.fromJson({
+                  ...book,
+                  ...stageScripts[name]!.reached,
+                }),
+              )
               .first;
       workspace?.showChat();
       chat

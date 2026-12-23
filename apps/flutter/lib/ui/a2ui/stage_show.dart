@@ -65,6 +65,38 @@ class StageShow extends ChangeNotifier {
     _ => null,
   };
 
+  List<StageEvent> kept({int most = 6}) {
+    final last = <String, StagePicture>{};
+    for (final picture in [...moments, ?live]) {
+      last
+        ..remove(picture.id)
+        ..[picture.id] = picture;
+    }
+    return [
+      for (final picture in last.values)
+        StageEvent(
+          answer: 0,
+          at: 0,
+          surface: picture.id,
+          plain: picture.event.plain,
+          source: picture.event.source,
+          chapter: picture.event.chapter,
+          quote: picture.event.quote,
+          messages: [
+            {
+              'version': '1.0',
+              'createSurface': {
+                'surfaceId': picture.id,
+                'catalogId': stageCatalogId,
+                'components': [stageRoot(picture.kind)],
+                'dataModel': {...picture.sent}..remove('ask'),
+              },
+            },
+          ],
+        ),
+    ].reversed.take(most).toList().reversed.toList();
+  }
+
   void answered() {
     final now = live;
     if (now == null) return;

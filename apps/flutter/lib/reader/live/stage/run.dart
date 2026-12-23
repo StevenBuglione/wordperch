@@ -26,7 +26,7 @@ class StageRun extends ChangeNotifier {
   bool opened = false;
   StagePicture? kept;
   double _words = 0;
-  String _said = '';
+  final said = ValueNotifier<String>('');
 
   StageFeed? get feed => switch (_from) {
     final StageFeed feed => feed,
@@ -60,8 +60,8 @@ class StageRun extends ChangeNotifier {
         : _words;
     if (!_reel.isEmpty) _cues();
     final now = spoken;
-    if (now == _said) return;
-    _said = now;
+    if (now == said.value) return;
+    said.value = now;
     opened |= speaking && now.length > 16;
     notifyListeners();
   }
@@ -121,7 +121,7 @@ class StageRun extends ChangeNotifier {
     next = null;
     opened = false;
     _words = 0;
-    _said = '';
+    said.value = '';
     notifyListeners();
   }
 
@@ -154,6 +154,7 @@ class StageRun extends ChangeNotifier {
     talk.removeListener(_follow);
     unawaited(_events?.cancel());
     show.dispose();
+    said.dispose();
     super.dispose();
   }
 }

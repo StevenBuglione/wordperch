@@ -168,13 +168,19 @@ Map<String, Object?> _web(
   String focus, {
   List<String> lit = const [],
   String told = '',
+  String? say,
 }) => {
   'lit': lit,
   'told': told,
   'nodes': [for (final id in who) _names[id]],
   'links': [
     for (final id in who)
-      if (id != focus) _link(focus, id, _sides[focus]![id]!),
+      if (id != focus)
+        _link(
+          focus,
+          id,
+          id == 'tomas' ? say ?? _sides[focus]![id]! : _sides[focus]![id]!,
+        ),
     if (who.contains('nell') && focus != 'nell' && focus != 'ruth')
       _link('ruth', 'nell', ''),
     if (focus == 'tomas' && who.contains('idris')) ...[
@@ -193,6 +199,7 @@ Map<String, Object?> _web(
 final orchardScript = StageScript(
   title: 'Who’s Tomas?',
   book: 'v2',
+  reached: const {'chapter': 9, 'progressPercent': 56},
   cues: {
     'edge': cue(
       'edge',
@@ -215,6 +222,7 @@ final orchardScript = StageScript(
       'Tomas works for Ruth, who owns the orchard.',
       _web(['tomas', 'ruth'], 'tomas', lit: ['tomas', 'ruth']),
       source: StageSource.reading,
+      chapter: 4,
       from: 'tomas',
     ),
     'nell': cue(
@@ -223,6 +231,7 @@ final orchardScript = StageScript(
       'Tomas works for Ruth, and taught her daughter Nell.',
       _web(['tomas', 'ruth', 'nell'], 'tomas', lit: ['tomas', 'nell']),
       source: StageSource.reading,
+      chapter: 3,
     ),
     'three': cue(
       'ties',
@@ -234,6 +243,7 @@ final orchardScript = StageScript(
         lit: ['tomas', 'idris'],
       ),
       source: StageSource.reading,
+      chapter: 5,
     ),
     'idris': cue(
       'ties',
@@ -245,7 +255,25 @@ final orchardScript = StageScript(
         lit: ['tomas', 'idris'],
       ),
       source: StageSource.reading,
+      chapter: 5,
     ),
+    for (final (name, say) in const [
+      ('ladder', 'He found Tomas’s ladder at the barn'),
+      ('silent', 'He’s never asked about it'),
+    ])
+      name: cue(
+        'ties',
+        'Ties',
+        'Idris and Tomas: $say.',
+        _web(
+          ['tomas', 'ruth', 'nell', 'idris'],
+          'idris',
+          lit: ['tomas', 'idris'],
+          say: say,
+        ),
+        source: StageSource.reading,
+        chapter: 5,
+      ),
     'family': cue(
       'ties',
       'Ties',
@@ -256,6 +284,7 @@ final orchardScript = StageScript(
         lit: ['idris', 'nell', 'ruth'],
       ),
       source: StageSource.reading,
+      chapter: 5,
     ),
     'told': cue(
       'ties',
@@ -297,7 +326,7 @@ final orchardScript = StageScript(
       think: 700,
     ),
     Beat(
-      '[[idris]]Because Idris found the ladder. He was first to the barn that night, and it was standing just where Tomas always left it. He’s never asked about it out loud. [[family]]Not to his sister, and not to Ruth.',
+      '[[idris]]Because of the fire. [[ladder]]Idris was first to the barn that night, and the ladder was standing just where Tomas always left it. [[silent]]He’s never asked about it out loud. [[family]]Not to his sister, and not to Ruth.',
       asked: 'Why aren’t they speaking?',
       think: 1100,
     ),

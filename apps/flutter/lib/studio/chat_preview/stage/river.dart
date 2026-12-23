@@ -129,7 +129,15 @@ Cue _chart(
   Map<String, Object?> data, {
   StageSource source = StageSource.reading,
   String? from,
-}) => cue('place', 'Place', plain, data, source: source, from: from);
+}) => cue(
+  'place',
+  'Place',
+  plain,
+  data,
+  source: source,
+  chapter: source == StageSource.reading ? 1 : null,
+  from: from,
+);
 
 final crossingScript = StageScript(
   title: 'The crossing',
@@ -149,9 +157,13 @@ final crossingScript = StageScript(
       'Mara is at the ferry steps, with the river between her and the lamp house.',
       _place('gone', rise: 1, focus: 'landing', mara: true),
     ),
+    'light': _chart(
+      'The lamp house is across the water from Mara.',
+      _place('gone', rise: 1, focus: 'house', mara: true),
+    ),
     'lamp': _chart(
       'The lamp house is on the far bank. A light moves between its windows, then goes out.',
-      _place('gone', rise: 1, focus: 'house', mara: true),
+      _place('gone', rise: 1, mara: true),
     ),
     'imagined': _chart(
       'What if the bridge still stood: a short walk from the ferry steps to the lamp house.',
@@ -163,7 +175,7 @@ final crossingScript = StageScript(
     Beat(
       '[[page]]It changes in one line. [[lift]]The river is wider, and the bridge has gone. Let me draw it for you.',
       reads: [1, 1, 1],
-      then: '[[before]]This is what her map says. You could walk from the ferry steps to the lamp house. [[wait 350]][[after]]And this is what she finds. [[wait 500]][[mara]]So Mara stands here with a map that’s wrong, and the only light is on the other side.',
+      then: '[[before]]This is what her map says. You could walk from the ferry steps to the lamp house. [[wait 350]][[after]]And this is what she finds. [[wait 500]][[mara]]So Mara stands here with a map that’s wrong, [[light]]and the only light is on the other side.',
       asked: 'I can’t picture where everything is.',
       think: 600,
     ),
@@ -176,6 +188,27 @@ final crossingScript = StageScript(
       '[[imagined]]Then there’s no ferry, no waiting for the tide, and no door under the steps. She’d have walked straight past all of it.',
       asked: 'What if the bridge were still there?',
       think: 1500,
+    ),
+  ],
+);
+
+final slowScript = StageScript(
+  title: 'A picture that’s late',
+  book: 'test',
+  turns: true,
+  cues: crossingScript.cues,
+  beats: const [
+    Beat(
+      '[[expect]]Mara has a map her mother drew, and it shows a bridge right by the ferry steps. She has walked it in her head for years. [[late 2600 before]]There. That’s the river as the map has it.',
+      asked: 'Where’s the bridge meant to be?',
+      free: false,
+      think: 700,
+    ),
+    Beat(
+      '[[fail after]]Now it’s gone, and the water is wider than she remembers. She’s on this bank, at the steps, and the lamp house is on the other one.',
+      asked: 'And now?',
+      free: false,
+      think: 700,
     ),
   ],
 );

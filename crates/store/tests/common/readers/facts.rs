@@ -258,9 +258,7 @@ pub(crate) const FACTS: &[Fact] = &[
     Fact {
         name: "plugins",
         since: 30,
-        sql: Sql::Same(
-            "SELECT id, enabled, granted_json, settings_json, updated_at FROM plugin_installation ORDER BY id",
-        ),
+        sql: Sql::Same("SELECT id,enabled,granted_json,settings_json,updated_at FROM plugin_installation ORDER BY id"),
     },
     Fact {
         name: "plugin storage",

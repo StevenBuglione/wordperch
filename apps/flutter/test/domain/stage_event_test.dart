@@ -109,4 +109,27 @@ void main() {
     expect((event.sound, event.from, event.chapter), (2600, 'wren', 5));
     expect(event.searching, isFalse);
   });
+
+  test('a kept picture reads back as it was shown', () {
+    const shown = StageEvent(
+      answer: 4,
+      at: 90,
+      surface: 'ties',
+      plain: 'Tomas works for Ruth.',
+      source: StageSource.whatIf,
+      chapter: 4,
+      quote: 'Ruth paid him.',
+      messages: [
+        {'version': '1.0'},
+      ],
+    );
+    final kept = shown.toKept(by: 'ChatGPT');
+    final back = StageEvent.fromJson(kept);
+    expect(kept['by'], 'ChatGPT');
+    expect(back.surface, 'ties');
+    expect(back.plain, shown.plain);
+    expect(back.source, StageSource.whatIf);
+    expect((back.chapter, back.quote), (4, 'Ruth paid him.'));
+    expect(back.messages, shown.messages);
+  });
 }

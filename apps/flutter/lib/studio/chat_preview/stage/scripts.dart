@@ -1,3 +1,4 @@
+import 'candle.dart';
 import 'elephants.dart';
 import 'orchard.dart';
 import 'river.dart';
@@ -8,4 +9,7 @@ final stageScripts = <String, StageScript>{
   'line': lineScript,
   'crossing': crossingScript,
   'elephants': elephantScript,
+  'candle': candleScript,
+  'plain': plainScript,
+  'slow': slowScript,
 };

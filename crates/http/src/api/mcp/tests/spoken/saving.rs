@@ -14,6 +14,10 @@ async fn a_live_talk_is_saved_as_it_happens_and_goes_on_in_the_same_chat() {
     let drawn = spoken.calls("show", &ties("knows")).await.unwrap();
     assert_eq!(drawn["isError"], false, "{drawn}");
     spoken.until("show").await;
+    let question = json!({"picture": "web", "text": "Do they trust each other?", "choices": ["Yes", "No"]});
+    let asked = spoken.calls("ask", &question).await.unwrap();
+    assert_eq!(asked["isError"], false, "{asked}");
+    spoken.until("show").await;
     spoken.app(json!({"type": "played", "answer": 1, "at": 20})).await;
 
     spoken.reader_says("And Jory?").await;
@@ -41,6 +45,8 @@ async fn a_live_talk_is_saved_as_it_happens_and_goes_on_in_the_same_chat() {
         (&parts[1]["type"], &parts[1]["kind"]),
         (&json!("card"), &json!("picture"))
     );
+    let kept = &parts[1]["data"]["messages"][0]["createSurface"]["dataModel"];
+    assert!(kept["nodes"].is_array() && kept.get("ask").is_none(), "{kept}");
 
     let again = Spoken::saving(spoken.world, Some(&thread)).await;
     let known: Vec<&str> = again.talk.earlier.iter().map(|one| one.text.as_str()).collect();

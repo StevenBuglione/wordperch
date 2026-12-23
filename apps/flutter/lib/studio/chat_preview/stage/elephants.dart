@@ -34,8 +34,15 @@ Map<String, Object?> _count(
   'ask': ?ask,
 };
 
-Cue _herd(String plain, Map<String, Object?> data, {String? from}) =>
-    cue('herd', 'Count', plain, data, source: StageSource.reading, from: from);
+Cue _herd(String plain, Map<String, Object?> data, {String? from}) => cue(
+  'herd',
+  'Count',
+  plain,
+  data,
+  source: StageSource.reading,
+  chapter: 3,
+  from: from,
+);
 
 Cue _passage({required bool lifted}) => cue(
   'line',
@@ -59,10 +66,11 @@ final elephantScript = StageScript(
   cues: {
     'page': _passage(lifted: false),
     'lift': _passage(lifted: true),
-    'pair': _herd(
-      'Two elephants, and a question: how many after 750 years?',
+    'pair': _herd('Two elephants.', _count(0), from: 'quote'),
+    'young': _herd(
+      'Six elephants after 51 years, and a question: how many after 750?',
       _count(
-        0,
+        51.3,
         ask: const {
           'text': 'How many after 750 years?',
           'choices': [
@@ -72,7 +80,6 @@ final elephantScript = StageScript(
           ],
         },
       ),
-      from: 'quote',
     ),
     'grown': _herd(
       'With six young for each pair, two elephants become about 19 million in 750 years.',
@@ -91,7 +98,7 @@ final elephantScript = StageScript(
     Beat(
       '[[page]]He picks the hardest case he can find. [[lift]]The slowest breeder of all. If even elephants get out of hand, everything does. Let me set that up.',
       reads: [3, 3],
-      then: '[[pair]]Start with two. Say each pair has six young in a lifetime. Before I run it, have a guess.',
+      then: '[[pair]]Start with two. [[young]]Say each pair has six young in a lifetime. That’s how it looks after fifty years. Now run it on to seven hundred and fifty. Have a guess.',
       asked: 'Why is he going on about elephants?',
       think: 600,
     ),

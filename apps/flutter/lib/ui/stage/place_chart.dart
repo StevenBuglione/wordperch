@@ -95,55 +95,55 @@ class WaterShape {
   WaterShape(PlaceChart chart, PlaceWater water, this.wide) {
     final own = water.path;
     if (own.length < 2) return;
-    final path = chart.curve([
-      own.first + (own.first - own[1]) * 4,
+    final path = [
+      own.first + (own.first - own[1]) * 2.5,
       ...own,
-      own.last + (own.last - own[own.length - 2]) * 4,
-    ]);
-    for (final metric in path.computeMetrics()) {
-      for (var i = 0; i <= steps; i++) {
-        final tangent = metric.getTangentForOffset(metric.length * i / steps);
-        if (tangent == null) continue;
-        _spine.add(tangent.position);
-        _side.add(Offset(-tangent.vector.dy, tangent.vector.dx));
+      own.last + (own.last - own[own.length - 2]) * 2.5,
+    ].map(chart.on).toList();
+    for (var i = 0; i + 1 < path.length; i++) {
+      final before = path[math.max(0, i - 1)], from = path[i], to = path[i + 1];
+      final after = path[math.min(path.length - 1, i + 2)];
+      final a = from + (to - before) / 6, b = to - (after - from) / 6;
+      final last = i + 2 == path.length;
+      for (var k = 0; k < bends + (last ? 1 : 0); k++) {
+        final t = k / bends, u = 1 - t;
+        final along =
+            (a - from) * (u * u) + (b - a) * (2 * u * t) + (to - b) * (t * t);
+        final far = along.distance;
+        if (far < .001) continue;
+        _spine.add(
+          from * (u * u * u) +
+              a * (3 * u * u * t) +
+              b * (3 * u * t * t) +
+              to * (t * t * t),
+        );
+        _side.add(Offset(-along.dy, along.dx) / far);
       }
     }
   }
 
-  static const steps = 56;
+  static const bends = 18;
   final double wide;
   final _spine = <Offset>[], _side = <Offset>[];
   bool get empty => _spine.length < 3;
 
-  List<Offset> _bank(bool left, double inside, double phase) => [
-    for (var i = 0; i < _spine.length; i++)
-      _spine[i] +
-          _side[i] *
-              ((left ? 1 : -1) *
-                  (wide *
-                          (1 +
-                              (left
-                                  ? .10 * math.sin(i * .41)
-                                  : .10 * math.cos(i * .3))) -
-                      inside -
-                      (inside == 0
-                          ? 0
-                          : 1.6 * math.sin(i * .8 + phase + inside * .3)))),
-  ];
-
-  Path body() => _smooth(_bank(true, 0, 0))
-    ..extendWithPath(_smooth([..._bank(false, 0, 0).reversed]), Offset.zero)
-    ..close();
-
-  Path line({required bool left, required double inside, double phase = 0}) =>
-      _smooth(_bank(left, inside, phase));
-
-  Path _smooth(List<Offset> at) {
-    final path = Path()..moveTo(at.first.dx, at.first.dy);
-    for (var i = 1; i + 1 < at.length; i++) {
-      final middle = (at[i] + at[i + 1]) / 2;
-      path.quadraticBezierTo(at[i].dx, at[i].dy, middle.dx, middle.dy);
-    }
-    return path..lineTo(at.last.dx, at.last.dy);
+  List<Offset> bank({required bool left, double inside = 0, double phase = 0}) {
+    final way = left ? 1.0 : -1.0;
+    return [
+      for (var i = 0; i < _spine.length; i++)
+        _spine[i] +
+            _side[i] *
+                way *
+                (wide *
+                        (1 +
+                            .07 *
+                                (left
+                                    ? math.sin(i * .17)
+                                    : math.cos(i * .125))) -
+                    inside -
+                    (inside == 0
+                        ? 0
+                        : 1.6 * math.sin(i * .33 + phase + inside * .3))),
+    ];
   }
 }

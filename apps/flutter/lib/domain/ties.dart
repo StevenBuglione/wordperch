@@ -7,7 +7,12 @@ typedef TieLink = ({
   bool imagined,
 });
 
-typedef TieScene = ({String? head, List<String> beside, List<String> resting});
+typedef TieScene = ({
+  String? head,
+  List<String> beside,
+  List<String> resting,
+  Set<String> past,
+});
 
 TieScene tieScene(
   List<TieNode> nodes,
@@ -17,15 +22,22 @@ TieScene tieScene(
   String? open,
   bool ring = false,
   int most = 4,
+  List<(String, String)> seen = const [],
 }) {
   final known = [for (final node in nodes) node.id];
-  if (known.isEmpty) return (head: null, beside: const [], resting: const []);
+  if (known.isEmpty)
+    return (head: null, beside: const [], resting: const [], past: const {});
   List<String> without(Iterable<String> shown) => [
     for (final id in known)
       if (!shown.contains(id)) id,
   ];
   if (open != null && known.contains(open)) {
-    return (head: open, beside: const [], resting: without([open]));
+    return (
+      head: open,
+      beside: const [],
+      resting: without([open]),
+      past: const {},
+    );
   }
   final wanted = [
     for (final id in known)
@@ -54,11 +66,32 @@ TieScene tieScene(
           : large.contains(focus)
           ? focus!
           : large.reduce((a, b) => joined(b) > joined(a) ? b : a));
-  final beside = [
+  final told = <String>[
+    if (!ring && wanted.isNotEmpty)
+      for (final (a, b) in seen)
+        if ((a == head || b == head) && known.contains(a) && known.contains(b))
+          a == head ? b : a,
+  ];
+  final beside = <String>{
+    ...told,
     for (final id in large)
       if (id != head) id,
-  ].take(most).toList();
-  return (head: head, beside: beside, resting: without([head, ...beside]));
+  }.toList();
+  final past = {
+    for (final id in beside)
+      if (!large.contains(id)) id,
+  };
+  while (beside.length > most) {
+    final spare = beside.where(past.contains).firstOrNull ?? beside.last;
+    beside.remove(spare);
+    past.remove(spare);
+  }
+  return (
+    head: head,
+    beside: beside,
+    resting: without([head, ...beside]),
+    past: past,
+  );
 }
 
 String tieLabel(List<TieLink> links, String focus, String other) {

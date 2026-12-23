@@ -154,9 +154,14 @@ impl Said {
         }
         let seen = seen.split_off(seen.len().saturating_sub(MOST_PICTURES));
         let cited: Vec<Part> = seen.iter().filter_map(citation).collect();
-        let shown = seen.into_iter().map(|data| Part::Card {
-            kind: PICTURE.to_owned(),
-            data,
+        let shown = seen.into_iter().map(|mut data| {
+            if let Some(Value::Object(model)) = data.pointer_mut("/messages/0/createSurface/dataModel") {
+                model.remove("ask");
+            }
+            Part::Card {
+                kind: PICTURE.to_owned(),
+                data,
+            }
         });
         std::iter::once(Part::Text { text }).chain(shown).chain(cited).collect()
     }

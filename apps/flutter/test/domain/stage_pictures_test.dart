@@ -106,16 +106,16 @@ void main() {
 
   test('a point stands for more only when the points no longer fit', () {
     expect(crowdUnit(2), 1);
-    expect(crowdUnit(8000), 1);
-    expect(crowdUnit(13000), 10);
+    expect(crowdUnit(2000), 1);
+    expect(crowdUnit(3200), 10);
     expect(crowdUnit(19e6), 10000);
-    for (final count in [1.0, 900.0, 11999.0, 12000.0, 5e7, 3e12]) {
+    for (final count in [1.0, 900.0, 2999.0, 3000.0, 5e7, 3e12]) {
       final (:unit, :next) = crowdScale(count);
       expect(count / unit, lessThanOrEqualTo(crowdMost));
       expect(next, inInclusiveRange(0, 1));
     }
-    expect(crowdScale(11999.99).next, closeTo(1, .001));
-    expect(crowdScale(12000).next, 0);
+    expect(crowdScale(2999.99).next, closeTo(1, .001));
+    expect(crowdScale(3000).next, 0);
   });
 
   test('each band ends where a step of growth ended', () {
@@ -158,6 +158,32 @@ void main() {
       final scene = tieScene(nodes, more, 'a', lit: {'b', 'c', 'd'});
       expect(scene.head, 'c');
       expect(scene.beside, ['b', 'd']);
+    });
+
+    test('ties already told stay beside the one being told', () {
+      final scene = tieScene(
+        nodes,
+        links,
+        'a',
+        lit: {'a', 'd'},
+        seen: [('a', 'c'), ('a', 'b')],
+      );
+      expect(scene.beside, ['c', 'b', 'd']);
+      expect(scene.past, {'c', 'b'});
+      expect(scene.resting, isEmpty);
+    });
+
+    test('a told tie follows whoever leads next, and only theirs', () {
+      final scene = tieScene(
+        nodes,
+        links,
+        'd',
+        lit: {'d', 'c'},
+        seen: [('a', 'b'), ('a', 'd')],
+      );
+      expect(scene.beside, ['a', 'c']);
+      expect(scene.past, {'a'});
+      expect(scene.resting, ['b']);
     });
 
     test('an opened person stands alone', () {

@@ -75,7 +75,7 @@ class _PlacePictureState extends State<PlacePicture>
     for (final (i, way) in widget.ways.indexed) {
       next[(way.id, 'there')] = way.state == 'there' ? 1 : 0;
       next[(way.id, 'bright')] =
-          PlaceChart.touches(way, widget.spots, widget.focus) ? 1 : .18;
+          PlaceChart.touches(way, widget.spots, widget.focus) ? 1 : 0;
       next[(way.id, 'ghost')] = way.state == 'imagined' ? 1 : 0;
       entering[(way.id, 'there')] = 0;
       entering[(way.id, 'ghost')] = 0;

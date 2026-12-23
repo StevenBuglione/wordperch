@@ -32,8 +32,18 @@ class StageFootnote extends StatelessWidget {
         look.ink,
         null,
       ),
+      _ when run.reading != null => (
+        words.liveReading('${run.reading}'),
+        look.quiet,
+        null,
+      ),
       StageEvent(source: StageSource.quoted, chapter: final int chapter) => (
         words.liveChapter(chapter),
+        blue,
+        open,
+      ),
+      StageEvent(source: StageSource.reading, chapter: final int chapter) => (
+        words.liveBasedOn(chapter),
         blue,
         open,
       ),
@@ -43,7 +53,7 @@ class StageFootnote extends StatelessWidget {
         null,
       ),
       StageEvent(source: StageSource.reading) => (
-        words.liveReadingOf(run.talk.agent?.name_ ?? ''),
+        words.liveFrom(run.talk.agent?.name_ ?? ''),
         look.quiet,
         null,
       ),

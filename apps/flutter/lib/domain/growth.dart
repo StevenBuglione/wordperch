@@ -18,7 +18,7 @@ class Growth {
   }
 }
 
-const crowdLeast = 1200.0, crowdMost = 12000.0;
+const crowdLeast = 1200.0, crowdMost = 3000.0;
 
 double crowdReach(double count) => count >= crowdLeast
     ? 1
@@ -32,7 +32,7 @@ CrowdScale crowdScale(double count) {
     unit *= 10;
   }
   final shown = count / unit;
-  final next = math.log(math.max(1, shown) / 9000) / math.log(crowdMost / 9000);
+  final next = math.log(math.max(1, shown) / 2250) / math.log(crowdMost / 2250);
   return (unit: unit, next: next.clamp(0.0, 1.0));
 }
 

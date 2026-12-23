@@ -86,44 +86,48 @@ class _SpokenWordsState extends State<SpokenWords> {
             colors: [Color(0x00000000), Color(0xff000000)],
             stops: [0, .08],
           ).createShader,
-          child: SingleChildScrollView(
-            controller: scroll,
-            physics: const BouncingScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(
-              StageLook.margin,
-              room * .2,
-              StageLook.margin,
-              room * .5 + widget.under,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (reader != null && reader.text.isNotEmpty)
-                  _Line(
-                    key: lines.isEmpty ? newest : const ValueKey('asked'),
-                    lit: lines.isEmpty ? 1 : .42,
-                    child: SettlingText(
-                      reader.text,
-                      style: look.title().copyWith(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w600,
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context)
+                .copyWith(scrollbars: false),
+            child: SingleChildScrollView(
+              controller: scroll,
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                StageLook.margin,
+                room * .2,
+                StageLook.margin,
+                room * .5 + widget.under,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (reader != null && reader.text.isNotEmpty)
+                    _Line(
+                      key: lines.isEmpty ? newest : const ValueKey('asked'),
+                      lit: lines.isEmpty ? 1 : .42,
+                      child: SettlingText(
+                        reader.text,
+                        style: look.title().copyWith(
+                          fontSize: 30,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                for (final (i, line) in lines.indexed)
-                  _Line(
-                    key: i == lines.length - 1 ? newest : ValueKey(i),
-                    lit: widget.run.stopped
-                        ? .42
-                        : !speaking || i == lines.length - 1
-                        ? 1
-                        : .42,
-                    child: Padding(
-                      padding: EdgeInsets.only(top: i == 0 ? 30 : 20),
-                      child: SettlingText(line, style: look.spoken(35)),
+                  for (final (i, line) in lines.indexed)
+                    _Line(
+                      key: i == lines.length - 1 ? newest : ValueKey(i),
+                      lit: widget.run.stopped
+                          ? .42
+                          : !speaking || i == lines.length - 1
+                          ? 1
+                          : .42,
+                      child: Padding(
+                        padding: EdgeInsets.only(top: i == 0 ? 30 : 20),
+                        child: SettlingText(line, style: look.spoken(35)),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         );
