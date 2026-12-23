@@ -44,8 +44,6 @@
     <string name="settings_open_on">Open on</string>
     <string name="settings_show_labels">Show labels</string>
     <string name="settings_arrange_tabs">Arrange tabs</string>
-    <string name="settings_resume_tab">Resume in the tab bar</string>
-    <string name="settings_ask_beside_resume">Ask beside Resume</string>
     <string name="settings_series_authors_tabs">Series and Authors</string>
     <string name="settings_ask_shortcut">Ask shortcut</string>
     <string name="settings_player">Player</string>
@@ -113,16 +111,12 @@
     <string name="settings_unpair_title">Unpair %1$s?</string>
     <string name="settings_unpair_body">This TV will lose access to your library until you pair it again.</string>
     <string name="settings_connect_tv">Connect a TV</string>
-    <string name="settings_inbox">Inbox</string>
     <string name="settings_open_inbox">Open your Inbox</string>
     <string name="settings_what_reaches_you">What reaches you</string>
     <string name="settings_what_reaches_you_note">Inbox only keeps news without an alert. Off doesn't keep it at all. The app icon never shows a count.</string>
-    <string name="settings_reading_reminder">Reading reminder</string>
     <string name="settings_reminder_phones">%1$s, phones and tablets</string>
-    <string name="settings_reading_reminder_note">A nudge each day on your phones and tablets, skipped on days you've already read.</string>
     <string name="settings_quiet">Quiet</string>
     <string name="settings_quiet_hours">Quiet hours</string>
-    <string name="settings_quiet_hours_note">By each device's own clock. Everything waits in your Inbox until they end.</string>
     <string name="settings_hold_alerts">Hold alerts while I'm reading</string>
     <string name="settings_hold_alerts_note">Nothing interrupts a session, on any device. It waits until you stop.</string>
     <string name="settings_test_alert">Send a test alert</string>

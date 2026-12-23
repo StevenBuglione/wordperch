@@ -23,6 +23,7 @@ WordPerch brings a household’s Kavita library to the screens people read on. E
 | [Agent harness contract](platform/harness-contract.md) | A harness plugin is a recipe plus a Wasm translator with no imports (#310). OpenCode, Codex and Claude run on it, and a plugin can bring another vendor's program. | Try it with a real program once the owner approves one. |
 | [Reading aloud](platform/reading-aloud.md) | Listen can use a speech service the owner connects by address, or a plugin (#309). Readers agree first, and private books are never sent. | Check playback on real devices. |
 | [Plugin UI as data](platform/plugin-ui.md) | Plugins add settings pages, a card on a book's Details and an entry in the reader's More menu as data from a closed catalog. The apps draw it with the kit; every action runs on the server, so nothing runs on a device. | Store rules for each slot with #105. |
+| [Settings on a phone](platform/phone-settings.md) | One page of settings, with Your server for admins (#318). The map of where each earlier page went. | Review tablets, the web and TV. |
 | [Credential vault](platform/credential-vault.md) | Each reader's library accounts and AI keys are sealed on the server under a key of their own, wrapped by the installation key. Clients get a handle and a state, never a value. | Let #172 and #101 read and write their slots. |
 | [Operations](WP-10-OPERATIONS.md) | Build from source and run the local Docker Compose checks. Preserve state, assets and the encryption key. | Rehearse upgrades, rollback and private ingress on the target host. |
 

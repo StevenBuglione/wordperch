@@ -12,7 +12,6 @@ import '../reader_exit.dart';
 import '../session_host.dart';
 import '../settings/heading.dart';
 import '../settings/item.dart';
-import '../settings/series_visibility.dart';
 import 'automations.dart';
 import 'form.dart';
 import 'grants.dart';
@@ -47,16 +46,10 @@ class LibraryConnections extends StatelessWidget {
             padding: accountInsets(context, other: 18),
             children: [
               AccountGroup(context.words.settingsConnection, [
-                if (displayOf(context).mobile)
-                  SettingsItem(
-                    context.words.settingsServer,
-                    value: api.server.host,
-                  )
-                else
-                  SettingsItem(
-                    context.words.settingsServer,
-                    detail: api.server.host,
-                  ),
+                SettingsItem(
+                  context.words.settingsServer,
+                  detail: api.server.host,
+                ),
                 if (SessionHost.serverChange(context) case final change?)
                   SettingsItem(
                     context.words.settingsUseOtherServer,
@@ -71,8 +64,6 @@ class LibraryConnections extends StatelessWidget {
                     LibraryAccounts(session),
                   ),
               ]),
-              if (displayOf(context).mobile && !session.offline)
-                SeriesVisibility(session, key: ObjectKey(session)),
               if (!session.offline)
                 PluginSurface(PluginViews(api, PluginSlot.settings)),
               if (personal) ...[
@@ -83,7 +74,7 @@ class LibraryConnections extends StatelessWidget {
                   destination(
                     context.words.settingsPlugins,
                     context.words.clientTurnOnPluginsYourServerSOwner,
-                    _PluginList(ReaderPlugins(api)),
+                    PluginList(ReaderPlugins(api)),
                   ),
                 ]),
                 AccountGroup(context.words.settingsYourAutomations, [
@@ -124,8 +115,8 @@ String _permission(String value) => switch (value) {
   _ => value,
 };
 
-class _PluginList extends StatelessWidget {
-  const _PluginList(this.plugins);
+class PluginList extends StatelessWidget {
+  const PluginList(this.plugins, {super.key});
   final ReaderPlugins plugins;
   @override
   Widget build(BuildContext context) => AccountPanel(

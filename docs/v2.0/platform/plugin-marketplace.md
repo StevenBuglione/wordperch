@@ -90,7 +90,7 @@ Migrations V97 and V98 hold the previous version, the admin's choices, recent ch
 
 ## In the app
 
-`apps/flutter/lib/reader/market` has the pages, drawn for a phone: Plugins, an item with its install steps, Updates, and Custom plugins for uploads, the developer switch and added registries. On other displays the same plain list sits above the earlier Plugins screen. Settings → Intelligence offers an admin the AIs that aren't installed yet and continues into sign-in. A reader is told to ask the person who runs the server.
+`apps/flutter/lib/reader/market` has the pages, drawn for a phone: Plugins, an item with its install steps, Plugin updates, and Custom plugins for uploads, the developer switch and added registries. On a phone, Custom plugins is under [Your server → Advanced](phone-settings.md) and lists only what still waits for approval, because allowed plugins are managed under Plugins. A plugin from the admin's own file is approved with `adminPluginApprove`, since no shelf or registry offers it. On other displays the same plain list sits above the earlier Plugins screen. Settings → Intelligence offers an admin the AIs that aren't installed yet and continues into sign-in. A reader is told to ask the person who runs the server.
 
 A [store build](store-compliance.md#the-store-build) has none of the installing parts.
 

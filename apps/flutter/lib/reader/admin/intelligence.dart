@@ -27,7 +27,10 @@ class OwnerIntelligence extends StatelessWidget {
             context.words.marketManageAi,
             subtitle: context.words.marketManageAiHelp,
             leading: const PreferenceIcon('plugins', Icons.extension_outlined),
-            onTap: () => openPreference<void>(context, PluginsPage(api)),
+            onTap: () => openPreference<void>(
+              context,
+              PluginsPage(api, custom: !displayOf(context).mobile),
+            ),
           ),
         ]),
       ContainerStatus(api),
@@ -119,7 +122,7 @@ class OwnerIntelligence extends StatelessWidget {
       }),
       VoiceServicePanel(api),
       SpeechServicePanel(api),
-      MetadataJobs(api),
+      if (!displayOf(context).mobile) MetadataJobs(api),
     ],
   );
 }

@@ -117,7 +117,11 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
           .dependOnInheritedWidgetOfExactType<AccountPreview>();
       if (preview != null) return preview.buildPanel(widget.session);
     }
-    final title = chat ? 'Connect an account' : 'Intelligence';
+    final title = chat
+        ? 'Connect an account'
+        : displayOf(context).mobile
+        ? context.words.phoneAiAccounts
+        : 'Intelligence';
     final body = Pending(request, (list) {
       final accounts = chat ? chatAccounts(list.all).toList() : list.all;
       final mobile = displayOf(context).mobile;
@@ -159,6 +163,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
       ];
       final models = ModelControls(
         ReadingModels(remote.api, remote.reader),
+        overview: !phone,
         key: ObjectKey(list),
       );
       return ListView(

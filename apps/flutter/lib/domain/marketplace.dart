@@ -52,6 +52,8 @@ extension MarketplaceItemFacts on MarketplaceItem {
 
   bool get isInstalling => state == MarketplaceState.installing;
 
+  bool get ownFile => installed != null && registry == null && !reviewed;
+
   MarketplaceAction get next => switch (state) {
     MarketplaceState.get => MarketplaceAction.get,
     MarketplaceState.installing => MarketplaceAction.follow,

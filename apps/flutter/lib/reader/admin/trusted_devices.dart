@@ -16,7 +16,13 @@ import '../settings/phone_rows.dart';
 import 'decision.dart';
 
 class AdminDevicesCard extends StatefulWidget {
-  const AdminDevicesCard(this.api, {required this.child, super.key});
+  const AdminDevicesCard(
+    this.api, {
+    required this.child,
+    this.list = true,
+    super.key,
+  });
+  final bool list;
   final Api api;
   final Widget child;
   @override
@@ -90,7 +96,7 @@ class _AdminDevicesCard extends State<AdminDevicesCard> {
       key: const ValueKey('overview'),
       child: widget.child,
     );
-    if (!ready) {
+    if (!ready || !offer && !widget.list) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [overview],
@@ -106,6 +112,7 @@ class _AdminDevicesCard extends State<AdminDevicesCard> {
             disclosure: false,
             onTap: busy ? null : link,
           ),
+        if (widget.list)
         PhoneRow(
           w.adminTrustedDevices,
           leading: const PreferenceIcon('devices', Icons.phone_iphone),

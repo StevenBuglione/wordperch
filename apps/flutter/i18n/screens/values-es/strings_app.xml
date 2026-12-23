@@ -36,12 +36,7 @@
     <string name="app_alerts_kind_new_books">Libros nuevos en tu servidor</string>
     <string name="app_alerts_kind_xray">Guías de X-Ray listas</string>
     <string name="app_alerts_kind_admin">Respuestas de tu administrador</string>
-    <string name="app_alerts_route_every">Todas las pantallas</string>
-    <string name="app_alerts_route_phone">Solo teléfonos</string>
-    <string name="app_alerts_route_inbox">Solo bandeja de entrada</string>
-    <string name="app_alerts_off">Desactivado</string>
     <string name="app_alerts_quiet_21_7">De 21:00 a 7:00</string>
-    <string name="app_alerts_quiet_22_7">De 22:00 a 7:00</string>
     <string name="app_alerts_quiet_23_8">De 23:00 a 8:00</string>
     <string name="app_alerts_reminder_19">19:00</string>
     <string name="app_alerts_reminder_20">20:00</string>
@@ -56,8 +51,7 @@
     <string name="app_alerts_closed_unavailable_hint">Las alertas llegan a tu %1$s solo mientras WordPerch está abierto. %2$s</string>
     <string name="app_alerts_closed_unavailable">Las alertas llegan a tu %1$s solo mientras WordPerch está abierto.</string>
     <string name="app_alerts_closed_failed">No se pudo conectar con tu servidor para configurar las alertas con WordPerch cerrado. Funcionan mientras está abierto.</string>
-    <string name="app_alerts_closed_none_phone">Ningún tipo de novedad está configurado para avisar en tu %1$s. Elige Todas las pantallas o Solo teléfonos arriba.</string>
-    <string name="app_alerts_closed_none">Ningún tipo de novedad está configurado para avisar en tu %1$s. Elige Todas las pantallas arriba.</string>
+    <string name="app_alerts_closed_none_phone">Activa arriba un tipo de novedad para recibir alertas en tu %1$s.</string>
     <string name="app_alerts_closed_off">Las alertas están desactivadas en tu %1$s. Las novedades siguen esperando en tu bandeja de entrada.</string>
     <string name="app_tab_home">Inicio</string>
     <string name="app_tab_library">Biblioteca</string>
@@ -607,7 +601,8 @@
     <string name="setup_phone_share">Compartir enlace</string>
     <string name="setup_phone_copy_link">Copiar enlace</string>
     <string name="setup_phone_invite_another">Invitar a otra persona</string>
-    <string name="setup_phone_ready_about">Lo que dejaste para más tarde está en Administración.</string>
+    <string name="setup_phone_ready_about">Lo que dejaste para más tarde está en Tu servidor.</string>
+    <string name="setup_phone_open_server">Abrir Tu servidor</string>
     <string name="setup_phone_continue_about">Tu cuenta de lectura está lista. Sigue con la configuración para añadir tus libros.</string>
     <plurals name="setup_phone_files">
         <item quantity="one">%1$s archivo</item>

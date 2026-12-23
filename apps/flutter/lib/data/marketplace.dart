@@ -38,20 +38,29 @@ class PluginShop {
     return reply.status == 200 ? Marketplace.fromJson(reply.object) : null;
   }
 
-  Future<MarketplaceItem> get(MarketplaceItem item) async =>
-      MarketplaceItem.fromJson(
-        await _change(
-          Operation.getMarketplaceItem,
-          path: {'id': item.id},
-          body: MarketplaceGet(
-            version: item.version,
-            permissions: item.permissions,
-            registry: item.registry,
-            terms: item.program?.terms,
-            allow: item.asks.isNotEmpty,
-          ).toJson(),
-        ),
+  Future<MarketplaceItem?> get(MarketplaceItem item) async {
+    if (item.ownFile && item.next == MarketplaceAction.approve) {
+      await _change(
+        Operation.adminPluginApprove,
+        path: {'id': item.id},
+        body: {'permissions': item.permissions},
       );
+      return null;
+    }
+    return MarketplaceItem.fromJson(
+      await _change(
+        Operation.getMarketplaceItem,
+        path: {'id': item.id},
+        body: MarketplaceGet(
+          version: item.version,
+          permissions: item.permissions,
+          registry: item.registry,
+          terms: item.program?.terms,
+          allow: item.asks.isNotEmpty,
+        ).toJson(),
+      ),
+    );
+  }
 
   Future<MarketplaceItem> cancel(MarketplaceItem item) =>
       ApiCalls(api).cancelMarketplaceItem(id: item.id);

@@ -39,7 +39,7 @@ If the original key is gone for good, `wordperch admin init-key` makes a new one
 3. **Connect an AI.** Optional. `connectAi` in `apps/flutter/lib/reader/setup/connect_ai.dart` is the one place this step opens from.
 4. **Invite people.** Optional. Enter a name, then share the link or show its QR code. If the server has both kinds of account, choose a new WordPerch account or the person's Kavita account.
 
-After **Finish later**, a new owner without books sees **Continue setup** on the empty library page. **Finish setting up** also appears in Administration. An owner who hasn't made a reading account returns to setup when the app opens. `SetupPlan` in `apps/flutter/lib/domain/setup_plan.dart` decides which step is next.
+After **Finish later**, a new owner without books sees **Continue setup** on the empty library page. **Finish setting up** also appears in Administration, called **Your server** on a phone. An owner who hasn't made a reading account returns to setup when the app opens. `SetupPlan` in `apps/flutter/lib/domain/setup_plan.dart` decides which step is next.
 
 Installed apps on tablets use the phone layout for now. A browser wider than a phone keeps the five-step wizard below.
 

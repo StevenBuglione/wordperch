@@ -44,8 +44,6 @@
     <string name="settings_open_on">Abrir en</string>
     <string name="settings_show_labels">Mostrar etiquetas</string>
     <string name="settings_arrange_tabs">Organizar pestañas</string>
-    <string name="settings_resume_tab">Reanudar en la barra de pestañas</string>
-    <string name="settings_ask_beside_resume">Preguntar junto a Reanudar</string>
     <string name="settings_series_authors_tabs">Series y Autores</string>
     <string name="settings_ask_shortcut">Acceso directo a Preguntar</string>
     <string name="settings_player">Reproductor</string>
@@ -113,16 +111,12 @@
     <string name="settings_unpair_title">¿Desvincular %1$s?</string>
     <string name="settings_unpair_body">Esta TV perderá el acceso a tu biblioteca hasta que vuelvas a vincularla.</string>
     <string name="settings_connect_tv">Conectar una TV</string>
-    <string name="settings_inbox">Bandeja de entrada</string>
     <string name="settings_open_inbox">Abrir tu bandeja de entrada</string>
     <string name="settings_what_reaches_you">Qué te llega</string>
     <string name="settings_what_reaches_you_note">Bandeja de entrada solo guarda las novedades sin alerta. Desactivado no las guarda. El icono de la app nunca muestra un número.</string>
-    <string name="settings_reading_reminder">Recordatorio de lectura</string>
     <string name="settings_reminder_phones">%1$s, teléfonos y tabletas</string>
-    <string name="settings_reading_reminder_note">Un aviso cada día en tus teléfonos y tabletas, que se omite los días en que ya has leído.</string>
     <string name="settings_quiet">Silencio</string>
     <string name="settings_quiet_hours">Horas de silencio</string>
-    <string name="settings_quiet_hours_note">Según el reloj de cada dispositivo. Todo espera en tu bandeja de entrada hasta que terminen.</string>
     <string name="settings_hold_alerts">Retener las alertas mientras leo</string>
     <string name="settings_hold_alerts_note">Nada interrumpe una sesión, en ningún dispositivo. Todo espera hasta que pares.</string>
     <string name="settings_test_alert">Enviar una alerta de prueba</string>

@@ -6,6 +6,7 @@ import '../../data/catalog.dart';
 import '../../data/setup.dart';
 import '../../domain/setup_plan.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
@@ -252,7 +253,9 @@ class _PhoneSetupState extends State<PhoneSetup> {
           ? w.setupSignInToRead
           : w.setupStartReading,
       onPrimary: close,
-      secondary: w.clientOpenAdministration,
+      secondary: displayOf(context).mobile
+          ? w.setupPhoneOpenServer
+          : w.clientOpenAdministration,
       onSecondary: widget.openAdmin,
       children: [
         PhoneGroup([

@@ -4,9 +4,6 @@ import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
-import '../primary_bar.dart';
-import 'heading.dart';
-import 'phone_rows.dart';
 
 class SettingsSection {
   const SettingsSection(
@@ -35,7 +32,7 @@ class SettingsMenu extends StatelessWidget {
   });
   final List<SettingsSection> sections;
   final String name;
-  final String? selected;
+  final String selected;
   final void Function(SettingsSection section, {bool preview}) select;
 
   @override
@@ -44,7 +41,6 @@ class SettingsMenu extends StatelessWidget {
     final tv = displayOf(context).couch;
     final tablet = displayOf(context).tabletTools;
     final tones = Tones.of(context);
-    if (selected == null) return phoneMenu(context);
     final avatar = Row(
       children: [
         CircleAvatar(
@@ -155,54 +151,5 @@ class SettingsMenu extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  Widget phoneMenu(BuildContext context) {
-    final sheet = ModalRoute.of(context) is ModalBottomSheetRoute;
-    final account = sections.where((i) => i.id == 'account').firstOrNull;
-    final groups = <int, List<Widget>>{};
-    for (final item in sections) {
-      if (item.id == 'account') continue;
-      final group = switch (item.id) {
-        'activity' => 0,
-        'reading' || 'personalize' || 'accessibility' => 1,
-        'intelligence' || 'voice' || 'notes' || 'xray' => 2,
-        'devices' || 'library' || 'connections' || 'admin' => 4,
-        'about' => 5,
-        _ => 3,
-      };
-      final value = switch (item.id) {
-        'activity' ||
-        'reading' ||
-        'notes' ||
-        'library' ||
-        'devices' ||
-        'connections' ||
-        'about' => item.summary,
-        _ => null,
-      };
-      (groups[group] ??= []).add(
-        PhoneRow(
-          item.title,
-          leading: PreferenceIcon(item.id, item.icon),
-          value: value,
-          onTap: () => select(item),
-        ),
-      );
-    }
-    return PhoneSettingsPage(context.words.settingsTitle, [
-      if (account != null)
-        PhoneGroup([
-          PhoneRow(
-            name,
-            emphasis: true,
-            leading: ExcludeSemantics(child: AccountPortrait(name, 58)),
-            subtitle: context.words.accessPersonalAccount,
-            onTap: () => select(account),
-          ),
-        ], elevated: sheet),
-      for (final group in groups.keys.toList()..sort())
-        PhoneGroup(groups[group]!, indent: 62, elevated: sheet),
-    ], sheet: sheet);
   }
 }

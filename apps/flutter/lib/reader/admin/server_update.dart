@@ -41,7 +41,7 @@ class _ServerUpdateRowState extends State<ServerUpdateRow> {
     final w = context.words;
     final update = _update;
     return PhoneRow(
-      w.updateTitle,
+      w.adminUpdates,
       leading: widget.leading,
       value: update == null
           ? null

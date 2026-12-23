@@ -101,6 +101,23 @@ void main() {
     expect(server.asked, isEmpty);
   });
 
+  test('a plugin from the admin’s own file is approved where it is', () async {
+    final server = Server();
+    addTearDown(server.api.close);
+    final shop = PluginShop(server.api, powers: direct);
+    final offered = (await shop.browse()).items.firstWhere(
+      (item) => item.id == 'openlibrary',
+    );
+    final own = MarketplaceItem.fromJson({
+      ...offered.toJson(),
+      'reviewed': false,
+      'state': 'NEEDS_APPROVAL',
+    });
+    server.asked.clear();
+    expect(await shop.get(own), isNull);
+    expect(server.asked, ['POST admin/plugins/openlibrary/approve']);
+  });
+
   test('the browser link keeps the address of the server', () {
     final server = Server();
     addTearDown(server.api.close);

@@ -53,8 +53,10 @@ class OwnerPlugins extends StatelessWidget {
     super.key,
     this.pick = pickPluginPackage,
     this.powers = const PluginPowers(),
+    this.unsettled = false,
   });
   final Api api;
+  final bool unsettled;
   final PluginPowers powers;
   final Future<Uint8List?> Function() pick;
 
@@ -97,48 +99,51 @@ class OwnerPlugins extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      OwnerSection(api, Operation.getAdminPlugins, (c, data, page) {
-        final plugins = items(data, 'plugins');
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (powers.install)
-              OwnerAction(
-                context.words.clientInstallPlugin,
-                Icons.add,
-                () => install(context.words, page),
-              ),
-            if (data['developer'] case final Json developer when powers.develop)
-              panel([
-                OwnerToggle(
-                  title: context.words.adminDeveloperPlugins,
-                  subtitle: [
-                    if (developer['kept'] == true)
-                      context.words.adminDeveloperPluginsKept,
-                    context.words.adminDeveloperPluginsHelp,
-                  ].join(' '),
-                  value: developer['on'] == true,
-                  onChanged: (on) =>
-                      page.send(Operation.setPluginDeveloper, body: {'on': on}),
-                ),
-              ]),
-            section(context.words.adminInstalled),
-            if (plugins.isEmpty) empty(context.words.clientNoPluginsInstalled),
-            for (final plugin in plugins)
-              _Plugin(
-                plugin,
-                page,
-                key: ValueKey((
-                  plugin['id'],
-                  plugin['version'],
-                  plugin['status'],
-                )),
-              ),
-            if (powers.browse) PluginRegistries(page),
-          ],
-        );
-      });
+  Widget build(
+    BuildContext context,
+  ) => OwnerSection(api, Operation.getAdminPlugins, (c, data, page) {
+    final plugins = [
+      for (final plugin in items(data, 'plugins'))
+        if (!unsettled ||
+            const {'AWAITING_APPROVAL', 'INVALID'}.contains(plugin['status']))
+          plugin,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (powers.install)
+          OwnerAction(
+            context.words.clientInstallPlugin,
+            Icons.add,
+            () => install(context.words, page),
+          ),
+        if (data['developer'] case final Json developer when powers.develop)
+          panel([
+            OwnerToggle(
+              title: context.words.adminDeveloperPlugins,
+              subtitle: [
+                if (developer['kept'] == true)
+                  context.words.adminDeveloperPluginsKept,
+                context.words.adminDeveloperPluginsHelp,
+              ].join(' '),
+              value: developer['on'] == true,
+              onChanged: (on) =>
+                  page.send(Operation.setPluginDeveloper, body: {'on': on}),
+            ),
+          ]),
+        if (!unsettled) section(context.words.adminInstalled),
+        if (!unsettled && plugins.isEmpty)
+          empty(context.words.clientNoPluginsInstalled),
+        for (final plugin in plugins)
+          _Plugin(
+            plugin,
+            page,
+            key: ValueKey((plugin['id'], plugin['version'], plugin['status'])),
+          ),
+        if (powers.browse) PluginRegistries(page),
+      ],
+    );
+  });
 }
 
 class _Plugin extends StatefulWidget {

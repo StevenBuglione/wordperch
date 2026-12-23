@@ -6,6 +6,65 @@ typedef OwnerStep = ({
   String expected,
 });
 
+final serverReview = <OwnerStep>[
+  for (final (id, title, scene, mark) in const [
+    ('people', 'People', 'adminReaders', 'row:Messages from readers'),
+    ('libraries', 'Libraries', 'adminLibraries', 'text:Replace Kavita'),
+    ('plugins', 'Plugins', 'adminPlugins', 'Open Library'),
+    ('backups', 'Backups', 'adminBackups', 'text:Back up now'),
+    ('updates', 'Updates', 'admin', 'text:How to update'),
+    ('advanced', 'Advanced', 'adminAdvanced', 'row:Company sign-in and groups'),
+  ]) ...[
+    (
+      id: id,
+      label: 'Review $title',
+      scene: scene,
+      target: 'row:$title',
+      expected: mark,
+    ),
+    if (id == 'advanced')
+      for (final (inner, name, place, found) in const [
+        (
+          'identity',
+          'Company sign-in and groups',
+          'adminIdentity',
+          'Identity provider',
+        ),
+        ('keys', 'API keys', 'adminKeys', 'New administrator key'),
+        (
+          'ai',
+          'AI programs and services',
+          'adminAi',
+          'Allow readers to connect OpenCode',
+        ),
+        ('jobs', 'Activity', 'adminJobs', 'Refresh sample library'),
+        ('details', 'Server details', 'adminSettings', 'System health'),
+      ]) ...[
+        (
+          id: inner,
+          label: 'Review $name',
+          scene: place,
+          target: 'row:$name',
+          expected: 'text:$found',
+        ),
+        (
+          id: '${inner}Back',
+          label: 'Return to Advanced',
+          scene: 'adminAdvanced',
+          target: 'Back',
+          expected: 'row:$name',
+        ),
+      ],
+    (
+      id: '${id}Back',
+      label: 'Return to Your server',
+      scene: 'admin',
+      target: id == 'updates' ? '@back' : 'Back',
+      expected: 'row:$title',
+    ),
+  ],
+];
+
 final ownerReview = <OwnerStep>[
   for (final (id, title, scene, mark) in const [
     ('libraries', 'Libraries', 'adminLibraries', 'Replace Kavita'),
