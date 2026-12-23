@@ -18,6 +18,8 @@ import 'activity_page.dart';
 import 'ask.dart';
 import 'book_route.dart';
 import 'chat/ask_workspace.dart';
+import 'chats/rooms.dart';
+import 'chats/stage.dart';
 import 'collection_chrome.dart';
 import 'components.dart';
 import 'composer/dock.dart';
@@ -133,10 +135,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   bool sidebar = false;
   ChatHub? _hub;
   ChatHub get hub => _hub ??= ChatHub(context, session, rememberChat);
+  ChatRooms? _rooms;
+  ChatRooms get rooms => _rooms ??= ChatRooms(hub.desk);
 
   void selectTab(Destination next) {
     if (newChat && next == Destination.ask && selected == next) {
-      hub.desk.writing.value = true;
+      if (!showingHistory) hub.desk.writing.value = true;
       return;
     }
     if (next == Destination.library && search.searching) {
@@ -498,6 +502,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (_android) _inbox.setMethodCallHandler(null);
     routes?.visit = null;
     session.readingSpot.removeListener(changedSpot);
+    _rooms?.dispose();
     _hub?.dispose();
     listening.dispose();
     session.dispose();
@@ -902,21 +907,29 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     ),
     Destination.ask when newChatOn(context) => ListenableBuilder(
       listenable: listening,
-      builder: (context, _) => ChatPage(
-        hub.desk,
+      builder: (context, _) => ChatStage(
+        rooms,
         active: selected == Destination.ask,
         history: showingHistory,
         toggleHistory: showHistory,
-        models: () => unawaited(hub.models()),
-        playing: switch (listening.item) {
-          null => null,
-          final item => ListeningCapsule(
-            session,
-            item,
-            () => unawaited(read(item.book, null, null, true)),
-          ),
-        },
-        safeBottom: widget.safeBottom,
+        study: () => openStudyNote(due: true),
+        talk: (back) => ChatPage(
+          hub.desk,
+          active: selected == Destination.ask,
+          history: showingHistory,
+          toggleHistory: showHistory,
+          back: back,
+          models: () => unawaited(hub.models()),
+          playing: switch (listening.item) {
+            null => null,
+            final item => ListeningCapsule(
+              session,
+              item,
+              () => unawaited(read(item.book, null, null, true)),
+            ),
+          },
+          safeBottom: widget.safeBottom,
+        ),
       ),
     ),
     Destination.ask => AskWorkspace(
@@ -1094,6 +1107,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   }
 
   void back() {
+    if (selected == Destination.ask && newChatOn(context)) {
+      if (!showingHistory && rooms.fromList) return showHistory(true);
+      if (showingHistory && rooms.room != null) return rooms.leave();
+      return tab(Destination.home);
+    }
     if (selected == Destination.ask && showingHistory) {
       showHistory(false);
       return;

@@ -8,16 +8,22 @@ import 'data/device_storage.dart';
 import 'data/reading_settings.dart';
 import 'domain/chat_attachment.dart';
 import 'reader/application.dart';
+import 'reader/chats/memory.dart';
+import 'reader/chats/page.dart';
+import 'reader/chats/room_page.dart';
+import 'reader/chats/rooms.dart';
+import 'reader/chats/stage.dart';
 import 'reader/composer/desk.dart';
 import 'reader/composer/extras.dart';
-import 'reader/composer/page.dart';
 import 'reader/device_style.dart';
 import 'reader/listen_view.dart';
 import 'reader/voice/talk.dart';
 import 'reader/workspace_control.dart';
 import 'speech/speaker.dart';
 import 'speech/speech_input.dart';
+import 'studio/chat_preview/chats.dart';
 import 'studio/chat_preview/frame.dart';
+import 'studio/chat_preview/memory.dart';
 import 'studio/chat_preview/server.dart';
 import 'studio/chat_preview/speech.dart';
 import 'studio/library.dart';
@@ -72,12 +78,15 @@ Future<void> _start() async {
             child: VoiceScope(
               sampleConversation,
               audio: SampleAudio.new,
-              child: ReaderApplication(
-                api,
-                key: app,
-                style: style,
-                startPath: const ['ask'],
-                navigate: (_) {},
+              child: SpaceScope(
+                SampleSpaces(),
+                child: ReaderApplication(
+                  api,
+                  key: app,
+                  style: style,
+                  startPath: const ['ask'],
+                  navigate: (_) {},
+                ),
               ),
             ),
           ),
@@ -108,6 +117,13 @@ class PreviewSteps {
   final PreviewLook look;
 
   static const names = {
+    'chats': 'Chats',
+    'space': 'A book’s space',
+    'known': 'What I know',
+    'search': 'Search chats',
+    'one': 'One chat',
+    'none': 'No chats yet',
+    'project': 'A project',
     'new': 'New chat',
     'conversation': 'A conversation',
     'answering': 'Answering',
@@ -150,16 +166,17 @@ class PreviewSteps {
     (title: 'Reduced motion', run: () => look.change(still: !look.still)),
   ];
 
-  ChatDesk? get desk {
-    ChatDesk? found;
-    void visit(Element element) {
-      if (element.widget case final ChatPage page) found = page.desk;
-      if (found == null) element.visitChildren(visit);
-    }
+  ChatStage? get stage => _find(
+    (element) => element.widget is ChatStage,
+    (element) => element.widget as ChatStage,
+  );
 
-    root.currentContext?.visitChildElements(visit);
-    return found;
-  }
+  ChatDesk? get desk => stage?.rooms.desk;
+
+  void _enter(ChatRoom room) => _find(
+    (element) => element.widget is ChatStage,
+    (element) => (element as StatefulElement).state as ChatStageState,
+  )?.enter(room);
 
   T? _find<T>(bool Function(Element element) wanted, T Function(Element) take) {
     T? found;
@@ -231,9 +248,57 @@ class PreviewSteps {
       chat.reachable = true;
       await chat.chat.refreshModels();
     }
+    server.change(slow: name == 'loading');
+    server.history = switch (name) {
+      'none' => SampleHistory.none,
+      'one' => SampleHistory.one,
+      _ => SampleHistory.many,
+    };
     chat.clear();
+    final page = stage!;
+    final rooms = page.rooms..leave();
+    final list = const {
+      'chats',
+      'space',
+      'known',
+      'search',
+      'one',
+      'none',
+      'project',
+    }.contains(name);
+    if (page.history != list) page.toggleHistory(list);
+    rooms.fromList = false;
+    if (list) {
+      await rooms.load();
+      for (final sample in sampleChats) {
+        rooms.mark(sample.id, unread: sample.unread);
+      }
+      chat.writing.value = false;
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+    }
     if (name != 'listening') workspace?.stopListening();
     switch (name) {
+      case 'chats' || 'one' || 'none':
+        break;
+      case 'search':
+        final search = _find(
+          (element) => element.widget is ChatsPage,
+          (element) =>
+              ((element as StatefulElement).state as ChatsPageState).search,
+        );
+        search?.start();
+        search?.field.text = 'water';
+      case 'space':
+        _enter(const BookRoom('test', 'The River Gate'));
+      case 'known':
+        _enter(const BookRoom('test', 'The River Gate'));
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+        _find(
+          (element) => element.widget is RoomPage,
+          (element) => (element as StatefulElement).state as RoomPageState,
+        )?.showWhatIsKnown();
+      case 'project':
+        _enter(const ProjectRoom(sampleProject));
       case 'listening':
         chat.fresh();
         await listen();

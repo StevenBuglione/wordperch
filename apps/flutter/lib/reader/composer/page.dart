@@ -5,12 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
+import '../../ui/pane_stack.dart';
 import '../../ui/paper_glow.dart';
 import '../../ui/scroll_edge.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
-import '../chat/chats.dart';
-import '../chat/phone_history.dart';
+import '../chats/arriving.dart';
+import '../chats/line.dart';
+import '../chats/waiting.dart';
 import '../phone_chrome.dart';
 import 'book_tint.dart';
 import 'copy.dart';
@@ -43,7 +45,10 @@ class ChatPage extends StatelessWidget {
     listenable: desk,
     builder: (context, _) {
       final chat = desk.chat;
-      final book = desk.bookTitle == null
+      final arriving = ChatArrival.of(context)?.chat;
+      final book = arriving != null
+          ? arriving.books.firstOrNull?.id
+          : desk.bookTitle == null
           ? null
           : chat.thread?['book'] as String? ?? chat.book?.id;
       final edge = PhoneChrome.backgroundOf(context);
@@ -67,15 +72,14 @@ class ChatPage extends StatelessWidget {
                   children: [
                     BookLight(
                       desk.session,
-                      desk.book,
+                      arriving == null ? desk.book : null,
                       const SizedBox.expand(),
                       navigation: true,
                       dim: .18,
                     ),
-                    if (tone == Tones.paper && desk.book != null)
-                      PaperGlow(colors),
+                    if (tone == Tones.paper && book != null) PaperGlow(colors),
                     AnimatedOpacity(
-                      opacity: desk.empty ? .12 : .86,
+                      opacity: desk.empty && arriving == null ? .12 : .86,
                       duration: motion(context, 600),
                       child: ColoredBox(color: tone.navigationCanvas),
                     ),
@@ -90,6 +94,9 @@ class ChatPage extends StatelessWidget {
                 valueListenable: desk.height,
                 builder: (context, height, _) {
                   final bottom = height + 12 + safeBottom;
+                  if (arriving != null) {
+                    return const WaitingWords(top: header);
+                  }
                   if (chat.thread == null && chat.busy && desk.empty) {
                     return const Center(
                       child: CircularProgressIndicator.adaptive(),
@@ -131,43 +138,6 @@ class ChatPage extends StatelessWidget {
                       },
               ),
             ),
-            if (active && toggleHistory != null)
-              PhoneHistory(
-                open: history,
-                close: () => toggleHistory!(false),
-                width: (MediaQuery.sizeOf(context).width - 44).clamp(
-                  248.0,
-                  450.0,
-                ),
-                child: FocusScope(
-                  child: Material(
-                    color: tone.raised,
-                    borderRadius: const BorderRadius.horizontal(
-                      right: Radius.circular(28),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Padding(
-                      padding: MediaQuery.paddingOf(
-                        Navigator.of(context).context,
-                      ),
-                      child: Chats(
-                        chat.remote,
-                        feed: desk.session.activity,
-                        active: active && history,
-                        close: () => toggleHistory!(false),
-                        open: (id) async {
-                          toggleHistory!(false);
-                          if (id == null) {
-                            desk.fresh();
-                          } else {
-                            await desk.open(id);
-                          }
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-              ),
           ],
         ),
       );
@@ -191,11 +161,12 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
-    final title = desk.chat.thread?['title'] as String?;
+    final arriving = ChatArrival.of(context)?.chat;
+    final title = arriving?.title ?? desk.chat.thread?['title'] as String?;
     final model = desk.chat.selected;
     final account = PhoneChrome.accountOf(context);
     final name = model?.label ?? ChatCopy.pickModel;
-    final talking = title != null && !desk.empty;
+    final talking = title != null && (arriving != null || !desk.empty);
     return SizedBox(
       height: 48,
       child: Row(
@@ -211,13 +182,17 @@ class _Header extends StatelessWidget {
               ),
             )
           else if (showHistory case final open?)
-            GlassSurface(
-              child: circle(
-                ChatCopy.history,
-                Icons.short_text_rounded,
-                open,
-                flat: true,
-                size: 46,
+            SharedPiece(
+              'chats',
+              lands: true,
+              child: GlassSurface(
+                child: circle(
+                  ChatCopy.history,
+                  Icons.short_text_rounded,
+                  open,
+                  flat: true,
+                  size: 46,
+                ),
               ),
             ),
           Expanded(
@@ -234,13 +209,12 @@ class _Header extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               if (talking)
-                                text(
+                                ChatTitle(
+                                  arriving?.id ??
+                                      desk.chat.thread!['id'] as String,
                                   title,
-                                  16,
-                                  weight: FontWeight.w600,
-                                  tracking: -.25,
-                                  height: 1.2,
-                                  lines: 1,
+                                  size: 16,
+                                  lands: true,
                                 ),
                               Row(
                                 mainAxisSize: MainAxisSize.min,

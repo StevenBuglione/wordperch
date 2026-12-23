@@ -13,8 +13,12 @@ class Conversations {
   const Conversations(this.api, this.reader);
   final Api api;
   final String reader;
-  Future<List<Json>> history() async => items(
-    await api.get(Operation.listReaderAiThreads, reader: reader),
+  Future<List<Json>> history({String? words}) async => items(
+    await api.get(
+      Operation.listReaderAiThreads,
+      query: {'q': ?words},
+      reader: reader,
+    ),
     'threads',
   );
   Future<Map<String, Json>> tasks() async {
@@ -91,13 +95,19 @@ class Conversations {
     return items(result, 'favorites').map(modelId).toList();
   }
 
-  Future<Json> change(String id, {ModelId? model, bool? pinned}) => api.get(
+  Future<Json> change(
+    String id, {
+    ModelId? model,
+    bool? pinned,
+    String? title,
+  }) => api.get(
     Operation.changeReaderAiThread,
     path: {'id': id},
     reader: reader,
     body: AiThreadChange(
       choice: model == null ? null : _choice(model),
       pinned: pinned,
+      title: title,
     ).toJson(),
   );
   Future<void> remove(String id) async {

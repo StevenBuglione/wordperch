@@ -1,0 +1,249 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../domain/chat_shelf.dart';
+import '../../kit.dart';
+import '../../ui/pane_stack.dart';
+import '../../ui/scroll_edge.dart';
+import '../../ui/scroll_value.dart';
+import '../i18n/language.dart';
+import '../phone_chrome.dart';
+import 'first_chat.dart';
+import 'group.dart';
+import 'heading.dart';
+import 'light.dart';
+import 'rooms.dart';
+import 'search.dart';
+import 'undo.dart';
+import 'waiting.dart';
+import 'words.dart';
+
+class ChatsPage extends StatefulWidget {
+  const ChatsPage(
+    this.rooms, {
+    required this.open,
+    required this.enter,
+    required this.ask,
+    super.key,
+  });
+  final ChatRooms rooms;
+  final ValueChanged<SavedChat> open;
+  final ValueChanged<ChatRoom> enter;
+  final VoidCallback ask;
+
+  @override
+  State<ChatsPage> createState() => ChatsPageState();
+}
+
+class ChatsPageState extends State<ChatsPage> {
+  final scroll = ScrollController();
+  final opened = ValueNotifier<Object?>(null);
+  late final search = ChatSearch(widget.rooms);
+  ChatRooms get rooms => widget.rooms;
+
+  @override
+  void dispose() {
+    scroll.dispose();
+    opened.dispose();
+    search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([rooms, search]),
+    builder: (context, _) {
+      final now = DateTime.now();
+      final chats = rooms.chats;
+      final groups = chats == null
+          ? const <ChatGroup>[]
+          : chatGroupsByBook(chats);
+      final session = rooms.desk.session;
+      final empty = chats != null && chats.isEmpty;
+      final edge = PhoneChrome.backgroundOf(context);
+      return Stack(
+        fit: StackFit.expand,
+        clipBehavior: Clip.none,
+        children: [
+          RoomLight(session, groups.firstOrNull?.books.firstOrNull?.id),
+          if (empty)
+            FirstChat(rooms, ask: widget.ask)
+          else
+            NotificationListener<ScrollStartNotification>(
+              onNotification: (_) {
+                opened.value = null;
+                return false;
+              },
+              child: RefreshIndicator.adaptive(
+                edgeOffset: 60,
+                onRefresh: rooms.load,
+                child: CustomScrollView(
+                  controller: scroll,
+                  clipBehavior: Clip.none,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  slivers: [
+                    const SliverToBoxAdapter(child: SizedBox(height: 76)),
+                    if (chats == null)
+                      rooms.problem == null
+                          ? const WaitingChats()
+                          : _problem(context)
+                    else if (search.open && search.words.isNotEmpty)
+                      FoundChats(
+                        rooms,
+                        search,
+                        now: now,
+                        opened: opened,
+                        open: widget.open,
+                      )
+                    else ...[
+                      if (rooms.offline) _offline(context),
+                      ..._shelves(context, groups, now),
+                    ],
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: PhoneChrome.clearanceOf(context) + 34,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          Positioned(
+            top: -edge.top,
+            left: 0,
+            right: 0,
+            height: edge.top + 78,
+            child: ScrollValue<double>(
+              source: scroll,
+              read: () => scroll.positions.length == 1
+                  ? (scroll.offset / 44).clamp(0.0, 1.0)
+                  : 0,
+              builder: (_, strength, _) => ScrollEdge(
+                top: true,
+                shade: .5,
+                topPlateau: .5,
+                strength: strength,
+              ),
+            ),
+          ),
+          Positioned(
+            top: 6,
+            left: 20,
+            right: 20,
+            child: ChatSearchBar(
+              search,
+              enabled: !empty,
+              title: SharedPiece(
+                'chats',
+                size: 36,
+                flight: (context, t, _, _) => FittedBox(
+                  alignment: AlignmentDirectional.centerStart,
+                  fit: BoxFit.scaleDown,
+                  child: Opacity(
+                    opacity: (1 - t * 1.5).clamp(0.0, 1.0),
+                    child: PhoneTitle(
+                      context.words.appTabChats,
+                      landscape: false,
+                    ),
+                  ),
+                ),
+                child: PhoneTitle(context.words.appTabChats, landscape: false),
+              ),
+            ),
+          ),
+          UndoBar(rooms),
+        ],
+      );
+    },
+  );
+
+  Iterable<Widget> _shelves(
+    BuildContext context,
+    List<ChatGroup> groups,
+    DateTime now,
+  ) sync* {
+    final spans = groupSpans(groups, now);
+    for (final span in spans) {
+      if (span.month case final month?) {
+        yield SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+            child: ChatHeading(monthTitle(context, month, now)),
+          ),
+        );
+      }
+      yield SliverList.builder(
+        itemCount: span.groups.length,
+        findChildIndexCallback: (key) {
+          final at = span.groups.indexWhere((g) => ValueKey(_name(g)) == key);
+          return at < 0 ? null : at;
+        },
+        itemBuilder: (context, i) => Padding(
+          key: ValueKey(_name(span.groups[i])),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+          child: ChatGroupView(
+            rooms,
+            span.groups[i],
+            now: now,
+            first: identical(span.groups[i], groups.first),
+            opened: opened,
+            open: widget.open,
+            enter: widget.enter,
+          ),
+        ),
+      );
+    }
+  }
+
+  static String _name(ChatGroup group) =>
+      group.books.map((b) => b.id ?? b.title).join('\n');
+
+  Widget _offline(BuildContext context) => SliverToBoxAdapter(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: text(
+        context.words.aiChatsOffline,
+        15,
+        color: Tones.of(context).coverCaption,
+      ),
+    ),
+  );
+
+  Widget _problem(BuildContext context) => SliverFillRemaining(
+    hasScrollBody: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(36, 0, 36, 90),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 14,
+        children: [
+          text(
+            rooms.offline ? context.words.aiChatsOfflineEmpty : rooms.problem!,
+            18,
+            align: TextAlign.center,
+            color: Tones.of(context).coverCaption,
+          ),
+          Press(
+            context.words.commonTryAgain,
+            () => unawaited(rooms.load()),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: text(
+                context.words.commonTryAgain,
+                17,
+                weight: FontWeight.w600,
+                color: Tones.of(context).accent,
+              ),
+            ),
+            grow: false,
+          ),
+        ],
+      ),
+    ),
+  );
+}
