@@ -8,6 +8,7 @@ use wordperch_store::Error;
 use wordperch_voice_api::{About, ActionGate, Payer, Talking};
 
 use answers::Answers;
+use microphone::Microphone;
 
 use super::{context, instructions, parse, string};
 use crate::gate::{self, Record, Usage};
@@ -17,8 +18,11 @@ pub use wordperch_intelligence_api::voice::session::{INTERNAL, NORMAL, POLICY};
 pub use wordperch_intelligence_api::voice::session::{Incoming, Limits, Outgoing, Wire};
 
 mod answers;
+mod microphone;
 
 const MAX_TEXT: usize = 2_000;
+const PAUSE: usize = 24_000;
+const PAUSES: usize = 2;
 const LIMIT: &str = "You've reached your AI limit for now.";
 
 pub async fn deny(socket: &impl Wire, code: &str, words: &str) {
@@ -83,7 +87,7 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
         typed: talk.agent.abilities().typed,
         task: Arc::clone(&handle),
         actions: ActionGate::new(actions),
-        listening_until: 0,
+        microphone: Microphone::new(talk.live, talk.agent.abilities().interrupts),
         answers: Answers::default(),
         numbered: talk.numbered,
         spoken: talk.spoken,
@@ -205,7 +209,7 @@ struct Live<'a> {
     typed: bool,
     task: Arc<Handle>,
     actions: ActionGate,
-    listening_until: i64,
+    microphone: Microphone,
     answers: Answers,
     numbered: bool,
     spoken: bool,
@@ -219,11 +223,22 @@ enum Next {
     Waited,
 }
 
+async fn finish_words(talking: &mut dyn Talking) {
+    for _ in 0..PAUSES {
+        talking.say(Input::Audio(vec![0; PAUSE])).await;
+    }
+}
+
 impl Live<'_> {
     fn connected(&self) -> Value {
         let mut connected = json!({"type": "connected"});
         if self.numbered {
             connected = json!({"type": "connected", "numbered": true, "actions": self.actions.offered()});
+        }
+        if self.microphone.live()
+            && let Some(fields) = connected.as_object_mut()
+        {
+            fields.insert("live".to_owned(), true.into());
         }
         connected
     }
@@ -233,12 +248,7 @@ impl Live<'_> {
         let mut idle_until = now() + self.limits.idle;
         let end_at = now() + self.limits.max;
         loop {
-            let listening = if self.listening_until > 0 {
-                self.listening_until
-            } else {
-                i64::MAX
-            };
-            let wait = idle_until.min(end_at).min(listening) - now();
+            let wait = idle_until.min(end_at).min(self.microphone.closes_at()) - now();
             let next = tokio::select! {
                 biased;
                 frame = socket.recv() => Next::Frame(frame),
@@ -248,13 +258,16 @@ impl Live<'_> {
             };
             let ending = match next {
                 Next::Frame(None) => Some("closed"),
-                Next::Frame(Some(Incoming::Binary(pcm))) if self.listening_until > 0 => {
+                Next::Frame(Some(Incoming::Binary(pcm))) if self.microphone.hears() => {
                     talking.say(Input::Audio(pcm)).await;
                     None
                 }
                 Next::Frame(Some(Incoming::Binary(_))) => None,
                 Next::Frame(Some(Incoming::Text(text))) => self.message(talking, socket, &text, &mut idle_until).await,
-                Next::Told(Some(output)) => self.forward(socket, output).await,
+                Next::Told(Some(output)) => {
+                    idle_until = self.patience(&output, idle_until);
+                    self.forward(socket, output).await
+                }
                 Next::Told(None) => self.dropped(socket).await,
                 Next::Stopped => Some("stopped"),
                 Next::Waited => self.waited(socket, idle_until, end_at).await,
@@ -262,6 +275,14 @@ impl Live<'_> {
             if let Some(ending) = ending {
                 return ending;
             }
+        }
+    }
+
+    fn patience(&self, output: &Output, idle_until: i64) -> i64 {
+        if self.microphone.live() && conversing(output) {
+            now() + self.limits.idle
+        } else {
+            idle_until
         }
     }
 
@@ -273,8 +294,8 @@ impl Live<'_> {
         if at >= idle_until {
             return Some("idle");
         }
-        if (1..=at).contains(&self.listening_until) {
-            self.listening_until = 0;
+        if self.microphone.expired(at) {
+            self.microphone.close();
             socket.text(&json!({"type": "heard", "text": "", "final": true})).await;
         }
         None
@@ -290,8 +311,10 @@ impl Live<'_> {
         let message = parse(text)?;
         match string(&message, "type").as_deref() {
             Some("listen") => {
-                self.listening_until = now() + self.limits.listen;
-                self.answers.ask();
+                self.microphone.open(now() + self.limits.listen);
+                if !self.microphone.live() {
+                    self.answers.ask();
+                }
                 *idle_until = now() + self.limits.idle;
             }
             Some("text") if self.typed => {
@@ -299,14 +322,21 @@ impl Live<'_> {
                 let question = wordperch_core::utf16::trim(&question);
                 if !question.is_empty() {
                     self.answers.ask();
-                    self.listening_until = 0;
+                    self.microphone.finish();
                     *idle_until = now() + self.limits.idle;
                     let question = wordperch_core::utf16::take(question, MAX_TEXT);
                     talking.say(Input::Text(question.into_owned())).await;
                 }
             }
+            Some("mute") if self.microphone.live() => {
+                *idle_until = now() + self.limits.idle;
+                if self.microphone.hears() {
+                    finish_words(talking).await;
+                }
+                self.microphone.close();
+            }
             Some("cancel") => {
-                self.listening_until = 0;
+                self.microphone.finish();
                 let answer = self.answers.stop();
                 self.actions.stopped();
                 if self.numbered {
@@ -334,14 +364,13 @@ impl Live<'_> {
                 self.actions.heard(turn, last);
                 self.task.step(StepKind::Listening, "Listening", None);
                 if last {
-                    self.listening_until = 0;
+                    self.microphone.finish();
                 }
-                socket
-                    .text(&json!({"type": "heard", "text": text, "final": last}))
-                    .await;
+                self.heard(socket, turn, &text, last).await;
             }
             Output::Answer { answer, text, last } => {
                 if self.answers.wanted(answer) {
+                    self.microphone.answering(!last);
                     self.task.step(StepKind::Speaking, "Answering", None);
                     let frame = json!({"type": "answer", "text": text, "final": last});
                     self.tell(socket, frame, answer).await;
@@ -383,9 +412,34 @@ impl Live<'_> {
         None
     }
 
+    async fn heard(&mut self, socket: &impl Wire, turn: u32, text: &str, last: bool) {
+        let mut frame = json!({"type": "heard", "text": text, "final": last});
+        if self.microphone.live() {
+            if self.microphone.begins(turn) {
+                let answer = self.answers.talked_over();
+                socket
+                    .text(&json!({"type": "speech", "turn": turn, "answer": answer}))
+                    .await;
+            }
+            if let Some(fields) = frame.as_object_mut() {
+                fields.insert("turn".to_owned(), turn.into());
+            }
+        }
+        if last || !text.is_empty() {
+            socket.text(&frame).await;
+        }
+    }
+
     async fn dropped(&self, socket: &impl Wire) -> Option<&'static str> {
         dropped(socket, self.about.codes.dropped, &self.about.dropped()).await
     }
+}
+
+const fn conversing(output: &Output) -> bool {
+    matches!(
+        output,
+        Output::Heard { .. } | Output::Answer { .. } | Output::Audio { .. }
+    )
 }
 
 async fn dropped(socket: &impl Wire, code: &str, words: &str) -> Option<&'static str> {

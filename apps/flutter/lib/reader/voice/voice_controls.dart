@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../i18n/language.dart';
 import 'conversation.dart';
+import 'status.dart';
 
 class VoiceIndicator extends StatelessWidget {
   const VoiceIndicator(this.talk, {super.key});
@@ -18,13 +19,20 @@ class VoiceIndicator extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.circle, size: 10, color: Colors.redAccent),
-          gap(7),
+          if (talk.microphoneOpen) ...[
+            const Icon(Icons.circle, size: 10, color: Colors.redAccent),
+            gap(7),
+          ],
           Flexible(
             child: text(
-              talk.simulated ? w.voiceSampleListening : w.studyVoiceMicOn,
+              talk.simulated
+                  ? w.voiceSampleListening
+                  : talk.continuous
+                  ? talk.status(w)
+                  : w.studyVoiceMicOn,
               15,
               bold: true,
+              align: TextAlign.center,
             ),
           ),
         ],
@@ -53,8 +61,44 @@ class VoiceControls extends StatelessWidget {
   final bool singleLine;
   final Widget? activity;
 
+  Widget _live(BuildContext context) {
+    final w = context.words;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (talk.answering) ...[
+          circle(w.settingsStop, Icons.stop_rounded, talk.interrupt, size: 54),
+          gap(10),
+        ],
+        if (talk.canMute)
+          circle(
+            w.studyVoiceMute,
+            Icons.mic_outlined,
+            talk.mute,
+            surface: pane(fill: const Color(0xffbe2834)),
+            tint: const Color(0xfffefefe),
+            size: 54,
+          )
+        else if (canSpeak)
+          circle(
+            talk.muted ? w.voiceUnmute : w.studyVoiceSpeak,
+            talk.muted ? Icons.mic_off_outlined : Icons.mic_outlined,
+            () {
+              FocusScope.of(context).unfocus();
+              unawaited(talk.speak());
+            },
+            primary: true,
+            size: 54,
+          ),
+      ],
+    );
+  }
+
   Widget? actionFor(BuildContext context) {
     final w = context.words;
+    if (talk.continuous && (canSpeak || talk.canMute || talk.answering)) {
+      return _live(context);
+    }
     if (canSpeak) {
       return circle(
         w.studyVoiceSpeak,
@@ -107,6 +151,18 @@ class VoiceControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final shown = activity;
+    if (!canType || shown == null) return _row(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(padding: const EdgeInsets.only(bottom: 10), child: shown),
+        _row(context),
+      ],
+    );
+  }
+
+  Widget _row(BuildContext context) {
     final control = actionFor(context);
     final w = context.words;
     final tone = Tones.of(context);

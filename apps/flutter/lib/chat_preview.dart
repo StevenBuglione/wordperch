@@ -14,22 +14,25 @@ import 'reader/chats/room_page.dart';
 import 'reader/chats/rooms.dart';
 import 'reader/chats/stage.dart';
 import 'reader/composer/desk.dart';
+import 'reader/composer/dock.dart';
 import 'reader/composer/extras.dart';
 import 'reader/device_style.dart';
 import 'reader/listen_view.dart';
+import 'reader/live/talk.dart';
+import 'reader/voice/live.dart';
 import 'reader/voice/talk.dart';
 import 'reader/workspace_control.dart';
 import 'speech/speaker.dart';
 import 'speech/speech_input.dart';
 import 'studio/chat_preview/chats.dart';
 import 'studio/chat_preview/frame.dart';
+import 'studio/chat_preview/live.dart';
 import 'studio/chat_preview/memory.dart';
 import 'studio/chat_preview/server.dart';
 import 'studio/chat_preview/speech.dart';
 import 'studio/library.dart';
 import 'studio/sample_chapter.dart';
 import 'studio/speech.dart';
-import 'studio/voice.dart';
 
 @JS('wpPreview')
 external set _drive(JSFunction command);
@@ -51,6 +54,7 @@ Future<void> _start() async {
     final style = DeviceStyle(await ReadingSettings.open(null));
     final library = StudioLibrary('standard');
     final server = ChatPreviewState();
+    late final ChatPreviewClient client;
     final look = PreviewLook(
       width: double.tryParse(query['w'] ?? '') ?? 402,
       height: double.tryParse(query['h'] ?? '') ?? 874,
@@ -60,9 +64,15 @@ Future<void> _start() async {
     final app = GlobalKey();
     final api = library.open(
       tv: false,
-      wrap: (inner) => ChatPreviewClient(inner, server, library.books),
+      wrap: (inner) => client = ChatPreviewClient(
+        inner,
+        server,
+        library.books,
+        cover: query['cover'],
+      ),
     );
-    final steps = PreviewSteps(app, server, style, look);
+    final talks = PreviewTalks(() => library.books);
+    final steps = PreviewSteps(app, server, client, talks, style, look);
     runApp(
       PreviewFrame(
         look: look,
@@ -75,9 +85,10 @@ Future<void> _start() async {
           child: ChatExtras(
             pick: previewFile,
             thinking: ValueNotifier(ThinkingLevel.balanced),
+            saveTalk: client.saveTalk,
             child: VoiceScope(
-              sampleConversation,
-              audio: SampleAudio.new,
+              talks.create,
+              audio: PreviewSound.new,
               child: SpaceScope(
                 SampleSpaces(),
                 child: ReaderApplication(
@@ -110,7 +121,16 @@ Future<ChatAttachment?> previewFile({required bool photo}) async =>
     );
 
 class PreviewSteps {
-  PreviewSteps(this.root, this.server, this.style, this.look);
+  PreviewSteps(
+    this.root,
+    this.server,
+    this.client,
+    this.talks,
+    this.style,
+    this.look,
+  );
+  final ChatPreviewClient client;
+  final PreviewTalks talks;
   final GlobalKey root;
   final ChatPreviewState server;
   final DeviceStyle style;
@@ -133,6 +153,19 @@ class PreviewSteps {
     'unsent': 'Not sent',
     'offline': 'Offline',
     'unconnected': 'No AI account',
+    'talk': 'Talk',
+    'talkListening': 'Talk while listening',
+    'live-connecting': 'Connecting',
+    'live-listening': 'Listening',
+    'live-thinking': 'Thinking',
+    'live-speaking': 'Speaking',
+    'live-interrupted': 'Interrupted',
+    'live-muted': 'Muted',
+    'live-reconnecting': 'Reconnecting',
+    'live-lost': 'Connection lost',
+    'live-denied': 'No microphone',
+    'live-turns': 'A voice that takes turns',
+    'live-asks': 'First time with a voice',
   };
 
   List<PreviewStep> get all => [
@@ -199,14 +232,26 @@ class PreviewSteps {
     (element) => (element as StatefulElement).state as WorkspaceControl,
   );
 
+  ChatDock? get dock => _find(
+    (element) => element.widget is ChatDock,
+    (element) => element.widget as ChatDock,
+  );
+
+  LiveTalk? get talking => switch (dock?.live) {
+    final now? when now.on.value => now,
+    _ => null,
+  };
+
+  void talk() => dock?.talk?.call();
+
   Future<void> listen() async {
+    await settled();
     final chat = desk;
-    final book = chat?.chat.book;
+    final book = dock?.live?.subject ?? chat?.chat.book;
     final app = workspace;
     if (chat == null || book == null || app == null) return;
-    if (app.reading != null) return;
-    app.listen(book);
-    for (var i = 0; i < 80; i++) {
+    if (app.reading == null) app.listen(book);
+    for (var i = 0; i < 80 && app.reading == null; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
       final view = _find(
         (element) => element.widget is ListenView,
@@ -241,6 +286,43 @@ class PreviewSteps {
     }
     final chat = desk;
     if (chat == null) return;
+    if (talking case final now?) {
+      await now.end();
+      now.gone();
+    }
+    talks
+      ..hold = null
+      ..opened = 0;
+    if (name.startsWith('live-')) {
+      final state = name.substring(5);
+      final turns = state == 'turns';
+      client
+        ..speaker = turns ? 'home' : 'chatgpt'
+        ..allow(yes: state != 'asks');
+      talks.hold = PreviewHold.values.asNameMap()[state];
+      workspace?.showChat();
+      chat.fresh();
+      await dock?.live?.findVoices();
+      talk();
+      final next = switch (state) {
+        'muted' => LivePhase.listening,
+        'reconnecting' => LivePhase.ended,
+        _ => null,
+      };
+      if (next == null) return;
+      for (var i = 0; i < 80; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        final now = talking;
+        if (now?.phase != next) continue;
+        return state == 'muted' ? now?.toggleMute() : now?.tryAgain();
+      }
+      return;
+    }
+    client
+      ..speaker = 'chatgpt'
+      ..allow(yes: true);
+    await dock?.live?.findVoices();
+    workspace?.showChat();
     if (chat.chat.responding) await chat.chat.stop();
     chat.focus.unfocus();
     final host = _find((element) => element.widget is ChatStage, (e) => e);
@@ -278,7 +360,9 @@ class PreviewSteps {
       chat.writing.value = false;
       await Future<void>.delayed(const Duration(milliseconds: 60));
     }
-    if (name != 'listening') workspace?.stopListening();
+    if (!name.toLowerCase().endsWith('listening')) {
+      workspace?.stopListening();
+    }
     switch (name) {
       case 'chats' || 'one' || 'none':
         break;
@@ -301,6 +385,13 @@ class PreviewSteps {
         )?.showWhatIsKnown();
       case 'project':
         _enter(const ProjectRoom(sampleProject));
+      case 'talk':
+        chat.fresh();
+        talk();
+      case 'talkListening':
+        chat.fresh();
+        await listen();
+        talk();
       case 'listening':
         chat.fresh();
         await listen();

@@ -13,6 +13,27 @@ fn older(session: Option<&Value>) -> bool {
     })
 }
 
+fn described<'a>(session: Option<&'a Value>, at: &str) -> Option<&'a Value> {
+    session?.pointer(at).filter(|turns| turns.is_object())
+}
+
+fn turns(session: Option<&Value>) -> Value {
+    let kind = described(session, "/audio/input/turn_detection").and_then(|turns| turns.get("type"));
+    if kind.and_then(Value::as_str) == Some("semantic_vad") {
+        json!({"type": "semantic_vad", "eagerness": "auto", "create_response": true, "interrupt_response": true})
+    } else {
+        json!({"type": "server_vad", "create_response": true, "interrupt_response": true})
+    }
+}
+
+fn older_turns(session: Option<&Value>) -> Value {
+    if described(session, "/turn_detection").is_some_and(|turns| turns.get("interrupt_response").is_some()) {
+        json!({"type": "server_vad", "create_response": true, "interrupt_response": true})
+    } else {
+        json!({"type": "server_vad"})
+    }
+}
+
 fn tools(asked: &Conversation) -> Vec<Value> {
     let tool = |action: &String| {
         json!({"type": "function", "name": action,
@@ -27,12 +48,12 @@ pub(crate) fn setup(asked: &Conversation, session: Option<&Value>) -> Value {
     let mut wanted = if older(session) {
         let mut wanted = json!({"instructions": instructions, "modalities": ["audio", "text"],
             "input_audio_format": "pcm16", "output_audio_format": "pcm16",
-            "input_audio_transcription": {"model": HEARS_WITH}, "turn_detection": {"type": "server_vad"}});
+            "input_audio_transcription": {"model": HEARS_WITH}, "turn_detection": older_turns(session)});
         put(&mut wanted, "", "voice", asked.voice.as_deref().map(Value::from));
         wanted
     } else {
         let format = json!({"type": "audio/pcm", "rate": RATE});
-        let turns = json!({"type": "server_vad", "create_response": true, "interrupt_response": true});
+        let turns = turns(session);
         let mut wanted = json!({"type": "realtime", "instructions": instructions, "output_modalities": ["audio"],
             "audio": {"input": {"format": format, "transcription": {"model": HEARS_WITH}, "turn_detection": turns},
                 "output": {"format": format}}});
@@ -77,6 +98,10 @@ fn known(message: &Value) -> Option<Failure> {
         _ => return None,
     };
     Some(failure)
+}
+
+pub(crate) fn already_over(message: &Value) -> bool {
+    code(message) == "response_cancel_not_active"
 }
 
 pub(crate) fn ends(message: &Value) -> bool {

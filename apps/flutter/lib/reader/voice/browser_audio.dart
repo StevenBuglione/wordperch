@@ -8,7 +8,7 @@ import 'audio.dart';
 external _BrowserDevice _device();
 
 extension type _BrowserDevice(JSObject _) implements JSObject {
-  external JSPromise<JSBoolean> hear(JSFunction receive);
+  external JSPromise<JSBoolean> hear(JSFunction receive, JSFunction? lost);
   external void stopHearing();
   external void play(JSUint8Array bytes, JSFunction drained);
   external void silence();
@@ -18,12 +18,16 @@ extension type _BrowserDevice(JSObject _) implements JSObject {
 class DeviceAudio implements VoiceAudio {
   final _browser = _device();
   @override
-  Future<bool> hear(ValueChanged<Uint8List> chunk) async =>
+  Future<bool> hear(
+    ValueChanged<Uint8List> chunk, {
+    VoidCallback? lost,
+  }) async =>
       (await _browser
               .hear(
                 ((JSUint8Array bytes) {
                   chunk(bytes.toDart);
                 }).toJS,
+                lost?.toJS,
               )
               .toDart)
           .toDart;

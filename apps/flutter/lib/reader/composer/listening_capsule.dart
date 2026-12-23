@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/phone_transport.dart';
+import '../i18n/language.dart';
 import '../library_session.dart';
 import '../listening_dock.dart';
 import 'chips.dart';
-import 'copy.dart';
 
 class ListeningCapsule extends StatelessWidget {
   const ListeningCapsule(this.session, this.item, this.open, {super.key});
@@ -25,7 +25,7 @@ class ListeningCapsule extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Press(
-                '${ChatCopy.backToBook}, ${item.book.title}',
+                '${context.words.composerBackToBook}, ${item.book.title}',
                 open,
                 Padding(
                   padding: const EdgeInsetsDirectional.only(start: 12, end: 1),
@@ -41,7 +41,9 @@ class ListeningCapsule extends StatelessWidget {
                 child: OverflowBox(
                   maxWidth: 48,
                   child: PhoneTransport(
-                    running ? ChatCopy.pauseReading : ChatCopy.playReading,
+                    running
+                        ? context.words.composerPauseReading
+                        : context.words.composerPlayReading,
                     running ? TransportMark.pause : TransportMark.play,
                     item.player.toggle,
                     mini: true,

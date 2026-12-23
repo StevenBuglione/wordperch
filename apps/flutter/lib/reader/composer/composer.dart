@@ -12,8 +12,10 @@ import '../../ui/haptics.dart';
 import '../../ui/level_bars.dart';
 import '../../ui/morph_mark.dart';
 import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
+import '../live/stage.dart';
+import '../live/talk.dart';
 import 'chips.dart';
-import 'copy.dart';
 import 'desk.dart';
 import 'morph_button.dart';
 
@@ -52,12 +54,14 @@ class Composer extends StatefulWidget {
     required this.settled,
     required this.panel,
     required this.talk,
+    this.live,
     super.key,
   });
   final ChatDesk desk;
   final double width, settled;
   final ValueNotifier<ComposerPanel> panel;
   final VoidCallback? talk;
+  final LiveTalk? live;
 
   @override
   State<Composer> createState() => ComposerState();
@@ -82,6 +86,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
       ..moved.addListener(_left)
       ..draft.addListener(_typed);
     speech.words.addListener(_refresh);
+    widget.live?.addListener(_refresh);
   }
 
   @override
@@ -90,6 +95,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
       ..removeListener(_refresh)
       ..moved.removeListener(_left)
       ..draft.removeListener(_typed);
+    widget.live?.removeListener(_refresh);
     speech.dispose();
     settle.dispose();
     scroll.dispose();
@@ -195,13 +201,15 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
       split: split ? 1 : 0,
       extras:
           (chips ? ContextChip.heightOf(context) + 14 : 0) +
-          desk.queue.length * _queueRow(context) +
+          (desk.queue.length + (_waiting ? 1 : 0)) * _queueRow(context) +
           (dictating && speech.words.value.isNotEmpty
               ? math.min(measured(widget.settled - 36), line * 4) + 16
               : 0),
       trailing: _trailing,
     );
   }
+
+  bool get _waiting => desk.offline && desk.hasDraft;
 
   double _queueRow(BuildContext context) =>
       22 + MediaQuery.textScalerOf(context).scale(15) * 1.3;
@@ -224,7 +232,9 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
         ContextChip(
           key: const ValueKey('book'),
           title: title,
-          scope: desk.chapter == null ? null : ChatCopy.upTo(desk.chapter!),
+          scope: desk.chapter == null
+              ? null
+              : context.words.composerUpTo(desk.chapter!),
           leading: book == null ? null : CoverThumb(desk.session, book, 26),
           remove: desk.answering ? null : () => desk.useBook(null),
         ),
@@ -259,6 +269,12 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
   void _send() {
     if (!desk.hasDraft || desk.offline) return;
     Haptics.press();
+    if (widget.live case final live?
+        when live.active && desk.attachments.isEmpty) {
+      live.type(desk.draft.text.trim());
+      desk.clear();
+      return;
+    }
     unawaited(desk.send());
   }
 
@@ -356,7 +372,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
   }
 
   Widget _connect(BuildContext context, ComposerShape now) => Press(
-    ChatCopy.connect,
+    context.words.composerConnect,
     () => unawaited(desk.connect()),
     SizedBox(
       width: widget.width,
@@ -367,7 +383,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
           children: [
             Expanded(
               child: text(
-                ChatCopy.connect,
+                context.words.composerConnect,
                 17,
                 weight: FontWeight.w500,
                 tracking: -.2,
@@ -394,13 +410,28 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_waiting)
+          Semantics(
+            liveRegion: true,
+            child: Container(
+              height: _queueRow(context),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              alignment: AlignmentDirectional.centerStart,
+              child: text(
+                context.words.composerOfflineKept,
+                15,
+                color: muted,
+                lines: 1,
+              ),
+            ),
+          ),
         for (final item in desk.queue)
           SizedBox(
             height: _queueRow(context),
             child: Row(
               children: [
                 gap(18),
-                text(ChatCopy.next, 15, color: muted, lines: 1),
+                text(context.words.composerNext, 15, color: muted, lines: 1),
                 gap(9),
                 Expanded(
                   child: text(
@@ -413,7 +444,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
                   ),
                 ),
                 Press(
-                  ChatCopy.remove(item.text),
+                  context.words.composerRemove(item.text),
                   () => desk.unqueue(item),
                   SizedBox(
                     width: 44,
@@ -462,12 +493,15 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
   }
 
   String get _hint {
-    if (desk.offline) return ChatCopy.offline;
-    if (desk.answering) return ChatCopy.answering;
-    if (desk.chat.messages.isNotEmpty) return ChatCopy.followUp;
+    if (widget.live case final live? when live.active) {
+      return liveStatus(context.words, live);
+    }
+    if (desk.offline) return context.words.composerOffline;
+    if (desk.answering) return context.words.composerAnswering;
+    if (desk.chat.messages.isNotEmpty) return context.words.composerFollowUp;
     final title = desk.bookTitle;
-    if (title == null) return ChatCopy.askAnything;
-    final full = ChatCopy.askAbout(title);
+    if (title == null) return context.words.composerAskAnything;
+    final full = context.words.composerAskAbout(title);
     final painter = TextPainter(
       text: TextSpan(text: full, style: _style(context)),
       textScaler: MediaQuery.textScalerOf(context),
@@ -475,7 +509,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
     )..layout();
     final fits = painter.width <= widget.settled - 46 - _trailing - 4;
     painter.dispose();
-    return fits ? full : ChatCopy.askAnything;
+    return fits ? full : context.words.composerAskAnything;
   }
 
   Widget _field(BuildContext context) {
@@ -541,7 +575,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
   Widget _buttons(BuildContext context) {
     final answering = desk.answering;
     final ready = desk.hasDraft;
-    final talking = widget.talk;
+    final talking = (widget.live?.ready ?? true) ? widget.talk : null;
     final live = !ready && !answering && talking != null;
     final shape = answering && !ready
         ? MorphShape.stop
@@ -562,7 +596,9 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
           builder: (context, open, _) {
             final adding = open == ComposerPanel.add;
             return Press(
-              adding ? ChatCopy.closeAdd : ChatCopy.add,
+              adding
+                  ? context.words.composerCloseAdd
+                  : context.words.composerAdd,
               () {
                 Haptics.select();
                 widget.panel.value = adding
@@ -599,13 +635,13 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
               child: child,
             ),
           ),
-          child: switch (second) {
+          child: switch ((widget.live?.active ?? false) ? '' : second) {
             'mic' => FutureBuilder<bool>(
               key: const ValueKey('mic'),
               future: canDictate,
               builder: (context, able) => able.data == true
                   ? _icon(
-                      ChatCopy.dictate,
+                      context.words.composerDictate,
                       Icons.mic_none_rounded,
                       () => unawaited(dictate()),
                     )
@@ -615,7 +651,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
               key: const ValueKey('stop'),
               width: 40,
               child: _icon(
-                ChatCopy.stop,
+                context.words.composerStop,
                 Icons.stop_rounded,
                 () => unawaited(desk.chat.stop()),
               ),
@@ -626,12 +662,14 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
         gap(3),
         MorphButton(
           shape,
+          key: widget.live?.talkButton,
+          motion: (widget.live?.active ?? false) ? widget.live!.motion : null,
           size: 36,
           enabled: shape != MorphShape.send || ready && !desk.offline,
           label: switch (shape) {
-            MorphShape.live => ChatCopy.talk,
-            MorphShape.stop => ChatCopy.stop,
-            MorphShape.send => ChatCopy.send,
+            MorphShape.live => context.words.composerTalk,
+            MorphShape.stop => context.words.composerStop,
+            MorphShape.send => context.words.composerSend,
           },
           run: () {
             switch (shape) {
@@ -655,11 +693,11 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
     key: const ValueKey('dictation'),
     children: [
       gap(4),
-      _icon(ChatCopy.cancel, Icons.close_rounded, cancelDictation),
+      _icon(context.words.composerCancel, Icons.close_rounded, cancelDictation),
       gap(4),
       Expanded(
         child: Semantics(
-          label: ChatCopy.listening,
+          label: context.words.composerListening,
           liveRegion: true,
           child: SizedBox(
             height: 40,
@@ -669,7 +707,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
       ),
       gap(10),
       Press(
-        ChatCopy.done,
+        context.words.composerDone,
         () => unawaited(finishDictation()),
         Container(
           width: 36,

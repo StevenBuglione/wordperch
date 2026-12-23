@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
 import '../library_session.dart';
-import 'copy.dart';
 
 class CoverThumb extends StatelessWidget {
   const CoverThumb(this.session, this.book, this.height, {super.key});
@@ -127,7 +127,7 @@ class ContextChip extends StatelessWidget {
           if (remove case final run?)
             Semantics(
               button: true,
-              label: ChatCopy.remove(title),
+              label: context.words.composerRemove(title),
               excludeSemantics: true,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -165,9 +165,11 @@ class AttachmentChip extends StatelessWidget {
       child: WpGlyph(icon, size: 17, color: tone.secondary),
     );
     return ContextChip(
-      title: item.kind == AttachmentKind.paste ? ChatCopy.pasted : item.title,
+      title: item.kind == AttachmentKind.paste
+          ? context.words.composerPasted
+          : item.title,
       scope: item.kind == AttachmentKind.paste
-          ? ChatCopy.pastedWords(item.wordCount)
+          ? context.words.composerPastedWords(item.wordCount)
           : item.scope,
       serif: item.quoted,
       remove: remove,

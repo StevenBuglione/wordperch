@@ -15,8 +15,8 @@ import '../../ui/wp_glyph.dart';
 import '../chat/phone_sheet.dart';
 import '../chat/pick_book.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import 'chips.dart';
-import 'copy.dart';
 import 'desk.dart';
 import 'extras.dart';
 
@@ -90,8 +90,8 @@ class ComposerPanels extends StatelessWidget {
         children: [
           for (final action in found)
             PanelLine(
-              title: action.title,
-              note: action.note,
+              title: action.title(context.words),
+              note: action.note(context.words),
               leading: WpGlyph(
                 action.icon,
                 size: 21,
@@ -158,17 +158,17 @@ class ComposerPanels extends StatelessWidget {
 }
 
 extension ActionFace on ChatAction {
-  String get title => switch (this) {
-    ChatAction.recap => ChatCopy.recap,
-    ChatAction.quiz => ChatCopy.quiz,
-    ChatAction.people => ChatCopy.xray,
-    ChatAction.explain => ChatCopy.explain,
+  String title(ReaderStrings words) => switch (this) {
+    ChatAction.recap => words.composerRecap,
+    ChatAction.quiz => words.composerQuiz,
+    ChatAction.people => words.composerXray,
+    ChatAction.explain => words.composerExplain,
   };
-  String get note => switch (this) {
-    ChatAction.recap => ChatCopy.recapHint,
-    ChatAction.quiz => ChatCopy.quizHint,
-    ChatAction.people => ChatCopy.xrayHint,
-    ChatAction.explain => ChatCopy.explainHint,
+  String note(ReaderStrings words) => switch (this) {
+    ChatAction.recap => words.composerRecapHint,
+    ChatAction.quiz => words.composerQuizHint,
+    ChatAction.people => words.composerXrayHint,
+    ChatAction.explain => words.composerExplainHint,
   };
   IconData get icon => switch (this) {
     ChatAction.recap => Icons.history,
@@ -280,19 +280,21 @@ class _AddMenu extends StatelessWidget {
         children: [
           if (book != null && title != null) ...[
             PanelLine(
-              title: ChatCopy.passage,
-              note: ChatCopy.passageHint,
+              title: context.words.composerPassage,
+              note: context.words.composerPassageHint,
               leading: QuoteMark(20, tone.ink),
               run: () => then(() => pickPassage(navigator, desk, book)),
             ),
             PanelLine(
-              title: ChatCopy.highlights,
+              title: context.words.composerHighlights,
               leading: icon(Icons.highlight_outlined),
               run: () => then(() => pickHighlight(navigator, desk, book)),
             ),
           ],
           PanelLine(
-            title: title == null ? ChatCopy.chooseBook : ChatCopy.anotherBook,
+            title: title == null
+                ? context.words.composerChooseBook
+                : context.words.composerAnotherBook,
             leading: icon(Icons.auto_stories_outlined),
             run: () => then(() => pickBook(navigator, desk)),
           ),
@@ -306,9 +308,11 @@ class _AddMenu extends StatelessWidget {
             ),
             for (final photo in [true, false])
               PanelLine(
-                title: photo ? ChatCopy.photo : ChatCopy.file,
+                title: photo
+                    ? context.words.composerPhoto
+                    : context.words.composerFile,
                 note: photo && model != null && !model.vision
-                    ? ChatCopy.cantSee(model.label)
+                    ? context.words.composerCantSee(model.label)
                     : null,
                 enabled: model?.vision ?? false,
                 leading: icon(
@@ -343,11 +347,11 @@ Future<void> pickHighlight(
   ).page(HighlightFilter(book: book)).then((page) => page.rows);
   final picked = await showChatSheet<Json>(
     context,
-    ChatCopy.highlights,
+    context.words.composerHighlights,
     (scroll) => Pending(
       rows,
       (items) => items.isEmpty
-          ? const Notice('Nothing marked in this book yet')
+          ? Notice(context.words.composerNothingMarked)
           : ListView.separated(
               controller: scroll,
               padding: EdgeInsets.fromLTRB(
@@ -408,7 +412,7 @@ class _QuoteRow extends StatelessWidget {
         children: [
           if (here)
             text(
-              'Where you are',
+              context.words.composerHereNow,
               14,
               weight: FontWeight.w500,
               color: Tones.of(context).accent,
@@ -459,7 +463,7 @@ Future<void> pickPassage(
   final page = _pageOf(desk, book);
   final picked = await showChatSheet<(String, int?)>(
     context,
-    ChatCopy.passage,
+    context.words.composerPassage,
     (scroll) => Pending(
       page,
       (page) => ListView.separated(

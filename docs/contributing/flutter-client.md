@@ -147,6 +147,30 @@ The per-session activity feed follows the existing newline-delimited task endpoi
 
 Run `tests/integration/flutter_chats.py` to pin, reopen, reload, observe a title changed from another session, unpin and remove one synthetic thread. The browser only permits PATCH and DELETE on that thread. `test/reader_feed_test.dart` uses synthetic events for answers, citations, task labels and reconnection. `test/reader_chats_test.dart` exercises the composer and existing message payloads at the 12 reference sizes with synthetic responses.
 
+### The next phone chat
+
+The redesigned phone chat waits for the owner's approval behind one build switch. A build without `--dart-define=WORDPERCH_NEW_CHAT=true` keeps the chat described above, and tablets, the web and TV never change. The switch is `newChatOn` in `lib/reader/composer/switch.dart`.
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Composer | `lib/reader/composer/composer.dart` | One field with +, `/` actions, `@` models, removable context, long pastes as attachments, dictation and one button that is Talk, Send or Stop |
+| Bottom bar | `lib/reader/composer/dock.dart` | In Ask, either the composer or the tabs are open and the other is a small round button. Scrolling to older messages opens the tabs. Any tab is two taps away. |
+| Model picker | `lib/reader/composer/model_picker.dart` | Real model names by account, last used first |
+| Drafts | `lib/data/chat_drafts.dart`, `lib/domain/chat_attachment.dart` | A draft and its attachments for each chat, on this device |
+| Live talk | `lib/reader/live` | The call around `Conversation` |
+
+`LiveTalk` in `lib/reader/live/talk.dart` owns a call. It opens a `Conversation` at the reader's place, reads `Conversation.state` and acts through its methods. Talk counts as Speak, so the microphone opens when the connection is ready. The privacy rules in [Talk about this passage](#talk-about-this-passage) hold: a voice that needs consent asks before anything is sent, a lost connection waits for Try again, and the microphone stays closed after the app has been in the background. Minimizing keeps the call on. The Talk button, the round button beside the tabs or the mini player then shows it, and a pill does where none of them is on screen. Reading aloud pauses for a call and continues after it.
+
+`LiveSlots` takes a `stage` for the middle of the screen and a `presence` for the row above the controls. Without them the book and captions fill the screen.
+
+Run `lib/chat_preview.dart` to review it. The preview is a simulation with invented books: `lib/studio/chat_preview` answers chat requests, plays a scripted conversation through the real `Conversation`, and never opens a microphone or makes a sound. It shows how the design looks and feels, not that a service works. Its list of states covers failures that are hard to cause. Add `?frame=1&theme=paper&scale=2&w=360&h=800&motion=reduced` to a capture, or `cover=white`, `black`, `yellow`, `red`, `neon` or `grey` to check colors against a different book.
+
+```bash
+flutter run -d web-server --target=lib/chat_preview.dart --dart-define=WORDPERCH_NEW_CHAT=true
+```
+
+Three things need work outside the app before they are real. Photos and files need an upload in the chat API, so the app doesn't offer them. The thinking level needs a field in the AI model choice, so it stays hidden. The server keeps no voice conversation, so ending a call only adds it to the chat in the preview.
+
 ### Original Ask links
 
 The book-specific `#/ask/<book>` route is separate from saved threads. Without an ID, use the featured book only if it has reading progress, then the first book in Continue Reading. Open the library when there is no reading context. A question supplied in a URL remains an unsent draft and is left out of the public history entry. This differs from the older automatic submission of arbitrary link text.
@@ -163,9 +187,11 @@ The existing browser and Android one-shot speech prompt is independent of provid
 
 The reader checks the existing server’s voice availability when an eligible reader opens Page mode. A paired TV, an offline book and a reader without Ask have no Talk action. Opening Talk connects to the same WordPerch origin. The opening frame contains the book ID, chapter link, visible UTF-16 offset and reply mode. The server resolves the passage. No provider credential crosses this socket.
 
-Only Speak requests microphone access. A listening window expires after eight seconds, and waiting for an answer expires after twenty. The reader can type if microphone access is denied. Backgrounding interrupts the turn, and a lost connection needs an explicit reconnect. Leaving the sheet stops the audio and discards the transcript. Audio is in-memory mono PCM16 at 24 kHz.
+Only Speak requests microphone access. The microphone then stays open until Mute, End, leaving, the background or a lost connection, and the reader can talk over an answer. The reader can type if microphone access is denied. A lost connection needs an explicit reconnect, and the microphone stays closed until the next Speak. Leaving the sheet stops the audio and discards the transcript. Audio is in-memory mono PCM16 at 24 kHz. With a server that has no live conversations, Speak opens one window of eight seconds and waiting for an answer expires after twenty.
 
-Run `tests/integration/flutter_voice.py` against the isolated release build. The browser check uses an intercepted WordPerch socket and synthetic Web Audio input and output. The Flutter tests cover the state transitions, all display presets, and a loopback native WebSocket upgrade with synthetic cookies. These checks do not establish real hardware audio quality or qualify a provider.
+`Conversation` in `lib/reader/voice/conversation.dart` holds the session. A screen reads `Conversation.state`. See [a live conversation](../v2.0/platform/voice-agents.md#a-live-conversation) for its fields and the messages.
+
+Run `tests/integration/flutter_voice.py` against the isolated release build. The browser check uses an intercepted WordPerch socket and synthetic Web Audio input and output. A second run uses Chromium's own capture and playback with a tone in place of the microphone. The Flutter tests cover the state transitions, all display presets, and a loopback native WebSocket upgrade with synthetic cookies. These checks do not establish real hardware audio quality or qualify a provider.
 
 ## Activity and book privacy
 

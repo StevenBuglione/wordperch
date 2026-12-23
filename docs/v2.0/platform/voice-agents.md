@@ -26,7 +26,10 @@ are the same code path.
 - **For plugins:** the `conversation` operation of [`harness.wit`](../../../plugins/wit/harness.wit). It uses the same
   words as every harness: `audio`, `text`, `interrupt` and `stop` in; `heard`, `answer`, `audio`, `proposed` and `ended`
   out.
-- **Shared checks:** `voice_agent_checks!` runs nine checks against any agent. A plugin runs them on its translator and
+- **When the reader starts talking,** the agent sends a `heard` piece for a new turn before anything of its next answer.
+  If it knows that before it has any words, the piece is empty and isn't the last. That is all a live conversation needs
+  to be interrupted, and agents written before live conversations still fit: their first words begin the turn.
+- **Shared checks:** `voice_agent_checks!` runs ten checks against any agent. A plugin runs them on its translator and
   a pretend service with `voice_agent_contract!`, and `wordperch-plugin test` refuses a voice plugin that doesn't.
   [`crates/server/tests/intelligence_voice`](../../../crates/server/tests/intelligence_voice/agents.rs) runs them for
   Codex Talk, the owner's service and the sample plugin, each with a stand-in.
@@ -46,7 +49,7 @@ A `voice-agent` plugin's manifest has a `voice` part:
 | `languages` | Language tags. Leave it out if the agent takes any language. |
 | `voices` | Voices the reader can pick, up to 200. Each has an `id`, a `name` and, if known, a `language` and a short `description`. |
 | `typed` | Whether it takes typed questions |
-| `interrupts` | Whether the service is told when the reader stops an answer |
+| `interrupts` | Whether the reader can talk over an answer: the service listens while it speaks. Without it WordPerch keeps the microphone from the agent until each answer is over. |
 | `actions` | Actions it may propose. Today there is one: `bookmark`. |
 | `protocol` | The shape of every message it may write |
 
@@ -73,8 +76,9 @@ small format of its own and offers two agents.
   plugin may ask only for `network:service` and `text:read`.
 - **The book.** The server takes the passage from its own copy, only as far as the reader has read. A book the reader
   keeps private from AI is refused.
-- **Listening.** Audio passes only inside a listening window that the reader opened with Speak. A window lasts until the
-  sentence is heard, Stop, or 30 seconds. A talk ends after 3 idle minutes or 15 minutes in all.
+- **Listening.** Audio passes only after the reader chooses Speak. In a [live conversation](#a-live-conversation) it then
+  passes until Mute, End, leaving, the background or a lost connection. For an older app, Speak opens one window that
+  lasts until the sentence is heard, Stop, or 30 seconds. A talk ends after 3 idle minutes or 15 minutes in all.
 - **Records.** The receipt has the agent, the destination and the start and end times. Audio and words are never stored.
 - **Actions.** An agent only proposes. WordPerch accepts an action if it was offered, belongs to a finished turn and
   hasn't been accepted for that turn. The app then carries it out. `bookmark` marks where the talk started.
@@ -104,6 +108,81 @@ closes it. A sample:
 - has no receipt. Receipts belong to a book, and a sample sends no book, passage or recording.
 
 Until a reader picks an agent they get the owner's choice, or the first one that is ready.
+
+## A live conversation
+
+**Decision record for [#319](https://github.com/StevenBuglione/wordperch/issues/319). December 22, 2026.**
+
+One press of Speak starts a conversation, not a question. The microphone stays open across turns, and the reader
+interrupts by talking.
+
+An app asks for it with `live` in `open`, and the server answers `live` in `connected`. An app or a server without it
+keeps the one-question windows above.
+
+| Message | From | Meaning |
+| --- | --- | --- |
+| `listen` | App | The microphone is open, until `mute` |
+| `mute` | App | The microphone is closed. The answer goes on. The server gives the agent a second of silence, so a sentence that was cut off is still answered. |
+| `cancel` | App | Silence this answer. The microphone stays open. |
+| `speech` | Server | The reader started turn `turn`. Every answer up to `answer` is over. |
+| `heard` | Server | Carries its `turn`, because the words of one turn can arrive after the next has started. An empty last one is a false start. |
+
+### Talking over an answer
+
+1. The agent reports that the reader started talking.
+2. The server drops the rest of that answer and sends `speech`.
+3. The app silences the speaker, empties its queue and drops anything with that answer's number or a lower one. A
+   `speaking` message with the number comes before an answer's sound, so late sound can be recognized.
+4. The app keeps only the words that had been heard, by how much of the sound had played, and marks the line stopped.
+5. The agent is told the same, if its format allows. The realtime translator sends `conversation.item.truncate`. It has no
+   word from the device about playback, so it uses the microphone's own sound as its clock.
+
+A false start silences the answer and goes back to listening. If the agent goes on talking, that is a new answer with a
+new number.
+
+Stop, Mute and typing work at any time. Typing over an answer stops it first. An agent without `interrupts` gets no sound
+from the microphone while it answers. Both the server and the app hold it back, so it never hears itself.
+
+### Turn-taking
+
+There is no setting. Each agent decides when a turn is over, with the most natural mode it says it has:
+
+- **The owner's service.** WordPerch reads the service's first message. If it uses `semantic_vad`, WordPerch asks for
+  `semantic_vad` with `eagerness` `auto`. Otherwise it asks for `server_vad`. Both have `create_response` and
+  `interrupt_response` on. A service with the older session shape gets those two only if it listed them itself.
+- **Codex Talk.** The voice model listens while it speaks and decides for itself. Codex 0.177.4 has no setting for turn
+  detection, eagerness or interruption, and no event for the start of speech. See
+  [the operator's voice](../intelligence/providers.md#the-operators-voice).
+
+### Echo
+
+Each device removes the answer from what the microphone hears, reduces noise and evens out the level:
+
+| Device | How | Where the answer plays |
+| --- | --- | --- |
+| Browser | `echoCancellation`, `noiseSuppression` and `autoGainControl` | The browser's output |
+| iPhone and iPad | One `AVAudioEngine` for both directions, with voice processing and the `voiceChat` mode | Headphones or Bluetooth if connected, otherwise the loudspeaker |
+| Android | The voice communication source, mode and output, with the device's echo, noise and gain effects when it has them | Bluetooth, then wired headphones, then the loudspeaker |
+
+The previous audio settings come back when the conversation ends, so reading aloud sounds as it did. A phone call or
+another app that takes the microphone mutes the conversation.
+
+### For the screen
+
+[`Conversation.state`](../../../apps/flutter/lib/reader/voice/live.dart) is all a live screen needs to show. It is a
+read-only `ValueListenable<LiveVoice>`:
+
+| Field | Meaning |
+| --- | --- |
+| `phase` | `connecting`, `listening`, `thinking`, `speaking`, `interrupted`, `muted`, `reconnecting` or `ended` |
+| `problem` | Why it is `muted` or `ended`, when the reader didn't choose it: `refused`, `microphone`, `dropped`, `away`, `unanswered` or `unheard` |
+| `muted` | Whether the microphone is closed. An answer can play while it is. |
+| `input`, `output` | How loud each side is, from 0 to 1, about ten times a second |
+| `reader`, `answer` | The newest caption of each side, with `finished` and `stopped`. `Conversation.lines` has all of them. |
+| `agent`, `voice` | Their names |
+
+`muted` is also the phase before the first Speak. `interrupted` lasts from the moment the reader talks over an answer to
+their first word. The screen acts through `speak`, `mute`, `interrupt`, `type`, `choose`, `resume` and `end`.
 
 ## Stopping an answer
 
@@ -149,8 +228,12 @@ Changes only add. Apps that don't ask for numbers get the same messages as befor
 - **Nothing here has run against a real service.** Every test uses stand-ins and synthetic audio. The realtime
   translator accepts both common spellings of the events, but each service needs its own check.
 - **Text messages only.** A service that sends audio as binary WebSocket messages isn't supported.
-- **Codex isn't told to stop.** Its protocol has no message for it that we have checked, so it goes on generating an
-  answer nobody hears.
+- **Codex isn't told to stop.** Its protocol has no message for it, so after Stop it goes on generating an answer nobody
+  hears. It hears the reader talk over it and stops by itself.
+- **Codex says late that the reader is talking.** The first sign is the first words of its transcript, so an answer goes
+  on a little longer than with a service that reports the start of speech.
+- **OpenAI's Live API isn't supported as a service.** GPT-Live has its own message format, different from the realtime
+  events. It needs a translator of its own.
 - **A Codex answer that hadn't started** when the reader pressed Stop can't be told from the next one if Codex leaves
   out item ids.
 - **Disconnecting the owner's service** doesn't end a talk that is already running. Turning a plugin off does.

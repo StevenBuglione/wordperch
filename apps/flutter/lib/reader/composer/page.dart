@@ -7,16 +7,16 @@ import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
 import '../../ui/pane_stack.dart';
 import '../../ui/paper_glow.dart';
-import '../../ui/scroll_edge.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
 import '../chats/arriving.dart';
 import '../chats/line.dart';
 import '../chats/waiting.dart';
+import '../i18n/language.dart';
 import '../phone_chrome.dart';
 import 'book_tint.dart';
-import 'copy.dart';
 import 'desk.dart';
+import 'header_fade.dart';
 import 'panels.dart';
 import 'turns.dart';
 
@@ -118,8 +118,8 @@ class ChatPage extends StatelessWidget {
                 top: -edge.top,
                 left: 0,
                 right: 0,
-                height: edge.top + header + 14,
-                child: const ScrollEdge(top: true, shade: .3, topPlateau: .5),
+                height: edge.top + header + 22,
+                child: HeaderFade(tone.navigationCanvas),
               ),
             Positioned(
               top: 6,
@@ -165,7 +165,7 @@ class _Header extends StatelessWidget {
     final title = arriving?.title ?? desk.chat.thread?['title'] as String?;
     final model = desk.chat.selected;
     final account = PhoneChrome.accountOf(context);
-    final name = model?.label ?? ChatCopy.pickModel;
+    final name = model?.label ?? context.words.composerPickModel;
     final talking = title != null && (arriving != null || !desk.empty);
     return SizedBox(
       height: 48,
@@ -174,7 +174,7 @@ class _Header extends StatelessWidget {
           if (back case final leave?)
             GlassSurface(
               child: circle(
-                ChatCopy.back,
+                context.words.composerBack,
                 Icons.arrow_back_ios_new,
                 leave,
                 flat: true,
@@ -187,7 +187,7 @@ class _Header extends StatelessWidget {
               lands: true,
               child: GlassSurface(
                 child: circle(
-                  ChatCopy.history,
+                  context.words.composerHistory,
                   Icons.short_text_rounded,
                   open,
                   flat: true,
@@ -200,7 +200,7 @@ class _Header extends StatelessWidget {
                 ? const SizedBox.shrink()
                 : Center(
                     child: Press(
-                      '${ChatCopy.pickModel}, $name',
+                      '${context.words.composerPickModel}, $name',
                       models,
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -257,7 +257,7 @@ class _Header extends StatelessWidget {
           else
             GlassSurface(
               child: circle(
-                ChatCopy.fresh,
+                context.words.composerFresh,
                 Icons.edit_square,
                 desk.fresh,
                 flat: true,
@@ -275,39 +275,49 @@ class _Empty extends StatelessWidget {
   final ChatDesk desk;
   final double top, bottom;
 
-  List<(String, IconData, VoidCallback)> starters() {
+  List<(String, IconData, VoidCallback)> starters(BuildContext context) {
     final book = desk.book;
     void ask(String words) => unawaited(desk.send(words: words));
     void act(ChatAction action) => unawaited(desk.send(action: action));
     if (book == null) {
       return [
         (
-          ChatCopy.nextRead,
+          context.words.composerNextRead,
           Icons.auto_stories_outlined,
-          () => ask(ChatCopy.nextRead),
+          () => ask(context.words.composerNextRead),
         ),
       ];
     }
     if (book.percent == 0) {
       return [
         (
-          ChatCopy.whatAbout,
+          context.words.composerWhatAbout,
           Icons.menu_book_outlined,
-          () => ask(ChatCopy.whatAbout),
+          () => ask(context.words.composerWhatAbout),
         ),
         (
-          ChatCopy.isItForMe,
+          context.words.composerIsItForMe,
           Icons.lightbulb_outline,
-          () => ask(ChatCopy.isItForMe),
+          () => ask(context.words.composerIsItForMe),
         ),
       ];
     }
     final chapter = desk.chapter;
     return [
-      (ChatCopy.catchUp, Icons.history, () => act(ChatAction.recap)),
-      (ChatCopy.people, Icons.people_outline, () => act(ChatAction.people)),
       (
-        chapter == null ? ChatCopy.quiz : ChatCopy.quizChapter(chapter),
+        context.words.composerCatchUp,
+        Icons.history,
+        () => act(ChatAction.recap),
+      ),
+      (
+        context.words.composerPeople,
+        Icons.people_outline,
+        () => act(ChatAction.people),
+      ),
+      (
+        chapter == null
+            ? context.words.composerQuiz
+            : context.words.composerQuizChapter(chapter),
         Icons.help_outline,
         () => act(ChatAction.quiz),
       ),
@@ -326,7 +336,7 @@ class _Empty extends StatelessWidget {
         final cover = (room * .40).clamp(120.0, 230.0);
         final rows = desk.unconnected || desk.offline || tight
             ? const <(String, IconData, VoidCallback)>[]
-            : starters();
+            : starters(context);
         return Padding(
           padding: EdgeInsets.fromLTRB(20, top, 20, bottom),
           child: Column(
@@ -379,7 +389,7 @@ class _Empty extends StatelessWidget {
         spacing: 18,
         children: [
           text(
-            'Ask about any book,\nor all of them',
+            context.words.composerAnyBook,
             25,
             weight: FontWeight.w700,
             tracking: -.6,
@@ -387,12 +397,12 @@ class _Empty extends StatelessWidget {
             align: TextAlign.center,
           ),
           Press(
-            ChatCopy.chooseBook,
+            context.words.composerChooseBook,
             choose,
             Padding(
               padding: const EdgeInsets.all(10),
               child: text(
-                ChatCopy.chooseBook,
+                context.words.composerChooseBook,
                 17,
                 weight: FontWeight.w500,
                 color: Tones.of(context).accent,
@@ -403,7 +413,7 @@ class _Empty extends StatelessWidget {
       );
     }
     return Press(
-      '${book.title}, ${ChatCopy.anotherBook}',
+      '${book.title}, ${context.words.composerAnotherBook}',
       choose,
       Column(
         children: [
@@ -436,7 +446,7 @@ class _Empty extends StatelessWidget {
           if (book.percent > 0 && desk.chapter != null) ...[
             gap(5),
             text(
-              ChatCopy.chapterName(desk.chapter!),
+              context.words.composerChapterName(desk.chapter!),
               16,
               color: Tones.of(context).coverCaption,
             ),

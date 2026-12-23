@@ -16,22 +16,25 @@ enum ComposerPanel { none, add, actions, models }
 enum ThinkingLevel { faster, balanced, deeper }
 
 class Outgoing {
-  Outgoing(this.text, this.attachments, this.action);
+  Outgoing(this.text, this.attachments, this.asked);
   final String text;
   final List<ChatAttachment> attachments;
-  final ChatAction? action;
+  final String? asked;
   String? problem;
 
-  String get question =>
-      composedQuestion(text, attachments, action: action?.prompt);
+  String get question => composedQuestion(text, attachments, asked: asked);
 }
 
 class ChatDesk extends ChangeNotifier {
-  ChatDesk(this.session, {required this.consent, required this.connect})
-    : chat = AskController(
-        Conversations(session.api, session.reader.id),
-        feed: session.activity,
-      ) {
+  ChatDesk(
+    this.session, {
+    required this.consent,
+    required this.connect,
+    required this.phrase,
+  }) : chat = AskController(
+         Conversations(session.api, session.reader.id),
+         feed: session.activity,
+       ) {
     chat
       ..addListener(_changed)
       ..draft.addListener(_wrote);
@@ -44,6 +47,7 @@ class ChatDesk extends ChangeNotifier {
   final LibrarySession session;
   final Future<bool> Function() consent;
   final Future<void> Function() connect;
+  final String Function(ChatAction action) phrase;
   final AskController chat;
   final focus = FocusNode(debugLabel: 'Ask');
   final height = ValueNotifier<double>(50);
@@ -198,7 +202,7 @@ class ChatDesk extends ChangeNotifier {
     final item = Outgoing(
       (words ?? draft.text).trim(),
       words == null ? attachments : const [],
-      action,
+      action == null ? null : phrase(action),
     );
     if (item.question.trim().length < 2 || offline) return;
     if (chat.selected?.enabled != true) return connect();

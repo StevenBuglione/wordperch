@@ -8,6 +8,7 @@ import '../account_controls.dart' show confirmChange;
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
 import 'arriving.dart';
+import 'dock_edge.dart';
 import 'page.dart';
 import 'room_page.dart';
 import 'rooms.dart';
@@ -20,12 +21,14 @@ class ChatStage extends StatefulWidget {
     required this.toggleHistory,
     required this.talk,
     required this.study,
+    required this.safeBottom,
     super.key,
   });
   final ChatRooms rooms;
   final bool active, history;
   final ValueChanged<bool> toggleHistory;
   final VoidCallback study;
+  final double safeBottom;
   final Widget Function(VoidCallback? back) talk;
 
   @override
@@ -140,46 +143,50 @@ class ChatStageState extends State<ChatStage> {
     builder: (context, _) {
       _watch();
       final room = rooms.room;
-      return PaneStack(
-        [
-          Pane(
-            const ValueKey('chats'),
-            ChatsPage(
-              rooms,
-              open: (chat) => unawaited(_choose(chat)),
-              enter: enter,
-              ask: _fresh,
-            ),
-          ),
-          if (room != null)
+      return DockLine(
+        rooms.desk,
+        safeBottom: widget.safeBottom,
+        child: PaneStack(
+          [
             Pane(
-              ValueKey(switch (room) {
-                BookRoom(:final id) => ('book', id),
-                ProjectRoom(:final project) => ('project', project.id),
-              }),
-              RoomPage(
+              const ValueKey('chats'),
+              ChatsPage(
                 rooms,
-                room,
                 open: (chat) => unawaited(_choose(chat)),
-                back: _leave,
-                study: widget.study,
+                enter: enter,
+                ask: _fresh,
               ),
             ),
-          if (!widget.history)
-            Pane(
-              const ValueKey('talk'),
-              ChatArrival(
-                chat: rooms.arriving,
-                root: room == null,
-                child: widget.talk(
-                  room == null ? null : () => widget.toggleHistory(true),
+            if (room != null)
+              Pane(
+                ValueKey(switch (room) {
+                  BookRoom(:final id) => ('book', id),
+                  ProjectRoom(:final project) => ('project', project.id),
+                }),
+                RoomPage(
+                  rooms,
+                  room,
+                  open: (chat) => unawaited(_choose(chat)),
+                  back: _leave,
+                  study: widget.study,
                 ),
               ),
-            ),
-        ],
-        leave: () => widget.history ? _leave() : widget.toggleHistory(true),
-        left: _rested,
-        bleed: PhoneChrome.backgroundOf(context),
+            if (!widget.history)
+              Pane(
+                const ValueKey('talk'),
+                ChatArrival(
+                  chat: rooms.arriving,
+                  root: room == null,
+                  child: widget.talk(
+                    room == null ? null : () => widget.toggleHistory(true),
+                  ),
+                ),
+              ),
+          ],
+          leave: () => widget.history ? _leave() : widget.toggleHistory(true),
+          left: _rested,
+          bleed: PhoneChrome.backgroundOf(context),
+        ),
       );
     },
   );

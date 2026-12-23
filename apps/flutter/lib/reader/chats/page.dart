@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
 import '../../ui/pane_stack.dart';
-import '../../ui/scroll_edge.dart';
 import '../../ui/scroll_value.dart';
+import '../composer/header_fade.dart';
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
 import 'dock_edge.dart';
@@ -106,7 +106,9 @@ class ChatsPageState extends State<ChatsPage> {
                       ..._shelves(context, groups, now),
                     ],
                     SliverToBoxAdapter(
-                      child: SizedBox(height: DockEdge.restOf(context)),
+                      child: DockRoom(
+                        (_, top) => SizedBox(height: top + DockEdge.rest),
+                      ),
                     ),
                   ],
                 ),
@@ -116,17 +118,15 @@ class ChatsPageState extends State<ChatsPage> {
             top: -edge.top,
             left: 0,
             right: 0,
-            height: edge.top + 78,
+            height: edge.top + 84,
             child: ScrollValue<double>(
               source: scroll,
               read: () => scroll.positions.length == 1
                   ? (scroll.offset / 44).clamp(0.0, 1.0)
                   : 0,
-              builder: (_, strength, _) => ScrollEdge(
-                top: true,
-                shade: .5,
-                topPlateau: .5,
-                strength: strength,
+              builder: (context, strength, _) => Opacity(
+                opacity: strength,
+                child: HeaderFade(Tones.of(context).navigationCanvas),
               ),
             ),
           ),

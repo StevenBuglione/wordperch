@@ -9,10 +9,12 @@ import '../../ui/cover_tint.dart';
 import '../../ui/navigation_mark.dart';
 import '../../ui/phone_tab_fold.dart';
 import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
+import '../live/talk.dart';
+import '../live/voice_mark.dart';
 import '../portrait_dock.dart';
 import 'book_tint.dart';
 import 'composer.dart';
-import 'copy.dart';
 import 'desk.dart';
 import 'panels.dart';
 
@@ -25,6 +27,7 @@ class ChatDock extends StatefulWidget {
     required this.labels,
     required this.safeBottom,
     required this.talk,
+    this.live,
     super.key,
   });
   final ChatDesk desk;
@@ -33,6 +36,7 @@ class ChatDock extends StatefulWidget {
   final List<DockButton> tabs;
   final Widget? Function(double presence) dock;
   final VoidCallback? talk;
+  final LiveTalk? live;
   bool get alone => tabs.isEmpty;
 
   @override
@@ -160,6 +164,8 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
     final height = desk.height.value;
     final low = math.min(50.0, height);
     final grown = lerpDouble(50, height, turn)!;
+    widget.live?.buttonShown.value = widget.active && v > .8;
+    widget.live?.writeShown.value = widget.active && v < .2 && present > .8;
     final compose = lerpDouble(50, width - 58 + 58 * focus, turn)!;
     final bottom = lerpDouble(6, 0, focus * turn)!;
     final dock = v <= 0 ? widget.dock(1 - present) : null;
@@ -245,6 +251,7 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
 
                                 panel: panel,
                                 talk: widget.talk,
+                                live: widget.live,
                               ),
                             ),
                           ),
@@ -258,20 +265,34 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
                           height: 50,
                           child: Opacity(
                             opacity: 1 - turn * 2,
-                            child: Press(
-                              ChatCopy.write,
-                              () {
-                                desk.writing.value = true;
-                                desk.focus.requestFocus();
+                            child: ListenableBuilder(
+                              key: widget.live?.writeButton,
+                              listenable: widget.live ?? desk.writing,
+                              builder: (context, _) {
+                                final live = widget.live;
+                                final calling = live?.active ?? false;
+                                final ink = Tones.of(context).ink;
+                                return Press(
+                                  calling
+                                      ? context.words.composerExpand
+                                      : context.words.composerWrite,
+                                  () {
+                                    if (calling) return live!.expand();
+                                    desk.writing.value = true;
+                                    desk.focus.requestFocus();
+                                  },
+                                  Center(
+                                    child: calling
+                                        ? VoiceMark(live!.motion, ink)
+                                        : WpGlyph(
+                                            Icons.edit_outlined,
+                                            size: 22,
+                                            color: ink,
+                                          ),
+                                  ),
+                                  grow: false,
+                                );
                               },
-                              Center(
-                                child: WpGlyph(
-                                  Icons.edit_outlined,
-                                  size: 22,
-                                  color: Tones.of(context).ink,
-                                ),
-                              ),
-                              grow: false,
                             ),
                           ),
                         ),
@@ -357,7 +378,7 @@ class _FoldedTabs extends StatelessWidget {
             width: pill,
             height: tall,
             child: Press(
-              ChatCopy.showTabs,
+              context.words.composerShowTabs,
               open,
               const GlassSurface.dock(child: SizedBox.expand()),
               grow: false,

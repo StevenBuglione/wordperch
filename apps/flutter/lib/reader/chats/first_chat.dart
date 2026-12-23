@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/discovery.dart';
 import '../../kit.dart';
 import '../i18n/language.dart';
-import '../phone_chrome.dart';
 import 'cover.dart';
+import 'dock_edge.dart';
 import 'rooms.dart';
 
 class FirstChat extends StatefulWidget {
@@ -28,7 +28,7 @@ class _FirstChatState extends State<FirstChat> {
         36,
         70,
         36,
-        PhoneChrome.clearanceOf(context) + 10,
+        DockLine.topOf(context, composing: false) + 20,
       ),
       child: Center(
         child: SingleChildScrollView(

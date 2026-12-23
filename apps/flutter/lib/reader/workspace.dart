@@ -37,6 +37,7 @@ import 'inbox.dart';
 import 'intelligence/activity_button.dart';
 import 'library_session.dart';
 import 'listening_dock.dart';
+import 'live/call_strip.dart';
 import 'mini_player.dart';
 import 'nested_phone_bar.dart';
 import 'notebook.dart';
@@ -124,7 +125,17 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   );
   final search = SearchRoute();
   final listening = ListeningDock();
-  late final shelfChanges = Listenable.merge([listening, session.readingSpot]);
+  final calling = ValueNotifier(false);
+  late final shelfChanges = Listenable.merge([
+    listening,
+    session.readingSpot,
+    calling,
+  ]);
+
+  void called() {
+    calling.value = _hub?.live.on.value ?? false;
+    changedSpot();
+  }
 
   void changedSpot() {
     if (mounted) setState(() {});
@@ -134,7 +145,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   Destination? searchOrigin;
   bool sidebar = false;
   ChatHub? _hub;
-  ChatHub get hub => _hub ??= ChatHub(context, session, rememberChat);
+  ChatHub get hub => _hub ??= ChatHub(
+    context,
+    session,
+    opened: rememberChat,
+    listening: listening,
+    read: (book) => unawaited(read(book)),
+  )..live.on.addListener(called);
   ChatRooms? _rooms;
   ChatRooms get rooms => _rooms ??= ChatRooms(hub.desk);
 
@@ -503,7 +520,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     routes?.visit = null;
     session.readingSpot.removeListener(changedSpot);
     _rooms?.dispose();
+    _hub?.live.on.removeListener(called);
     _hub?.dispose();
+    calling.dispose();
     listening.dispose();
     session.dispose();
     super.dispose();
@@ -565,6 +584,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       );
 
   ShelfPlayer? shelfPlayer(BuildContext c, {GlobalKey? key}) {
+    if (_hub?.live case final live? when calling.value) {
+      return CallStrip(session, live, key: key);
+    }
     final item = listening.visibleItem;
     if (item != null) return mini(item, key: key);
     final spot = session.readingSpot.value;
@@ -913,6 +935,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         history: showingHistory,
         toggleHistory: showHistory,
         study: () => openStudyNote(due: true),
+        safeBottom: widget.safeBottom,
         talk: (back) => ChatPage(
           hub.desk,
           active: selected == Destination.ask,
@@ -1073,6 +1096,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
               safeBottom: widget.safeBottom,
               dock: dock,
               talk: hub.talk,
+              live: hub.live,
               tabs: [
                 for (final item in Destination.visible(
                   prefs,

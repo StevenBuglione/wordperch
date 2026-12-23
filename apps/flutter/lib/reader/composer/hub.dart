@@ -4,12 +4,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../data/free_models.dart';
+import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
 import '../chat/phone_sheet.dart';
 import '../chat/terms.dart';
+import '../i18n/language.dart';
 import '../intelligence/accounts.dart';
 import '../library_session.dart';
-import 'copy.dart';
+import '../listening_dock.dart';
+import '../live/talk.dart';
 import 'desk.dart';
 import 'dock.dart';
 import 'extras.dart';
@@ -17,14 +20,28 @@ import 'model_picker.dart';
 import 'page.dart';
 
 class ChatHub {
-  ChatHub(this.context, this.session, [this.opened]) {
+  ChatHub(
+    this.context,
+    this.session, {
+    this.opened,
+    this.listening,
+    this.read,
+  }) {
     desk.chat.addListener(_remember);
   }
   final BuildContext context;
   final LibrarySession session;
   final ValueChanged<String>? opened;
+  final ListeningDock? listening;
+  final ValueChanged<CatalogBook>? read;
   String? _last;
-  late final desk = ChatDesk(session, consent: consent, connect: connect);
+  late final desk = ChatDesk(
+    session,
+    consent: consent,
+    connect: connect,
+    phrase: phrase,
+  );
+  late final live = LiveTalk(desk, listening: listening, read: read);
 
   void _remember() {
     final id = desk.chat.thread?['id'] as String?;
@@ -33,6 +50,13 @@ class ChatHub {
     opened?.call(id);
   }
 
+  String phrase(ChatAction action) => switch (action) {
+    ChatAction.recap => context.words.composerSayRecap,
+    ChatAction.quiz => context.words.composerSayQuiz,
+    ChatAction.people => context.words.composerSayPeople,
+    ChatAction.explain => context.words.composerSayExplain,
+  };
+
   Future<bool> consent() =>
       reviewTerms(context, FreeModels(session.api, session.reader.id));
 
@@ -40,7 +64,7 @@ class ChatHub {
     desk.focus.unfocus();
     await showChatSheet<void>(
       context,
-      ChatCopy.connect,
+      context.words.composerConnect,
       (_) => IntelligenceAccounts(session, fromChat: true, embedded: true),
     );
     await desk.chat.refreshModels();
@@ -56,6 +80,7 @@ class ChatHub {
       models,
       desk.chat.selected?.id,
       thinking: ChatExtras.of(context)?.thinking,
+      leaving: desk.moved,
     );
     if (picked == null) return;
     if (picked.connect) return connect();
@@ -64,7 +89,7 @@ class ChatHub {
     await desk.chat.choose(model);
   }
 
-  VoidCallback? get talk => () {};
+  void talk() => live.start(context);
 
   Future<void> start(
     String? id, {
@@ -82,6 +107,7 @@ class ChatHub {
 
   void dispose() {
     desk.chat.removeListener(_remember);
+    live.dispose();
     desk.dispose();
   }
 }
@@ -152,6 +178,7 @@ class _ChatRouteState extends State<ChatRoute> {
             safeBottom: 0,
             dock: (_) => null,
             talk: hub.talk,
+            live: hub.live,
           ),
         ],
       ),

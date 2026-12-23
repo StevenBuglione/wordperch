@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/morph_mark.dart';
+import '../live/motion.dart';
+import '../live/voice_mark.dart';
 
 class MorphButton extends StatefulWidget {
   const MorphButton(
@@ -9,6 +11,7 @@ class MorphButton extends StatefulWidget {
     required this.label,
     required this.run,
     this.enabled = true,
+    this.motion,
     this.size = 36,
     super.key,
   });
@@ -16,6 +19,7 @@ class MorphButton extends StatefulWidget {
   final String label;
   final VoidCallback run;
   final bool enabled;
+  final LiveMotion? motion;
   final double size;
 
   @override
@@ -50,6 +54,7 @@ class _MorphButtonState extends State<MorphButton>
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
+    final mark = tone == Tones.paper ? Colors.white : const Color(0xff101012);
     return Press(
       widget.label,
       widget.enabled ? widget.run : () {},
@@ -74,14 +79,10 @@ class _MorphButtonState extends State<MorphButton>
                 child: SizedBox.square(
                   dimension: widget.size * .66,
                   child: FittedBox(
-                    child: MorphMark(
-                      from,
-                      widget.shape,
-                      t,
-                      tone == Tones.paper
-                          ? Colors.white
-                          : const Color(0xff101012),
-                    ),
+                    child:
+                        widget.motion != null && widget.shape == MorphShape.live
+                        ? VoiceMark(widget.motion!, mark)
+                        : MorphMark(from, widget.shape, t, mark),
                   ),
                 ),
               ),

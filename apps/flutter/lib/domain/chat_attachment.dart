@@ -111,22 +111,22 @@ String? pastedInto(String before, String after) {
 String composedQuestion(
   String written,
   Iterable<ChatAttachment> attachments, {
-  String? action,
+  String? asked,
 }) => [
-  ?action,
+  ?asked,
   if (written.trim().isNotEmpty) written.trim(),
   for (final item in attachments)
     if (item.kind == AttachmentKind.paste) item.body!.trim(),
 ].join('\n\n');
 
 enum ChatAction {
-  recap('recap', 'Catch me up on the story so far.'),
-  quiz('quiz', 'Quiz me on what I’ve read, one question at a time.'),
-  people('xray', 'Who’s who so far? Just the people I’ve met.'),
-  explain('explain', 'Explain this in plain words.');
+  recap('recap'),
+  quiz('quiz'),
+  people('xray'),
+  explain('explain');
 
-  const ChatAction(this.command, this.prompt);
-  final String command, prompt;
+  const ChatAction(this.command);
+  final String command;
 
   static Iterable<ChatAction> matching(String typed) {
     final word = typed.replaceFirst('/', '').trim().toLowerCase();
