@@ -179,7 +179,9 @@ impl Host {
         self.restore(&before).await?;
         Err(HostError::Invalid(format!(
             "{} {} didn't work, so {} is still in use. {problem}",
-            package.manifest.name, package.manifest.version, before.package.manifest.version
+            self.name_of(&package.manifest),
+            package.manifest.version,
+            before.package.manifest.version
         )))
     }
 

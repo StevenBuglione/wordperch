@@ -96,17 +96,37 @@ wire_enum!(
     ToolState { #[default] Running => "running", Done => "done", Failed => "failed", Refused => "refused" }
 );
 
+fn known_label<'de, D: serde::Deserializer<'de>>(from: D) -> Result<String, D::Error> {
+    let label = String::deserialize(from)?;
+    Ok(if label == "ChatGPT plan with Codex" {
+        "ChatGPT".to_owned()
+    } else {
+        label
+    })
+}
+
+fn known_model<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<String>, D::Error> {
+    let model = Option::<String>::deserialize(from)?;
+    Ok(model.map(|model| crate::catalog::shown(&model).to_owned()))
+}
+
+fn known_carrier<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<String>, D::Error> {
+    let via = Option::<String>::deserialize(from)?;
+    Ok(via.filter(|via| via != "OpenCode"))
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TaskProvider {
     pub id: String,
+    #[serde(deserialize_with = "known_label")]
     pub label: String,
     pub monogram: String,
     #[serde(default)]
     pub account: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "known_model")]
     pub model: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "known_carrier")]
     pub via: Option<String>,
     #[serde(default)]
     pub free: bool,
@@ -350,3 +370,6 @@ impl Wire for ModelChoice {
             .done()
     }
 }
+
+#[cfg(test)]
+mod tests;

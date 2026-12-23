@@ -49,8 +49,8 @@ pub static PROGRAMS: [Program; 3] = [
     Program {
         id: Cow::Borrowed("codex"),
         provider: Cow::Borrowed("codex"),
-        label: Cow::Borrowed("ChatGPT plan with Codex"),
-        name: Cow::Borrowed("Codex"),
+        label: Cow::Borrowed("ChatGPT"),
+        name: Cow::Borrowed("ChatGPT"),
         vendor: Cow::Borrowed("OpenAI"),
         terms: Cow::Borrowed("https://openai.com/policies/terms-of-use/"),
         sources: Cow::Borrowed(&[Cow::Borrowed("https://github.com/openai/codex/releases/download/")]),
@@ -66,8 +66,8 @@ pub static PROGRAMS: [Program; 3] = [
         id: Cow::Borrowed("opencode"),
         provider: Cow::Borrowed("openrouter"),
         label: Cow::Borrowed("OpenRouter"),
-        name: Cow::Borrowed("OpenCode"),
-        vendor: Cow::Borrowed("OpenCode"),
+        name: Cow::Borrowed("OpenRouter"),
+        vendor: Cow::Borrowed("Anomaly"),
         terms: Cow::Borrowed("https://github.com/anomalyco/opencode/blob/dev/LICENSE"),
         sources: Cow::Borrowed(&[Cow::Borrowed(
             "https://github.com/anomalyco/opencode/releases/download/",

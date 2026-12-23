@@ -9,7 +9,6 @@ const sampleAccounts = [
     'method': 'device_code',
     'state': 'signed_out',
     'domain': 'chatgpt.example.test',
-    'harness': 'Codex',
     'cost': 'Your own ChatGPT plan, within its limits.',
     'dataHandling':
         'The passage you choose and your question. OpenAI handles them under your account’s settings.',
@@ -20,7 +19,6 @@ const sampleAccounts = [
     'method': 'paste_code',
     'state': 'connected',
     'domain': 'claude.example.test',
-    'harness': 'Claude Code',
     'cost': 'Your own Claude plan, within its limits.',
     'dataHandling':
         'The passage you choose and your question. Anthropic handles them under your account’s settings.',

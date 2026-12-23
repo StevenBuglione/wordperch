@@ -3667,6 +3667,10 @@
     "en": "Version",
     "es": "Versión"
   },
+  "marketRunsOn": {
+    "en": "Runs on %1$s’s program, version %2$s",
+    "es": "Funciona con el programa de %1$s, versión %2$s"
+  },
   "marketDownloadingOf": {
     "en": "Downloading: %1$s of %2$s MB",
     "es": "Descargando: %1$s de %2$s MB"

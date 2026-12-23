@@ -1,6 +1,6 @@
 const SPELLINGS: [&str; 3] = ["claude", "codex", "openrouter"];
 const NEUTRAL: &str = "provider";
-const SUFFIXES: [&str; 22] = [
+const SUFFIXES: [&str; 23] = [
     "signed_out",
     "account",
     "cancelled",
@@ -23,6 +23,7 @@ const SUFFIXES: [&str; 22] = [
     "agreement_required",
     "agreement_changed",
     "adults_only",
+    "not_allowed",
 ];
 
 pub fn code(provider: &str, suffix: &str) -> &'static str {
@@ -60,6 +61,7 @@ pub fn code(provider: &str, suffix: &str) -> &'static str {
         "agreement_required",
         "agreement_changed",
         "adults_only",
+        "not_allowed",
     )
 }
 

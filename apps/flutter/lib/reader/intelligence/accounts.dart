@@ -316,11 +316,7 @@ class AccountRow extends StatelessWidget {
           vertical: tv ? 18 : 8,
         ),
         leading: ProviderTile(a, side: tv ? 56 : 40),
-        title: text(
-          [a.label, if (!chat && a.harness != null) a.harness!].join(' · '),
-          tv ? 26 : 17,
-          bold: true,
-        ),
+        title: text(a.label, tv ? 26 : 17, bold: true),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 5,

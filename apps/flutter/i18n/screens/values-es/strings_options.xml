@@ -367,7 +367,7 @@
     <string name="options_account_openrouter_account">OpenRouter no ejecuta este modelo con tu clave. Revisa sus ajustes de privacidad en openrouter.ai. No se envió nada.</string>
     <string name="options_account_openrouter_quota">Esto podría costar más que tu límite por solicitud. Puedes subirlo en Ajustes, en Inteligencia. No se envió nada.</string>
     <string name="options_account_openrouter_free_busy">Los modelos gratuitos están ocupados ahora mismo. Inténtalo de nuevo en breve. No se envió nada.</string>
-    <string name="options_account_openrouter_free_consent">Acepta el aviso de los modelos gratuitos en Ajustes → Inteligencia → OpenCode → OpenRouter, o desactiva Solo modelos gratuitos. No se envió nada.</string>
+    <string name="options_account_openrouter_free_consent">Acepta el aviso de los modelos gratuitos en Ajustes → Inteligencia → OpenRouter, o desactiva Solo modelos gratuitos. No se envió nada.</string>
     <string name="options_account_openrouter_unavailable">OpenRouter no responde ahora mismo. Inténtalo de nuevo en un momento. No se envió nada.</string>
     <string name="options_account_openrouter_failed">OpenRouter no pudo terminar esta respuesta. Revisa Uso en Ajustes antes de volver a intentarlo.</string>
     <string name="options_compared_with_answer">Comparada con la respuesta de %1$s</string>
@@ -400,5 +400,5 @@
     <string name="options_ai_problem_codex_setting">El inicio de sesión con código de dispositivo está desactivado en tu cuenta de ChatGPT. En ChatGPT, abre Configuración, luego Seguridad, y activa el inicio de sesión con código de dispositivo. En una cuenta del trabajo o de un centro educativo, pide al administrador de tu espacio de trabajo que lo permita en sus permisos. Después obtén un código nuevo.</string>
     <string name="options_ai_problem_setting">Primero tu cuenta necesita tener activado el inicio de sesión desde otros dispositivos en sus ajustes de seguridad. Actívalo allí y después obtén un código nuevo.</string>
     <string name="options_ai_problem_operator_only">Por ahora, solo la persona que administra este servidor puede conectar esta cuenta.</string>
-    <string name="options_account_openrouter_spend_limits">Pon un límite de gasto a tu clave de OpenRouter en Ajustes → Inteligencia → OpenCode → OpenRouter. Con Solo modelos gratuitos desactivado, puede usar modelos de pago. No se envió nada.</string>
+    <string name="options_account_openrouter_spend_limits">Pon un límite de gasto a tu clave de OpenRouter en Ajustes → Inteligencia → OpenRouter. Con Solo modelos gratuitos desactivado, puede usar modelos de pago. No se envió nada.</string>
 </resources>
