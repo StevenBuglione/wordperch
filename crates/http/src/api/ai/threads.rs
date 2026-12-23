@@ -167,6 +167,7 @@ pub(super) async fn send_route<S: Services>(
     let (reader, token) = reader_id(api, &call.parts, display).await?;
     let input: Outgoing = call.json(16_384, "invalid_question").await.map_err(again)?;
     id_in(&id, 1..=64, "ai_thread_not_found")?;
+    api.floor.wrote(&reader, &input.operation_id);
     let answerer = answers(Arc::clone(api), token, display);
     let ids = account_ids(api, &reader).await?;
     let shared: SharedAccounts<S> = Arc::new(accounts::<S>(reader.clone(), ids));

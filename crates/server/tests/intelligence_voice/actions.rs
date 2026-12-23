@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
-use wordperch_harness_api::{ACTIONS, Conversation, Input, Output};
+use wordperch_harness_api::{ACTIONS, Conversation, Input, Output, WorkState};
 use wordperch_intelligence::tasks::model::Event;
 use wordperch_intelligence::tasks::store::Subscription;
 use wordperch_intelligence::voice::session::{Limits, Reading};
@@ -146,6 +146,12 @@ impl Session {
     fn tells(&self, turn: u32, words: &str, last: bool) {
         let text = words.to_owned();
         self.agent.send(Output::Heard { turn, text, last }).unwrap();
+    }
+
+    pub(crate) async fn works(&mut self, state: WorkState) {
+        let id = format!("turn-{}", self.turn);
+        self.agent.send(Output::Work { id, state }).unwrap();
+        self.nothing_more().await;
     }
 
     pub(crate) fn again(&self, action: &str, turn: u32) {

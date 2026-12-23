@@ -1,17 +1,26 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use wordperch_intelligence_api::providers::BoxFuture;
-use wordperch_intelligence_api::voice::acts::{Answer, Call, Chapter, Command, Hands, Kept, Seat};
+use wordperch_intelligence_api::voice::acts::{Answer, Call, Chapter, Command, Hands, Kept, Seat, Source};
 
 use super::*;
 
 #[derive(Default)]
 struct App {
     calls: Mutex<Vec<Call>>,
+    turn: AtomicU64,
 }
 
 impl Hands for App {
     fn book(&self) -> &str {
         LANTERN
     }
+
+    fn turn(&self) -> u64 {
+        self.turn.fetch_add(1, Ordering::AcqRel)
+    }
+
+    fn wrote(&self, _: &str) {}
 
     fn call(&self, call: Call) -> BoxFuture<'static, Answer> {
         let action = call.command.name();
@@ -34,12 +43,16 @@ impl App {
 }
 
 fn acting(world: &World, thread: Option<&str>, spoken: bool, budget: TurnBudget) -> String {
+    answering(world, (thread, "acting"), spoken, budget)
+}
+
+fn answering(world: &World, (thread, turn): (Option<&str>, &str), spoken: bool, budget: TurnBudget) -> String {
     let events = Arc::clone(&world.events);
     let asked = TurnFor {
         reader: "r1".into(),
         book: Some(LANTERN.into()),
         thread: thread.map(str::to_owned),
-        turn: "acting".into(),
+        turn: turn.into(),
         passage: None,
         spoken,
         acts: true,
@@ -56,7 +69,7 @@ async fn every_action_is_a_tool_with_checked_arguments() {
     let (app, _seat) = App::open(&world);
     let token = acting(&world, None, true, PLENTY);
     let back = |passages| Command::Back { passages, bare: false };
-    for (tool, arguments, command, plays) in [
+    for (turn, (tool, arguments, command, plays)) in (0..).zip([
         ("pause_reading", json!({}), Command::Pause, false),
         (
             "continue_reading",
@@ -105,10 +118,10 @@ async fn every_action_is_a_tool_with_checked_arguments() {
             Command::Undo(Some(Kept::Note)),
             false,
         ),
-    ] {
+    ]) {
         assert_eq!(world.told(&token, tool, arguments).await["state"], "done", "{tool}");
-        let typed = None;
-        assert_eq!(app.taken(), [Call { command, plays, typed }], "{tool}");
+        let source = Source::Said(turn);
+        assert_eq!(app.taken(), [Call { command, plays, source }], "{tool}");
     }
 }
 
@@ -147,7 +160,7 @@ async fn wrong_arguments_never_reach_the_readers_app() {
 }
 
 #[tokio::test]
-async fn a_typed_request_carries_only_the_readers_newest_own_words() {
+async fn a_typed_request_carries_only_the_words_its_own_turn_answers() {
     let world = World::new();
     let (app, seat) = App::open(&world);
     world
@@ -163,14 +176,30 @@ async fn a_typed_request_carries_only_the_readers_newest_own_words() {
             ],
         )
         .unwrap();
-    let token = acting(&world, Some("t1"), false, PLENTY);
+    let token = answering(&world, (Some("t1"), "newest"), false, PLENTY);
     world.told(&token, "bookmark_passage", json!({})).await;
-    let typed = app.taken().remove(0).typed.unwrap();
+    let Source::Typed(typed) = app.taken().remove(0).source else {
+        panic!("a typed request is judged by its message");
+    };
     assert_eq!(
-        (typed.message.as_str(), typed.text.as_str(), typed.at),
-        ("newest", "What does this mean?", 7),
+        (typed.message.as_str(), typed.text.as_str()),
+        ("newest", "What does this mean?"),
         "neither the quoted book, an earlier message nor the assistant's words"
     );
+    world
+        .db
+        .execute(
+            "INSERT INTO ai_message(id,thread_id,principal_id,role,parts,context,created_at,seq)
+             VALUES('since','t1','r1','reader',?,NULL,9,5)",
+            [json!([{"type": "text", "text": "Bookmark this."}]).to_string()],
+        )
+        .unwrap();
+    assert_eq!(
+        world.refused(&token, "bookmark_passage", json!({})).await,
+        "voice_action_not_asked",
+        "words of a later message never answer for an earlier turn"
+    );
+    assert_eq!(app.taken(), []);
     let steps = format!("{:?}", world.events.lock().unwrap());
     assert!(steps.contains("Done"), "{steps}");
     let lost = acting(&world, None, false, PLENTY);

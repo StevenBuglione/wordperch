@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use rusqlite::{Connection, OptionalExtension as _};
 use serde_json::{Map, Value, json};
 use wordperch_intelligence_api::voice::session::Reading;
@@ -8,6 +10,7 @@ use wordperch_voice_api::ActionGate;
 
 use super::calls::Act;
 use super::frames::{code, edge, failed, outcome, place, unclear, with};
+use super::order::{Mark, Order};
 use crate::voice::commands::{self, Asked, Command, Kept, Unclear};
 use crate::voice::places::{self, Edge, Target};
 
@@ -43,6 +46,13 @@ pub(super) struct Wish {
     pub(super) plays: bool,
     pub(super) sure: bool,
     pub(super) at: Option<Place>,
+    pub(super) withdrew: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Request {
+    pub(super) id: String,
+    pub(super) nth: u64,
 }
 
 #[derive(Debug)]
@@ -53,9 +63,16 @@ pub(super) struct Question {
 }
 
 #[derive(Debug)]
-pub(super) enum Last {
+pub(super) enum Did {
     Moved,
     Saved { id: String, kind: Kept },
+}
+
+#[derive(Debug)]
+pub(super) struct Last {
+    did: Did,
+    request: Option<Request>,
+    after: u64,
 }
 
 pub(super) struct Acting<'a> {
@@ -69,22 +86,33 @@ pub(super) struct Acting<'a> {
     pub(super) able: &'a [String],
     pub(super) edition: Option<String>,
     pub(super) at: Place,
-    pub(super) moved_at: i64,
+    pub(super) order: Arc<Order>,
     pub(super) said: String,
-    pub(super) said_at: Option<Place>,
-    requests: u32,
+    pub(super) said_mark: Mark,
+    turn: Option<(u32, Option<String>)>,
     pub(super) acts: Vec<Act>,
     before: Option<Place>,
     sent: Vec<Sent>,
+    pub(super) steered: u64,
     pub(super) question: Option<Question>,
     pub(super) last: Option<Last>,
 }
 
 impl<'a> Acting<'a> {
-    pub(super) fn new<C: crate::Config>(talk: &'a super::Talk, id: String, offered: Vec<String>) -> Self {
+    pub(super) fn new<C: crate::Config>(
+        talk: &'a super::Talk,
+        id: String,
+        offered: Vec<String>,
+        order: Arc<Order>,
+    ) -> Self {
         let store = talk.tasks.store().as_ref();
         let book = talk.book.as_deref().unwrap_or_default();
         let edition = store.read(|db| Ok::<_, Error>(C::Notes::edition_for(db, &talk.reader, book)?));
+        let at = Place {
+            href: talk.reading.href.clone(),
+            offset: talk.reading.offset,
+        };
+        order.stands(Some(at.clone()));
         Self {
             gate: ActionGate::new(offered),
             store,
@@ -95,23 +123,24 @@ impl<'a> Acting<'a> {
             reading: &talk.reading,
             able: &talk.actions,
             edition: edition.ok().flatten(),
-            at: Place {
-                href: talk.reading.href.clone(),
-                offset: talk.reading.offset,
-            },
-            moved_at: 0,
+            at,
+            order,
             said: String::new(),
-            said_at: None,
-            requests: 0,
+            said_mark: Mark::default(),
+            turn: None,
             acts: Vec::new(),
             before: None,
             sent: Vec::new(),
+            steered: 0,
             question: None,
             last: None,
         }
     }
 
     pub(super) fn heard<C: crate::Config>(&mut self, turn: u32, text: &str, last: bool) -> Vec<Value> {
+        if self.turn.as_ref().is_none_or(|(begun, _)| *begun < turn) {
+            self.turn = Some((turn, self.question.as_ref().map(|question| question.id.clone())));
+        }
         if last && text.trim().is_empty() {
             self.gate.unheard(turn);
             return Vec::new();
@@ -120,9 +149,11 @@ impl<'a> Acting<'a> {
             return Vec::new();
         }
         self.said_now(text);
+        let faced = self.turn.as_ref().and_then(|(_, question)| question.as_ref());
         let aloud = self
             .question
             .as_mut()
+            .filter(|question| Some(&question.id) == faced)
             .is_some_and(|question| std::mem::take(&mut question.aloud));
         let Some(yes) = aloud.then(|| commands::agreed(text)).flatten() else {
             return Vec::new();
@@ -139,20 +170,49 @@ impl<'a> Acting<'a> {
 
     fn said_now(&mut self, text: &str) {
         text.clone_into(&mut self.said);
-        let moving = self.sent.iter().any(|sent| sent.command.moves());
-        self.said_at = (!moving).then(|| self.at.clone());
-        self.requests += 1;
+        self.said_mark = self.order.said();
     }
 
-    pub(super) fn spoken_request(&self) -> String {
-        format!("said-{}", self.requests)
+    pub(super) fn spoken_request(&self) -> Request {
+        let nth = self.said_mark.nth;
+        Request {
+            id: format!("said-{nth}"),
+            nth,
+        }
+    }
+
+    pub(super) fn request_of(&self, act: &str) -> Option<Request> {
+        let asked = self.acts.iter().find(|asked| asked.id == act);
+        asked.map(|asked| asked.request.clone())
+    }
+
+    fn moving(&self) -> bool {
+        self.sent.iter().any(|sent| sent.command.moves())
+    }
+
+    fn stands(&self) {
+        self.order.stands((!self.moving()).then(|| self.at.clone()));
+    }
+
+    pub(super) fn did(&mut self, act: &str, did: Did) {
+        self.last = Some(Last {
+            did,
+            request: self.request_of(act),
+            after: self.order.requests(),
+        });
+    }
+
+    pub(super) fn undoes(&self, act: &str) -> Option<&Did> {
+        let (last, request) = (self.last.as_ref()?, self.request_of(act)?);
+        let own = last.request.as_ref().is_some_and(|did| did.id == request.id);
+        (own || last.after < request.nth).then_some(&last.did)
     }
 
     fn answers_for_now(&mut self) {
         let request = self.spoken_request();
         let id = self.question.as_ref().map(|question| question.id.clone());
         if let Some(act) = self.acts.iter_mut().find(|act| Some(&act.id) == id.as_ref()) {
-            act.request = request;
+            act.request.id = request.id;
         }
     }
 
@@ -170,13 +230,14 @@ impl<'a> Acting<'a> {
             return vec![json!({"type": "action", "action": action, "turn": turn})];
         }
         let name = command.name();
-        let wish = Wish {
+        let mut wish = Wish {
             command,
             plays,
             sure: true,
-            at: self.said_at.clone(),
+            at: self.said_mark.at.clone(),
+            withdrew: false,
         };
-        let mut frames = self.withdraw();
+        let mut frames = self.withdraw(&mut wish);
         frames.extend(self.start::<C>(wish, name, self.spoken_request(), Some(turn)));
         self.settled::<C>(&frames);
         frames
@@ -186,28 +247,31 @@ impl<'a> Acting<'a> {
         &mut self,
         wish: Wish,
         name: &'static str,
-        request: String,
+        request: Request,
         turn: Option<u32>,
     ) -> Option<Value> {
         let id = wordperch_store::uuid().ok()?;
         let (did, moves) = (wish.command.name(), wish.command.moves());
-        let frame = match self.ready::<C>() {
-            Ok(edition) => self
-                .begin::<C>(&id, &edition, wish, turn)
-                .unwrap_or_else(|error| failed(&id, did, code(&error))),
-            Err(error) => failed(&id, did, code(&error)),
-        };
         if self.acts.len() >= REMEMBERED {
             self.acts.remove(0);
         }
         self.acts.push(Act {
             request,
             name,
-            id,
+            id: id.clone(),
             moves,
-            frame: frame.clone(),
+            frame: Value::Null,
             waiting: Vec::new(),
         });
+        let frame = match self.ready::<C>() {
+            Ok(edition) => self
+                .begin::<C>(&id, &edition, wish, turn)
+                .unwrap_or_else(|error| failed(&id, did, code(&error))),
+            Err(error) => failed(&id, did, code(&error)),
+        };
+        if let Some(act) = self.acts.last_mut() {
+            act.frame = frame.clone();
+        }
         Some(frame)
     }
 
@@ -219,12 +283,14 @@ impl<'a> Acting<'a> {
         self.reading.tracked.then(|| unclear(why)).into_iter().collect()
     }
 
-    pub(super) fn withdraw(&mut self) -> Vec<Value> {
-        let waiting = self.question.take();
-        waiting
-            .map(|question| outcome(&question.id, question.about.action(), "dismissed", Value::Null))
-            .into_iter()
-            .collect()
+    pub(super) fn withdraw(&mut self, wish: &mut Wish) -> Vec<Value> {
+        let Some(question) = self.question.take() else {
+            return Vec::new();
+        };
+        let about = question.about.action();
+        wish.withdrew =
+            matches!(wish.command, Command::Undo(wanted) if wanted.is_none_or(|wanted| wanted.name() == about));
+        vec![outcome(&question.id, about, "dismissed", Value::Null)]
     }
 
     fn ready<C: crate::Config>(&self) -> Result<String> {
@@ -253,13 +319,27 @@ impl<'a> Acting<'a> {
     }
 
     fn begin<C: crate::Config>(&mut self, id: &str, edition: &str, wish: Wish, turn: Option<u32>) -> Result<Value> {
-        let command = match (wish.command, &self.last, &self.before) {
-            (Command::Undo(None), Some(Last::Moved), Some(_)) => Command::Return,
+        if wish.withdrew {
+            return Ok(outcome(id, wish.command.name(), "dismissed", Value::Null));
+        }
+        if wish.command == Command::Undo(None) && (self.moving() || self.question.is_some()) {
+            return Ok(unclear(Unclear::Action));
+        }
+        let command = match (wish.command, self.undoes(id), &self.before) {
+            (Command::Undo(None), Some(Did::Moved), Some(_)) => Command::Return,
             (command, ..) => command,
         };
         let name = command.name();
         if !wish.sure && !command.moves() && !matches!(command, Command::Note(_)) {
-            let frame = json!({"type": "question", "id": id, "action": name, "place": place(&self.at)});
+            let about = if command == Command::Bookmark {
+                wish.at.as_ref()
+            } else {
+                Some(&self.at)
+            };
+            let Some(about) = about else {
+                return Ok(unclear(Unclear::Passage));
+            };
+            let frame = json!({"type": "question", "id": id, "action": name, "place": place(about)});
             let about = Waiting::Act(Box::new(Wish {
                 command,
                 sure: true,
@@ -346,6 +426,8 @@ impl<'a> Acting<'a> {
                 frame = with(frame, "play", true);
             }
         }
+        let by = self.request_of(id).map_or(0, |request| request.nth);
+        self.steered = self.steered.max(by);
         let (to, edge) = going.map_or((None, None), |(to, edge, _)| (Some(to), edge));
         self.sent.push(Sent {
             id: id.to_owned(),
@@ -354,6 +436,7 @@ impl<'a> Acting<'a> {
             to,
             edge,
         });
+        self.stands();
         frame
     }
 
@@ -450,11 +533,11 @@ impl<'a> Acting<'a> {
     }
 
     fn moved(&mut self, to: Place) {
-        self.moved_at = wordperch_store::now();
         let left = std::mem::replace(&mut self.at, to);
         if self.before.as_ref() == Some(&self.at) {
             self.before = Some(left);
         }
+        self.stands();
     }
 
     fn placed(&self, message: &Map<String, Value>) -> Option<Place> {
@@ -484,18 +567,16 @@ impl<'a> Acting<'a> {
             (_, Some(to), Some(now)) => to.href == now.href,
             _ => false,
         };
-        if let Some(now) = place_now
-            && now != self.at
-        {
-            self.moved_at = wordperch_store::now();
+        if let Some(now) = place_now {
             self.at = now;
         }
+        self.stands();
         if !flag("done") || !arrived {
             return Some(failed(&sent.id, name, "voice_reader_did_not"));
         }
         if sent.command.moves() {
             self.before = Some(sent.from);
-            self.last = Some(Last::Moved);
+            self.did(&sent.id, Did::Moved);
         }
         let more = json!({"place": place(&self.at), "playing": playing, "reason": sent.edge.map(edge),
             "undo": sent.command.moves()});
