@@ -14,18 +14,24 @@ def verify(engine, width, height):
         def row(title):
             return page.get_by_role("button", name=re.compile(re.escape(title))).first
 
-        def settings():
+        def settings(title):
             page.goto("about:blank")
             page.goto(wp.origin + "/reader/#/settings")
             accessible(page)
-            row("Library and server").click()
+            if width >= 600:
+                row("Library and server").click()
+                row(title).click()
+                return
+            for step in {"Reading apps": ["Library & downloads", "Reading apps"],
+                         "AI agents": ["AI & voice", "Other AI apps"],
+                         "API keys": ["Account", "Advanced", "Your scripts"]}[title]:
+                row(step).click()
 
         for title, end, field, label in [
                 ("Reading apps", "reading-apps", "password", "Reading app"),
                 ("AI agents", "agents", "token", "AI agent"),
                 ("API keys", "keys", "key", "Script")]:
-            settings()
-            row(title).click()
+            settings(title)
             path = wp.origin + "/api/v2/me/" + end
             with page.expect_response(lambda r: r.request.method == "POST" and r.url == path) as response:
                 click(page, "Make " + field)

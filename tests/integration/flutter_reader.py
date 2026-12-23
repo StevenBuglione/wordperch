@@ -206,7 +206,10 @@ def verify():
             if page == first:
                 click(page, "Quiet hours 10 PM to 7 AM")
                 click(page, "9 PM to 7 AM")
-            expect(button(page, "Quiet hours 9 PM to 7 AM")).to_be_attached()
+            if page.viewport_size["width"] < 600:
+                expect(page.get_by_role("switch", name=re.compile("^Quiet hours 9 PM to 7 AM"))).to_be_checked()
+            else:
+                expect(button(page, "Quiet hours 9 PM to 7 AM")).to_be_attached()
             if page.viewport_size["width"] < 600:
                 click(page, "Back")
                 click(page, "Close")

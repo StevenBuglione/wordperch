@@ -29,7 +29,7 @@ def verify(engine, width, height):
         page.goto("about:blank")
         page.goto(wp.origin + "/reader/#/settings")
         accessible(page)
-        page.get_by_role("button", name=re.compile("^Connected accounts")).first.click()
+        page.get_by_role("button", name=re.compile("^Library & downloads" if width < 600 else "^Connected accounts")).first.click()
         account()
         click(page, "Replace")
         field = page.locator('input[type=password]')

@@ -27,7 +27,11 @@ def verify(engine, width, height):
             page.goto("about:blank")
             page.goto(wp.origin + "/reader/#/settings")
             accessible(page)
-            row("Library and server").click()
+            if width < 600:
+                row("^Account").click()
+                row("^Advanced").click()
+            else:
+                row("Library and server").click()
             row("Automations").click()
             row("Markdown folder").click()
             field = page.get_by_role("textbox", name=re.compile("Folder"))

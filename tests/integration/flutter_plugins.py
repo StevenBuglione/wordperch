@@ -100,7 +100,7 @@ def verify(engine, width, height):
             page.goto("about:blank")
             page.goto(wp.origin + "/reader/#/settings")
             accessible(page)
-            row("Library and server").click()
+            row("Library & downloads" if width < 600 else "Library and server").click()
             expect(row("Counter")).to_be_visible()
             expect(page.get_by_text("For the owner", exact=False)).to_have_count(0)
             expect(row("Plain address")).to_have_count(0)
