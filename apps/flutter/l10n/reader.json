@@ -3935,6 +3935,30 @@
     "en": "Unknown device",
     "es": "Dispositivo desconocido"
   },
+  "devicesUnused": {
+    "en": "Not used lately",
+    "es": "Sin uso últimamente"
+  },
+  "devicesUnusedNote": {
+    "en": "Not used for 90 days or more. They stay signed in until you sign them out.",
+    "es": "Sin uso desde hace 90 días o más. Siguen con la sesión iniciada hasta que la cierres."
+  },
+  "devicesUnusedSignOut": {
+    "en": "Sign out all of these",
+    "es": "Cerrar sesión en todos estos"
+  },
+  "devicesUnusedSignOutAsk": {
+    "en": "Sign out the devices not used lately?",
+    "es": "¿Cerrar sesión en los dispositivos sin uso reciente?"
+  },
+  "devicesUnusedSignOutNote": {
+    "en": "They delete their saved books the next time they connect. TVs need a new code.",
+    "es": "Eliminarán sus libros guardados la próxima vez que se conecten. Los televisores necesitarán un código nuevo."
+  },
+  "devicesEmulator": {
+    "en": "Test device",
+    "es": "Dispositivo de prueba"
+  },
   "devicesNotUsedYet": {
     "en": "Not used recently",
     "es": "Sin uso reciente"

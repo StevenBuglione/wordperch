@@ -7,7 +7,11 @@ import '../../domain/device_groups.dart';
 import '../i18n/language.dart';
 
 String deviceTitle(ReaderStrings w, String? name, SignedInDeviceKind kind) =>
-    name ??
+    switch (name) {
+      final given? when isEmulatorName(given) => w.devicesEmulator,
+      final given? => given,
+      null => null,
+    } ??
     switch (kind) {
       SignedInDeviceKind.phone => w.devicesPhone,
       SignedInDeviceKind.tablet => w.devicesTablet,

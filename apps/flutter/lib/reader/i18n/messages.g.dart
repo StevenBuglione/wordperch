@@ -1803,6 +1803,7 @@ class ReaderStrings {
   String devicesConnectNamed(Object? v1) => _language == 'es' ? "¿Conectar $v1?" : kDebugMode && _language == 'en-XA' ? "⟦Çöññéçţ $v1? ŏñé⟧" : "Connect $v1?";
   String get devicesConnectTvNote => _language == 'es' ? "Abre WordPerch en tu TV para ver su código." : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ŴöŕđÞéŕçĥ öñ ýöûŕ ŢṼ ţö šéé îţš çöđé. ŏñé ţŵŏ ţĥŕéé⟧" : "Open WordPerch on your TV to see its code.";
   String get devicesDevice => _language == 'es' ? "Dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Đéʋîçé ŏñ⟧" : "Device";
+  String get devicesEmulator => _language == 'es' ? "Dispositivo de prueba" : kDebugMode && _language == 'en-XA' ? "⟦Ţéšţ đéʋîçé ŏñé⟧" : "Test device";
   String get devicesGone => _language == 'es' ? "Ese dispositivo ya cerró la sesión" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥåţ đéʋîçé îš åļŕéåđý šîĝñéđ öûţ ŏñé ţŵŏ ţĥ⟧" : "That device is already signed out";
   String get devicesHandhelds => _language == 'es' ? "Teléfonos y tabletas" : kDebugMode && _language == 'en-XA' ? "⟦Þĥöñéš åñđ ţåƀļéţš ŏñé ţ⟧" : "Phones and tablets";
   String get devicesHouseholdNote => _language == 'es' ? "Ves un nombre, un tipo y cuándo se usó por última vez. Nunca dónde está ni qué se está leyendo." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû šéé å ñåɱé, å ţýþé åñđ ŵĥéñ îţ ŵåš ļåšţ ûšéđ. Ñéʋéŕ ŵĥéŕé îţ îš öŕ ŵĥåţ îš ƀéîñĝ ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "You see a name, a type and when it was last used. Never where it is or what is being read.";
@@ -1838,6 +1839,11 @@ class ReaderStrings {
   String get devicesTvs => _language == 'es' ? "Televisores" : kDebugMode && _language == 'en-XA' ? "⟦ŢṼš ŏ⟧" : "TVs";
   String get devicesType => _language == 'es' ? "Tipo" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé ŏ⟧" : "Type";
   String get devicesUnknown => _language == 'es' ? "Dispositivo desconocido" : kDebugMode && _language == 'en-XA' ? "⟦Ûñķñöŵñ đéʋîçé ŏñé⟧" : "Unknown device";
+  String get devicesUnused => _language == 'es' ? "Sin uso últimamente" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ ûšéđ ļåţéļý ŏñé⟧" : "Not used lately";
+  String get devicesUnusedNote => _language == 'es' ? "Sin uso desde hace 90 días o más. Siguen con la sesión iniciada hasta que la cierres." : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ ûšéđ ƒöŕ 90 đåýš öŕ ɱöŕé. Ţĥéý šţåý šîĝñéđ îñ ûñţîļ ýöû šîĝñ ţĥéɱ öûţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "Not used for 90 days or more. They stay signed in until you sign them out.";
+  String get devicesUnusedSignOut => _language == 'es' ? "Cerrar sesión en todos estos" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ öûţ åļļ öƒ ţĥéšé ŏñé ţŵ⟧" : "Sign out all of these";
+  String get devicesUnusedSignOutAsk => _language == 'es' ? "¿Cerrar sesión en los dispositivos sin uso reciente?" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ öûţ ţĥé đéʋîçéš ñöţ ûšéđ ļåţéļý? ŏñé ţŵŏ ţĥŕ⟧" : "Sign out the devices not used lately?";
+  String get devicesUnusedSignOutNote => _language == 'es' ? "Eliminarán sus libros guardados la próxima vez que se conecten. Los televisores necesitarán un código nuevo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéý đéļéţé ţĥéîŕ šåʋéđ ƀööķš ţĥé ñéхţ ţîɱé ţĥéý çöññéçţ. ŢṼš ñééđ å ñéŵ çöđé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "They delete their saved books the next time they connect. TVs need a new code.";
   String get diagnosticsAppVersion => _language == 'es' ? "Aplicación" : kDebugMode && _language == 'en-XA' ? "⟦Åþþ ŏ⟧" : "App";
   String get diagnosticsBefore => _language == 'es' ? "Justo antes" : kDebugMode && _language == 'en-XA' ? "⟦Ĵûšţ ƀéƒöŕé ŏñé⟧" : "Just before";
   String get diagnosticsBeforeNote => _language == 'es' ? "Lo que hay guardado de la media hora anterior." : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ éʋéŕýđåý ŕéçöŕđš ĥöļđ ƒŕöɱ ţĥé ĥåļƒ ĥöûŕ ƀéƒöŕé. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "What everyday records hold from the half hour before.";
