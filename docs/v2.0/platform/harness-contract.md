@@ -181,6 +181,28 @@ The contract tests in the SDK check both, for WordPerch's own Claude, Codex and 
 The program reaches the tools through a small bridge container on its own internal network. The bridge passes each call to
 the server over standard input and output, so no agent gets a route to the server.
 
+### Which of the program's lines are accepted
+
+A translator refuses any line that could mean a tool WordPerch didn't allow. It accepts a form only once we know what it means. These forms came from the first live chats, on December 23, 2026 ([#227](https://github.com/StevenBuglione/wordperch/issues/227)). The stand-ins now send them too.
+
+| Program | Form | Why it is accepted | What stays refused |
+|---|---|---|---|
+| Claude Code 2.1.337 | A `user` line marked `isSynthetic`, with text parts only and no parent tool | The model may answer in words before it calls `StructuredOutput`. Claude Code then sends this line. WordPerch ignores its words. | The same line without the mark, inside another tool, or with any other part |
+| Claude Code | `tool_progress` for a call already made | Claude Code documents it as a sign that a tool is still running | Progress for a call WordPerch hasn't seen |
+| Claude Code | `system` and `rate_limit_event` lines after the result | They carry no answer. The rule for `system` lines is the same as before the result. | Anything else after the result |
+| Codex 0.180.0 | `tool_call` named `exec`, started and then completed with the same id | Code Mode runs a script, and the script calls WordPerch's tools. Each of those calls still arrives as an `mcp_tool_call` of its own. | Any other `tool_call`, a completion without its start, or a second start |
+| Codex 0.180.0 | `tool_call` named `wait`, completed, after an `exec` | Code Mode's other half. The model calls it when a script takes longer than ten seconds. | A `wait` with no script before it |
+
+**What Codex's `exec` can hide.** This comes from [Codex's source at `rust-v0.180.0`](https://github.com/openai/codex/tree/rust-v0.180.0/codex-rs). No live test checked it.
+
+- `codex exec` starts a `tool_call` named `exec` only for Code Mode's own tool (`event_processor_with_jsonl_output.rs`). Codex reserves the names `exec` and `wait` while Code Mode is on (`spec_plan.rs`). Its shell tool is called `exec_command`, and a command that runs shows up as `command_execution`.
+- The script runs in a bare V8 engine without files, network or processes. It can only call the tools Codex offers it.
+- A shell command, a file change, an image, a web search or another server's tool gets a line of its own even inside a script, and WordPerch refuses it.
+- A few of Codex's own tools get no line of their own inside a script, such as goals and reading another server's resources. So the plugin turns off apps, plugins, goals, image viewing and image generation as well as the shell. As far as we found, what can still run unseen is reading Codex's bundled skill files, the clock and the resources of WordPerch's own server.
+- App Server has no item for the script, so live voice sees only the calls inside it. Its rules didn't change.
+
+**When a line is refused.** The server's log names the program and the form, such as `user/text` or `tool_call/view_image`. A name that isn't a plain identifier is logged as `unnamed`, and a tool name Codex isn't known to use as `another`, so WordPerch's own plugins never put the program's words in the log. Look for "an answer ended early".
+
 ### What stops a hostile translator
 
 App Server and the Agent Client Protocol take their sandbox, tools and MCP servers from messages, and the translator

@@ -1,6 +1,8 @@
+use std::borrow::Cow;
+
 use serde_json::{Map, Value, json};
 use wordperch_harness::{
-    AgentWork, Conversation, EarlierMessage, Output, Piece, Problem, Speaker, Tools, Usage, WorkState,
+    AgentWork, Conversation, EarlierMessage, Output, Piece, Problem, Speaker, Tools, Usage, WorkState, form,
 };
 
 const PAST: &str =
@@ -10,7 +12,7 @@ const NOW: &str = "That was the past. What the reader says from here on is new."
 
 const LIVE: &str = "The reader is now talking with you aloud, and a voice says your answers for you. Your own instructions already hold everything about this conversation: follow them.";
 
-type Wrong = (Problem, &'static str);
+type Wrong = (Problem, Cow<'static, str>);
 
 #[derive(Debug, Default)]
 struct Turn {
@@ -239,12 +241,15 @@ impl Backing {
                 Ok(Told::default())
             }
             "mcpToolCall" => self.tool(item),
-            _ => Err((Problem::NotAllowed, "used something other than WordPerch's tools")),
+            other => {
+                let why = format!("used something other than WordPerch's tools: {}", form(&[other]));
+                Err((Problem::NotAllowed, why.into()))
+            }
         }
     }
 
     fn tool(&mut self, item: &Map<String, Value>) -> Result<Told, Wrong> {
-        let foreign = (Problem::NotAllowed, "used a tool that isn't WordPerch's");
+        let foreign = (Problem::NotAllowed, "used a tool that isn't WordPerch's".into());
         let ours = text(item, "server") == self.tools.server;
         let name = self.tools.known(text(item, "tool")).filter(|_| ours).ok_or(foreign)?;
         let call = text(item, "id");

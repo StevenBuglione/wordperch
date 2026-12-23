@@ -464,7 +464,7 @@ impl Voice {
         }
     }
 
-    fn failed(&mut self, (problem, detail): (Problem, &'static str)) -> Vec<Output> {
+    fn failed(&mut self, (problem, detail): (Problem, impl Into<String>)) -> Vec<Output> {
         self.end(Output::Ended(Outcome::Failed(problem.because(detail))))
     }
 

@@ -227,11 +227,32 @@ fn a_tool_that_isnt_wordperchs_ends_the_conversation() {
             matches!(bench.outputs.last(), Some(Output::Ended(Outcome::Failed(failure))) if failure.problem == Problem::NotAllowed)
         );
     }
-    let mut bench = opened(asked());
-    turn(&mut bench, "started", "turn-1", "inProgress");
-    let item = json!({"type": "commandExecution", "id": "c", "command": "ls"});
-    tell(&mut bench, "item/started", json!({"turnId": "turn-1", "item": item}));
-    assert!(matches!(bench.outputs.last(), Some(Output::Ended(Outcome::Failed(_)))));
+}
+
+#[test]
+fn anything_codex_does_by_itself_ends_the_conversation_and_names_only_its_form() {
+    for kind in [
+        "commandExecution",
+        "fileChange",
+        "imageView",
+        "webSearch",
+        "dynamicToolCall",
+        "toolCall",
+        "subAgentActivity",
+    ] {
+        let mut bench = opened(asked());
+        turn(&mut bench, "started", "turn-1", "inProgress");
+        let item = json!({"type": kind, "id": "c", "tool": "exec", "command": "cat letter.txt"});
+        tell(&mut bench, "item/started", json!({"turnId": "turn-1", "item": item}));
+        let Some(Output::Ended(Outcome::Failed(failure))) = bench.outputs.last() else {
+            panic!("{kind} went on");
+        };
+        let why = format!("used something other than WordPerch's tools: {kind}");
+        assert_eq!(
+            (failure.problem, failure.detail.as_ref()),
+            (Problem::NotAllowed, Some(&why))
+        );
+    }
 }
 
 #[test]
