@@ -20,7 +20,7 @@ Decision record for [#100](https://github.com/StevenBuglione/wordperch/issues/10
   | `lending_off` | The owner turns lending off. Every open loan ends. |
 
 - **Who is told.** Each loan has one line in each reader's Inbox, replaced as it changes: "Alice lent you Mara's Key", "Bob gave back Mara's Key", "Alice asked for Mara's Key back", "Your loan of Mara's Key has ended", "Mara's Key is back". These notes show even when the owner has turned off admin notices.
-- **The owner's switch.** Server admin → Settings → **Readers can lend books**, `lending` in `/api/v2/admin/settings`. It's on by default. Turning it off ends every open loan and hides Lend in the book menu; turning it back on starts no old loans again.
+- **The owner's switch.** Server admin → Settings → **Readers can lend books** (Your server → Libraries on a phone), `lending` in `/api/v2/admin/settings`. It's on by default. Turning it off ends every open loan and hides Lend in the book menu; turning it back on starts no old loans again.
 - **Several libraries (#186).** `book_loan.book_id` is the work ID (#90), the same ID the reader uses everywhere. A loan opens whichever library's copy the lender opens, so it keeps working when a work has copies in more than one library.
 
 ## API

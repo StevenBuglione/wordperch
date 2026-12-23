@@ -54,7 +54,7 @@ For a manual sample run, leave `WORDPERCH_DEV_KAVITA` unset and use `python3 -I 
 
 ## Interface language
 
-Settings → Personalize → Language applies the device default, English or Spanish immediately. The reader stores `ui.language` on the device and uses the existing account preference when restoring a session. A delayed response cannot replace a more recent choice. Debug builds also expose the pseudo-locale. Book content, titles, user writing and provider responses keep their original language.
+Settings → Personalize → Language, or Theme & text → Language on a phone, applies the device default, English or Spanish immediately. The reader stores `ui.language` on the device and uses the existing account preference when restoring a session. A delayed response cannot replace a more recent choice. Debug builds also expose the pseudo-locale. Book content, titles, user writing and provider responses keep their original language.
 
 Run `python3 tools/i18n/flutter_catalog.py` after changing the [interface catalogs](../../apps/flutter/i18n) or the Flutter-specific labels in `apps/flutter/l10n/reader.json`. The review check detects stale generated Dart. Some dynamic messages and status labels still need translation.
 
@@ -62,7 +62,7 @@ Run `python3 tools/i18n/flutter_catalog.py` after changing the [interface catalo
 
 ## Settings
 
-On phones, open the account card or choose a category from the grouped list. Tablets and web keep primary navigation above the category list and the active panel. On TV, move down the category list to preview a section, press Right or Select to enter and Left to return. The signed-in reader and paired display use their existing account permissions. Administration opens separately after the owner check.
+Phones have one page of eight rows for an admin and seven for everyone else. [Settings on a phone](../v2.0/platform/phone-settings.md) lists them and where each earlier page went. The rest of this section describes tablets, the web and TV. Tablets and web keep primary navigation above the category list and the active panel. On TV, move down the category list to preview a section, press Right or Select to enter and Left to return. The signed-in reader and paired display use their existing account permissions. Administration opens separately after the owner check.
 
 Reading speed changes time estimates. The Focus pace, Listen speed and player progress switch keep their own device keys. Voice and Ask has the speech sample and Ask history preference. Notifications has quiet hours and alerts. Notes and export leads to Notebook and personal backups. Account contains sign-out and profile deletion. The library label follows the public showcase name and uses the existing `serverName` preference.
 

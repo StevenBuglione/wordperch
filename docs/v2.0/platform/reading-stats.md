@@ -1,6 +1,6 @@
 # Reading statistics, goals and history
 
-[#140](https://github.com/StevenBuglione/wordperch/issues/140). Settings → **Your reading** shows readers how much they read, when, and what they finished. It sits under the reader's name: on the phone as its own row beneath the profile card, and at the top of the sidebar on a tablet, the web and the TV.
+[#140](https://github.com/StevenBuglione/wordperch/issues/140). Settings → **Your reading**, or the account menu → **Reading activity** on a phone, shows readers how much they read, when, and what they finished. In Settings it sits under the reader's name, at the top of the sidebar.
 
 ## What is counted
 
