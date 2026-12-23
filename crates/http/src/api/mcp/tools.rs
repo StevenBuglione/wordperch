@@ -6,6 +6,7 @@ mod quote;
 mod shelves;
 mod study;
 mod turn;
+mod watched;
 
 use rusqlite::Connection;
 use serde::Serialize;
@@ -36,7 +37,7 @@ use marks::{bookmark, create_note};
 use notebook::{distinct, note, notes_of, titles, visible};
 use quote::{Quoted, find_read, is_high_surrogate, quote, unit};
 use shelves::Change;
-pub(super) use turn::turn;
+pub(super) use watched::{agent, turn};
 
 enum Fail {
     Stop(Stop),
@@ -65,8 +66,8 @@ fn failure(code: &'static str) -> Fail {
     Fail::Stop(Stop::Fail(Error::Failure(code)))
 }
 
-pub(super) async fn agent<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, call: &Call) -> Result<String, Stop> {
-    match run(api, access, call).await {
+fn told<S: Services>(answer: Result<String, Fail>) -> Result<String, Stop> {
+    match answer {
         Ok(result) => Ok(result),
         Err(Fail::Bad(Bad::Arguments(text))) => Ok(S::McpRpc::tool_error(&text, None)),
         Err(Fail::Stop(Stop::Fail(Error::Failure(code)))) => Ok(S::McpRpc::refused(code)),

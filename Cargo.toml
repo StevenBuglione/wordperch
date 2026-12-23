@@ -79,6 +79,16 @@ split-debuginfo = "unpacked"
 opt-level = 2
 debug = false
 
+# Encrypting and checking a file is generic code, compiled into these crates: too slow in tests without optimising.
+[profile.dev.package.wordperch-backup-storage]
+opt-level = 2
+
+[profile.dev.package.wordperch-crypto]
+opt-level = 2
+
+[profile.dev.package.wordperch-testkit]
+opt-level = 2
+
 [profile.dev.build-override]
 opt-level = 3
 

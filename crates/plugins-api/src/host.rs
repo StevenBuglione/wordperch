@@ -2,6 +2,7 @@ use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use wordperch_backup_storage_api::{Failure, Place, Storage};
 use wordperch_contract::types::{PluginData, PluginDeveloper, PluginInfo};
 use wordperch_core::db::Db;
 use wordperch_music_api::Source;
@@ -131,6 +132,8 @@ pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
     fn speakers(&self) -> Vec<PluginSpeaker>;
 
     fn music(&self, reader: &str) -> Vec<PluginPlayer>;
+
+    fn backup_storage(&self, place: &Place) -> impl Future<Output = Result<Arc<dyn Storage>, Failure>> + Send;
 
     fn voices(&self) -> Vec<Plugged>;
 

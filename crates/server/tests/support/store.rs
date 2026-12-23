@@ -122,3 +122,16 @@ pub(crate) fn study_explain(passages: &[&str]) -> wordperch_intelligence::provid
         )
     }
 }
+
+pub(crate) fn accepts_free(store: &Store) {
+    store
+        .write(|tx| {
+            let accepted = r#"{"openRouterFreeAcceptedAt":1797268100}"#;
+            tx.execute(
+                "INSERT INTO ai_preference(principal_id,revision,settings) VALUES('ann',1,?)",
+                [accepted],
+            )
+            .map_err(Error::from)
+        })
+        .unwrap();
+}

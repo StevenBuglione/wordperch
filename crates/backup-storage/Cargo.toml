@@ -1,0 +1,36 @@
+[package]
+name = "wordperch-backup-storage"
+description = "Encrypted copies of the server's backups in the owner's storage: made, checked, tidied and fetched back."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "domain"
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = "0.23"
+bytes = "1"
+rusqlite.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+tokio = { version = "1", features = ["rt", "time"] }
+tracing = "0.1"
+zeroize = "1"
+wordperch-backup-storage-api = { path = "../backup-storage-api" }
+wordperch-core = { path = "../core" }
+wordperch-crypto = { path = "../crypto" }
+wordperch-jobs-api = { path = "../jobs-api" }
+wordperch-store = { path = "../store" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+wordperch-backup-storage-api = { path = "../backup-storage-api", features = ["contract"] }

@@ -156,7 +156,8 @@
               "agent-harness",
               "reading-aloud",
               "voice-agent",
-              "background-music"
+              "background-music",
+              "backup-storage"
             ]
           },
           "version": {
@@ -1706,6 +1707,23 @@
           "type": "string",
           "maxLength": 400,
           "description": "What to choose, in a sentence."
+        }
+      }
+    },
+    "backupStorage": {
+      "type": "object",
+      "description": "How a backup-storage plugin's requests are signed. Such a plugin asks for network:service only and has no service section, because the owner enters the storage's address and key with the backups. WordPerch keeps them, signs every request and gives the plugin encrypted files only.",
+      "additionalProperties": false,
+      "required": [
+        "signs"
+      ],
+      "properties": {
+        "signs": {
+          "enum": [
+            "S3",
+            "KEY"
+          ],
+          "description": "S3 signs with an access key, a secret key and a region (AWS Signature Version 4), for a bucket. KEY sends the owner's key as a bearer token."
         }
       }
     }

@@ -10,6 +10,7 @@ pub mod music;
 #[cfg(feature = "provider-contract")]
 pub mod provider;
 pub mod registry;
+pub mod s3;
 pub mod seal;
 pub mod speech;
 #[cfg(feature = "provider-contract")]

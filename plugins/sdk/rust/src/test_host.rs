@@ -1,3 +1,4 @@
+pub(crate) mod backups;
 pub(crate) mod folders;
 mod http;
 pub(crate) mod imports;
@@ -10,6 +11,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+pub use backups::{Keeper, StandIn};
 pub use folders::TestFolder;
 pub use http::{Recorded, Sent};
 pub use music::Listener;
@@ -49,6 +51,7 @@ pub(crate) struct State {
     pub(crate) logs: Vec<Logged>,
     pub(crate) sleeps: Vec<u32>,
     service: service::Recordings,
+    backups: backups::Backups,
     destination: String,
     folders: Vec<TestFolder>,
     progress: BTreeMap<String, Progress>,
@@ -133,6 +136,7 @@ impl<P: Plugin + Default> TestHost<P> {
             logs: Vec::new(),
             sleeps: Vec::new(),
             service: service::Recordings::default(),
+            backups: backups::Backups::default(),
             destination: String::new(),
             folders: Vec::new(),
             progress: BTreeMap::new(),

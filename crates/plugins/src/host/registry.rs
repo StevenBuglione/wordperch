@@ -96,6 +96,7 @@ impl registry::Host for Host {
             harness: None,
             voice: None,
             music: None,
+            backup_storage: None,
             folders: None,
             main: None,
         }

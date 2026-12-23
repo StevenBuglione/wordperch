@@ -1,6 +1,6 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use tokio::task::JoinHandle;
@@ -13,20 +13,24 @@ use crate::bindings::exports::wordperch::plugin::{assistants, endpoints, views};
 use crate::bindings::wordperch::plugin::types;
 use crate::bindings::{WordperchPlugin, WordperchPluginPre};
 use crate::imports::{Caller, Env, State};
-use crate::manifest::FOLDERS;
 use wordperch_contract::types::PluginData;
 pub use wordperch_plugins_api::running::{CALL_TIMEOUT, CallError, LOOKUP_TIMEOUT, RENDER_TIMEOUT};
 use wordperch_plugins_api::types::Contributions;
+use wordperch_signals::event::{self, Outcome};
+use wordperch_signals::{Label, Name};
 
 mod aloud;
+mod backups;
 mod music;
+mod schedules;
 
 pub use aloud::Aloud;
+pub use backups::{Content, PluginStorage, Receiver};
+pub(crate) use backups::{Keeps, Turned};
 pub(crate) use music::PlaysMusic;
 pub use music::PluginMusic;
 
 const STOP_TIMEOUT: Duration = Duration::from_secs(1);
-const CARRIES_ON_AFTER: Duration = Duration::from_secs(1);
 const READINGS: usize = 8;
 const LISTENERS: usize = 16;
 
@@ -229,7 +233,7 @@ impl Running {
         limit: Duration,
     ) -> Result<endpoints::Response, CallError> {
         request.caller = types::Caller::from(caller);
-        self.call(caller, limit, async |store, plugin| {
+        self.call("handle", caller, limit, async |store, plugin| {
             plugin.wordperch_plugin_endpoints().call_handle(store, &request).await
         })
         .await
@@ -244,7 +248,7 @@ impl Running {
         limit: Duration,
     ) -> Result<Option<String>, CallError> {
         request.caller = types::Caller::from(caller);
-        self.call(caller, limit, async |store, plugin| {
+        self.call("render", caller, limit, async |store, plugin| {
             plugin.wordperch_plugin_views().call_render(store, view, &request).await
         })
         .await
@@ -259,7 +263,7 @@ impl Running {
         limit: Duration,
     ) -> Result<Option<String>, CallError> {
         action.request.caller = types::Caller::from(caller);
-        self.call(caller, limit, async |store, plugin| {
+        self.call("act", caller, limit, async |store, plugin| {
             plugin.wordperch_plugin_views().call_act(store, view, &action).await
         })
         .await
@@ -273,7 +277,7 @@ impl Running {
         event: &ReaderEvent,
         limit: Duration,
     ) -> Result<Result<(), HookFailure>, CallError> {
-        self.call(caller, limit, async |store, plugin| {
+        self.call("deliver", caller, limit, async |store, plugin| {
             plugin.wordperch_plugin_hooks().call_deliver(store, hook, event).await
         })
         .await
@@ -285,7 +289,7 @@ impl Running {
         query: &BookQuery,
         limit: Duration,
     ) -> Result<Vec<MetadataCandidate>, CallError> {
-        self.call(&Caller::Plugin, limit, async |store, plugin| {
+        self.call("lookup", &Caller::Plugin, limit, async |store, plugin| {
             plugin
                 .wordperch_plugin_metadata()
                 .call_lookup(store, source, query)
@@ -296,7 +300,7 @@ impl Running {
     }
 
     pub async fn ready(&self, caller: &Caller, assistant: &str, limit: Duration) -> Result<bool, CallError> {
-        self.call(caller, limit, async |store, plugin| {
+        self.call("ready", caller, limit, async |store, plugin| {
             plugin.wordperch_plugin_assistants().call_ready(store, assistant).await
         })
         .await
@@ -309,7 +313,7 @@ impl Running {
         passage: &assistants::Passage,
         limit: Duration,
     ) -> Result<assistants::Question, CallError> {
-        self.call(caller, limit, async |store, plugin| {
+        self.call("study_question", caller, limit, async |store, plugin| {
             plugin
                 .wordperch_plugin_assistants()
                 .call_study_question(store, assistant, passage)
@@ -327,7 +331,7 @@ impl Running {
         language: &str,
         limit: Duration,
     ) -> Result<assistants::Summary, CallError> {
-        self.call(caller, limit, async |store, plugin| {
+        self.call("chapter_summary", caller, limit, async |store, plugin| {
             plugin
                 .wordperch_plugin_assistants()
                 .call_chapter_summary(store, assistant, passage, language)
@@ -338,7 +342,7 @@ impl Running {
     }
 
     pub async fn tick(&self, name: &str) -> Result<(), CallError> {
-        self.call(&Caller::Plugin, CALL_TIMEOUT, async |store, plugin| {
+        self.call("tick", &Caller::Plugin, CALL_TIMEOUT, async |store, plugin| {
             plugin.wordperch_plugin_schedules().call_tick(store, name).await
         })
         .await
@@ -347,6 +351,7 @@ impl Running {
 
     async fn call<R>(
         &self,
+        name: &'static str,
         caller: &Caller,
         limit: Duration,
         call: impl AsyncFnOnce(&mut Store<State>, &WordperchPlugin) -> wasmtime::Result<R>,
@@ -373,7 +378,15 @@ impl Running {
             *guard = Some(live);
             Ok(answer)
         });
-        outcome.await.unwrap_or(Err(CallError::Timeout))
+        let started = Instant::now();
+        let answer = outcome.await.unwrap_or(Err(CallError::Timeout));
+        wordperch_signals::send(event::Plugin {
+            plugin: Name::of(&self.env.id),
+            call: Label::new(name),
+            outcome: Outcome::from_ok(answer.is_ok()),
+            took: started.elapsed(),
+        });
+        answer
     }
 
     async fn fresh(&self, caller: &Caller, deadline: Instant) -> Result<Live, CallError> {
@@ -445,28 +458,6 @@ impl Running {
         }
     }
 
-    fn schedule(self: &Arc<Self>) {
-        let mut handles = lock(&self.schedules);
-        for schedule in &self.contributions.schedules {
-            let every = Duration::from_secs(u64::from(schedule.every_seconds));
-            let name = schedule.name.clone();
-            let weak: Weak<Self> = Arc::downgrade(self);
-            let wakes = Wakes {
-                stopping: self.stopping.subscribe(),
-                nudged: self.nudged.subscribe(),
-            };
-            handles.push(tokio::spawn(repeat(weak, name, every, wakes)));
-        }
-    }
-
-    pub(crate) fn nudge(&self) {
-        self.nudged.send_replace(());
-    }
-
-    fn reads_folders(&self) -> bool {
-        self.env.granted.contains(FOLDERS)
-    }
-
     pub(crate) async fn unload(&self) {
         self.closing.store(true, Ordering::Release);
         self.stopping.send_replace(true);
@@ -485,37 +476,6 @@ impl Drop for Running {
     fn drop(&mut self) {
         for handle in lock(&self.schedules).drain(..) {
             handle.abort();
-        }
-    }
-}
-
-struct Wakes {
-    stopping: tokio::sync::watch::Receiver<bool>,
-    nudged: tokio::sync::watch::Receiver<()>,
-}
-
-async fn repeat(weak: Weak<Running>, name: String, every: Duration, mut wakes: Wakes) {
-    let at_once = weak.upgrade().is_some_and(|running| running.reads_folders());
-    let mut wait = if at_once { Duration::ZERO } else { every };
-    loop {
-        tokio::select! {
-            () = tokio::time::sleep(wait) => {}
-            Ok(()) = wakes.nudged.changed() => {}
-            _ = wakes.stopping.wait_for(|stop| *stop) => return,
-        }
-        wakes.nudged.mark_unchanged();
-        wait = every;
-        let Some(running) = weak.upgrade() else { return };
-        if running.closing() {
-            return;
-        }
-        if let Err(error) = running.tick(&name).await {
-            (running.env.services.log)(&format!(
-                "plugin {} warning: scheduled task '{name}' failed ({error})",
-                running.env.id
-            ));
-        } else if running.env.unfinished.swap(false, Ordering::AcqRel) {
-            wait = every.min(CARRIES_ON_AFTER);
         }
     }
 }
@@ -566,6 +526,7 @@ fn new_store(engine: &Engine, env: &Arc<Env>, caller: &Caller, limits: Limits) -
         deadline: Instant::now() + CALL_TIMEOUT,
         table: ResourceTable::new(),
         open: 0,
+        backups: None,
     };
     let mut store = Store::new(engine, state);
     store.limiter(|state| &mut state.limits);

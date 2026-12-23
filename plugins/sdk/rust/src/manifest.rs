@@ -3,6 +3,7 @@ use serde_json::{Map, Value};
 
 use crate::text::{blank, length};
 
+mod backup;
 pub mod declared;
 mod harness;
 mod music;
@@ -13,9 +14,9 @@ mod terminal;
 mod thinking;
 mod voice;
 
+pub use backup::{BackupStorageSpec, FOLDER as BACKUP_FOLDER, StorageSigning, Turn};
 pub use declared::{
-    BACKGROUND_MUSIC, CONTRACTS, DataUse, Declared, FOLDERS, FoldersSpec, KeyHeader, KeyUse, Payer, Provided,
-    READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT,
+    BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DataUse, Declared, FOLDERS, FoldersSpec, KeyHeader, KeyUse, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT,
 };
 
 pub use music::{MusicCapability, MusicControl, MusicList, MusicPlays, MusicSpec};
@@ -45,7 +46,7 @@ pub const EVENT_KINDS: [&str; 6] = [
     "book.added",
 ];
 
-pub const FIELDS: [&str; 17] = [
+pub const FIELDS: [&str; 18] = [
     "id",
     "name",
     "version",
@@ -63,6 +64,7 @@ pub const FIELDS: [&str; 17] = [
     "voice",
     "music",
     "folders",
+    "backupStorage",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -98,6 +100,8 @@ pub struct Manifest {
     pub music: Option<MusicSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folders: Option<FoldersSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backup_storage: Option<BackupStorageSpec>,
 }
 
 fn is_default<T: Default + PartialEq>(value: &T) -> bool {
@@ -189,6 +193,7 @@ impl Manifest {
             voice: self.voice.as_ref(),
             music: self.music.as_ref(),
             folders: self.folders.as_ref(),
+            backup_storage: self.backup_storage.as_ref(),
             settings: &settings,
         };
         problems.extend(declared.problems());

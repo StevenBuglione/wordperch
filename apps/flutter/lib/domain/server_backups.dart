@@ -1,3 +1,4 @@
+import 'backup_storage.dart';
 import 'wire_values.dart';
 
 enum BackupOrigin { manual, nightly, beforeRestore }
@@ -27,11 +28,25 @@ class ServerBackups {
       running = data['running'] as Json?,
       failed = data['failed'] as Json?,
       nightly = data['nightly'] == true,
-      restore = data['restore'] as Json?;
+      restore = data['restore'] as Json?,
+      copies = data.containsKey('storage'),
+      storage = switch (data['storage']) {
+        final Json storage => BackupStorage.from(storage),
+        _ => null,
+      },
+      fetching = CopyShare.from(data['fetching'] as Json?),
+      unfetched = CopyTrouble.from(data['fetching'] as Json?);
 
   final List<SavedBackup> saved;
   final Json? running, failed, restore;
-  final bool nightly;
+  final bool nightly, copies;
+  final BackupStorage? storage;
+  final CopyShare? fetching;
+  final CopyTrouble? unfetched;
+
+  bool get busy => running != null || storage?.sending != null || bringing;
+
+  bool get bringing => fetching != null && unfetched == null;
 
   SavedBackup? get last =>
       saved.where((b) => b.origin != BackupOrigin.beforeRestore).firstOrNull;
@@ -83,23 +98,51 @@ class SignInChanges {
   final List<String>? passwords, passkeys;
 }
 
-enum RestoreStage { preparing, restarting, slow, done, failed }
+enum RestoreStage { fetching, preparing, restarting, slow, done, failed }
 
 class RestoreWatch {
-  RestoreWatch(this.backup, this.begun);
+  RestoreWatch(this.backup, this.begun) : _earlier = null;
+
+  RestoreWatch.ofCopy(Json? earlier, this.begun)
+    : _earlier = _mark(earlier),
+      stage = RestoreStage.fetching;
+
+  static (Object?, Object?) _mark(Json? restore) =>
+      (restore?['backup'], restore?['at']);
 
   static const patience = Duration(minutes: 5);
   static const serverEnds = {502, 503, 504};
 
-  final String backup;
+  final (Object?, Object?)? _earlier;
+  String? backup;
   final DateTime begun;
   RestoreStage stage = RestoreStage.preparing;
+  CopyShare? fetched;
+  CopyTrouble? unfetched;
   DateTime? _lost;
   String? advice;
   bool accessUnknown = false;
   SignInChanges changes = SignInChanges.none;
 
   bool get ended => stage == RestoreStage.done || stage == RestoreStage.failed;
+
+  bool get ofCopy => _earlier != null;
+
+  void fetching(ServerBackups found) {
+    if (ended || !ofCopy || backup != null) return;
+    _lost = null;
+    fetched = found.fetching;
+    if (found.bringing) {
+      stage = RestoreStage.fetching;
+    } else if (found.unfetched == null && _mark(found.restore) != _earlier) {
+      backup = found.restore?['backup'] as String?;
+    } else {
+      stage = RestoreStage.failed;
+      unfetched =
+          found.unfetched ?? const CopyTrouble('restore_interrupted', null);
+      advice = unfetched?.advice;
+    }
+  }
 
   void heard(Json? restore) {
     if (ended) return;

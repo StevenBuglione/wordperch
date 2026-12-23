@@ -9,7 +9,7 @@ pub const MAX_PACKAGE: usize = 64 * 1024 * 1024;
 pub const MAX_MANIFEST: usize = 64 * 1024;
 pub const PACKAGE: &str = "wordperch:plugin";
 pub const VERSION: &str = "2.0.0";
-pub const IMPORTS: [&str; 14] = [
+pub const IMPORTS: [&str; 15] = [
     "types",
     "log",
     "clock",
@@ -24,6 +24,7 @@ pub const IMPORTS: [&str; 14] = [
     "records",
     "folders",
     "audio-files",
+    "storage-service",
 ];
 pub const FIXTURE_IMPORT: &str = "testing";
 pub const EXPORTS: [&str; 7] = [
@@ -136,6 +137,8 @@ pub fn inspect(bytes: &[u8], fixture: bool) -> Inspection {
     found.report.problems.extend(missing);
     let unplayable = music_problems(&found);
     found.report.problems.extend(unplayable);
+    let unstored = storage_problem(&found);
+    found.report.problems.extend(unstored);
     if let Some(manifest) = &found.manifest {
         let advice = permission_advice(manifest, &found.imports);
         found.report.advice.extend(advice);
@@ -155,6 +158,16 @@ fn music_problems(found: &Inspection) -> Vec<String> {
             )
         })
         .collect()
+}
+
+fn storage_problem(found: &Inspection) -> Option<String> {
+    let export = interface(manifest::BACKUP_STORAGE);
+    let declares = found.manifest.as_ref()?.backup_storage.is_some();
+    (declares && !found.exports.contains(&export)).then(|| {
+        format!(
+            "plugin.json declares backup storage the component doesn't have: it doesn't export {export}. Name it in export!, such as export!(MyStorage, backup_storage)."
+        )
+    })
 }
 
 fn harness_problems(found: &Inspection) -> Vec<String> {
@@ -273,6 +286,7 @@ fn permission_advice(manifest: &Manifest, imports: &[String]) -> Vec<String> {
         ("records", manifest.asks(manifest::STORAGE), "storage"),
         ("folders", manifest.asks(manifest::FOLDERS), manifest::FOLDERS),
         ("audio-files", manifest.asks(manifest::FOLDERS), manifest::FOLDERS),
+        ("storage-service", manifest.asks(manifest::SERVICE), manifest::SERVICE),
     ];
     needs
         .iter()

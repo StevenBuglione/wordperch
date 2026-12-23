@@ -128,6 +128,8 @@ impl Host {
                 access: Arc::clone(&access),
             }),
             format: VoiceFormat {
+                plugin: manifest.id.clone(),
+                version: manifest.version.clone(),
                 harness: Arc::clone(&harness),
                 spec: spec.clone(),
             },

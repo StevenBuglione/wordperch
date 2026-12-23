@@ -19,8 +19,8 @@ use crate::store::{DATABASE_FILE, Store};
 
 use originals::{check_original, copy_originals, digests_in, original_digests, original_path};
 pub(crate) use originals::{missing_originals, put_back_originals};
-use reset::reset;
 pub(crate) use reset::{ADDED_TODAY, KEPT_TODAY};
+use reset::{leave_out, reset};
 
 pub const MANIFEST_FILE: &str = "manifest.json";
 pub const STAGING_PREFIX: &str = ".wordperch-snapshot-";
@@ -152,6 +152,7 @@ pub fn write_from(
     publish(destination, |staging| {
         let file = staging.join(DATABASE_FILE);
         store.backup(&file)?;
+        leave_out(&file)?;
         fs::set_permissions(&file, fs::Permissions::from_mode(0o600))?;
         let count = match assets {
             Some(_) => u64::try_from(original_digests(&file)?.len()).unwrap_or(u64::MAX),

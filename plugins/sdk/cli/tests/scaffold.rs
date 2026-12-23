@@ -69,6 +69,7 @@ fn a_plugin_made_alone_brings_everything_it_needs() {
             "agent-harness",
             "assistant",
             "background-music",
+            "backup-storage",
             "library",
             "provider",
             "reading-aloud"
@@ -193,7 +194,7 @@ fn what_would_break_the_build_is_refused_with_a_reason() {
             "widget",
             "ok-name",
             "plugins",
-            "the kinds are agent-harness, assistant, background-music, library",
+            "the kinds are agent-harness, assistant, background-music, backup-storage, library",
         ),
         ("library", "ok-name", "../elsewhere", "inside the repository"),
         ("library", "ok-name", "plugins/../..", "inside the repository"),

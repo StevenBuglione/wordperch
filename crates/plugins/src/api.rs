@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use wordperch_backup_storage_api::{Failure as StorageFailure, Place, Storage};
 use wordperch_contract::types::{
     MarketplaceGet, PluginChange, PluginChangeHow, PluginDeveloper, PluginInfo, PluginUpdate, PluginUpdateKind,
 };
@@ -65,6 +66,11 @@ impl wordperch_plugins_api::host::Host<Sqlite> for Host {
     #[inline]
     async fn library_provider(&self, id: &str, base: &str, ca: Option<&std::path::Path>) -> Option<Self::Provider> {
         self.open_provider(id, base, ca).await
+    }
+    #[inline]
+    async fn backup_storage(&self, place: &Place) -> Result<Arc<dyn Storage>, StorageFailure> {
+        let storage: Arc<dyn Storage> = Arc::new(self.s3_storage(place).await?);
+        Ok(storage)
     }
     #[inline]
     fn voices(&self) -> Vec<Plugged> {

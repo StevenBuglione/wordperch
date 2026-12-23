@@ -29,6 +29,6 @@ pub mod versions;
 pub use host::{Host, HostError, Options};
 pub use imports::{BookFacts, Caller, Library, NoLibrary, Services};
 pub use package::{InvalidPlugin, Package};
-pub use running::{CALL_TIMEOUT, CallError, LOOKUP_TIMEOUT, Limits, RENDER_TIMEOUT, Running};
+pub use running::{CALL_TIMEOUT, CallError, LOOKUP_TIMEOUT, Limits, PluginStorage, RENDER_TIMEOUT, Running};
 pub use service::{ADDRESS as SERVICE_ADDRESS, CERTIFICATE as SERVICE_CERTIFICATE, KEY as SERVICE_KEY};
 pub use wordperch_plugins_api::view;

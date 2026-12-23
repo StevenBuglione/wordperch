@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use wordperch_intelligence_api::providers::turns::{TURN_SECONDS, Used};
+use wordperch_signals::turn::Asked;
 use wordperch_store::{Error, Result, Sqlite};
 
 use crate::providers::task::Draft;
@@ -117,6 +118,7 @@ impl<C: crate::Config> Gate<'_, C> {
             notes: 0,
             destination: crate::catalog::destination(&route.recipient),
         };
+        self.handle.signal.sent();
         self.handle.sent(sent);
         let passages = match self.request.passages {
             0 => "your message".to_owned(),
@@ -310,6 +312,18 @@ impl Sender<TaskResult> for Tasked<'_> {
         let mut request = self.request.clone();
         let task = receipt.task().task();
         request.turn = task.id;
+        let earlier: Vec<&str> = request.earlier.iter().map(|turn| turn.text.as_str()).collect();
+        receipt.task().signal.asked(Asked {
+            provider: task.provider.as_ref().map_or("unknown", |provider| &provider.id),
+            model: request.model.as_deref(),
+            question: request.question.as_deref(),
+            passages: &request.passages,
+            earlier: &earlier.join("\n\n"),
+            about: request.about.as_deref(),
+            known: request.known.as_deref(),
+            tools: &request.tools,
+            language: &request.language,
+        });
         request.thread = task.thread;
         let chat = request.thread.is_some();
         let streamed = self.guard.as_ref().map(|guard| {

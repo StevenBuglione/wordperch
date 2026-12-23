@@ -15,6 +15,7 @@ import '../data/reader_lookup.dart';
 import '../data/reading_journal.dart';
 import '../data/reading_settings.dart';
 import '../domain/focus_line.dart';
+import '../domain/focus_turn.dart';
 import '../domain/note_facts.dart';
 import '../domain/print_layout.dart';
 import '../domain/reader_citation.dart';
@@ -24,6 +25,7 @@ import '../domain/text_anchor.dart';
 import '../ui/reader_preferences.dart';
 import 'chapter_style.dart';
 import 'focus/playback.dart';
+import 'focus/turn_stage.dart';
 import 'music/reading_music.dart';
 import 'page_layout.dart';
 import 'ready_chapter.dart';
@@ -290,7 +292,9 @@ class ReadingSession extends ChangeNotifier {
   String text = '';
   String get href => edition.chapters[section];
   Timer? _pulse;
-  VoidCallback? onFocusBoundary, cancelSeek;
+  final turns = TurnStage();
+  final stretch = FocusStretch();
+  VoidCallback? onFocusBoundary, onFocusEnd, cancelSeek;
   late final playback = FocusPlayback(
     look,
     changed: notifyListeners,
@@ -299,6 +303,7 @@ class ReadingSession extends ChangeNotifier {
         onFocusBoundary?.call();
       } else {
         unawaited(complete('focus', automatic: true));
+        onFocusEnd?.call();
       }
     },
     progress: (start, end) {
@@ -569,6 +574,7 @@ class ReadingSession extends ChangeNotifier {
   }
 
   void mode(bool next) {
+    turns.clear();
     pause();
     stopVoice?.call();
     listening = false;
@@ -594,12 +600,23 @@ class ReadingSession extends ChangeNotifier {
   }
 
   void toggle() {
+    if (turns.go case final go?) {
+      go();
+      return;
+    }
+    stretch.touched();
     if (playing) {
       pause();
       return;
     }
     if (!focus || text.isEmpty) return;
     if (offset == text.length) seek(0);
+    playback.play();
+    notifyListeners();
+  }
+
+  void start() {
+    if (playing || !focus || text.isEmpty) return;
     playback.play();
     notifyListeners();
   }
@@ -671,6 +688,8 @@ class ReadingSession extends ChangeNotifier {
     speaking.dispose();
     _pulse?.cancel();
     onFocusBoundary = null;
+    onFocusEnd = null;
+    turns.dispose();
     playback.stop();
     prefs.dispose();
     unawaited(journal.close());

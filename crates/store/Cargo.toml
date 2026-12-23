@@ -28,6 +28,7 @@ thiserror.workspace = true
 # Java's `Double.toString`, for a decimal in a writes file (`writes`).
 wordperch-core = { path = "../core" }
 wordperch-crypto = { path = "../crypto" }
+wordperch-signals = { path = "../signals" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]

@@ -502,6 +502,10 @@ impl ReaderProviders {
             return Err(cancelled);
         }
         settling.called = true;
+        let trace = wordperch_signals::current();
+        if let Some(trace) = &trace {
+            trace.starts_over();
+        }
         let (sender, mut names) = tokio::sync::mpsc::unbounded_channel::<String>();
         let bounded = bounded(request.clone(), settling, sender);
         let run = self.provider.run(bounded);
@@ -526,6 +530,9 @@ impl ReaderProviders {
                     settling.settle(Outcome::Refused);
                 }
                 tracing::debug!(provider = self.id(), %failure, "a reader's task failed");
+                if let Some(trace) = &trace {
+                    crate::harness::supply(trace, failure.detail.as_deref());
+                }
                 return Err(Error::Failure((self.explain)(reader, self.reason(failure.problem))));
             }
         };

@@ -41,6 +41,8 @@ mod shelf;
 mod together;
 #[path = "intelligence_voice/turns.rs"]
 mod turns;
+#[path = "support/why.rs"]
+mod why;
 #[path = "intelligence_voice/world.rs"]
 mod world;
 
@@ -335,4 +337,40 @@ async fn the_passage_is_taken_from_what_the_reader_has_read() {
         "INSERT INTO ai_book_policy(principal_id, book_id, revision, private) VALUES('ann','b1',1,1)",
     );
     assert_eq!(passage("b1", 30).unwrap_err(), "book_private");
+}
+
+#[tokio::test]
+async fn the_everyday_record_says_why_a_talk_with_chatgpt_ended_or_never_began() {
+    let world = world().await;
+    world.link().await;
+    let broken = json!({"threadId": THREAD, "message": PASSAGE});
+    let transcript = opened("chatgpt").stdout(&note("error", &broken));
+    world.engine.queue(&world.image, transcript);
+    let mut device = world.talk("ann", Limits::default()).await;
+    assert_eq!(device.json().await, json!({"type": "connected"}));
+    assert_eq!(device.json().await["type"], "dropped");
+    device.ended("dropped").await;
+    device.session.await.unwrap();
+    let ended = why::everyday_turn();
+
+    world.engine.queue(&world.image, opened("apiKey"));
+    let mut device = world.talk("ann", Limits::default()).await;
+    assert_eq!(device.json().await["type"], "denied");
+    device.session.await.unwrap();
+    let refused = why::everyday_turn();
+
+    for (turn, reason, form) in [
+        (&ended, "reported_failure", "thread/realtime/error"),
+        (&refused, "another_sign_in", "result"),
+    ] {
+        assert_eq!(turn["gen_ai.operation.name"], "talk");
+        let told = why::why(turn);
+        assert_eq!(
+            told[1..4],
+            [Some(reason), Some(form), Some("wordperch-codex")],
+            "{turn:?}"
+        );
+        assert!(told[4].is_some() && told[5].is_some(), "{turn:?}");
+        assert!(!format!("{turn:?}").contains("lighthouse"), "{turn:?}");
+    }
 }

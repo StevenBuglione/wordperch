@@ -13,12 +13,12 @@ use wordperch_core::reading::shared::is_uuid;
 use wordperch_store::Error;
 use wordperch_study_api::notes;
 
-use super::Api;
 use super::account::{Call, Private, Stop, finish, library, ok, owner, token, trusted, untrusted};
 use super::book::{checked_edition, in_edition};
 use super::catalog::reader;
 use super::edition::permitted;
 use super::reading::{href, private_no_content};
+use super::{Api, diagnostics};
 use crate::Services;
 
 #[derive(Debug, Clone)]
@@ -295,7 +295,7 @@ pub(super) fn spawn_sweep<S: Services>(api: &Arc<Api<S>>) {
     let api = Arc::clone(api);
     tokio::spawn(async move {
         loop {
-            let swept = api.db(|store| store.write(sweep::<S>)).await;
+            let swept = diagnostics::round("study_sweep", api.db(|store| store.write(sweep::<S>))).await;
             if let Err(error) = swept {
                 tracing::debug!(%error, "The study and metadata job sweep failed; the next one tries again");
             }

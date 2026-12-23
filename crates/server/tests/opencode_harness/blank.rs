@@ -40,16 +40,7 @@ async fn a_blank_answer_from_openrouter_is_empty_and_not_a_provider_that_failed(
         library: &support::store::Open,
         runs: true,
     };
-    store
-        .write(|tx| {
-            let accepted = r#"{"openRouterFreeAcceptedAt":1797268100}"#;
-            tx.execute(
-                "INSERT INTO ai_preference(principal_id,revision,settings) VALUES('ann',1,?)",
-                [accepted],
-            )
-            .map_err(Error::from)
-        })
-        .unwrap();
+    support::store::accepts_free(&store);
     for (at, said) in [&[][..], &[" ", "\n"][..], &["[7]"][..]].into_iter().enumerate() {
         silent(&world, said);
         let mut request = TaskRequest::new("ann", "ask", vec![PASSAGE.into()]);

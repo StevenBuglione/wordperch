@@ -10,6 +10,7 @@ use wasmtime::component::{HasSelf, Linker};
 use wordperch_contract::types::{PluginInfo, PluginStatus};
 use wordperch_store::StoreError;
 
+use crate::bindings::backup_storage::wordperch::plugin::storage_service;
 use crate::bindings::folders::wordperch::plugin as kept;
 use crate::bindings::{WordperchPlugin, WordperchPluginPre};
 use crate::imports::{Env, Services, State};
@@ -31,6 +32,7 @@ mod manage;
 mod providers;
 pub(crate) mod registry;
 mod status;
+mod storages;
 mod versions;
 mod voices;
 
@@ -124,6 +126,7 @@ struct Inner {
     incoming: PathBuf,
     engine: Engine,
     bundled: tokio::sync::OnceCell<Package>,
+    s3: tokio::sync::OnceCell<Package>,
     harnesses: tokio::sync::Mutex<HashMap<String, Arc<wordperch_harness_api::Loaded>>>,
     linker: Linker<State>,
     services: Services,
@@ -170,6 +173,7 @@ fn linker(engine: &Engine, test_imports: bool) -> wasmtime::Result<Linker<State>
     kept::records::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
     kept::folders::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
     kept::audio_files::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
+    storage_service::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
     if test_imports {
         linker
             .instance(package::TESTING)?
@@ -196,6 +200,7 @@ impl Host {
             incoming,
             engine,
             bundled: tokio::sync::OnceCell::new(),
+            s3: tokio::sync::OnceCell::new(),
             harnesses: tokio::sync::Mutex::default(),
             linker,
             services,

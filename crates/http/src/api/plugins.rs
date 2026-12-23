@@ -5,11 +5,13 @@ pub(super) mod library;
 mod providers;
 pub(super) mod registries;
 mod suggestions;
+mod supplied;
 mod views;
 
 pub(super) use admin::host_failure;
 use std::sync::Arc;
 use std::time::Duration;
+pub(super) use supplied::{music, speakers, voice_format, voices};
 use wordperch_accounts_api::owner::Owner as _;
 
 use axum::body::{Body, to_bytes};
@@ -74,7 +76,7 @@ impl<S: Services> Api<S> {
         match self.plugins.0.get_or_try_init(|| Box::pin(build(self))).await {
             Ok(plugins) => Some(plugins.clone()),
             Err(why) => {
-                tracing::warn!("the plugin host could not be built: {why}");
+                tracing::warn!(%why, "the plugin host could not be built");
                 None
             }
         }
@@ -105,7 +107,7 @@ async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins<S>, String> {
     let shelf = api.config.plugins.shelf.clone();
     let market = S::PluginMarket::new(store, host.clone(), registries.clone(), shelf);
     if let Err(why) = host.reconcile().await {
-        tracing::warn!("the plugins folder could not be read: {why}");
+        tracing::warn!(%why, "the plugins folder could not be read");
     }
     host.watch();
     super::marketplace::adopt(api, &market).await;
@@ -117,34 +119,6 @@ async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins<S>, String> {
     })
 }
 
-pub(super) async fn speakers<S: Services>(
-    api: &Arc<Api<S>>,
-    reader: &str,
-) -> Result<Vec<wordperch_plugins_api::host::PluginSpeaker>, Stop> {
-    let Some(plugins) = api.running_plugins().await else {
-        return Ok(Vec::new());
-    };
-    let (registries, reader) = (plugins.registries.clone(), reader.to_owned());
-    let gate = blocking(move || registries.gate(false, Some(&reader))).await?;
-    let mut speakers = plugins.host.speakers();
-    speakers.retain(|speaker| gate.serves(&speaker.id));
-    Ok(speakers)
-}
-
-pub(super) async fn music<S: Services>(
-    api: &Arc<Api<S>>,
-    reader: Option<&str>,
-) -> Result<Vec<wordperch_plugins_api::host::PluginPlayer>, Stop> {
-    let Some(plugins) = api.running_plugins().await else {
-        return Ok(Vec::new());
-    };
-    let mut players = plugins.host.music(reader.unwrap_or_default());
-    let (registries, reader) = (plugins.registries.clone(), reader.map(str::to_owned));
-    let gate = blocking(move || registries.gate(reader.is_none(), reader.as_deref())).await?;
-    players.retain(|player| gate.serves(&player.id));
-    Ok(players)
-}
-
 pub(super) async fn folders<S: Services>(
     api: &Arc<Api<S>>,
     id: &str,
@@ -153,24 +127,6 @@ pub(super) async fn folders<S: Services>(
         Some(plugins) => folders::of(&plugins, id).await,
         None => Ok(None),
     }
-}
-
-pub(super) async fn voices<S: Services>(
-    api: &Arc<Api<S>>,
-    reader: Option<&str>,
-) -> Result<Vec<wordperch_plugins_api::host::Plugged>, Stop> {
-    let Some(plugins) = api.running_plugins().await else {
-        return Ok(Vec::new());
-    };
-    let (registries, reader) = (plugins.registries.clone(), reader.map(str::to_owned));
-    let gate = blocking(move || registries.gate(reader.is_none(), reader.as_deref())).await?;
-    let mut voices = plugins.host.voices();
-    voices.retain(|voice| gate.serves(&voice.plugin));
-    Ok(voices)
-}
-
-pub(super) async fn voice_format<S: Services>(api: &Arc<Api<S>>) -> Option<wordperch_plugins_api::host::VoiceFormat> {
-    api.running_plugins().await?.host.voice_format().await
 }
 
 pub async fn install_stopped<S: Services>(
@@ -542,7 +498,7 @@ async fn source_text(call: &mut Call, maximum: usize) -> Result<String, Stop> {
 pub(super) async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, registry::Error<Error>> + Send + 'static,
 ) -> Result<T, Stop> {
-    tokio::task::spawn_blocking(work)
+    tokio::task::spawn_blocking(wordperch_signals::trace::database(work))
         .await
         .map_err(|_| Stop::Fail(Error::Internal("the request's database work failed")))?
         .map_err(registries::refused)

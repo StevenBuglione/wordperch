@@ -3,6 +3,8 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde::Deserialize;
 
+#[path = "../../../plugins/sdk/rust/src/manifest/backup.rs"]
+mod backup;
 #[path = "../../../plugins/sdk/rust/src/manifest/declared.rs"]
 pub mod declared;
 mod harness {
@@ -16,11 +18,12 @@ mod voice {
 
 pub use wordperch_harness_api::{HarnessSpec, MODEL_SETTING, VoiceSpec};
 
+pub use backup::{BackupStorageSpec, FOLDER as BACKUP_FOLDER, StorageSigning, Turn};
 pub use music::{MusicCapability, MusicControl, MusicList, MusicPlays, MusicSpec};
 
 pub use declared::{
-    AGENT_HARNESS, BACKGROUND_MUSIC, CONTRACTS, DataUse, Declared, FOLDERS, FoldersSpec, KeyHeader, KeyUse, Payer,
-    Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT, network_host,
+    AGENT_HARNESS, BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DataUse, Declared, FOLDERS, FoldersSpec, KeyHeader,
+    KeyUse, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT, network_host,
 };
 
 pub const API_MAJOR: i32 = 2;
@@ -95,6 +98,8 @@ pub struct Manifest {
     pub music: Option<MusicSpec>,
     #[serde(default)]
     pub folders: Option<FoldersSpec>,
+    #[serde(default)]
+    pub backup_storage: Option<BackupStorageSpec>,
     #[serde(default)]
     pub main: Option<serde_json::Value>,
 }
@@ -199,6 +204,7 @@ impl Manifest {
             voice: self.voice.as_ref(),
             music: self.music.as_ref(),
             folders: self.folders.as_ref(),
+            backup_storage: self.backup_storage.as_ref(),
             settings,
         }
     }

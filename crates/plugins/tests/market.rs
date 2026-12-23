@@ -5,7 +5,7 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use common::{LAB, LAB_PERMISSIONS, Lab, lab_with};
+use common::{LAB, LAB_PERMISSIONS, Lab, fixture, lab_with};
 use wordperch_artifacts::signing::{Keys, decode_key, key_id};
 use wordperch_contract::types::{
     MarketplaceCategory, MarketplaceGet, MarketplaceItem, MarketplaceState, PluginChangeHow, PluginStatus,
@@ -68,14 +68,17 @@ impl Shop {
     }
 
     fn stocked(&self, version: &str, permissions: &[&str]) -> Market {
-        let bytes = lab_with(version, LAB, permissions);
-        std::fs::write(self.shelf.path().join("lab.wasm"), &bytes).unwrap();
+        self.stocked_with(LAB, &lab_with(version, LAB, permissions))
+    }
+
+    fn stocked_with(&self, id: &str, bytes: &[u8]) -> Market {
+        std::fs::write(self.shelf.path().join("lab.wasm"), bytes).unwrap();
         let catalog = serde_json::json!({"format": 1, "items": [{
-            "id": LAB, "file": "lab.wasm", "category": "BOOK_DETAILS", "icon": "lab", "name": "The Lab",
+            "id": id, "file": "lab.wasm", "category": "BOOK_DETAILS", "icon": "lab", "name": "The Lab",
             "summary": "One line", "gets": ["Something"], "know": [], "sees": ["Titles"],
         }]});
         std::fs::write(self.shelf.path().join(CATALOG_FILE), catalog.to_string()).unwrap();
-        self.market(self.shelf.path(), &[sha256(&bytes)])
+        self.market(self.shelf.path(), &[sha256(bytes)])
     }
 
     fn block(&self, serial: i64, more: &serde_json::Value, by: Option<&Registry>) {
@@ -489,6 +492,37 @@ async fn a_part_that_cannot_move_yet_never_holds_up_another() {
     shop.block(2, &serde_json::json!({}), Some(&wordperch));
     market.refresh_blocks().await.unwrap();
     assert_eq!(market.adopt_waiting().await.unwrap(), [LAB]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn settings_and_keys_a_migration_wrote_come_along_and_off_stays_off() {
+    const SERVICE: &str = "fixture.service";
+    for (enabled, status) in [(1, PluginStatus::Active), (0, PluginStatus::Disabled)] {
+        let shop = Shop::new();
+        let market = shop.stocked_with(SERVICE, &fixture("service-lab"));
+        let kept = r#"{"service.address":"https://storage.example","service.key":"synthetic-key"}"#;
+        let migrate = |tx: &rusqlite::Transaction<'_>| -> wordperch_store::Result<()> {
+            tx.execute(
+                "INSERT INTO plugin_installation(id, enabled, granted_json, settings_json, updated_at)
+                 VALUES(?1, ?2, '[]', ?3, 1)",
+                rusqlite::params![SERVICE, enabled, kept],
+            )?;
+            let waits = "INSERT INTO server_setting(name, value) VALUES('plugins.adopt.' || ?1, 'waiting')";
+            tx.execute(waits, [SERVICE])?;
+            Ok(())
+        };
+        shop.lab.store.write(migrate).unwrap();
+        assert_eq!(market.adopt_waiting().await.unwrap(), [SERVICE]);
+        let info = shop.lab.host.info(SERVICE).unwrap().unwrap();
+        assert_eq!((info.status, info.problem), (status, None));
+        assert_eq!(info.granted.unwrap(), ["network:service"]);
+        let stored = wordperch_plugins::state::record(&shop.lab.store, SERVICE)
+            .unwrap()
+            .unwrap();
+        assert_eq!(stored.setting("service.address"), Some("https://storage.example"));
+        assert_eq!(stored.setting("service.key"), Some("synthetic-key"));
+        assert_eq!(market.recent().unwrap().len(), 1);
+    }
 }
 
 #[tokio::test]

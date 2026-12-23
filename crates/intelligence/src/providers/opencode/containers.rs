@@ -27,6 +27,7 @@ pub struct OpenCodeContainers {
     relay_image: String,
     proxy: String,
     provider: String,
+    version: String,
     harness: Arc<Loaded>,
 }
 
@@ -175,8 +176,15 @@ impl OpenCodeContainers {
             relay_image: relay_image.to_owned(),
             proxy: proxy.to_owned(),
             provider: PROVIDER.to_owned(),
+            version: String::new(),
             harness,
         })
+    }
+
+    #[must_use]
+    pub fn of_version(mut self, version: String) -> Self {
+        self.version = version;
+        self
     }
 
     async fn internal(&self) -> Result<String, OpenCodeFailure> {
@@ -272,6 +280,7 @@ impl OpenCodeContainers {
         let program = Program {
             process: Arc::clone(&agent),
             secrets: Vec::new(),
+            version: self.version.clone(),
         };
         let task = Task {
             prompt: prompt.to_owned(),

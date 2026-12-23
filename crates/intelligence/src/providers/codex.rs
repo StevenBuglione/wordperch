@@ -346,6 +346,7 @@ impl Step {
         Program {
             process,
             secrets: secrets(&self.stored),
+            version: self.containers.version.clone(),
         }
     }
 

@@ -201,7 +201,7 @@ A translator refuses any line that could mean a tool WordPerch didn't allow. It 
 - A few of Codex's own tools get no line of their own inside a script, such as goals and reading another server's resources. So the plugin turns off apps, plugins, goals, image viewing and image generation as well as the shell. As far as we found, what can still run unseen is reading Codex's bundled skill files, the clock and the resources of WordPerch's own server.
 - App Server has no item for the script, so live voice sees only the calls inside it. Its rules didn't change.
 
-**When a line is refused.** The server's log names the program and the form, such as `user/text` or `tool_call/view_image`. A name that isn't a plain identifier is logged as `unnamed`, and a tool name Codex isn't known to use as `another`, so WordPerch's own plugins never put the program's words in the log. Look for "an answer ended early".
+**When a line is refused.** The server's log names the program and the form, such as `user/text` or `tool_call/view_image`. A name that isn't a plain identifier is logged as `unnamed`, and a tool name Codex isn't known to use as `another`, so WordPerch's own plugins never put the program's words in the log. Look for "an answer ended early". The activity records never keep the sentence itself, because another plugin could write anything in it. They keep the name the server finds for it in a list, and which setting was open when Claude started with more than WordPerch allows. See [Diagnostics](diagnostics.md).
 
 ### What stops a hostile translator
 

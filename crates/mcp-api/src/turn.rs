@@ -36,6 +36,12 @@ impl Default for TurnBudget {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Limit {
+    Steps,
+    Text,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolEvent {
     pub call_id: String,
@@ -45,7 +51,7 @@ pub struct ToolEvent {
     pub summary: Option<String>,
     pub count: Option<i32>,
     pub chars: i32,
-    pub spent: bool,
+    pub spent: Option<Limit>,
 }
 
 pub type Listener = Box<dyn Fn(ToolEvent) + Send + Sync>;

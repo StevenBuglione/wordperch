@@ -151,6 +151,33 @@ fn a_place_that_cannot_be_written_says_why() {
 }
 
 #[test]
+fn a_server_waits_its_turn_for_a_busy_database() {
+    let install = Install::new();
+    let (file, key) = (install.path(wordperch_store::DATABASE_FILE), install.path("key"));
+    let brief = StoreOptions {
+        busy_timeout: Duration::from_millis(1),
+        ..StoreOptions::default()
+    };
+    install.db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let refused = in_turn(&file, &key, brief, Duration::ZERO);
+    assert!(matches!(refused, Prepared::Refused(_)), "{refused:?}");
+    std::thread::scope(|scope| {
+        let waiting = scope.spawn(|| in_turn(&file, &key, brief, PATIENCE));
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(!waiting.is_finished());
+        install.db.execute_batch("ROLLBACK").unwrap();
+        assert_eq!(waiting.join().unwrap(), Prepared::Made);
+    });
+    install.db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    assert_eq!(
+        in_turn(&file, &key, brief, Duration::ZERO),
+        Prepared::Kept,
+        "another server made it"
+    );
+    install.db.execute_batch("ROLLBACK").unwrap();
+}
+
+#[test]
 fn servers_starting_together_share_one_key() {
     let install = Install::new();
     let key = install.path("key");

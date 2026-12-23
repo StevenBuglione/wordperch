@@ -337,20 +337,30 @@ file from any byte without holding it in the plugin's memory. There is no comman
   live voice conversation and closes the book. It passed on December 23, 2026 on iOS 26.5.
 - `tests/integration/music_scan.py` measures a large folder. It is run by hand.
 
-On December 23, 2026 it compared the last server with built-in music and this one, in turn, on a shared 32-thread build
-machine that was busy with other work. Both read the same 20,000 generated tracks (491 MiB, three in four with a cover):
+On December 23, 2026 it compared the last server with built-in music and this one, in turn and four times each, on a shared
+32-thread build machine that was busy with other work. Both read the same 20,000 generated tracks (491 MiB, three in four
+with a cover). The table gives the fastest and the slowest of the four:
 
 | Measured | Built in | Plugin |
 | --- | --- | --- |
-| Every tag read, from choosing the folder | 9.3 s | 8.0 s |
-| A look that finds nothing new | 0.18 s | 0.24 s |
-| First page of tracks | 2.0 ms | 2.5 ms |
-| Albums | 8.8 ms | 2.0 ms |
-| A search that finds one song, or many | 25 ms, 33 ms | 14 ms, 3.7 ms |
-| Start of a stream | 0.7 ms | 2.6 ms |
+| Every tag read, from choosing the folder | 9.3 to 62 s | 8.0 to 45 s |
+| A look that finds nothing new | 0.18 to 0.77 s | 0.24 to 1.6 s |
+| First page of tracks | 0.4 to 2.0 ms | 2.1 to 2.9 ms |
+| Albums | 1.8 to 8.8 ms | 2.0 to 2.9 ms |
+| A search that finds one song | 10 to 27 ms | 13 to 14 ms |
+| A search that finds many | 17 to 37 ms | 3.1 to 4.2 ms |
+| A cover | 9 to 281 ms | 11 to 20 ms |
+| Start of a stream | 0.4 to 0.8 ms | 1.0 to 2.6 ms |
 
-The other load moves the first row most: in the round before, the two took 62 s and 45 s. The files had just been written,
-so they came from the disk's cache. A slow disk or a network share will take longer.
+Every call to the plugin costs a millisecond or two, which shows in the first page and the start of a stream. Lists and
+searches make up for it. All the names are in the list after about 3 seconds, before the tags are read; built in, the list
+was complete only at the end. Reading added at most 6 MiB to the server's memory (4 MiB built in), and the helper that
+reads the tags used 8 MiB.
+
+The plugin alone read 100,000 tracks (2.4 GiB) in 73 s. A search took 30 ms, the other pages under 5 ms, and the server
+used 235 MiB, as before the read.
+
+The files had just been written, so they came from the disk's cache. A slow disk or a network share will take longer.
 
 **Not verified:** a real music service or speaker, a music folder on a network disk, sound from a real phone (the lock
 screen's own buttons, phone calls, headphones, a live voice conversation with the microphone, long playback with the screen

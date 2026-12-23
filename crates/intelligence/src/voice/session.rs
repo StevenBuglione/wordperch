@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, watch};
 use wordperch_harness_api::{Input, Outcome, Output, Problem, Questions, WorkState};
+use wordperch_signals::{Trace, current};
 use wordperch_voice_api::{About, Behind, Talking};
 
 use acting::Acting;
@@ -11,7 +12,7 @@ use answers::Answers;
 use calls::Asked;
 use helper::{Helper, Told};
 use microphone::Microphone;
-use opening::{board, conversation, offered, receipt, refused, settle, start_task};
+use opening::{board, conversation, end_task, offered, receipt, refused, settle, start_task};
 use order::Order;
 use saver::Saver;
 use thinking::Thinking;
@@ -21,7 +22,8 @@ use super::board::Board;
 use super::stage::Touched;
 use super::{fault, parse, string};
 use crate::gate::Usage;
-use crate::tasks::model::{Status, StepKind};
+use crate::harness::why;
+use crate::tasks::model::StepKind;
 use crate::tasks::store::Handle;
 pub use wordperch_intelligence_api::voice::session::{INTERNAL, NORMAL, POLICY};
 pub use wordperch_intelligence_api::voice::session::{Incoming, Limits, Outgoing, Reading, Wire};
@@ -82,23 +84,22 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
         tools: Arc::<Board>::clone(&board),
     });
     let asked = conversation(&talk, actions.clone(), board.shows());
-    let opened = talk.agent.open(reader, asked, behind).await;
+    let trace = current().unwrap_or_else(Trace::fresh);
+    let opened = trace.clone().scope(talk.agent.open(reader, asked, behind)).await;
     let mut talking = match opened {
         Ok(opened) => opened,
-        Err(failure) => {
-            tracing::info!(problem = ?failure.problem, "a live talk didn't open");
-            return refused(&talk, socket, &receipt, &failure).await;
-        }
+        Err(failure) => return refused(&talk, socket, &receipt, (&failure, trace)).await,
     };
     let Some(handle) = start_task(&talk) else {
         talking.close().await;
         settle(&talk, &receipt, &Usage::default());
         return socket.send(Outgoing::Close(INTERNAL, String::new())).await;
     };
+    handle.signal.known_as(&receipt);
     let about = talk.agent.about();
     let backing = talk.backing.clone().filter(|_| talk.agent.abilities().functions);
     let mut live = Live {
-        helper: backing.map(|backing| Helper::new(backing, Arc::clone(&board))),
+        helper: backing.map(|backing| Helper::new(backing, Arc::clone(&board), handle.signal.trace().clone())),
         about,
         typed: talk.agent.abilities().typed,
         task: Arc::clone(&handle),
@@ -129,11 +130,7 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
     }
     talking.close().await;
     settle(&talk, &receipt, &live.usage);
-    match ending {
-        "stopped" => handle.end(Status::Stopped, None),
-        "dropped" => handle.end(Status::Failed, Some(about.codes.dropped)),
-        _ => handle.end(Status::Done, None),
-    }
+    end_task(&handle, ending, about.codes.dropped);
     let seconds = started.elapsed().as_secs();
     socket.text(&live.ended(ending, seconds)).await;
     socket.send(Outgoing::Close(NORMAL, "ended".into())).await;
@@ -461,13 +458,7 @@ impl Live<'_> {
             }
             Output::Reasoning { text, last } => self.thought(socket, &text, last).await,
             Output::Usage(spent) => self.spend(&spent),
-            Output::Ended(Outcome::Failed(failure)) if failure.problem == Problem::SignedOut => {
-                return match self.about.sign_in.as_deref() {
-                    Some(words) => dropped(socket, "signed_out", words).await,
-                    None => self.dropped(socket).await,
-                };
-            }
-            Output::Ended(_) => return self.dropped(socket).await,
+            Output::Ended(outcome) => return self.over(socket, &outcome).await,
             Output::Write(_)
             | Output::CloseInput
             | Output::Started(_)
@@ -557,6 +548,17 @@ impl Live<'_> {
         }
         if last || !text.is_empty() {
             socket.text(&frame).await;
+        }
+    }
+
+    async fn over(&self, socket: &impl Wire, outcome: &Outcome) -> Option<&'static str> {
+        let Outcome::Failed(failure) = outcome else {
+            return self.dropped(socket).await;
+        };
+        self.task.signal.trace().because(why(failure));
+        match self.about.sign_in.as_deref() {
+            Some(words) if failure.problem == Problem::SignedOut => dropped(socket, "signed_out", words).await,
+            _ => self.dropped(socket).await,
         }
     }
 

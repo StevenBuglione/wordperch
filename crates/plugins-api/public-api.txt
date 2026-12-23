@@ -44,6 +44,7 @@ host::# [derive (Debug , thiserror :: Error)] pub enum HostError < F > { # [erro
 host::pub use wordperch_voice_api :: { Dial , Line , Payer , Pending as VoicePending , Plugged , VoiceFormat } ;
 host::trait Host< D : Db >
 host::trait Host< D : Db >::fn approve (& self , id : & str , permissions : & [String] ,) -> impl Future < Output = Result < PluginInfo , HostError < D :: Failure > > > + Send
+host::trait Host< D : Db >::fn backup_storage (& self , place : & Place) -> impl Future < Output = Result < Arc < dyn Storage > , Failure > > + Send
 host::trait Host< D : Db >::fn bundled_library (& self , base : & str , ca : Option < & std :: path :: Path > ,) -> impl Future < Output = Option < Self :: Provider > > + Send
 host::trait Host< D : Db >::fn choose_folder (& self , id : & str , directory : & str) -> Result < () , HostError < D :: Failure > >
 host::trait Host< D : Db >::fn close (& self) -> impl Future < Output = () > + Send

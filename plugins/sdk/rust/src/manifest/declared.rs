@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use super::backup::BackupStorageSpec;
 use super::harness::HarnessSpec;
 use super::music::MusicSpec;
 use super::voice::{MODEL_SETTING, VoiceSpec};
@@ -9,7 +10,7 @@ pub const FOLDERS: &str = "folders:read";
 const TEXT: &str = "text:read";
 pub const SINCE_MINOR: i32 = 1;
 const PROGRAM_FILES_SINCE: i32 = 2;
-const MUSIC_AND_THINKING_SINCE: i32 = 3;
+const MUSIC_THINKING_AND_BACKUPS_SINCE: i32 = 3;
 const FOLDERS_SINCE: i32 = 4;
 
 pub const LIBRARY: &str = "library";
@@ -17,12 +18,14 @@ pub const AGENT_HARNESS: &str = "agent-harness";
 pub const READING_ALOUD: &str = "reading-aloud";
 pub const VOICE_AGENT: &str = "voice-agent";
 pub const BACKGROUND_MUSIC: &str = "background-music";
-pub const CONTRACTS: [(&str, u32); 5] = [
+pub const BACKUP_STORAGE: &str = "backup-storage";
+pub const CONTRACTS: [(&str, u32); 6] = [
     (LIBRARY, 1),
     (AGENT_HARNESS, 1),
     (READING_ALOUD, 1),
     (VOICE_AGENT, 1),
     (BACKGROUND_MUSIC, 1),
+    (BACKUP_STORAGE, 1),
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -108,6 +111,7 @@ pub struct Declared<'a> {
     pub voice: Option<&'a VoiceSpec>,
     pub music: Option<&'a MusicSpec>,
     pub folders: Option<&'a FoldersSpec>,
+    pub backup_storage: Option<&'a BackupStorageSpec>,
     pub settings: &'a [&'a str],
 }
 
@@ -189,7 +193,7 @@ impl Declared<'_> {
         }
         let thinks = self.harness.is_some_and(HarnessSpec::names_thinking)
             || self.voice.is_some_and(|voice| voice.thinking.is_some());
-        if self.api_minor < MUSIC_AND_THINKING_SINCE && thinks {
+        if self.api_minor < MUSIC_THINKING_AND_BACKUPS_SINCE && thinks {
             out.push("thinking in harness.task, harness.conversation and voice needs \"apiMinor\": 3".into());
         }
         self.provided(&mut out);
@@ -197,6 +201,7 @@ impl Declared<'_> {
         match (self.service, asks) {
             (Some(service), true) => service.problems(&mut out),
             (Some(_), false) => out.push(format!("service needs the '{SERVICE}' permission")),
+            (None, true) if self.backup_storage.is_some() => {}
             (None, true) => out.push(format!("'{SERVICE}' needs a service section that names the service")),
             (None, false) => {}
         }
@@ -217,6 +222,7 @@ impl Declared<'_> {
         self.voiced(&mut out);
         self.musical(&mut out);
         self.foldered(&mut out);
+        self.stored(&mut out);
         out
     }
 
@@ -242,9 +248,29 @@ impl Declared<'_> {
         }
     }
 
+    fn stored(&self, out: &mut Vec<String>) {
+        let provides = self.provides.iter().any(|one| one.contract == BACKUP_STORAGE);
+        if self.api_minor < MUSIC_THINKING_AND_BACKUPS_SINCE && (provides || self.backup_storage.is_some()) {
+            out.push("backupStorage and 'backup-storage' need \"apiMinor\": 3".into());
+        }
+        match (provides, self.backup_storage) {
+            (true, None) => {
+                out.push("backup-storage needs a backupStorage section that says how requests are signed".into());
+            }
+            (false, Some(_)) => out.push("backupStorage needs 'backup-storage' in provides".into()),
+            (true, Some(_)) | (false, None) => {}
+        }
+        let alone = self.provides.len() == 1 && self.permissions == [SERVICE] && self.service.is_none();
+        if provides && !(alone && self.settings.is_empty()) {
+            out.push(format!(
+                "a storage plugin asks for '{SERVICE}' only, has no service section or settings and provides nothing else, because the owner enters the storage's address and key with the backups"
+            ));
+        }
+    }
+
     fn musical(&self, out: &mut Vec<String>) {
         let provides = self.provides.iter().any(|one| one.contract == BACKGROUND_MUSIC);
-        if self.api_minor < MUSIC_AND_THINKING_SINCE && (provides || self.music.is_some()) {
+        if self.api_minor < MUSIC_THINKING_AND_BACKUPS_SINCE && (provides || self.music.is_some()) {
             out.push("music and 'background-music' need \"apiMinor\": 3".into());
         }
         let apart = |permission: &String| {

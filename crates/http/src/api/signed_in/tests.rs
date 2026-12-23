@@ -21,7 +21,7 @@ pub(in crate::api) struct Reply {
 }
 
 pub(in crate::api) struct House {
-    server: Arc<Api<crate::Tested>>,
+    pub(in crate::api) server: Arc<Api<crate::Tested>>,
     pub(in crate::api) db: Connection,
     pub(in crate::api) owner: String,
     _state: tempfile::TempDir,
@@ -176,7 +176,7 @@ impl House {
         self.send(sent).await
     }
 
-    fn library(&self) {
+    pub(in crate::api) fn library(&self) {
         self.db
             .execute(
                 "INSERT INTO library_connection(id,base_url) VALUES('native-folders','')",

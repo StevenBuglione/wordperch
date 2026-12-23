@@ -45,6 +45,7 @@ pub struct Closer<S: Services>(Arc<api::Api<S>>);
 impl<S: Services> Closer<S> {
     pub async fn close(self) {
         tokio::join!(self.0.close_plugins(), self.0.close_agents());
+        self.0.close_records().await;
     }
 }
 
@@ -70,9 +71,13 @@ struct Shared<S: Services> {
 }
 
 async fn serve<S: Services>(State(state): State<Arc<Shared<S>>>, request: Request) -> Response {
+    api::watched(&state.api, request, |request| answer(&state, request)).await
+}
+
+async fn answer<S: Services>(state: &Shared<S>, request: Request) -> Response {
     let api = &state.api;
     let request = api.respell(request);
-    let request = match fixed(&state, request).await {
+    let request = match fixed(state, request).await {
         Ok(response) => return response,
         Err(request) => *request,
     };
@@ -143,6 +148,13 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type Jobs: wordperch_jobs_api::Queue<wordperch_store::Sqlite>
         + wordperch_jobs_api::Backup<wordperch_store::Sqlite>
         + wordperch_jobs_api::alerts::Alerts<wordperch_store::Sqlite>
+        + Send
+        + Sync
+        + 'static;
+    type Telemetry: wordperch_telemetry_api::Settings<wordperch_store::Sqlite>;
+    type TelemetryRecords: wordperch_telemetry_api::Records;
+    type BackupStorage: wordperch_backup_storage_api::Choices<wordperch_store::Sqlite>
+        + wordperch_backup_storage_api::Copier
         + Send
         + Sync
         + 'static;
@@ -308,6 +320,9 @@ pub(crate) struct Tested;
 #[cfg(test)]
 impl Services for Tested {
     type Jobs = wordperch_jobs::Jobs;
+    type Telemetry = wordperch_telemetry::Telemetry;
+    type TelemetryRecords = wordperch_telemetry::Kept;
+    type BackupStorage = wordperch_backup_storage::BackupStorage;
     type Study = wordperch_study::Study;
     type StudyBundle = wordperch_study::Study;
     type StudyEnrichments = wordperch_study::Study;

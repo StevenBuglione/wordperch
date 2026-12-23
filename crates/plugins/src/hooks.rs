@@ -71,7 +71,7 @@ impl Hooks for Host {
                 Err(CallError::Unavailable) => Called::Unavailable,
                 Err(CallError::Timeout) => Called::TimedOut,
                 Err(CallError::Failed(reason)) => {
-                    tracing::warn!(target: "wordperch_plugins", "plugin {}: hook {hook} failed: {reason}", running.id());
+                    tracing::warn!(target: "wordperch_plugins", plugin = running.id(), hook, reason, "a plugin's hook failed");
                     Called::Failed
                 }
             }

@@ -104,21 +104,21 @@ async fn render(running: &impl Running, who: &Who, view: &View, request: ViewReq
         Ok(tree) => tree?,
         Err(CallError::Unavailable | CallError::Timeout) => return None,
         Err(CallError::Failed(why)) => {
-            tracing::info!(target: "wordperch_plugins", "plugin {id} view failed: {why}");
+            tracing::info!(target: "wordperch_plugins", plugin = %id, why, "a plugin's view failed");
             return None;
         }
     };
     let node = match ViewNode::from_json(&tree) {
         Ok(node) => node,
         Err(why) => {
-            tracing::info!(target: "wordperch_plugins", "plugin {id} view {} dropped: {why}", view.id);
+            tracing::info!(target: "wordperch_plugins", plugin = %id, view = view.id, %why, "a plugin's view was dropped");
             return None;
         }
     };
     let problems = node.problems(&view.actions);
     if !problems.is_empty() {
         let first: Vec<&str> = problems.iter().take(3).map(String::as_str).collect();
-        tracing::info!(target: "wordperch_plugins", "plugin {id} view {} dropped: {}", view.id, first.join("; "));
+        tracing::info!(target: "wordperch_plugins", plugin = %id, view = view.id, problems = first.join("; "), "a plugin's view was dropped");
         return None;
     }
     Some(ViewOut {
@@ -257,7 +257,7 @@ fn acted(running: &impl Running, view: &View, answer: Result<Option<String>, Cal
         Err(CallError::Unavailable) => return error(StatusCode::NOT_FOUND, "plugin_view_not_found"),
         Err(CallError::Timeout) => return twice(error(StatusCode::GATEWAY_TIMEOUT, "plugin_timeout")),
         Err(CallError::Failed(why)) => {
-            tracing::info!(target: "wordperch_plugins", "plugin {id} action failed: {why}");
+            tracing::info!(target: "wordperch_plugins", plugin = %id, why, "a plugin's action failed");
             return error(StatusCode::BAD_GATEWAY, "plugin_failed");
         }
     };
@@ -274,7 +274,9 @@ fn acted(running: &impl Running, view: &View, answer: Result<Option<String>, Cal
         _ => {
             tracing::info!(
                 target: "wordperch_plugins",
-                "plugin {id} view {} answered with a view outside the catalog's limits", view.id
+                plugin = %id,
+                view = view.id,
+                "a plugin's view is outside the catalog's limits"
             );
             twice(error(StatusCode::BAD_GATEWAY, "plugin_failed"))
         }

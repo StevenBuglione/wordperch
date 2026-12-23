@@ -14,6 +14,7 @@ mod catalog;
 mod catalog_sync;
 mod covers;
 mod detail;
+mod diagnostics;
 mod export;
 mod fallback;
 pub mod home;
@@ -263,6 +264,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(leases::scenarios());
     all.extend(catalog::scenarios().into_iter().chain(retired::scenarios()));
     all.extend(detail::scenarios());
+    all.extend(diagnostics::scenarios());
     all.extend(live::scenarios());
     all.extend(home::scenarios());
     all.extend(inbox::scenarios());

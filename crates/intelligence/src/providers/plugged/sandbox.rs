@@ -211,7 +211,7 @@ impl Sandbox {
                     let code = watched.wait().await;
                     runs.exited(&handle, Some(code));
                 });
-                Ok(Started(process))
+                Ok(Started(process, self.supplied.supply.version.clone()))
             }
             Err(failure) => {
                 self.runs.refused(id, kind, failure.message());
@@ -221,13 +221,14 @@ impl Sandbox {
     }
 }
 
-pub(super) struct Started(pub(super) Arc<ContainerProcess>);
+pub(super) struct Started(pub(super) Arc<ContainerProcess>, String);
 
 impl Started {
     pub(super) fn driven(&self) -> Program {
         Program {
             process: Arc::clone(&self.0),
             secrets: Vec::new(),
+            version: self.1.clone(),
         }
     }
 
