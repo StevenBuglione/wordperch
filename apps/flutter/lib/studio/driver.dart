@@ -446,6 +446,7 @@ class Driver {
     }
     final target = {
       'controls': '',
+      'music': '',
       'pageMore': 'More',
       'mode': 'Reading mode',
       'askPane': tv ? 'Ask about this page' : 'Ask',

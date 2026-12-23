@@ -18,6 +18,7 @@ import 'admin/keys.dart';
 import 'admin/lending.dart';
 import 'admin/libraries.dart';
 import 'admin/metadata.dart';
+import 'admin/music.dart';
 import 'admin/overview.dart';
 import 'admin/phone_overview.dart';
 import 'admin/phone_style.dart';
@@ -194,6 +195,7 @@ class _OwnerPage extends State<OwnerPage> {
       OwnerPlace.advanced => OwnerAdvanced(api, openPhone),
       OwnerPlace.automations => MetadataJobs(api),
       OwnerPlace.customPlugins => CustomPluginsBody(api),
+      OwnerPlace.music => OwnerMusic(api),
     };
   }
 

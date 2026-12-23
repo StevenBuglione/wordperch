@@ -316,7 +316,7 @@ class PreferenceIcon extends StatelessWidget {
       'personalize' || 'theme' => 0xff5856d6,
       'accessibility' || 'privacy' || 'identity' || 'updates' => 0xff087fff,
       'intelligence' || 'automations' => 0xff9b50ed,
-      'voice' || 'feedback' => 0xffef3261,
+      'voice' || 'feedback' || 'music' => 0xffef3261,
       'xray' || 'plugins' || 'customPlugins' => 0xff00a5b9,
       'notes' || 'keys' => 0xffe8aa00,
       'notifications' || 'home' => 0xffff3c32,

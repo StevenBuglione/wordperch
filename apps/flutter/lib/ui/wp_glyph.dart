@@ -203,6 +203,7 @@ class WpGlyph extends Icon {
     Icons.keyboard_outlined: WpSymbol.keyboard,
     Icons.folder_outlined: WpSymbol.folder,
     Icons.note_add_outlined: WpSymbol.writeChat,
+    Icons.music_note_outlined: WpSymbol.musicNote,
     Icons.view_sidebar_outlined: WpSymbol.sidebarGlyph,
     Icons.play_arrow: WpSymbol.solidPlay,
     Icons.play_arrow_rounded: WpSymbol.solidPlay,

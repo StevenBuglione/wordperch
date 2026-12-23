@@ -15,6 +15,7 @@ clone = [
 server = [
   "tests/integration/database_backup.py",
   "tests/integration/flutter_contract.py",
+  "tests/integration/flutter_music.py",
   "tests/integration/kavita_component.py",
   "tests/integration/unified_library.py",
   "tests/integration/wasm_library.py",
@@ -147,6 +148,7 @@ files = [
   "tests/integration/flutter_bravia.py",
   "tests/integration/flutter_bravia_navigation.py",
   "tests/integration/flutter_iphone.py",
+  "tests/integration/flutter_music_apple.py",
   "tests/integration/flutter_native.py",
   "tests/integration/flutter_safari.py",
 ]

@@ -27,14 +27,17 @@ import 'package:wordperch_playground/reader/inbox.dart';
 import 'package:wordperch_playground/reader/lock/app_lock_page.dart';
 import 'package:wordperch_playground/reader/lock/lock_screen.dart';
 import 'package:wordperch_playground/reader/lock/password_pages.dart';
+import 'package:wordperch_playground/reader/music/picker.dart';
 import 'package:wordperch_playground/reader/note_comparison.dart';
 import 'package:wordperch_playground/reader/notebook.dart';
 import 'package:wordperch_playground/reader/notes/passage_picker.dart';
 import 'package:wordperch_playground/reader/pairing.dart';
 import 'package:wordperch_playground/reader/passkey_settings.dart';
 import 'package:wordperch_playground/reader/tab_settings.dart';
+import 'package:wordperch_playground/studio/music/replies.dart';
 
 import 'lock.dart';
+import 'music.dart';
 import 'phone_tour.dart';
 
 class PhonePage {
@@ -48,9 +51,11 @@ class PhonePage {
     this.layout,
     this.replies = const {},
     this.flows = true,
+    this.music = false,
   });
   final String name, state;
-  final bool signedOut, welcomed, flows;
+  final bool signedOut, welcomed, flows, music;
+  SampleMusic? get sampleMusic => music ? RecordedMusic(owner: true) : null;
   final List<String> path;
   final String? layout;
   final Map<String, Object> replies;
@@ -91,6 +96,15 @@ PhonePage _settings(
   await tour.visit(['settings']);
   await tour.steps(steps);
 }, replies: replies);
+
+PhonePage _music(String name, Future<void> Function(PhoneTour tour) open) =>
+    PhonePage(name, open, music: true);
+
+Future<void> _chooseMusic(PhoneTour tour) async {
+  final choices = tour.session.music.choices('test');
+  tour.start(openMusic(tour.context, tour.session, choices));
+  await tour.settle(20);
+}
 
 PhonePage _tabs(String name, List<String> steps, {String state = 'owner'}) =>
     PhonePage(name, (tour) => tour.steps(steps), state: state);
@@ -576,6 +590,20 @@ final phonePages = <PhonePage>[
   _server('Server update', '', ['Updates']),
   _server('A backup', 'backups', ['Nightly · 1.2 GB']),
   _server('Messages', 'feedback'),
+  _music('Music on the server', (t) => t.visit(['admin', 'music'])),
+  _music('Add a music folder', (t) async {
+    await t.visit(['admin', 'music']);
+    await t.tap('Add a folder');
+  }),
+  _music('Music for a book', _chooseMusic),
+  _music('An album', (t) async {
+    await _chooseMusic(t);
+    await t.tap('North Room');
+  }),
+  _music('Music for some chapters', (t) async {
+    await _chooseMusic(t);
+    await t.tap('Different music for some chapters');
+  }),
   PhonePage(
     'A person’s devices',
     (t) => t.prefer(HouseholdDevicesPage(t.api, 'user', 'A reader')),

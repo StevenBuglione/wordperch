@@ -20,6 +20,7 @@ final class PlaybackGap {
 }
 
 final class PlaybackBridge {
+  private(set) static var showing = false
   private let events: FlutterMethodChannel
   private let center = MPNowPlayingInfoCenter.default()
   private let remote = MPRemoteCommandCenter.shared()
@@ -75,6 +76,7 @@ final class PlaybackBridge {
     info[MPMediaItemPropertyArtist] = item["author"] as? String
     info[MPMediaItemPropertyAlbumTitle] = item["book"] as? String
     info[MPMediaItemPropertyArtwork] = artwork
+    Self.showing = true
     center.nowPlayingInfo = info
     listen()
     return true
@@ -84,9 +86,10 @@ final class PlaybackBridge {
     for entry in targets { entry.command.removeTarget(entry.target) }
     targets = []
     artwork = nil
-    center.nowPlayingInfo = nil
+    Self.showing = false
+    if !MusicBridge.showing { center.nowPlayingInfo = nil }
     PlaybackGap.shared.close()
-    guard !VoiceBridge.inUse else { return }
+    guard !MusicBridge.sounding, !VoiceBridge.inUse else { return }
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
   }
 

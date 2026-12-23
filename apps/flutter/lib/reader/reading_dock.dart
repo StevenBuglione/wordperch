@@ -4,6 +4,8 @@ import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
+import 'music/dock.dart';
+import 'music/reading_music.dart';
 import 'page_modes.dart';
 import 'phone_reading_dock.dart';
 import 'reading_session.dart';
@@ -37,6 +39,7 @@ class ReadingDock extends StatefulWidget {
 
 class _ReadingDock extends State<ReadingDock> {
   late bool choosing = widget.initiallyChoosing;
+  final whole = GlobalKey();
 
   @override
   void didUpdateWidget(ReadingDock old) {
@@ -45,7 +48,10 @@ class _ReadingDock extends State<ReadingDock> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      MusicButton.slot(widget.reader.music, _dock);
+
+  Widget _dock(BuildContext context, ReadingMusic? music) {
     final r = widget.reader, w = context.words, tones = Tones.of(context);
     final active = r.listening
         ? w.settingsListen
@@ -89,6 +95,8 @@ class _ReadingDock extends State<ReadingDock> {
         groupId: r,
         onTapOutside: choosing ? (_) => toggle() : null,
         child: PhoneReadingDock(
+          key: whole,
+          music: music == null ? null : MusicButton(music, around: whole),
           reader: r,
           active: active,
           actions: [
@@ -207,6 +215,7 @@ class _ReadingDock extends State<ReadingDock> {
                         size: height,
                       ),
                     ),
+                if (music != null && d.mobile) MusicButton(music, side: height),
               ],
             ),
           ),
