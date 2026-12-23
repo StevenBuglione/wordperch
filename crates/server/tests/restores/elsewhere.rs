@@ -9,6 +9,8 @@ use super::*;
 use crate::readers::Rows;
 use crate::restored;
 
+type Facts = BTreeMap<&'static str, Rows>;
+
 const SEALED_AS: &[u8] = b"synthetic";
 const PASSWORD: &str = "The sun sets at the airport.";
 
@@ -94,7 +96,7 @@ impl Server {
         self.as_owner("GET", "admin/backups").body["fetching"].clone()
     }
 
-    fn facts(&self) -> BTreeMap<&'static str, Rows> {
+    fn facts(&self) -> Facts {
         let db = Connection::open(self.state().join(DATABASE_FILE)).unwrap();
         db.busy_timeout(PATIENCE).unwrap();
         readers::read(&db, u64::MAX)
@@ -140,13 +142,35 @@ fn a_copy_brings_everything_back_on_a_new_empty_server() {
     there_and_back(&bucket.details());
 }
 
-fn chosen_by_the_owner(mut facts: BTreeMap<&'static str, Rows>) -> BTreeMap<&'static str, Rows> {
+fn chosen_by_the_owner(mut facts: Facts) -> Facts {
     for (name, columns) in [("plugins", 4), ("the folders the owner lets a plugin read", 4)] {
         for row in facts.get_mut(name).unwrap() {
             row.truncate(columns);
         }
     }
     facts
+}
+
+fn nothing_is_lost(before: Facts, mut after: Facts) {
+    let already = before["recent plugin updates"].len();
+    let put_back = after.get_mut("recent plugin updates").unwrap().split_off(already);
+    assert!(
+        put_back
+            .iter()
+            .any(|row| row.contains(&Some("wordperch-kavita".to_owned()))),
+        "a plugin that was on is installed again: {put_back:?}"
+    );
+    let (expected, after) = (
+        restored::after_a_restore(chosen_by_the_owner(before)),
+        chosen_by_the_owner(after),
+    );
+    let lost = expected.iter().filter(|(name, rows)| after.get(*name) != Some(rows));
+    let lost: Vec<_> = lost.map(|(name, _)| *name).collect();
+    assert_eq!(
+        lost,
+        ["block lists already seen"],
+        "a new server asks its registries for these itself"
+    );
 }
 
 pub(super) fn there_and_back(place: &Value) {
@@ -201,26 +225,7 @@ pub(super) fn there_and_back(place: &Value) {
             .unwrap(),
         b"kept from the old server"
     );
-    let already = before["recent plugin updates"].len();
-    let mut after = new.facts();
-    let put_back = after.get_mut("recent plugin updates").unwrap().split_off(already);
-    assert!(
-        put_back
-            .iter()
-            .any(|row| row.contains(&Some("wordperch-kavita".to_owned()))),
-        "a plugin that was on is installed again: {put_back:?}"
-    );
-    let (expected, after) = (
-        restored::after_a_restore(chosen_by_the_owner(before)),
-        chosen_by_the_owner(after),
-    );
-    let lost = expected.iter().filter(|(name, rows)| after.get(*name) != Some(rows));
-    let lost: Vec<_> = lost.map(|(name, _)| *name).collect();
-    assert_eq!(
-        lost,
-        ["block lists already seen"],
-        "a new server asks its registries for these itself"
-    );
+    nothing_is_lost(before, new.facts());
     for book in books {
         assert_eq!(fs::read(new.book(book)).unwrap(), book);
     }

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::protocol::Protocol;
+use super::protocol::{ALLOWANCE, Protocol};
 use super::supply::Supply;
 use super::terminal::{OwnerOnly, Terminal};
 use super::thinking::Thinking;
@@ -204,6 +204,13 @@ impl HarnessSpec {
             .into_iter()
             .flatten()
             .any(|launch| launch.thinking.is_some())
+    }
+
+    pub fn allows_tools(&self) -> bool {
+        [&self.task, &self.conversation, &self.account, &self.models]
+            .into_iter()
+            .flatten()
+            .any(|launch| launch.protocol.mentions(ALLOWANCE))
     }
 
     pub fn listing(&self) -> Option<&Launch> {

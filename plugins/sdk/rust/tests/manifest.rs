@@ -231,6 +231,21 @@ fn a_harness_names_its_program_and_messages_and_asks_for_nothing_else() {
         }),
         Vec::<String>::new()
     );
+    let allowing = |minor: i32| {
+        manifest(match minor {
+            4 => |m| {
+                m["apiMinor"] = serde_json::json!(4);
+                m["harness"]["task"]["protocol"] =
+                    serde_json::json!({"kind": "LINES", "lines": [{"id": "$allowance"}]});
+            },
+            _ => |m| {
+                m["harness"]["task"]["protocol"] =
+                    serde_json::json!({"kind": "LINES", "lines": [{"id": "$allowance"}]});
+            },
+        })
+    };
+    assert_eq!(allowing(4), Vec::<String>::new());
+    assert_eq!(allowing(1), ["$allowance in a harness protocol needs \"apiMinor\": 4"]);
     assert_eq!(
         manifest(|m| {
             m["apiMinor"] = serde_json::json!(3);
@@ -256,7 +271,7 @@ fn a_harness_names_its_program_and_messages_and_asks_for_nothing_else() {
     assert_eq!(
         manifest(|m| m["harness"]["task"]["protocol"] = serde_json::json!({"kind": "LINES", "lines": [{"id": "$all"}]})),
         [
-            "harness.task.protocol.lines[0] has an unknown placeholder '$all'; use $text, $number, $id, $refusal, $action, $function, $toolsUrl or $toolsToken"
+            "harness.task.protocol.lines[0] has an unknown placeholder '$all'; use $text, $number, $id, $refusal, $allowance, $action, $function, $toolsUrl or $toolsToken"
         ]
     );
 }
