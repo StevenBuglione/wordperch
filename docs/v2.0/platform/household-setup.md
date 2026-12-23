@@ -1,18 +1,43 @@
 # Household setup
 
-Issue #76 takes a new household from an empty server to the first open book in one sequence in the browser. Setup is a web task. Phones and TVs never do the owner's steps.
+Issue #76 takes a new household from an empty server to the first open book in one sequence. The owner can do all of it from the phone app ([#317](https://github.com/StevenBuglione/wordperch/issues/317)) or in a browser. Both read and write the same progress on the server, so setup can start on one and finish on the other. TVs never do the owner's steps.
 
-## The sequence
+## The setup code
+
+When a server that nobody owns starts, it writes a setup link and code to its log:
+
+- The link is `<address>/reader/#/setup?code=<code>`, using the last configured public origin. The phone app accepts the pasted link as the server's address and as the code. A browser opens it, fills in the code and removes it from the address bar.
+- On a server with no HTTPS address, the message says to open the link in a browser on that computer, because the phone app connects only over HTTPS.
+- The code is the same kind `wordperch admin claim` makes: it works once, for 15 minutes, and stops after ten wrong guesses. The server stores only its verifier.
+- If a code made earlier still works, starting the server leaves it alone and prints no new one. An expired or used-up code is replaced. A server with an owner prints nothing.
+- Restart the server or run `wordperch admin claim` for another code. `admin claim` always replaces the current one.
+
+Anyone who can read the server's log during those 15 minutes can claim an unowned server. They could already run `wordperch admin claim`, so keep the log as private as the host.
+
+## On a phone
+
+**Set up your server** lists four steps with a check mark on each finished one. **Continue** opens the next step, and **Finish later** leaves without losing anything.
+
+1. **Become the owner.** Paste the code or the link. Then create the account you'll read with and save its recovery code. The phone is signed in to both.
+2. **Find your books.** Add book files from the phone, use a folder on the server or connect Kavita. Then see how many books were found and some of their titles. Files from the phone go to the server's own library, which setup creates as **Books** the first time.
+3. **Connect an AI.** Optional. `connectAi` in `apps/flutter/lib/reader/setup/connect_ai.dart` is the one place this step opens from.
+4. **Invite people.** Optional. Enter a name, then share the link or show its QR code. If the server has both kinds of account, choose a new WordPerch account or the person's Kavita account.
+
+After **Finish later**, a new owner without books sees **Continue setup** on the empty library page. **Finish setting up** also appears in Administration. An owner who hasn't made a reading account returns to setup when the app opens. `SetupPlan` in `apps/flutter/lib/domain/setup_plan.dart` decides which step is next.
+
+Installed apps on tablets use the phone layout for now. A browser wider than a phone keeps the five-step wizard below.
+
+## In a wider browser
 
 A server with no owner opens on a welcome page. Setup then has five steps:
 
-1. **Owner.** The browser claims the server with the one-time code that `wordperch admin claim` prints on the host. This step can't be skipped, so the host code still protects ownership.
+1. **Owner.** The browser claims the server with the one-time setup code. This step can't be skipped, so the host code still protects ownership.
 2. **Library.** The owner connects Kavita with its address and an Auth Key. Other kinds of library link to **Admin → Libraries**, where each kind has its own form.
 3. **Preview.** The server shows the libraries, the number of books and up to six titles found when the library was connected. An empty library says what to try in Kavita and offers **Check again**.
 4. **Invite.** Each Kavita username gets a one-time invitation as a link, a code and a QR code.
 5. **Read.** The owner opens their first book. The page still holds the Auth Key the owner connected with, so **Start reading** signs them in without asking again.
 
-Every step after Owner has **Skip for now**. The server keeps setup's progress in `server_setting`, so setup resumes at the first step left after a reload or on another browser. While Library is skipped, Preview, Invite and Read wait as skipped with it. Server admin's overview shows **Finish setting up** until every step is done or the owner chooses **I'm done**.
+Every step after Owner has **Skip for now**. The server keeps setup's progress in `server_setting`, so setup resumes at the first step left after a reload or on another browser. While Library is skipped, Preview, Invite and Read wait as skipped with it. Server admin's overview shows **Finish setting up** until every step is done or the owner chooses **I'm done**. Connecting an AI is optional, so it never keeps that card up.
 
 ## Done rules
 
@@ -21,12 +46,13 @@ The server works out each step from durable state rather than from what the brow
 | Step | Done when |
 | --- | --- |
 | Owner | always, once the owner is signed in |
-| Library | a library connection is active |
+| Library | Kavita is connected, or the server has any other library |
 | Preview | the owner continued past it with a library connected |
+| AI | a reader has a linked AI account |
 | Invite | an invitation exists or a second reader has signed in |
 | Read | any reader has opened a book |
 
-`GET /api/v2/admin/setup` returns the progress. `POST /api/v2/admin/setup` takes `skip`, `resume` and `dismiss`, and `done` for Preview only. Both are owner-only.
+`GET /api/v2/admin/setup` returns the progress. `POST /api/v2/admin/setup` takes `skip`, `resume` and `dismiss`, and `done` for Preview only. Both are owner-only. The AI step is reported as `ai` beside `steps`, so apps that know five steps still work.
 
 ## Reading as the owner
 
@@ -38,7 +64,7 @@ The Library step puts each Kavita failure into plain words with what to try next
 
 ## The second reader
 
-Issue #196 covers a reader after the owner. They open the invitation link, sign in with their own Kavita account and land on their own Home. The conformance suite's admission scenarios (`crates/conformance/src/suite/admission.rs`) cover invitations and the second reader's sign-in. `tests/integration/flutter_setup.py` drives setup on an unclaimed, disposable installation. Signing in again needs no invitation and is the same reader.
+Issue #196 covers a reader after the owner. They open the invitation link, sign in with their own Kavita account and land on their own Home. The conformance suite's admission scenarios (`crates/conformance/src/suite/admission.rs`) cover invitations and the second reader's sign-in. `tests/integration/flutter_setup.py` drives the phone setup and the browser wizard on unclaimed, disposable installations. Signing in again needs no invitation and is the same reader.
 
 When something stops them, the reader is told which case it is:
 
@@ -49,9 +75,9 @@ When something stops them, the reader is told which case it is:
 
 None of these answers names an account or repeats a key.
 
-## Phones and TVs
+## TVs
 
-A device that connects to a server with no owner or no library shows **Finish setting up on the web**, with the setup address and a QR code that opens it. **Check again** connects once setup is done. The TV then shows its pairing code.
+A TV that connects to a server with no owner or no library shows **Finish setting up on the web**, with the setup address and a QR code that opens it. **Check again** connects once setup is done. The TV then shows its pairing code.
 
 The TV drops a code it no longer shows. That happens on **New code**, on **Use a different server** and on leaving the screen. A phone holding the old code is told no TV is waiting with it. If the TV loses the answer after a phone approves, it asks again with the same code and gets the same TV back with a new credential. It never creates a second TV. A TV that was removed or signed out can't come back that way. The conformance suite's pairing scenarios (`suite/pairing.rs`) cover the handoff.
 
