@@ -51,15 +51,39 @@ Future<void> openNotePage(
   String? id,
   String? book,
   List<PageStep> steps = const [],
-}) {
+}) async {
   final desk = doors.session.pages;
   final writer = id == null ? desk.fresh(book: book) : desk.open(id);
   if (steps.isNotEmpty) writer.act(steps);
-  return showPage<void>(
+  final deleted = await showPage<String>(
     context,
     NotePageView(doors, writer),
     allowSnapshotting: false,
   ).whenComplete(() => desk.close(writer));
+  if (deleted == null || !context.mounted) return;
+  toast(
+    context,
+    context.words.pagesPageDeleted,
+    action: (
+      label: context.words.readerUndo,
+      tap: () => unawaited(
+        desk.undo(deleted).then((result) {
+          if (context.mounted) _tellUndone(context, result);
+        }),
+      ),
+    ),
+  );
+}
+
+void _tellUndone(BuildContext context, UndoResult result) {
+  final w = context.words;
+  final said = switch (result) {
+    UndoResult.some => w.pagesUndoneSome,
+    UndoResult.expired => w.pagesUndoGone,
+    UndoResult.unreachable => w.pagesUndoLater,
+    UndoResult.nothing || UndoResult.all => null,
+  };
+  if (said != null) toast(context, said);
 }
 
 class NotePageView extends StatefulWidget {
@@ -398,17 +422,6 @@ class NotePageViewState extends State<NotePageView>
     if (mounted) _tellUndone(context, result);
   }
 
-  static void _tellUndone(BuildContext context, UndoResult result) {
-    final w = context.words;
-    final said = switch (result) {
-      UndoResult.some => w.pagesUndoneSome,
-      UndoResult.expired => w.pagesUndoGone,
-      UndoResult.unreachable => w.pagesUndoLater,
-      UndoResult.nothing || UndoResult.all => null,
-    };
-    if (said != null) toast(context, said);
-  }
-
   Future<void> _link() async {
     final now = page;
     if (now == null) return;
@@ -661,7 +674,6 @@ class NotePageViewState extends State<NotePageView>
   }
 
   Future<void> _deletePage() async {
-    final w = context.words;
     final navigator = Navigator.of(context);
     final desk = widget.doors.session.pages;
     _done();
@@ -672,22 +684,7 @@ class NotePageViewState extends State<NotePageView>
     }
     try {
       final change = await desk.delete(writer);
-      if (!mounted) return;
-      final outside = navigator.context;
-      navigator.pop();
-      if (!outside.mounted) return;
-      toast(
-        outside,
-        w.pagesPageDeleted,
-        action: (
-          label: w.readerUndo,
-          tap: () => unawaited(
-            desk.undo(change).then((result) {
-              if (outside.mounted) _tellUndone(outside, result);
-            }),
-          ),
-        ),
-      );
+      if (mounted) navigator.pop(change);
     } on Object catch (error) {
       if (mounted) toast(context, humanError(error));
     }

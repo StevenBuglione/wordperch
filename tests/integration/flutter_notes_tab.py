@@ -79,8 +79,8 @@ def verify(browser, screens=None):
                  dict(type="change", block=last["id"], text="Someone else wrote this."),
                  dict(type="change", block=first["id"], text="It keeps the whole quay lit."))
             page.keyboard.type(" Every night.")
-            until(lambda: texts(note) == ["It keeps the whole quay lit.", "Jory promised. He kept it. Every night."],
-                  "An edit from elsewhere replaced the line being typed: %s" % texts(note))
+            both = ["It keeps the whole quay lit.", "Jory promised. He kept it. Every night.", "Someone else wrote this."]
+            until(lambda: texts(note) == both, "Two edits of one line didn't both stay")
             page.wait_for_timeout(900)
             shot("edited-elsewhere")
 
@@ -91,7 +91,7 @@ def verify(browser, screens=None):
             until(lambda: pages() == [], "The page wasn't deleted")
             click(page, "Undo")
             until(lambda: [p["id"] for p in pages()] == [note], "The deleted page didn't come back")
-            assert texts(note)[-1] == "Jory promised. He kept it. Every night."
+            assert texts(note) == both, texts(note)
             page.wait_for_timeout(900)
             shot("home-with-page")
 

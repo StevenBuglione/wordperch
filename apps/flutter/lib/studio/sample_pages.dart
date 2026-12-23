@@ -510,7 +510,17 @@ class SamplePages {
     'id': id,
     'origin': 'reader',
     'createdAt': start,
-    'pagesAdded': 0,
+    for (final count in const [
+      'added',
+      'changed',
+      'moved',
+      'removed',
+      'pagesAdded',
+      'pagesRemoved',
+    ])
+      count: 0,
+    'restyled': false,
+    'pages': <Object>[],
   };
 
   Json _touched(String id, String change, Iterable<Object?> touched) => {
@@ -552,8 +562,13 @@ class SamplePages {
         return _pages.containsKey(id) ? _ok(_whole(id)) : _missing;
       case ('DELETE', ['pages', final id]):
         if (!_pages.containsKey(id)) return _missing;
+        final card = _card(id);
         _gone['gone-$id'] = (_pages.remove(id)!, _blocks.remove(id)!);
-        return _ok({'change': _change(id, 'gone-$id')});
+        return _ok({
+          'page': card,
+          'change': _change(id, 'gone-$id'),
+          'blocks': <Object>[],
+        });
       case ('GET', ['pages', final id, 'changes']):
         return _pages.containsKey(id) ? _ok({'changes': <Object>[]}) : _missing;
       case ('POST' || 'PATCH', ['pages', final id, ...]):
@@ -567,7 +582,7 @@ class SamplePages {
           'change': _change('', 'undo-$change'),
           'pages': <Object>[],
           'removed': <Object>[],
-          'kept': 0,
+          'kept': <Object>[],
         });
     }
     return null;

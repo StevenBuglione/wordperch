@@ -258,4 +258,21 @@ void main() {
       );
     });
   });
+
+  testWidgets('a deleted page comes back from the message that follows', (
+    tester,
+  ) async {
+    await open(tester, 'trust', (tour, desk) async {
+      await tour.tap('More');
+      await tour.settle(10);
+      await tour.tap('Delete this page');
+      await tour.settle(20);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(NotePageView), findsNothing);
+      await expectLater(desk.remote.read('trust'), throwsA(anything));
+      await tour.tap('Undo');
+      await tour.settle(20);
+      expect((await desk.remote.read('trust')).blocks, isNotEmpty);
+    });
+  });
 }
