@@ -127,7 +127,7 @@ class NowPlaying {
     if (_owner != this) return;
     _owner = null;
     channel.setMethodCallHandler(null);
-    shown.value = false;
     if (_visible) _send('clear');
+    shown.value = false;
   }
 }
