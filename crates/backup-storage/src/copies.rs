@@ -14,7 +14,7 @@ use wordperch_backup_storage_api::{Problem, Watch};
 use wordperch_crypto::Error;
 
 pub use check::check;
-pub use fetch::{STAGING, fetch, find};
+pub use fetch::{clear, fetch, find};
 pub(crate) use layout::new_id;
 pub use patient::Pace;
 pub use send::send;

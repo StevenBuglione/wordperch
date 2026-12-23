@@ -346,6 +346,7 @@
               ./plugins/wit
               ./plugins/kavita/wordperch-kavita.wasm
               ./plugins/voice-agents/realtime/wordperch-realtime.wasm
+              ./plugins/s3-storage/s3-storage.wasm
               ./plugins/fixtures/SHA256SUMS
               ./plugins/shelf/blocked.json
               # The host and the SDK read one definition of what a plugin declares.
@@ -437,6 +438,11 @@
         plugin-fixtures = pluginFixtures nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
         guest-libraries = guestLibraries nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
         plugin-kit-templates = pluginKitTemplates nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+        # The S3-compatible servers tests/integration/test_storage_servers.py copies backups to and restores them from.
+        storage-servers = pkgs.symlinkJoin {
+          name = "wordperch-storage-servers";
+          paths = with nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}; [ garage versitygw ];
+        };
         default = wordperch-server;
       });
 

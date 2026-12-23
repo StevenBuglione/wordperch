@@ -258,6 +258,8 @@ Prefetching the next book and evicting originals within the owner's cap run afte
 
 ### Backups
 
+With [storage set up](backup-storage.md), the newest one is then encrypted and copied there.
+
 A backup job or `backup create-with-originals` (`wordperch_store::snapshot`) writes:
 
 - into `WORDPERCH_BACKUP_DIR` (else `backups` in the state folder), owner-only, with abandoned staging folders removed first;
@@ -431,7 +433,7 @@ The device-side desktop connector is retired ([#171](https://github.com/StevenBu
 | `wordperch-crypto` | Tink-format AEAD, vault keys, token verifiers, signatures, Web Push |
 | `wordperch-content` | Book formats and fonts. Synchronous, no database. |
 | `wordperch-content-helper` | The program that runs one format job (pdfium, UnRAR, music tags) outside the server, under resource limits |
-| `wordperch-accounts`, `-library`, `-reading`, `-study`, `-intelligence`, `-jobs`, `-notify`, `-opds`, `-music` | One area each, with its SQL |
+| `wordperch-accounts`, `-library`, `-reading`, `-study`, `-intelligence`, `-jobs`, `-notify`, `-opds`, `-music`, `-backup-storage` | One area each, with its SQL |
 | `wordperch-kavita`, `-library-protocol` | Upstream library adapters |
 | `wordperch-agents` | Container engine, recipes, volumes, egress, agent harnesses |
 | `wordperch-mcp`, `-openui`, `-plugins` | MCP server, the openui-lang parser, the WebAssembly host |

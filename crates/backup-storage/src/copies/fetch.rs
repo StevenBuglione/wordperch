@@ -14,7 +14,7 @@ use super::pull::to_file;
 use super::record::{self, Record, book_name};
 use super::{Tally, apart, sealing};
 
-pub const STAGING: &str = ".wordperch-copy-";
+const STAGING: &str = ".wordperch-copy-";
 const SPARE: u64 = 256 * 1024 * 1024;
 
 fn set(key: &RecoveryKey, id: &str) -> Result<Set, Problem> {
@@ -56,6 +56,18 @@ pub async fn find(storage: &dyn Storage, key: &RecoveryKey, pace: Pace) -> Resul
     }
     found.sort_by_key(|copy| std::cmp::Reverse((copy.number, copy.made_at)));
     Ok(found)
+}
+
+pub fn clear(folder: &Path) {
+    let Ok(entries) = fs::read_dir(folder) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let ours = entry.file_name().to_string_lossy().starts_with(STAGING);
+        if ours && entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            drop(fs::remove_dir_all(entry.path()));
+        }
+    }
 }
 
 fn staged(folder: &Path, copy: &str, needed: u64) -> Result<PathBuf, Problem> {
@@ -125,7 +137,23 @@ pub async fn fetch(
     watch: &dyn Watch,
     pace: Pace,
 ) -> Result<Fetched, Problem> {
-    let storage = &Patient::new(storage, pace);
+    let fetched = brought(&Patient::new(storage, pace), key, copy, folder, watch).await;
+    fetched.map_err(|problem| {
+        if problem == Problem::Changed {
+            Problem::Damaged
+        } else {
+            problem
+        }
+    })
+}
+
+async fn brought(
+    storage: &Patient<'_>,
+    key: &RecoveryKey,
+    copy: &str,
+    folder: &Path,
+    watch: &dyn Watch,
+) -> Result<Fetched, Problem> {
     let (id, copy) = copy
         .split_once('/')
         .filter(|(id, copy)| layout::is_id(id) && layout::is_id(copy))

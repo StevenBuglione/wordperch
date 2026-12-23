@@ -35,7 +35,7 @@ A copy exists only when its record opens and every file the record lists is in t
 4. Send the record, then read it back and open it.
 5. Only now remove copies that are no longer kept.
 
-If the server stops at any point before step 4 ends, there is a database without a record, or an unfinished upload. Neither is listed as a copy. The next run gives up unfinished uploads and starts again with a new copy id. It keeps the books that arrived. A file is never continued with the same key after a restart, because the same nonce could then protect different bytes. Inside one run, a part that failed is sent again byte for byte.
+If the server stops at any point before step 4 ends, there is a database without a record, or an unfinished upload. Neither is listed as a copy. The next run starts again with a new copy id and keeps the books that arrived, once they have been read back. What a cut-off run left is removed after two days, by the storage's own clock. A file is never continued with the same key after a restart, because the same nonce could then protect different bytes. Inside one run, a part that failed is sent again byte for byte.
 
 ## The keys
 
@@ -51,6 +51,8 @@ The recovery key opens every copy in its set, and with it everything in the serv
 | The owner makes a new recovery key | A new set begins, and the next copy sends everything again. The old copies still need the old recovery key. The server keeps the old set's key only to recognise and remove them by the usual rule, and only after the new set has a good copy. |
 | The owner loses the recovery key | The copies can't be opened, but the server still works. The owner makes a new recovery key while it does. |
 | The storage's address or access key changes | The set and the recovery key stay the same. A new bucket starts empty and gets everything. |
+
+**After a restore, the new server doesn't copy.** A backup never holds where copies go, so a restored server and the one it came from can't both write to the same set. The owner sets it up again on the server that stays, and gets a new recovery key. Keep the old one for the older copies.
 
 The storage's access key, the set's keys and what was sent are removed from every backup as it is made. They never leave with a copy, an export or a log.
 
@@ -85,10 +87,54 @@ To write one, run `wordperch-plugin new backup-storage my-storage` and follow th
 
 | Failure | What the owner sees | What the server does |
 |---|---|---|
-| The service refuses the key | The storage refused the key | Stops until the key is entered again |
-| The bucket is full | The storage is full | Deletes nothing to make room, tries again the next hour |
-| The service is slow, busy or away | Nothing at first, then that the last copy is late | Tries each part again, then the whole copy every hour |
-| The server restarts | Nothing | Starts the copy again and keeps the books that arrived |
-| A file comes back changed | The storage gave back something else than was sent | Doesn't write the record, deletes nothing and starts again |
+| The service refuses the key | At once: the storage refused the key | Tries again every hour. Some services answer a full bucket this way, so the words mention both |
+| The bucket is full | At once: the storage is full | Deletes nothing to make room, tries again every hour |
+| The service is slow, busy or away | The reason on the Backups page, and an alert once it has lasted a day | Tries each part again for about a minute and a half, then the whole copy every hour |
+| The server restarts | Nothing | Starts the copy again within five minutes and keeps the books that arrived |
+| A copy that was checked is gone from the storage | An alert, for a week | Sends a whole new copy |
+| A file comes back changed | The storage gave back something else than was sent | Doesn't write the record, deletes nothing and starts again in an hour |
+| A copy is damaged, incomplete or from a newer WordPerch when it is restored | Why, and that nothing was restored | Changes nothing on the server and removes what it fetched |
 
 Copying never delays the local backup, and the local backup stays whatever happens to its copy.
+
+**A limit to know.** Every night the server compares the size of each book in the storage with what it sent, and reads back only what is new. If a service damaged a book it had already kept, without changing its size, that shows when a copy is restored. The restore then refuses the copy and changes nothing.
+
+## Setting it up, copying and restoring
+
+The routes are under `/api/v2/admin/backup-storage`. All need the owner's signed-in session: an API key isn't enough, because the replies and requests carry keys.
+
+1. **`PUT`** takes the address, the bucket, the region and the key. The region may be left out, and is then read from the address or is `us-east-1`. The server writes, reads and deletes a small test file first, and saves nothing if that fails. The first time, the reply holds the recovery key. That is the only time it leaves the server.
+2. **`POST /confirm`** takes the key's last four characters, so nobody turns this on without having written the key down. Copying starts then, from the newest local backup, or a new one if that is more than a day old.
+3. After every nightly or manual backup, the newest one is copied. `POST /copy` makes a backup now and copies it. `GET /admin/backups` says when the last copy was sent and checked, how far the current one is, and what is wrong.
+4. **`POST /recovery-key`** shows a new recovery key. The earlier one stays in use until the new one is confirmed.
+5. **`DELETE`** stops copying and forgets the storage's key. The files stay.
+
+To restore, on the same server or a new, empty one, **`POST /find`** takes the storage's details and the recovery key and lists the copies, newest first, with their own dates. **`POST /restore`** fetches one into the backup folder, checks all of it, adds the old server's encryption key to this server's key file, and then hands it to the ordinary [restore](../WP-10-OPERATIONS.md#restore-from-the-app). That one backs up what the server has first and puts it back if the copy can't start.
+
+On a new server, people sign in again with the passwords they had. The owner is whoever set the new server up.
+
+## Where the code is
+
+| Part | Where |
+|---|---|
+| The storage contract, the choices and the copier's interface | `crates/backup-storage-api` |
+| Sending, checking, removing, finding and fetching; the settings | `crates/backup-storage` |
+| The encryption, the recovery key | `crates/crypto/src/copies.rs` |
+| Signing, and the limits on a plugin's requests | `crates/net/src/service/signing.rs`, `crates/plugins/src/host/storages.rs` |
+| Routes, and the loop that copies after a backup | `crates/http/src/api/copies.rs` |
+| Tables | `V116__backup_storage.sql` |
+
+## What it was tried with
+
+The gate runs everything against a stand-in S3 server (`crates/testkit/src/s3.rs`), which checks signatures with its own code and can refuse, stall, fill up and cut off. It also starts two real, open-source servers from nixpkgs for `tests/integration/test_storage_servers.py`:
+
+| Server | Checked |
+|---|---|
+| [Garage](https://garagehq.deuxfleurs.fr) 1.3.1 | The storage contract, setup with wrong details, a full server copied and restored onto an empty one, a new recovery key, a bucket that fills up |
+| [Versity Gateway](https://github.com/versity/versitygw) 1.9.0 | The same, without the full bucket |
+
+**No hosted service has been tried yet**: not Amazon S3, Backblaze B2, Cloudflare R2, Wasabi or any other. They use the same requests, but WordPerch hasn't been run against them.
+
+A test copies a backup of over 1 GiB and restores it. The server may use at most 160 MiB more than at rest while it does, whatever the size, and readers must be answered as usual meanwhile.
+
+If the bucket keeps old versions of files, the service still holds what WordPerch deletes, and charges for it. Set a rule there that removes old versions after a while, or leave versioning off.

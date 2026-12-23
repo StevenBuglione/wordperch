@@ -8,12 +8,16 @@ use std::path::Path;
 use wordperch_backup_storage_api::{Copier, Fetched, Found, Job, Problem, Sent, Set, Storage, Watch};
 use wordperch_crypto::copies::RecoveryKey;
 
-pub use copies::{Pace, STAGING, check, fetch, find, send, tidy};
+pub use copies::{Pace, check, clear, fetch, find, send, tidy};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct BackupStorage;
 
 impl Copier for BackupStorage {
+    fn clear(folder: &Path) {
+        clear(folder);
+    }
+
     async fn check(storage: &dyn Storage) -> Result<(), Problem> {
         check(storage).await
     }

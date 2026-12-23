@@ -46,6 +46,28 @@ async fn the_s3_plugin_keeps_every_rule() {
     assert_eq!(bench.s3.uploads(), Vec::<String>::new());
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "tests/integration/test_storage_servers.py starts the servers it needs"]
+async fn the_s3_plugin_keeps_every_rule_on_real_storage() {
+    let told = std::env::var("WORDPERCH_TEST_STORAGES").expect("where the servers are");
+    let places: Vec<Value> = serde_json::from_slice(&std::fs::read(told).expect("a file")).expect("JSON");
+    assert_eq!(places.len(), 2);
+    let lab = Lab::new(|_| {});
+    for told in places {
+        let text = |name: &str| told[name].as_str().expect("text").to_owned();
+        let place = Place {
+            address: text("address"),
+            bucket: text("bucket"),
+            region: text("region"),
+            key_id: text("keyId"),
+            secret: text("secret"),
+        };
+        println!("{}", text("name"));
+        let storage = lab.host.s3_storage(&place).await.expect("the S3 plugin");
+        contract::every_rule(&storage, 5 * 1024 * 1024).await;
+    }
+}
+
 #[tokio::test]
 async fn what_goes_wrong_is_told_apart() {
     let bench = bench().await;

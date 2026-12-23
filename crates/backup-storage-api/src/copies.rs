@@ -18,12 +18,14 @@ pub enum Problem {
     Unreadable,
     NoSpaceHere,
     NotWritten,
+    Damaged,
+    KeyNotAdded,
     NoCopies,
     NewerCopy,
 }
 
 impl Problem {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 14] = [
         Self::KeyRefused,
         Self::Full,
         Self::Busy,
@@ -34,6 +36,8 @@ impl Problem {
         Self::Unreadable,
         Self::NoSpaceHere,
         Self::NotWritten,
+        Self::Damaged,
+        Self::KeyNotAdded,
         Self::NoCopies,
         Self::NewerCopy,
     ];
@@ -50,6 +54,8 @@ impl Problem {
             Self::Unreadable => "copy_unreadable",
             Self::NoSpaceHere => "restore_no_space",
             Self::NotWritten => "restore_write_failed",
+            Self::Damaged => "copy_damaged",
+            Self::KeyNotAdded => "restore_key_not_added",
             Self::NoCopies => "no_copies",
             Self::NewerCopy => "copy_newer",
         }
@@ -60,15 +66,11 @@ impl Problem {
             Self::KeyRefused => {
                 "The storage refused the key. Check the key, and that it may write, read and delete in this bucket. If it worked before, the storage may also be full."
             }
-            Self::Full => {
-                "The storage is full. Make room there, or choose a bigger plan. WordPerch tries again every hour."
-            }
-            Self::Busy => "The storage is busy. WordPerch tries again every hour.",
-            Self::Unreachable => {
-                "The storage didn't answer. Check its address, and that the server is online. WordPerch tries again every hour."
-            }
+            Self::Full => "The storage is full. Make room there, or choose a bigger plan.",
+            Self::Busy => "The storage is busy.",
+            Self::Unreachable => "The storage didn't answer. Check its address, and that the server is online.",
             Self::Changed => {
-                "The storage gave back something different from what was sent, so that copy doesn't count. WordPerch sends it again within the hour."
+                "The storage gave back something different from what was sent, so that copy doesn't count."
             }
             Self::Failed => "The storage couldn't do this. Check its address, bucket and region.",
             Self::Locked => {
@@ -82,6 +84,10 @@ impl Problem {
             }
             Self::NotWritten => {
                 "The server couldn't write to its data folder. Check the server's disk, then try again."
+            }
+            Self::Damaged => "This copy is damaged or incomplete, so nothing was restored. Choose another copy.",
+            Self::KeyNotAdded => {
+                "The server couldn't add the old server's encryption key to its own key file, so nothing was restored. Let WordPerch write to that file, then try again."
             }
             Self::NoCopies => {
                 "This recovery key opens no copies in this bucket. Check the bucket, and that the recovery key belongs to these copies."
@@ -163,6 +169,7 @@ pub struct Fetched {
 }
 
 pub trait Copier {
+    fn clear(folder: &Path);
     fn check(storage: &dyn Storage) -> impl Future<Output = Result<(), Problem>> + Send;
     fn send(storage: &dyn Storage, job: Job<'_>) -> impl Future<Output = Result<Sent, Problem>> + Send;
     fn tidy(

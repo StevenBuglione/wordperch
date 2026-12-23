@@ -3,8 +3,9 @@ use axum::http::Method;
 use super::table::{intelligence, pages, segment};
 use super::{
     Api, account, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant, automations,
-    backups, books, catalog, covers, detail, home, jobs, library_setup, limit, marketplace, mcp, metadata, music, opds,
-    owner, plugins, push, readers, reading, reading_apps, signed_in, speech, study, study_ops, updates, voice,
+    backups, books, catalog, copies, covers, detail, home, jobs, library_setup, limit, marketplace, mcp, metadata,
+    music, opds, owner, plugins, push, readers, reading, reading_apps, signed_in, speech, study, study_ops, updates,
+    voice,
 };
 use crate::Services;
 
@@ -103,6 +104,7 @@ pub(super) enum Linked {
     Speech(speech::Route),
     Music(music::Route),
     Backups(backups::Route),
+    Copies(copies::Route),
     Alerts(alerts::Route),
     Update(updates::Route),
 }
@@ -376,6 +378,9 @@ fn administered(method: &Method, local: &str) -> Found {
     }
     if local.starts_with("admin/jobs") || local == "jobs" || local == "display/jobs" {
         return Found::of(jobs::route(method, local).map(|route| Route::Library(Library::Jobs(route))));
+    }
+    if local.starts_with("admin/backup-storage") {
+        return Found::of(copies::route(method, local).map(|route| Route::Linked(Linked::Copies(route))));
     }
     if local.starts_with("admin/backups") {
         return Found::of(backups::route(method, local).map(|route| Route::Linked(Linked::Backups(route))));

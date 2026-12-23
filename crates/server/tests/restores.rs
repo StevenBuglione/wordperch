@@ -1,8 +1,4 @@
-#![expect(
-    clippy::unwrap_used,
-    clippy::indexing_slicing,
-    reason = "a failed step fails the test, and a missing JSON field reads as null"
-)]
+#![cfg(test)]
 
 use std::fs;
 use std::io::{Read as _, Write as _};
@@ -18,6 +14,18 @@ use wordperch_store::{DATABASE_FILE, snapshot};
 
 #[path = "restores/access.rs"]
 mod access;
+#[path = "restores/copying.rs"]
+mod copying;
+#[path = "restores/elsewhere.rs"]
+mod elsewhere;
+#[path = "restores/large.rs"]
+mod large;
+#[path = "../../store/tests/common/readers.rs"]
+mod readers;
+#[path = "restores/real.rs"]
+mod real;
+#[path = "../../store/tests/common/restored.rs"]
+mod restored;
 
 const BOOK: &[u8] = b"A synthetic book";
 const LATER_BOOK: &[u8] = b"A synthetic book added later";
@@ -40,6 +48,9 @@ struct Server {
 
 impl Drop for Server {
     fn drop(&mut self) {
+        if std::thread::panicking() {
+            eprintln!("{}", self.log());
+        }
         if let Some(mut process) = self.process.take() {
             drop(process.kill());
             drop(process.wait());
@@ -66,6 +77,16 @@ fn web(folder: &Path) {
 
 impl Server {
     fn claimed() -> Self {
+        let server = Self::empty();
+        server.fill();
+        server
+    }
+
+    fn empty() -> Self {
+        Self::begun(|_| {})
+    }
+
+    fn begun(prepare: impl FnOnce(&Self)) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         let mut server = Self {
@@ -77,7 +98,10 @@ impl Server {
         };
         web(&server.root.join("web"));
         assert!(server.command(&["admin", "init-key"]).status().unwrap().success());
-        let code = server.command(&["admin", "claim"]).output().unwrap();
+        prepare(&server);
+        let asked = |verb| server.command(&["admin", verb]).output().unwrap();
+        let code = Some(asked("claim")).filter(|code| code.status.success());
+        let code = code.unwrap_or_else(|| asked("recover"));
         let code = String::from_utf8(code.stdout).unwrap().trim().to_owned();
         server.start();
         let claimed = server.ask(
@@ -93,7 +117,6 @@ impl Server {
             .find_map(|line| line.split_once("wordperch-owner=").map(|(_, rest)| rest));
         let value = cookie.unwrap().split(';').next().unwrap();
         server.owner = format!("wordperch-owner={value}");
-        server.fill();
         server
     }
 
@@ -103,6 +126,10 @@ impl Server {
 
     fn backups(&self) -> PathBuf {
         self.state().join("backups")
+    }
+
+    fn log(&self) -> String {
+        fs::read_to_string(self.root.join("log")).unwrap_or_default()
     }
 
     fn command(&self, args: &[&str]) -> Command {
@@ -132,7 +159,14 @@ impl Server {
     }
 
     fn start(&mut self) {
-        self.process = Some(self.command(&[]).spawn().unwrap());
+        let log = fs::File::options()
+            .create(true)
+            .append(true)
+            .open(self.root.join("log"))
+            .unwrap();
+        let mut command = self.command(&[]);
+        command.stdout(log.try_clone().unwrap()).stderr(log);
+        self.process = Some(command.spawn().unwrap());
         self.until("the server answers", || {
             self.try_ask("GET", "setup/status", None, None)
                 .is_some_and(|reply| reply.status == 200)
@@ -165,7 +199,7 @@ impl Server {
             .is_some_and(|process| process.try_wait().unwrap().is_none())
     }
 
-    fn until(&self, what: &str, done: impl Fn() -> bool) {
+    fn until(&self, what: &str, mut done: impl FnMut() -> bool) {
         let begun = Instant::now();
         while !done() {
             assert!(begun.elapsed() < PATIENCE, "waited too long: {what} on {}", self.port);
@@ -237,11 +271,15 @@ impl Server {
         self.root.join(format!("assets/originals/{digest}.epub"))
     }
 
-    fn add_book(&self, id: &str, bytes: &[u8]) {
+    fn keep_book(&self, bytes: &[u8]) -> String {
         let path = self.book(bytes);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, bytes).unwrap();
-        let digest = snapshot::file_digest(&path).unwrap();
+        snapshot::file_digest(&path).unwrap()
+    }
+
+    fn add_book(&self, id: &str, bytes: &[u8]) {
+        let digest = self.keep_book(bytes);
         self.sql(&format!(
             "INSERT INTO library_series(id) VALUES('series-{id}');
              INSERT INTO reading_edition(id,series_id,source_sha256,text_version)

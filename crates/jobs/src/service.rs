@@ -123,6 +123,11 @@ impl Backup<Sqlite> for Jobs {
     }
 
     #[inline]
+    fn adopt(directory: &Path, folder: &Path, made_at: i64) -> std::io::Result<String> {
+        crate::backup::adopt(directory, folder, made_at)
+    }
+
+    #[inline]
     fn due(saved: &[Saved], clock: Clock) -> bool {
         crate::backup::due(saved, clock)
     }

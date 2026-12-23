@@ -66,6 +66,22 @@ pub struct Place {
     pub secret: String,
 }
 
+const USUAL_REGION: &str = "us-east-1";
+
+impl Place {
+    pub fn region_of(address: &str) -> String {
+        let host = address.split_once("://").map_or(address, |(_, rest)| rest);
+        let host = host.split(['/', ':']).next().unwrap_or_default().to_ascii_lowercase();
+        let parts: Vec<&str> = host.split('.').filter(|part| *part != "dualstack").collect();
+        let region = match parts.as_slice() {
+            [.., "r2", "cloudflarestorage", "com"] => "auto",
+            [region, "digitaloceanspaces", "com"] | ["s3", region, _, _, ..] => region,
+            _ => USUAL_REGION,
+        };
+        region.to_owned()
+    }
+}
+
 impl Debug for Place {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Place")
@@ -73,5 +89,29 @@ impl Debug for Place {
             .field("bucket", &self.bucket)
             .field("region", &self.region)
             .finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Place;
+
+    #[test]
+    fn the_region_comes_from_the_address_where_it_says_so() {
+        for (address, region) in [
+            ("https://s3.eu-central-1.amazonaws.com", "eu-central-1"),
+            ("s3.dualstack.us-west-2.amazonaws.com", "us-west-2"),
+            ("https://s3.amazonaws.com", "us-east-1"),
+            ("https://S3.us-west-004.backblazeb2.com/", "us-west-004"),
+            ("https://s3.eu-central-2.wasabisys.com", "eu-central-2"),
+            ("https://s3.fr-par.scw.cloud", "fr-par"),
+            ("https://nyc3.digitaloceanspaces.com", "nyc3"),
+            ("https://0123456789abcdef.r2.cloudflarestorage.com", "auto"),
+            ("http://nas.local:9000", "us-east-1"),
+            ("http://192.168.1.20:9000/", "us-east-1"),
+            ("", "us-east-1"),
+        ] {
+            assert_eq!(Place::region_of(address), region, "{address}");
+        }
     }
 }

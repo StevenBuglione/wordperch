@@ -22,6 +22,7 @@ mod books;
 mod browse;
 mod catalog;
 mod catalog_sync;
+mod copies;
 mod covers;
 mod detail;
 mod display;
@@ -179,6 +180,7 @@ pub struct Api<S: Services> {
     voice: voice::Held,
     queue: jobs::Queue,
     backups: backups::State,
+    copies: copies::State,
     alerts: alerts::State,
     home: home::State,
     started: std::time::Instant,
@@ -229,6 +231,7 @@ impl<S: Services> Api<S> {
             updating: marketplace::Updating::default(),
             queue: jobs::Queue::default(),
             backups: backups::State::default(),
+            copies: copies::State::default(),
             alerts: alerts::State::default(),
             home: home::State::default(),
             started: std::time::Instant::now(),
@@ -264,6 +267,7 @@ impl<S: Services> Api<S> {
         prepare::start(self);
         jobs::spawn(self);
         alerts::spawn(self);
+        copies::spawn(self);
         updates::spawn(self);
         study::spawn_sweep(self);
         push::spawn(self);

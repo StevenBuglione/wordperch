@@ -4811,6 +4811,102 @@ final class AutomationTestResult {
   };
 }
 
+final class BackupCopies {
+  const BackupCopies({
+    required this.copies,
+  });
+
+  factory BackupCopies.fromJson(Json json) => BackupCopies(
+    copies: switch (json['copies']) { final v? => [for (final e in v as List) BackupCopy.fromJson(e as Json)], _ => throw const FormatException('copies') },
+  );
+
+  final List<BackupCopy> copies;
+
+  Json toJson() => {
+    'copies': [for (final e in copies) e.toJson()],
+  };
+}
+
+final class BackupCopy {
+  const BackupCopy({
+    required this.copy,
+    required this.number,
+    required this.madeAt,
+    required this.bytes,
+    required this.books,
+    required this.complete,
+  });
+
+  factory BackupCopy.fromJson(Json json) => BackupCopy(
+    copy: switch (json['copy']) { final v? => v as String, _ => throw const FormatException('copy') },
+    number: switch (json['number']) { final v? => (v as num).toInt(), _ => throw const FormatException('number') },
+    madeAt: switch (json['madeAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('madeAt') },
+    bytes: switch (json['bytes']) { final v? => (v as num).toInt(), _ => throw const FormatException('bytes') },
+    books: switch (json['books']) { final v? => (v as num).toInt(), _ => throw const FormatException('books') },
+    complete: switch (json['complete']) { final v? => v as bool, _ => throw const FormatException('complete') },
+  );
+
+  final String copy;
+  final int number;
+  final int madeAt;
+  final int bytes;
+  final int books;
+  final bool complete;
+
+  Json toJson() => {
+    'copy': copy,
+    'number': number,
+    'madeAt': madeAt,
+    'bytes': bytes,
+    'books': books,
+    'complete': complete,
+  };
+}
+
+final class BackupCopyRestore {
+  const BackupCopyRestore({
+    this.storage,
+    required this.recoveryKey,
+    required this.copy,
+  });
+
+  factory BackupCopyRestore.fromJson(Json json) => BackupCopyRestore(
+    storage: switch (json['storage']) { null => null, final v => BackupStorageChange.fromJson(v as Json) },
+    recoveryKey: switch (json['recoveryKey']) { final v? => v as String, _ => throw const FormatException('recoveryKey') },
+    copy: switch (json['copy']) { final v? => v as String, _ => throw const FormatException('copy') },
+  );
+
+  final BackupStorageChange? storage;
+  final String recoveryKey;
+  final String copy;
+
+  Json toJson() => {
+    if (storage != null) 'storage': storage!.toJson(),
+    'recoveryKey': recoveryKey,
+    'copy': copy,
+  };
+}
+
+final class BackupCopySearch {
+  const BackupCopySearch({
+    this.storage,
+    required this.recoveryKey,
+  });
+
+  factory BackupCopySearch.fromJson(Json json) => BackupCopySearch(
+    storage: switch (json['storage']) { null => null, final v => BackupStorageChange.fromJson(v as Json) },
+    recoveryKey: switch (json['recoveryKey']) { final v? => v as String, _ => throw const FormatException('recoveryKey') },
+  );
+
+  final BackupStorageChange? storage;
+  final String recoveryKey;
+
+  Json toJson() => {
+    if (storage != null) 'storage': storage!.toJson(),
+    'recoveryKey': recoveryKey,
+  };
+}
+
 final class BackupEffects {
   const BackupEffects({
     required this.passwords,
@@ -4828,6 +4924,110 @@ final class BackupEffects {
   Json toJson() => {
     'passwords': passwords == null ? null : passwords!,
     'passkeys': passkeys == null ? null : passkeys!,
+  };
+}
+
+final class BackupStorage {
+  const BackupStorage({
+    required this.address,
+    required this.bucket,
+    required this.region,
+    required this.keyId,
+    required this.on,
+    required this.unconfirmed,
+    this.last,
+    this.sending,
+    this.problem,
+    this.goneAt,
+  });
+
+  factory BackupStorage.fromJson(Json json) => BackupStorage(
+    address: switch (json['address']) { final v? => v as String, _ => throw const FormatException('address') },
+    bucket: switch (json['bucket']) { final v? => v as String, _ => throw const FormatException('bucket') },
+    region: switch (json['region']) { final v? => v as String, _ => throw const FormatException('region') },
+    keyId: switch (json['keyId']) { final v? => v as String, _ => throw const FormatException('keyId') },
+    on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
+    unconfirmed: switch (json['unconfirmed']) { final v? => v as bool, _ => throw const FormatException('unconfirmed') },
+    last: switch (json['last']) { null => null, final v => SentCopy.fromJson(v as Json) },
+    sending: switch (json['sending']) { null => null, final v => CopyProgress.fromJson(v as Json) },
+    problem: switch (json['problem']) { null => null, final v => CopyProblem.fromJson(v as Json) },
+    goneAt: switch (json['goneAt']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String address;
+  final String bucket;
+  final String region;
+  final String keyId;
+  final bool on;
+  final bool unconfirmed;
+  final SentCopy? last;
+  final CopyProgress? sending;
+  final CopyProblem? problem;
+  final int? goneAt;
+
+  Json toJson() => {
+    'address': address,
+    'bucket': bucket,
+    'region': region,
+    'keyId': keyId,
+    'on': on,
+    'unconfirmed': unconfirmed,
+    if (last != null) 'last': last!.toJson(),
+    if (sending != null) 'sending': sending!.toJson(),
+    if (problem != null) 'problem': problem!.toJson(),
+    if (goneAt != null) 'goneAt': goneAt!,
+  };
+}
+
+final class BackupStorageChange {
+  const BackupStorageChange({
+    required this.address,
+    required this.bucket,
+    this.region,
+    required this.keyId,
+    this.secret,
+  });
+
+  factory BackupStorageChange.fromJson(Json json) => BackupStorageChange(
+    address: switch (json['address']) { final v? => v as String, _ => throw const FormatException('address') },
+    bucket: switch (json['bucket']) { final v? => v as String, _ => throw const FormatException('bucket') },
+    region: switch (json['region']) { null => null, final v => v as String },
+    keyId: switch (json['keyId']) { final v? => v as String, _ => throw const FormatException('keyId') },
+    secret: switch (json['secret']) { null => null, final v => v as String },
+  );
+
+  final String address;
+  final String bucket;
+  final String? region;
+  final String keyId;
+  final String? secret;
+
+  Json toJson() => {
+    'address': address,
+    'bucket': bucket,
+    if (region != null) 'region': region!,
+    'keyId': keyId,
+    if (secret != null) 'secret': secret!,
+  };
+}
+
+final class BackupStorageSaved {
+  const BackupStorageSaved({
+    this.recoveryKey,
+    required this.backups,
+  });
+
+  factory BackupStorageSaved.fromJson(Json json) => BackupStorageSaved(
+    recoveryKey: switch (json['recoveryKey']) { null => null, final v => v as String },
+    backups: switch (json['backups']) { final v? => ServerBackups.fromJson(v as Json), _ => throw const FormatException('backups') },
+  );
+
+  final String? recoveryKey;
+  final ServerBackups backups;
+
+  Json toJson() => {
+    if (recoveryKey != null) 'recoveryKey': recoveryKey!,
+    'backups': backups.toJson(),
   };
 }
 
@@ -5872,6 +6072,78 @@ final class ContainerEngine {
     'version': version,
     'rootless': rootless,
     'virtualMachine': virtualMachine,
+  };
+}
+
+final class CopyFetch {
+  const CopyFetch({
+    required this.done,
+    required this.total,
+    this.reason,
+    this.advice,
+  });
+
+  factory CopyFetch.fromJson(Json json) => CopyFetch(
+    done: switch (json['done']) { final v? => (v as num).toInt(), _ => throw const FormatException('done') },
+    total: switch (json['total']) { final v? => (v as num).toInt(), _ => throw const FormatException('total') },
+    reason: switch (json['reason']) { null => null, final v => v as String },
+    advice: switch (json['advice']) { null => null, final v => v as String },
+  );
+
+  final int done;
+  final int total;
+  final String? reason;
+  final String? advice;
+
+  Json toJson() => {
+    'done': done,
+    'total': total,
+    if (reason != null) 'reason': reason!,
+    if (advice != null) 'advice': advice!,
+  };
+}
+
+final class CopyProblem {
+  const CopyProblem({
+    required this.reason,
+    required this.advice,
+    required this.since,
+  });
+
+  factory CopyProblem.fromJson(Json json) => CopyProblem(
+    reason: switch (json['reason']) { final v? => v as String, _ => throw const FormatException('reason') },
+    advice: switch (json['advice']) { final v? => v as String, _ => throw const FormatException('advice') },
+    since: switch (json['since']) { final v? => (v as num).toInt(), _ => throw const FormatException('since') },
+  );
+
+  final String reason;
+  final String advice;
+  final int since;
+
+  Json toJson() => {
+    'reason': reason,
+    'advice': advice,
+    'since': since,
+  };
+}
+
+final class CopyProgress {
+  const CopyProgress({
+    required this.done,
+    required this.total,
+  });
+
+  factory CopyProgress.fromJson(Json json) => CopyProgress(
+    done: switch (json['done']) { final v? => (v as num).toInt(), _ => throw const FormatException('done') },
+    total: switch (json['total']) { final v? => (v as num).toInt(), _ => throw const FormatException('total') },
+  );
+
+  final int done;
+  final int total;
+
+  Json toJson() => {
+    'done': done,
+    'total': total,
   };
 }
 
@@ -14304,6 +14576,22 @@ final class ReceiptResolution {
   };
 }
 
+final class RecoveryKeyConfirmation {
+  const RecoveryKeyConfirmation({
+    required this.end,
+  });
+
+  factory RecoveryKeyConfirmation.fromJson(Json json) => RecoveryKeyConfirmation(
+    end: switch (json['end']) { final v? => v as String, _ => throw const FormatException('end') },
+  );
+
+  final String end;
+
+  Json toJson() => {
+    'end': end,
+  };
+}
+
 final class RemoteCommand {
   const RemoteCommand({
     required this.id,
@@ -14613,6 +14901,34 @@ final class SectionInfo {
   };
 }
 
+final class SentCopy {
+  const SentCopy({
+    required this.number,
+    required this.madeAt,
+    required this.sentAt,
+    required this.bytes,
+  });
+
+  factory SentCopy.fromJson(Json json) => SentCopy(
+    number: switch (json['number']) { final v? => (v as num).toInt(), _ => throw const FormatException('number') },
+    madeAt: switch (json['madeAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('madeAt') },
+    sentAt: switch (json['sentAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('sentAt') },
+    bytes: switch (json['bytes']) { final v? => (v as num).toInt(), _ => throw const FormatException('bytes') },
+  );
+
+  final int number;
+  final int madeAt;
+  final int sentAt;
+  final int bytes;
+
+  Json toJson() => {
+    'number': number,
+    'madeAt': madeAt,
+    'sentAt': sentAt,
+    'bytes': bytes,
+  };
+}
+
 final class SeriesDetail {
   const SeriesDetail({
     required this.id,
@@ -14812,6 +15128,8 @@ final class ServerBackups {
     this.failed,
     required this.nightly,
     this.restore,
+    this.storage,
+    this.fetching,
   });
 
   factory ServerBackups.fromJson(Json json) => ServerBackups(
@@ -14820,6 +15138,8 @@ final class ServerBackups {
     failed: switch (json['failed']) { null => null, final v => ServerJob.fromJson(v as Json) },
     nightly: switch (json['nightly']) { final v? => v as bool, _ => throw const FormatException('nightly') },
     restore: switch (json['restore']) { null => null, final v => RestoreStatus.fromJson(v as Json) },
+    storage: switch (json['storage']) { null => null, final v => BackupStorage.fromJson(v as Json) },
+    fetching: switch (json['fetching']) { null => null, final v => CopyFetch.fromJson(v as Json) },
   );
 
   final List<SavedBackup> backups;
@@ -14827,6 +15147,8 @@ final class ServerBackups {
   final ServerJob? failed;
   final bool nightly;
   final RestoreStatus? restore;
+  final BackupStorage? storage;
+  final CopyFetch? fetching;
 
   Json toJson() => {
     'backups': [for (final e in backups) e.toJson()],
@@ -14834,6 +15156,8 @@ final class ServerBackups {
     if (failed != null) 'failed': failed!.toJson(),
     'nightly': nightly,
     if (restore != null) 'restore': restore!.toJson(),
+    if (storage != null) 'storage': storage!.toJson(),
+    if (fetching != null) 'fetching': fetching!.toJson(),
   };
 }
 

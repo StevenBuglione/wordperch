@@ -1,8 +1,16 @@
 #![expect(clippy::expect_used, reason = "contract tests fail by panicking")]
 
+mod choices;
+
 use bytes::Bytes;
 
 use crate::{FOLDER, Failure, Storage, Upload};
+
+pub use choices::{
+    a_changed_key_keeps_the_copies_and_another_bucket_starts_over,
+    a_new_recovery_key_replaces_the_old_one_once_it_is_confirmed,
+    nothing_is_copied_until_the_recovery_key_is_confirmed,
+};
 
 fn named(name: &str) -> String {
     format!("{FOLDER}contract/{name}")
@@ -144,4 +152,24 @@ pub async fn every_rule(storage: &dyn Storage, part: usize) {
     giving_up_leaves_nothing_and_keeps_finished_files(storage).await;
     deleting_takes_one_file_and_is_fine_twice(storage).await;
     names_outside_the_folder_are_refused(storage).await;
+}
+
+#[macro_export]
+macro_rules! backup_storage_choices_contract {
+    ($db:ty, $choices:ty, $fresh:expr) => {
+        #[test]
+        fn nothing_is_copied_until_the_recovery_key_is_confirmed() {
+            $crate::contract::nothing_is_copied_until_the_recovery_key_is_confirmed::<$db, $choices>(&$fresh);
+        }
+
+        #[test]
+        fn a_changed_key_keeps_the_copies_and_another_bucket_starts_over() {
+            $crate::contract::a_changed_key_keeps_the_copies_and_another_bucket_starts_over::<$db, $choices>(&$fresh);
+        }
+
+        #[test]
+        fn a_new_recovery_key_replaces_the_old_one_once_it_is_confirmed() {
+            $crate::contract::a_new_recovery_key_replaces_the_old_one_once_it_is_confirmed::<$db, $choices>(&$fresh);
+        }
+    };
 }

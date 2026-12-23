@@ -277,4 +277,5 @@ async fn run_backup<S: Services>(api: &Arc<Api<S>>, run: Run) {
         tracing::warn!(%error, "A backup's end could not be recorded");
     }
     api.alerts.look();
+    api.copies.look();
 }

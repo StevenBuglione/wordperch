@@ -19,6 +19,7 @@ files=(flake.nix flake.lock)
 if [[ $kind == source ]]; then
   files+=(Cargo.toml Cargo.lock .cargo/config.toml VERSION crates tools/board xtask plugins/wit plugins/kavita/wordperch-kavita.wasm
     plugins/voice-agents/realtime/wordperch-realtime.wasm
+    plugins/s3-storage/s3-storage.wasm
     # The digests of the packages this repository builds, which run without the developer setting (#309).
     plugins/fixtures/SHA256SUMS
     # The plugin shelf (#316): its catalog, plugins/shelf/blocked.json and links to packages, which are added below.

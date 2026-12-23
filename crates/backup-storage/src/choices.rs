@@ -234,7 +234,7 @@ fn sent(db: &Connection, set: &str, copy: &Sent) -> Result<bool> {
 
 fn failed(db: &Connection, problem: Problem, now: i64) -> Result<()> {
     db.execute(
-        "UPDATE backup_storage SET failure=?,failed_since=coalesce(failed_since,?)",
+        "UPDATE backup_storage SET failure=?1,failed_since=coalesce(failed_since,?2),tried_at=?2",
         params![problem.name(), now],
     )?;
     Ok(())

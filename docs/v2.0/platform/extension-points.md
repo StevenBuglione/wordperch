@@ -122,7 +122,7 @@ can't change what a reviewed app does. The rules and the checklist are in [App s
 |---|---|---|
 | Library and AI providers from plugins | #89, #96 | #209, #191: opening those contracts from plugin components. Their WIT worlds (`library-provider.wit`, `provider.wit`) are test-only today, run by the contract kits. |
 | A combined voice mode: speech recognition, any harness and a reading voice | #104, #311 | A speech recognition contract. The design is in [Voice agents](voice-agents.md#a-combined-mode-for-later). |
-| Sign-in (OIDC), search and embeddings, backup targets, notification channels, content sources | #106's list | A first plugin that needs one, then a contract with its own contract suite. |
+| Sign-in (OIDC), search and embeddings, notification channels, content sources | #106's list | A first plugin that needs one, then a contract with its own contract suite. |
 | Home rows from plugins | #99 | The household Home rows ([Home rows](home-rows.md)) and a view slot on phones. |
 | Selection actions, study activities, whole screens, themes | #106's list | Each needs a store review under #105. Themes would be tokens and fonts only. |
 | Data scopes (`notes:read`, `highlights:propose`, `history:read`) | #88 | A slot that reads or proposes those, with the spoiler fence's rule for it. |

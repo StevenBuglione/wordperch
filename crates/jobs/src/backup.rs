@@ -114,6 +114,18 @@ pub fn destination(directory: &Path, seconds: i64, origin: Origin) -> PathBuf {
     }
 }
 
+pub fn adopt(directory: &Path, folder: &Path, made_at: i64) -> io::Result<String> {
+    let target = destination(directory, made_at, Origin::Manual);
+    let name = target
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or(io::ErrorKind::InvalidFilename)?
+        .to_owned();
+    fs::rename(folder, &target)?;
+    fs::File::open(directory)?.sync_all()?;
+    Ok(name)
+}
+
 fn ended(error: &SnapshotError) -> Ended {
     match error {
         SnapshotError::Io(_) => Ended::Failed("backup_write_failed"),

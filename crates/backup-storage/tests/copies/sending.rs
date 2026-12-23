@@ -213,7 +213,7 @@ async fn a_changed_shortened_or_swapped_file_is_refused() {
     assert_eq!(one.len(), two.len());
     shelf.put(small[0], two);
     shelf.put(small[1], one.clone());
-    assert_eq!(server.fetched(&shelf, &copy).await.err(), Some(Problem::Changed));
+    assert_eq!(server.fetched(&shelf, &copy).await.err(), Some(Problem::Damaged));
     shelf.put(small[1], shelf.bytes(small[0]));
     shelf.put(small[0], one);
 
@@ -357,7 +357,7 @@ async fn a_failed_fetch_leaves_nothing_behind() {
     let copy = server.found(&shelf).await.expect("copies").remove(0).copy;
     assert_eq!(
         server.fetched(&shelf, &copy).await.err(),
-        Some(Problem::Changed),
+        Some(Problem::Damaged),
         "not a real database"
     );
     shelf.suffers(|asked| asked.name.contains("/books/").then_some(Failure::Unreachable));

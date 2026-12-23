@@ -86,6 +86,7 @@ pub fn paths() -> Vec<&'static PathItem> {
         books::xray::PATHS,
         admin::setup::PATHS,
         admin::upkeep::PATHS,
+        admin::copies::PATHS,
         admin::overview::PATHS,
         admin::recipes::PATHS,
         admin::readers::PATHS,
