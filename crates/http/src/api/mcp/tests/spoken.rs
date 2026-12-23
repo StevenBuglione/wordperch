@@ -207,6 +207,13 @@ fn ahead(db: &rusqlite::Connection) -> Ahead {
     <Tested as Services>::AiVoice::ahead::<crate::Ports<Tested>>(db, "r1", "e1").unwrap()
 }
 
+fn asked_again_every_second() -> Limits {
+    Limits {
+        recheck: 1,
+        ..Limits::default()
+    }
+}
+
 impl<W: Stage> Spoken<W> {
     async fn saving(world: W, thread: Option<&str>) -> Self {
         let mut asked =
@@ -265,10 +272,7 @@ impl<W: Stage> Spoken<W> {
             numbered: true,
             reading: reading(world.api(), book.is_some()),
             live: true,
-            limits: Limits {
-                recheck: 1,
-                ..Limits::default()
-            },
+            limits: asked_again_every_second(),
         };
         let (to, incoming) = mpsc::channel(16);
         let (outgoing, from) = mpsc::unbounded_channel();
@@ -427,33 +431,6 @@ async fn a_reader_asks_aloud_for_a_chapter_and_hears_it_is_done_only_after_the_a
 }
 
 #[tokio::test]
-async fn a_call_ends_when_ai_is_turned_off_for_its_reader() {
-    let mut spoken = Spoken::begin(Some(LANTERN)).await;
-    spoken.reader_says("Who rings the bell?").await;
-    spoken
-        .world
-        .db
-        .execute_batch(
-            "INSERT INTO reader_permission(principal_id,updated_at) VALUES('r1',1) ON CONFLICT DO NOTHING;
-             UPDATE reader_permission SET intelligence=0 WHERE principal_id='r1';",
-        )
-        .unwrap();
-    let dropped = spoken.until("dropped").await.pop().unwrap();
-    assert_eq!(
-        (&dropped["code"], &dropped["reason"]),
-        (&json!("permission_denied"), &json!(voice::AI_OFF))
-    );
-    let ended = spoken.until("ended").await.pop().unwrap();
-    assert_eq!(ended["reason"], "dropped");
-    let problem: String = spoken
-        .world
-        .db
-        .query_row("SELECT problem FROM ai_task WHERE kind='talk'", [], |row| row.get(0))
-        .unwrap();
-    assert_eq!(problem, "permission_denied");
-}
-
-#[tokio::test]
 async fn an_action_the_app_couldnt_do_is_never_reported_as_done() {
     let mut spoken = Spoken::begin(Some(LANTERN)).await;
     spoken.reader_says("Go to chapter one.").await;
@@ -561,6 +538,7 @@ async fn a_conversation_about_no_book_has_no_book_no_pictures_and_no_actions() {
 }
 
 mod alone;
+mod ended;
 mod private_books;
 mod recorded;
 mod remembering;

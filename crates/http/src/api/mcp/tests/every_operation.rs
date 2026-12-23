@@ -281,6 +281,13 @@ fn answers(standing: &Standing) -> Said {
         .collect()
 }
 
+fn finish(runtime: tokio::runtime::Runtime, world: World) {
+    let entered = runtime.enter();
+    drop(world);
+    drop(entered);
+    runtime.shutdown_timeout(Duration::from_secs(30));
+}
+
 fn runtime() -> tokio::runtime::Runtime {
     tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -302,7 +309,7 @@ fn answers_to(standing: &Standing, paths: &[&'static PathItem]) -> Said {
             out.push((item.path, operation, said));
         }
     }
-    runtime.shutdown_background();
+    finish(runtime, world);
     out
 }
 
@@ -330,7 +337,7 @@ fn needs_an_admin_or_their_device(operation: &Operation) -> bool {
 }
 
 fn administers(operation: &Operation) -> bool {
-    operation.needs.permission().is_some_and(|needed| needed.administers())
+    operation.needs.permission().is_some_and(Permission::administers)
 }
 
 #[test]

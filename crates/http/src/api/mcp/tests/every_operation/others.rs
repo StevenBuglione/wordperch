@@ -107,7 +107,7 @@ fn reached(paths: &[&'static PathItem]) -> Vec<String> {
             }
         }
     }
-    runtime.shutdown_background();
+    finish(runtime, world);
     found
 }
 
