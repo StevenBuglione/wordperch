@@ -13,6 +13,8 @@ mod app_server;
 mod delay;
 #[path = "../../../plugins/samples/hello-talk/src/service.rs"]
 mod hello_talk;
+#[path = "intelligence_voice/live.rs"]
+mod live;
 #[path = "intelligence_voice/samples.rs"]
 mod samples;
 #[path = "intelligence_voice/sessions.rs"]

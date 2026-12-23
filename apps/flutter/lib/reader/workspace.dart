@@ -20,6 +20,11 @@ import 'book_route.dart';
 import 'chat/ask_workspace.dart';
 import 'collection_chrome.dart';
 import 'components.dart';
+import 'composer/dock.dart';
+import 'composer/hub.dart';
+import 'composer/listening_capsule.dart';
+import 'composer/page.dart';
+import 'composer/switch.dart';
 import 'desktop_escape.dart';
 import 'destinations.dart';
 import 'details.dart';
@@ -30,6 +35,7 @@ import 'inbox.dart';
 import 'intelligence/activity_button.dart';
 import 'library_session.dart';
 import 'listening_dock.dart';
+import 'live/call_strip.dart';
 import 'lock/scope.dart';
 import 'mini_player.dart';
 import 'nested_phone_bar.dart';
@@ -53,6 +59,7 @@ import 'shelf_player.dart';
 import 'shelves.dart';
 import 'tablet_sidebar.dart';
 import 'tv_link.dart';
+import 'workspace_control.dart';
 import 'workspace_frame.dart';
 import 'workspace_links.dart';
 
@@ -78,7 +85,16 @@ class Workspace extends StatefulWidget {
   State<Workspace> createState() => _Workspace();
 }
 
-class _Workspace extends State<Workspace> {
+class _Workspace extends State<Workspace> implements WorkspaceControl {
+  @override
+  ListeningItem? get reading => listening.item;
+  @override
+  void listen(CatalogBook book) => unawaited(read(book, null, null, true));
+  @override
+  void stopListening() => unawaited(listening.finish());
+  @override
+  void showChat() => tab(Destination.ask);
+
   late final session = LibrarySession(widget.access, widget.reader);
   Timer? watcher;
   static const _inbox = MethodChannel('wordperch/inbox');
@@ -110,7 +126,17 @@ class _Workspace extends State<Workspace> {
   );
   final search = SearchRoute();
   final listening = ListeningDock();
-  late final shelfChanges = Listenable.merge([listening, session.readingSpot]);
+  final calling = ValueNotifier(false);
+  late final shelfChanges = Listenable.merge([
+    listening,
+    session.readingSpot,
+    calling,
+  ]);
+
+  void called() {
+    calling.value = _hub?.live.on.value ?? false;
+    changedSpot();
+  }
 
   void changedSpot() {
     if (mounted) setState(() {});
@@ -119,7 +145,20 @@ class _Workspace extends State<Workspace> {
   final dockKey = GlobalKey();
   Destination? searchOrigin;
   bool sidebar = false;
+  ChatHub? _hub;
+  ChatHub get hub => _hub ??= ChatHub(
+    context,
+    session,
+    opened: rememberChat,
+    listening: listening,
+    read: (book) => unawaited(read(book)),
+  )..live.on.addListener(called);
+
   void selectTab(Destination next) {
+    if (newChat && next == Destination.ask && selected == next) {
+      hub.desk.writing.value = true;
+      return;
+    }
     if (next == Destination.library && search.searching) {
       selectLink(const ReaderLocation(['library'], 'Library'));
     } else {
@@ -329,6 +368,29 @@ class _Workspace extends State<Workspace> {
     bool askNow = false,
   }) async {
     if (!widget.reader.canAsk) return;
+    if (newChatOn(context)) {
+      final location = id == null
+          ? ReaderLocation(['ask', ?book?.id], 'Ask')
+          : ReaderLocation(['chats', id], 'Chats');
+      if (Navigator.of(context).canPop()) {
+        await showPage<void>(
+          context,
+          ChatRoute(
+            session,
+            thread: id,
+            book: book,
+            question: question,
+            askNow: askNow,
+          ),
+          location: location,
+        );
+        return;
+      }
+      if (showingHistory) showHistory(false);
+      tab(Destination.ask);
+      await hub.start(id, book: book, question: question, askNow: askNow);
+      return;
+    }
     await showPage<void>(
       context,
       Scaffold(
@@ -458,6 +520,9 @@ class _Workspace extends State<Workspace> {
     if (_android) _inbox.setMethodCallHandler(null);
     routes?.visit = null;
     session.readingSpot.removeListener(changedSpot);
+    _hub?.live.on.removeListener(called);
+    _hub?.dispose();
+    calling.dispose();
     listening.dispose();
     session.dispose();
     super.dispose();
@@ -519,6 +584,9 @@ class _Workspace extends State<Workspace> {
       );
 
   ShelfPlayer? shelfPlayer(BuildContext c, {GlobalKey? key}) {
+    if (_hub?.live case final live? when calling.value) {
+      return CallStrip(session, live, key: key);
+    }
     final item = listening.visibleItem;
     if (item != null) return mini(item, key: key);
     final spot = session.readingSpot.value;
@@ -859,6 +927,25 @@ class _Workspace extends State<Workspace> {
         person,
       ),
     ),
+    Destination.ask when newChatOn(context) => ListenableBuilder(
+      listenable: listening,
+      builder: (context, _) => ChatPage(
+        hub.desk,
+        active: selected == Destination.ask,
+        history: showingHistory,
+        toggleHistory: showHistory,
+        models: () => unawaited(hub.models()),
+        playing: switch (listening.item) {
+          null => null,
+          final item => ListeningCapsule(
+            session,
+            item,
+            () => unawaited(read(item.book, null, null, true)),
+          ),
+        },
+        safeBottom: widget.safeBottom,
+      ),
+    ),
     Destination.ask => AskWorkspace(
       session,
       active: selected == Destination.ask,
@@ -992,6 +1079,36 @@ class _Workspace extends State<Workspace> {
       toggleSidebar: () => setState(() => sidebar = !sidebar),
       player: player?.atCollapse,
       back: back,
+      chatBar: chats && newChatOn(context)
+          ? (dock) => ChatDock(
+              hub.desk,
+              active: selected == Destination.ask,
+              labels: prefs.enabled('labels'),
+              safeBottom: widget.safeBottom,
+              dock: dock,
+              talk: hub.talk,
+              live: hub.live,
+              tabs: [
+                for (final item in Destination.visible(
+                  prefs,
+                  phone: true,
+                  chats: chats,
+                ))
+                  (
+                    title: item.title(context.words),
+                    icon: item.icon,
+                    open: () => selectTab(item),
+                    selected: item == Destination.ask,
+                  ),
+                (
+                  title: context.words.appTabSearch,
+                  icon: Icons.search,
+                  open: findBooks,
+                  selected: false,
+                ),
+              ],
+            )
+          : null,
     );
     if (!d.browserTools) return frame;
     return DesktopEscape(

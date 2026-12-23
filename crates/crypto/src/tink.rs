@@ -401,16 +401,14 @@ mod tests {
 
     #[test]
     fn a_key_that_appears_meanwhile_wins() {
-        for linked in [true, false] {
+        type Link = fn(&Path, &Path) -> io::Result<()>;
+        let links: [Link; 2] = [|draft, path| fs::hard_link(draft, path), unsupported];
+        for link in links {
             let dir = tempfile::tempdir().unwrap();
             let path = dir.path().join("key");
             let placed = place_first_key(&path, |draft, path| {
                 fs::write(path, b"another server's key").unwrap();
-                if linked {
-                    fs::hard_link(draft, path)
-                } else {
-                    unsupported(draft, path)
-                }
+                link(draft, path)
             });
             assert_eq!(placed.unwrap(), FirstKey::AlreadyThere);
             assert_eq!(fs::read(&path).unwrap(), b"another server's key");

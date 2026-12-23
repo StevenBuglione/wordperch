@@ -1,0 +1,187 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/catalog.dart';
+import '../../data/free_models.dart';
+import '../../domain/chat_attachment.dart';
+import '../../kit.dart';
+import '../chat/phone_sheet.dart';
+import '../chat/terms.dart';
+import '../i18n/language.dart';
+import '../intelligence/accounts.dart';
+import '../library_session.dart';
+import '../listening_dock.dart';
+import '../live/talk.dart';
+import 'desk.dart';
+import 'dock.dart';
+import 'extras.dart';
+import 'model_picker.dart';
+import 'page.dart';
+
+class ChatHub {
+  ChatHub(
+    this.context,
+    this.session, {
+    this.opened,
+    this.listening,
+    this.read,
+  }) {
+    desk.chat.addListener(_remember);
+  }
+  final BuildContext context;
+  final LibrarySession session;
+  final ValueChanged<String>? opened;
+  final ListeningDock? listening;
+  final ValueChanged<CatalogBook>? read;
+  String? _last;
+  late final desk = ChatDesk(
+    session,
+    consent: consent,
+    connect: connect,
+    phrase: phrase,
+  );
+  late final live = LiveTalk(desk, listening: listening, read: read);
+
+  void _remember() {
+    final id = desk.chat.thread?['id'] as String?;
+    if (id == null || id == _last) return;
+    _last = id;
+    opened?.call(id);
+  }
+
+  String phrase(ChatAction action) => switch (action) {
+    ChatAction.recap => context.words.composerSayRecap,
+    ChatAction.quiz => context.words.composerSayQuiz,
+    ChatAction.people => context.words.composerSayPeople,
+    ChatAction.explain => context.words.composerSayExplain,
+  };
+
+  Future<bool> consent() =>
+      reviewTerms(context, FreeModels(session.api, session.reader.id));
+
+  Future<void> connect() async {
+    desk.focus.unfocus();
+    await showChatSheet<void>(
+      context,
+      context.words.composerConnect,
+      (_) => IntelligenceAccounts(session, fromChat: true, embedded: true),
+    );
+    await desk.chat.refreshModels();
+  }
+
+  Future<void> models() async {
+    if (desk.chat.busy) return;
+    desk.focus.unfocus();
+    final models = desk.chat.models;
+    if (models == null) return desk.chat.refreshModels();
+    final picked = await pickModel(
+      context,
+      models,
+      desk.chat.selected?.id,
+      thinking: ChatExtras.of(context)?.thinking,
+      leaving: desk.moved,
+    );
+    if (picked == null) return;
+    if (picked.connect) return connect();
+    final model = picked.model;
+    if (model == null || model.free && !await consent()) return;
+    await desk.chat.choose(model);
+  }
+
+  void talk() => live.start(context);
+
+  Future<void> start(
+    String? id, {
+    CatalogBook? book,
+    String? question,
+    bool askNow = false,
+  }) async {
+    if (id != null) return desk.open(id);
+    desk.fresh(book);
+    if (question == null) return;
+    if (!askNow) return desk.write(question);
+    if (desk.chat.models == null) await desk.chat.refreshModels();
+    await desk.send(words: question);
+  }
+
+  void dispose() {
+    desk.chat.removeListener(_remember);
+    live.dispose();
+    desk.dispose();
+  }
+}
+
+class ChatRoute extends StatefulWidget {
+  const ChatRoute(
+    this.session, {
+    this.thread,
+    this.book,
+    this.question,
+    this.askNow = false,
+    super.key,
+  });
+  final LibrarySession session;
+  final String? thread, question;
+  final CatalogBook? book;
+  final bool askNow;
+
+  @override
+  State<ChatRoute> createState() => _ChatRouteState();
+}
+
+class _ChatRouteState extends State<ChatRoute> {
+  late final hub = ChatHub(context, widget.session);
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(
+      hub.start(
+        widget.thread,
+        book: widget.book,
+        question: widget.question,
+        askNow: widget.askNow,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    hub.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Tones.of(context).navigationCanvas,
+    body: SafeArea(
+      minimum: const EdgeInsets.only(bottom: 10),
+      child: Stack(
+        fit: StackFit.expand,
+        clipBehavior: Clip.none,
+        children: [
+          ChatPage(
+            hub.desk,
+            active: true,
+            history: false,
+            toggleHistory: null,
+            back: () => Navigator.maybePop(context),
+            models: () => unawaited(hub.models()),
+            safeBottom: 0,
+          ),
+          ChatDock(
+            hub.desk,
+            active: true,
+            tabs: const [],
+            labels: false,
+            safeBottom: 0,
+            dock: (_) => null,
+            talk: hub.talk,
+            live: hub.live,
+          ),
+        ],
+      ),
+    ),
+  );
+}

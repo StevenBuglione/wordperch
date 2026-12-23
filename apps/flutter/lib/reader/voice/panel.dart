@@ -111,7 +111,7 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
             align: TextAlign.center,
           ),
           if (!short) TalkWave(listening || talk.phase == TalkPhase.answering),
-          if (listening)
+          if (talk.microphoneOpen)
             Center(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -178,11 +178,19 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
             children: [
               if (talk.canSpeak)
                 _control(
-                  context.words.studyVoiceSpeak,
-                  Icons.mic_outlined,
+                  talk.muted
+                      ? context.words.voiceUnmute
+                      : context.words.studyVoiceSpeak,
+                  talk.muted ? Icons.mic_off_outlined : Icons.mic_outlined,
                   talk.speak,
                 ),
-              if (listening)
+              if (talk.canMute)
+                _control(
+                  context.words.studyVoiceMute,
+                  Icons.mic_outlined,
+                  talk.mute,
+                ),
+              if (listening && !talk.continuous)
                 _control(
                   context.words.studyVoiceStopListening,
                   Icons.mic_off_outlined,
@@ -245,6 +253,8 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
           text(
             talk.simulated
                 ? context.words.voiceSamplePrivacy
+                : talk.continuous
+                ? talk.privacy(context.words)
                 : context.words.studyVoicePrivacy,
             13,
             color: muted,

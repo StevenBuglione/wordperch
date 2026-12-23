@@ -138,12 +138,14 @@ class StudioLibrary {
     };
   }
 
-  Api open({required bool tv}) => fixture(
-    tv: tv,
-    strict: false,
-    intercept: handle,
-    ask: state != 'restricted',
-  );
+  Api open({required bool tv, http.Client Function(http.Client)? wrap}) =>
+      fixture(
+        wrap: wrap,
+        tv: tv,
+        strict: false,
+        intercept: handle,
+        ask: state != 'restricted',
+      );
 
   Future<http.Response?> handle(http.Request r) async {
     final path = r.url.path
