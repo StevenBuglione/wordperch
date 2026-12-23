@@ -160,6 +160,29 @@ fn a_turns_tools_are_named_and_titled() {
 }
 
 #[test]
+fn antigravitys_voice_loads_every_tool_a_turn_may_offer_up_front() {
+    let source = include_str!("../../../plugins/harnesses/antigravity/plugin.json");
+    let plugin: Value = serde_json::from_str(source).unwrap();
+    let files = &plugin["harness"]["terminal"]["files"];
+    let loaded = &files[".gemini/config/mcp_config.json"]["mcpServers"]["wordperch"]["tools"];
+    for name in tools::turn_names(Offers { passage: true, ..ALL }) {
+        assert_eq!(loaded[name]["eager"], true, "{name}");
+    }
+}
+
+#[test]
+fn a_turns_tools_fit_what_antigravity_loads_up_front() {
+    let list = tools::tool_list(&tools::turn_tools(Offers { passage: true, ..ALL }));
+    let listed = list["tools"].as_array().unwrap();
+    let size: usize = listed
+        .iter()
+        .map(|tool| ["name", "description", "inputSchema"].map(|field| tool[field].to_string().len()))
+        .map(|sizes| sizes.iter().sum::<usize>())
+        .sum();
+    assert!(size < 14_000, "{size}");
+}
+
+#[test]
 fn an_agent_is_offered_actions_only_while_the_reader_can_be_moved() {
     let acts = [
         "pause_reading",

@@ -350,10 +350,24 @@ The owner chose to keep the Antigravity connection in their Google Account after
 | Libraries | Seven files from Debian's `libc6` package, pinned by SHA-256. |
 | Start | `agy acp --disable-telemetry --include-default-customizations=false --sandbox` for an answer or a model list. `agy login --no-browser`, `agy login --status` and `agy logout` for the account. |
 | Settings | Written before every start: `toolPermission` strict, `useG1Credits` off, only `mcp(wordperch/*)` allowed, and deny rules for files, web, commands and unsandboxed work. |
-| Tools | By default the program loads MCP tools late, through its own `call_mcp_tool`, which would hide the tool's name from WordPerch. A plain file stands where it would write the tool schemas, because Google documents that tools then load at once. `call_mcp_tool` itself is refused, so if this is wrong, answers fail instead of running an unchecked tool. |
+| Tools | WordPerch asks for its tools to be loaded at once: `eagerMcpServers` in ACP's `session/new` for typed chat, and `eager` per tool in `mcp_config.json` for voice. A plain file stands where the program would write tool schemas, because Google documents that tools then load at once too. A tool still reached late, through the program's own `call_mcp_tool`, counts as WordPerch's only if the call names our server and a tool we offered. See [how a tool call is checked](#how-antigravitys-tool-calls-are-checked). |
 | Model | Set through ACP and confirmed before the prompt. A session in any mode but `default` is refused. |
 | Hosts | `daily-cloudcode-pa`, `aicode`, `oauth2` and `www`, all on `googleapis.com`. The telemetry host is left out. |
 | Voice | Off, and [only for the server's owner](#antigravitys-live-voice). |
+
+##### How Antigravity's tool calls are checked
+
+Over ACP the program names each call in `name`, with its input in `rawInput`. Its `title` is display text that a command can imitate, so WordPerch never reads it.
+
+- The program asks before it runs each of WordPerch's tools. WordPerch allows that one call, once, and only if it names a tool offered for this answer. The server checks the same thing again before the reply leaves, through [`$allowance`](../platform/harness-contract.md#allowing-one-of-wordperchs-tools).
+- Every other tool is denied when the program asks. The answer goes on without it.
+- A tool that isn't WordPerch's and completed anyway ends the answer. The program runs a few of its own without asking, such as `search_web`.
+- The log and the diagnostics name the tool only if it is in the fixed list of the program's own tools. Anything else is `other`.
+- The reader is told that the model tried something WordPerch doesn't allow, and can ask again.
+
+CLI 1.5.29 ignores the permission rules in `settings.json` over ACP; [1.5.30 fixes that](https://antigravity.google/changelog). Until the pinned program is updated, the answer to each request and the container are what keep its own tools out of a typed chat.
+
+These forms come from public recordings of CLI 1.5.27 and 1.6.1, replayed with made-up words in `crates/plugins/tests/antigravity_forms.rs`. They haven't been recorded from 1.5.29 on a WordPerch server.
 
 #### Antigravity's live voice
 

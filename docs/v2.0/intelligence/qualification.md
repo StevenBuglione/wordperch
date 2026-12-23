@@ -622,7 +622,7 @@ These install results still hold, because they concern the binary, not a run:
 | Download address and checksum | From Google | [Release manifest](https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.29/manifest.json), SHA-512, both processors. Never downloaded here. |
 | Sign-in with a pasted code, wrong code, status, sign-out and deleted volume | Stand-in only | `each_reader_signs_in_with_a_pasted_code_and_signs_out_alone` |
 | Model names and choice | Stand-in only | `a_chat_answers_with_wordperchs_tools_and_the_chosen_model` |
-| Only WordPerch's tools | Stand-in only | `a_tool_that_is_not_wordperchs_ends_the_answer`, and the plugin's own tests |
+| Only WordPerch's tools | **Failed live with plugin 1.1.1**, December 23, 2026. 1.1.2 is tested with a stand-in and public recordings only | `a_tool_that_is_not_wordperchs_is_denied_and_ends_the_answer_only_if_it_ran`, `crates/plugins/tests/antigravity_forms.rs`, and the plugin's own tests |
 | Cancellation, dropped connection, revoked account | Stand-in only | `stopping_an_answer_ends_the_container`, `a_dropped_connection_is_not_an_answer`, `a_revoked_or_signed_out_account_asks_for_a_sign_in` |
 | Container limits, hosts and settings files | Stand-in engine only | `the_sandbox_reaches_only_the_declared_hosts`, `the_programs_settings_are_written_before_it_starts` |
 | Agreement before anything is sent | Enforced and tested | `nothing_connects_or_answers_before_an_adult_agrees` |
@@ -636,7 +636,7 @@ These install results still hold, because they concern the binary, not a run:
 Still to do, each with the owner's approval and account:
 
 1. Build the image from Google's archive on each processor, and run the canary, probe and tool-refusal checks in it.
-2. Sign in, list models, answer one synthetic passage and one chat that uses a WordPerch tool. Check the names the program gives WordPerch's tools and that they load at once. If either is wrong, every answer that needs a tool fails.
+2. Sign in, list models, answer one synthetic passage and one chat that uses a WordPerch tool. Check the names the program gives WordPerch's tools and that they load at once. Plugin 1.1.1 ended every answer that used a tool, because it read the call's title and refused the program's permission requests. 1.1.2 needs this check again.
 3. Watch which hosts are asked for. The four allowed ones are those 1.5.21 used in #70, not ones seen with this version. Confirm that telemetry stays silent over ACP.
 4. Sign out, and check whether 1.5.29 ends access at Google. Until then, assume it doesn't.
 5. Use up a quota, or find its error, so readers are told about a limit instead of a failure. Google doesn't document the code.

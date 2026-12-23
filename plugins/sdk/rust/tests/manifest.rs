@@ -32,7 +32,7 @@ fn the_probe_fixture_manifest_writes_as_before() {
 
 #[test]
 fn every_rule_has_its_words() {
-    let json = r#"{"id":"Bad","name":" ","version":"1.0","api":2,"apiMinor":4,
+    let json = r#"{"id":"Bad","name":" ","version":"1.0","api":2,"apiMinor":5,
         "description":"DESCRIPTION","permissions":["storage","storage","network:localhost","events:book.read","disk"],
         "settings":[{"key":"Key","label":""},{"key":"Key","label":"ok"}]}"#
         .replace("DESCRIPTION", &"d".repeat(401));
@@ -42,7 +42,7 @@ fn every_rule_has_its_words() {
             "id must be lowercase words separated by dots or dashes",
             "name must be 1 to 60 characters",
             "version must be semantic, such as 1.2.0",
-            "built for plugin API 2.4; this server provides 2.3",
+            "built for plugin API 2.5; this server provides 2.4",
             "description is limited to 400 characters",
             "unknown permission 'network:localhost'",
             "unknown permission 'events:book.read'",
@@ -231,6 +231,21 @@ fn a_harness_names_its_program_and_messages_and_asks_for_nothing_else() {
         }),
         Vec::<String>::new()
     );
+    let allowing = |minor: i32| {
+        manifest(match minor {
+            4 => |m| {
+                m["apiMinor"] = serde_json::json!(4);
+                m["harness"]["task"]["protocol"] =
+                    serde_json::json!({"kind": "LINES", "lines": [{"id": "$allowance"}]});
+            },
+            _ => |m| {
+                m["harness"]["task"]["protocol"] =
+                    serde_json::json!({"kind": "LINES", "lines": [{"id": "$allowance"}]});
+            },
+        })
+    };
+    assert_eq!(allowing(4), Vec::<String>::new());
+    assert_eq!(allowing(1), ["$allowance in a harness protocol needs \"apiMinor\": 4"]);
     assert_eq!(
         manifest(|m| {
             m["apiMinor"] = serde_json::json!(3);
@@ -256,7 +271,7 @@ fn a_harness_names_its_program_and_messages_and_asks_for_nothing_else() {
     assert_eq!(
         manifest(|m| m["harness"]["task"]["protocol"] = serde_json::json!({"kind": "LINES", "lines": [{"id": "$all"}]})),
         [
-            "harness.task.protocol.lines[0] has an unknown placeholder '$all'; use $text, $number, $id, $refusal, $action, $function, $toolsUrl or $toolsToken"
+            "harness.task.protocol.lines[0] has an unknown placeholder '$all'; use $text, $number, $id, $refusal, $allowance, $action, $function, $toolsUrl or $toolsToken"
         ]
     );
 }
