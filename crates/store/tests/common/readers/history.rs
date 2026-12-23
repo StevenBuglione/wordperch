@@ -413,4 +413,13 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             "INSERT INTO voice_choice VALUES('alice','server','alto',1700002100)",
         ],
     ),
+    (
+        100,
+        &[
+            "INSERT INTO reader_note_place VALUES('note-1','harbor-e','c1.xhtml',0,10,'The harbor',1)",
+            "INSERT INTO reader_note_place(note_id, edition_id) VALUES('card-1','night-e')",
+            "INSERT INTO reader_open_edition VALUES('alice','harbor','harbor-e',1700002200)",
+            "UPDATE reading_checkpoint SET section_only=1 WHERE principal_id='bob'",
+        ],
+    ),
 ];

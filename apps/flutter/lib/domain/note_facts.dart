@@ -89,9 +89,10 @@ class NoteFacts {
   String get quote => note['quote'] as String? ?? '';
   int get time => note['createdAt'] as int? ?? 0;
   bool get unplaced => note['placement'] == 'review';
+  bool get elsewhere => anchoredElsewhere(note);
   String get location {
     final raw = note['chapter']?.toString().trim() ?? '';
-    if (unplaced ||
+    if (elsewhere ||
         raw.contains('/') ||
         raw.toLowerCase().contains('.htm') ||
         raw.endsWith('.md')) {
@@ -150,7 +151,7 @@ class NoteFacts {
         radix: 10,
       ) ??
       0x7fffffff;
-  PassageKey? get passage => !unplaced && placedPassage(note)
+  PassageKey? get passage => !elsewhere && placedPassage(note)
       ? (source, note['href'] as String, quote)
       : null;
   late final topics = _words

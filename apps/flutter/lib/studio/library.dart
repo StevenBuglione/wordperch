@@ -42,7 +42,10 @@ class StudioLibrary {
   final printed = PrintedSamples();
   final String state;
   final covers = Covers();
-  late final notes = SampleNotebook(state == 'empty' || state == 'unshared');
+  late final notes = SampleNotebook(
+    state == 'empty' || state == 'unshared',
+    carried: state == 'edition',
+  );
   final chats = SampleChats();
   final _reading = SampleReadingActions();
   final _owner = SampleOwner();
@@ -57,7 +60,9 @@ class StudioLibrary {
       ? {}
       : {'minutesPerDay': 15, 'booksPerYear': 12, 'revision': 1};
 
-  final _places = <String, Json>{};
+  late final _places = <String, Json>{
+    if (state == 'edition') 'test': {'href': 'b', 'offset': 0, 'revision': 1},
+  };
   final _talk = SampleTalk();
   late final _organize = SampleBookLists(books, _places);
   var _failed = false;
@@ -743,7 +748,12 @@ class StudioLibrary {
       'sourceSha256': 'sample-$i',
       'textVersion': '1',
     };
-    if (path.endsWith('/prepare')) return jsonReply(copy);
+    if (path.endsWith('/prepare')) {
+      return jsonReply({
+        ...copy,
+        if (state.startsWith('edition')) 'placeNotice': 'another_edition',
+      });
+    }
     if (path.endsWith('/markup')) {
       final href = request.url.queryParameters['href'];
       final section = href?.length == 1 ? 'abc'.indexOf(href!) : -1;

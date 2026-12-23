@@ -147,7 +147,6 @@ pub trait Notes<D: Db> {
         now: i64,
     ) -> Result<Note, D::Failure>;
     fn book_of(db: &D::Conn, note: &str) -> Result<String, D::Failure>;
-    fn newest_edition(db: &D::Conn, book: &str, principal: &str) -> Result<Option<String>, D::Error>;
     fn chapter(db: &D::Conn, edition: &str, href: &str) -> Result<Option<i32>, D::Error>;
     fn place(
         db: &D::Conn,
