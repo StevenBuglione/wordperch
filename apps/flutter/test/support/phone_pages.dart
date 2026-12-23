@@ -284,11 +284,11 @@ final phonePages = <PhonePage>[
     then: ['Book actions', 'Add', 'Add to collection'],
   ),
   _link('Book actions', ['book', 'test'], then: ['Book actions']),
-  _tabs('A book’s recap', ['Chats', 'A World of Tides', 'Recap']),
-  _tabs('Who’s who', ['Chats', 'A World of Tides', 'Who’s who']),
-  _tabs('A quiz', ['Chats', 'A World of Tides', 'Quiz']),
-  _tabs('Account menu', ['Account']),
-  _tabs('A chat’s models', ['Chats', 'Write a question', 'Opus 5.6']),
+  _tabs('A book’s recap', ['Chats', 'All chats', 'A World of Tides', 'Recap']),
+  _tabs('Who’s who', ['Chats', 'All chats', 'A World of Tides', 'Who’s who']),
+  _tabs('A quiz', ['Chats', 'All chats', 'A World of Tides', 'Quiz']),
+  _tabs('Settings from your picture', ['Account']),
+  _tabs('A chat’s models', ['Chats', 'Opus 5.6']),
   _link(
     'A note’s explanation',
     ['notebook'],
@@ -392,7 +392,7 @@ final phonePages = <PhonePage>[
     await t.tap('The map room');
   }),
   _tabs('Chats', ['Chats']),
-  _tabs('A new chat', ['Chats', 'Write a question']),
+  _tabs('A new chat', ['Chats', 'All chats', 'Write a question']),
   _link('All chats', ['chats']),
   PhonePage('A new chat on a page', (t) => t.show(ChatRoute(t.session))),
   PhonePage('Choose a book', (t) async {
@@ -407,16 +407,18 @@ final phonePages = <PhonePage>[
   }),
   _tabs('A chat', [
     'Chats',
+    'All chats',
     'The Last Light',
     'Is the keeper telling the truth',
   ]),
-  _tabs('A book in Chats', ['Chats', 'A World of Tides']),
+  _tabs('A book in Chats', ['Chats', 'All chats', 'A World of Tides']),
   _tabs('A book with no picture in Chats', [
     'Chats',
+    'All chats',
     'A World of Tides',
   ], state: 'missing'),
   PhonePage('What it knows', (t) async {
-    await t.tap('Chats');
+    await t.visit(['chats']);
     t.tester
         .widget<ChatsPage>(find.byType(ChatsPage))
         .enter(const BookRoom('test', 'The River Gate'));

@@ -194,7 +194,7 @@ def verify():
                 page.keyboard.press("Backspace")
                 expect(button(page, "Send")).to_have_count(0)
                 click(page, "All chats")
-            click(page, "Write a question" if page == first else "New chat")
+                click(page, "New chat")
             if page == first:
                 expect_no_composer(page)
             else:

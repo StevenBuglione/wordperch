@@ -181,7 +181,9 @@ void main() {
           await back();
           await visit('Notebook', find.text('Notebook'));
           await visit('Search', find.text('Search'));
-          await visit('Chats', find.text('Chats'));
+          await tester.tap(find.text('Chats').hitTestable().first);
+          await settle();
+          await visit('All chats', find.bySemanticsLabel('All chats'));
           await visit('A book in Chats', find.text('A World of Tides'));
           await visit('A chat', find.text('Rivers that run backwards'));
           expect(found, isEmpty);

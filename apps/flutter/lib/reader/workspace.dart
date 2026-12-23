@@ -160,19 +160,25 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   ChatRooms? _rooms;
   ChatRooms get rooms => _rooms ??= ChatRooms(hub.desk);
 
-  bool get nothingOpen {
-    if (!newChatOn(context)) return false;
-    final opened = _rooms;
-    if (opened == null) return !hub.live.on.value;
-    final desk = hub.desk;
-    return desk.empty &&
-        !desk.unsent &&
-        opened.arriving == null &&
-        !hub.live.on.value;
+  void composeChat() {
+    final composer = newChatOn(context);
+    if (!showingHistory) {
+      if (composer) hub.desk.writing.value = true;
+      return tab(Destination.ask);
+    }
+    if (composer) rooms.resume();
+    showingHistory = false;
+    tab(Destination.ask, reopen: true);
   }
 
   void selectTab(Destination next, {bool climbs = true}) {
     final again = selected == next && !session.api.isDisplay;
+    if (next == Destination.ask &&
+        displayOf(context).mobile &&
+        !session.api.isDisplay &&
+        (!again || showingHistory || newChatOn(context))) {
+      return composeChat();
+    }
     if (newChat && next == Destination.ask && again && !showingHistory) {
       hub.desk.writing.value = true;
       return;
@@ -181,7 +187,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       if (climbs) climb(context);
       return;
     }
-    if (next == Destination.ask && !again && nothingOpen) showingHistory = true;
     if (next == Destination.library && search.searching) {
       selectLink(const ReaderLocation(['library'], 'Library'));
     } else {
