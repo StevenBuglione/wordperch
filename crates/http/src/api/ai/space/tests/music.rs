@@ -1,7 +1,7 @@
 use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, header};
 use serde_json::{Value, json};
-use wordperch_mcp_api::tools::Tools as _;
+use wordperch_mcp_api::tools::{Offers, Tools as _};
 
 use super::super::super::super::mcp::{Route, serve};
 use super::script::Step;
@@ -47,7 +47,12 @@ async fn no_model_hears_what_plays_or_which_music_goes_with_a_book() {
     let world = World::new();
     listens(&world);
     world.read(ANN, "e1", "one", 900);
-    let tools = <Tested as Services>::McpTools::turn_names(true, true);
+    let tools = <Tested as Services>::McpTools::turn_names(Offers {
+        book: true,
+        acts: true,
+        chats: true,
+        passage: false,
+    });
     assert!(tools.len() > 10, "{tools:?}");
     for book in [Some(BOOK), None] {
         let thread = world.chat_about(ANN, book).await;

@@ -8,13 +8,13 @@ use crate::{Services, Tested};
 const CHAPTERS: [&str; 2] = ["zephyr-arrives.xhtml", "zephyr-leaves.xhtml"];
 const MARKS: [&str; 6] = ["zephyr", BOOK, "Lantern", "edition-9", "chapter", ANN];
 
-#[tokio::test]
-async fn a_plugin_is_told_nothing_of_the_book_or_its_chapters() {
+async fn heard_with(more: &str) -> Vec<String> {
     let world = World::with("hello-remote", &[ANN]).await;
     let [arrives, leaves] = CHAPTERS;
     let edition = format!(
         "INSERT INTO reading_edition(id,series_id,source_sha256,text_version) VALUES('edition-9','{BOOK}','s9','v');
-         INSERT INTO reading_resource VALUES('edition-9','{arrives}','Zephyr.','x'),('edition-9','{leaves}','Lantern.','x');"
+         INSERT INTO reading_resource VALUES('edition-9','{arrives}','Zephyr.','x'),('edition-9','{leaves}','Lantern.','x');
+         {more}"
     );
     let store = world.api.store().unwrap();
     let added = store.write(|tx| -> wordperch_store::Result<()> { Ok(tx.execute_batch(&edition)?) });
@@ -44,9 +44,14 @@ async fn a_plugin_is_told_nothing_of_the_book_or_its_chapters() {
     world.get(ANN, &format!("{path}?edition=edition-9")).await;
     world.get(ANN, &player).await;
 
-    let heard = world.service.heard();
+    let address = world.service.address().trim_start_matches("http://");
+    let heard = world.service.heard().into_iter();
+    heard.map(|request| request.replace(address, "service")).collect()
+}
+
+fn tells_nothing(heard: &[String]) {
     assert!(heard.iter().any(|one| one.contains(QUIET)), "{heard:?}");
-    for request in &heard {
+    for request in heard {
         let lower = request.to_lowercase();
         let found: Vec<&str> = MARKS
             .into_iter()
@@ -54,6 +59,20 @@ async fn a_plugin_is_told_nothing_of_the_book_or_its_chapters() {
             .collect();
         assert!(found.is_empty(), "the plugin's service heard {found:?}: {request}");
     }
+}
+
+#[tokio::test]
+async fn a_plugin_is_told_nothing_of_the_book_or_its_chapters() {
+    tells_nothing(&Box::pin(heard_with("")).await);
+}
+
+#[tokio::test]
+async fn a_plugin_cant_tell_that_a_book_is_private_from_ai() {
+    let hidden =
+        format!("INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES('{ANN}','{BOOK}',1,1);");
+    let private = Box::pin(heard_with(&hidden)).await;
+    tells_nothing(&private);
+    assert_eq!(private, Box::pin(heard_with("")).await);
 }
 
 #[test]

@@ -138,7 +138,7 @@ A stream ends at once when the owner takes the reader's access away.
 
 **A music plugin is an outside party.** It gets the lists and searches a reader asks for, the track to play, and the
 playing commands. It never gets the book's title, author, chapter name or id, or the reader's place, whether or not the
-book is private.
+book is private from AI. A test plays through a private book and an open one, and the service must hear the same.
 
 - No `music` interface has a parameter for any of these. A test lists every parameter, so adding one needs a decision.
 - The server compares chapters itself. The plugin hears only "play this" or "pause".
@@ -163,6 +163,9 @@ differs from having chosen nothing, which falls back to the book's music.
 - The title is stored with the choice, so a reader still sees what it was when the file or plugin is gone. The API marks it
   as not available, and the book stays silent.
 - Music for a book is off until the reader switches it on. Choosing music doesn't switch it on. An import never does.
+- **"Use for this book" must do both.** The button in the app sends the choice and `"on": true` in one
+  `PUT /api/v2/me/books/{book}/music`, so a reader who presses it hears that music. Without `on`, the choice is saved and
+  the book stays silent. A switch for the book alone sends only `on`.
 - Choices are in the reader's export, are restored from it, and go with their account or when they forget the book.
 
 `POST /api/v2/me/books/{book}/music/chapter` says the reader moved to another chapter. The server compares the two

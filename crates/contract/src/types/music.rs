@@ -273,7 +273,7 @@ pub struct BookMusicChange {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(
         optional,
-        description = "Switches music on or off for this book. Choosing music alone doesn't."
+        description = "Switches music on or off for this book. Choosing music alone doesn't. A button that uses this music for the book sends true with the choice."
     )]
     pub on: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
