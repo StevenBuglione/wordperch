@@ -147,6 +147,7 @@ prepared::# [derive (Debug , Clone , Copy , PartialEq , Eq , Default)] pub struc
 prepared::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Section { pub href : String , pub text : String , pub sha256 : String , }
 prepared::# [derive (Debug , Clone)] pub struct Contents < 'a > { pub sections : & 'a [Section] , pub blocks : & 'a [wordperch_content :: blocks :: Block] , pub metadata : & 'a str , }
 prepared::const REUSABLE_TEXT_VERSIONS: [& str ; 3]
+prepared::impl Carried::fn place_notice (self) -> Option < String >
 prepared::trait Prepared< D : Db >
 prepared::trait Prepared< D : Db >::fn carry_over (db : & D :: Conn , principal : & str , book : & str , edition : & str , now : i64) -> Result < i32 , D :: Failure >
 prepared::trait Prepared< D : Db >::fn carry_places (db : & D :: Conn , principal : & str , book : & str , edition : & str) -> Result < Carried , D :: Failure >
