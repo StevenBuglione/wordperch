@@ -27,11 +27,14 @@ export 'api/models.g.dart'
         VoiceQuestion,
         VoiceReplies,
         VoiceServerMessage,
+        VoiceShow,
         VoiceSpeaking,
         VoiceSpeech,
         VoiceStopped,
         VoiceText,
-        VoiceUnclear;
+        VoiceTouch,
+        VoiceUnclear,
+        VoiceWorking;
 
 String encodeVoice(VoiceClientMessage message) => jsonEncode(message.toJson());
 

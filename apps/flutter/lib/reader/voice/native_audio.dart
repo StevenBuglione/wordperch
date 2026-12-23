@@ -12,9 +12,12 @@ class DeviceAudio implements VoiceAudio {
   static const _bridge = MethodChannel('wordperch/voice');
   static DeviceAudio? _owner;
   static int _next = 0;
+  static const _longestDelay = 1000;
   int? _input, _output;
   ValueChanged<Uint8List>? _receive;
   VoidCallback? _drained, _lost;
+  @override
+  int delay = 0;
 
   Future<void> _incoming(MethodCall call) async {
     if (_owner != this) return;
@@ -67,13 +70,19 @@ class DeviceAudio implements VoiceAudio {
     final id = ++_next;
     _output = id;
     _drained = drained;
-    unawaited(
-      _bridge.invokeMethod<void>('play', {'id': id, 'pcm': pcm}).catchError((
-        Object _,
-      ) {
-        if (_output == id) _done();
-      }),
-    );
+    unawaited(_play(id, pcm));
+  }
+
+  Future<void> _play(int id, Uint8List pcm) async {
+    try {
+      final late = await _bridge.invokeMethod<int>('play', {
+        'id': id,
+        'pcm': pcm,
+      });
+      delay = (late ?? 0).clamp(0, _longestDelay);
+    } on Object {
+      if (_output == id) _done();
+    }
   }
 
   @override

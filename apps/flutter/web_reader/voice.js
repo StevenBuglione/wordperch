@@ -104,6 +104,12 @@ globalThis.wordperchVoice = function () {
     }
   }
 
+  // How long after we hand sound over the reader hears it, as far as the browser can tell.
+  function delay() {
+    const late = speaker ? speaker.outputLatency || speaker.baseLatency || 0 : 0;
+    return Math.min(1000, Math.round(late * 1000));
+  }
+
   function silence() {
     ++answer;
     next = 0;
@@ -123,5 +129,5 @@ globalThis.wordperchVoice = function () {
     speaker = null;
   }
 
-  return { hear, stopHearing, play, silence, release };
+  return { hear, stopHearing, play, delay, silence, release };
 };

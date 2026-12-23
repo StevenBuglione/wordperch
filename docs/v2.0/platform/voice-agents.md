@@ -259,12 +259,37 @@ read-only `ValueListenable<LiveVoice>`:
 | `phase` | `connecting`, `listening`, `thinking`, `speaking`, `interrupted`, `muted`, `reconnecting` or `ended` |
 | `problem` | Why it is `muted` or `ended`, when the reader didn't choose it: `refused`, `microphone`, `dropped`, `away`, `unanswered` or `unheard` |
 | `muted` | Whether the microphone is closed. An answer can play while it is. |
-| `input`, `output` | How loud each side is, from 0 to 1, about ten times a second |
+| `input`, `output` | How loud each side is, from 0 to 1, 25 times a second. `input` is exactly 0 while the microphone is closed. `output` follows what the reader hears, not what has arrived. |
 | `reader`, `answer` | The newest caption of each side, with `finished` and `stopped`. `Conversation.lines` has all of them. |
 | `agent`, `voice` | Their names |
+| `working`, `chapter` | Whether the agent behind the voice is working, and the chapter it last read |
+| `orb` | One state for the whole screen, worked out from the fields above. See the next table. |
 
 `muted` is also the phase before the first Speak. `interrupted` lasts from the moment the reader talks over an answer to
-their first word. The screen acts through `speak`, `mute`, `interrupt`, `type`, `choose`, `resume` and `end`.
+their first word.
+
+| `orb` | When |
+| --- | --- |
+| `connecting`, `reconnecting` | The first connection, and any after a lost one |
+| `listening` | The microphone is open and nobody is answering |
+| `thinking` | The reader has asked, or the agent behind the voice is working |
+| `reading` | That agent has opened a chapter. `chapter` is its number. |
+| `speaking` | An answer is being heard. `muted` can be true at the same time. |
+| `muted` | The microphone is closed and nothing else is happening. `problem` says why if the reader didn't choose it. |
+| `ended` | The conversation is over, or hasn't begun |
+| `failed` | It was lost or refused. `problem` is `dropped` or `refused`, and `Conversation.status` has the words to show. |
+
+`speaking` stays for 0.6 seconds after the sound stops, so a pause between two answers never looks like listening.
+`thinking` stays for up to 2 seconds between the agent's work and the voice's first word. What the reader does or says
+ends either one at once.
+
+`output` is read behind the sound by `VoiceAudio.delay`, the time from handing sound to the device to hearing it. The
+browser gives `outputLatency`, or `baseLatency` where it has no such value. An iPhone gives the audio session's output
+latency and buffer length. Android compares the track's timestamp with how much it has taken.
+
+[`Conversation.heard`](../../../apps/flutter/lib/reader/voice/conversation.dart) says how much of the current answer was
+heard: its number, the characters, the milliseconds and whether it is finished. The characters are an estimate from the
+share of the sound that was heard, because no agent says when each word is spoken. The screen acts through `speak`, `mute`, `interrupt`, `type`, `choose`, `resume` and `end`.
 
 ## Stopping an answer
 
