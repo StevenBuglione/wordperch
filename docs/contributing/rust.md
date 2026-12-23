@@ -33,7 +33,7 @@ tools/dev/rust-gate                   # exactly what the main gate runs
 | Backend | What it is |
 | --- | --- |
 | `forge` | forge's own code generator and its shared, content-addressed store. A new worktree reuses every crate it has already compiled. |
-| `cranelift` | rustc's Cranelift backend for workspace crates. Dependencies keep LLVM; see `.cargo/cranelift.toml`. |
+| `cranelift` | rustc's Cranelift backend for workspace crates. Dependencies keep LLVM; see `.cargo/cranelift.toml`. So does the plugin SDK, whose contract tests catch panics, which Cranelift can't do. |
 | `llvm` | The standard compiler. |
 
 **Falling back**
