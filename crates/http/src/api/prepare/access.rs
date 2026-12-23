@@ -64,7 +64,7 @@ pub(in crate::api) async fn open<S: Services>(
         let readable = if let Some(loan) = super::super::book::open_loan(api, reader, book).await? {
             with_loan(api, reader, loan).await?
         } else {
-            let (own, order) = own_copy(api, reader, book, true).await?;
+            let (own, order) = own_copy(api, reader, book, !super::verified_lately(api, book)).await?;
             readable(own, order, true, None)
         };
         if !readable.upstream.can_download {
