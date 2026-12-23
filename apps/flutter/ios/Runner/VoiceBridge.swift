@@ -26,6 +26,7 @@ final class VoiceBridge {
   private var chunks = 0
   private var plain = false
   private var recovering = false
+  private var revived = false
 
   init(_ messenger: FlutterBinaryMessenger) {
     events = FlutterMethodChannel(name: "wordperch/voice", binaryMessenger: messenger)
@@ -162,8 +163,7 @@ final class VoiceBridge {
   private func assemble() throws {
     keepWhatIsUnplayed()
     dismantle()
-    build += 1
-    chunks = 0
+    revived = false
     Self.inUse = true
     let session = AVAudioSession.sharedInstance()
     if before == nil { before = (session.category, session.mode, session.categoryOptions) }
@@ -179,6 +179,12 @@ final class VoiceBridge {
         format: AVAudioFormat(standardFormatWithSampleRate: Self.rate, channels: 1))
     self.engine = engine
     self.player = player
+    try begin(engine)
+  }
+
+  private func begin(_ engine: AVAudioEngine) throws {
+    build += 1
+    chunks = 0
     if let listening { try listen(engine.inputNode, listening) }
     engine.prepare()
     try Self.step("start") { try engine.start() }
@@ -186,6 +192,21 @@ final class VoiceBridge {
     let kept = waiting
     waiting = []
     kept.forEach { schedule($0.frames) }
+  }
+
+  private func revive(_ engine: AVAudioEngine) -> Bool {
+    guard !revived, !recovering else { return false }
+    revived = true
+    let mixed = engine.mainMixerNode.outputFormat(forBus: 0).sampleRate
+    guard mixed > 0, mixed == engine.outputNode.inputFormat(forBus: 0).sampleRate else { return false }
+    keepWhatIsUnplayed()
+    turn += 1
+    player?.stop()
+    if tapped { engine.inputNode.removeTap(onBus: 0) }
+    tapped = false
+    do { try begin(engine) } catch { return false }
+    if let listening { expectSound(listening) }
+    return true
   }
 
   private static func prepare(_ session: AVAudioSession, listens: Bool) throws {
@@ -213,7 +234,7 @@ final class VoiceBridge {
   private func heard(_ id: Int, _ bytes: Data) {
     guard window == id else { return }
     chunks += 1
-    if chunks == 20 { tries = 0 }
+    if chunks == 20 { (tries, revived) = (0, false) }
     if plain, !waiting.isEmpty { return }
     events.invokeMethod("chunk", arguments: ["id": id, "pcm": FlutterStandardTypedData(bytes: bytes)])
   }
@@ -232,7 +253,10 @@ final class VoiceBridge {
     currentBuffer = id
     guard let frames = Self.frames(pcm) else { drained(id); return }
     do {
-      if engine?.isRunning != true { try assemble() }
+      if engine?.isRunning != true, engine.map(revive) != true {
+        try assemble()
+        if let listening { expectSound(listening) }
+      }
       schedule(frames)
     } catch {
       fail(Self.code(error))
@@ -337,10 +361,9 @@ final class VoiceBridge {
     }
   }
 
-  @objc private func devicesChanged(_ notice: Notification) {
-    let changed = notice.object as? AVAudioEngine
+  @objc private func devicesChanged() {
     DispatchQueue.main.async { [weak self] in
-      guard let self, let engine = self.engine, engine === changed, !engine.isRunning else { return }
+      guard let self, let engine = self.engine, !engine.isRunning, !self.revive(engine) else { return }
       if let id = self.listening { self.recover(id, "changed") } else { self.reassemble() }
     }
   }

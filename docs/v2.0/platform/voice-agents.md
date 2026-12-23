@@ -301,6 +301,15 @@ Each device removes the answer from what the microphone hears, reduces noise and
 The previous audio settings come back when the conversation ends, so reading aloud sounds as it did. A phone call or
 another app that takes the microphone mutes the conversation.
 
+On an iPhone, `AVAudioEngine` can stop itself when the audio hardware changes, for example just after voice processing
+starts. It announces this from a background thread, possibly while the app is letting that engine go, so
+`VoiceBridge` never touches the engine the announcement names: keeping it alive crashes the app. The bridge restarts its
+current engine once, then builds a new one. After any change to it, run the check on a Mac with a booted simulator:
+
+```bash
+tools/dev/remote run mac --role ios -- tools/dev/verify-ios-voice
+```
+
 ### When the microphone won't open
 
 The app tells three outcomes apart, and Unmute works after each of them:
