@@ -234,7 +234,28 @@ class KeptLine extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: StageLook.margin),
       child: Opacity(
         opacity: scope.carried == 'quote' ? 0 : 1,
-        child: AnchorText('quote', words, scope.look.kept()),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final style = scope.look.kept();
+            final painter = TextPainter(
+              text: TextSpan(text: words, style: style),
+              textDirection: TextDirection.ltr,
+              textScaler: MediaQuery.textScalerOf(context),
+            );
+            final wide = balanced(box.maxWidth, (wide) {
+              painter.layout(maxWidth: wide);
+              return painter.height;
+            });
+            painter.dispose();
+            return Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: SizedBox(
+                width: wide + 1,
+                child: AnchorText('quote', words, style),
+              ),
+            );
+          },
+        ),
       ),
     );
   }

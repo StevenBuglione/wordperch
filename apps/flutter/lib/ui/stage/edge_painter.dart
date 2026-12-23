@@ -61,8 +61,18 @@ class _Mesh {
       add(line[i] + side, clear);
       if (last >= 0) {
         order.addAll([
-          last, last + 1, a, last + 1, a, a + 1, //
-          last + 1, last + 2, a + 1, last + 2, a + 1, a + 2,
+          last,
+          last + 1,
+          a,
+          last + 1,
+          a,
+          a + 1,
+          last + 1,
+          last + 2,
+          a + 1,
+          last + 2,
+          a + 1,
+          a + 2,
         ]);
       }
       last = a;

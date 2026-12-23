@@ -4475,9 +4475,21 @@
     "en": "Each point is one %1$s",
     "es": "Cada punto es: %1$s"
   },
-  "liveOneBand": {
-    "en": "Each band is %1$s %2$s",
-    "es": "Cada franja son %1$s %2$s"
+  "liveManyPoint": {
+    "en": "Each point is %1$s %2$s",
+    "es": "Cada punto son %1$s %2$s"
+  },
+  "liveLeftOf": {
+    "en": "left of %1$s %2$s",
+    "es": "quedan de %1$s %2$s"
+  },
+  "liveMillion": {
+    "en": "%1$s million",
+    "es": "%1$s millones"
+  },
+  "liveBillion": {
+    "en": "%1$s billion",
+    "es": "%1$s mil millones"
   },
   "liveAfter": {
     "en": "%1$s after %2$s %3$s",

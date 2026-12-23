@@ -97,11 +97,25 @@ void main() {
     expect(const Growth(start: 2, each: 2, every: 51.3).after(750), 2);
   });
 
-  test('a crowd fills the space only when it no longer fits', () {
-    expect(crowdReach(2, 2600), lessThan(.12));
-    expect(crowdReach(1000, 2600), inInclusiveRange(.6, .8));
-    expect(crowdReach(2600, 2600), 1);
-    expect(crowdReach(19e6, 2600), 1);
+  test('a crowd fills the space only when it is a crowd', () {
+    expect(crowdReach(2), inInclusiveRange(.2, .3));
+    expect(crowdReach(100), inInclusiveRange(.5, .7));
+    expect(crowdReach(1200), 1);
+    expect(crowdReach(19e6), 1);
+  });
+
+  test('a point stands for more only when the points no longer fit', () {
+    expect(crowdUnit(2), 1);
+    expect(crowdUnit(8000), 1);
+    expect(crowdUnit(13000), 10);
+    expect(crowdUnit(19e6), 10000);
+    for (final count in [1.0, 900.0, 11999.0, 12000.0, 5e7, 3e12]) {
+      final (:unit, :next) = crowdScale(count);
+      expect(count / unit, lessThanOrEqualTo(crowdMost));
+      expect(next, inInclusiveRange(0, 1));
+    }
+    expect(crowdScale(11999.99).next, closeTo(1, .001));
+    expect(crowdScale(12000).next, 0);
   });
 
   test('each band ends where a step of growth ended', () {

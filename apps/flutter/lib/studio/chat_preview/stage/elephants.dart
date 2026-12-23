@@ -83,8 +83,8 @@ final elephantScript = StageScript(
       _count(750, young: 2),
     ),
     'kept': _herd(
-      'Nearly all of them have to die young for the number to hold still.',
-      _count(750, kept: .02),
+      'For the number to hold still, all but two of 19 million never grow up.',
+      _count(750, kept: 1.05e-7),
     ),
   },
   beats: const [

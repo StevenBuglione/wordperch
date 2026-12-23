@@ -123,6 +123,7 @@ class StageScope extends InheritedWidget {
     this.carried,
     this.leaving = false,
     this.settled = false,
+    this.asking = false,
     this.reading,
     this.cover,
     this.book,
@@ -132,7 +133,7 @@ class StageScope extends InheritedWidget {
   final StageAnchors anchors;
   final StageCopy copy;
   final String? carried;
-  final bool leaving, settled;
+  final bool leaving, settled, asking;
   final int? reading;
   final ImageProvider? cover;
   final Rect? book;
@@ -147,6 +148,7 @@ class StageScope extends InheritedWidget {
       old.still != still ||
       old.carried != carried ||
       old.leaving != leaving ||
+      old.asking != asking ||
       old.reading != reading ||
       old.cover != cover ||
       old.look.ink != look.ink ||
