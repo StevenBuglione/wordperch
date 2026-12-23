@@ -129,6 +129,11 @@ class SampleOwner {
   int get _now => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   Object? reply(String method, String path, Object? input) {
+    if (path == 'admin/setup' && method == 'POST') {
+      final action = input is Json ? input['action'] : null;
+      if (action != 'dismiss' && action != 'resume') return null;
+      return _page(path)..['dismissed'] = action == 'dismiss';
+    }
     if (path == 'admin/works/matches' && method == 'GET') {
       const pair = {
         'a': {
