@@ -1,11 +1,17 @@
+mod others;
+
 use std::fmt::Write as _;
 use std::time::Duration;
 
 use axum::body::{Body, to_bytes};
+use wordperch_accounts_api::standing::{Caller, Standing as _};
+use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_contract::contract::{Display, Method as Verb, Operation};
 use wordperch_crypto::tokens::verifier;
+use wordperch_permissions_api::{Administration, Ask, Of, Permission, Permissions as _, SignedIn, Through};
 
 use super::*;
+use crate::Tested;
 
 const READER_SESSION: &str = "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk";
 const ADMINISTRATION: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -332,6 +338,86 @@ fn a_reader_is_refused_only_what_administers() {
         .map(|(path, operation, said)| format!("{} {path}: {said}", operation.id))
         .collect();
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn a_switch_that_is_off_refuses_exactly_what_it_names() {
+    const SWITCHES: [(&str, Permission); 5] = [
+        ("no-download", Permission::Download),
+        ("no-upload", Permission::Upload),
+        ("no-details", Permission::EditDetails),
+        ("no-ai", Permission::UseAi),
+        ("tv-no-ai", Permission::UseAi),
+    ];
+    let mut standings: Vec<&Standing> = SWITCHES.iter().map(|(name, _)| named(name)).collect();
+    standings.extend([named("reader"), named("tv")]);
+    let mut said = all(&standings);
+    let (tv, reader) = (said.pop().unwrap(), said.pop().unwrap());
+    let mut wrong = Vec::new();
+    for ((name, permission), off) in SWITCHES.iter().zip(said) {
+        let on = if name.starts_with("tv") { &tv } else { &reader };
+        for ((path, operation, on), (_, _, off)) in on.iter().zip(&off) {
+            let named = operation.needs.permission() == Some(*permission) && !refused(on);
+            let right = if named {
+                off == "403 permission_denied"
+            } else {
+                refused(off) == refused(on)
+            };
+            if !right {
+                wrong.push(format!("{name}: {} {path}: {on} / {off}", operation.id));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn a_list_shows_exactly_the_libraries_the_decision_allows() {
+    type Accounts = <Tested as Services>::AccountsUpstream;
+    type Standings = <Tested as Services>::AccountsStanding;
+    type Decision = <Tested as Services>::Permissions;
+    let world = standing_world(named("reader"));
+    let sections = ["10", "11", "@files", "@second/10"].map(str::to_owned);
+    for given in [
+        None,
+        Some("[]"),
+        Some(r#"["10"]"#),
+        Some(r#"["11","@second/10"]"#),
+        Some(r#"["@/@files"]"#),
+        Some(r#"["@files"]"#),
+    ] {
+        world
+            .db
+            .execute(
+                "INSERT INTO reader_permission(principal_id,libraries,download,upload,metadata,intelligence)
+                 VALUES('r1',?1,1,1,1,1) ON CONFLICT(principal_id) DO UPDATE SET libraries=?1",
+                [given],
+            )
+            .unwrap();
+        let person = Standings::person(&world.db, Caller::Known("r1"), 1).unwrap().unwrap();
+        let who = SignedIn {
+            person: Some(person),
+            through: Through::App,
+            administration: Administration::Closed,
+        };
+        let decided: Vec<String> = sections
+            .iter()
+            .filter(|id| {
+                let library = if id.starts_with('@') {
+                    format!("@/{id}")
+                } else {
+                    (*id).clone()
+                };
+                Decision::allows(&Ask {
+                    of: Of::Library(&library),
+                    ..Ask::own(&who, Permission::ReadLibrary)
+                })
+            })
+            .cloned()
+            .collect();
+        let listed = Accounts::allowed_sections(&world.db, "r1", &sections).unwrap();
+        assert_eq!(listed, decided, "{given:?}");
+    }
 }
 
 #[test]

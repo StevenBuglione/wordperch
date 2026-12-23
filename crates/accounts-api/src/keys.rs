@@ -64,16 +64,6 @@ pub struct Access {
     pub libraries: Option<Vec<String>>,
 }
 
-impl Access {
-    pub fn may(&self, scope: Option<&str>) -> bool {
-        scope.is_some_and(|scope| self.scopes.iter().any(|s| s == scope))
-    }
-
-    pub fn owner(&self) -> bool {
-        self.principal.is_none() && self.scopes.iter().any(|s| s == "admin")
-    }
-}
-
 pub trait Keys<D: Db> {
     fn create(db: &D::Tx<'_>, principal: Option<&str>, input: &Input, now: i64) -> Result<Created, D::Failure>;
     fn list(db: &D::Conn, principal: Option<&str>, now: i64) -> Result<List, D::Failure>;

@@ -17,6 +17,8 @@ use wordperch_store::{DATABASE_FILE, Store, UPGRADE_COPY, migrate, snapshot};
 mod narrowed;
 #[path = "replace/passkeys.rs"]
 mod passkeys;
+#[path = "replace/roles.rs"]
+mod roles;
 #[path = "replace/withdrawn.rs"]
 mod withdrawn;
 
@@ -368,12 +370,9 @@ fn an_owner_session_ends_when_the_device_that_opened_it_is_not_in_the_backup() {
     install.has_restored();
 }
 
-#[test]
-fn a_backup_from_before_the_owner_keeps_todays_owner() {
-    let install = Install::new();
+fn in_the_backup(install: &Install, sql: &str) {
     let db = Connection::open(install.backup().join(DATABASE_FILE)).unwrap();
-    db.execute_batch("PRAGMA journal_mode=DELETE; UPDATE installation SET owner=NULL;")
-        .unwrap();
+    db.execute_batch(&format!("PRAGMA journal_mode=DELETE; {sql}")).unwrap();
     drop(db);
     let manifest = snapshot::read_manifest(&install.backup()).unwrap();
     let file = install.backup().join(DATABASE_FILE);
@@ -383,6 +382,12 @@ fn a_backup_from_before_the_owner_keeps_todays_owner() {
         ..manifest
     };
     fs::write(install.backup().join("manifest.json"), changed.to_text()).unwrap();
+}
+
+#[test]
+fn a_backup_from_before_the_owner_keeps_todays_owner() {
+    let install = Install::new();
+    in_the_backup(&install, "UPDATE installation SET owner=NULL;");
     install.stage();
     assert_eq!(install.open(), Outcome::Restored);
     assert_eq!(install.list("SELECT owner FROM installation"), ["Owner"]);

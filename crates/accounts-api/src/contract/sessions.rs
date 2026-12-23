@@ -141,7 +141,11 @@ where
         "owner access",
         <A as Keys<D>>::authenticate(db, &owner.secret, None, NOW, false),
     )?;
-    assert!(some("owner access", owner_access)?.owner());
+    let owner_access = some("owner access", owner_access)?;
+    assert_eq!(
+        (owner_access.principal, owner_access.scopes),
+        (None, vec!["admin".to_owned()])
+    );
     refused(
         "grant of an owner key",
         <A as Reader<D>>::grant(db, Some(&owner.secret), SOURCE, NOW),
@@ -204,14 +208,7 @@ where
         )?,
     )?;
     assert_eq!(access.principal.as_deref(), Some(READER));
-    assert_eq!(
-        (
-            access.may(Some("notes:read")),
-            access.may(Some("notes:write")),
-            access.owner()
-        ),
-        (true, false, false)
-    );
+    assert_eq!(access.scopes, ["notes:read"]);
     assert!(
         held(
             "without a connection",

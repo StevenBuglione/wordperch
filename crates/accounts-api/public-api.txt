@@ -176,8 +176,6 @@ keys::# [derive (Debug , Serialize)] pub struct Created { pub key : Key , pub se
 keys::# [derive (Debug , Serialize)] pub struct Library { pub id : String , pub name : String , }
 keys::# [derive (Debug , Serialize)] pub struct List { pub keys : Vec < Key > , pub libraries : Vec < Library > , }
 keys::# [derive (Debug , Serialize)] pub struct Use { pub method : String , pub path : String , pub status : i64 , pub at : i64 , }
-keys::impl Access::fn may (& self , scope : Option < & str >) -> bool
-keys::impl Access::fn owner (& self) -> bool
 keys::trait Keys< D : Db >
 keys::trait Keys< D : Db >::fn authenticate (db : & D :: Conn , token : & str , connection : Option < & str > , now : i64 , touch : bool ,) -> Result < Option < Access > , D :: Failure >
 keys::trait Keys< D : Db >::fn bearer (header : & str) -> Option < & str >
