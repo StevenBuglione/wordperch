@@ -20,6 +20,7 @@ import 'reader/composer/extras.dart';
 import 'reader/device_style.dart';
 import 'reader/dock_scroll.dart';
 import 'reader/listen_view.dart';
+import 'reader/live/stage.dart';
 import 'reader/live/talk.dart';
 import 'reader/reading_spot.dart';
 import 'reader/voice/live.dart';
@@ -36,6 +37,10 @@ import 'studio/chat_preview/speech.dart';
 import 'studio/chat_preview/stage/books.dart';
 import 'studio/chat_preview/stage/scripts.dart';
 import 'studio/chat_preview/stage/voice.dart';
+import 'studio/chat_preview/thinking/chat.dart';
+import 'studio/chat_preview/thinking/player.dart';
+import 'studio/chat_preview/thinking/scripts.dart';
+import 'studio/chat_preview/thinking/voice.dart';
 import 'studio/library.dart';
 import 'studio/sample_chapter.dart';
 import 'studio/speech.dart';
@@ -157,7 +162,19 @@ class PreviewSteps {
   String? script;
   ReadingSpot? _spot;
 
+  TracePlayer? player;
+  GlobalKey<ThinkingChatState>? _thinking;
+  OverlayEntry? _over;
+
   static const names = {
+    'think-thinking': 'Thinking',
+    'think-refused': 'Thinking, a chapter stays closed',
+    'think-summary': 'Thinking, only a summary',
+    'think-steps': 'Thinking, only steps',
+    'think-stopped': 'Thinking, stopped',
+    'think-thinking:lead': 'Thinking, later in a chat',
+    'think-voice': 'Thinking, by voice',
+    'think-picture': 'Thinking, by voice with a picture',
     'chats': 'Chats',
     'return': 'Chats, with a draft',
     'begun': 'Chats, with an unsent new chat',
@@ -370,6 +387,90 @@ class PreviewSteps {
     }
   }
 
+  Future<void> _think(List<String> parts) async {
+    final [name, ...rest] = parts;
+    final at = rest.isEmpty ? null : int.tryParse(rest.first);
+    final opened = rest.contains('open'), sheet = rest.contains('sheet');
+    final pictured = name == 'picture', spoken = pictured || name == 'voice';
+    final now = player = TracePlayer(
+      traceScripts[name] ?? traceScripts.values.first,
+    );
+    final chat = desk, bar = dock;
+    final host = _find((element) => element.widget is ChatStage, (e) => e);
+    if (chat == null || bar == null || host == null) return;
+    Navigator.of(host).popUntil((route) => route.isFirst);
+    if (spoken) {
+      return _aloud(now, at, opened: opened, sheet: sheet, drawn: pictured);
+    }
+    final book = chat.book ?? await chat.session.catalog.book('test');
+    final key = _thinking = GlobalKey<ThinkingChatState>();
+    if (!host.mounted) return;
+    unawaited(
+      Navigator.of(host, rootNavigator: true).push(
+        PageRouteBuilder<void>(
+          transitionDuration: Duration.zero,
+          pageBuilder: (_, _, _) => ThinkingChat(
+            chat.session,
+            book,
+            player: now,
+            server: server,
+            dock: bar,
+            sheet: sheet,
+            lead: rest.contains('lead'),
+            key: key,
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < 40 && key.currentState == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+    }
+    await key.currentState?.begin(at: at, opened: opened);
+    if (at == null && !rest.contains('wait')) {
+      await _thinking?.currentState?.desk.send();
+    }
+  }
+
+  Future<void> _aloud(
+    TracePlayer now,
+    int? at, {
+    required bool opened,
+    required bool sheet,
+    required bool drawn,
+  }) async {
+    if (talking case final old?) {
+      await old.end();
+      old.gone();
+    }
+    if (drawn) {
+      await _perform(['tomas', '0']);
+      for (var i = 0; i < 200 && !(talking?.stage.opened ?? false); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 3000));
+      staged?.staged.ask(1);
+    } else {
+      await show('live-thinking');
+    }
+    Element? found() =>
+        _find((element) => element.widget is LiveStage, (element) => element);
+    for (var i = 0; i < 60 && found() == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    final live = talking, over = found();
+    if (live == null || over == null || !over.mounted) return;
+    final key = GlobalKey<ThinkingVoiceState>();
+    _over = OverlayEntry(
+      builder: (_) =>
+          ThinkingVoice(live, now, stage: found, sheet: sheet, key: key),
+    );
+    Overlay.of(over, rootOverlay: true).insert(_over!);
+    if (at == null) return;
+    await Future<void>.delayed(const Duration(milliseconds: 2600));
+    now.jump(at);
+    if (opened) key.currentState?.toggle();
+  }
+
   Future<void> show(String name) async {
     if (name.startsWith('pace')) {
       timeDilation = double.parse(name.substring(4));
@@ -381,6 +482,10 @@ class PreviewSteps {
       return _perform(name.substring(6).split(':'));
     }
     script = null;
+    _over?.remove();
+    _over = null;
+    server.answer = null;
+    if (name.startsWith('think-')) return _think(name.substring(6).split(':'));
     if (talking case final now?) {
       await now.end();
       now.gone();

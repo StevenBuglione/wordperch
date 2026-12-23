@@ -16,6 +16,11 @@ import 'stage/books.dart';
 
 enum SampleHistory { none, one, many, heavy, heavyLoose, heavyGone, heavyBare }
 
+abstract interface class PreviewAnswer {
+  Future<ScriptedAnswer> get written;
+  void stop();
+}
+
 class ChatPreviewState extends ChangeNotifier {
   SampleHistory _history = SampleHistory.many;
   SampleHistory get history => _history;
@@ -25,6 +30,7 @@ class ChatPreviewState extends ChangeNotifier {
     notifyListeners();
   }
 
+  PreviewAnswer? answer;
   bool _offline = false, _connected = true, failNext = false, _slow = false;
   bool lateCovers = false;
   bool get offline => _offline;
@@ -621,6 +627,12 @@ class ChatPreviewClient extends http.BaseClient {
         .firstOrNull;
     final script = scriptedAnswer(words, book);
     _tell({'type': 'task', 'task': _tasks[task]});
+    if (state.answer case final paced?) {
+      final done = await paced.written;
+      final status = _stopped.contains(task) ? 'stopped' : 'done';
+      _finish(id, task, status, done.body, cited: done.cited, next: done.next);
+      return;
+    }
     for (final step in script.steps) {
       if (_stopped.contains(task)) return;
       final entry = {'kind': 'reading', 'label': step, 'at': _now};
@@ -723,6 +735,7 @@ class ChatPreviewClient extends http.BaseClient {
 
   Future<void> _stop(String task) async {
     _stopped.add(task);
+    state.answer?.stop();
     await Future<void>.delayed(const Duration(milliseconds: 120));
   }
 }

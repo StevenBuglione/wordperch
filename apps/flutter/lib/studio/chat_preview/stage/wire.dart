@@ -242,6 +242,16 @@ class StagedWire implements VoiceWire {
     if (_open) _hold(beat, cue);
   }
 
+  void ask(int beat) {
+    _quiet();
+    _held = _busy = true;
+    final turn = ++_turn;
+    _tell(VoiceSpeech(turn: turn, answer: _answer));
+    _tell(
+      VoiceHeard(text: script.beats[beat].asked!, final_: true, turn: turn),
+    );
+  }
+
   void _hold(int beat, String? cue) {
     _quiet();
     _held = _busy = true;

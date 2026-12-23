@@ -190,6 +190,8 @@ Run `lib/chat_preview.dart` to review it. The `heavy` states hold 65 chats, 47 o
 flutter run -d web-server --target=lib/chat_preview.dart
 ```
 
+The states that start with Thinking are a proposal for [#218](https://github.com/StevenBuglione/wordperch/issues/218), not something the app does yet. `lib/studio/chat_preview/thinking` plays a scripted stream of thoughts and lookups on top of the chat and the call screen. A capture can name a moment: `wpPreview('think-thinking:7600:open')` stops at 7.6 seconds with the thinking open. The states are `think-thinking`, `think-refused`, `think-summary`, `think-steps`, `think-stopped`, `think-voice` and `think-picture`. Add `:sheet` to compare a sheet, `:wait` to send the question yourself and `:lead` for a chat that already has an answer.
+
 Three things need work outside the app before they are real. Photos and files need an upload in the chat API, so the app doesn't offer them. The thinking level needs a field in the AI model choice, so it stays hidden. The server keeps no voice conversation, so ending a call only adds it to the chat in the preview.
 
 ### Original Ask links
