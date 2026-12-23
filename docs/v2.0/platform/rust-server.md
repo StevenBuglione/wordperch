@@ -62,6 +62,26 @@ Every request goes through the same steps before its route (`crates/http/src/api
 - **Health.** `/health/live` answers once the process runs. `/health/ready` answers 200 `{"status":"ok"}` once the installation's row reads, else 503 `storage_unavailable`.
 - **The web reader's files** (`reader.rs`, `mimes.rs`): segments decoded, `.` and `..` resolved without leaving the folder, a folder serves its `index.html` or nothing, a `.gz` beside a file for a client that takes gzip, SHA-256 ETags and 304s.
 
+### Compressed replies
+
+`api/compress.rs` sends a reader's long JSON replies as gzip when the request's `Accept-Encoding` takes it. These are Home, the shelves, series, authors, lists, a book's page, notes and bookmarks, highlights, statistics, conversations, X-Ray and a book's text. The apps and browsers ask for gzip and unpack it on their own. A reply that could have been compressed says `Vary: Accept-Encoding` either way.
+
+These stay as they are:
+
+- anything under 1,400 bytes, which fits one network packet already;
+- replies with an `ETag` (a reading position), so the tag stays strong and `If-Match`, `If-None-Match` and 304 mean what they did;
+- anything but a 200, so ranges and refusals are untouched;
+- anything but JSON of a known length: event streams, live voice, covers, audio, downloads and exports.
+
+**BREACH.** Compression can give away a secret when one reply holds both the secret and text an attacker chooses, because a right guess makes the reply shorter. So the list names the routes that are compressed, and a new route is left out until someone adds it.
+
+- Sign-in, setup, invitations, passkeys, pairing, API keys, agents, reading-app passwords, one-time links and everything in Admin are never compressed. Neither is any reply that sets a cookie.
+- Search is never compressed: its reply repeats the words asked for, next to the reader's own library.
+- A shelf's `nextCursor` is sealed with a new nonce for every reply, so no two replies hold the same bytes to guess at.
+- The attack also needs a victim's browser to send many requests from another site. The session cookie is `SameSite=Strict`, so those arrive signed out.
+
+The level is 4. Of the levels measured (1, 2, 3, 4, 6 and 9), 1 makes the longest reply half as large again as 4 does. Going from 4 to 6 saves 5% more bytes there for a third more processor time, and 9 is slower than 6 and no smaller. A reply over 64 KB is compressed on a blocking thread, so it holds up nobody else. The sizes and times are in [the performance baseline](rust-baseline.md#compressed-replies).
+
 ### Rate limits
 
 Installation-wide windows, with `X-RateLimit-*` headers and a 429 (`api/limit.rs`): `reader-sign-in` 15 a minute, `oidc-sign-in` 60 (start, callback and back-channel logout), `display-pairing` 180 (pairing, and a TV's study tickets), `agents` 300 (`/mcp`), `reading-apps` 600 (`/opds`).

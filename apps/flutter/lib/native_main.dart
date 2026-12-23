@@ -25,6 +25,7 @@ import 'reader/i18n/language.dart';
 import 'reader/lock/gate.dart';
 import 'reader/server_step.dart';
 import 'reader/television.dart';
+import 'ui/steady_semantics.dart';
 
 @pragma('vm:entry-point')
 Future<void> checkInbox() async {
@@ -33,7 +34,7 @@ Future<void> checkInbox() async {
 }
 
 void main() {
-  WidgetsFlutterBinding.ensureInitialized();
+  SteadyBinding.ensureInitialized();
   final vault = Vault();
   const device = PhoneLockDevice();
   runApp(

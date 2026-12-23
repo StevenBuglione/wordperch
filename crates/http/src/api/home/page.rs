@@ -161,7 +161,13 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
     }
     let api2 = Arc::clone(api);
     let home = api
-        .db(move |store| store.write(|tx| assemble::<S>(tx, &api2.home, &ask)))
+        .db(move |store| {
+            if ask.source.ready() {
+                store.read(|db| assemble::<S>(db, &api2.home, &ask))
+            } else {
+                store.write(|tx| assemble::<S>(tx, &api2.home, &ask))
+            }
+        })
         .await?;
     Ok(ok(&home))
 }
@@ -257,7 +263,12 @@ async fn edition<S: Services>(
         None => S::LibraryHomeEditions::today(now),
     };
     let edition = api
-        .db(move |store| store.write(|tx| S::LibraryHomeEditions::for_day(tx, &connection, day, now)))
+        .db(move |store| {
+            if let Some(kept) = store.read(|db| S::LibraryHomeEditions::kept(db, day))? {
+                return Ok(kept);
+            }
+            store.write(|tx| S::LibraryHomeEditions::for_day(tx, &connection, day, now))
+        })
         .await
         .ok();
     Ok((day, edition))

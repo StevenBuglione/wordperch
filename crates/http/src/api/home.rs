@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_library_api::home::books::Books as _;
 use wordperch_library_api::home::editions::Editions as _;
 
 use axum::extract::Request;
@@ -97,6 +98,14 @@ impl State {
         self.version.fetch_add(1, Ordering::AcqRel);
     }
 
+    fn replace_every(&self, was: u64, books: Arc<[Book]>) {
+        let mut every = lock(&self.every);
+        let now = self.version.fetch_add(1, Ordering::AcqRel);
+        if now == was {
+            *every = Some((was + 1, books));
+        }
+    }
+
     pub(super) fn libraries_changed(&self) {
         self.catalog_changed();
         self.reopened.notify_one();
@@ -131,6 +140,23 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
             wait = if serves { Duration::from_hours(1) } else { soon };
         }
     });
+}
+
+pub(super) async fn catalog_refreshed<S: Services>(api: &Arc<Api<S>>) {
+    let state = Arc::clone(api);
+    let read = api
+        .db(move |store| {
+            let was = state.home.version.load(Ordering::Acquire);
+            if lock(&state.home.every).is_none() {
+                return Ok(None);
+            }
+            store.read(|db| Ok(Some((was, Arc::from(S::LibraryHomeBooks::every_book(db)?)))))
+        })
+        .await;
+    match read {
+        Ok(Some((was, books))) => api.home.replace_every(was, books),
+        Ok(None) | Err(_) => api.home.catalog_changed(),
+    }
 }
 
 async fn run<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {

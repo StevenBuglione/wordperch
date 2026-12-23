@@ -8,6 +8,11 @@ impl wordperch_library_api::loans::Loans<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn overdue(db: &Connection, now: i64) -> Result<bool> {
+        super::overdue(db, now)
+    }
+
+    #[inline]
     fn open(db: &Connection, borrower: &str, book: &str, now: i64) -> Result<Option<Loan>> {
         super::open(db, borrower, book, now)
     }

@@ -121,17 +121,30 @@ pub(super) async fn book_copy<S: Services>(
     selected_copy(api, reader, book, None).await
 }
 
+pub(super) async fn open_loan<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+) -> wordperch_store::Result<Option<Loan>> {
+    let (p, b) = (reader.grant.id.clone(), book.to_owned());
+    api.db(move |store| {
+        let now = now();
+        if store.read(|db| S::LibraryLoans::overdue(db, now))? {
+            store.write(|tx| S::LibraryLoans::open(tx, &p, &b, now))
+        } else {
+            store.read(|db| S::LibraryLoans::open(db, &p, &b, now))
+        }
+    })
+    .await
+}
+
 async fn selected_copy<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
     edition: Option<&str>,
 ) -> Result<(Own<S::KavitaClient>, Lent), Stop> {
-    let (p, b) = (reader.grant.id.clone(), book.to_owned());
-    let loan = api
-        .db(move |store| store.write(|tx| S::LibraryLoans::open(tx, &p, &b, now())))
-        .await?;
-    match loan {
+    match open_loan(api, reader, book).await? {
         None => Ok((permitted_copy(api, reader, book, false, edition).await?.0, None)),
         Some(loan) => {
             let (own, _, lender) = lent_copy(api, reader, &loan).await?;
