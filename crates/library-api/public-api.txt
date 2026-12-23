@@ -277,7 +277,6 @@ notes::trait Notes< D : Db >::fn for_book (db : & D :: Conn , principal : & str 
 notes::trait Notes< D : Db >::fn insert (db : & D :: Conn , principal : & str , book : & str , edition : & str , input : & Input , now : i64 ,) -> Result < Note , D :: Failure >
 notes::trait Notes< D : Db >::fn insert_quietly (db : & D :: Conn , principal : & str , book : & str , edition : & str , input : & Input , now : i64 ,) -> Result < Note , D :: Failure >
 notes::trait Notes< D : Db >::fn leave (db : & D :: Conn , principal : & str , note : & str) -> Result < () , D :: Failure >
-notes::trait Notes< D : Db >::fn newest_edition (db : & D :: Conn , book : & str , principal : & str) -> Result < Option < String > , D :: Error >
 notes::trait Notes< D : Db >::fn one (db : & D :: Conn , principal : & str , id : & str) -> Result < Option < (Note , String) > , D :: Error >
 notes::trait Notes< D : Db >::fn place (db : & D :: Conn , principal : & str , note : & str , edition : & str , spot : & Place , now : i64 ,) -> Result < Note , D :: Failure >
 notes::trait Notes< D : Db >::fn restore (db : & D :: Conn , principal : & str , id : & str , revision : i32 , expected : i32 , now : i64 ,) -> Result < Note , D :: Failure >

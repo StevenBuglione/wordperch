@@ -10,6 +10,7 @@ pub trait Library<D: Db> {
     fn emit_event(db: &D::Conn, event: Event<'_>, now: i64) -> Result<(), D::Failure>;
     fn post_to_inbox(db: &D::Conn, item: &Post<'_>, now: i64) -> Result<(), D::Failure>;
     fn note_chapter(db: &D::Conn, edition: &str, href: &str) -> Result<Option<i32>, D::Error>;
+    fn remember_note_place(db: &D::Conn, note: &str) -> Result<(), D::Failure>;
     fn note_drafts(db: &D::Conn, principal: &str) -> Result<Vec<Draft>, D::Error>;
     fn insert_note_quietly(
         db: &D::Conn,
