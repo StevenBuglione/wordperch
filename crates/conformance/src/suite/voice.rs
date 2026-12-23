@@ -358,7 +358,7 @@ fn agreed(booth: &Booth<'_>) -> anyhow::Result<()> {
     ensure!(booth.server.address().starts_with(&destination), "{agent}");
     let before = booth.server.asked().len();
     let words = format!(
-        "To talk with {destination}, open Talk in the latest WordPerch and agree to send your voice to {destination}."
+        "To talk with Home voice, open Talk in the latest WordPerch and agree to send your voice to {destination}."
     );
     denied(&booth.say(&booth.open, 4)?, "voice_consent_required", &words)?;
     let old = booth.client.get(booth.cx.reader(), AVAILABILITY)?.expect(200)?;
