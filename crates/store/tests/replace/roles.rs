@@ -47,7 +47,7 @@ fn someone_made_a_reader_since_the_backup_stays_a_reader() {
     drop(backup);
     assert_eq!(admin, "ann");
     restore(&install);
-    assert!(admins(&install).is_empty());
+    assert_eq!(admins(&install), Vec::<String>::new());
 }
 
 #[test]

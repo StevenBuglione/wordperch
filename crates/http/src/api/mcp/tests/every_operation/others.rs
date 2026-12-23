@@ -80,36 +80,41 @@ async fn asked(world: &World, method: &str, path: &str, body: &Value) -> (u16, S
     (status, String::from_utf8_lossy(&bytes).into_owned())
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn an_admin_with_administration_open_reaches_nothing_of_another_persons() {
+fn reached(paths: &[&'static PathItem]) -> Vec<String> {
+    let runtime = runtime();
     let mut world = two_readers();
     let before = bobs(&world);
-    let mut told = Vec::new();
-    let mut changed = Vec::new();
-    for item in wordperch_contract::operations::paths() {
+    let mut found = Vec::new();
+    for item in paths {
         for operation in item.operations {
             let reads = matches!(operation.method, Verb::Get);
             if administers(operation) && !reads {
                 continue;
             }
             let method = operation.method.key().to_uppercase();
-            let (status, body) = asked(&world, &method, &aimed(item.path), &json!({})).await;
-            told.extend(
+            let (status, body) = runtime.block_on(asked(&world, &method, &aimed(item.path), &json!({})));
+            found.extend(
                 MARKS
                     .iter()
                     .filter(|mark| body.contains(**mark))
                     .map(|mark| format!("{} {} tells {mark}", operation.id, item.path)),
             );
             if bobs(&world) != before {
-                changed.push(format!("{} {}: {status}", operation.id, item.path));
+                found.push(format!("{} {} changed something: {status}", operation.id, item.path));
             }
             if !reads && status < 400 {
                 world = two_readers();
             }
         }
     }
-    assert!(told.is_empty(), "{told:#?}");
-    assert!(changed.is_empty(), "{changed:#?}");
+    runtime.shutdown_background();
+    found
+}
+
+#[test]
+fn an_admin_with_administration_open_reaches_nothing_of_another_persons() {
+    let found = in_parts(reached).concat();
+    assert!(found.is_empty(), "{found:#?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

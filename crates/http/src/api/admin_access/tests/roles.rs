@@ -158,7 +158,12 @@ async fn nobody_else_changes_a_role() {
     let key = house.owner_key_from(&family.ada).await;
     assert_eq!(house.with_key(&key, "PUT", &target, "").await, 403);
     for role in ["owner", "Admin", ""] {
-        assert_eq!(family.make(&family.ada, &family.bobs, role).await.status, 422, "{role}");
+        let reply = family.make(&family.ada, &family.bobs, role).await;
+        assert_eq!(
+            (reply.status, &reply.body["code"]),
+            (400, &json!("invalid_role")),
+            "{role}"
+        );
     }
     assert_eq!(family.make(&family.ada, "nobody", "admin").await.status, 404);
     assert_eq!(family.role(&family.bobs).await, "reader");

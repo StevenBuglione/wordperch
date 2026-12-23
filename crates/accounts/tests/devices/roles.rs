@@ -46,7 +46,9 @@ impl Household {
             .write(|tx| admin_trust::change_role(tx, who, role, NOW))
             .map_err(|error| match error {
                 Error::Failure(code) => code,
-                other => unreachable!("{other:?}"),
+                other @ (Error::Store(_) | Error::Random(_) | Error::Internal(_) | Error::Unhandled(_)) => {
+                    unreachable!("{other:?}")
+                }
             })
     }
 

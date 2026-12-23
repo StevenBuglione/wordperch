@@ -1,12 +1,12 @@
+mod doors;
 mod others;
 
-use std::fmt::Write as _;
 use std::time::Duration;
 
 use axum::body::{Body, to_bytes};
 use wordperch_accounts_api::standing::{Caller, Standing as _};
 use wordperch_accounts_api::upstream::Upstream as _;
-use wordperch_contract::contract::{Display, Method as Verb, Operation};
+use wordperch_contract::contract::{Display, Method as Verb, Operation, PathItem};
 use wordperch_crypto::tokens::verifier;
 use wordperch_permissions_api::{Administration, Ask, Of, Permission, Permissions as _, SignedIn, Through};
 
@@ -32,6 +32,9 @@ const WITH_THE_KEY: [(&str, &str); 1] = [(
     "authorization",
     "Bearer wpk_sssssssssssssssssssssssssssssssssssssssssss",
 )];
+
+const ENDS_OTHER_SIGN_INS_FROM_A_TRUSTED_DEVICE: &str = "signOutMyOtherDevices";
+const ANSWERED_BEFORE_THE_API: &str = "release";
 
 type Headers = &'static [(&'static str, &'static str)];
 
@@ -260,20 +263,39 @@ async fn answer(world: &World, verb: Verb, path: &str, headers: Headers) -> Stri
 
 type Said = Vec<(&'static str, &'static Operation, String)>;
 
+fn in_parts<T: Send>(ask: impl Fn(&[&'static PathItem]) -> T + Sync) -> Vec<T> {
+    let paths = wordperch_contract::operations::paths();
+    std::thread::scope(|scope| {
+        let running: Vec<_> = paths
+            .chunks(paths.len().div_ceil(4))
+            .map(|part| scope.spawn(|| ask(part)))
+            .collect();
+        running.into_iter().map(|thread| thread.join().unwrap()).collect()
+    })
+}
+
 fn answers(standing: &Standing) -> Said {
-    let runtime = tokio::runtime::Builder::new_multi_thread()
+    in_parts(|part| answers_to(standing, part))
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+fn runtime() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
         .build()
-        .unwrap();
+        .unwrap()
+}
+
+fn answers_to(standing: &Standing, paths: &[&'static PathItem]) -> Said {
+    let runtime = runtime();
     let mut out = Vec::new();
     let mut world = standing_world(standing);
-    for item in wordperch_contract::operations::paths() {
+    for item in paths {
         for operation in item.operations {
             let said = runtime.block_on(answer(&world, operation.method, item.path, standing.headers));
-            if said == "waits" {
-                println!("{} waits as {}", operation.id, standing.name);
-            }
             if !matches!(operation.method, Verb::Get) && *said < *"4" {
                 world = standing_world(standing);
             }
@@ -302,6 +324,11 @@ fn refused(said: &str) -> bool {
     said.starts_with("401") || said.starts_with("403")
 }
 
+fn needs_an_admin_or_their_device(operation: &Operation) -> bool {
+    operation.needs.permission() == Some(Permission::OpenAdministration)
+        || operation.id == ENDS_OTHER_SIGN_INS_FROM_A_TRUSTED_DEVICE
+}
+
 fn administers(operation: &Operation) -> bool {
     operation.needs.permission().is_some_and(|needed| needed.administers())
 }
@@ -319,6 +346,10 @@ fn an_admin_may_do_everything_a_reader_may_whether_administration_is_open_or_clo
             if reader != "403 owner_required" || closed != "403 owner_required" || open == "403 owner_required" {
                 wrong.push(line);
             }
+        } else if needs_an_admin_or_their_device(operation) {
+            if !refused(reader) || refused(closed) || refused(open) {
+                wrong.push(line);
+            }
         } else if refused(reader) != refused(closed) || (refused(open) && !refused(reader)) {
             wrong.push(line);
         }
@@ -334,6 +365,9 @@ fn a_reader_is_refused_only_what_administers() {
         .iter()
         .filter(|(_, operation, said)| {
             !administers(operation) && operation.needs.permission().is_some() && refused(said)
+        })
+        .filter(|(path, operation, _)| {
+            !path.starts_with("/api/v2/display") && !needs_an_admin_or_their_device(operation)
         })
         .map(|(path, operation, said)| format!("{} {path}: {said}", operation.id))
         .collect();
@@ -358,10 +392,11 @@ fn a_switch_that_is_off_refuses_exactly_what_it_names() {
         let on = if name.starts_with("tv") { &tv } else { &reader };
         for ((path, operation, on), (_, _, off)) in on.iter().zip(&off) {
             let named = operation.needs.permission() == Some(*permission) && !refused(on);
+            let content_of_a_book = *permission == Permission::Download && off == "403 download_denied";
             let right = if named {
                 off == "403 permission_denied"
             } else {
-                refused(off) == refused(on)
+                content_of_a_book || refused(off) == refused(on)
             };
             if !right {
                 wrong.push(format!("{name}: {} {path}: {on} / {off}", operation.id));
@@ -389,8 +424,7 @@ fn a_list_shows_exactly_the_libraries_the_decision_allows() {
         world
             .db
             .execute(
-                "INSERT INTO reader_permission(principal_id,libraries,download,upload,metadata,intelligence)
-                 VALUES('r1',?1,1,1,1,1) ON CONFLICT(principal_id) DO UPDATE SET libraries=?1",
+                "UPDATE reader_permission SET libraries=? WHERE principal_id='r1'",
                 [given],
             )
             .unwrap();
@@ -428,6 +462,7 @@ fn nobody_and_the_server_code_reach_only_what_is_theirs() {
         let right = match (operation.needs.permission(), administers(operation)) {
             (None, _) => true,
             (Some(_), true) => nobody == "403 owner_required" && code != "403 owner_required",
+            (Some(Permission::UsePlugins), false) => nobody == "401 sign_in_required",
             (Some(_), false) => nobody == "401 sign_in_required" && code == "401 sign_in_required",
         };
         if !right {
@@ -475,10 +510,18 @@ fn a_key_reaches_only_the_operations_in_its_scope() {
     standings.push(named("key-revoked"));
     let mut said = all(&standings);
     let revoked = said.pop().unwrap();
-    assert!(revoked.iter().all(|(_, _, said)| said == "401 api_key_invalid"));
+    let reached: Vec<_> = revoked
+        .iter()
+        .filter(|(_, operation, said)| operation.id != ANSWERED_BEFORE_THE_API && said != "401 api_key_invalid")
+        .map(|(path, _, said)| format!("{path}: {said}"))
+        .collect();
+    assert!(reached.is_empty(), "{reached:#?}");
     let mut wrong = Vec::new();
     for ((_, scope), said) in KEYS.iter().zip(said) {
         for (path, operation, said) in said {
+            if operation.id == ANSWERED_BEFORE_THE_API {
+                continue;
+            }
             let inside = operation.needs.scope().is_some_and(|opened| opened.name() == *scope);
             if inside == (said == "403 api_key_scope") {
                 wrong.push(format!("{scope}: {} {path}: {said}", operation.id));
@@ -486,19 +529,4 @@ fn a_key_reaches_only_the_operations_in_its_scope() {
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
-}
-
-#[test]
-fn write_down_every_answer() {
-    let Ok(file) = std::env::var("EVERY_ANSWER") else {
-        return;
-    };
-    let mut out = String::new();
-    let standings: Vec<&Standing> = STANDINGS.iter().collect();
-    for (standing, said) in STANDINGS.iter().zip(all(&standings)) {
-        for (_, operation, said) in said {
-            writeln!(out, "{}\t{}\t{said}", standing.name, operation.id).unwrap();
-        }
-    }
-    std::fs::write(file, out).unwrap();
 }

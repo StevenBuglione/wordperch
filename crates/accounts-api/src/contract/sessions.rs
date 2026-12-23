@@ -208,7 +208,7 @@ where
         )?,
     )?;
     assert_eq!(access.principal.as_deref(), Some(READER));
-    assert_eq!(access.scopes, ["notes:read"]);
+    assert_eq!(access.scopes, ["library:read", "notes:read"]);
     assert!(
         held(
             "without a connection",

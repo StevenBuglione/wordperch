@@ -122,7 +122,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Overview => owner::overview(api).await,
         Route::AddFolder => owner::add(api, &mut call).await,
         Route::RemoveFolder(folder) => owner::remove(api, &call.parts, folder).await,
-        Route::Scan => owner::scan(api, &call.parts).await,
+        Route::Scan => owner::scan(api, &call.parts),
         Route::Readers(source) => owner::readers(api, &mut call, source).await,
         Route::Sources => sources(api, &call.parts).await,
         Route::Items(source) => shelf::items(api, &call.parts, &source).await,

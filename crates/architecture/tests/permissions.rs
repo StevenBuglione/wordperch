@@ -1,8 +1,3 @@
-#![expect(
-    clippy::expect_used,
-    reason = "a missing file fails the test the way an assertion would"
-)]
-
 use std::path::Path;
 
 use wordperch_architecture::{Workspace, tracked_rust_files};

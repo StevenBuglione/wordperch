@@ -8,7 +8,7 @@ use super::{Linked, linked};
 use crate::api::signed_in::tests::{From, House, PASSWORD};
 
 const BROWSER: From<'static> = From::Browser("Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0");
-const ADMINISTERS: [&str; 4] = ["admin/readers", "admin/libraries", "admin/backups", "setup/progress"];
+const ADMINISTERS: [&str; 4] = ["admin/readers", "admin/libraries", "admin/backups", "admin/setup"];
 
 async fn opens(house: &House, cookies: &str) -> Vec<u16> {
     let mut said = Vec::new();
@@ -62,7 +62,7 @@ async fn an_empty_server_is_set_up_in_a_browser_before_anyone_can_sign_in() {
             json!({ "username": "ada" }),
         )
         .await;
-    assert_eq!(invited.status, 201, "{}", invited.body);
+    assert_eq!(invited.status, 200, "{}", invited.body);
     let books = house
         .call_from(BROWSER, ("GET", "books"), &claimed.cookie, Value::Null)
         .await;

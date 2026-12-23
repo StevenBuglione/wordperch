@@ -81,7 +81,7 @@ pub(super) async fn remove<S: Services>(api: &Arc<Api<S>>, parts: &Parts, folder
     shown(api).await
 }
 
-pub(super) async fn scan<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
+pub(super) fn scan<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     sent_from_here(api, parts)?;
     api.music.look.notify_one();
     Ok(StatusCode::ACCEPTED.into_response())

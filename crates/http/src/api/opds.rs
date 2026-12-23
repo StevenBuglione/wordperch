@@ -138,10 +138,12 @@ async fn may<S: Services>(api: &Arc<Api<S>>, principal: &str, route: &Route) -> 
     let allowed = api
         .db(move |store| store.read(|db| person_may::<S>(db, &principal, Through::ReadingApp, needed)))
         .await?;
-    match needed {
-        _ if allowed => Ok(()),
-        Permission::Download => Err(Stop::Fail(Error::Failure("download_denied"))),
-        _ => Err(refused()),
+    if allowed {
+        Ok(())
+    } else if needed == Permission::Download {
+        Err(Stop::Fail(Error::Failure("download_denied")))
+    } else {
+        Err(refused())
     }
 }
 

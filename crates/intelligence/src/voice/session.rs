@@ -207,37 +207,7 @@ impl Live<'_> {
                 () = stopped(&mut stop) => Next::Stopped,
                 () = tokio::time::sleep(wait) => Next::Waited,
             };
-            let ending = match next {
-                Next::Frame(None) => Some("closed"),
-                Next::Frame(Some(Incoming::Binary(pcm))) if self.microphone.hears() => {
-                    talking.say(Input::Audio(pcm)).await;
-                    None
-                }
-                Next::Frame(Some(Incoming::Binary(_))) => None,
-                Next::Frame(Some(Incoming::Text(text))) => {
-                    self.message::<C>(talking, socket, &text, &mut idle_until).await
-                }
-                Next::Told(Some(output)) => {
-                    idle_until = self.patience(&output, idle_until);
-                    self.forward::<C>(socket, output).await
-                }
-                Next::Called(asked) => {
-                    idle_until = now() + self.limits.idle;
-                    send_all(socket, self.actions.called::<C>(asked)).await
-                }
-                Next::Answered(told) => {
-                    idle_until = now() + self.limits.idle;
-                    talking.say(told.result).await;
-                    self.worked(socket, told.state).await
-                }
-                Next::Shown => {
-                    self.show(socket).await;
-                    None
-                }
-                Next::Told(None) => self.dropped(socket).await,
-                Next::Stopped => Some("stopped"),
-                Next::Waited => self.waited(socket, idle_until, end_at).await,
-            };
+            let ending = self.met::<C>(next, talking, socket, &mut idle_until, end_at).await;
             let ending = match ending {
                 None => self.still_allowed(socket).await,
                 ended => ended,
@@ -247,6 +217,45 @@ impl Live<'_> {
             if let Some(ending) = ending {
                 return ending;
             }
+        }
+    }
+
+    async fn met<C: crate::Config>(
+        &mut self,
+        next: Next,
+        talking: &mut dyn Talking,
+        socket: &mut impl Wire,
+        idle_until: &mut i64,
+        end_at: i64,
+    ) -> Option<&'static str> {
+        match next {
+            Next::Frame(None) => Some("closed"),
+            Next::Frame(Some(Incoming::Binary(pcm))) if self.microphone.hears() => {
+                talking.say(Input::Audio(pcm)).await;
+                None
+            }
+            Next::Frame(Some(Incoming::Binary(_))) => None,
+            Next::Frame(Some(Incoming::Text(text))) => self.message::<C>(talking, socket, &text, idle_until).await,
+            Next::Told(Some(output)) => {
+                *idle_until = self.patience(&output, *idle_until);
+                self.forward::<C>(socket, output).await
+            }
+            Next::Called(asked) => {
+                *idle_until = now() + self.limits.idle;
+                send_all(socket, self.actions.called::<C>(asked)).await
+            }
+            Next::Answered(told) => {
+                *idle_until = now() + self.limits.idle;
+                talking.say(told.result).await;
+                self.worked(socket, told.state).await
+            }
+            Next::Shown => {
+                self.show(socket).await;
+                None
+            }
+            Next::Told(None) => self.dropped(socket).await,
+            Next::Stopped => Some("stopped"),
+            Next::Waited => self.waited(socket, *idle_until, end_at).await,
         }
     }
 
