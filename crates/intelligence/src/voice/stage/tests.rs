@@ -3,24 +3,11 @@ use std::collections::BTreeMap;
 use super::book::tests::book;
 use super::*;
 
+mod eager;
 mod shared;
 mod staying;
 
 const LARGEST_EVENT: usize = 32 * 1_024;
-
-#[test]
-fn antigravity_loads_the_picture_tools_up_front_and_they_fit() {
-    let source = include_str!("../../../../../plugins/harnesses/antigravity/plugin.json");
-    let plugin: Value = serde_json::from_str(source).unwrap();
-    let files = &plugin["harness"]["terminal"]["files"];
-    let loaded = &files[".gemini/config/mcp_config.json"]["mcpServers"]["wordperch"]["tools"];
-    let mut size = 0;
-    for tool in tools(false) {
-        assert_eq!(loaded[tool.name]["eager"], true, "{}", tool.name);
-        size += tool.name.len() + tool.description.len() + tool.schema.len();
-    }
-    assert!(size < 5_000, "{size}");
-}
 
 fn stage() -> Stage {
     Stage::new(Some(book()))

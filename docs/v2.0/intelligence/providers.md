@@ -367,7 +367,7 @@ Over ACP the program names each call in `name`, with its input in `rawInput`. It
 
 CLI 1.5.29 ignores the permission rules in `settings.json` over ACP; [1.5.30 fixes that](https://antigravity.google/changelog). Until the pinned program is updated, the answer to each request and the container are what keep its own tools out of a typed chat.
 
-These forms come from public recordings of CLI 1.5.27 and 1.6.1, replayed with made-up words in `crates/plugins/tests/antigravity_forms.rs`. They haven't been recorded from 1.5.29 on a WordPerch server.
+These forms come from public recordings of CLI 1.5.27 and 1.6.1, replayed with made-up words in `crates/plugins/tests/antigravity_forms.rs`. Plugin 1.1.1 ended every one of those answers and 1.1.2 completes them. They haven't been recorded from 1.5.29 on a WordPerch server.
 
 #### Antigravity's live voice
 

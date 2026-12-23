@@ -236,10 +236,8 @@ impl Guard {
                     let message: Value = serde_json::from_str(line).ok()?;
                     self.answering = message.get("id").cloned();
                     lines.iter().find(|shape| self.fits(shape, &message))?;
-                    if message.get("result").is_some() {
-                        self.allowances
-                            .retain(|(asked, _)| Some(asked) != self.answering.as_ref());
-                    }
+                    let answered = message.get("result").and(self.answering.as_ref());
+                    self.allowances.retain(|(asked, _)| Some(asked) != answered);
                     delivered |= holds(&message, &self.prompt);
                     out.push_str(&message.to_string());
                     out.push('\n');

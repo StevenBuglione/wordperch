@@ -243,15 +243,15 @@ fn a_call_keeps_the_name_it_began_with() {
     bench.line(&step(&command));
     assert_eq!(failure(&bench).0, Problem::NotAllowed);
 
-    let mut began = prompted();
-    began.line(&step(
+    let mut searching = prompted();
+    searching.line(&step(
         &json!({"sessionUpdate": "tool_call", "toolCallId": "c", "name": "search_web", "status": "pending"}),
     ));
-    assert!(began.is_open());
-    began.line(&step(
+    assert!(searching.is_open());
+    searching.line(&step(
         &json!({"sessionUpdate": "tool_call_update", "toolCallId": "c", "status": "completed"}),
     ));
-    assert_eq!(failure(&began).1, "used a tool that isn't WordPerch's: search_web");
+    assert_eq!(failure(&searching).1, "used a tool that isn't WordPerch's: search_web");
 
     let mut unnamed = prompted();
     unnamed.line(&step(

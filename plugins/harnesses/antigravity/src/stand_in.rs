@@ -20,7 +20,7 @@ pub(crate) struct Agy {
     pub(crate) lazy: bool,
     pub(crate) answer: &'static str,
     pub(crate) ran: Vec<String>,
-    pub(crate) eager: bool,
+    pub(crate) eager: Option<Value>,
     pub(crate) pending: Option<Pending>,
     pub(crate) mode: &'static str,
     pub(crate) model: String,
@@ -36,7 +36,7 @@ impl Default for Agy {
             lazy: false,
             answer: ANSWER,
             ran: Vec::new(),
-            eager: false,
+            eager: None,
             pending: None,
             mode: "default",
             model: FIRST.to_owned(),
@@ -80,7 +80,7 @@ fn own(tool: &str) -> Option<Value> {
 impl Agy {
     fn call(&self, tool: &str) -> Value {
         let call = own(tool).unwrap_or_else(|| {
-            if self.eager && !self.lazy {
+            if self.eager.is_some() && !self.lazy {
                 let input = json!({"query": "key", "toolSummary": "Book search"});
                 let name = format!("mcp_wordperch_{tool}");
                 let title = format!("Run {name}");
@@ -112,7 +112,7 @@ impl Agy {
         else {
             return Vec::new();
         };
-        let mut said = if asked["result"]["outcome"] == json!({"outcome": "selected", "optionId": "allow"}) {
+        let mut said = if asked.pointer("/result/outcome/optionId") == Some(&json!("allow")) {
             self.ran(&call).to_vec()
         } else {
             let denied = "user denied permission. Do not attempt to circumvent this denial.";
@@ -194,7 +194,7 @@ impl Agy {
             }
             Some("session/new") => {
                 let eager = asked.pointer("/params/_meta/antigravity/eagerMcpServers");
-                self.eager = eager == Some(&json!(["wordperch"]));
+                self.eager = eager.filter(|eager| **eager == json!(["wordperch"])).cloned();
                 reply(json!({"sessionId": "s-5eedc000", "configOptions": self.options()}))
             }
             Some("session/set_config_option") => {

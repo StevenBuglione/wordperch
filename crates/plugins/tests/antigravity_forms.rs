@@ -42,8 +42,9 @@ async fn replay(frames: &[Value]) -> Replayed {
     let translator = Translator::new(&package, Bounds::default()).unwrap();
     let (mut session, _) = translator.open(question()).await.unwrap();
     let mut replayed = Replayed::default();
-    for frame in frames {
-        for output in session.handle(Input::Line(frame.to_string())).await.unwrap() {
+    let lines = frames.iter().map(|frame| Input::Line(frame.to_string()));
+    for input in lines.chain([Input::Exited(Some(0))]) {
+        for output in session.handle(input).await.unwrap() {
             if let Output::UsedTool(name) = output {
                 replayed.tools.push(name);
             } else if let Output::Write(line) = output {
@@ -60,14 +61,14 @@ async fn replay(frames: &[Value]) -> Replayed {
     replayed
 }
 
-fn answered() -> Option<Outcome> {
-    Some(Outcome::Finished("Teo has it.".into()))
+fn answered() -> Outcome {
+    Outcome::Finished("Teo has it.".into())
 }
 
 #[tokio::test]
 async fn a_tool_loaded_up_front_is_allowed_and_the_answer_arrives() {
     let replayed = replay(&recorded("eager")).await;
-    assert_eq!(replayed.ended, answered());
+    assert_eq!(replayed.ended, Some(answered()));
     assert_eq!(replayed.tools, ["search_book"]);
     assert_eq!(replayed.chosen, [json!("allow")]);
 }
@@ -75,7 +76,7 @@ async fn a_tool_loaded_up_front_is_allowed_and_the_answer_arrives() {
 #[tokio::test]
 async fn a_tool_reached_on_demand_is_allowed_and_the_answer_arrives() {
     let replayed = replay(&recorded("on-demand")).await;
-    assert_eq!(replayed.ended, answered());
+    assert_eq!(replayed.ended, Some(answered()));
     assert_eq!(replayed.tools, ["search_book"]);
     assert_eq!(replayed.chosen, [json!("allow")]);
 }
@@ -83,7 +84,7 @@ async fn a_tool_reached_on_demand_is_allowed_and_the_answer_arrives() {
 #[tokio::test]
 async fn a_denied_command_titled_like_our_tool_leaves_the_answer_running() {
     let replayed = replay(&recorded("denied")).await;
-    assert_eq!(replayed.ended, answered());
+    assert_eq!(replayed.ended, Some(answered()));
     assert_eq!(replayed.tools, Vec::<String>::new());
     assert_eq!(replayed.chosen, [json!("deny")]);
 }
