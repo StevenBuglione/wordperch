@@ -127,6 +127,10 @@ files = [
 ]
 
 [[by_hand]]
+why = "measures speed and memory with a folder of 20,000 tracks, and checks nothing"
+files = ["tests/integration/music_scan.py"]
+
+[[by_hand]]
 why = "needs an Android emulator, a simulator, a TV or an iPhone"
 files = [
   "apps/flutter/ios/AccountsTests/PlanChecks.swift",
