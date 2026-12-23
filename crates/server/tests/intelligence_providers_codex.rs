@@ -332,7 +332,10 @@ async fn explain_runs_once_and_keeps_the_models_codex_listed() {
     );
     assert_eq!(
         provider.models("ann"),
-        [("Codex".into(), "Codex".into()), ("gpt-first".into(), "First".into())]
+        [
+            ("Codex".into(), "ChatGPT's choice".into()),
+            ("gpt-first".into(), "First".into())
+        ]
     );
     assert!(
         world.credentials().is_empty(),
@@ -384,7 +387,10 @@ async fn the_programs_own_models_are_listed_before_anyone_runs_it() {
         .engine
         .queue(&world.image, Transcript::new(0).stdout(&bundled.to_string()));
     provider.learn_models().await;
-    let listed = [("Codex".into(), "Codex".into()), ("gpt-main".into(), "GPT Main".into())];
+    let listed = [
+        ("Codex".into(), "ChatGPT's choice".into()),
+        ("gpt-main".into(), "GPT Main".into()),
+    ];
     assert_eq!(provider.models("ann"), listed);
     let ran = world.engine.created().last().cloned().unwrap();
     assert_eq!(ran["Cmd"], json!(["debug", "models", "--bundled"]));

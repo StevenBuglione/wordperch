@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use tokio::task::JoinHandle;
@@ -132,6 +132,13 @@ struct Inner {
     changes: tokio::sync::Mutex<()>,
     generation: tokio::sync::watch::Sender<u64>,
     tasks: Mutex<Vec<JoinHandle<()>>>,
+    shelf: OnceLock<HashMap<String, Called>>,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct Called {
+    pub name: String,
+    pub summary: String,
 }
 
 #[derive(Clone)]
@@ -197,11 +204,25 @@ impl Host {
             changes: tokio::sync::Mutex::new(()),
             generation: tokio::sync::watch::channel(0).0,
             tasks: Mutex::new(Vec::new()),
+            shelf: OnceLock::new(),
         })))
     }
 
     pub fn directory(&self) -> &Path {
         &self.0.directory
+    }
+
+    pub(crate) fn call_as_on_the_shelf(&self, called: HashMap<String, Called>) {
+        drop(self.0.shelf.set(called));
+    }
+
+    fn called(&self, id: &str) -> Option<&Called> {
+        self.0.shelf.get()?.get(id)
+    }
+
+    fn name_of(&self, manifest: &crate::manifest::Manifest) -> String {
+        self.called(&manifest.id)
+            .map_or_else(|| manifest.name.clone(), |called| called.name.clone())
     }
 
     pub fn allows_loopback_http(&self) -> bool {
@@ -386,7 +407,7 @@ impl Host {
                 });
                 Running::start(Start {
                     env,
-                    name: manifest.name.clone(),
+                    name: self.name_of(manifest),
                     version: manifest.version.clone(),
                     sha256: package.sha256.clone(),
                     file: file.to_owned(),
@@ -448,7 +469,12 @@ impl Host {
                 Entry::Java { file, id } => Ok(unreadable(id, file, PluginStatus::Failed, JAVA_PROBLEM)),
                 Entry::Valid { file, package } => {
                     let record = state::record(&self.0.services.store, &package.manifest.id)?;
-                    Ok(info(file, package, record.as_ref(), &loaded, &failures, &standing))
+                    let mut info = info(file, package, record.as_ref(), &loaded, &failures, &standing);
+                    if let Some(called) = self.called(&info.id) {
+                        info.name.clone_from(&called.name);
+                        info.description.clone_from(&called.summary);
+                    }
+                    Ok(info)
                 }
             })
             .collect()

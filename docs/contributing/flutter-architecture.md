@@ -12,6 +12,10 @@ See [WordPerch Studio](studio.md) for the screen inventory, review workflow and 
 - Keep sample data and synthetic search history under `lib/studio`. The generated wire models belong to the data layer. Never treat sample IDs as server IDs. Construct new private stores at each account boundary. Stop playback and cancel in-flight requests on reader change. Never retain private queries on a shared TV.
 - The [historical inventory](../../tests/fixtures/flutter/routes.json) maps prototype names to Dart identifiers. The [Studio catalog](../../apps/flutter/lib/studio/catalog.dart) links directly to reader routes. Each route needs a reachable view, a back path, a tested state change and per-display evidence. Keep transitions and shared styles in the kit.
 
+## When the server refuses a request
+
+A 401 on one request doesn't mean the reader was signed out: a plugin add-on or an administrator route can refuse someone who is still signed in. `SignedInCheck` asks `/me` before `ReaderApplication` does anything. The workspace and its open pages stay as they are while the same reader is signed in, or while `/me` can't be reached. Only a reader who is signed out, or a different reader, starts it again. After an answer it waits 30 seconds before asking again, and asks only if another request was refused in the meantime, so a real sign-out in that time is noticed at the end of it.
+
 ## Package decisions and qualification
 
 Pin the SDK and package lock for review. Use [flutter_lints](https://pub.dev/packages/flutter_lints), strict analysis and behavior tests. Keep the Dart SDK, offline deployment, native plugins, license terms and [web build targets](https://docs.flutter.dev/platform-integration/web/wasm) in view when upgrading.

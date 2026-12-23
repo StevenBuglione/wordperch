@@ -141,7 +141,7 @@ fn account(id: &'static str, tasks: Vec<Capability>) -> (Arc<Scripted>, Entry) {
             cost: "Your plan.".into(),
             data_handling: "The passages.".into(),
             monogram: None,
-            via: (id == "openrouter").then(|| "OpenCode".into()),
+            via: None,
         },
         seen: Mutex::default(),
     });
@@ -264,7 +264,7 @@ fn an_account_is_resolved_from_the_readers_choice() {
             provider.via.as_deref(),
             provider.free
         ),
-        ("Free · OpenRouter", Some("your key"), Some("OpenCode"), true)
+        ("Free · OpenRouter", Some("your key"), None, true)
     );
     let picked = choice.clone().picking("ann", Some("synthetic/lantern-large"));
     assert_eq!(

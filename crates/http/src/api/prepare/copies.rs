@@ -7,6 +7,7 @@ use super::super::account::Stop;
 use super::super::catalog::Reader;
 use crate::Services;
 use std::sync::Arc;
+use std::time::Duration;
 use wordperch_library_api::{loans::Loans as _, offline::Offline as _, works::Works as _};
 use wordperch_reading_api::prepared::Prepared as _;
 use wordperch_store::{Error, now};
@@ -62,6 +63,24 @@ pub(super) async fn offline_copy<S: Services>(
             .map(|l| l.name.to_owned());
     }
     Ok(Some(copy))
+}
+
+pub(in crate::api) async fn prepare_within<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+    patience: Duration,
+) {
+    let key = format!("{}\n{book}", reader.grant.id);
+    if !lock(&api.prepare.prefetching).insert(key.clone()) {
+        return;
+    }
+    let (api, reader, book) = (Arc::clone(api), reader.clone(), book.to_owned());
+    let work = tokio::spawn(async move {
+        drop(Box::pin(prepare(&api, &reader, &book, true)).await);
+        lock(&api.prepare.prefetching).remove(&key);
+    });
+    drop(tokio::time::timeout(patience, work).await);
 }
 
 pub(super) fn prefetch<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) {

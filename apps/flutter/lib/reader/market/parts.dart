@@ -181,13 +181,14 @@ class MarketRow extends StatelessWidget {
       _ => null,
     };
     final status = stateName(w, item);
+    final about = [
+      if (summary) item.summary,
+      if (large || !summary && label == null) status,
+    ];
     return PhoneRow(
       item.name_,
       leading: large ? null : MarketIcon(item.icon),
-      subtitle: [
-        if (summary) item.summary,
-        if (large || !summary && label == null) status,
-      ].join('\n'),
+      subtitle: about.isEmpty ? null : about.join('\n'),
       onTap: open,
       disclosure: label == null || large,
       trailing: large

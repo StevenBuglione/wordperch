@@ -70,7 +70,7 @@ fn drafted(request: &TaskRequest, format: &RouterFormat, text: &str) -> Result<D
 
 pub(super) fn arguments(launch: Option<&Launch>, values: Values<'_>) -> Result<Vec<String>, CodexFailure> {
     let filled = launch.and_then(|launch| launch.arguments(values));
-    filled.ok_or_else(|| CodexFailure::new(CodexProblem::Sandbox, "Codex can't be started with this choice"))
+    filled.ok_or_else(|| CodexFailure::new(CodexProblem::Sandbox, "ChatGPT can't be started with this choice"))
 }
 
 fn units(counted: Option<u64>) -> Option<i64> {
@@ -88,7 +88,7 @@ pub(super) fn told(failure: &wordperch_harness_api::Failure) -> CodexFailure {
         Problem::Unavailable | Problem::Failed | Problem::Unsupported => CodexProblem::Failed,
     };
     let detail = failure.detail.as_deref().unwrap_or("did not answer");
-    CodexFailure::new(problem, format!("Codex {detail}"))
+    CodexFailure::new(problem, format!("ChatGPT {detail}"))
 }
 
 async fn answer(
@@ -102,7 +102,7 @@ async fn answer(
         let seconds = limit.as_secs();
         CodexFailure::new(
             CodexProblem::Timeout,
-            format!("Codex did not answer within {seconds} seconds"),
+            format!("ChatGPT did not answer within {seconds} seconds"),
         )
     };
     let body = async {

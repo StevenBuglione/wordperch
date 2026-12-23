@@ -220,7 +220,7 @@ impl CodexContainers {
         if labels?.get(PROGRAM_LABEL).map(String::as_str) != Some(PROVIDER) {
             return Err(CodexFailure::new(
                 CodexProblem::Sandbox,
-                "The image is not a Codex recipe image",
+                "The image is not a ChatGPT recipe image",
             ));
         }
         run

@@ -48,7 +48,7 @@ impl Inner {
         let guard = self
             .step_of(reader)
             .try_lock_owned()
-            .map_err(|_| Failure::with(Problem::Unavailable, "another Codex step is running for this reader"))?;
+            .map_err(|_| Failure::with(Problem::Unavailable, "another ChatGPT step is running for this reader"))?;
         Ok(Claim { guard, made: false })
     }
 

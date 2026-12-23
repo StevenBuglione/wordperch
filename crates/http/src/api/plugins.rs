@@ -102,12 +102,12 @@ async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins<S>, String> {
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())?;
+    let shelf = api.config.plugins.shelf.clone();
+    let market = S::PluginMarket::new(store, host.clone(), registries.clone(), shelf);
     if let Err(why) = host.reconcile().await {
         tracing::warn!("the plugins folder could not be read: {why}");
     }
     host.watch();
-    let shelf = api.config.plugins.shelf.clone();
-    let market = S::PluginMarket::new(store, host.clone(), registries.clone(), shelf);
     super::marketplace::adopt(api, &market).await;
     Ok(Plugins {
         host,
@@ -456,6 +456,10 @@ pub(super) async fn caller<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Res
     if owner_signed_in(api, parts).await? {
         return Ok(Who::Owner);
     }
+    signed_in_reader(api, parts).await
+}
+
+async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Who, Stop> {
     let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
     let tv = cookie(&parts.headers, DISPLAY_COOKIE).map(str::to_owned);
     if token.is_none() && tv.is_none() {

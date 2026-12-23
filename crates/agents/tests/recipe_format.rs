@@ -157,7 +157,7 @@ fn downloads_come_only_from_official_addresses() {
     codex["downloads"][AMD64]["libraries"] = sample("claude")["downloads"][AMD64]["libraries"].clone();
     assert_eq!(
         parsed(&codex, "codex").unwrap_err(),
-        "The recipe adds libraries Codex doesn't use"
+        "The recipe adds libraries ChatGPT doesn't use"
     );
 }
 
@@ -169,7 +169,7 @@ fn a_companion_must_be_one_the_program_uses_from_its_own_vendor() {
         change(&mut codex["downloads"][AMD64]["companions"]);
         parsed(&codex, "codex").unwrap_err()
     };
-    let unknown = "The recipe adds a companion program Codex doesn't use";
+    let unknown = "The recipe adds a companion program ChatGPT doesn't use";
     assert_eq!(refused_by_codex(|c| c[0]["name"] = json!("sh")), unknown);
     assert_eq!(
         refused_by_codex(|c| c[0]["source"] = json!("https://example.com/codex-code-mode-host.tar.gz")),
@@ -215,7 +215,7 @@ fn a_missing_processor_is_named_with_its_reason() {
     assert!(recipe.harness(ARM64).is_none());
     assert_eq!(
         recipe.missing(ARM64),
-        "OpenCode 2.5.1 isn't available for this server's processor (linux/arm64): OpenCode published no checksum \
+        "OpenRouter 2.5.1 isn't available for this server's processor (linux/arm64): OpenCode published no checksum \
          for it"
     );
 }

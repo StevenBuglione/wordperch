@@ -18,7 +18,8 @@ use wordperch_testkit::engine::{FakeEngine, Transcript};
 const VERSION: &str = "1.2.3";
 const REVISION: &str = "0123456789ab";
 const PROXY: &[u8] = b"synthetic egress proxy";
-const OPENCODE_WAITING: &str = "Place OpenCode's 2.5.1 archive on your server and set WORDPERCH_OPENCODE_ARCHIVE to it";
+const OPENCODE_WAITING: &str =
+    "Place the archive of the OpenRouter program 2.5.1 on your server and set WORDPERCH_OPENCODE_ARCHIVE to it";
 
 fn env(pairs: &[(&str, &str)]) -> Env {
     let pairs: BTreeMap<String, String> = pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect();
@@ -165,7 +166,7 @@ async fn without_an_agent_to_check_the_answers_are_the_recorded_lines_and_no_eng
                 ("WORDPERCH_AI_PROVIDERS", "codex, openrouter,gemini,OpenAI,Codex"),
                 ("WORDPERCH_OPENROUTER_MODEL", "x"),
             ],
-            r#"{"ready":false,"providers":{"codex":{"ready":false,"reason":"Place OpenAI's Codex 0.180.0 archive on your server and set WORDPERCH_CODEX_ARCHIVE to it"},"openrouter":{"ready":false,"reason":"OpenRouter needs WORDPERCH_OPENROUTER_ENDPOINT, WORDPERCH_OPENROUTER_CEILING_USD"},"gemini":{"ready":false,"reason":"This build of WordPerch doesn't offer gemini"},"openai":{"ready":false,"reason":"OpenAI API keys run only once their route qualifies (#170)."}}}"#,
+            r#"{"ready":false,"providers":{"codex":{"ready":false,"reason":"Place OpenAI's archive of the ChatGPT program 0.180.0 on your server and set WORDPERCH_CODEX_ARCHIVE to it"},"openrouter":{"ready":false,"reason":"OpenRouter needs WORDPERCH_OPENROUTER_ENDPOINT, WORDPERCH_OPENROUTER_CEILING_USD"},"gemini":{"ready":false,"reason":"This build of WordPerch doesn't offer gemini"},"openai":{"ready":false,"reason":"OpenAI API keys run only once their route qualifies (#170)."}}}"#,
         ),
         (&[], r#"{"ready":false,"providers":{}}"#),
         (
@@ -185,7 +186,7 @@ async fn without_an_agent_to_check_the_answers_are_the_recorded_lines_and_no_eng
                 ("WORDPERCH_OPENROUTER_CEILING_USD", "0.5"),
                 ("WORDPERCH_CODEX_ARCHIVE", "  "),
             ],
-            r#"{"ready":false,"providers":{"openrouter":{"ready":false,"reason":"WORDPERCH_OPENROUTER_MODEL is openrouter/auto:free: it must name one OpenRouter model, such as meta/muse-ember-1.1:free."},"codex":{"ready":false,"reason":"Place OpenAI's Codex 0.180.0 archive on your server and set WORDPERCH_CODEX_ARCHIVE to it"}}}"#,
+            r#"{"ready":false,"providers":{"openrouter":{"ready":false,"reason":"WORDPERCH_OPENROUTER_MODEL is openrouter/auto:free: it must name one OpenRouter model, such as meta/muse-ember-1.1:free."},"codex":{"ready":false,"reason":"Place OpenAI's archive of the ChatGPT program 0.180.0 on your server and set WORDPERCH_CODEX_ARCHIVE to it"}}}"#,
         ),
         (
             &[
@@ -203,7 +204,7 @@ async fn without_an_agent_to_check_the_answers_are_the_recorded_lines_and_no_eng
                 ("WORDPERCH_OPENROUTER_ENDPOINT", "meta"),
                 ("WORDPERCH_OPENROUTER_CEILING_USD", "0.01"),
             ],
-            r#"{"ready":false,"providers":{"openrouter":{"ready":false,"reason":"Place OpenCode's 2.5.1 archive on your server and set WORDPERCH_OPENCODE_ARCHIVE to it"}}}"#,
+            r#"{"ready":false,"providers":{"openrouter":{"ready":false,"reason":"Place the archive of the OpenRouter program 2.5.1 on your server and set WORDPERCH_OPENCODE_ARCHIVE to it"}}}"#,
         ),
         (
             &[("WORDPERCH_AI_PROVIDERS", "tab\t\"quote\\")],
@@ -323,12 +324,12 @@ async fn an_image_that_fails_its_qualification_leaves_every_provider_off() {
         ("WORDPERCH_CODEX_ARCHIVE", "/synthetic/codex.tar.gz"),
     ];
     let failing = vec![
-        "Codex reported another version".to_owned(),
-        "Codex left a file behind".to_owned(),
+        "ChatGPT reported another version".to_owned(),
+        "ChatGPT left a file behind".to_owned(),
     ];
     let source = plans(&[("claude", vec![]), ("codex", failing)]);
     let (answer, _) = run(&check(env(&pairs), dir.path(), source)).await;
-    let why = "The codex image did not qualify: Codex reported another version; Codex left a file behind";
+    let why = "The codex image did not qualify: ChatGPT reported another version; ChatGPT left a file behind";
     let (sha, image) = (wordperch_agents::sha256(b"synthetic claude"), image_id(&tag("claude")));
     let expected = json!({"ready": false, "environment": why, "providers": {
         "claude": {"ready": false, "reason": why}, "codex": {"ready": false, "reason": why}},

@@ -85,7 +85,7 @@
     <!-- Why a task never ran, and where to change it -->
     <string name="ai_path_intelligence">Settings → Intelligence</string>
     <string name="ai_path_account">Settings → Intelligence → %1$s</string>
-    <string name="ai_path_openrouter">Settings → Intelligence → OpenCode → OpenRouter</string>
+    <string name="ai_path_openrouter">Settings → Intelligence → OpenRouter</string>
     <string name="ai_service_fallback">AI</string>
     <string name="ai_refused_free_terms">Accept the free-models notice in %1$s</string>
     <string name="ai_refused_spend_limits">Set a spending limit for your OpenRouter key in %1$s</string>

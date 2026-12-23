@@ -445,7 +445,7 @@ impl AccountProvider for OpenRouter {
     }
 
     fn run(&self, _request: TaskRequest) -> BoxFuture<'_, Result<TaskResult, Failure>> {
-        Box::pin(async { Err(unavailable("OpenRouter runs readers' tasks only through OpenCode")) })
+        Box::pin(async { Err(unavailable("OpenRouter runs readers' tasks only in the AI sandbox")) })
     }
 
     fn usage<'a>(&'a self, reader: &'a str, reference: &'a str) -> BoxFuture<'a, Result<Option<Usage>, Failure>> {

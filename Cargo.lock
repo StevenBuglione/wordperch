@@ -6699,6 +6699,7 @@ dependencies = [
  "mimalloc",
  "regex",
  "rusqlite",
+ "rustix",
  "rustls",
  "serde_json",
  "sha2 0.11.3",

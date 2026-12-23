@@ -95,7 +95,7 @@ impl Session {
             .map_or_else(|| "none".to_owned(), |c| c.to_string());
         Err(CodexFailure::new(
             CodexProblem::SignIn,
-            format!("Codex showed no device sign-in (exit {exit})"),
+            format!("ChatGPT showed no device sign-in (exit {exit})"),
         ))
     }
 
@@ -113,7 +113,7 @@ impl Session {
             }
             return Err(CodexFailure::new(
                 CodexProblem::SignIn,
-                format!("Codex reported the sign-in failed (exit {code})"),
+                format!("ChatGPT reported the sign-in failed (exit {code})"),
             ));
         }
         let auth = self
@@ -121,7 +121,7 @@ impl Session {
             .read_auth(&self.reader)
             .await?
             .map(Zeroizing::new)
-            .ok_or_else(|| CodexFailure::new(CodexProblem::SignIn, "Codex left no sign-in"))?;
+            .ok_or_else(|| CodexFailure::new(CodexProblem::SignIn, "ChatGPT left no sign-in"))?;
         if let Some(reason) = refusal(&auth) {
             return Err(CodexFailure::new(CodexProblem::SignIn, reason));
         }
@@ -237,7 +237,7 @@ impl Inner {
         let held = self
             .claim_within(reader, self.times.disconnect)
             .await
-            .ok_or_else(|| Failure::with(Problem::Unavailable, "another Codex step is running for this reader"))?;
+            .ok_or_else(|| Failure::with(Problem::Unavailable, "another ChatGPT step is running for this reader"))?;
         self.vault.remove(reader).await;
         if let Ok(containers) = self.pinned().await {
             drop(containers.remove_volume(reader).await);

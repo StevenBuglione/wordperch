@@ -55,7 +55,7 @@ class _PluginItemPageState extends State<PluginItemPage> {
         now.program?.installed == null) {
       return;
     }
-    final finished = before != null && before.isInstalling;
+    final finished = before != null && before.isInstalling && !now.isInstalling;
     if (_asked && !finished) return;
     _asked = true;
     unawaited(_find(provider, start: finished && widget.connecting));
@@ -126,7 +126,7 @@ class _PluginItemPageState extends State<PluginItemPage> {
             if (item.permissions.contains('folders:read'))
               _Folders(shop.api, item.id),
             _Settings(shop.api, item.id, key: ValueKey(item.version)),
-            _manage(context, item, live),
+            if (!item.isUpdating) _manage(context, item, live),
           ],
         ],
       ),
@@ -159,7 +159,7 @@ class _PluginItemPageState extends State<PluginItemPage> {
         MarketPoints(w.marketAsksNew, item.asks),
       ],
       if (action == MarketplaceAction.follow) ...[
-        if (progress != null && item.isAi)
+        if (progress != null && item.isAi && !item.isUpdating)
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 14),
             child: text(w.marketLeave, PhoneType.note, color: muted),
@@ -238,9 +238,17 @@ class _PluginItemPageState extends State<PluginItemPage> {
   ) {
     final w = context.words;
     final off = item.state == MarketplaceState.off;
-    final version = item.program?.installed ?? item.installed;
+    final version = item.installed, program = item.program;
     return PhoneGroup([
-      if (version != null) PhoneRow(w.marketVersion, value: version),
+      if (version != null)
+        PhoneRow(
+          w.marketVersion,
+          value: version,
+          subtitle: switch (program?.installed) {
+            final runs? => w.marketRunsOn(program!.vendor, runs),
+            null => null,
+          },
+        ),
       if (item.state != MarketplaceState.blocked)
         PhoneRow(
           off ? w.marketTurnOn : w.marketTurnOff,
