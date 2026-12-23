@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import '../ui/book_cloth.dart';
 import '../ui/cover_light.dart';
 import '../ui/ground.dart';
+import '../ui/scroll_value.dart';
 import 'book_route.dart';
 import 'collection_chrome.dart';
 import 'device_style.dart';
@@ -28,8 +30,9 @@ Widget linkedJacket(BuildContext context, BookCover cover, {Key? key}) {
 }
 
 class PlainCover extends StatelessWidget {
-  const PlainCover(this.title, this.width, {super.key});
+  const PlainCover(this.title, this.width, {this.author, super.key});
   final String title;
+  final String? author;
   final double width;
 
   static String initial(String title) {
@@ -43,38 +46,197 @@ class PlainCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (displayOf(context).mobile) return _BoundCover(title, author, width);
     final longest = title
         .split(' ')
         .fold<int>(1, (n, word) => word.length > n ? word.length : n);
     final size = (width * 1.6 / longest).clamp(0.0, width * .16);
-    final d = displayOf(context);
-    final portrait = d.mobile && !d.short;
-    final small = portrait && width < 60;
-    final tone = Tones.of(context);
-    final words = text(
-      small ? initial(title) : title,
-      small ? width * .5 : size,
-      book: true,
-      lines: 5,
-      height: 1.15,
-      color: portrait ? tone.ink : muted,
-    );
     return Container(
       padding: EdgeInsets.all(width * .10),
-      alignment: small ? Alignment.center : Alignment.bottomLeft,
-      decoration: BoxDecoration(
-        color: tone == Tones.paper
-            ? const Color(0xffe5e1db)
-            : const Color(0xff2c2c2e),
-        gradient: portrait && tone == Tones.phoneDark
-            ? const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xff313943), Color(0xff15191f)],
-              )
-            : null,
+      alignment: Alignment.bottomLeft,
+      color: Tones.of(context) == Tones.paper
+          ? const Color(0xffe5e1db)
+          : const Color(0xff2c2c2e),
+      child: text(
+        title,
+        size,
+        book: true,
+        lines: 5,
+        height: 1.15,
+        color: muted,
       ),
-      child: d.mobile ? MediaQuery.withNoTextScaling(child: words) : words,
+    );
+  }
+}
+
+class _BoundCover extends StatelessWidget {
+  const _BoundCover(this.title, this.author, this.width);
+  final String title;
+  final String? author;
+  final double width;
+
+  TextStyle _lettering(double size, Color color) => type(
+    size,
+    book: true,
+    optical: true,
+    weight: FontWeight.w500,
+    height: 1.12,
+    tracking: -size * .012,
+    color: color,
+  );
+
+  double _size(BuildContext context) {
+    final measure = TextPainter(
+      text: TextSpan(text: title, style: _lettering(100, white)),
+      textDirection: Directionality.of(context),
+    )..layout();
+    final widest = measure.minIntrinsicWidth;
+    measure.dispose();
+    final most = width * (title.length > 34 ? .108 : .145);
+    return widest <= 0 ? most : (width * 74 / widest).clamp(width * .07, most);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cloth = BookCloth.of(title);
+    return MediaQuery.withNoTextScaling(
+      child: DecoratedBox(
+        decoration: BoxDecoration(gradient: cloth.face),
+        child: width < 60
+            ? Center(
+                child: Text(
+                  PlainCover.initial(title),
+                  style: _lettering(width * .52, cloth.foil),
+                ),
+              )
+            : BookCloth.labelled(title)
+            ? _label(context, cloth)
+            : _frame(context, cloth),
+      ),
+    );
+  }
+
+  Widget _name(BuildContext context, Color color) => Text(
+    title,
+    style: _lettering(_size(context), color),
+    textAlign: TextAlign.center,
+    maxLines: 6,
+    overflow: TextOverflow.ellipsis,
+  );
+
+  Widget? _writer(Color color) {
+    final name = author?.trim() ?? '';
+    if (name.isEmpty || width < 84) return null;
+    return Text(
+      name,
+      style: type(
+        (width * .07).clamp(7.5, 17),
+        weight: FontWeight.w500,
+        height: 1.2,
+        tracking: .1,
+        color: color,
+      ),
+      textAlign: TextAlign.center,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+
+  double get _hairline => (width * .0055).clamp(.5, 1.4);
+
+  Widget _frame(BuildContext context, BookCloth cloth) {
+    final line = cloth.foil.withValues(alpha: .62);
+    return Container(
+      margin: EdgeInsets.all(width * .062),
+      padding: EdgeInsets.fromLTRB(
+        width * .055,
+        width * .13,
+        width * .055,
+        width * .08,
+      ),
+      decoration: BoxDecoration(
+        border: Border.all(color: line, width: _hairline),
+      ),
+      child: Column(
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: _name(context, cloth.foil)),
+                Container(
+                  margin: EdgeInsets.only(top: width * .075),
+                  width: width * .16,
+                  height: _hairline * 1.4,
+                  color: line,
+                ),
+              ],
+            ),
+          ),
+          ?_writer(cloth.foil.withValues(alpha: .9)),
+        ],
+      ),
+    );
+  }
+
+  Widget _label(BuildContext context, BookCloth cloth) {
+    final line = cloth.ground.withValues(alpha: .5);
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: width * .13),
+      child: Column(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: Container(
+                width: double.infinity,
+                color: cloth.foil,
+                padding: EdgeInsets.symmetric(vertical: width * .035),
+                child: Container(
+                  constraints: BoxConstraints(minHeight: width * .44),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: width * .1,
+                    vertical: width * .05,
+                  ),
+                  decoration: BoxDecoration(
+                    border: Border.symmetric(
+                      horizontal: BorderSide(color: line, width: _hairline),
+                    ),
+                  ),
+                  child: Center(
+                    heightFactor: 1,
+                    child: _name(context, cloth.ground),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          ?_writer(cloth.foil),
+        ],
+      ),
+    );
+  }
+}
+
+class _ClothLight extends StatelessWidget {
+  const _ClothLight(this.title, this.scroll);
+  final String title;
+  final ScrollController? scroll;
+
+  @override
+  Widget build(BuildContext context) {
+    final light = DecoratedBox(
+      decoration: BoxDecoration(gradient: BookCloth.of(title).light),
+      child: const SizedBox.expand(),
+    );
+    final moving = scroll;
+    if (moving == null) return light;
+    return ScrollValue<double>(
+      source: moving,
+      read: () => moving.positions.length == 1 ? moving.offset : 0,
+      child: light,
+      builder: (_, y, child) =>
+          Transform.translate(offset: Offset(0, -y), child: child),
     );
   }
 }
@@ -96,7 +258,7 @@ class BookCover extends StatelessWidget {
     final width = height * (lifted ? .704 : .675);
     final d = displayOf(context);
     final portrait = d.mobile && !d.short;
-    final fallback = PlainCover(book.title, width);
+    final fallback = PlainCover(book.title, width, author: book.author);
     final radius = BorderRadius.circular(
       lifted ? (height < 300 ? 8 : 11) : height * .037,
     );
@@ -186,7 +348,17 @@ class CoverImage extends StatelessWidget {
                     : (height! * pixels).ceil().clamp(1, 2048),
                 policy: ResizeImagePolicy.fit,
               );
-        if (provider == null) return fallback;
+        final pending = reveal
+            ? ColoredBox(
+                color: Tones.of(context).control,
+                child: const SizedBox.expand(),
+              )
+            : fallback;
+        if (provider == null) {
+          return s.connectionState == ConnectionState.waiting
+              ? pending
+              : fallback;
+        }
         return Image(
           image: provider,
           gaplessPlayback: true,
@@ -196,7 +368,7 @@ class CoverImage extends StatelessWidget {
           frameBuilder: (context, child, frame, sync) {
             if (frame == null) {
               if (!reveal) return child;
-              if (previous == null || previous == provider) return fallback;
+              if (previous == null || previous == provider) return pending;
               return Image(
                 image: previous,
                 fit: BoxFit.cover,
@@ -229,7 +401,7 @@ class CoverImage extends StatelessWidget {
                   : Stack(
                       fit: StackFit.expand,
                       children: [
-                        fallback,
+                        pending,
                         Opacity(opacity: opacity, child: image),
                       ],
                     ),
@@ -280,7 +452,13 @@ class BookLight extends StatelessWidget {
           },
           future: session.cover(book!.id),
           builder: (c, s) => s.data == null
-              ? const SizedBox.shrink()
+              ? s.connectionState == ConnectionState.done &&
+                        !immersive &&
+                        dim < .2 &&
+                        displayOf(context).mobile &&
+                        Tones.of(context) == Tones.phoneDark
+                    ? _ClothLight(book!.title, detailsScroll)
+                    : const SizedBox.shrink()
               : LayoutBuilder(
                   builder: (_, b) {
                     final mobile = displayOf(context).mobile;
