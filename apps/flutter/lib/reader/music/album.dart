@@ -143,7 +143,7 @@ class _AlbumPageState extends State<AlbumPage> {
               Color.lerp(
                 base,
                 color ?? base,
-                Tones.of(context) == Tones.paper ? .3 : .55,
+                Tones.of(context) == Tones.paper ? .3 : .38,
               )!,
               base,
             ],

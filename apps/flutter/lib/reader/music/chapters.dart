@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
@@ -49,6 +50,9 @@ class _ChaptersPageState extends State<ChaptersPage> {
     }
     return null;
   }
+
+  void toggle(int i) =>
+      setState(() => chosen.contains(i) ? chosen.remove(i) : chosen.add(i));
 
   void begin(DragStartDetails e) {
     final i = at(e.globalPosition);
@@ -296,13 +300,7 @@ class _ChaptersPageState extends State<ChaptersPage> {
                   own(i),
                   selected: selecting ? chosen.contains(i) : null,
                   last: i == count - 1,
-                  tap: () => selecting
-                      ? setState(
-                          () => chosen.contains(i)
-                              ? chosen.remove(i)
-                              : chosen.add(i),
-                        )
-                      : choose(anchor, i),
+                  tap: () => selecting ? toggle(i) : choose(anchor, i),
                 ),
               ),
           ],
@@ -316,6 +314,10 @@ class _ChaptersPageState extends State<ChaptersPage> {
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
               excludeFromSemantics: true,
+              dragStartBehavior: DragStartBehavior.down,
+              onTapUp: (e) {
+                if (at(e.globalPosition) case final i?) toggle(i);
+              },
               onVerticalDragStart: begin,
               onVerticalDragUpdate: (e) => drag(e.globalPosition),
               onVerticalDragEnd: (_) => from = null,

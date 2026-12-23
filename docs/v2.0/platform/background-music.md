@@ -267,6 +267,8 @@ file from any byte without holding it in the plugin's memory. There is no comman
 - `apps/flutter/test/reading_music_test.dart` runs every row of the two tables above against a stand-in player. Beside it,
   `track_stream_test.dart` cuts and changes files, `native_music_test.dart` checks the phone's channel, and
   `music_pages_test.dart` goes through the screens in English and Spanish at 200% text.
+- `tests/integration/flutter_music.py` runs the app's own code against a real server: it adds a folder as the owner, picks an
+  album, plays it and compares every byte with the file, then loses access.
 - `tests/integration/music_scan.py` measures a large folder. It is run by hand.
 
 On December 23, 2026 it read 20,000 generated tracks (491 MiB, three in four with a cover) on a 32-thread build machine:

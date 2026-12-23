@@ -344,35 +344,33 @@ class _Problem extends StatelessWidget {
         ),
         if (ways.isNotEmpty) ...[
           gap(12),
-          Row(
-            spacing: 8,
-            children: [
-              for (final (label, run) in ways)
-                Expanded(
-                  child: Press(
-                    label,
-                    run,
-                    Container(
-                      constraints: const BoxConstraints(minHeight: 44),
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 6,
-                      ),
-                      decoration: pane(fill: Tones.of(context).control),
-                      child: text(
-                        label,
-                        16,
-                        weight: FontWeight.w500,
-                        align: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          if (MediaQuery.textScalerOf(context).scale(1) > 1.4)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [for (final way in ways) _way(context, way)],
+            )
+          else
+            Row(
+              spacing: 8,
+              children: [
+                for (final way in ways) Expanded(child: _way(context, way)),
+              ],
+            ),
         ],
       ],
+    ),
+  );
+
+  Widget _way(BuildContext context, (String, VoidCallback) way) => Press(
+    way.$1,
+    way.$2,
+    Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: pane(fill: Tones.of(context).control),
+      child: text(way.$1, 16, weight: FontWeight.w500, align: TextAlign.center),
     ),
   );
 }

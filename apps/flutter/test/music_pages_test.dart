@@ -177,6 +177,30 @@ void main() {
     });
   });
 
+  testWidgets('Circles take chapters by tapping and by dragging', (t) async {
+    await run(t, music: RecordedMusic(), (tour) async {
+      await choose(tour);
+      await tour.tap('Different music for some chapters');
+      await tour.tap('Select');
+      Offset circle(String chapter) =>
+          Offset(34, t.getCenter(find.text(chapter)).dy);
+      await t.tapAt(circle('The map room'));
+      await tour.settle(4);
+      expect(find.text('1 chosen'), findsOne);
+      await t.tapAt(circle('The map room'));
+      await tour.settle(4);
+      expect(find.text('Choose chapters'), findsOne);
+      final finger = await t.startGesture(circle('The crossing'));
+      for (final chapter in ['The map room', 'The last ferry']) {
+        await finger.moveTo(circle(chapter));
+        await tour.settle(1);
+      }
+      await finger.up();
+      await tour.settle(4);
+      expect(find.text('3 chosen'), findsOne);
+    });
+  });
+
   testWidgets('The reader’s one control opens the player', (t) async {
     await run(t, music: RecordedMusic(), (tour) async {
       await read(tour);
@@ -318,6 +342,30 @@ void main() {
         music.asked,
         contains('PUT admin/music/sources/server/readers {"readers":["u"]}'),
       );
+    });
+  });
+
+  testWidgets('Reduce Motion opens and changes the player at once', (t) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await run(t, music: RecordedMusic(step: 'places'), (tour) async {
+      await read(tour);
+      await press(tour, 'Music');
+      final card = find.byType(MusicCard);
+      final moving = find.ancestor(
+        of: card,
+        matching: find.byType(AnimatedSize),
+      );
+      final within = find.descendant(
+        of: card,
+        matching: find.byType(AnimatedSize),
+      );
+      final sized = [...moving.evaluate(), ...within.evaluate()];
+      expect(sized, isNotEmpty);
+      for (final found in sized) {
+        expect((found.widget as AnimatedSize).duration, Duration.zero);
+      }
     });
   });
 

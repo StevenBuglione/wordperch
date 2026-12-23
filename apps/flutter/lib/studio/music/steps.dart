@@ -6,12 +6,7 @@ import '../../reader/phone_book_panel.dart';
 
 const musicScenes = {'music', 'musicBook', 'musicFolders'};
 
-const _rows = {
-  'Different music for some chapters',
-  'High water',
-  'The far bank',
-  'Lamps out',
-};
+const _rows = {'Different music for some chapters'};
 
 const _paths = <String, List<String>>{
   'reading': [],
@@ -85,7 +80,10 @@ Future<void> _press(Element root, String name) async {
 Future<void> showMusic(Element root, String scene, String? step) async {
   if (scene == 'musicFolders') {
     await _open(root, 'Music');
-    if (step == 'add') await _open(root, 'Add a folder');
+    if (step == 'add') {
+      await _open(root, 'Add a folder');
+      await _open(root, 'Radio recordings');
+    }
     return;
   }
   if (scene == 'musicBook') {
