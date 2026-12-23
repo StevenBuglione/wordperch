@@ -4,6 +4,7 @@ use serde_json::Value;
 
 const TRAIL_SILENCE_FRAMES: u32 = 15;
 const TRAIL_MAX: Duration = Duration::from_secs(3);
+const YIELD_GAP: Duration = Duration::from_millis(250);
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 enum Words {
@@ -18,8 +19,12 @@ pub(super) struct Answers {
     current: u32,
     asked: bool,
     muted: bool,
+    talked_over: Option<Instant>,
+    unfinished: bool,
+    replied: bool,
     audio_open: bool,
     words: Words,
+    wordless: bool,
     ended_at: Option<Instant>,
     trailing_silence: u32,
     pub(super) sent_in_answer: usize,
@@ -27,13 +32,16 @@ pub(super) struct Answers {
 
 impl Answers {
     const fn begins(&self) -> bool {
-        self.asked || (self.current == 0 && !self.muted)
+        self.asked || (!self.muted && (self.current == 0 || (matches!(self.words, Words::Said) && !self.audio_open)))
     }
 
     fn begin(&mut self) {
         self.current += 1;
         self.asked = false;
         self.muted = false;
+        self.talked_over = None;
+        self.wordless = true;
+        self.replied = true;
         self.audio_open = true;
         self.words = Words::Coming;
         self.ended_at = None;
@@ -42,12 +50,19 @@ impl Answers {
     }
 
     pub(super) fn transcript(&mut self, last: bool) -> Option<u32> {
+        if last && self.unfinished {
+            self.unfinished = false;
+            if self.wordless || self.muted {
+                return None;
+            }
+        }
         if self.words == Words::Stopped && !self.asked {
             return None;
         }
         if self.begins() {
             self.begin();
         }
+        self.wordless &= self.muted;
         if last {
             self.words = Words::Said;
             self.ended_at = Some(Instant::now());
@@ -77,25 +92,55 @@ impl Answers {
     }
 
     pub(super) fn audio(&mut self, voiced: bool, now: Instant) -> Option<u32> {
-        if self.muted {
+        if self.muted && !self.resumes(voiced, now) {
             return None;
         }
         if self.audio_open {
             let open = self.words != Words::Said || self.trail_open(voiced, now);
             return open.then_some(self.current);
         }
-        if self.asked && voiced {
+        if self.begins() && voiced {
             self.begin();
             return Some(self.current);
         }
         None
     }
 
+    fn resumes(&mut self, voiced: bool, now: Instant) -> bool {
+        let Some(quiet_since) = self.talked_over.filter(|_| voiced) else {
+            return false;
+        };
+        if now.saturating_duration_since(quiet_since) < YIELD_GAP {
+            self.talked_over = Some(now);
+            return false;
+        }
+        self.ask();
+        true
+    }
+
+    pub(super) const fn talked_over(&mut self, now: Instant) {
+        if self.audio_open || (matches!(self.words, Words::Coming) && !self.muted && self.current > 0) {
+            self.interrupt();
+        }
+        if self.muted {
+            self.talked_over = Some(now);
+        }
+        self.replied = false;
+    }
+
+    pub(super) const fn turn_ended(&mut self) {
+        if !self.replied {
+            self.ask();
+        }
+    }
+
     pub(super) const fn interrupt(&mut self) {
         if self.current > 0 && !self.muted && matches!(self.words, Words::Coming) {
             self.words = Words::Stopped;
+            self.unfinished = true;
         }
         self.muted = true;
+        self.talked_over = None;
         self.asked = false;
         self.audio_open = false;
         self.ended_at = None;
@@ -104,13 +149,7 @@ impl Answers {
     pub(super) const fn ask(&mut self) {
         self.asked = true;
         self.muted = false;
-    }
-
-    pub(super) const fn speaks(&mut self) {
-        self.asked = true;
-        if self.muted {
-            self.muted = false;
-        }
+        self.talked_over = None;
     }
 }
 
@@ -122,6 +161,10 @@ pub(super) struct Turns {
 }
 
 impl Turns {
+    pub(super) const fn begins(&self) -> bool {
+        !self.speaking
+    }
+
     pub(super) fn heard(&mut self, last: bool) -> u32 {
         if !self.speaking {
             self.current += 1;
@@ -158,4 +201,82 @@ pub(super) fn take_utf16(text: &str, units: usize) -> &str {
 )]
 pub(super) fn to_i16(sample: f32) -> i16 {
     (sample.clamp(-1.0, 1.0) * 32_767.0).round() as i16
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FRAME: Duration = Duration::from_millis(20);
+
+    fn answering() -> (Answers, Instant) {
+        let (mut answers, now) = (Answers::default(), Instant::now());
+        answers.talked_over(now);
+        answers.turn_ended();
+        assert_eq!(answers.audio(true, now), Some(1));
+        assert_eq!(answers.transcript(false), Some(1));
+        (answers, now)
+    }
+
+    #[test]
+    fn talking_over_an_answer_drops_its_tail_and_numbers_the_reply_anew() {
+        let (mut answers, start) = answering();
+        answers.talked_over(start);
+        for frame in 1..10 {
+            assert_eq!(
+                answers.audio(true, start + FRAME * frame),
+                None,
+                "the old answer's tail"
+            );
+        }
+        assert_eq!(answers.transcript(true), None, "the old answer's own words");
+        answers.turn_ended();
+        assert_eq!(answers.audio(true, start + FRAME * 11), Some(2));
+        assert_eq!(
+            (answers.transcript(false), answers.transcript(true)),
+            (Some(2), Some(2))
+        );
+    }
+
+    #[test]
+    fn an_answer_that_goes_on_after_a_false_start_is_heard_again() {
+        let (mut answers, start) = answering();
+        answers.talked_over(start);
+        assert_eq!(answers.audio(true, start + FRAME), None);
+        assert_eq!(answers.audio(false, start + FRAME * 2), None, "silence begins nothing");
+        assert_eq!(answers.audio(true, start + FRAME * 15), Some(2));
+    }
+
+    #[test]
+    fn a_stopped_answer_stays_stopped_through_its_own_pauses() {
+        let (mut answers, start) = answering();
+        answers.interrupt();
+        assert_eq!(answers.audio(true, start + FRAME * 50), None);
+        answers.talked_over(start + FRAME * 60);
+        answers.turn_ended();
+        assert_eq!(answers.audio(true, start + FRAME * 61), Some(2));
+    }
+
+    #[test]
+    fn interrupting_again_before_the_reply_keeps_one_number_for_each_reply() {
+        let (mut answers, start) = answering();
+        answers.talked_over(start);
+        answers.talked_over(start + FRAME);
+        assert_eq!(answers.audio(true, start + FRAME * 2), None);
+        answers.turn_ended();
+        assert_eq!(answers.audio(true, start + FRAME * 3), Some(2));
+        answers.talked_over(start + FRAME * 4);
+        answers.turn_ended();
+        assert_eq!(answers.audio(true, start + FRAME * 5), Some(3));
+    }
+
+    #[test]
+    fn a_question_written_down_late_does_not_split_its_answer() {
+        let (mut answers, now) = (Answers::default(), Instant::now());
+        answers.talked_over(now);
+        assert_eq!(answers.audio(true, now), Some(1));
+        answers.turn_ended();
+        assert_eq!(answers.transcript(false), Some(1));
+        assert_eq!(answers.transcript(true), Some(1));
+    }
 }
