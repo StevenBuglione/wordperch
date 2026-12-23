@@ -32,6 +32,18 @@ class PageTalk extends StatefulWidget {
   final double keys, safe;
   final bool typing, tools, chosen;
 
+  static const _lines = 5, _gap = 12.0;
+  static double _low(BuildContext context) =>
+      math.max<double>(MediaQuery.viewPaddingOf(context).bottom, 10) + 14;
+  static double orbRoom(BuildContext context) => _low(context) + pageOrb + _gap;
+  static double wordsRoom(BuildContext context) {
+    final size = math.min(MediaQuery.textScalerOf(context).scale(17), 17 * 1.5);
+    return math.max(
+      orbRoom(context),
+      _low(context) + _lines * size * 1.32 + 26 + _gap,
+    );
+  }
+
   @override
   State<PageTalk> createState() => PageTalkState();
 }
@@ -189,7 +201,7 @@ class PageTalkState extends State<PageTalk> {
                         text,
                         key: _heard,
                         style: _style(context),
-                        maxLines: 5,
+                        maxLines: PageTalk._lines,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/notebook/page_writer.dart';
 import '../../../domain/notebook/block.dart';
+import '../../../domain/notebook/clear_view.dart';
 import '../../../domain/notebook/editing.dart';
 import '../../../domain/notebook/marks.dart';
 import '../../../domain/notebook/note_page.dart';
@@ -223,9 +224,12 @@ class NotePageViewState extends State<NotePageView>
     _settled();
     _settling = Completer<void>();
     final anchor = _anchor(next);
+    final before = scroll.hasClients ? scroll.offset : 0.0;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (mounted && anchor != null) _steady(anchor);
-      if (mounted && watches && fresh.isNotEmpty) await _bring(fresh.first.id);
+      if (mounted && watches) {
+        await _bring([for (final block in fresh) block.id], before: before);
+      }
       _settled();
     });
   }
@@ -289,32 +293,92 @@ class NotePageViewState extends State<NotePageView>
     );
   }
 
-  Future<void> _bring(String id) async {
-    final now = page;
-    if (now == null || !scroll.hasClients) return;
-    if (_boxOf(id) == null) {
-      final part = now.at(id) / math.max(1, now.blocks.length);
-      await scroll.animateTo(
-        scroll.position.maxScrollExtent * part,
-        duration: const Duration(milliseconds: 320),
-        curve: curve,
-      );
+  double get _clearTop => MediaQuery.paddingOf(context).top + 60;
+  double get _clearBottom {
+    final view = MediaQuery.of(context);
+    final keys = view.viewInsets.bottom;
+    final covered = keys > 0
+        ? keys + 86
+        : live?.active ?? false
+        ? PageTalk.wordsRoom(context)
+        : PageTalk.orbRoom(context);
+    return view.size.height - covered;
+  }
+
+  Future<void> _bring(List<String> ids, {double? before}) async {
+    if (!scroll.hasClients) return;
+    final first = ids.firstOrNull;
+    if (first == null) {
+      if ((before ?? 0) > scroll.position.maxScrollExtent) await _rest(null);
+      return;
+    }
+    await _reachLine(first);
+    if (!mounted || !scroll.hasClients) return;
+    final box = _boxOf(first);
+    if (box == null) return;
+    final from = box.localToGlobal(Offset.zero).dy + scroll.offset;
+    var to = from + box.size.height;
+    for (final id in ids.skip(1)) {
+      final next = _boxOf(id);
+      if (next == null) continue;
+      final end =
+          next.localToGlobal(Offset.zero).dy + scroll.offset + next.size.height;
+      if (end - from <= _clearBottom - _clearTop) to = math.max(to, end);
+    }
+    await _rest((top: from, bottom: to));
+  }
+
+  Future<void> _reachLine(String id) async {
+    for (var tries = 0; tries < 12; tries++) {
+      final now = page;
+      if (!mounted || now == null || !scroll.hasClients) return;
+      if (_boxOf(id) != null) return;
+      final at = now.at(id);
+      if (at < 0) return;
+      final position = scroll.position;
+      final built = [
+        for (final (i, block) in now.blocks.indexed)
+          if (_boxOf(block.id) != null) i,
+      ];
+      final guess = tries == 0 || built.isEmpty
+          ? position.maxScrollExtent * at / math.max(1, now.blocks.length)
+          : scroll.offset +
+                position.viewportDimension * (at > built.last ? .8 : -.8);
+      await _glide(guess.clamp(0, position.maxScrollExtent));
       await WidgetsBinding.instance.endOfFrame;
     }
-    if (!mounted) return;
-    final box = _boxOf(id);
-    final line = _keys[id]?.currentContext;
-    if (box == null || line == null || !line.mounted) return;
-    final top = box.localToGlobal(Offset.zero).dy;
-    final view = MediaQuery.of(context);
-    final low = view.size.height - view.viewPadding.bottom - 200;
-    if (top > view.padding.top + 60 && top < low) return;
-    await Scrollable.ensureVisible(
-      line,
-      alignment: .4,
-      duration: motion(context, 380),
-      curve: curve,
-    );
+  }
+
+  Future<void> _rest(({double top, double bottom})? show) => _glide(
+    restingOffset(
+      offset: scroll.offset,
+      most: scroll.position.maxScrollExtent,
+      clearTop: _clearTop,
+      clearBottom: _clearBottom,
+      tops: [
+        for (final block in page?.blocks ?? <PageBlock>[])
+          if (_boxOf(block.id) case final box?)
+            box.localToGlobal(Offset.zero).dy + scroll.offset,
+      ],
+      show: show,
+    ),
+  );
+
+  Future<void> _glide(double to) async {
+    if ((to - scroll.offset).abs() < 1) return;
+    final time = motion(context, 360);
+    if (time == Duration.zero) return scroll.jumpTo(to);
+    await scroll.animateTo(to, duration: time, curve: curve);
+  }
+
+  Future<void> _clearForWords(String? line) async {
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !scroll.hasClients) return;
+    final position = scroll.position;
+    final near =
+        position.maxScrollExtent - scroll.offset <= position.viewportDimension;
+    final working = line ?? (near ? page?.blocks.lastOrNull?.id : null);
+    if (working != null) await _bring([working]);
   }
 
   void _turnNote() {
@@ -341,7 +405,11 @@ class NotePageViewState extends State<NotePageView>
     if (typing) _done();
     if (line != null) setState(() => asked = line);
     if (live.active) {
-      if (line == null) live.expand();
+      if (line == null) {
+        live.expand();
+      } else {
+        unawaited(_clearForWords(line));
+      }
       return;
     }
     if (_calling) return;
@@ -355,6 +423,7 @@ class NotePageViewState extends State<NotePageView>
       if (!mounted) return;
       _turnNote();
       live.startOnPage(context, book);
+      unawaited(_clearForWords(line));
     } finally {
       _calling = false;
     }
@@ -537,16 +606,7 @@ class NotePageViewState extends State<NotePageView>
 
   void _reveal(String id) => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted || !scroll.hasClients) return;
-    final line = _keys[id]?.currentContext;
-    if (line == null) return;
-    unawaited(
-      Scrollable.ensureVisible(
-        line,
-        alignment: .4,
-        duration: motion(context, 320),
-        curve: curve,
-      ),
-    );
+    unawaited(_bring([id]));
   });
 
   void _change(LineKind kind) {
@@ -1254,8 +1314,16 @@ class NotePageViewState extends State<NotePageView>
                             child: _linked(context, look, now),
                           ),
                         SliverToBoxAdapter(
-                          child: SizedBox(
-                            height: math.max(keys, edge.bottom) + 180,
+                          child: ListenableBuilder(
+                            listenable: Listenable.merge([live]),
+                            builder: (context, _) => SizedBox(
+                              height: math.max(
+                                math.max(keys, edge.bottom) + 180,
+                                live?.active ?? false
+                                    ? PageTalk.wordsRoom(context)
+                                    : 0,
+                              ),
+                            ),
                           ),
                         ),
                       ],
