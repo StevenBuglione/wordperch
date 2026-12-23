@@ -400,7 +400,12 @@ class ChatPreviewClient extends http.BaseClient {
       if (path.endsWith('/cancel')) await _stop(id);
       return _reply(_tasks[id] ?? {}, _tasks[id] == null ? 404 : 200);
     }
-    if (path.startsWith('me/ai/books/')) return _space(request, path);
+    if (path.startsWith('me/ai/books/')) {
+      if (state.slow) {
+        await Future<void>.delayed(const Duration(milliseconds: 2600));
+      }
+      return _space(request, path);
+    }
     if (path.startsWith('me/ai/known/')) {
       final id = path.split('/')[3];
       if (state.failNext) return _reply({'code': 'unavailable'}, 503);

@@ -33,9 +33,14 @@ On a phone, a page's content scrolls from the top edge of the screen to the bott
 
 - End a scrolling page with empty space, so its last item stops above the bar: `CollectionClearance` on pushed pages, `PhoneChrome.clearanceOf` on tab pages and `DockRoom` on Chats. Don't end it with a bottom `SafeArea`, which cuts the page off above the home bar. `Subpage` needs `flows: true` for the same reason.
 - If words behind a pill make it hard to read, change the glass in `lib/ui/phone_glass.dart` or `lib/ui/glass_surface.dart`, so every page changes together. High contrast and reduced transparency make the pills solid.
-- A title has no glass, so it leaves with the page. Put it in the scrolling content, or wrap it in `RidingTitle` inside `RidingTitles` when it shares a row with buttons that stay. A title that has to stay goes in a `GlassSurface`, like the one in a chat.
+- A title has no glass, so it leaves with the page. Put it in the scrolling content, or wrap it in `RidingTitle` inside `RidingTitles` when it shares a row with buttons that stay. A title that has to stay goes in a `GlassSurface`, like the one in a chat. When every button beside the title can wait at the top of the page, put the whole row in one `RidingTitle`, like search on Chats.
 - A list on a tab page starts at the top of the screen, not below the clock. Otherwise its rows vanish when they reach the clock. Build it in `ReachTop` and begin it with `StatusRoom`, or with the slivers of `PageTop` in Notebook. On pushed and settings pages, `UnderHeading` does this and the list begins with `HeadingRoom`.
 - Controls that stay while a list scrolls, such as a search field, go in a `PinnedHeaderSliver` with their own glass.
+- A page's one main action stays in reach as the round button beside the tabs: the pencil on Chats, new note on Notebook. A page names it with a `SideMark`.
+- Tapping the tab that is already open, or the clock on an iPhone, takes the page to its top through `climb` in `lib/reader/climb.dart`. It moves the first upright list in view, except in an open book, where `KeepsPlace` protects the reader's place. While the bar is folded, the first tap unfolds it.
+- The clock, signal and battery turn light or dark to suit what is behind them. `ClockInk` looks at four spots on every frame it draws. A surface that isn't the page's own colour has to say what it is: `ToneGround` for a plain colour, `Grounded` with a `PictureGround` for a cover. The system allows one colour for the whole row, so `clockInk` picks the one that reads at more of the spots.
+
+The open book keeps its fade above the reading timeline, because the print there isn't a list passing under a bar. The listening guide has none: its controls and its X-Ray panel are glass.
 
 `test/bar_background_test.dart` opens the phone pages in every appearance, at rest and scrolled. It fails if anything is painted there, or if a page stops short of either edge of the screen. Add a new phone page to it.
 

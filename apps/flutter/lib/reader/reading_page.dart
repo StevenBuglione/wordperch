@@ -10,12 +10,14 @@ import '../domain/reader_citation.dart';
 import '../domain/reading_question.dart';
 import '../domain/text_anchor.dart';
 import '../kit.dart';
+import '../ui/ground.dart';
 import 'annotation_editor.dart';
 import 'book_search.dart';
 import 'carried_place.dart';
 import 'chapter_end.dart';
 import 'chat/parked_question.dart';
 import 'chat/reader_pane.dart';
+import 'climb.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'focus/next.dart';
@@ -548,9 +550,11 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => ToneScope(
-    Tones.dark,
-    child: Theme(data: readerTheme(Tones.dark), child: _body(context)),
+  Widget build(BuildContext context) => KeepsPlace(
+    child: ToneScope(
+      Tones.dark,
+      child: Theme(data: readerTheme(Tones.dark), child: _body(context)),
+    ),
   );
   Widget _body(BuildContext context) =>
       _content(context, mobilePace ? openingSpot : null);
@@ -736,8 +740,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                   if (r.original) {
                     final underGlass = d.mobile && !d.short && d.w >= 350;
                     return pullToClose(
-                      ColoredBox(
-                        color: d.mobile ? phoneCanvas : Colors.black,
+                      ToneGround(
+                        d.mobile ? phoneCanvas : Colors.black,
                         child: SafeArea(
                           top: !underGlass,
                           bottom: !underGlass,

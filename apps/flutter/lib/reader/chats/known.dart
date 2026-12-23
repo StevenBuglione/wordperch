@@ -113,10 +113,12 @@ class _Known extends StatefulWidget {
 
 class _KnownState extends State<_Known> {
   final unsaved = <String, String>{};
-  String? chosen;
+  String? _chosen;
 
   BookSpace? get space => widget.memory.of(widget.book ?? '');
   List<KnownLine> get known => space?.known ?? widget.fixed;
+  String? get chosen =>
+      known.any((line) => line.id == _chosen) ? _chosen : null;
 
   Future<void> correct(KnownLine line) async {
     final book = widget.book;
@@ -125,6 +127,7 @@ class _KnownState extends State<_Known> {
       title: context.words.aiBookCorrectTitle,
       words: unsaved[line.id] ?? line.words,
       limit: KnownLine.longest,
+      replaces: false,
     );
     if (book == null || words == null || words == line.words || !mounted) {
       return;
@@ -188,7 +191,8 @@ class _KnownState extends State<_Known> {
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
             child: text(w.aiBookKnownLater, 16, color: muted),
           ),
-        if (widget.book case final book? when known.isNotEmpty)
+        if (widget.book case final book?
+            when known.isNotEmpty || (space?.laterKnown ?? 0) > 0)
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: Press(
@@ -239,7 +243,7 @@ class _KnownState extends State<_Known> {
               selected: open,
               child: Press(
                 line.words,
-                () => setState(() => chosen = open ? null : line.id),
+                () => setState(() => _chosen = open ? null : line.id),
                 SizedBox(
                   width: double.infinity,
                   child: text(line.words, 20, book: true, height: 1.36),

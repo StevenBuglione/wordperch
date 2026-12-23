@@ -10,7 +10,7 @@ bool climb(BuildContext root) {
   ScrollPosition? found;
   DockScrollState? dock;
   void look(Element element) {
-    if (found != null) return;
+    if (found != null || element.widget is KeepsPlace) return;
     if (element is StatefulElement) {
       final state = element.state;
       if (state is ScrollableState &&
@@ -48,6 +48,14 @@ bool climb(BuildContext root) {
 bool _faces(BuildContext context) =>
     TickerMode.valuesOf(context).enabled &&
     (ModalRoute.of(context)?.isCurrent ?? true);
+
+class KeepsPlace extends StatelessWidget {
+  const KeepsPlace({required this.child, super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
 
 class ClockTap extends StatefulWidget {
   const ClockTap({required this.child, super.key});

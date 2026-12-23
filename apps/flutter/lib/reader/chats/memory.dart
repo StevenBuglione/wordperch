@@ -63,33 +63,37 @@ class BookMemory extends ChangeNotifier {
 
   Future<void> correct(String book, String id, String words) => _change(
     book,
-    (known) => [
-      for (final line in known) line.id == id ? line.corrected(words) : line,
-    ],
+    (space) => space.knowing([
+      for (final line in space.known)
+        line.id == id ? line.corrected(words) : line,
+    ]),
     () => remote.correct(id, words),
   );
 
   Future<void> forget(String book, String id) => _change(
     book,
-    (known) => [
-      for (final line in known)
+    (space) => space.knowing([
+      for (final line in space.known)
         if (line.id != id) line,
-    ],
+    ]),
     () => remote.forget(id),
   );
 
-  Future<void> forgetAll(String book) =>
-      _change(book, (_) => const [], () => remote.forgetBook(book));
+  Future<void> forgetAll(String book) => _change(
+    book,
+    (space) => space.knowingNothing(),
+    () => remote.forgetBook(book),
+  );
 
   Future<void> _change(
     String book,
-    List<KnownLine> Function(List<KnownLine> known) next,
+    BookSpace Function(BookSpace space) next,
     Future<void> Function() send,
   ) async {
     final before = _spaces[book];
     _changing[book] = (_changing[book] ?? 0) + 1;
     if (before != null) {
-      _spaces[book] = before.knowing(next(before.known));
+      _spaces[book] = next(before);
       notifyListeners();
     }
     try {

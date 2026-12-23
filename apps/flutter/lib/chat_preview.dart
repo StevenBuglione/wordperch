@@ -148,6 +148,7 @@ class PreviewSteps {
     'known': 'What WordPerch remembers',
     'learned': 'Something new is remembered',
     'space-new': 'A book without chats',
+    'space-loading': 'A book, slow connection',
     'space-offline': 'A book, offline',
     'space-failed': 'A book that won’t load',
     'space-off': 'A book with AI off',
@@ -356,10 +357,10 @@ class PreviewSteps {
       chat.reachable = true;
       await chat.chat.refreshModels();
     }
-    server.change(slow: name == 'loading', fails: false);
+    server.change(slow: name.endsWith('loading'), fails: false);
     client.memory.turnOff('test', off: false);
     server.history = switch (name) {
-      'none' => SampleHistory.none,
+      'none' || 'space-new' => SampleHistory.none,
       'one' => SampleHistory.one,
       _ => SampleHistory.many,
     };
@@ -399,6 +400,7 @@ class PreviewSteps {
       'begun',
       'space',
       'space-new',
+      'space-loading',
       'space-offline',
       'space-failed',
       'space-off',
@@ -435,10 +437,10 @@ class PreviewSteps {
         search
           ?..start()
           ..field.text = 'water';
-      case 'space':
+      case 'space' || 'space-loading':
         _enter(const BookRoom('test', 'The River Gate'));
       case 'space-new':
-        _enter(const BookRoom('v6', 'The Winter Orchard'));
+        _enter(const BookRoom('v6', 'The Watchmaker'));
       case 'space-offline':
         server.change(offline: true);
         chat.reachable = false;

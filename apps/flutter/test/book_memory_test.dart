@@ -23,7 +23,7 @@ class _Server {
     _line('a', 'Likes the ferry.'),
     _line('b', 'Trusts Mara.'),
   ];
-  int chats = 3, later = 2, reads = 0;
+  int chats = 3, later = 2, laterKnown = 0, reads = 0;
   int? refuses;
   Completer<void>? holds;
 
@@ -58,7 +58,7 @@ class _Server {
         'laterChats': later,
         'archivedChats': 0,
         'known': known,
-        'laterKnown': 0,
+        'laterKnown': laterKnown,
         'notes': {'count': 0, 'newest': <Object>[]},
         'highlights': {'count': 0, 'newest': <Object>[]},
         'cardsDue': 0,
@@ -139,10 +139,15 @@ void main() {
     expect(words(), ['Trusts Mara.']);
   });
 
-  test('forgetting the book leaves nothing', () async {
+  test('forgetting the book leaves nothing, now or further on', () async {
+    server.laterKnown = 2;
+    server.holds = Completer();
     await memory.load('b');
-    await memory.forgetAll('b');
+    final forgetting = memory.forgetAll('b');
     expect(words(), isEmpty);
+    expect(memory.of('b')!.laterKnown, 0);
+    server.holds!.complete();
+    await forgetting;
     expect(server.known, isEmpty);
   });
 

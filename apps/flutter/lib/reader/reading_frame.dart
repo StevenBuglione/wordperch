@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
+import '../ui/ground.dart';
 import '../ui/motion.dart';
 import 'artwork.dart';
 import 'components.dart';
@@ -149,8 +150,8 @@ class _PaperState extends State<_Paper> {
   @override
   Widget build(BuildContext context) {
     final duration = motion(context, 230);
-    return ColoredBox(
-      color: widget.color,
+    return ToneGround(
+      widget.color,
       child: Stack(
         fit: StackFit.expand,
         children: [

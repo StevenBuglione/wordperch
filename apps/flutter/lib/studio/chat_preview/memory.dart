@@ -4,6 +4,7 @@ import 'cards.dart';
 class SampleMemory {
   final _off = <String>{};
   int _learned = 0;
+  var _forgotten = false;
   var _known = <Json>[
     _line(
       'map',
@@ -55,7 +56,7 @@ class SampleMemory {
       'laterChats': 0,
       'archivedChats': 0,
       'known': known && !_off.contains(book) ? _known : <Json>[],
-      'laterKnown': known ? 1 : 0,
+      'laterKnown': known && !_forgotten ? 1 : 0,
       'highlights': {
         'count': known ? 12 : 0,
         'newest': [
@@ -115,7 +116,10 @@ class SampleMemory {
       if (line['id'] != id) line,
   ];
 
-  void forgetAll() => _known = [];
+  void forgetAll() {
+    _known = [];
+    _forgotten = true;
+  }
 
   Json? correct(String id, String words) {
     _known = [

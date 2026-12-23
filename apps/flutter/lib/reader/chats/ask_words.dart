@@ -14,15 +14,17 @@ Future<String?> askForWords(
   required String title,
   required String words,
   required int limit,
+  bool replaces = true,
 }) => showCupertinoDialog<String>(
   context: context,
-  builder: (_) => _AskWords(title, words, limit),
+  builder: (_) => _AskWords(title, words, limit, replaces),
 );
 
 class _AskWords extends StatefulWidget {
-  const _AskWords(this.title, this.words, this.limit);
+  const _AskWords(this.title, this.words, this.limit, this.replaces);
   final String title, words;
   final int limit;
+  final bool replaces;
 
   @override
   State<_AskWords> createState() => _AskWordsState();
@@ -31,7 +33,7 @@ class _AskWords extends StatefulWidget {
 class _AskWordsState extends State<_AskWords> {
   late final field = TextEditingController(text: widget.words)
     ..selection = TextSelection(
-      baseOffset: 0,
+      baseOffset: widget.replaces ? 0 : widget.words.length,
       extentOffset: widget.words.length,
     );
 

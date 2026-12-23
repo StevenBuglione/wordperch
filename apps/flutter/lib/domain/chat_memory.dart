@@ -63,4 +63,7 @@ class BookSpace {
     ...row,
     'known': [for (final line in known) line.row],
   });
+
+  BookSpace knowingNothing() =>
+      BookSpace({...row, 'known': const <Object>[], 'laterKnown': 0});
 }
