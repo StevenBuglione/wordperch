@@ -14,6 +14,7 @@ Follow a book from [Home](../../apps/flutter/lib/reader/home_hero.dart) to the [
 
 | If you are changing | Start here |
 | --- | --- |
+| The phone's Notes tab and pages | [Notebook screens](../../apps/flutter/lib/reader/notebook), [their rules](../../apps/flutter/lib/domain/notebook), [saving](../../apps/flutter/lib/data/notebook) and [how it works](../v2.0/intelligence/notebook.md#on-the-phone) |
 | A screen, route or gesture | [Reader](../../apps/flutter/lib/reader), [Studio entry point](../../apps/flutter/lib/studio.dart) and [sample scenarios](../../apps/flutter/lib/studio) |
 | Color, spacing or motion | [Shared kit](../../apps/flutter/lib/kit.dart) and [UI components](../../apps/flutter/lib/ui) |
 | Browser, phone, tablet or TV behavior | [Web host](../../apps/flutter/web_reader), [Android](../../apps/flutter/android), [Apple](../../apps/flutter/ios) and [native bridges](../../apps/flutter/lib/native) |

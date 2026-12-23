@@ -129,7 +129,37 @@ Typed chat and live talk get the same tools: `list_pages`, `read_page`, `write_p
 
 Editing offline on several devices, tables of data, blocks from plugins, sharing a page and two-way sync with Obsidian. One-way export to Obsidian already exists.
 
+## On the phone
+
+The Notes tab, a book's journal and the page are built for the phone. Tablet, web and TV keep the earlier Notebook, and so does **All highlights and notes** inside the phone's tab: practice, compare, suggestions and export are there. A browser window as narrow as a phone gets the phone's tab.
+
+| Part | Where |
+| --- | --- |
+| Tab, journal and page | `apps/flutter/lib/reader/notebook` |
+| Lines, steps, drafts and undo, without Flutter | `lib/domain/notebook` |
+| Saving, retries and conflicts | `lib/data/notebook` |
+
+**A page has its own small editor.** The AppFlowy editor in `lib/ui/editor` holds a whole document in one state, with its own typing and selection. A page needs one line at a time to fade, lift, move and be saved, words inside pictures that can be changed, the phone's own text field for VoiceOver and dictation, and 500 lines that are built only as they come into view. So each line is drawn as plain text, and one native text field moves to the line that was tapped. Notes that already exist keep the AppFlowy editor.
+
+**Typing is never lost.**
+
+- Every change is written on the phone first, then sent as small operations after a pause of 0.7 seconds. What wasn't sent is sent again later, also after the app was closed.
+- If the page changed elsewhere, the app reads it and applies the reader's own changes on top. The line being typed is never replaced.
+- A page deleted elsewhere while the reader was writing on it becomes a new page with all its lines.
+- If the server refuses a change or something is full, the page says so and the words stay on the phone.
+- Deleting a page sends its last words first, so undoing the delete brings them back.
+- A new page nobody wrote on is never saved.
+
+Undo takes back an agent's newest change first, then the reader's own steps, then earlier changes from the server.
+
+Every line can also be moved from its menu, and from VoiceOver's actions, without dragging.
+
+To check it, run `flutter test test/page_writer_test.dart test/note_page_test.dart test/domain/notebook` in `apps/flutter`, and `tests/integration/flutter_notes_tab.py` against a server and the release reader. In Studio, the scenes are `notes`, `journal`, `notePage`, `notePageLong` (500 lines) and `notesOlder`. The sample pages are made up.
+
 ## The visual pieces
+
+None of these is in the app yet. They wait for the finished book, tidying, talking to a page and own rules. Their words are in `lib/reader/notebook/visual_words.dart`.
+
 
 `apps/flutter/lib/ui/notebook/visuals` holds the parts that move. Each takes plain values from `lib/domain/notebook_visuals`, the book's `CoverTint` and a `NotebookCopy` for its words. None of them knows the server.
 

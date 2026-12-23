@@ -157,7 +157,7 @@ class _JournalPageState extends State<JournalPage> {
         fit: StackFit.expand,
         clipBehavior: Clip.none,
         children: [
-          NotesLight(shelf.session, id, strength: .8),
+          NotesLight(shelf.session, id, strength: .66),
           ReachTop(
             (context, status) => CustomScrollView(
               controller: scroll,

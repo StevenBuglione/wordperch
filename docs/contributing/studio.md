@@ -26,6 +26,7 @@ The [route inventory](../../tests/fixtures/flutter/routes.json) contains 207 rev
 | Book, Shelf, Remote | details, book_sections, library_grid, search, collections, search_groups, remote_screen | Chapters, metadata, person, author, series, no results, filters, back, remembered query |
 | Reader, Finished | reading_page, reading_session, focus, page_controls, reading_dock, listen_view, printed_reader, finished_book | Page, Focus, Listen, chapter, X-Ray, labels, rate, play, pause, exit, restore, PDF and comic |
 | Ask, Chat, Debrief | ask, ask_controller, chat, voice, study, debrief | Empty, passage, context, model, streaming, cancel, unavailable, citation, quiz, recap, drafts |
+| Notes tab, journal, page | sample_pages, notes, journal, notePage, notePageLong, notesOlder | Write, move, link, picture words, undo, search, empty, offline, 500 lines |
 | PlaceNotes, FinishNote, NoteSuggestions, NoteHistory, NoteProposal, Export | notebook, notes, highlights, annotation_editor, note_history, note_suggestions, export_page | Create from blank, edit, source, undo, linked material, conflict, review, private handoff |
 | Admin and settings | owner_page, admin, settings, reader_settings, intelligence | Reader and owner, preferences, denied, unavailable, sign-out |
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -123,7 +124,7 @@ class NotePageViewState extends State<NotePageView>
   }
 
   void _focused() {
-    if (!focus.hasFocus && current == _title) _done();
+    if (!returning && !focus.hasFocus && current == _title) _done();
   }
 
   List<String> _order = const [];
@@ -201,11 +202,24 @@ class NotePageViewState extends State<NotePageView>
       if (!mounted || current == null) return;
       if (!focus.hasFocus) {
         focus.requestFocus();
+      } else if (kIsWeb && SemanticsBinding.instance.semanticsEnabled) {
+        _returnToBrowserField();
       } else {
         PenField.stateOf(penKey)?.requestKeyboard();
       }
       _follow();
     });
+  }
+
+  bool returning = false;
+  void _returnToBrowserField() {
+    returning = true;
+    focus.unfocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      returning = false;
+      if (mounted && current != null) focus.requestFocus();
+    });
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   void _follow() => WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -633,7 +647,7 @@ class NotePageViewState extends State<NotePageView>
       anchor,
       dismiss: w.commonClose,
       items: [
-        if (writer.canRedo) GlassMenuItem(_More.redo, w.pagesRedo, Icons.redo),
+        if (writer.canRedo) GlassMenuItem(_More.redo, w.pagesRedo, Icons.redo_rounded),
         if (ask != null && page?.card.book != null)
           GlassMenuItem(_More.ask, w.pagesTalk, Icons.chat_bubble_outline),
         GlassMenuItem(
@@ -977,7 +991,7 @@ class NotePageViewState extends State<NotePageView>
             NotesLight(
               widget.doors.session,
               now?.card.book,
-              strength: typing ? .4 : .62,
+              strength: typing ? .32 : .5,
             ),
             if (now == null)
               _away(context, look)
@@ -1063,7 +1077,7 @@ class NotePageViewState extends State<NotePageView>
                         opacity: writer.canUndo ? 1 : .36,
                         child: Semantics(
                           enabled: writer.canUndo,
-                          child: circle(w.readerUndo, Icons.undo, () {
+                          child: circle(w.readerUndo, Icons.undo_rounded, () {
                             if (writer.canUndo) unawaited(_undo());
                           }, flat: true),
                         ),
