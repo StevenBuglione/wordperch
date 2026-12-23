@@ -1,4 +1,5 @@
 mod books;
+mod listed;
 mod service;
 
 use std::collections::HashMap;
@@ -6,7 +7,7 @@ use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::utf16;
-use wordperch_library_provider_api::{BookListing, SeriesListing};
+use wordperch_library_provider_api::{AgeLimit, BookListing, SeriesListing};
 use wordperch_store::{Error, Result};
 
 use super::text::{self, FORMAT};
@@ -35,7 +36,7 @@ pub fn fill_isbn13(db: &Connection, connection: &str) -> rusqlite::Result<usize>
 
 pub fn state(db: &Connection, principal: &str, connection: &str) -> rusqlite::Result<Option<SyncState>> {
     db.query_row_cached(
-        "SELECT started_at, finished_at, series_total, series_done, failure FROM catalog_sync WHERE principal_id=? AND connection_id=?",
+        "SELECT started_at, finished_at, series_total, series_done, failure, age_rating, include_unrated FROM catalog_sync WHERE principal_id=? AND connection_id=?",
         params![principal, connection],
         |r| {
             Ok(SyncState {
@@ -44,6 +45,13 @@ pub fn state(db: &Connection, principal: &str, connection: &str) -> rusqlite::Re
                 series_total: r.get(2)?,
                 series_done: r.get(3)?,
                 failure: r.get(4)?,
+                limit: match (r.get(5)?, r.get::<_, Option<bool>>(6)?) {
+                    (Some(rating), Some(include_unrated)) => Some(AgeLimit {
+                        rating,
+                        include_unrated,
+                    }),
+                    _ => None,
+                },
             })
         },
     )
@@ -52,6 +60,16 @@ pub fn state(db: &Connection, principal: &str, connection: &str) -> rusqlite::Re
 
 pub fn ready(db: &Connection, principal: &str, connection: &str) -> rusqlite::Result<bool> {
     Ok(state(db, principal, connection)?.is_some_and(|s| s.finished_at.is_some() && s.series_total > 0))
+}
+
+pub fn browsable(
+    db: &Connection,
+    principal: &str,
+    connection: &str,
+    limit: Option<AgeLimit>,
+) -> rusqlite::Result<bool> {
+    Ok(state(db, principal, connection)?
+        .is_some_and(|s| s.finished_at.is_some() && s.series_total > 0 && (limit.is_none() || s.limit == limit)))
 }
 
 pub fn outdated(db: &Connection, connection: &str) -> rusqlite::Result<bool> {

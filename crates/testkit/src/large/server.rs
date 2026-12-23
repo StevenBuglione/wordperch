@@ -17,15 +17,26 @@ pub const KEYS: [&str; 2] = ["synthetic-large-one", "synthetic-large-two"];
 const DETAIL: &str = "Series/series-detail";
 const LONGEST_HOLD: Duration = Duration::from_secs(6);
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Restriction {
+    pub rating: i32,
+    pub unknowns: bool,
+}
+
+const TEENS: Restriction = Restriction {
+    rating: TEEN,
+    unknowns: true,
+};
+
 #[derive(Debug, Clone, Copy)]
 pub struct Reader {
     id: i32,
     pub(super) sections: &'static [i32],
-    limit: Option<i32>,
+    limit: Option<Restriction>,
 }
 
 impl Reader {
-    fn of(key: &str) -> Option<Self> {
+    fn of(key: &str, limit: Option<Restriction>) -> Option<Self> {
         match KEYS.iter().position(|known| *known == key)? {
             0 => Some(Self {
                 id: 1,
@@ -35,13 +46,14 @@ impl Reader {
             _ => Some(Self {
                 id: 2,
                 sections: &[1],
-                limit: Some(TEEN),
+                limit,
             }),
         }
     }
 
     pub(super) fn may_read(self, age: i32) -> bool {
-        self.limit.is_none_or(|limit| age <= limit)
+        self.limit
+            .is_none_or(|limit| age <= limit.rating && (limit.unknowns || age != 0))
     }
 
     pub(super) const fn pages_read(self, book: &Book) -> i32 {
@@ -62,7 +74,7 @@ impl Reader {
         if let (Some(limit), Some(map)) = (self.limit, account.as_object_mut()) {
             map.insert(
                 "ageRestriction".into(),
-                json!({"ageRating": limit, "includeUnknowns": true}),
+                json!({"ageRating": limit.rating, "includeUnknowns": limit.unknowns}),
             );
         }
         account
@@ -71,6 +83,7 @@ impl Reader {
 
 #[derive(Debug, Default)]
 struct Shared {
+    limit: Mutex<Option<Restriction>>,
     library: RwLock<Option<Library>>,
     calls: Mutex<BTreeMap<String, usize>>,
     held: Mutex<bool>,
@@ -94,6 +107,7 @@ impl LargeKavita {
         let listener = TcpListener::bind("127.0.0.1:0")?;
         let address = listener.local_addr()?;
         let shared = Arc::new(Shared {
+            limit: Mutex::new(Some(TEENS)),
             library: RwLock::new(Some(library)),
             ..Shared::default()
         });
@@ -109,6 +123,10 @@ impl LargeKavita {
 
     pub fn change<T>(&self, change: impl FnOnce(&mut Library) -> T) -> Option<T> {
         self.shared.change(change)
+    }
+
+    pub fn restrict(&self, limit: Option<Restriction>) {
+        *lock(&self.shared.limit) = limit;
     }
 
     pub fn take_calls(&self) -> BTreeMap<String, usize> {
@@ -180,7 +198,7 @@ impl Shared {
             return self.control(asked);
         }
         self.count(&asked.route);
-        let Some(reader) = key.and_then(Reader::of) else {
+        let Some(reader) = key.and_then(|key| Reader::of(key, *lock(&self.limit))) else {
             return status(401);
         };
         if asked.route == DETAIL {

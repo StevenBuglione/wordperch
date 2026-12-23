@@ -1,4 +1,4 @@
-use super::{BookListing, Connection, Finish, Result, SeriesListing, SyncState};
+use super::{AgeLimit, BookListing, Connection, Finish, Result, SeriesListing, SyncState};
 use wordperch_store::Sqlite;
 
 impl wordperch_library_api::catalog::sync::Sync<Sqlite> for crate::Library {
@@ -10,6 +10,27 @@ impl wordperch_library_api::catalog::sync::Sync<Sqlite> for crate::Library {
     #[inline]
     fn ready(db: &Connection, principal: &str, connection: &str) -> rusqlite::Result<bool> {
         super::ready(db, principal, connection)
+    }
+
+    #[inline]
+    fn browsable(
+        db: &Connection,
+        principal: &str,
+        connection: &str,
+        limit: Option<AgeLimit>,
+    ) -> rusqlite::Result<bool> {
+        super::browsable(db, principal, connection, limit)
+    }
+
+    #[inline]
+    fn listed(
+        db: &Connection,
+        principal: &str,
+        connection: &str,
+        series: &[SeriesListing],
+        limit: Option<AgeLimit>,
+    ) -> rusqlite::Result<()> {
+        super::listed::listed(db, principal, connection, series, limit)
     }
 
     #[inline]

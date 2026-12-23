@@ -127,7 +127,13 @@ def run(job):
         if code in (0, 5) and (not ran or ran[1] == "0"):
             code, output = 1, output + "\nIt ran no tests."
     skipped = re.search(r"skipped=(\d+)|^# skipped ([1-9]\d*)", output, re.MULTILINE)
-    return name, code, time.monotonic() - started, skipped and (skipped[1] or skipped[2]), output
+    return name, code, time.monotonic() - started, skipped and (skipped[1] or skipped[2]) or go_skips(output), output
+
+
+def go_skips(output):
+    """How many Go tests were skipped, and the reasons they gave."""
+    found = re.findall(r"^(?:\s+\S+_test\.go:\d+: (.*)\n)?\s*--- SKIP: (\S+)", output, re.MULTILINE)
+    return found and "; ".join([str(len(found)), *(f"{name}: {why}" for why, name in found)])
 
 
 def jobs(tests, group, home):
@@ -146,7 +152,7 @@ def jobs(tests, group, home):
     absent += [] if node else found["node"]
     go = found["go"] and program("go", "go")
     packages = sorted({str(Path(name).parent) for name in found["go"]})
-    out += [(name, [*go, "test", "."], ROOT / name, env) for name in packages] if go else []
+    out += [(name, [*go, "test", "-v", "."], ROOT / name, env) for name in packages] if go else []
     absent += [] if go else packages
     return out, absent
 
@@ -172,7 +178,7 @@ def main():
             for name, code, seconds, skipped, output in pool.map(run, work):
                 if skipped and options.group == "clone":
                     code, output = 1, output + "\nNo other part of the gate can run what it skipped."
-                note = f", {skipped} skipped here" if skipped else ""
+                note = ", {} skipped here{}{}".format(*skipped.partition("; ")) if skipped else ""
                 print(f"{'ok    ' if code == 0 else 'FAILED'} {seconds:6.1f}s  {name}{note}", flush=True)
                 if code != 0:
                     failed.append(name)

@@ -9,7 +9,7 @@ use super::super::account::Stop;
 use super::super::catalog::Reader;
 use crate::Services;
 
-pub(super) const MAX_CURSOR: usize = 1024;
+pub(in crate::api) const MAX_CURSOR: usize = 1024;
 
 pub(super) const MAX_ID: usize = 256 + 19;
 

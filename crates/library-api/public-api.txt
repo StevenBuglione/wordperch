@@ -8,13 +8,15 @@ bookmarks::trait Bookmarks< D : Db >::fn for_book (db : & D :: Conn , principal 
 bookmarks::trait Bookmarks< D : Db >::fn insert (db : & D :: Conn , at : ReaderEdition < '_ > , input : & Input , chapter : Option < i32 > , now : i64 ,) -> Result < Bookmark , D :: Failure >
 bookmarks::trait Bookmarks< D : Db >::fn scan_page (href : & str) -> bool
 bookmarks::trait Bookmarks< D : Db >::fn validate (input : & Input) -> Result < () , D :: Failure >
+catalog::query::# [derive (Debug , Clone , Default , PartialEq , Eq , Hash)] pub struct Shown { pub limited : Vec < String > , pub series : BTreeSet < String > , }
 catalog::query::# [derive (Debug , Clone , Default)] pub struct Condition { pub sql : String , pub args : Vec < Key > , }
 catalog::query::# [derive (Debug , Clone , Default)] pub struct Page { pub rows : Vec < Book > , pub total : Option < i64 > , pub keys : Vec < Vec < Key > > , }
+catalog::query::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Listed { pub reader : String , pub limit : AgeLimit , }
 catalog::query::# [derive (Debug , Clone , PartialEq)] pub enum Key { Int (i64) , Real (f64) , Text (String) , }
 catalog::query::# [derive (Debug , Clone)] pub struct Author { pub id : String , pub name : String , pub books : i64 , pub series : i64 , pub cover : Option < String > , }
 catalog::query::# [derive (Debug , Clone)] pub struct Book { pub id : String , pub title : String , pub upstream_series : String , pub upstream_chapter : String , pub number : Option < f64 > , pub position : i64 , pub summary : Option < String > , pub genres : Vec < String > , pub year : Option < i32 > , pub language : Option < String > , pub isbn : Option < String > , pub word_count : i64 , pub pages : i32 , pub series_name : Option < String > , pub series_books : i64 , pub library_id : String , pub writers : Vec < (String , String) > , pub age_rating : i64 , }
 catalog::query::# [derive (Debug , Clone)] pub struct Query { pub text : Option < String > , pub author : Option < String > , pub series : Option < String > , pub only : Option < Vec < String > > , pub except : Option < Vec < String > > , pub sort : String , pub offset : i64 , pub limit : i64 , pub rules : Option < Condition > , pub collection : Option < String > , pub after : Option < Vec < Key > > , pub counted : bool , }
-catalog::query::# [derive (Debug , Clone)] pub struct Scope { pub connection : String , pub sections : Vec < String > , pub age : Option < AgeLimit > , }
+catalog::query::# [derive (Debug , Clone)] pub struct Scope { pub connection : String , pub sections : Vec < String > , pub age : Option < AgeLimit > , pub listed : Option < Listed > , }
 catalog::query::# [derive (Debug , Clone)] pub struct Series { pub id : String , pub name : String , pub books : i64 , pub author : Option < String > , pub first_year : Option < i32 > , pub last_year : Option < i32 > , pub first_book : Option < String > , }
 catalog::query::# [derive (Debug , Clone)] pub struct SeriesTotal { pub connection : String , pub upstream : String , pub total : Option < i32 > , pub fresh : bool , }
 catalog::query::# [derive (Debug , Clone)] pub struct View { pub sources : Vec < Scope > , }
@@ -24,6 +26,7 @@ catalog::query::fn section (connection : & str , id : & str) -> String
 catalog::query::impl Book::fn author (& self) -> Option < & str >
 catalog::query::impl Query : Default
 catalog::query::impl Query::fn default () -> Self
+catalog::query::impl Shown::fn shows (& self , connection : & str , series : & str) -> bool
 catalog::query::trait QueryCalls< D : Db >
 catalog::query::trait QueryCalls< D : Db >::fn book (db : & D :: Conn , connection : & str , id : & str) -> Result < Option < Book > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn book_by_copy (db : & D :: Conn , id : & str , copy : & str) -> Result < Option < Book > , D :: Error >
@@ -34,11 +37,14 @@ catalog::query::trait QueryCalls< D : Db >::fn qualify (id : & str) -> String
 catalog::query::trait QueryCalls< D : Db >::fn rule_condition (rules : & crate :: shelves :: Rules , connection : & str , reader : & str , wpm : i64 , today : i64) -> Condition
 catalog::query::trait QueryCalls< D : Db >::fn series_of (db : & D :: Conn , connection : & str , books : & [String]) -> Result < Vec < (String , String) > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn series_total (db : & D :: Conn , connection : & str , id : & str , now : i64) -> Result < Option < SeriesTotal > , D :: Error >
-catalog::query::trait QueryCalls< D : Db >::fn view_allows (this : & View , book : & Book) -> bool
+catalog::query::trait QueryCalls< D : Db >::fn view_allows (this : & View , db : & D :: Conn , book : & Book) -> Result < bool , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_authors (this : & View , db : & D :: Conn) -> Result < Vec < Author > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_books (this : & View , db : & D :: Conn , query : & Query) -> Result < Page , D :: Error >
+catalog::query::trait QueryCalls< D : Db >::fn view_borrows (this : & View , db : & D :: Conn , connection : & str , book : & str) -> Result < bool , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_counts (this : & View , db : & D :: Conn , query : & Query , groups : & [& [String]]) -> Result < Vec < i64 > , D :: Error >
+catalog::query::trait QueryCalls< D : Db >::fn view_permits (this : & View , book : & Book) -> bool
 catalog::query::trait QueryCalls< D : Db >::fn view_series (this : & View , db : & D :: Conn , matched : Option < & str >) -> Result < Vec < Series > , D :: Error >
+catalog::query::trait QueryCalls< D : Db >::fn view_shown (this : & View , db : & D :: Conn) -> Result < Shown , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_visible_books (this : & View , db : & D :: Conn , ids : & [String]) -> Result < Vec < String > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn writers_of (db : & D :: Conn , books : & [String]) -> Result < HashMap < String , Vec < String > > , D :: Error >
 catalog::search::trait Search< D : Db >
@@ -61,13 +67,15 @@ catalog::states::trait States< D : Db >::fn series_changed_at (db : & D :: Conn 
 catalog::states::trait States< D : Db >::fn started < S : std :: hash :: BuildHasher > (states : & HashMap < String , BookState , S > , order : & [String]) -> Vec < String >
 catalog::states::trait States< D : Db >::fn summaries (db : & D :: Conn , principal : & str , books : & [String]) -> Result < HashMap < String , Summary > , D :: Error >
 catalog::sync::# [derive (Debug , Clone , Copy)] pub struct Finish < 'a > { pub principal : & 'a str , pub connection : & 'a str , pub generation : i64 , pub restricted : bool , pub libraries : & 'a [String] , }
-catalog::sync::# [derive (Debug , Clone , PartialEq , Eq)] pub struct SyncState { pub started_at : i64 , pub finished_at : Option < i64 > , pub series_total : i64 , pub series_done : i64 , pub failure : Option < String > , }
+catalog::sync::# [derive (Debug , Clone , PartialEq , Eq)] pub struct SyncState { pub started_at : i64 , pub finished_at : Option < i64 > , pub series_total : i64 , pub series_done : i64 , pub failure : Option < String > , pub limit : Option < AgeLimit > , }
 catalog::sync::impl SyncState::fn running (& self) -> bool
 catalog::sync::trait Sync< D : Db >
 catalog::sync::trait Sync< D : Db >::fn begin (db : & D :: Conn , principal : & str , connection : & str , now : i64) -> Result < () , D :: Error >
+catalog::sync::trait Sync< D : Db >::fn browsable (db : & D :: Conn , principal : & str , connection : & str , limit : Option < AgeLimit >) -> Result < bool , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn done (db : & D :: Conn , principal : & str , connection : & str , done : usize) -> Result < () , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn fill_isbn13 (db : & D :: Conn , connection : & str) -> Result < usize , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn finish (db : & D :: Conn , sync : Finish < '_ > , now : i64) -> Result < () , D :: Error >
+catalog::sync::trait Sync< D : Db >::fn listed (db : & D :: Conn , principal : & str , connection : & str , series : & [SeriesListing] , limit : Option < AgeLimit > ,) -> Result < () , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn outdated (db : & D :: Conn , connection : & str) -> Result < bool , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn ready (db : & D :: Conn , principal : & str , connection : & str) -> Result < bool , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn state (db : & D :: Conn , principal : & str , connection : & str) -> Result < Option < SyncState > , D :: Error >
@@ -142,7 +150,7 @@ home::admin::trait Admin< D : Db >::fn change (db : & D :: Conn , connection : &
 home::admin::trait Admin< D : Db >::fn view (db : & D :: Conn , connection : & str , today : Date , now : i64) -> Result < Home , D :: Failure >
 home::books::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Series { pub id : String , pub library_id : String , pub name : String , }
 home::books::# [derive (Debug , Clone , PartialEq)] pub struct Book { pub id : String , pub title : String , pub upstream_series : String , pub number : Option < f64 > , pub position : i64 , pub genres : Vec < String > , pub tags : Vec < String > , pub word_count : i64 , pub series_books : i64 , pub library_id : String , pub writers : Vec < (String , String) > , pub age_rating : i64 , pub connection : String , }
-home::books::impl Book::fn allowed (& self , libraries : & [String] , age : Option < AgeLimit >) -> bool
+home::books::impl Book::fn allowed (& self , libraries : & [String] , age : Option < AgeLimit > , shown : & Shown) -> bool
 home::books::impl Book::fn author (& self) -> Option < & str >
 home::books::trait Books< D : Db >
 home::books::trait Books< D : Db >::fn every_book (db : & D :: Conn) -> Result < Vec < Book > , D :: Error >

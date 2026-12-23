@@ -20,7 +20,6 @@ use super::catalog::scheduled;
 use super::support::private;
 use super::{book, browse, prepare};
 
-const MAX_CURSOR: usize = 200;
 const MAX_QUERY: usize = 100;
 
 #[derive(Debug, Clone)]
@@ -89,7 +88,7 @@ fn redirect<S: Services>(api: &Api<S>) -> Response {
 
 async fn answer<S: Services>(api: &Arc<Api<S>>, parts: &Parts, route: Route) -> Result<Response, Stop> {
     library(api).await?;
-    let cursor = param(parts, "cursor").filter(|c| utf16::utf16_len(c) <= MAX_CURSOR);
+    let cursor = param(parts, "cursor").filter(|c| utf16::utf16_len(c) <= browse::MAX_CURSOR);
     let access = authenticate(api, parts).await?;
     let principal = access.principal.as_str();
     match route {

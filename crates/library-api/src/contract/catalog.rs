@@ -29,6 +29,7 @@ fn view(section: &str, age: Option<AgeLimit>) -> View {
             connection: SOURCE.to_owned(),
             sections: strings(&[section]),
             age,
+            listed: None,
         }],
     }
 }
@@ -140,8 +141,8 @@ where
         )?
         .is_none()
     );
-    assert!(<L as QueryCalls<D>>::view_allows(&view(SEEDED, None), &book));
-    assert!(!<L as QueryCalls<D>>::view_allows(&view(SYNCED, None), &book));
+    assert!(<L as QueryCalls<D>>::view_permits(&view(SEEDED, None), &book));
+    assert!(!<L as QueryCalls<D>>::view_permits(&view(SYNCED, None), &book));
     let rated = |include_unrated| {
         view(
             SEEDED,
@@ -151,8 +152,8 @@ where
             }),
         )
     };
-    assert!(!<L as QueryCalls<D>>::view_allows(&rated(false), &book));
-    assert!(<L as QueryCalls<D>>::view_allows(&rated(true), &book));
+    assert!(!<L as QueryCalls<D>>::view_permits(&rated(false), &book));
+    assert!(<L as QueryCalls<D>>::view_permits(&rated(true), &book));
     the_view_lists_and_finds_the_book::<D, L>(db, &view(SEEDED, None))?;
     assert_eq!(
         held(

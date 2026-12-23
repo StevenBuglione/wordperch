@@ -43,6 +43,8 @@ enum Command {
         server: Option<String>,
         #[arg(long, default_value_t = 200)]
         passes: usize,
+        #[arg(long)]
+        only: Option<String>,
     },
     LargeKavita {
         #[arg(long, default_value_t = 20_000)]
@@ -152,8 +154,8 @@ fn run() -> anyhow::Result<bool> {
             writeln!(std::io::stdout(), "{}", serde_json::to_string_pretty(&report)?)?;
             Ok(report.errors == 0)
         }
-        Command::Replay { server, passes } => {
-            let requests = load::replay(&descriptor, server.as_deref(), &contract, passes)?;
+        Command::Replay { server, passes, only } => {
+            let requests = load::replay(&descriptor, server.as_deref(), &contract, passes, only.as_deref())?;
             writeln!(std::io::stdout(), "{}", serde_json::json!({ "requests": requests }))?;
             Ok(true)
         }

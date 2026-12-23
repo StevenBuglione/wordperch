@@ -168,14 +168,22 @@ func (t *talker) listen(sound io.Reader) {
 	}
 }
 
+// pitch counts whole waves over the samples they took, so the silence around a sentence doesn't lower it. A wave has to
+// go well below the middle first: the ringing a resampler leaves around a tone doesn't count.
 func pitch(heard []float64) int {
-	crossings := 0
-	for i := 1; i < len(heard); i++ {
-		if heard[i-1] < 0 && heard[i] >= 0 {
-			crossings++
+	waves, first, last, below := -1, 0, 0, false
+	for i, value := range heard {
+		if below = below || value < -loud; below && value >= 0 {
+			if waves++; waves == 0 {
+				first = i
+			}
+			last, below = i, false
 		}
 	}
-	return int(math.Round(float64(crossings) * heardAt / float64(len(heard))))
+	if waves < 1 {
+		return 0
+	}
+	return int(math.Round(float64(waves) * heardAt / float64(last-first)))
 }
 
 func (t *talker) answer(tone int, asked time.Duration) {
@@ -188,9 +196,9 @@ func (t *talker) answer(tone int, asked time.Duration) {
 		os.Exit(3)
 	}
 	// Louder than any reader's question, an answer lasts as long as the question did, or ten times as long as a
-	// question of more than half a second.
+	// question of more than a third of a second.
 	length := asked
-	if asked > 500*time.Millisecond {
+	if asked > time.Second/3 {
 		length = 10 * asked
 	}
 	arguments := []string{"--rate=24000", "--channels=1", "--format=s16le", "--raw", "--latency-msec=100"}
@@ -209,8 +217,8 @@ func (t *talker) answer(tone int, asked time.Duration) {
 		fmt.Sscanf(argument, "--rate=%d", &rate)
 		fmt.Sscanf(argument, "--channels=%d", &channels)
 	}
-	t.note("speaks", map[string]any{"tone": tone, "ms": length.Milliseconds()})
 	total := int(length * time.Duration(rate) / time.Second)
+	t.note("speaks", map[string]any{"tone": tone, "samples": total, "rate": rate})
 	for i := 0; i < total; {
 		piece := []byte{}
 		for ; i < total && len(piece) < rate/50*2*channels; i++ {
@@ -300,16 +308,17 @@ func main() {
 				typed = typed[at+2+end+1:]
 			}
 		}
+		if typed == "/voice duplex on" {
+			t.mu.Lock()
+			t.talkOver = true
+			t.mu.Unlock()
+		}
 		t.note("typed", map[string]any{"text": typed})
 		switch typed {
 		case "/voice live":
 			t.live()
 		case "/voice stop":
 			t.hangUp()
-		case "/voice duplex on":
-			t.mu.Lock()
-			t.talkOver = true
-			t.mu.Unlock()
 		}
 		if t.mode == "asks" && t.on {
 			t.status("tool_use")
