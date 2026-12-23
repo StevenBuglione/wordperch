@@ -3,6 +3,7 @@ import 'package:wordperch_playground/data/api.dart';
 
 import '../data/notebook.dart';
 import '../data/notes.dart';
+import '../domain/study_entry.dart';
 import '../kit.dart';
 import '../speech/dictation.dart';
 import 'annotation_editor.dart';
@@ -78,7 +79,7 @@ class _Drafts extends State<Drafts> {
                   ),
                   gap(12),
                   if (draft.body.isNotEmpty)
-                    text(draft.body, 17, color: muted, lines: 4),
+                    text(notePiece(draft.body), 17, color: muted, lines: 4),
                   gap(16),
                   Wrap(
                     spacing: 10,

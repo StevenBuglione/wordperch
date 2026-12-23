@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
 import '../data/discovery.dart';
+import '../domain/study_entry.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'book_overview.dart';
@@ -252,14 +253,16 @@ class BookNotes extends StatelessWidget {
             builder: (c) {
               final chapter = note['chapter'] as String? ?? '';
               final quote = note['quote'] as String?;
-              final body = note['body'] as String? ?? '';
+              final raw = note['body'] as String? ?? '';
+              final words = raw == quote ? null : noteWords(raw);
+              final body = raw == quote ? '' : noteText(raw);
               final linked =
                   detail.canRead &&
                   note['bookId'] == detail.book.id &&
                   note['href'] != null;
               final d = displayOf(context);
               final card = d.mobile && !d.short
-                  ? _Passage(chapter, quote, body, linked)
+                  ? _Passage(chapter, quote, words, linked)
                   : Container(
                       padding: EdgeInsets.all(tv ? 24 : 16),
                       decoration: pane(
@@ -274,18 +277,14 @@ class BookNotes extends StatelessWidget {
                             text(chapter, tv ? 22 : 13, color: muted),
                           if (quote != null)
                             text(quote, tv ? 28 : 19, book: true, height: 1.38),
-                          if (body.isNotEmpty && body != quote)
+                          if (body.isNotEmpty)
                             text(body, tv ? 24 : 16, height: 1.45),
                         ],
                       ),
                     );
               if (!linked) return card;
               return Press(
-                [
-                  chapter,
-                  ?quote,
-                  if (body != quote) body,
-                ].where((v) => v.isNotEmpty).join(', '),
+                [chapter, ?quote, body].where((v) => v.isNotEmpty).join(', '),
                 () => open(note),
                 card,
                 radius: 16,
@@ -298,17 +297,23 @@ class BookNotes extends StatelessWidget {
 }
 
 class _Passage extends StatelessWidget {
-  const _Passage(this.chapter, this.quote, this.body, this.linked);
-  final String chapter, body;
+  const _Passage(this.chapter, this.quote, this.words, this.linked);
+  final String chapter;
+  final NoteWords? words;
   final String? quote;
   final bool linked;
 
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
-    final split = body.indexOf('\n\n');
-    final titled = split > 0 && split <= 60 && body != quote;
-    final prose = titled ? body.substring(split).trimLeft() : body;
+    final body = words?.front ?? '', answer = words?.back ?? '';
+    final split = answer.isEmpty ? body.indexOf('\n\n') : body.length;
+    final titled = split > 0 && (answer.isNotEmpty || split <= 60);
+    final prose = answer.isNotEmpty
+        ? answer
+        : titled
+        ? body.substring(split).trimLeft()
+        : body;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
@@ -332,7 +337,7 @@ class _Passage extends StatelessWidget {
           ),
         if (titled)
           text(body.substring(0, split), 19, bold: true, tracking: -.35),
-        if (prose.isNotEmpty && body != quote) text(prose, 17, height: 1.4),
+        if (prose.isNotEmpty) text(prose, 17, height: 1.4),
         Divider(color: tones.control, height: 24, thickness: .6),
       ],
     );

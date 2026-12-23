@@ -8,6 +8,7 @@ import '../../data/conversations.dart';
 import '../../data/edition.dart';
 import '../../data/highlights.dart';
 import '../../domain/chat_attachment.dart';
+import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/cover_tint.dart';
 import '../../ui/haptics.dart';
@@ -364,7 +365,7 @@ Future<void> pickHighlight(
               separatorBuilder: (context, _) => _rule(context),
               itemBuilder: (context, i) => _QuoteRow(
                 items[i]['quote'] as String? ?? '',
-                note: items[i]['note'] as String?,
+                note: notePiece(items[i]['note'] as String? ?? ''),
                 run: () => Navigator.pop(context, items[i]),
               ),
             ),

@@ -5,6 +5,7 @@ import '../../../data/note_changes.dart';
 import '../../../domain/note_facts.dart';
 import '../../../domain/proposal/local.dart';
 import '../../../domain/proposal/validation.dart';
+import '../../../domain/study_entry.dart';
 import '../../../kit.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../components.dart';
@@ -330,7 +331,8 @@ class _Selected extends StatelessWidget {
             13,
             color: muted,
           ),
-          if (n.prose.isNotEmpty) text(n.prose, 16, lines: 4, height: 1.4),
+          if (n.prose.isNotEmpty)
+            text(notePiece(n.prose), 16, lines: 4, height: 1.4),
           if (n.quote.trim().isNotEmpty)
             text(n.quote, 15, color: muted, book: true, lines: 3, height: 1.4),
           if (n.note['href'] != null)

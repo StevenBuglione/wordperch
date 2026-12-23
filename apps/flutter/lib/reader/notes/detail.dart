@@ -332,7 +332,7 @@ class NoteContent extends StatelessWidget {
     final exact = connections ? catalog.onPassage(n) : const <NoteFacts>[];
     final links = connections ? catalog.related(n) : const <Connection>[];
     Widget link(NoteFacts other, [String? reason]) => Press(
-      other.headline,
+      other.brief,
       () => related(other.note),
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
@@ -352,7 +352,7 @@ class NoteContent extends StatelessWidget {
                     lines: 1,
                     color: muted,
                   ),
-                  text(other.headline, 18 * k, book: true, lines: 2),
+                  text(other.brief, 18 * k, book: true, lines: 2),
                 ],
               ),
             ),

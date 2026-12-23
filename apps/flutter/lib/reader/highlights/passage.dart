@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
+import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -46,8 +47,8 @@ class _Passage extends State<Passage> {
     final date = MaterialLocalizations.of(context).formatMediumDate(
       DateTime.fromMillisecondsSinceEpoch((row['createdAt'] as int) * 1000),
     );
-    final note = row['note'] as String? ?? '';
-    final body = tv ? note.trim() : withoutTags(note);
+    final note = notePiece(row['note'] as String? ?? '');
+    final body = tv ? note : withoutTags(note);
     final tags = (row['tags'] as List? ?? []).cast<String>();
     final ink = focused ? Colors.black : white;
     final soft = focused ? Colors.black87 : muted;
