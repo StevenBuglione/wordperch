@@ -14,6 +14,7 @@ void main() {
     ) async {
       await PhoneTour.run(tester, (tour) async {
         await tour.visit(['notebook']);
+        if (start.width < 600) await tour.tap('All highlights and notes');
         await tour.tap('The missing bridge');
         await tour.tap('Explain');
         final workspace = tester.state(find.byType(Workspace));

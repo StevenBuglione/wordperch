@@ -105,9 +105,7 @@ class ServerPages implements PagesRemote {
       reader: reader,
     );
     return (
-      pages: [
-        for (final page in items(reply, 'pages')) page['id'] as String,
-      ],
+      pages: [for (final page in items(reply, 'pages')) page['id'] as String],
       kept: items(reply, 'kept').length,
     );
   }

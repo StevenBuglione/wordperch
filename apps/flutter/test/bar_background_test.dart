@@ -102,7 +102,7 @@ List<String> _behindTheBars(WidgetTester tester, String page) {
         found.add('$page has ${element.widget.runtimeType} at $place');
       }
     }
-    element.visitChildren(visit);
+    element.debugVisitOnstageChildren(visit);
   }
 
   tester.binding.rootElement!.visitChildren(visit);

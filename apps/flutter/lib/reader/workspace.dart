@@ -270,6 +270,17 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   final notebookStage = GlobalKey<NotebookStageState>();
   bool olderNotes = false;
   bool get pagedNotes => displayOf(context).mobile && !session.api.isDisplay;
+  bool wasPaged = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final paged = pagedNotes;
+    if (paged && !wasPaged && notebookKey.currentState?.expanded == true) {
+      olderNotes = true;
+    }
+    wasPaged = paged;
+  }
 
   void showOlderNotes(bool show) {
     FocusManager.instance.primaryFocus?.unfocus();

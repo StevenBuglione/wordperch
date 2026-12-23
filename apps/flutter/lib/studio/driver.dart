@@ -348,6 +348,14 @@ class Driver {
     await WidgetsBinding.instance.endOfFrame;
   }
 
+  Future<void> _olderNotes() async {
+    await _wait('@olderNotes');
+    await _settled();
+    await _tap('@olderNotes');
+    await _wait('@notebook');
+    await _settled();
+  }
+
   Future<void> prepare(String scene) async {
     final tv = display() == 'tv';
     if (scene == 'profile' || scene == 'quick') {
@@ -457,11 +465,7 @@ class Driver {
     }
     if (const {'notesOlder', 'note', 'editor'}.contains(scene) &&
         preset(display()).mobile) {
-      await _wait('@olderNotes');
-      await _settled();
-      await _tap('@olderNotes');
-      await _wait('@notebook');
-      await _settled();
+      await _olderNotes();
     }
     if (scene == 'note' || scene == 'editor') {
       await step('Revisit a note', 1);
@@ -516,9 +520,7 @@ class Driver {
     switch (action) {
       case _ when expect == '@notebook' && preset(display()).mobile:
         await _tap(action);
-        await _wait('@olderNotes');
-        await _settled();
-        await _tap('@olderNotes');
+        await _olderNotes();
       case '@practice':
         final stage = (await _wait('@paused')).widget as FocusStage;
         final at = stage.r.text.indexOf('extraordinary');
@@ -1082,6 +1084,7 @@ class Driver {
         if (!_readerTours) {
           throw StateError('Select a phone, tablet or wide browser layout');
         }
+        if (controls.containsKey('@olderNotes')) await _olderNotes();
         final (action, expected) = switch (parts.last) {
           'practice' => ('Practice', 'Reveal answer'),
           'reveal' => ('Reveal answer', 'Try again'),
@@ -1099,6 +1102,7 @@ class Driver {
         if (!_readerTours) {
           throw StateError('Select a phone, tablet or wide browser layout');
         }
+        if (controls.containsKey('@olderNotes')) await _olderNotes();
         final (action, expected) = switch (parts.last) {
           'tools' => ('Notebook tools', 'Select notes'),
           'select' => ('Select notes', 'Stop selecting'),
