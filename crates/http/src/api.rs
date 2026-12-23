@@ -39,6 +39,7 @@ mod limit;
 mod local;
 pub(crate) use fallback::{Respelled, decoded as decoded_segment};
 mod lists;
+mod marketplace;
 mod mcp;
 mod metadata;
 mod oidc;
@@ -112,6 +113,7 @@ pub struct ApiConfig {
 pub struct Plugins {
     pub folder: PathBuf,
     pub native_kavita: bool,
+    pub shelf: wordperch_plugins_api::market::ShelfSource,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -167,6 +169,7 @@ pub struct Api<S: Services> {
     open_router: ai::OpenRouterModels<S>,
     study: study_ops::State<S>,
     plugins: plugins::Held<S>,
+    updating: marketplace::Updating,
     speech: speech::Held,
     voice: voice::Held,
     queue: jobs::Queue,
@@ -215,6 +218,7 @@ impl<S: Services> Api<S> {
             open_router: ai::OpenRouterModels::default(),
             study: study_ops::State::default(),
             plugins: plugins::Held::default(),
+            updating: marketplace::Updating::default(),
             queue: jobs::Queue::default(),
             backups: backups::State::default(),
             alerts: alerts::State::default(),
@@ -258,6 +262,7 @@ impl<S: Services> Api<S> {
         automations::spawn(self);
         agents::start(self);
         plugins::start(self);
+        marketplace::start(self);
         home::spawn(self);
         catalog::native::start(self);
     }

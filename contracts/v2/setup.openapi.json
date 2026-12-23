@@ -8308,6 +8308,230 @@
         }
       }
     },
+    "/api/v2/admin/marketplace": {
+      "get": {
+        "operationId": "getMarketplace",
+        "description": "Every plugin the owner can install, with nothing to add first: what ships beside the server, then each added registry. Installed ones carry their state, and an AI plugin its program's.",
+        "responses": {
+          "200": {
+            "description": "The marketplace",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Marketplace"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/marketplace/{id}": {
+      "delete": {
+        "operationId": "removeMarketplaceItem",
+        "description": "Removes an installed plugin. For an AI, signIns says whether readers' sign-ins to it stay on the server for a later install or are deleted.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "signIns",
+            "in": "query",
+            "required": false,
+            "description": "Needed for an AI plugin",
+            "schema": {"type": "string", "enum": ["keep", "delete"]}
+          }
+        ],
+        "responses": {
+          "204": {"description": "Removed"},
+          "422": {
+            "description": "Refused, with the reason in plain words",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginProblem"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/marketplace/{id}/get": {
+      "post": {
+        "operationId": "getMarketplaceItem",
+        "description": "Installs or updates one item, or starts a stopped install again. An AI plugin then downloads its vendor's program, prepares its sandbox and checks it; the item's progress has each step.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MarketplaceGet"}}}
+        },
+        "responses": {
+          "202": {
+            "description": "Installed, or on its way",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MarketplaceItem"}}}
+          },
+          "409": {
+            "description": "It changed since the owner saw it, is blocked, or needs the owner to allow more",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginProblem"}}}
+          },
+          "422": {
+            "description": "Refused, with the reason in plain words",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginProblem"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/marketplace/{id}/cancel": {
+      "post": {
+        "operationId": "cancelMarketplaceItem",
+        "description": "Stops an install that is under way. What was already working keeps working.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "The item",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MarketplaceItem"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/plugin-updates": {
+      "get": {
+        "operationId": "getPluginUpdates",
+        "description": "Updates for installed plugins and AI programs, and the latest changes",
+        "responses": {
+          "200": {
+            "description": "The updates",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginUpdates"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "put": {
+        "operationId": "setPluginUpdates",
+        "description": "Lets reviewed plugins and AI programs update themselves while nobody reads or chats, or stops that",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginUpdatesChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The updates",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginUpdates"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "updateAllPlugins",
+        "description": "Installs every update that asks for nothing new. The others wait for the owner.",
+        "responses": {
+          "202": {
+            "description": "Updated, or on its way",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginUpdatesStarted"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/plugin-updates/{kind}/{id}/update": {
+      "post": {
+        "operationId": "updatePlugin",
+        "description": "Installs one update. A plugin that fails its check is put back as it was.",
+        "parameters": [
+          {"name": "kind", "in": "path", "required": true, "schema": {"type": "string", "enum": ["plugin", "program"]}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MarketplaceGet"}}}
+        },
+        "responses": {
+          "202": {
+            "description": "The updates",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginUpdates"}}}
+          },
+          "409": {
+            "description": "It changed since the owner saw it, is blocked, or needs the owner to allow more",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginProblem"}}}
+          },
+          "422": {
+            "description": "Refused, with the reason in plain words",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginProblem"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/plugin-updates/{kind}/{id}/later": {
+      "post": {
+        "operationId": "postponePluginUpdate",
+        "description": "Not now: stops asking about this version",
+        "parameters": [
+          {"name": "kind", "in": "path", "required": true, "schema": {"type": "string", "enum": ["plugin", "program"]}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginUpdateLater"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The updates",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginUpdates"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/plugin-updates/{kind}/{id}/back": {
+      "post": {
+        "operationId": "goBackPluginUpdate",
+        "description": "Returns to the version before the last update. The version left behind never installs itself again.",
+        "parameters": [
+          {"name": "kind", "in": "path", "required": true, "schema": {"type": "string", "enum": ["plugin", "program"]}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "The updates",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginUpdates"}}}
+          },
+          "409": {
+            "description": "It changed since the owner saw it, is blocked, or needs the owner to allow more",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginProblem"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/home": {
       "get": {
         "operationId": "readerHome",
@@ -12604,6 +12828,180 @@
         "required": ["allowed"],
         "properties": {"allowed": {"type": "boolean"}, "canSchedule": {"type": ["boolean", "null"]}}
       },
+      "Marketplace": {
+        "type": "object",
+        "required": ["items", "unread"],
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/MarketplaceItem"}},
+          "unread": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/MarketplaceUnread"},
+            "description": "Registries the owner added that couldn't be read just now, and why"
+          }
+        }
+      },
+      "MarketplaceCategory": {"type": "string", "enum": ["AI", "VOICES", "LIBRARIES", "BOOK_DETAILS", "OTHER"]},
+      "MarketplaceGet": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "permissions", "allow"],
+        "properties": {
+          "version": {"type": "string", "description": "The version the owner saw", "maxLength": 60},
+          "permissions": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The permissions the owner saw and allows",
+            "maxItems": 50
+          },
+          "registry": {"type": "string", "description": "The added registry the item came from", "maxLength": 40},
+          "terms": {
+            "type": "string",
+            "description": "The vendor terms the owner accepted. Needed for an AI program, and must be its current ones.",
+            "maxLength": 300
+          },
+          "allow": {"type": "boolean", "description": "The owner saw what this version newly asks for and allows it"}
+        }
+      },
+      "MarketplaceItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "icon",
+          "category",
+          "summary",
+          "maker",
+          "version",
+          "size",
+          "gets",
+          "know",
+          "sees",
+          "permissions",
+          "reviewed",
+          "state",
+          "asks"
+        ],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "icon": {
+            "type": "string",
+            "description": "Names a picture the app carries. An app without it shows the category's."
+          },
+          "category": {"$ref": "#/components/schemas/MarketplaceCategory"},
+          "summary": {"type": "string", "description": "One line"},
+          "maker": {"type": "string", "description": "Who made the plugin"},
+          "version": {"type": "string", "description": "The version Get or Update installs"},
+          "installed": {"type": "string"},
+          "size": {
+            "type": "integer",
+            "description": "The plugin's own size in bytes. The program it downloads is separate.",
+            "format": "int64"
+          },
+          "gets": {"type": "array", "items": {"type": "string"}, "description": "What you get, one line each"},
+          "know": {"type": "array", "items": {"type": "string"}, "description": "Good to know, one line each"},
+          "sees": {"type": "array", "items": {"type": "string"}, "description": "What it can see, one line each"},
+          "data": {
+            "$ref": "#/components/schemas/PluginData",
+            "description": "What leaves the server, who receives it and who pays"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Sent back with Get, as what the owner saw and allows"
+          },
+          "reviewed": {
+            "type": "boolean",
+            "description": "Whether WordPerch reviewed this package. Items from an added registry usually aren't."
+          },
+          "registry": {
+            "type": "string",
+            "description": "The added registry it comes from. Absent for what ships with WordPerch."
+          },
+          "program": {
+            "$ref": "#/components/schemas/MarketplaceProgram",
+            "description": "The vendor's program an AI plugin needs"
+          },
+          "state": {"$ref": "#/components/schemas/MarketplaceState"},
+          "problem": {"type": "string", "description": "Why it is blocked, unavailable or not working, in plain words"},
+          "asks": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "What this version asks for beyond the installed one. The owner has to allow it."
+          },
+          "progress": {
+            "$ref": "#/components/schemas/MarketplaceProgress",
+            "description": "Present while it installs, and after an install that stopped"
+          }
+        }
+      },
+      "MarketplaceProgram": {
+        "type": "object",
+        "required": ["id", "name", "vendor", "terms", "accepted", "provider", "version"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "vendor": {"type": "string"},
+          "terms": {
+            "type": "string",
+            "description": "The vendor's terms. Get sends this address back once the owner accepts them."
+          },
+          "accepted": {"type": "boolean", "description": "Whether the owner already accepted these terms"},
+          "provider": {"type": "string", "description": "The provider to connect once it is ready, as /me/ai names it"},
+          "version": {"type": "string"},
+          "installed": {"type": "string"}
+        }
+      },
+      "MarketplaceProgress": {
+        "type": "object",
+        "required": ["steps"],
+        "properties": {
+          "steps": {"type": "array", "items": {"$ref": "#/components/schemas/MarketplaceStep"}},
+          "received": {
+            "type": "integer",
+            "description": "Bytes downloaded so far, while it downloads",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "description": "Left out until the vendor says how large the download is",
+            "format": "int64"
+          },
+          "problem": {"type": "string", "description": "Why it stopped, in plain words"}
+        }
+      },
+      "MarketplaceState": {
+        "type": "string",
+        "description": "STOPPED: an install that failed or was cancelled, which Get starts again. OFF: installed and turned off.",
+        "enum": [
+          "GET",
+          "INSTALLING",
+          "STOPPED",
+          "INSTALLED",
+          "UPDATE",
+          "NEEDS_APPROVAL",
+          "NEEDS_SETTINGS",
+          "OFF",
+          "FAILED",
+          "BLOCKED",
+          "UNAVAILABLE"
+        ]
+      },
+      "MarketplaceStep": {
+        "type": "object",
+        "required": ["step", "state"],
+        "properties": {
+          "step": {"$ref": "#/components/schemas/MarketplaceStepName"},
+          "state": {"$ref": "#/components/schemas/MarketplaceStepState"}
+        }
+      },
+      "MarketplaceStepName": {"type": "string", "enum": ["PLUGIN", "DOWNLOAD", "PREPARE", "CHECK", "SIGN_IN"]},
+      "MarketplaceStepState": {"type": "string", "enum": ["WAITING", "NOW", "DONE", "STOPPED"]},
+      "MarketplaceUnread": {
+        "type": "object",
+        "required": ["registry", "label", "problem"],
+        "properties": {"registry": {"type": "string"}, "label": {"type": "string"}, "problem": {"type": "string"}}
+      },
       "MatchBook": {
         "type": "object",
         "additionalProperties": false,
@@ -13097,6 +13495,22 @@
           "firstChapter": {"type": "integer"}
         }
       },
+      "PluginChange": {
+        "type": "object",
+        "required": ["kind", "id", "name", "icon", "to", "how", "at", "canGoBack"],
+        "properties": {
+          "kind": {"$ref": "#/components/schemas/PluginUpdateKind"},
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "icon": {"type": "string"},
+          "from": {"type": "string"},
+          "to": {"type": "string"},
+          "how": {"$ref": "#/components/schemas/PluginChangeHow"},
+          "at": {"type": "integer", "format": "int64"},
+          "canGoBack": {"type": "boolean", "description": "Whether Go back returns to the version before this one"}
+        }
+      },
+      "PluginChangeHow": {"type": "string", "enum": ["OWNER", "AUTOMATIC", "WENT_BACK"]},
       "PluginContract": {
         "type": "object",
         "required": ["contract", "version"],
@@ -13172,6 +13586,10 @@
           "runs": {
             "$ref": "#/components/schemas/PluginProgram",
             "description": "The vendor's program an AI plugin runs in the sandbox. Shown to the owner before approval."
+          },
+          "blocked": {
+            "type": "string",
+            "description": "Why a signed block list stopped this version. It doesn't run and can't be approved."
           }
         }
       },
@@ -13320,6 +13738,98 @@
       "PluginStatus": {
         "type": "string",
         "enum": ["ACTIVE", "AWAITING_APPROVAL", "NEEDS_SETTINGS", "DISABLED", "FAILED", "INVALID"]
+      },
+      "PluginUpdate": {
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "icon",
+          "from",
+          "to",
+          "permissions",
+          "asks",
+          "automatic",
+          "rejected",
+          "later"
+        ],
+        "properties": {
+          "kind": {"$ref": "#/components/schemas/PluginUpdateKind"},
+          "id": {"type": "string", "description": "The plugin, or the AI program"},
+          "name": {"type": "string"},
+          "icon": {"type": "string"},
+          "from": {"type": "string", "description": "The version in use"},
+          "to": {"type": "string"},
+          "registry": {"type": "string"},
+          "permissions": {"type": "array", "items": {"type": "string"}},
+          "asks": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "What it newly asks for. The version in use keeps working until the owner allows it."
+          },
+          "terms": {"type": "string", "description": "The vendor's new terms, when they changed"},
+          "automatic": {"type": "boolean", "description": "Whether it may install itself when automatic updates are on"},
+          "rejected": {
+            "type": "boolean",
+            "description": "The owner went back from this version, so it never installs itself"
+          },
+          "later": {"type": "boolean", "description": "The owner chose Not now"},
+          "progress": {
+            "$ref": "#/components/schemas/MarketplaceProgress",
+            "description": "Present while it installs, and after a try that failed"
+          }
+        }
+      },
+      "PluginUpdateFailure": {
+        "type": "object",
+        "required": ["id", "name", "problem"],
+        "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "problem": {"type": "string"}}
+      },
+      "PluginUpdateKind": {"type": "string", "enum": ["PLUGIN", "PROGRAM"]},
+      "PluginUpdateLater": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version"],
+        "properties": {"version": {"type": "string", "maxLength": 60}}
+      },
+      "PluginUpdates": {
+        "type": "object",
+        "required": ["automatic", "available", "recent"],
+        "properties": {
+          "automatic": {
+            "type": "boolean",
+            "description": "Whether reviewed plugins and AI programs update themselves while nobody reads or chats"
+          },
+          "available": {"type": "array", "items": {"$ref": "#/components/schemas/PluginUpdate"}},
+          "recent": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/PluginChange"},
+            "description": "Newest first"
+          }
+        }
+      },
+      "PluginUpdatesChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["automatic"],
+        "properties": {"automatic": {"type": "boolean"}}
+      },
+      "PluginUpdatesStarted": {
+        "type": "object",
+        "required": ["started", "failed"],
+        "properties": {
+          "started": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "What was updated or is being updated now"
+          },
+          "failed": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/PluginUpdateFailure"},
+            "description": "What couldn't be updated, and why. The version in use kept working."
+          }
+        }
       },
       "PluginViewOut": {
         "type": "object",

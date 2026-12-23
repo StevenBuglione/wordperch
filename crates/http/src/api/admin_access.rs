@@ -354,7 +354,7 @@ async fn ask<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, 
         })
         .await?;
     if let Some((message, devices)) = telling {
-        super::push::tell(api, devices, message);
+        super::push::tell_devices(api, devices, message);
     }
     Ok(ok(&approval(asked)))
 }

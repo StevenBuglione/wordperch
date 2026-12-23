@@ -156,7 +156,7 @@ pub(super) async fn send_test<S: Services>(api: &Arc<Api<S>>, found: Device) -> 
     Ok(outcome == Outcome::Sent)
 }
 
-pub(super) fn tell<S: Services>(api: &Arc<Api<S>>, devices: Vec<Device>, message: Message) {
+pub(super) fn tell_devices<S: Services>(api: &Arc<Api<S>>, devices: Vec<Device>, message: Message) {
     if devices.is_empty() {
         return;
     }
@@ -174,6 +174,34 @@ pub(super) fn tell<S: Services>(api: &Arc<Api<S>>, devices: Vec<Device>, message
             }
         }
     });
+}
+
+pub(super) async fn tell<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &str,
+    kind: &str,
+    title: &str,
+    body: &str,
+) -> Result<(), Stop> {
+    let principal = reader.to_owned();
+    let found = api
+        .db(move |store| store.read(|db| Ok(S::NotifyPush::for_principal(db, &principal)?)))
+        .await?;
+    let start = now();
+    let message = Message {
+        id: format!("{kind}-{start}"),
+        kind: kind.to_owned(),
+        title: title.to_owned(),
+        body: body.to_owned(),
+        book: None,
+        at: start,
+    };
+    let mut key: Option<VapidKey> = None;
+    for device in found {
+        let (outcome, error) = deliver(api, &mut key, &device, std::slice::from_ref(&message), start).await?;
+        record(api, device, outcome, error, 0, start).await?;
+    }
+    Ok(())
 }
 
 async fn record<S: Services>(

@@ -43,19 +43,22 @@ pub use admin::{
     FeedbackList, FeedbackReply, GroupPermission, HarnessCheck, HarnessCheckOutcome, HarnessInstall,
     HarnessInstallPhase, HarnessReadiness, HarnessReadinessState, IdentitySetup, IdentitySetupChange,
     InviteReaderRequest, LibraryChange, LibraryConfiguration, LibraryConfigured, LibraryKind, LibraryOrder,
-    LocalProviderGrant, LocalProviderGrantUpdate, MatchBook, ModelOption, NewLibrary, PasswordSignInChange,
-    PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange, PluginInfo, PluginList,
-    PluginPayer, PluginProblem, PluginProgram, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction,
-    PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing,
-    PluginSignIn, PluginStatus, ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage,
-    ReaderPermissionsPageLibrariesItem, ReaderSignInEmail, ReaderUsage, RestoreStatus, RestoreStatusState, SavedBackup,
-    ServerAlert, ServerAlerts, ServerBackups, ServerHealth, ServerInstall, ServerJob, ServerJobActionsItem,
-    ServerJobState, ServerJobs, ServerSettings, ServerSettingsReaderOpenCode, ServerUpdate, SettingInfo, SettingSpec,
-    SettingType, SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep, SourceReplacementInput,
-    SourceReplacementPreview, SourceReplacementPreviewArchived, SourceReplacementResult, UsageSpend, UsageSummary,
-    UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches, WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision,
-    WorkMatchesLinksItem, WorkMatchesLinksItemLink, WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason,
-    WorkPair, WorkSplit,
+    LocalProviderGrant, LocalProviderGrantUpdate, Marketplace, MarketplaceCategory, MarketplaceGet, MarketplaceItem,
+    MarketplaceProgram, MarketplaceProgress, MarketplaceState, MarketplaceStep, MarketplaceStepName,
+    MarketplaceStepState, MarketplaceUnread, MatchBook, ModelOption, NewLibrary, PasswordSignInChange, PluginChange,
+    PluginChangeHow, PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange, PluginInfo,
+    PluginList, PluginPayer, PluginProblem, PluginProgram, PluginRegistry, PluginRegistryEntry,
+    PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList,
+    PluginRegistryListing, PluginSignIn, PluginStatus, PluginUpdate, PluginUpdateFailure, PluginUpdateKind,
+    PluginUpdateLater, PluginUpdates, PluginUpdatesChange, PluginUpdatesStarted, ProviderId, ReaderInvitation,
+    ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem, ReaderSignInEmail, ReaderUsage,
+    RestoreStatus, RestoreStatusState, SavedBackup, ServerAlert, ServerAlerts, ServerBackups, ServerHealth,
+    ServerInstall, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings,
+    ServerSettingsReaderOpenCode, ServerUpdate, SettingInfo, SettingSpec, SettingType, SettingsChange, SetupChange,
+    SetupFound, SetupProgress, SetupStep, SourceReplacementInput, SourceReplacementPreview,
+    SourceReplacementPreviewArchived, SourceReplacementResult, UsageSpend, UsageSummary, UsageSummaryCostsItem,
+    UsageSummaryLimits, WorkMatches, WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem,
+    WorkMatchesLinksItemLink, WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
 };
 pub use admin_access::{
     AdminAccess, AdminApproval, AdminApprovalFinish, AdminApprovalRequest, AdminApprovalRequests, AdminApprovalStatus,
@@ -185,6 +188,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     editions::register(registry);
     notebook::register(registry);
     speech::register(registry);
+    setup::register(registry);
     signed_in::register(registry);
     admin_access::register(registry);
     voice::agents::register(registry);
@@ -313,7 +317,6 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<CatchUp>();
     registry.include::<Challenge>();
     registry.include::<ChapterDebrief>();
-    registry.include::<ClaimRequest>();
     registry.include::<ConsentChange>();
     registry.include::<ConsentTerms>();
     registry.include::<ContainerEngine>();
@@ -525,7 +528,6 @@ fn register_se_to_sp(registry: &mut crate::wire::Registry) {
     registry.include::<SetupChange>();
     registry.include::<SetupFound>();
     registry.include::<SetupProgress>();
-    registry.include::<SetupStatus>();
     registry.include::<SetupStep>();
     registry.include::<SharedCommand>();
     registry.include::<SharedReply>();

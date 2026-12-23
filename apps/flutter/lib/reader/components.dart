@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
+import '../data/marketplace.dart' show PluginRefusal;
 import '../data/offline/storage.dart';
 import '../domain/ai_problems.dart';
 import '../domain/chosen_files.dart';
@@ -22,7 +23,11 @@ String humanError(Object e) {
     return 'Couldn’t save this change. Check device storage and try again.';
   }
   if (e is FilesRefused) return e.reason;
+  if (e is PluginRefusal) return e.detail;
   if (e is ApiFailure) {
+    if (e.code == 'not_in_this_app') {
+      return 'Do this on your server’s web page.';
+    }
     if (aiProblem(e.code) case final String problem) return problem;
     if (e.code == 'reading_app_limit') {
       return 'You have 20 reading apps. Revoke one you no longer use first.';

@@ -91,6 +91,7 @@ pub fn paths() -> Vec<&'static PathItem> {
         admin::libraries::PATHS,
         admin::curation::PATHS,
         admin::plugins::PATHS,
+        admin::marketplace::PATHS,
         home::PATHS,
         authors::PATHS,
         series::PATHS,

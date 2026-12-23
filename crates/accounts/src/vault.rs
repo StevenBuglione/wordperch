@@ -225,6 +225,12 @@ fn audit(
     Ok(())
 }
 
+pub fn providers(db: &Connection, kind: &str) -> Result<Vec<String>> {
+    let mut statement = db.prepare("SELECT DISTINCT provider FROM reader_credential WHERE kind=? ORDER BY provider")?;
+    let found = statement.query_map([kind], |row| row.get(0))?;
+    Ok(found.collect::<rusqlite::Result<_>>()?)
+}
+
 pub fn statuses(db: &Connection, principal: &str, now: i64) -> Result<Vec<Status>> {
     let mut statement = db.prepare_cached(
         "SELECT handle,kind,provider,method,label,state,expires_at,created_at,updated_at,last_used_at
@@ -266,7 +272,22 @@ pub fn slot_of(db: &Connection, principal: &str, handle: &str) -> Result<Option<
         .optional()?)
 }
 
+pub fn remove_every(tx: &Transaction<'_>, kind: &str, provider: &str, now: i64) -> Result<usize> {
+    let held: Vec<(String, String)> = tx
+        .prepare("SELECT principal_id, handle FROM reader_credential WHERE kind=? AND provider=?")?
+        .query_map([kind, provider], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    for (principal, handle) in &held {
+        remove_as(tx, "owner", principal, handle, now)?;
+    }
+    Ok(held.len())
+}
+
 pub fn remove(tx: &Transaction<'_>, principal: &str, handle: &str, now: i64) -> Result<()> {
+    remove_as(tx, "reader", principal, handle, now)
+}
+
+fn remove_as(tx: &Transaction<'_>, actor: &str, principal: &str, handle: &str, now: i64) -> Result<()> {
     let removed: Option<(String, String)> = tx
         .query_row_cached(
             "DELETE FROM reader_credential WHERE principal_id=? AND handle=? RETURNING kind,provider",
@@ -275,7 +296,7 @@ pub fn remove(tx: &Transaction<'_>, principal: &str, handle: &str, now: i64) -> 
         )
         .optional()?;
     let (kind, provider) = removed.ok_or(Error::Failure("credential_not_found"))?;
-    audit(tx, principal, handle, (&kind, &provider), ("removed", "reader"), now)
+    audit(tx, principal, handle, (&kind, &provider), ("removed", actor), now)
 }
 
 pub fn needs_relink(tx: &Transaction<'_>, principal: &str, slot: CredentialSlot<'_>, now: i64) -> Result<()> {

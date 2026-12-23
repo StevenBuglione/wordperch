@@ -47,7 +47,13 @@ impl Install {
              INSERT INTO reader_session(verifier,reader_id,expiry) VALUES(x'0a','ann',10);
              INSERT INTO push_device(principal_id,device_id,session_verifier,device_name,transport,endpoint,pushed_through,
                created_at,updated_at) VALUES('ann','old',x'0a','Old phone','relay','old',0,1,1);
-             INSERT INTO admin_session(verifier,expiry) VALUES(x'0b',10);",
+             INSERT INTO admin_session(verifier,expiry) VALUES(x'0b',10);
+             UPDATE session_device SET reported_name='Old phone';
+             INSERT INTO admin_account(singleton,principal_id,linked_at) VALUES(1,'ann',1);
+             INSERT INTO admin_trusted_device(verifier,secret_verifier,trusted_at) VALUES(x'0a',x'aa',1);
+             INSERT INTO admin_session_device(verifier,device) VALUES(x'0b',x'0a');
+             INSERT INTO admin_approval(id,verifier,state,requested_at,expires_at) VALUES('old',x'0a','approved',1,10);
+             INSERT INTO signed_out_session(verifier,ended_at) VALUES(x'0e',1),(x'0f',1);",
             sha(ORIGINAL)
         ));
         let store = Store::open(install.database()).unwrap();
@@ -64,12 +70,17 @@ impl Install {
             "UPDATE reader_preference SET value='after';
              INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext, active)
                VALUES('bea','c1','2','Bea',x'01',1);
-             DELETE FROM reader_session; DELETE FROM admin_session; DELETE FROM push_device;
+             DELETE FROM admin_account; DELETE FROM reader_session; DELETE FROM admin_session;
+             DELETE FROM signed_out_session WHERE verifier=x'0e';
+             UPDATE signed_out_session SET ended_at=2 WHERE verifier=x'0f';
+             INSERT INTO signed_out_session(verifier,ended_at) VALUES(x'0a',2);
              INSERT INTO reader_session(verifier,reader_id,expiry) VALUES(x'1a','ann',20),(x'1b','bea',20);
              INSERT INTO account_session(verifier) VALUES(x'1a');
              INSERT INTO admin_session(verifier,expiry) VALUES(x'1c',20);
-             INSERT INTO display_device(id,principal_id,name,verifier,expires_at) VALUES('tv','ann','TV',x'1d',20),
-               ('tv2','bea','TV 2',x'1e',20);
+             UPDATE session_device SET id=CASE verifier WHEN x'1a' THEN 'anns' ELSE 'beas' END,kind='phone',
+               reported_name='Phone',chosen_name='Kitchen phone',signed_in_at=5,last_active_at=6;
+             INSERT INTO display_device(id,principal_id,name,verifier,expires_at,last_active_at)
+               VALUES('tv','ann','TV',x'1d',20,7),('tv2','bea','TV 2',x'1e',20,7);
              INSERT INTO push_device(principal_id,device_id,session_verifier,device_name,transport,endpoint,pushed_through,
                created_at,updated_at) VALUES('ann','new',x'1a','Phone','relay','new',0,1,1),
                ('bea','hers',x'1b','Phone','relay','hers',0,1,1);
@@ -227,6 +238,107 @@ fn a_restore_brings_back_the_data_and_keeps_todays_sign_ins() {
     assert_eq!(install.list("SELECT owner FROM installation"), ["Owner"]);
     assert_eq!(install.list("SELECT count(*)||'' FROM pragma_foreign_key_check"), ["0"]);
     assert_eq!(install.open(), Outcome::Nothing, "it happens once");
+}
+
+#[test]
+fn a_restore_keeps_what_each_signed_in_device_is_called() {
+    let install = Install::new();
+    install.stage();
+    assert_eq!(install.open(), Outcome::Restored);
+    assert_eq!(
+        install.list(
+            "SELECT hex(verifier)||' '||id||' '||kind||' '||reported_name||' '||chosen_name||' '||signed_in_at||' '||
+               last_active_at FROM session_device"
+        ),
+        ["1A anns phone Phone Kitchen phone 5 6"]
+    );
+    assert_eq!(install.list("SELECT last_active_at||'' FROM display_device"), ["7"]);
+    install.has_restored();
+}
+
+#[test]
+fn a_restore_keeps_a_device_someone_signed_out_signed_out() {
+    let install = Install::new();
+    install.stage();
+    assert_eq!(install.open(), Outcome::Restored);
+    assert_eq!(
+        install.list("SELECT hex(verifier)||' '||ended_at FROM signed_out_session ORDER BY verifier"),
+        ["0A 2", "0E 1", "0F 2"]
+    );
+}
+
+#[test]
+fn trust_removed_since_the_backup_stays_removed() {
+    let install = Install::new();
+    install.stage();
+    assert_eq!(install.open(), Outcome::Restored);
+    for table in [
+        "admin_account",
+        "admin_trusted_device",
+        "admin_session_device",
+        "admin_approval",
+    ] {
+        assert_eq!(
+            install.list(&format!("SELECT count(*)||'' FROM {table}")),
+            ["0"],
+            "{table}"
+        );
+    }
+    install.has_restored();
+}
+
+fn trusts(install: &Install, reader: &str, session: &str) {
+    install.sql(&format!(
+        "INSERT INTO admin_account(singleton,principal_id,linked_at) VALUES(1,'{reader}',3);
+         INSERT INTO admin_trusted_device(verifier,secret_verifier,trusted_at,failures) VALUES(x'{session}',x'bb',3,2);
+         INSERT INTO admin_session(verifier,expiry) VALUES(x'2c',20);
+         INSERT INTO admin_session_device(verifier,device) VALUES(x'2c',x'{session}');
+         INSERT INTO admin_approval(id,verifier,state,requested_at,expires_at)
+           VALUES('new',x'{session}','waiting',3,20);"
+    ));
+}
+
+#[test]
+fn todays_trusted_device_still_opens_administration_after_a_restore() {
+    let install = Install::new();
+    trusts(&install, "ann", "1a");
+    install.stage();
+    assert_eq!(install.open(), Outcome::Restored);
+    assert_eq!(
+        install.list("SELECT principal_id||' '||linked_at FROM admin_account"),
+        ["ann 3"]
+    );
+    assert_eq!(
+        install.list("SELECT hex(verifier)||' '||hex(secret_verifier)||' '||failures FROM admin_trusted_device"),
+        ["1A BB 2"]
+    );
+    assert_eq!(
+        install.list("SELECT hex(verifier)||' '||hex(device) FROM admin_session_device"),
+        ["2C 1A"]
+    );
+    assert_eq!(
+        install.list("SELECT hex(verifier) FROM admin_session ORDER BY 1"),
+        ["1C", "2C"]
+    );
+    assert_eq!(install.list("SELECT id FROM admin_approval"), Vec::<String>::new());
+    assert_eq!(install.list("SELECT device_id FROM push_device"), ["new"]);
+    assert_eq!(install.list("SELECT count(*)||'' FROM pragma_foreign_key_check"), ["0"]);
+}
+
+#[test]
+fn an_owner_session_ends_when_the_device_that_opened_it_is_not_in_the_backup() {
+    let install = Install::new();
+    trusts(&install, "bea", "1b");
+    install.stage();
+    assert_eq!(install.open(), Outcome::Restored);
+    for table in ["admin_account", "admin_trusted_device", "admin_session_device"] {
+        assert_eq!(
+            install.list(&format!("SELECT count(*)||'' FROM {table}")),
+            ["0"],
+            "{table}"
+        );
+    }
+    install.has_restored();
 }
 
 #[test]

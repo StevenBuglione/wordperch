@@ -18,14 +18,17 @@ use crate::running::{Limits, ReadsAloud, Running, Start};
 use crate::service::Access;
 use crate::state::{self, Record};
 use files::{Kind, files, kind, modified};
-use status::{blocker, file_of, info, unreadable};
+pub(crate) use status::data;
+use status::{Standing, blocker, file_of, info, unreadable};
+pub use versions::NOTHING_BEFORE;
 
 mod files;
 mod harnesses;
 mod manage;
 mod providers;
-mod registry;
+pub(crate) mod registry;
 mod status;
+mod versions;
 mod voices;
 
 pub const SETTLE: Duration = Duration::from_millis(750);
@@ -202,6 +205,17 @@ impl Host {
         reviewed::developer(&self.0.services.store)
     }
 
+    pub(crate) fn standing(&self) -> Result<Standing, StoreError> {
+        Ok(Standing {
+            developer: self.developer()?.on,
+            blocks: crate::blocks::Blocks::of(&self.0.services.store)?,
+        })
+    }
+
+    pub(crate) fn manifest_of(&self, id: &str) -> Option<crate::manifest::Manifest> {
+        self.valid(id).map(|(_, package)| package.manifest)
+    }
+
     pub async fn set_developer(&self, on: bool) -> Result<(), HostError> {
         let _changing = self.0.changes.lock().await;
         reviewed::set_developer(&self.0.services.store, on)?;
@@ -305,7 +319,7 @@ impl Host {
 
     async fn settle_one(&self, id: &str, file: &str, package: &Package) -> Result<(), HostError> {
         let record = state::record(&self.0.services.store, id)?;
-        let wanted = blocker(package, record.as_ref(), self.developer()?.on).is_none();
+        let wanted = blocker(package, record.as_ref(), &self.standing()?).is_none();
         let current = lock(&self.0.shared).loaded.get(id).cloned();
         if let Some(current) = current
             && (!wanted || current.sha256() != package.sha256)
@@ -347,7 +361,7 @@ impl Host {
             Ok((pre, service)) => {
                 let aloud = manifest.provides(READING_ALOUD).then(|| ReadsAloud {
                     destination: destination(service.as_ref(), &record),
-                    data: status::data(manifest),
+                    data: data(manifest),
                 });
                 let env = Arc::new(Env {
                     id: manifest.id.clone(),
@@ -411,7 +425,7 @@ impl Host {
                 .collect();
             (shared.known.clone(), loaded, shared.failures.clone())
         };
-        let developer = self.developer()?.on;
+        let standing = self.standing()?;
         known
             .iter()
             .map(|entry| match entry {
@@ -419,7 +433,7 @@ impl Host {
                 Entry::Java { file, id } => Ok(unreadable(id, file, PluginStatus::Failed, JAVA_PROBLEM)),
                 Entry::Valid { file, package } => {
                     let record = state::record(&self.0.services.store, &package.manifest.id)?;
-                    Ok(info(file, package, record.as_ref(), &loaded, &failures, developer))
+                    Ok(info(file, package, record.as_ref(), &loaded, &failures, &standing))
                 }
             })
             .collect()

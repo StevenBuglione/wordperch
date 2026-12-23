@@ -134,7 +134,7 @@ pub(crate) async fn world() -> World {
             Box::pin(async move { Ok(prepare) })
         }),
         runs: Arc::new(AgentRuns::default()),
-        harnesses: wordperch_plugins::harness::Shipped::shared(),
+        harnesses: crate::shelf::harnesses(),
     };
     let times = Times {
         prompt: Duration::from_secs(5),

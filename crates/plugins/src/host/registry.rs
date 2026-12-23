@@ -1,19 +1,54 @@
 use std::sync::Arc;
 
-use wordperch_contract::types::{PluginInfo, PluginStatus};
+use wordperch_contract::types::{PluginChangeHow, PluginInfo, PluginStatus};
 
-use super::{Host, HostError};
+use super::{Host, HostError, state};
+use crate::asks::{Now, asks};
 use crate::manifest::{API_MAJOR, API_MINOR, Manifest, SERVICE};
 use crate::package::{self, InvalidPlugin};
-use crate::registry::{self, Failure, Installed, ListingFields, PackageManifest};
+use crate::registry::{self, Consent, Failure, Installed, ListingFields, PackageManifest};
 
-fn failure(error: HostError) -> Failure {
+pub(crate) const NEEDS_APPROVAL: &str = "update_needs_approval";
+
+pub(crate) fn failure(error: HostError) -> Failure {
     match error {
         HostError::NotFound => Failure::new("plugin_not_found", 404, "That plugin isn't available."),
         HostError::Invalid(detail) => Failure::new("invalid_plugin_request", 422, &detail),
         HostError::Package(InvalidPlugin(detail)) => Failure::new("invalid_plugin", 422, &detail),
         HostError::Store(_) => Failure::new("storage_unavailable", 503, "The database didn't answer."),
         HostError::Io(_) => Failure::new("plugin_install_failed", 500, "The plugin couldn't be saved."),
+    }
+}
+
+impl Host {
+    pub(crate) fn asked(&self, new: &Manifest) -> Result<Vec<String>, HostError> {
+        let Some(current) = self.manifest_of(&new.id) else {
+            return Ok(Vec::new());
+        };
+        let granted = state::record(&self.0.services.store, &new.id)?.map_or_default(|record| record.granted);
+        Ok(asks(
+            &Now {
+                manifest: &current,
+                granted: &granted,
+            },
+            new,
+        ))
+    }
+
+    pub(crate) fn asked_permissions(&self, id: &str, permissions: &[String]) -> Result<Vec<String>, HostError> {
+        let Some(mut new) = self.manifest_of(id) else {
+            return Ok(Vec::new());
+        };
+        permissions.clone_into(&mut new.permissions);
+        self.asked(&new)
+    }
+
+    pub(crate) fn consented(&self, new: &Manifest, allow: bool) -> Result<Option<Failure>, HostError> {
+        let asked = self.asked(new)?;
+        Ok((!allow && !asked.is_empty()).then(|| {
+            let detail = format!("This version asks for more: {}.", asked.join("; "));
+            Failure::new(NEEDS_APPROVAL, 409, &detail)
+        }))
     }
 }
 
@@ -74,14 +109,27 @@ impl registry::Host for Host {
         })
     }
 
-    async fn install(&self, package: Vec<u8>, permissions: Vec<String>, reviewed: bool) -> Result<PluginInfo, Failure> {
-        if reviewed {
-            return self
-                .install_reviewed(Arc::from(package), &permissions)
-                .await
-                .map_err(failure);
+    async fn install(
+        &self,
+        package: Vec<u8>,
+        permissions: Vec<String>,
+        reviewed: bool,
+        consent: Consent,
+    ) -> Result<PluginInfo, Failure> {
+        let new = package::manifest(&package)
+            .map_err(|InvalidPlugin(reason)| Failure::new("invalid_plugin", 422, &reason))?;
+        if consent.how == PluginChangeHow::Automatic && !reviewed {
+            return Err(Failure::new(
+                "update_not_automatic",
+                409,
+                "Only plugins WordPerch reviewed update themselves.",
+            ));
         }
-        let installed = self.install(Arc::from(package)).await.map_err(failure)?;
-        self.approve(&installed.id, &permissions).await.map_err(failure)
+        self.consented(&new, consent.allow)
+            .map_err(failure)?
+            .map_or(Ok(()), Err)?;
+        self.replace(Arc::from(package), &permissions, reviewed, consent.how)
+            .await
+            .map_err(failure)
     }
 }

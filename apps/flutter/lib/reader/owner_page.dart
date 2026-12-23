@@ -23,6 +23,7 @@ import 'admin/readers.dart';
 import 'admin/settings.dart';
 import 'admin/trusted_devices.dart';
 import 'i18n/language.dart';
+import 'market/plugins_page.dart';
 import 'session_host.dart';
 import 'settings/heading.dart';
 import 'settings/route.dart';
@@ -146,7 +147,13 @@ class _OwnerPage extends State<OwnerPage> {
       OwnerPlace.identity => OwnerIdentity(api, edits: edits),
       OwnerPlace.home => OwnerHome(api),
       OwnerPlace.intelligence => OwnerIntelligence(api),
-      OwnerPlace.plugins => OwnerPlugins(api),
+      OwnerPlace.plugins =>
+        displayOf(context).readerChrome
+            ? PluginsBody(api)
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [PluginsBody(api, custom: false), OwnerPlugins(api)],
+              ),
       OwnerPlace.jobs => OwnerJobs(api),
       OwnerPlace.keys => OwnerKeys(api),
       OwnerPlace.settings => OwnerSettings(api),

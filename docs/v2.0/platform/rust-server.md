@@ -33,7 +33,7 @@ Commands read only what they need: the state and assets folders (`WORDPERCH_STAT
 
 ### Settings
 
-The server reads `WORDPERCH_*` environment variables: the bind address and port, `WORDPERCH_BASE_PATH`, `WORDPERCH_PUBLIC_ORIGIN`, `WORDPERCH_WEB_DIR` (the Flutter web reader), the state, assets, backup and plugins folders, the key file, `WORDPERCH_KAVITA_URL` and `WORDPERCH_KAVITA_CA_FILE`, `WORDPERCH_CATALOG_PAGE_SIZE` (1 to 100, default 30), and the AI settings (`WORDPERCH_AI_PROVIDERS`, `WORDPERCH_OPENROUTER_BASE`, `WORDPERCH_MODEL_COMPARISON` and the agent settings). [Household setup](household-setup.md) and [deploy](../../../deploy/README.md) list what an install sets.
+The server reads `WORDPERCH_*` environment variables: the bind address and port, `WORDPERCH_BASE_PATH`, `WORDPERCH_PUBLIC_ORIGIN`, `WORDPERCH_WEB_DIR` (the Flutter web reader), the state, assets, backup and plugins folders, the [plugin shelf](plugin-marketplace.md#the-shelf) (`WORDPERCH_SHELF_DIR`, and `WORDPERCH_SHELF_ENABLED` for items that are off by default), the key file, `WORDPERCH_KAVITA_URL` and `WORDPERCH_KAVITA_CA_FILE`, `WORDPERCH_CATALOG_PAGE_SIZE` (1 to 100, default 30), and the AI settings (`WORDPERCH_AI_PROVIDERS`, `WORDPERCH_OPENROUTER_BASE`, `WORDPERCH_MODEL_COMPARISON` and the agent settings). [Household setup](household-setup.md) and [deploy](../../../deploy/README.md) list what an install sets.
 
 ### Start-up
 
@@ -267,7 +267,7 @@ A backup job or `backup create-with-originals` (`wordperch_store::snapshot`) wri
 
 Failures are `backup_write_failed`, `backup_check_failed` and `unexpected_error`. `backup restore` verifies the snapshot, stages a new folder, copies and checks the database and originals, refuses a snapshot newer than the build, clears sessions, devices, codes and grants, marks unfinished AI runs `unknown`, pauses metadata schedules, empties the job queue, runs the checks and moves the folder into place.
 
-A restore from the app (`wordperch_store::replace`, `crates/http/src/api/backups.rs`) stages the same verified copy inside the state folder, carries over today's sessions, displays, push devices and provider sign-ins, and records each step on disk. The server then stops serving, drops its runtime and starts again in the same process (`crates/server/src/main.rs`). The next start swaps the files before it opens the database, and keeps the previous ones until the restored database has migrated and opened. If it can't, they go back. [Restore from the app](../WP-10-OPERATIONS.md#restore-from-the-app) describes what the owner sees.
+A restore from the app (`wordperch_store::replace`, `crates/http/src/api/backups.rs`) stages the same verified copy inside the state folder, carries over today's sessions, devices, trusted administration, displays, push devices and provider sign-ins, and records each step on disk. Each table's decision is in `crates/store/src/snapshot/reset.rs` and `snapshot/decisions.rs`, and a test fails for a table that has none. A restore's state on disk and the marker that refuses a second one change together, so a restore that says it failed can be tried again at once. The server then stops serving, drops its runtime and starts again in the same process (`crates/server/src/main.rs`). The next start swaps the files before it opens the database, and keeps the previous ones until the restored database has migrated and opened. If it can't, they go back. [Restore from the app](../WP-10-OPERATIONS.md#restore-from-the-app) describes what the owner sees.
 
 ### OPDS
 

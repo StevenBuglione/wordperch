@@ -2,7 +2,7 @@
 
 **Decision record · December 21, 2026 · [#307](https://github.com/StevenBuglione/wordperch/issues/307).** A recipe says which version of Claude Code, Codex or OpenCode a server runs, where the vendor publishes it and what its bytes must hash to. Recipes used to be Rust constants, so a new program version needed a new WordPerch. They are now signed data that a server can fetch, check and use between releases. The [agent runtime](agent-runtime.md) still owns the sandbox.
 
-**Nothing changes until the owner acts.** WordPerch ships no recipe registry, no signing key and no vendor approval. A server uses the recipes bundled with it and the program files its owner supplies, exactly as before.
+**Nothing changes until the owner acts.** WordPerch ships no recipe registry, no signing key and no vendor approval. A server uses the recipes bundled with it, and downloads a program only once an admin installs that AI from the [marketplace](plugin-marketplace.md#installing-an-ai) and accepts its maker's terms there. Program files the owner supplies still come first.
 
 ## What the owner decides
 
@@ -45,7 +45,7 @@ A recipe is refused, and the last good one kept, when it is:
 - asking for more than the program's ceiling;
 - signed only by an owner's key while developer plugins are off.
 
-The newer of the bundled and the fetched recipe is used. An update waits until no container of that program runs, and the new image must pass its smoke check before it replaces the working one. After the owner rolls back, that recipe isn't tried again until a newer one arrives.
+The newer of the bundled and the fetched recipe is used. A new version of a program that already works is installed when an admin chooses **Update**, or overnight once [automatic updates](plugin-marketplace.md#automatic-updates) are on. An update waits until no container of that program runs, and the new image must pass its smoke check before it replaces the working one. After the owner rolls back, that recipe isn't tried again until a newer one arrives.
 
 Each recipe's origin is `bundled`, a WordPerch key or an owner's key. `Trust` reads the developer setting from [#309](https://github.com/StevenBuglione/wordperch/issues/309) each time a recipe is chosen or an image starts, so turning it off stops unreviewed recipes at once. If the setting can't be read, it counts as off.
 
@@ -55,7 +55,7 @@ Each recipe's origin is `bundled`, a WordPerch key or an owner's key. `Trust` re
 
 With a vendor approved, the server fetches the program from the recipe's address over HTTPS, stops at 512 MiB, checks the SHA-256 and builds the image `FROM scratch` on this server. Redirects must stay on HTTPS. The checksum is read again before every build, and every start checks the image against its build record. An owner-supplied file always comes first. WordPerch never republishes a vendor's file.
 
-An approval records the vendor's terms address and the time. If a new WordPerch points to other terms, the approval no longer counts and the owner is asked again. Withdrawing one stops new downloads and leaves the working image.
+An approval records the vendor's terms address and the time. If a new WordPerch points to other terms, the approval no longer counts and the owner is asked again. Withdrawing one stops new downloads and leaves the working image. New terms wait on the Updates page while the program keeps working.
 
 **Codex's companion.** Current ChatGPT models call tools through `codex-code-mode-host`, a second program OpenAI publishes with each Codex release. Without it Codex still answers, but it can't call any WordPerch tool. The recipe names it as a companion, so it is downloaded under the same approval, checked against its own SHA-256 and placed beside Codex at `/opt/codex/codex-code-mode-host`. A program may only name the companions WordPerch knows for it, from its own vendor's address.
 
@@ -83,7 +83,7 @@ No ARM image has been built or run.
 - `PUT` and `DELETE /api/v2/admin/agent-runtime/recipe-registry`
 - `PUT /api/v2/admin/agent-runtime/{program}/downloads`, which needs the exact terms address being approved
 
-Script keys can't call these. **AI and X-Ray** has them: **Install** on each program approves its download, and **Sandbox details and activity** holds the registry.
+Script keys can't call these. Approving a download here also adds that program's connector from the shelf, so **Install** in the wider **AI and X-Ray** screen does the same as Get in the marketplace. **Sandbox details and activity** holds the registry.
 
 ## Qualifying a new version
 

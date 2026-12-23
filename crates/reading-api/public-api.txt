@@ -217,5 +217,6 @@ stats::impl FinishChange::fn valid (& self) -> bool
 stats::impl GoalsChange::fn valid (& self) -> bool
 stats::trait StatsCalls< D : Db >
 stats::trait StatsCalls< D : Db >::fn change_finish (db : & D :: Conn , principal : & str , change : & FinishChange , now : i64) -> Result < Vec < i64 > , D :: Failure >
+stats::trait StatsCalls< D : Db >::fn read_since (db : & D :: Conn , millis : i64) -> Result < bool , D :: Failure >
 stats::trait StatsCalls< D : Db >::fn set_goals (db : & D :: Conn , principal : & str , change : & GoalsChange , now : i64) -> Result < Goals , D :: Failure >
 stats::trait StatsCalls< D : Db >::fn stats (db : & D :: Conn , principal : & str , zone : & java :: Zone , now_millis : i64) -> Result < Stats , D :: Failure >

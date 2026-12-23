@@ -18,7 +18,7 @@ final ownerReview = <OwnerStep>[
     ('identity', 'Sign-in', 'adminIdentity', 'Identity provider'),
     ('home', 'Home', 'adminHome', 'Preview'),
     ('ai', 'AI and X-Ray', 'adminAi', 'Agent programs'),
-    ('plugins', 'Plugins', 'adminPlugins', 'Install plugin'),
+    ('plugins', 'Plugins', 'adminPlugins', 'Open Library'),
     ('jobs', 'Jobs', 'adminJobs', 'Refresh sample library'),
     ('keys', 'API keys', 'adminKeys', 'New administrator key'),
     ('feedback', 'Feedback', 'adminFeedback', 'Reply'),

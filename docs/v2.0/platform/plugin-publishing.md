@@ -155,7 +155,7 @@ Keep nothing you need in an instance's memory: it can be stopped between any two
 
 ## What owners and readers see
 
-The owner browses your registry in Admin → Plugins and sees each version's publisher, the key that signed the catalog, whether it fits their server, and its permissions. **Allow and install** grants exactly those permissions. The plugin then shows up in each reader's Settings → Library and server → Plugins. It serves a reader only once they turn it on, including its views, endpoints, metadata suggestions and AI provider. Uninstalling keeps what it stored unless the owner deletes it.
+The owner adds your registry under Admin → Plugins → Custom plugins. Your plugins then show in the marketplace, marked as not reviewed by WordPerch. The owner sees each version's publisher, the key that signed the catalog, whether it fits their server, and its permissions. **Allow and install** grants exactly those permissions. The plugin then shows up in each reader's Settings → Library and server → Plugins. It serves a reader only once they turn it on, including its views, endpoints, metadata suggestions and AI provider. Uninstalling keeps what it stored unless the owner deletes it.
 
 [`tests/integration/plugin_registry.py`](../../../tests/integration/plugin_registry.py) runs these steps with the real tools against a registry on your own machine, then installs and updates the result.
 
