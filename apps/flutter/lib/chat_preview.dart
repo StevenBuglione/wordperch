@@ -13,11 +13,13 @@ import 'reader/chats/memory.dart';
 import 'reader/chats/page.dart';
 import 'reader/chats/room_page.dart';
 import 'reader/chats/rooms.dart';
+import 'reader/chats/search.dart';
 import 'reader/chats/stage.dart';
 import 'reader/composer/desk.dart';
 import 'reader/composer/dock.dart';
 import 'reader/composer/extras.dart';
 import 'reader/device_style.dart';
+import 'reader/dock_scroll.dart';
 import 'reader/listen_view.dart';
 import 'reader/live/talk.dart';
 import 'reader/voice/live.dart';
@@ -209,6 +211,16 @@ class PreviewSteps {
 
   ChatDesk? get desk => stage?.rooms.desk;
 
+  ChatSearch? get search => _find(
+    (element) => element.widget is ChatsPage,
+    (element) => ((element as StatefulElement).state as ChatsPageState).search,
+  );
+
+  void _unfold() => _find(
+    (element) => element.widget is DockScroll,
+    (element) => (element as StatefulElement).state as DockScrollState,
+  )?.reset();
+
   void _enter(ChatRoom room) => _find(
     (element) => element.widget is ChatStage,
     (element) => (element as StatefulElement).state as ChatStageState,
@@ -342,6 +354,8 @@ class PreviewSteps {
       _ => SampleHistory.many,
     };
     chat.clear();
+    if (search?.open ?? false) search?.stop();
+    _unfold();
     if (name == 'return') {
       stage?.rooms.leave();
       stage?.toggleHistory(false);
@@ -394,13 +408,9 @@ class PreviewSteps {
       case 'chats' || 'return' || 'begun' || 'one' || 'none':
         break;
       case 'search':
-        final search = _find(
-          (element) => element.widget is ChatsPage,
-          (element) =>
-              ((element as StatefulElement).state as ChatsPageState).search,
-        );
-        search?.start();
-        search?.field.text = 'water';
+        search
+          ?..start()
+          ..field.text = 'water';
       case 'space':
         _enter(const BookRoom('test', 'The River Gate'));
       case 'known':

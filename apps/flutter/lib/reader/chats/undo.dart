@@ -19,7 +19,7 @@ class UndoBar extends StatelessWidget {
       right: 20,
       child: IgnorePointer(
         ignoring: !shown,
-        child: DockRoom(
+        child: DockTop(
           (_, top) => Padding(
             padding: EdgeInsets.only(bottom: top + 12),
             child: Align(

@@ -15,6 +15,11 @@ abstract final class PortraitDock {
 
   static double edge(double width) => ((width - 360) / 10 + 16).clamp(16, 20);
 
+  static ({double bottom, double inset}) player(double width, double fold) => (
+    bottom: lift + (inset - lift) * descend.transform(fold),
+    inset: playerInset(width) * narrow.transform(fold),
+  );
+
   static double playerInset(double width) =>
       ((width - 168) / 2).clamp(height + inset + 4, height + inset + gap);
 }

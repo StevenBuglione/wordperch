@@ -42,7 +42,10 @@ class WorkspaceFrame extends StatelessWidget {
   final bool expandedNote, searching, sidebar;
   final Widget nav, body, account, activity;
   final Widget Function(double)? player;
-  final Widget Function(Widget? Function(double fade) dock)? chatBar;
+  final Widget Function(
+    Widget? Function(double beside, ValueNotifier<double> fold) dock,
+  )?
+  chatBar;
   final VoidCallback search, back, leaveSearch, toggleSidebar;
   @override
   Widget build(BuildContext context) {
@@ -207,7 +210,7 @@ class WorkspaceFrame extends StatelessWidget {
               if (chatBar case final bar?)
                 Positioned.fill(
                   child: bar(
-                    (fade) => !visible || keyboard
+                    (beside, fold) => !visible || keyboard
                         ? null
                         : ScrollingPhoneBar(
                             nav: nav,
@@ -215,12 +218,9 @@ class WorkspaceFrame extends StatelessWidget {
                             searching: searching,
                             search: search,
                             back: leaveSearch,
-                            player: playing == null || fade <= 0
-                                ? null
-                                : (collapse) => Opacity(
-                                    opacity: fade,
-                                    child: playing(collapse),
-                                  ),
+                            player: playing,
+                            beside: beside,
+                            fold: fold,
                           ),
                   ),
                 )

@@ -26,7 +26,6 @@ import 'composer/dock.dart';
 import 'composer/hub.dart';
 import 'composer/listening_capsule.dart';
 import 'composer/page.dart';
-import 'composer/return_bar.dart';
 import 'composer/switch.dart';
 import 'desktop_escape.dart';
 import 'destinations.dart';
@@ -288,11 +287,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
 
   bool showingHistory = false;
   String? activeChat;
-
-  void comeBack() {
-    rooms.through = true;
-    showHistory(false);
-  }
 
   void showHistory(bool show) {
     setState(() => showingHistory = show);
@@ -590,8 +584,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         collapse: collapse,
       );
 
+  bool get inChats => selected == Destination.ask && newChatOn(context);
+
   ShelfPlayer? shelfPlayer(BuildContext c, {GlobalKey? key}) {
-    if (_hub?.live case final live? when calling.value) {
+    if (_hub?.live case final live? when calling.value && !inChats) {
       return CallStrip(session, live, key: key);
     }
     final item = listening.visibleItem;
@@ -942,6 +938,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         history: showingHistory,
         toggleHistory: showHistory,
         safeBottom: widget.safeBottom,
+        raised: shelfPlayer(context) != null,
         talk: (back) => ChatPage(
           hub.desk,
           active: selected == Destination.ask,
@@ -1099,13 +1096,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
               listenable: Listenable.merge([rooms, hub.desk, calling]),
               builder: (context, _) => ChatDock(
                 hub.desk,
-                listed: showingHistory && rooms.canReturn,
-                through: rooms.through,
-                back:
-                    rooms.room == null && !(showingHistory && !rooms.canReturn)
-                    ? ReturnBar(hub.desk, comeBack)
-                    : null,
-                call: calling.value ? CallStrip(session, hub.live) : null,
+                player: player?.atCollapse,
                 active: selected == Destination.ask,
                 labels: prefs.enabled('labels'),
                 safeBottom: widget.safeBottom,

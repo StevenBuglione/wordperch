@@ -2,21 +2,22 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/cover_tint.dart';
 import '../../ui/navigation_mark.dart';
 import '../../ui/phone_tab_fold.dart';
-import '../../ui/wp_glyph.dart';
+import '../dock_scroll.dart';
 import '../i18n/language.dart';
 import '../live/talk.dart';
-import '../live/voice_mark.dart';
 import '../portrait_dock.dart';
 import 'book_tint.dart';
 import 'composer.dart';
 import 'desk.dart';
 import 'panels.dart';
+import 'write_button.dart';
 
 class ChatDock extends StatefulWidget {
   const ChatDock(
@@ -28,21 +29,17 @@ class ChatDock extends StatefulWidget {
     required this.safeBottom,
     required this.talk,
     this.live,
-    this.back,
-    this.call,
-    this.listed = false,
-    this.through = false,
+    this.player,
     super.key,
   });
   final ChatDesk desk;
   final bool active, labels;
   final double safeBottom;
   final List<DockButton> tabs;
-  final Widget? Function(double presence) dock;
+  final Widget? Function(double beside, ValueNotifier<double> fold) dock;
+  final Widget Function(double collapse)? player;
   final VoidCallback? talk;
   final LiveTalk? live;
-  final Widget? back, call;
-  final bool listed, through;
   bool get alone => tabs.isEmpty;
 
   @override
@@ -61,14 +58,7 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
     vsync: this,
     value: widget.desk.focus.hasFocus ? 1 : 0,
   );
-  late final shelf = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 280),
-    value: _shelved ? 1 : 0,
-  );
-  bool rising = false, pulling = false;
-  Widget? kept;
-  bool get _shelved => widget.listed && (widget.call ?? widget.back) != null;
+  bool pulling = false;
   ValueNotifier<ComposerPanel> get panel => desk.panel;
   double goal = 1;
   bool focused = false;
@@ -97,7 +87,6 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
       ..writing.removeListener(_settle)
       ..focus.removeListener(_settle)
       ..pull.removeListener(_pulled);
-    shelf.dispose();
     sway.dispose();
     wide.dispose();
     super.dispose();
@@ -120,7 +109,6 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
       pulling = true;
       panel.value = ComposerPanel.none;
       sway.stop();
-      setState(() => rising = widget.back != null && widget.call == null);
     }
     sway.value = at;
   }
@@ -129,21 +117,8 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
     if (!mounted) return;
     final still = MediaQuery.disableAnimationsOf(context);
     final next = _goal;
-    if (_shelved != (shelf.status.isForwardOrCompleted)) {
-      if (_shelved && sway.value > 0 && widget.through && !still) {
-        shelf.value = 1;
-      } else {
-        unawaited(_shelved ? shelf.forward() : shelf.reverse());
-      }
-    }
     if (next != goal) {
-      if (!pulling) {
-        rising =
-            widget.through &&
-            widget.back != null &&
-            widget.call == null &&
-            (next == 0 ? widget.listed : shelf.value > .5);
-      }
+      if (next == 0 && sway.value > .5) _unfold();
       pulling = false;
       goal = next;
       if (next == 0) panel.value = ComposerPanel.none;
@@ -172,6 +147,21 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
     }
   }
 
+  void _unfold() {
+    void open() {
+      if (!mounted) return;
+      desk.fold.value = 0;
+      DockScroll.maybeOf(context)?.reset();
+    }
+
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => open());
+    } else {
+      open();
+    }
+  }
+
   void showTabs() {
     desk.focus.unfocus();
     desk.writing.value = false;
@@ -192,7 +182,7 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
           ? null
           : desk.chat.thread?['book'] as String? ?? desk.chat.book?.id,
       (context, colors) => AnimatedBuilder(
-        animation: Listenable.merge([sway, wide, shelf, desk.height]),
+        animation: Listenable.merge([sway, wide, desk.fold, desk.height]),
         builder: (context, _) => _stage(context, side, width, settled, colors),
       ),
     );
@@ -211,33 +201,17 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
     final focus = widget.alone ? 1.0 : Curves.easeOut.transform(wide.value);
     final height = desk.height.value;
     final low = math.min(50.0, height);
-    final lifts = rising && turn > 0 && widget.back != null;
-    final from = lifts ? PortraitDock.height : 50.0;
-    final grown = lerpDouble(from, height, turn)!;
+    final grown = lerpDouble(50, height, turn)!;
+    final folded = PortraitDock.narrow.transform(desk.fold.value) * (1 - turn);
+    final tuck = PortraitDock.inset * folded;
     widget.live?.buttonShown.value = widget.active && v > .8;
-    widget.live?.writeShown.value =
-        widget.active &&
-        v < .2 &&
-        present > .8 &&
-        !(widget.listed && widget.call != null);
-    final compose = lerpDouble(
-      lifts ? width : 50,
-      width - 58 + 58 * focus,
-      turn,
-    )!;
-    final bottom = lerpDouble(
-      lifts ? PortraitDock.lift : 6,
-      lerpDouble(6, 0, focus)!,
-      turn,
-    )!;
-    if (turn == 0 && widget.listed) kept = widget.call ?? widget.back;
+    widget.live?.writeShown.value = widget.active && v < .2 && present > .8;
+    final compose = lerpDouble(50 - 2 * folded, width - 58 + 58 * focus, turn)!;
+    final bottom = lerpDouble(6 + folded, lerpDouble(6, 0, focus)!, turn)!;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final shown = lifts || keyboard
-        ? 0.0
-        : Curves.easeOut.transform(shelf.value) *
-              present *
-              (1 - const Interval(0, .5).transform(turn));
-    final dock = v <= 0 ? widget.dock(1 - present) : null;
+    final leaving = 1 - const Interval(0, .42).transform(turn);
+    final at = PortraitDock.player(width, desk.fold.value);
+    final dock = v <= 0 ? widget.dock(58 * present, desk.fold) : null;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -256,14 +230,28 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
           Positioned(
             key: const ValueKey('workspace-dock'),
             left: side,
-            width: width - 58 * present,
+            width: width,
             bottom: 0,
             child: dock,
+          ),
+        if (widget.player case final player?
+            when turn > 0 && leaving > 0 && !(keyboard && goal == 1))
+          Positioned(
+            key: const ValueKey('leaving-player'),
+            left: side + at.inset,
+            width: width - 2 * at.inset,
+            bottom: at.bottom - 10 * (1 - leaving),
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: leaving,
+                child: player(PortraitDock.narrow.transform(desk.fold.value)),
+              ),
+            ),
           ),
         if (turn > 0 && focus < .62)
           Positioned(
             key: const ValueKey('folded-tabs'),
-            left: side,
+            left: side + tuck,
             bottom: 0,
             width: width - 58,
             height: PortraitDock.tabs,
@@ -279,7 +267,7 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
                   child: _FoldedTabs(
                     tabs: widget.tabs,
                     labels: widget.labels,
-                    turn: turn,
+                    turn: 1 - (1 - turn) * (1 - desk.fold.value),
                     width: width - 58,
                     open: showTabs,
                   ),
@@ -287,46 +275,13 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
               ),
             ),
           ),
-        if (shown > 0 && kept != null)
-          Positioned(
-            key: const ValueKey('return-bar'),
-            left: side,
-            width: width,
-            bottom: PortraitDock.lift - 10 * (1 - shown),
-            height: PortraitDock.height,
-            child: IgnorePointer(
-              ignoring: shown < .6,
-              child: Opacity(
-                opacity: shown,
-                child: widget.call != null && turn == 0
-                    ? kept
-                    : GlassSurface.dock(captioned: true, child: kept!),
-              ),
-            ),
-          ),
-        if (lifts && turn < .6)
-          Positioned(
-            key: const ValueKey('write-again'),
-            right: side,
-            bottom: 6,
-            width: 50,
-            height: 50,
-            child: IgnorePointer(
-              child: Transform.scale(
-                scale: 1 - const Interval(0, .6).transform(turn),
-                child: const GlassSurface(
-                  child: Center(child: WpGlyph(Icons.edit_outlined, size: 22)),
-                ),
-              ),
-            ),
-          ),
         if (present > .02)
           Positioned(
             key: const ValueKey('composer-glass'),
-            right: side,
+            right: side + tuck,
             width: compose,
             bottom: bottom,
-            height: lifts ? grown : lerpDouble(50, grown, present),
+            height: turn == 0 ? compose : lerpDouble(50, grown, present),
             child: Transform.scale(
               scale: Curves.easeOut.transform(present),
               child: GlassSurface(
@@ -345,15 +300,11 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
                           child: IgnorePointer(
                             ignoring: turn < .8,
                             child: Opacity(
-                              opacity: Interval(
-                                lifts ? .34 : .28,
-                                .72,
-                              ).transform(turn),
+                              opacity: const Interval(.28, .72).transform(turn),
                               child: Composer(
                                 desk,
                                 width: math.max(compose, width - 58),
                                 settled: settled,
-
                                 panel: panel,
                                 talk: widget.talk,
                                 live: widget.live,
@@ -361,61 +312,16 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
                             ),
                           ),
                         ),
-                      if (lifts && turn < .5)
-                        Positioned(
-                          key: const ValueKey('return'),
-                          left: 0,
-                          right: 0,
-                          top: 0,
-                          height: PortraitDock.height,
-                          child: IgnorePointer(
-                            child: Opacity(
-                              opacity:
-                                  1 - const Interval(0, .3).transform(turn),
-                              child: widget.back,
-                            ),
-                          ),
-                        ),
-                      if (!lifts && turn < .5)
+                      if (turn < .5)
                         Positioned(
                           key: const ValueKey('write'),
                           right: 0,
                           bottom: 0,
-                          width: 50,
-                          height: 50,
+                          width: 50 - 2 * folded,
+                          height: 50 - 2 * folded,
                           child: Opacity(
                             opacity: 1 - turn * 2,
-                            child: ListenableBuilder(
-                              key: widget.live?.writeButton,
-                              listenable: widget.live ?? desk.writing,
-                              builder: (context, _) {
-                                final live = widget.live;
-                                final calling =
-                                    (live?.active ?? false) &&
-                                    !(widget.listed && widget.call != null);
-                                final ink = Tones.of(context).ink;
-                                return Press(
-                                  calling
-                                      ? context.words.composerExpand
-                                      : context.words.composerWrite,
-                                  () {
-                                    if (calling) return live!.expand();
-                                    desk.writing.value = true;
-                                    desk.focus.requestFocus();
-                                  },
-                                  Center(
-                                    child: calling
-                                        ? VoiceMark(live!.motion, ink)
-                                        : WpGlyph(
-                                            Icons.edit_outlined,
-                                            size: 22,
-                                            color: ink,
-                                          ),
-                                  ),
-                                  grow: false,
-                                );
-                              },
-                            ),
+                            child: WriteButton(desk, widget.live),
                           ),
                         ),
                     ],

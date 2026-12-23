@@ -811,7 +811,6 @@ class ReaderStrings {
   String get aiChatsPinShort => _language == 'es' ? "Fijar" : kDebugMode && _language == 'en-XA' ? "⟦Þîñ ŏ⟧" : "Pin";
   String get aiChatsRename => _language == 'es' ? "Cambiar nombre" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéñåɱé ŏñ⟧" : "Rename";
   String get aiChatsRenameTitle => _language == 'es' ? "Ponle nombre a este chat" : kDebugMode && _language == 'en-XA' ? "⟦Ñåɱé ţĥîš çĥåţ ŏñé⟧" : "Name this chat";
-  String aiChatsReturn(Object? v1) => _language == 'es' ? "Volver a $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķ ţö $v1 ŏñ⟧" : "Back to $v1";
   String get aiChatsSearch => _language == 'es' ? "Buscar en los chats" : kDebugMode && _language == 'en-XA' ? "⟦Šéåŕçĥ çĥåţš ŏñé⟧" : "Search chats";
   String get aiChatsUnread => _language == 'es' ? "Respuesta nueva" : kDebugMode && _language == 'en-XA' ? "⟦Ñéŵ åñšŵéŕ ŏñé⟧" : "New answer";
   String get aiChatsWriting => _language == 'es' ? "Escribiendo una respuesta" : kDebugMode && _language == 'en-XA' ? "⟦Ŵŕîţîñĝ åñ åñšŵéŕ ŏñé ţ⟧" : "Writing an answer";

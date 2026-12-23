@@ -57,7 +57,6 @@ class ChatRooms extends ChangeNotifier {
   ChatRoom? room;
   String? from;
   bool through = false;
-  String? _held;
   int _drafts = 0;
 
   List<SavedChat>? get chats => chatsIn(null);
@@ -67,13 +66,13 @@ class ChatRooms extends ChangeNotifier {
       : [
           ..._begun(switch (place) {
             BookRoom(:final id) => 'book:$id',
-            _ => _held ?? desk.place,
+            _ => null,
           }),
           for (final chat in _loaded!)
             if (chat.id != removed?.id) _marked(chat),
         ];
 
-  Iterable<SavedChat> _begun(String held) => [
+  Iterable<SavedChat> _begun(String? held) => [
     for (final MapEntry(:key, :value) in desk.begun.entries)
       if (key != held && key != removed?.id) SavedChat.begun(key, value),
   ]..sort((a, b) => b.at.compareTo(a.at));
@@ -91,8 +90,21 @@ class ChatRooms extends ChangeNotifier {
       (removed == null || removed?.id != desk.place) &&
       (from != null || desk.unsent);
 
+  bool get unfinished =>
+      room == null &&
+      removed?.id != desk.place &&
+      desk.draftOf(desk.place) != null;
+
+  void write() {
+    fromList = true;
+    through = unfinished;
+    if (through) return;
+    if (removed?.begun ?? false) unawaited(finish());
+    desk.fresh();
+  }
+
   void depart() {
-    from = _held = desk.place;
+    from = desk.place;
     through = room == null;
   }
 
@@ -103,8 +115,6 @@ class ChatRooms extends ChangeNotifier {
     await _free();
     if (_closed || room != null) return;
     await desk.back(key);
-    _held = desk.place;
-    _publish();
   }
 
   bool get offline => desk.offline;
@@ -228,7 +238,6 @@ class ChatRooms extends ChangeNotifier {
   }
 
   Future<bool> open(SavedChat chat) async {
-    _held ??= desk.place;
     mark(chat.id, unread: false);
     fromList = true;
     through = false;
@@ -256,7 +265,6 @@ class ChatRooms extends ChangeNotifier {
   }
 
   void enter(ChatRoom next) {
-    _held ??= desk.place;
     room = next;
     through = false;
     seat();

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../../ui/motion.dart';
 import '../../ui/tones.dart';
 import '../composer/desk.dart';
 import '../phone_chrome.dart';
@@ -38,6 +39,32 @@ class DockLine extends InheritedWidget {
       old.desk != desk || old.safeBottom != safeBottom || old.raised != raised;
 }
 
+class DockTop extends StatelessWidget {
+  const DockTop(this.builder, {super.key});
+  final Widget Function(BuildContext context, double top) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = DockLine._of(context);
+    return DockRoom(
+      (context, top) => TweenAnimationBuilder<double>(
+        tween: Tween(end: top),
+        duration: motion(context, 260),
+        curve: curve,
+        builder: (context, top, _) => ValueListenableBuilder(
+          valueListenable: line.desk.fold,
+          builder: (context, fold, _) => builder(
+            context,
+            line.raised && !line.desk.writing.value
+                ? top - PortraitDock.lift + PortraitDock.player(0, fold).bottom
+                : top,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class DockRoom extends StatelessWidget {
   const DockRoom(this.builder, {super.key});
   final Widget Function(BuildContext context, double top) builder;
@@ -70,7 +97,7 @@ class DockEdge extends StatelessWidget {
     return Positioned.fill(
       bottom: -below,
       child: IgnorePointer(
-        child: DockRoom(
+        child: DockTop(
           (context, top) => Align(
             alignment: Alignment.bottomCenter,
             child: SizedBox(

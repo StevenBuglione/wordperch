@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
@@ -19,8 +22,12 @@ class ScrollingPhoneBar extends StatefulWidget {
     required this.search,
     required this.back,
     this.player,
+    this.beside = 0,
+    this.fold,
   });
 
+  final double beside;
+  final ValueNotifier<double>? fold;
   final Widget nav;
   final Destination dest;
   final bool searching;
@@ -60,6 +67,8 @@ class _ScrollingPhoneBar extends State<ScrollingPhoneBar> {
         search: widget.search,
         back: widget.back,
         player: widget.player,
+        beside: widget.beside,
+        fold: widget.fold,
       ),
     );
   }
@@ -76,7 +85,11 @@ class PhoneBar extends StatelessWidget {
     required this.search,
     required this.back,
     this.player,
+    this.beside = 0,
+    this.fold,
   });
+  final double beside;
+  final ValueNotifier<double>? fold;
   final Widget nav;
   final Widget Function(double)? player;
   final Destination dest;
@@ -88,6 +101,8 @@ class PhoneBar extends StatelessWidget {
     return _ListeningBar(
       compact: compact,
       player: player,
+      beside: beside,
+      fold: fold,
       nav: nav,
       start: searching
           ? (
@@ -102,15 +117,17 @@ class PhoneBar extends StatelessWidget {
               open: restore,
               selected: true,
             ),
-      end: (
-        title: w.appTabSearch,
-        icon: Icons.search,
-        selected: searching,
-        open: () {
-          restore();
-          search();
-        },
-      ),
+      end: beside > 0
+          ? null
+          : (
+              title: w.appTabSearch,
+              icon: Icons.search,
+              selected: searching,
+              open: () {
+                restore();
+                search();
+              },
+            ),
     );
   }
 }
@@ -122,12 +139,17 @@ class _ListeningBar extends StatefulWidget {
     required this.nav,
     required this.start,
     required this.end,
+    required this.beside,
+    required this.fold,
   });
 
+  final double beside;
+  final ValueNotifier<double>? fold;
   final bool compact;
   final Widget Function(double)? player;
   final Widget nav;
-  final DockButton start, end;
+  final DockButton start;
+  final DockButton? end;
 
   @override
   State<_ListeningBar> createState() => _ListeningBarState();
@@ -138,9 +160,40 @@ class _ListeningBarState extends State<_ListeningBar>
   late final _position = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: PortraitDock.duration),
-    value: widget.compact ? 1 : 0,
-  );
+    value: widget.fold?.value ?? (widget.compact ? 1 : 0),
+  )..addListener(_tell);
   bool _reduced = false;
+
+  void _tell() {
+    final fold = widget.fold;
+    if (fold == null) return;
+    if (SchedulerBinding.instance.schedulerPhase !=
+        SchedulerPhase.persistentCallbacks) {
+      fold.value = _position.value;
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) fold.value = _position.value;
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (_position.value != (widget.compact ? 1 : 0)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _move();
+      });
+    }
+  }
+
+  void _move() {
+    if (_reduced) {
+      _position.value = widget.compact ? 1 : 0;
+    } else {
+      unawaited(widget.compact ? _position.forward() : _position.reverse());
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -153,13 +206,7 @@ class _ListeningBarState extends State<_ListeningBar>
   void didUpdateWidget(_ListeningBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.compact == oldWidget.compact) return;
-    if (_reduced) {
-      _position.value = widget.compact ? 1 : 0;
-    } else if (widget.compact) {
-      _position.forward();
-    } else {
-      _position.reverse();
-    }
+    _move();
   }
 
   @override
@@ -187,8 +234,7 @@ class _ListeningBarState extends State<_ListeningBar>
             span: LandscapeDock.width(bounds.maxWidth),
           );
         }
-        final drop = PortraitDock.descend.transform(t);
-        final inset = PortraitDock.playerInset(bounds.maxWidth) * shrink;
+        final at = PortraitDock.player(bounds.maxWidth, t);
         return SizedBox(
           height: player == null ? PortraitDock.tabs : PortraitDock.expanded,
           child: Stack(
@@ -196,7 +242,7 @@ class _ListeningBarState extends State<_ListeningBar>
             children: [
               Positioned(
                 left: 0,
-                right: 0,
+                right: widget.beside,
                 bottom: 0,
                 child: PhoneTabFold(
                   start: widget.start,
@@ -209,11 +255,9 @@ class _ListeningBarState extends State<_ListeningBar>
               ),
               if (player != null)
                 Positioned(
-                  bottom:
-                      PortraitDock.lift +
-                      (PortraitDock.inset - PortraitDock.lift) * drop,
-                  left: inset,
-                  right: inset,
+                  bottom: at.bottom,
+                  left: at.inset,
+                  right: at.inset,
                   child: player(shrink),
                 ),
             ],
@@ -235,7 +279,8 @@ class _LandscapeBar extends StatelessWidget {
   });
   final Widget nav;
   final Widget? mini;
-  final DockButton start, end;
+  final DockButton start;
+  final DockButton? end;
   final double progress, span;
 
   @override
@@ -306,10 +351,11 @@ class _LandscapeBar extends StatelessWidget {
                 start: space - margin - LandscapeDock.gap - PortraitDock.height,
                 child: action(start),
               ),
-              PositionedDirectional(
-                end: margin - LandscapeDock.gap - PortraitDock.height,
-                child: action(end),
-              ),
+              if (end case final end?)
+                PositionedDirectional(
+                  end: margin - LandscapeDock.gap - PortraitDock.height,
+                  child: action(end),
+                ),
             ],
             PositionedDirectional(
               key: const ValueKey('landscape-player'),

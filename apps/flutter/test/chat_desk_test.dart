@@ -328,13 +328,13 @@ void main() {
       return rooms;
     }
 
-    test('shows in the list once another chat is in the bar', () async {
+    test('shows at the top of its book and opens as it was left', () async {
       final desk = await start();
       final rooms = await shelf(desk);
       desk.begin(_book('x'));
       type(desk, 'Is he lying?');
       rooms.depart();
-      expect(rooms.chats!.where((chat) => chat.begun), isEmpty);
+      expect(rooms.chats!.where((chat) => chat.begun), hasLength(1));
       await desk.open('a');
       rooms.depart();
       final row = rooms.chats!.first;
@@ -394,6 +394,53 @@ void main() {
   });
 
   group('the pencil', () {
+    test(
+      'returns to unsent words, then a new chat, then a blank one',
+      () async {
+        final desk = await start();
+        final rooms = ChatRooms(desk);
+        addTearDown(rooms.dispose);
+        await rooms.load();
+        desk.begin(_book('x'));
+        type(desk, 'A new question');
+        await desk.open('a');
+        type(desk, 'A reply');
+        rooms
+          ..depart()
+          ..write();
+        expect(desk.place, 'a');
+        expect(desk.draft.text, 'A reply');
+        desk.clear();
+        rooms
+          ..depart()
+          ..write();
+        await rest();
+        expect(desk.draft.text, 'A new question');
+        desk.clear();
+        await desk.open('a');
+        rooms
+          ..depart()
+          ..write();
+        expect(desk.chat.thread, isNull);
+        expect(desk.draft.text, isEmpty);
+      },
+    );
+
+    test('leaves a chat that is waiting to be deleted alone', () async {
+      final desk = await start();
+      final rooms = ChatRooms(desk);
+      addTearDown(rooms.dispose);
+      await rooms.load();
+      await desk.open('a');
+      type(desk, 'Going');
+      rooms
+        ..depart()
+        ..remove(rooms.chats!.firstWhere((chat) => chat.id == 'a'))
+        ..write();
+      expect(desk.chat.thread, isNull);
+      expect(desk.draft.text, isEmpty);
+    });
+
     test('opens the unsent new chat it would have wiped', () async {
       final desk = await start();
       type(desk, 'Not sent');

@@ -185,7 +185,7 @@ class _ChatRouteState extends State<ChatRoute> {
             tabs: const [],
             labels: false,
             safeBottom: 0,
-            dock: (_) => null,
+            dock: (_, _) => null,
             talk: hub.talk,
             live: hub.live,
           ),

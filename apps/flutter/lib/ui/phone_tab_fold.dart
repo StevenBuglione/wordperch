@@ -25,7 +25,8 @@ class PhoneTabFold extends InheritedWidget {
     super.key,
   });
 
-  final DockButton start, end;
+  final DockButton start;
+  final DockButton? end;
   final double progress, diameter, height;
 
   static PhoneTabFold? of(BuildContext context) =>
@@ -75,7 +76,8 @@ class FoldingTabs extends StatelessWidget {
     final diameter = fold.diameter;
     final height = lerpDouble(this.height, fold.height, split)!;
     final inset = (height - diameter) / 2;
-    final last = count - 1;
+    final end = fold.end;
+    final last = end == null ? count : count - 1;
     final start = selected >= 0 && selected < last ? selected : 0;
     final tone = Tones.of(context);
     double center(int i) => 4 + gutter + unit * (i + .5);
@@ -137,7 +139,7 @@ class FoldingTabs extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          if (left + remaining < endCenter + searchDiameter / 2)
+          if (end != null && left + remaining < endCenter + searchDiameter / 2)
             PositionedDirectional(
               start: endCenter - searchDiameter / 2,
               top: (height - searchDiameter) / 2,
@@ -155,7 +157,7 @@ class FoldingTabs extends StatelessWidget {
           if (tone == Tones.phoneDark)
             PositionedDirectional(
               start:
-                  (fold.end.selected ? endCenter : startCenter) -
+                  (end?.selected ?? false ? endCenter : startCenter) -
                   selectedWidth / 2,
               top: (height - selectedHeight) / 2,
               width: selectedWidth,
@@ -193,7 +195,7 @@ class FoldingTabs extends StatelessWidget {
                   ),
                 ),
           endpoint(fold.start, start, startCenter),
-          endpoint(fold.end, last, endCenter),
+          if (end != null) endpoint(end, last, endCenter),
         ],
       ),
     );

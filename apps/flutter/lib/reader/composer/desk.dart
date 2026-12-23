@@ -85,6 +85,7 @@ class ChatDesk extends ChangeNotifier {
   final moved = ValueNotifier<int>(0);
   final panel = ValueNotifier(ComposerPanel.none);
   final pull = ValueNotifier<double?>(null);
+  final fold = ValueNotifier<double>(0);
   late final _drafts = ChatDrafts(
     _store ?? platformStore(),
     ownerKey(session.api.server, session.reader.id, display: false),
@@ -605,6 +606,7 @@ class ChatDesk extends ChangeNotifier {
     moved.dispose();
     panel.dispose();
     pull.dispose();
+    fold.dispose();
     super.dispose();
   }
 }
