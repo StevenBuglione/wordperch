@@ -15,14 +15,18 @@ class EdgePicture extends StatefulWidget {
     required this.chapters,
     required this.people,
     required this.moments,
-    required this.open,
     required this.left,
+    this.deeds = const [],
+    this.lit = 0,
+    this.open,
     this.title,
     super.key,
   });
   final List<EdgeChapter> chapters;
   final List<EdgePerson> people;
   final List<EdgeMoment> moments;
+  final List<EdgeDeed> deeds;
+  final int lit;
   final String? open, title;
   final double left;
 
@@ -35,19 +39,25 @@ class _EdgePictureState extends State<EdgePicture>
   late final glide = Glide<Object>(this);
   late final arrive = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2000),
+    duration: const Duration(milliseconds: 2100),
   );
-  late final scan = AnimationController(
+  late final stir = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1900),
+    duration: const Duration(milliseconds: 2600),
   );
   late EdgeLayout layout = EdgeLayout(widget.chapters);
+  List<double> presence = const [];
+  List<EdgeRun> runs = const [];
   int? held;
-  EdgeMoment? shown;
   bool started = false, filled = false;
 
   EdgeMoment? get moment =>
       widget.moments.where((m) => m.id == widget.open).firstOrNull;
+
+  int? get chapter => switch (held) {
+    final slice? => layout.slices[slice].chapter,
+    _ => moment?.chapter ?? (widget.lit > 0 ? widget.lit : null),
+  };
 
   @override
   void didChangeDependencies() {
@@ -55,16 +65,20 @@ class _EdgePictureState extends State<EdgePicture>
     final scope = StageScope.of(context);
     final still = scope.still;
     if (scope.reading != null && !still) {
-      if (!scan.isAnimating) scan.repeat().ignore();
+      if (!stir.isAnimating) stir.repeat().ignore();
     } else {
-      scan.stop();
+      stir.stop();
     }
     if (scope.leaving && started) {
       arrive.animateBack(0, duration: StageLook.moving).ignore();
       return;
     }
-    if (started) return;
+    if (started) {
+      if (filled) _aim(still: still);
+      return;
+    }
     started = true;
+    _measure();
     _aim(still: true, blank: !still);
     if (still) {
       filled = true;
@@ -72,7 +86,7 @@ class _EdgePictureState extends State<EdgePicture>
       return;
     }
     arrive.forward().ignore();
-    Future<void>.delayed(const Duration(milliseconds: 1150), () {
+    Future<void>.delayed(const Duration(milliseconds: 1350), () {
       if (!mounted) return;
       filled = true;
       _aim(still: StageScope.of(context).still);
@@ -80,11 +94,19 @@ class _EdgePictureState extends State<EdgePicture>
   }
 
   @override
-  void didUpdateWidget(EdgePicture old) {
-    super.didUpdateWidget(old);
-    if (old.chapters.length != widget.chapters.length) {
+  void didUpdateWidget(EdgePicture oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.chapters.length != widget.chapters.length) {
       layout = EdgeLayout(widget.chapters);
+      held = null;
     }
+    if (oldWidget.lit != widget.lit ||
+        oldWidget.open != widget.open ||
+        oldWidget.people.map((p) => p.id).join() !=
+            widget.people.map((p) => p.id).join()) {
+      held = null;
+    }
+    _measure();
     if (filled) _aim(still: StageScope.of(context).still);
   }
 
@@ -92,72 +114,110 @@ class _EdgePictureState extends State<EdgePicture>
   void dispose() {
     glide.dispose();
     arrive.dispose();
-    scan.dispose();
+    stir.dispose();
     super.dispose();
   }
 
-  void _aim({required bool still, bool blank = false}) {
-    shown = moment ?? shown;
-    final two = widget.people.length > 1;
-    final next = <Object, double>{'open': moment == null ? 0 : 1};
-    final waits = <Object, double>{};
-    if (shown case final at?) {
-      next['at'] = layout.sliceOf(at.chapter, at.at).toDouble();
+  void _measure() {
+    final people = widget.people;
+    presence = [for (var i = 0; i < layout.slices.length; i++) 0];
+    if (people.isNotEmpty) presence = layout.presence(people.first);
+    if (people.length > 1) {
+      final other = layout.presence(people[1]);
+      presence = [
+        for (var i = 0; i < presence.length; i++)
+          presence[i] > 0 && other[i] > 0 ? math.max(presence[i], other[i]) : 0,
+      ];
     }
-    final one = widget.people.isEmpty
-        ? null
-        : layout.presence(widget.people.first);
-    final other = two ? layout.presence(widget.people[1]) : null;
+    runs = layout.runs(presence);
+  }
+
+  void _aim({
+    required bool still,
+    bool blank = false,
+    Duration time = const Duration(milliseconds: 1250),
+  }) {
+    final reading = StageScope.of(context).reading;
+    final at = chapter;
+    final toward = at ?? reading;
+    final next = <Object, double>{
+      'open': at != null
+          ? 1
+          : reading != null
+          ? .55
+          : 0,
+      'words': _saying == null ? 0 : 1,
+    };
+    if (toward != null) {
+      next['at'] =
+          held?.toDouble() ??
+          (moment == null
+              ? layout.middle(toward, presence)
+              : layout.sliceOf(toward, moment!.at).toDouble());
+    }
+    final people = widget.people;
+    final one = people.isEmpty ? null : layout.presence(people.first);
+    final other = people.length > 1 ? layout.presence(people[1]) : null;
+    final waits = <Object, double>{};
     for (var i = 0; i < layout.slices.length; i++) {
-      final a = one?[i] ?? 0, b = other?[i] ?? 0;
-      final joined = a > 0 && b > 0;
-      double long(double much) => much <= 0
-          ? 0
-          : two
-          ? joined
-                ? .5
-                : .1 + much * .28
-          : .16 + much * .84;
-      next[(0, i)] = blank ? 0 : long(a);
-      next[(1, i)] = blank ? 0 : long(b);
-      next[(2, i)] = blank || !joined ? 0 : 1;
-      final delay = i / layout.slices.length * .45;
-      for (var k = 0; k < 3; k++) {
-        waits[(k, i)] = delay;
+      double much(double value) => blank || value <= 0 ? 0 : .5 + value * .5;
+      next[(0, i)] = much(one?[i] ?? 0);
+      next[(1, i)] = much(other?[i] ?? 0);
+      next[(2, i)] = at == null || layout.slices[i].chapter == at ? 1 : 0;
+      if (filled && glide.goal((0, i)) == 0) {
+        waits[(0, i)] = i / layout.slices.length * .4;
       }
     }
-    glide.move(
-      next,
-      still: still,
-      waits: waits,
-      time: const Duration(milliseconds: 1250),
+    glide.move(next, still: still, waits: waits, time: time);
+  }
+
+  EdgeSaying? get _saying {
+    if (held case final slice?) {
+      final number = layout.slices[slice].chapter;
+      final title = layout.chapters.firstWhere((c) => c.number == number).title;
+      final deed = _deed(number);
+      if (deed != null && presence[slice] > 0) {
+        return (words: deed, quoted: false);
+      }
+      return title.isEmpty ? null : (words: title, quoted: false);
+    }
+    if (moment case final open?) return (words: open.quote, quoted: true);
+    final deed = _deed(widget.lit);
+    return deed == null ? null : (words: deed, quoted: false);
+  }
+
+  String? _deed(int number) =>
+      widget.deeds.where((d) => d.chapter == number).firstOrNull?.words;
+
+  void _hold(Offset at, EdgeGeometry geometry) {
+    if (layout.slices.isEmpty) return;
+    final from = at - geometry.root;
+    final angle = math.atan2(-from.dy, from.dx) * 180 / math.pi;
+    final next = EdgeFan(
+      layout.slices.length,
+      left: widget.left,
+    ).nearest(angle.clamp(0, 180));
+    if (next == held) return;
+    final before = held;
+    if (before == null ||
+        layout.slices[before].chapter != layout.slices[next].chapter) {
+      Haptics.select();
+    }
+    setState(() => held = next);
+    _aim(
+      still: StageScope.of(context).still,
+      time: const Duration(milliseconds: 420),
     );
   }
 
-  EdgeGeometry _geometry(Size size) => EdgeGeometry(
-    layout: layout,
-    size: size,
-    left: widget.left,
-    open: held == null ? glide.of('open') : 0,
-    at: glide.of('at'),
-    lens: held,
-    parted: math.min(
-      size.height * .5,
-      MediaQuery.textScalerOf(context).scale(26) / 26 * 176,
-    ),
-  );
-
-  void _hold(Offset at, Size size) {
-    final next = _geometry(size).nearest(at.dy);
-    if (next == held) return;
-    Haptics.select();
-    setState(() => held = next);
+  void _drop() {
+    setState(() => held = null);
+    _aim(still: StageScope.of(context).still);
   }
 
   void _release() {
     final at = held;
     if (at == null) return;
-    setState(() => held = null);
     final chapter = layout.slices[at].chapter;
     final visible = widget.people.map((p) => p.id).toSet();
     final near = widget.moments
@@ -179,92 +239,142 @@ class _EdgePictureState extends State<EdgePicture>
 
   @override
   Widget build(BuildContext context) {
-    final scope = StageScope.of(context);
     return LayoutBuilder(
-      builder: (context, whole) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AnimatedBuilder(
-            animation: arrive,
-            builder: (context, child) => Opacity(
-              opacity: ((arrive.value - .3) / .3).clamp(0.0, 1.0),
-              child: child,
-            ),
-            child: EdgeHeading(
-              layout: layout,
-              people: widget.people,
-              title: widget.title,
-            ),
-          ),
-          const SizedBox(height: 18),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, box) {
-                final size = Size(box.maxWidth, math.max(120, box.maxHeight));
-                final above = whole.maxHeight - box.maxHeight;
-                final wide =
-                    size.width - StageLook.margin * 2 - EdgeGeometry.inset + 8;
-                final start =
-                    scope.book?.translate(0, -above) ??
-                    Rect.fromCenter(
-                      center: Offset(size.width / 2, size.height * .36),
-                      width: 190,
-                      height: 275,
-                    );
-                return GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapUp: (event) {
-                    _hold(event.localPosition, size);
-                    _release();
-                  },
-                  onVerticalDragStart: (event) =>
-                      _hold(event.localPosition, size),
-                  onVerticalDragUpdate: (event) =>
-                      _hold(event.localPosition, size),
-                  onVerticalDragEnd: (_) => _release(),
-                  onVerticalDragCancel: () => setState(() => held = null),
-                  child: AnimatedBuilder(
-                    animation: Listenable.merge([glide.clock, arrive, scan]),
-                    builder: (context, _) {
-                      final geometry = _geometry(size);
-                      return Stack(
-                        clipBehavior: Clip.none,
-                        fit: StackFit.expand,
-                        children: [
-                          RepaintBoundary(
-                            child: CustomPaint(
-                              painter: EdgePainter(
-                                geometry,
-                                glide,
-                                scope.look,
-                                arrive.value,
-                                start: start,
-                                here: scope.copy.here,
-                                reading: scope.reading,
-                                scan: scope.still ? .5 : scan.value,
-                              ),
-                            ),
-                          ),
-                          if (scope.cover case final cover?)
-                            EdgeCover(cover, arrive.value, start, wide),
-                          if (shown case final moment?)
-                            EdgeQuote(
-                              moment,
-                              geometry,
-                              held == null ? glide.of('open') : 0,
-                            ),
-                          if (held case final slice?)
-                            EdgeLens(layout, slice, geometry),
-                        ],
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
+      builder: (context, box) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: box.maxHeight < 430 ? 1.25 : double.infinity,
+        child: Builder(builder: (context) => _whole(context, box.biggest)),
       ),
+    );
+  }
+
+  Widget _whole(BuildContext context, Size whole) {
+    final scope = StageScope.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final least = scaler.scale(42) + scaler.scale(17) * 1.4 + 40;
+    final speaks =
+        widget.deeds.isNotEmpty || widget.open != null || held != null;
+    final needed = least + (speaks ? scaler.scale(66) + 26 : 0);
+    final tall = math.max(
+      math.min(150.0, whole.height),
+      math.min((whole.width - 28) / 2.12 * 1.88, whole.height - needed),
+    );
+    final above = math.max(0.0, whole.height - tall);
+    final geometry = EdgeGeometry(Size(whole.width, tall));
+    final start =
+        scope.book?.translate(0, -above) ??
+        Rect.fromCenter(
+          center: Offset(whole.width / 2, tall * .3),
+          width: 150,
+          height: 217,
+        );
+    final number = chapter;
+    final free = Size(
+      whole.width - StageLook.margin * 2,
+      math.max(0, above - least - 22),
+    );
+    EdgeSet put(EdgeSaying saying) =>
+        setSaying(saying, free, scope.look, scaler);
+    final said = _saying;
+    final set = said == null ? null : put(said);
+    final deepest = [
+      set?.tall ?? 0,
+      if (moment == null)
+        for (final deed in widget.deeds)
+          put((words: deed.words, quoted: false)).tall,
+    ].fold(0.0, math.max);
+    final alone = math.max(0.0, above - least - 14) * .86;
+    final told = math.max(0.0, free.height - deepest) * .5;
+    return AnimatedBuilder(
+      animation: Listenable.merge([glide.clock, arrive, stir]),
+      builder: (context, _) {
+        final risen = glide.of('words');
+        final open = glide.of('open');
+        final spread = EdgeCover.spread(arrive.value);
+        return Stack(
+          fit: StackFit.expand,
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: above,
+              child: Opacity(
+                opacity: ((arrive.value - .42) / .3).clamp(0.0, 1.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(height: alone + (told - alone) * risen),
+                    EdgeHeading(
+                      layout: layout,
+                      people: widget.people,
+                      title: widget.title,
+                      chapter: number == null
+                          ? null
+                          : scope.copy.chapter(number),
+                    ),
+                    const SizedBox(height: 22),
+                    Expanded(child: ClipRect(child: EdgeSlot(set))),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: tall,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (event) {
+                  final before = chapter;
+                  _hold(event.localPosition, geometry);
+                  if (chapter == before && before != null) return _drop();
+                  _release();
+                },
+                onPanStart: (event) => _hold(event.localPosition, geometry),
+                onPanUpdate: (event) => _hold(event.localPosition, geometry),
+                onPanEnd: (_) => _release(),
+                onPanCancel: _drop,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  fit: StackFit.expand,
+                  children: [
+                    RepaintBoundary(
+                      child: CustomPaint(
+                        painter: EdgePainter(
+                          geometry,
+                          layout,
+                          EdgeFan(
+                            layout.slices.length,
+                            left: widget.left,
+                            at: glide.of('at'),
+                            open: open,
+                            spread: spread,
+                          ),
+                          glide,
+                          scope.look,
+                          spread: spread,
+                          shown: scope.cover == null
+                              ? (arrive.value * 4).clamp(0, 1)
+                              : EdgeCover.shown(arrive.value),
+                          open: open,
+                          runs: runs,
+                          scaler: scaler,
+                          stirred: scope.reading,
+                          stir: stir.value,
+                        ),
+                      ),
+                    ),
+                    if (scope.cover case final cover?)
+                      EdgeCover(cover, arrive.value, start, geometry),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

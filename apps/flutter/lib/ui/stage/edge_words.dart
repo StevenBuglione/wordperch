@@ -1,19 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/edge_layout.dart';
-import 'edge_painter.dart';
 import 'look.dart';
+import 'passage.dart';
 
 class EdgeHeading extends StatelessWidget {
   const EdgeHeading({
     required this.layout,
     required this.people,
     this.title,
+    this.chapter,
     super.key,
   });
   final EdgeLayout layout;
   final List<EdgePerson> people;
-  final String? title;
+  final String? title, chapter;
 
   @override
   Widget build(BuildContext context) {
@@ -76,10 +77,19 @@ class EdgeHeading extends StatelessWidget {
                     Expanded(child: name(people[1], look.second, end: true)),
                 ],
               ),
-            Text(
-              detail,
-              textAlign: people.length > 1 ? TextAlign.center : null,
-              style: look.detail(),
+            AnimatedSwitcher(
+              duration: still ? Duration.zero : StageLook.arriving,
+              switchInCurve: const Interval(.4, 1),
+              switchOutCurve: const Interval(.6, 1),
+              layoutBuilder: (current, previous) => Stack(
+                alignment: Alignment.topLeft,
+                children: [...previous, ?current],
+              ),
+              child: SizedBox(
+                key: ValueKey(chapter ?? detail),
+                width: double.infinity,
+                child: Text(chapter ?? detail, style: look.detail()),
+              ),
             ),
           ],
         ),
@@ -88,78 +98,62 @@ class EdgeHeading extends StatelessWidget {
   }
 }
 
-class EdgeQuote extends StatelessWidget {
-  const EdgeQuote(this.moment, this.geometry, this.open, {super.key});
-  final EdgeMoment moment;
-  final EdgeGeometry geometry;
-  final double open;
+typedef EdgeSaying = ({String words, bool quoted});
 
-  @override
-  Widget build(BuildContext context) {
-    final look = StageScope.of(context).look;
-    final shown = ((open - .35) / .65).clamp(0.0, 1.0);
-    return Positioned(
-      top: geometry.gapTop,
-      left: StageLook.margin + EdgeGeometry.inset,
-      right: StageLook.margin,
-      height: geometry.parted * open,
-      child: ClipRect(
-        child: OverflowBox(
-          minHeight: geometry.parted,
-          maxHeight: geometry.parted,
-          child: Opacity(
-            opacity: shown,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: SizedBox(
-                  width:
-                      geometry.size.width -
-                      StageLook.margin * 2 -
-                      EdgeGeometry.inset,
-                  child: Text('“${moment.quote}”', style: look.spoken(26)),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+typedef EdgeSet = ({String words, double size, double wide, double tall});
+
+EdgeSet setSaying(
+  EdgeSaying saying,
+  Size room,
+  StageLook look,
+  TextScaler scaler,
+) {
+  final words = saying.quoted ? '“${saying.words}”' : saying.words;
+  double tall(double size, double wide) {
+    final painter = TextPainter(
+      text: TextSpan(text: words, style: look.spoken(size)),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout(maxWidth: wide);
+    final height = painter.height;
+    painter.dispose();
+    return height;
   }
+
+  final size = fitted(
+    quoteSize(words.length),
+    room.height,
+    (size) => tall(size, room.width),
+  );
+  final wide = balanced(room.width, (wide) => tall(size, wide));
+  return (words: words, size: size, wide: wide, tall: tall(size, wide));
 }
 
-class EdgeLens extends StatelessWidget {
-  const EdgeLens(this.layout, this.slice, this.geometry, {super.key});
-  final EdgeLayout layout;
-  final int slice;
-  final EdgeGeometry geometry;
+class EdgeSlot extends StatelessWidget {
+  const EdgeSlot(this.set, {super.key});
+  final EdgeSet? set;
 
   @override
   Widget build(BuildContext context) {
     final scope = StageScope.of(context);
-    final look = scope.look;
-    final number = layout.slices[slice].chapter;
-    final chapter = layout.chapters.firstWhere((c) => c.number == number);
-    return Positioned(
-      top: geometry.gapTop,
-      left: StageLook.margin + EdgeGeometry.inset,
-      right: StageLook.margin,
-      height: EdgeGeometry.lensed,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            chapter.title.isEmpty ? scope.copy.chapter(number) : chapter.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: look.name(),
-          ),
-          if (chapter.title.isNotEmpty)
-            Text(scope.copy.chapter(number), style: look.small()),
-        ],
+    final set = this.set;
+    return AnimatedSwitcher(
+      duration: scope.still ? Duration.zero : StageLook.moving,
+      switchInCurve: const Interval(.42, 1, curve: Curves.easeOut),
+      switchOutCurve: const Interval(.62, 1),
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topLeft,
+        children: [...previous, ?current],
+      ),
+      child: Padding(
+        key: ValueKey(set?.words),
+        padding: const EdgeInsets.symmetric(horizontal: StageLook.margin),
+        child: SizedBox(
+          width: set == null ? 0 : set.wide + 1,
+          child: set == null
+              ? null
+              : Text(set.words, style: scope.look.spoken(set.size)),
+        ),
       ),
     );
   }

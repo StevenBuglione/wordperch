@@ -1,312 +1,399 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/edge_layout.dart';
-import 'edge_cover.dart';
 import 'glide.dart';
 import 'look.dart';
 
 class EdgeGeometry {
-  EdgeGeometry({
-    required this.layout,
-    required this.size,
-    required this.left,
-    required this.open,
-    required this.at,
-    required this.parted,
-    this.lens,
-  }) {
-    final count = layout.slices.length;
-    final gap = open * parted + (lens == null ? 0 : lensed);
-    final apart = between * (1 - open * .6);
-    final room =
-        size.height -
-        board * 2 -
-        14 -
-        rest -
-        apart * (layout.starts.length - 1) -
-        gap;
-    pitch = room / count;
-    final near = [
-      for (var i = 0; i < count; i++)
-        1 + open * 2.2 * math.exp(-(i - at).abs() / 3.2),
-    ];
-    final share = room / near.fold(0, (sum, much) => sum + much);
-    group = math.max(1, (3.2 / math.max(.1, share)).ceil());
-    var y = board + 7.0;
-    var chapter = 0;
-    for (var i = 0; i < count; i++) {
-      if (chapter + 1 < layout.starts.length &&
-          i == layout.starts[chapter + 1]) {
-        chapter++;
-        y += apart;
-      }
-      if (open > 0 && i == at.round()) {
-        gapTop = y;
-        y += open * parted;
-      }
-      if (lens == i) {
-        gapTop = y;
-        y += lensed;
-      }
-      final own = share * near[i];
-      ys.add(y + own / 2);
-      y += own;
-    }
-    place = y + 5;
-  }
-  static const board = 5.0, between = 7.0, lensed = 62.0;
-  static const inset = 34.0;
-  final EdgeLayout layout;
+  EdgeGeometry(this.size)
+    : radius = math.min((size.width - 28) / 2.12, size.height / 1.88);
   final Size size;
-  final double left, open, at, parted;
-  final int? lens;
-  final ys = <double>[];
-  late final double pitch;
-  double gapTop = 0, place = 0;
+  final double radius;
+  static const depth = .40;
 
-  late final int group;
+  Offset get root => Offset(size.width / 2, size.height - radius * .12);
+  Offset get _eye => root.translate(0, -radius * 2.3);
+  Offset back(Offset at) => at + (_eye - at) * depth;
 
-  double get rest =>
-      left <= 0 ? 0 : (46 + 40 * left.clamp(0, 1)) * (1 - open * .55);
+  Offset at(double angle, double seat, double reach, double t, double spread) {
+    final out = angle * math.pi / 180;
+    final lean = (angle * .42 + 90 * .58) * math.pi / 180;
+    final far = radius * reach;
+    final from = root.translate(seat * radius * .26, 0);
+    final bend = from + Offset(math.cos(lean), -math.sin(lean)) * far * .52;
+    final foot = Offset.lerp(from, root, spread)!;
+    final tip = foot + Offset(math.cos(out), -math.sin(out)) * far;
+    final u = 1 - t;
+    return from * (u * u) + bend * (2 * u * t) + tip * (t * t);
+  }
+}
 
-  double shown(int i) => i % group == 0 || (i - at).abs() < 5 ? 1 : 1 - open;
+class _Mesh {
+  final points = <double>[];
+  final colors = <int>[];
+  final order = <int>[];
 
-  double much(int i, double Function(int) of) {
-    if (open <= 0 || group == 1 || (i - at).abs() < 5) return of(i);
-    var most = of(i);
-    for (var k = i + 1; k < i + group && k < ys.length; k++) {
-      most = math.max(most, of(k));
-    }
-    return of(i) + (most - of(i)) * open;
+  int add(Offset at, Color color) {
+    points
+      ..add(at.dx)
+      ..add(at.dy);
+    colors.add(color.toARGB32());
+    return colors.length - 1;
   }
 
-  int nearest(double y) {
-    var best = 0;
-    for (var i = 1; i < ys.length; i++) {
-      if ((ys[i] - y).abs() < (ys[best] - y).abs()) best = i;
+  void ribbon(List<Offset> line, List<Color> shade, double wide) {
+    final half = wide / 2 + .6;
+    var last = -1;
+    for (var i = 0; i < line.length; i++) {
+      final along =
+          line[math.min(i + 1, line.length - 1)] - line[math.max(i - 1, 0)];
+      final far = along.distance;
+      final side = far == 0
+          ? Offset.zero
+          : Offset(-along.dy, along.dx) / far * half;
+      final clear = shade[i].withValues(alpha: 0);
+      final a = add(line[i] - side, clear);
+      add(line[i], shade[i]);
+      add(line[i] + side, clear);
+      if (last >= 0) {
+        order.addAll([
+          last, last + 1, a, last + 1, a, a + 1, //
+          last + 1, last + 2, a + 1, last + 2, a + 1, a + 2,
+        ]);
+      }
+      last = a;
     }
-    return best;
+  }
+
+  void sheet(
+    List<Offset> near,
+    List<Offset> far,
+    List<Color> front,
+    List<Color> rear,
+  ) {
+    var last = -1;
+    for (var i = 0; i < near.length; i++) {
+      final a = add(near[i], front[i]);
+      add(far[i], rear[i]);
+      if (last >= 0) {
+        order.addAll([last, last + 1, a, last + 1, a, a + 1]);
+      }
+      last = a;
+    }
+  }
+
+  void draw(Canvas canvas) {
+    if (order.isEmpty) return;
+    final mesh = ui.Vertices.raw(
+      ui.VertexMode.triangles,
+      Float32List.fromList(points),
+      colors: Int32List.fromList(colors),
+      indices: Uint16List.fromList(order),
+    );
+    canvas.drawVertices(mesh, BlendMode.dst, Paint());
+    mesh.dispose();
   }
 }
 
 class EdgePainter extends CustomPainter {
   EdgePainter(
-    this.g,
+    this.geometry,
+    this.layout,
+    this.fan,
     this.glide,
-    this.look,
-    this.arrival, {
-    required this.start,
-    required this.here,
-    this.reading,
-    this.scan = 0,
+    this.look, {
+    required this.spread,
+    required this.shown,
+    required this.open,
+    required this.runs,
+    required this.scaler,
+    this.stirred,
+    this.stir = 0,
   });
-  final EdgeGeometry g;
+  final EdgeGeometry geometry;
+  final EdgeLayout layout;
+  final EdgeFan fan;
   final Glide<Object> glide;
   final StageLook look;
-  final double arrival, scan;
-  final int? reading;
-  final Rect start;
-  final String here;
+  final double spread, shown, open, stir;
+  final int? stirred;
+  final List<EdgeRun> runs;
+  final TextScaler scaler;
 
-  static double _between(double a, double b, double t) => a + (b - a) * t;
+  static const _bends = 7;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final spread = EdgeCover.fan(arrival);
-    final from = Offset(start.center.dx, start.bottom - EdgeGeometry.board);
-    final thick = 10 + 26 * EdgeCover.tilt(arrival);
-    double fan(double y) {
-      final closed = from.dy + y / size.height * thick;
-      return closed + (y - closed) * spread;
+    if (shown <= 0) return;
+    _shadow(canvas);
+    final mesh = _Mesh();
+    _board(mesh, 90 + 86 * spread, -.62);
+    _board(mesh, 90 - 86 * spread, .62);
+    final all = fan.angles.length;
+    final turns = [for (var i = 0; i < all; i++) i]
+      ..sort(
+        (a, b) =>
+            (fan.angles[b] - 90).abs().compareTo((fan.angles[a] - 90).abs()),
+      );
+    for (final i in turns) {
+      _leaf(mesh, i, i / math.max(1, all - 1) - .5);
     }
+    if (shown < 1) {
+      canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, shown));
+    }
+    mesh.draw(canvas);
+    if (shown < 1) canvas.restore();
+    _glow(canvas);
+    if (fan.unread > 0 && fan.count > 0) _ribbon(canvas);
+    _numbers(canvas);
+  }
 
-    final x1 = _between(
-      from.dx + start.width / 2,
-      size.width - StageLook.margin,
-      spread,
-    );
-    final x0 = _between(
-      from.dx - start.width / 2,
-      StageLook.margin + EdgeGeometry.inset,
-      spread,
-    );
-    final width = x1 - x0;
-    final seen = Curves.easeOut.transform(((arrival - .05) * 5).clamp(0, 1));
-
-    final board = Paint()
-      ..shader = ui.Gradient.linear(Offset(x0, 0), Offset(x1, 0), [
-        look.second.withValues(alpha: .85 * seen),
-        look.first.withValues(alpha: .85 * seen),
-      ]);
-    void cover(double y) => canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(x0 - 4, y, width + 8, EdgeGeometry.board),
-        const Radius.circular(2.5),
+  void _shadow(Canvas canvas) {
+    final root = geometry.root, r = geometry.radius;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: root.translate(0, r * .05),
+        width: r * (.6 + 1.5 * spread),
+        height: r * .22,
       ),
-      board,
+      Paint()
+        ..color = Colors.black.withValues(
+          alpha: (look.paper ? .20 : .62) * shown,
+        )
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .07),
     );
-    cover(fan(0));
-    cover(fan(size.height - EdgeGeometry.board));
+  }
 
-    final fine = _between(
-      math.min(StageLook.stroke, g.pitch * .42 * (.4 + .6 * spread)),
-      1,
-      g.open,
-    );
-    final page = Paint()
-      ..strokeWidth = fine
-      ..strokeCap = StrokeCap.round;
-    final faint = look.paper ? .2 : .15;
-    final dim = 1 - .55 * g.open;
-    for (final (i, y) in g.ys.indexed) {
-      final line = fan(y);
-      final slice = g.layout.slices[i];
-      final under = slice.chapter == reading
-          ? .16 +
-                .5 *
-                    math.exp(-math.pow((slice.from - scan * 1.4 + .2) * 4.2, 2))
-          : 0.0;
-      canvas.drawLine(
-        Offset(x0, line),
-        Offset(x1, line),
-        page
-          ..color = look.ink.withValues(
-            alpha: (faint + under) * seen * g.shown(i),
+  List<Offset> _line(double angle, double seat, double reach) => [
+    for (var k = 0; k < _bends; k++)
+      geometry.at(angle, seat, reach, k / (_bends - 1), spread),
+  ];
+
+  void _board(_Mesh mesh, double angle, double seat) {
+    const bends = 25;
+    final near = [
+      for (var k = 0; k < bends; k++)
+        geometry.at(angle, seat, 1.07, k / (bends - 1), spread),
+    ];
+    final far = [for (final at in near) geometry.back(at)];
+    final dark = Color.lerp(look.board, Colors.black, .66)!;
+    final lit = Color.lerp(look.boardEdge, Colors.white, .16)!;
+    final shade = [
+      for (var k = 0; k < bends; k++)
+        Color.lerp(dark, look.board, k / (bends - 1))!,
+    ];
+    final edge = [
+      for (var k = 0; k < bends; k++)
+        Color.lerp(
+          Color.lerp(look.board, Colors.black, .3),
+          lit,
+          math.pow(k / (bends - 1), 1.4).toDouble(),
+        )!,
+    ];
+    mesh
+      ..sheet(near, far, shade, shade)
+      ..ribbon([near.last, far.last], [lit, look.board], 1.6)
+      ..ribbon(near, edge, 3.6);
+  }
+
+  double _noise(int i) {
+    final x = math.sin(i * 127.1 + 3.7) * 43758.5453;
+    return x - x.floorToDouble();
+  }
+
+  void _leaf(_Mesh mesh, int i, double seat) {
+    final read = i < fan.count;
+    final a = read ? glide.of((0, i)) : 0.0;
+    final b = read ? glide.of((1, i)) : 0.0;
+    final near = read ? glide.of((2, i), 1) : 0.0;
+    final lit = math.max(a, b);
+    final bright = lit * (.30 + .70 * near);
+    final moved = stirred != null && read && layout.slices[i].chapter == stirred
+        ? .5 + .5 * math.sin((stir * 2 - i * .11) * 2 * math.pi)
+        : 0.0;
+    final angle = fan.angles[i];
+    final reach =
+        (read ? 1 : .985) +
+        (_noise(i * 3) - .5) * .012 +
+        .10 * bright * spread +
+        .03 * moved;
+    final line = _line(angle, seat, reach);
+    final back = [for (final at in line) geometry.back(at)];
+    final flat = math.cos(angle * math.pi / 180).abs();
+    var tone = Color.lerp(
+      look.leafDark,
+      look.leaf,
+      ((read ? .46 : .06) + .40 * flat + .07 * _noise(i) + .22 * moved).clamp(
+        0.0,
+        1.0,
+      ),
+    )!;
+    final both = a > 0 && b > 0;
+    final hue = both
+        ? Color.lerp(look.glowFirst, look.glowSecond, .5)!
+        : b > a
+        ? look.glowSecond
+        : look.glowFirst;
+    tone = Color.lerp(tone, hue, bright * .86)!;
+    final deep = Color.lerp(tone, look.leafDeep, .84)!;
+    final light = Color.lerp(tone, Colors.white, look.paper ? .10 : .18)!;
+    final front = <Color>[], rear = <Color>[], edge = <Color>[];
+    final rim = Color.lerp(
+      Color.lerp(look.rimDark, look.rim, .3 + .5 * _noise(i * 7))!,
+      Color.lerp(hue, Colors.white, look.paper ? .05 : .52),
+      math.max(bright, moved * .5),
+    )!;
+    for (var k = 0; k < _bends; k++) {
+      final t = k / (_bends - 1);
+      final own = both && k < _bends / 2
+          ? Color.lerp(tone, look.glowSecond, .4 * near)!
+          : tone;
+      final color = t < .5
+          ? Color.lerp(deep, own, math.pow(t * 2, 1.25).toDouble())!
+          : Color.lerp(own, light, (t - .5) * 2 * bright)!;
+      front.add(color);
+      rear.add(Color.lerp(color, look.leafDeep, look.paper ? .10 : .26)!);
+      edge.add(
+        rim.withValues(alpha: (.06 + (bright > 0 ? .94 : .66) * t).clamp(0, 1)),
+      );
+    }
+    mesh
+      ..sheet(line, back, front, rear)
+      ..ribbon(
+        [line.last, back.last],
+        [
+          rim.withValues(alpha: .42 + .5 * bright),
+          rim.withValues(alpha: .22 + .5 * bright),
+        ],
+        .7 + .5 * bright,
+      )
+      ..ribbon(line, edge, .8 + .6 * bright);
+  }
+
+  void _ribbon(Canvas canvas) {
+    final all = fan.angles.length;
+    final seen = shown * ((spread - .7) / .3).clamp(0.0, 1.0);
+    if (seen <= 0) return;
+    final angle = (fan.angles[fan.count - 1] + fan.angles[fan.count]) / 2;
+    final seat = (fan.count - .5) / math.max(1, all - 1) - .5;
+    final from = geometry.at(angle, seat, 1, .74, spread);
+    final r = geometry.radius, half = r * .026;
+    final fall = math.min(r * .46, geometry.root.dy + r * .06 - from.dy);
+    Offset at(double t, double side) =>
+        from.translate(side * half + math.sin(t * 2.7) * r * .022, fall * t);
+    final path = Path()..moveTo(at(0, -1).dx, at(0, -1).dy);
+    for (var k = 1; k <= 12; k++) {
+      final next = at(k / 12, -1);
+      path.lineTo(next.dx, next.dy);
+    }
+    final notch = at(1, 0).translate(0, -half * 1.1);
+    path.lineTo(notch.dx, notch.dy);
+    for (var k = 12; k >= 0; k--) {
+      final next = at(k / 12, 1);
+      path.lineTo(next.dx, next.dy);
+    }
+    path.close();
+    canvas
+      ..drawPath(
+        path.shift(Offset(r * .014, r * .012)),
+        Paint()
+          ..color = Colors.black.withValues(
+            alpha: (look.paper ? .22 : .5) * seen,
+          )
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .014),
+      )
+      ..drawPath(
+        path,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            from,
+            at(1, 0),
+            [
+              Color.lerp(
+                look.boardEdge,
+                Colors.black,
+                .45,
+              )!.withValues(alpha: seen),
+              Color.lerp(
+                look.boardEdge,
+                Colors.white,
+                .10,
+              )!.withValues(alpha: seen),
+              look.boardEdge.withValues(alpha: seen),
+            ],
+            const [0, .3, 1],
           ),
       );
-    }
+  }
 
-    if (g.left > 0) {
-      final from = g.place + 15;
-      final until = size.height - EdgeGeometry.board - 7;
-      final count = math.max(4, ((until - from) / 3.4).floor());
-      for (var i = 0; i <= count; i++) {
-        final y = fan(from + (until - from) * i / count);
-        canvas.drawLine(
-          Offset(x0, y),
-          Offset(x1, y),
-          page..color = look.ink.withValues(alpha: faint * .56 * seen),
-        );
-      }
-    }
-
-    final middleX = x0 + width / 2;
-    for (var i = 0; i < g.ys.length; i++) {
-      final y = fan(g.ys[i]);
-      if (g.shown(i) <= .01) continue;
-      final a = g.much(i, (k) => glide.of((0, k)));
-      final b = g.much(i, (k) => glide.of((1, k)));
-      final both = g.much(i, (k) => glide.of((2, k)));
-      final near = g.open > 0
-          ? 1 - ((i - g.at).abs() / 5).clamp(0.0, 1.0)
-          : 0.0;
-      final strength = (dim + (1 - dim) * near) * g.shown(i);
-      if (both > .02) {
-        final reach = width / 2 * both;
-        canvas.drawLine(
-          Offset(middleX - reach, y),
-          Offset(middleX + reach, y),
-          Paint()
-            ..strokeWidth = fine + math.min(both, g.pitch * .2) * (1 - g.open)
-            ..strokeCap = StrokeCap.round
-            ..shader = ui.Gradient.linear(
-              Offset(x0, y),
-              Offset(x1, y),
-              [
-                look.first.withValues(alpha: strength),
-                look.ink.withValues(alpha: strength),
-                look.second.withValues(alpha: strength),
-              ],
-              const [0, .5, 1],
-            ),
-        );
-      }
-      if (a * (1 - both) > .01) {
-        canvas.drawLine(
-          Offset(x0, y),
-          Offset(x0 + width * a, y),
-          page..color = look.first.withValues(alpha: strength),
-        );
-      }
-      if (b * (1 - both) > .01) {
-        canvas.drawLine(
-          Offset(x1 - width * b, y),
-          Offset(x1, y),
-          page..color = look.second.withValues(alpha: strength),
-        );
-      }
-    }
-
-    final words = ((arrival - .55) / .45).clamp(0.0, 1.0);
-    if (words <= 0) return;
-    void write(String label, TextStyle style, Offset at, {bool end = false}) {
-      final painter = TextPainter(
-        text: TextSpan(text: label, style: style),
-        textDirection: TextDirection.ltr,
-        maxLines: 1,
-      )..layout();
-      painter
-        ..paint(
-          canvas,
-          at - Offset(end ? painter.width : 0, painter.height / 2),
-        )
-        ..dispose();
-    }
-
-    final opened = g.open > 0 ? g.layout.slices[g.at.round()].chapter : null;
-    for (final (i, chapter) in g.layout.chapters.indexed) {
-      if (chapter.number == opened) {
-        write(
-          '${chapter.number}',
-          look.small(look.ink.withValues(alpha: words * g.open)),
-          Offset(StageLook.margin, g.gapTop + g.parted * g.open / 2),
-        );
-      }
-      if (g.open >= 1) continue;
-      final start = g.layout.starts[i];
-      final last = i + 1 < g.layout.starts.length
-          ? g.layout.starts[i + 1]
-          : g.ys.length;
-      if ((last - start) * g.pitch < 13) continue;
-      write(
-        '${chapter.number}',
-        look.small(look.quiet.withValues(alpha: words * (1 - g.open))),
-        Offset(StageLook.margin, fan(g.ys[start]) + 2),
-      );
-    }
-    if (g.left > 0) {
-      final y = fan(g.place);
-      canvas.drawLine(
-        Offset(x0, y),
-        Offset(x1, y),
-        page..color = look.ink.withValues(alpha: words),
-      );
+  void _glow(Canvas canvas) {
+    if (look.paper) return;
+    for (final run in runs) {
+      final i = run.at.round();
+      final near = glide.of((2, i), 1);
+      final much =
+          math.max(glide.of((0, i)), glide.of((1, i))) * near * spread * shown;
+      if (much <= .02) continue;
+      final mid = geometry.at(fan.angles[i], 0, 1.02, .82, spread);
+      final center = Offset.lerp(mid, geometry.back(mid), .4)!;
+      final wide = geometry.radius * (.42 + .22 * open);
       canvas.drawCircle(
-        Offset(x0, y),
-        4.5,
-        Paint()..color = look.ink.withValues(alpha: words),
+        center,
+        wide,
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..shader = ui.Gradient.radial(center, wide, [
+            look.glowFirst.withValues(alpha: .15 * much),
+            look.glowFirst.withValues(alpha: 0),
+          ]),
       );
-      final label = TextPainter(
+    }
+  }
+
+  void _numbers(Canvas canvas) {
+    final clear = shown * (1 - open) * ((spread - .82) / .18).clamp(0.0, 1.0);
+    if (clear <= .01) return;
+    final taken = <Rect>[];
+    final ranked = [...runs]
+      ..sort(
+        (a, b) => (b.much * (1 + b.last - b.first)).compareTo(
+          a.much * (1 + a.last - a.first),
+        ),
+      );
+    for (final run in ranked) {
+      final angle = fan.angles[run.at.round()];
+      final tip = geometry.back(geometry.at(angle, 0, 1.12, 1, spread));
+      final painter = TextPainter(
         text: TextSpan(
-          text: here,
-          style: look.small(look.ink.withValues(alpha: words)),
+          text: run.first == run.last
+              ? '${run.first}'
+              : '${run.first}–${run.last}',
+          style: look.name(look.first.withValues(alpha: clear), 17),
         ),
         textDirection: TextDirection.ltr,
+        textScaler: scaler.clamp(maxScaleFactor: 1.5),
       )..layout();
-      canvas.drawRect(
-        Rect.fromCenter(
-          center: Offset(x1 - label.width / 2 - 2, y),
-          width: label.width + 20,
-          height: 4,
-        ),
-        Paint()..color = look.canvas,
+      final way = angle * math.pi / 180;
+      final center =
+          tip +
+          Offset(
+            math.cos(way) * (painter.width / 2 + 10),
+            -painter.height / 2 - 5,
+          );
+      final box = Rect.fromCenter(
+        center: center,
+        width: painter.width,
+        height: painter.height,
       );
-      label
-        ..paint(canvas, Offset(x1 - label.width, y - label.height / 2))
-        ..dispose();
+      if (taken.every((other) => !other.inflate(5).overlaps(box))) {
+        taken.add(box);
+        painter.paint(canvas, box.topLeft);
+      }
+      painter.dispose();
     }
   }
 

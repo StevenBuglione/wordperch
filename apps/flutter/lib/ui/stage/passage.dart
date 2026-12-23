@@ -169,6 +169,20 @@ double quoteSize(int length) => length <= 60
     ? 28
     : 24;
 
+double balanced(double wide, double Function(double wide) tall) {
+  final whole = tall(wide);
+  var least = wide * .5, most = wide;
+  for (var i = 0; i < 7; i++) {
+    final middle = (least + most) / 2;
+    if (tall(middle) > whole + .5) {
+      least = middle;
+    } else {
+      most = middle;
+    }
+  }
+  return most;
+}
+
 double fitted(double wanted, double room, double Function(double) tall) {
   var size = wanted;
   while (size > 18 && tall(size) > room) {

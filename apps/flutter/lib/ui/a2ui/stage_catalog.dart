@@ -20,7 +20,16 @@ final stageCatalog = CatalogImplementation(
 
 const stageProps = <String, List<String>>{
   'Passage': ['heading', 'text', 'quote', 'lifted', 'lit', 'echo', 'echoFrom'],
-  'Edge': ['title', 'chapters', 'people', 'moments', 'open', 'left'],
+  'Edge': [
+    'title',
+    'chapters',
+    'people',
+    'moments',
+    'deeds',
+    'open',
+    'lit',
+    'left',
+  ],
   'Ties': [
     'title',
     'nodes',
@@ -83,6 +92,11 @@ final _edge = storyCard(
     title: _filled(p.string('title')),
     left: p.number('left') ?? 0,
     open: _filled(p.string('open')),
+    lit: p.number('lit')?.round() ?? 0,
+    deeds: [
+      for (final row in p.rows('deeds'))
+        (chapter: row.whole('chapter'), words: row.text('words')),
+    ],
     chapters: [
       for (final row in p.rows('chapters'))
         (

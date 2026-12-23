@@ -41,6 +41,56 @@ void main() {
     expect(edge.together(one, two), [2]);
   });
 
+  test('pages close together share one mark', () {
+    final edge = EdgeLayout(chapters, lines: 40);
+    final presence = List<double>.filled(40, 0);
+    for (final i in [4, 6, 11, 30]) {
+      presence[i] = .8;
+    }
+    final runs = edge.runs(presence);
+    expect(
+      [for (final run in runs) (run.first, run.last)],
+      [(1, 1), (2, 2), (2, 2)],
+    );
+    expect(runs.first.at, 5);
+    expect(edge.runs(List.filled(40, 0)), isEmpty);
+  });
+
+  test('a chapter opens at the pages with the person on them', () {
+    final edge = EdgeLayout(chapters, lines: 40);
+    final presence = List<double>.filled(40, 0)..[32] = 1;
+    expect(edge.middle(2, presence), 32);
+    expect(edge.middle(1, presence), 4.5);
+    expect(edge.middle(9, presence), 0);
+  });
+
+  test('the fan keeps every page in order and inside the covers', () {
+    for (final (count, left) in [(1, 0.0), (40, .5), (400, 1.0), (0, 1.0)]) {
+      for (final open in [0.0, 1.0]) {
+        final fan = EdgeFan(count, left: left, at: count / 3, open: open);
+        expect(fan.angles, hasLength(count + fan.unread));
+        for (var i = 1; i < fan.angles.length; i++) {
+          expect(fan.angles[i], lessThan(fan.angles[i - 1]));
+        }
+        if (fan.angles.isEmpty) continue;
+        expect(fan.angles.first, lessThanOrEqualTo(171));
+        expect(fan.angles.last, greaterThanOrEqualTo(9));
+      }
+    }
+  });
+
+  test('a finished book has no unread pages', () {
+    expect(EdgeFan(40, left: 0).unread, 0);
+    expect(EdgeFan(40, left: .01).unread, greaterThan(0));
+  });
+
+  test('the spoken chapter has the most room', () {
+    double gap(EdgeFan fan, int i) => fan.angles[i] - fan.angles[i + 1];
+    final fan = EdgeFan(40, left: .5, at: 10, open: 1);
+    expect(gap(fan, 10), greaterThan(gap(fan, 30) * 3));
+    expect(fan.nearest(fan.angles[12]), 12);
+  });
+
   test('growth follows the reader’s number', () {
     const six = Growth(start: 2, each: 6, every: 51.3);
     expect(six.after(750) / 1e6, closeTo(19, .4));
