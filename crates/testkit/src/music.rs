@@ -31,6 +31,7 @@ struct State {
     lost: Mutex<Vec<String>>,
     open: AtomicUsize,
     asked: AtomicUsize,
+    heard: Mutex<Vec<String>>,
 }
 
 #[derive(Debug)]
@@ -83,6 +84,10 @@ impl MusicService {
         let player = players.entry(destination.to_owned()).or_default();
         player.playlist = Some(QUIET.to_owned());
         player.playing = true;
+    }
+
+    pub fn heard(&self) -> Vec<String> {
+        held(&self.state.heard).clone()
     }
 
     pub fn is_well(&self) {
@@ -354,6 +359,7 @@ impl State {
     async fn serve(self: Arc<Self>, mut stream: TcpStream) -> std::io::Result<()> {
         let (head, body) = request(&mut stream).await?;
         self.asked.fetch_add(1, Ordering::SeqCst);
+        held(&self.heard).push(format!("{head}\n{body}"));
         let answer = self.answer(&head, &body);
         let _listening = answer.audio.then(|| {
             self.open.fetch_add(1, Ordering::SeqCst);

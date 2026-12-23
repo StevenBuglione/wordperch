@@ -121,7 +121,25 @@ A stream ends at once when the owner takes the reader's access away.
 - **Nobody, until the owner says so**, for each source and each reader. A source a reader may not use isn't in their list
   and answers as if it didn't exist.
 - Only signed-in readers. There are no routes for a paired TV.
-- The plugin is told nothing about the book, the chapter or that anyone is reading.
+
+## What a plugin and an AI may know
+
+**A music plugin is an outside party.** It gets the lists and searches a reader asks for, the track to play, and the
+playing commands. It never gets the book's title, author, chapter name or id, or the reader's place, whether or not the
+book is private.
+
+- No `music` interface has a parameter for any of these. A test lists every parameter, so adding one needs a decision.
+- The server compares chapters itself. The plugin hears only "play this" or "pause".
+- A plugin that provides `background-music` may ask only for `storage` and `network:` permissions, and provides nothing
+  else. Without this it could also ask for `events:chapter.completed` or `library:read`, or read aloud, and learn the
+  book that way. It can't have a view on a book or in the reader either.
+- The service still sees **when** a track starts. Someone who gives each chapter its own track lets the service see when
+  they turn to it, but not which book or chapter it is. A search goes to the service as the reader typed it, so an app
+  must never fill in a book's title.
+
+**No AI hears about music.** No MCP tool, chat tool or prompt reads the music tables, for a private book or any other, and
+music operations aren't open to script keys. Tests call every tool with music chosen and look for it. If a tool ever
+shares music, it must leave private books out as every other tool does.
 
 ## A reader's choices
 

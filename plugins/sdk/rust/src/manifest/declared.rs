@@ -208,6 +208,10 @@ impl Declared<'_> {
         if self.api_minor < MUSIC_SINCE && (provides || self.music.is_some()) {
             out.push("music and 'background-music' need \"apiMinor\": 3".into());
         }
+        let apart = |permission: &String| permission == "storage" || permission.starts_with("network:");
+        if provides && (self.provides.len() > 1 || !self.permissions.iter().all(apart)) {
+            out.push("a music plugin asks for 'storage' and 'network:' permissions only, and provides nothing else, because it never learns what is read".into());
+        }
         match self.music {
             Some(_) if !provides => out.push("music needs 'background-music' in provides".into()),
             Some(music) => out.extend(music.problems()),

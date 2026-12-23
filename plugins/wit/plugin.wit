@@ -388,6 +388,10 @@ interface music-types {
 /// has. The manifest's `music` section says how it plays and which of the interfaces below it has, and the host calls
 /// only what the section names. Every call is made for one reader, so `reader-storage` holds that reader's own sign-in.
 /// A call may reach a new instance: keep nothing in memory between calls.
+///
+/// A music plugin is never told what is read: no title, author, chapter or place, and not which book the music is for.
+/// The host refuses one that asks for more than `storage` and `network:*`, that provides another contract, or that has a
+/// `book-detail` or `reader` view.
 interface music {
     use music-types.{item, music-failure};
 

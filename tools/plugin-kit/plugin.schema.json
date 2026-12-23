@@ -1584,7 +1584,7 @@
     },
     "music": {
       "type": "object",
-      "description": "What a background-music plugin can do. WordPerch never calls or offers anything left out, and refuses a package that names something it doesn't export.",
+      "description": "What a background-music plugin can do. WordPerch never calls or offers anything left out, and refuses a package that names something it doesn't export. Such a plugin asks for storage and network: permissions only and provides nothing else, because it never learns what is read.",
       "additionalProperties": false,
       "required": [
         "plays",

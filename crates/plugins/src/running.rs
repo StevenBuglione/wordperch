@@ -146,6 +146,9 @@ impl Running {
             Err(_) => return Err(describe(&CallError::Timeout)),
         };
         crate::contributions::check(&contributions, &env.granted)?;
+        if music.is_some() {
+            crate::contributions::apart_from_the_book(&contributions)?;
+        }
         let running = Arc::new(Self {
             env,
             name,

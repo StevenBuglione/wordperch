@@ -122,6 +122,56 @@ async fn a_capability_the_component_does_not_have_is_refused_at_install() {
     }
 }
 
+#[tokio::test]
+async fn a_plugin_that_could_learn_what_is_read_is_refused_at_install() {
+    let lab = Lab::new(|_| {});
+    for permission in ["library:read", "text:read", "events:chapter.completed"] {
+        let mut manifest: Value =
+            serde_json::from_slice(&package("samples/hello-music/plugin.json")).expect("a manifest");
+        let asked = manifest.get_mut("permissions").and_then(Value::as_array_mut);
+        asked.expect("permissions").push(json!(permission));
+        let changed = with_manifest(&sample("hello-music"), &manifest.to_string());
+        let refused = lab.host.install(changed.into()).await.expect_err("refused").to_string();
+        assert!(
+            refused.contains("it never learns what is read"),
+            "{permission}: {refused}"
+        );
+    }
+}
+
+#[test]
+fn the_host_tells_a_music_plugin_only_what_to_list_and_play() {
+    let wit = String::from_utf8(package("wit/plugin.wit")).expect("text");
+    let mut told = Vec::new();
+    for part in wit.split("\ninterface ").filter(|part| part.starts_with("music")) {
+        let part = part.split("\n}").next().unwrap_or_default();
+        assert!(!part.contains("use types."), "a caller or a book: {part}");
+        for call in part.lines().filter(|line| line.contains(": func(")) {
+            let inputs = call.split("func(").nth(1).and_then(|rest| rest.split(')').next());
+            let inputs = inputs.unwrap_or_default().split(", ").filter(|one| !one.is_empty());
+            told.extend(inputs.map(str::to_owned));
+        }
+    }
+    told.sort_unstable();
+    told.dedup();
+    let expected = [
+        "command: command",
+        "cursor: option<string>",
+        "destination: option<string>",
+        "id: string",
+        "ids: list<string>",
+        "limit: u32",
+        "offset: u64",
+        "size: u32",
+        "track: string",
+        "view: view",
+    ];
+    assert_eq!(
+        told, expected,
+        "say in background-music.md why a plugin needs to be told more"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn turning_the_plugin_off_ends_what_is_playing() {
     let (bench, lab) = bench_of(sample("hello-music")).await;
