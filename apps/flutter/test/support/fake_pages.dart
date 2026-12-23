@@ -9,8 +9,11 @@ class FakePages implements PagesRemote {
   final seen = <String>[];
   bool offline = false, dropReply = false;
   int? refuse;
+  String refusal = 'refused';
+  bool expired = false;
   final past = <PastChange>[];
   final undone = <String>[];
+  final removed = <String, NotePage>{};
 
   void _reach() {
     if (offline) throw const ApiFailure(0, 'offline');
@@ -42,7 +45,7 @@ class FakePages implements PagesRemote {
     if (seen.contains(operation)) {
       return (card: page.card, change: operation, blocks: page.blocks);
     }
-    if (refuse case final status?) throw ApiFailure(status, 'refused');
+    if (refuse case final status?) throw ApiFailure(status, refusal);
     if (body['revision'] != page.revision) {
       throw const ApiFailure(409, 'notebook_changed');
     }
@@ -102,7 +105,8 @@ class FakePages implements PagesRemote {
 
   @override
   Future<String> delete(String page) async {
-    pages.remove(page);
+    _reach();
+    removed[page] = pages.remove(page)!;
     return 'deleted';
   }
 
@@ -112,6 +116,7 @@ class FakePages implements PagesRemote {
   @override
   Future<Undoing> undo(String change) async {
     _reach();
+    if (expired) throw const ApiFailure(404, 'notebook_change_not_found');
     undone.add(change);
     return (pages: const <String>[], kept: 0);
   }

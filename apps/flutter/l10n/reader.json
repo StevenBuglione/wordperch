@@ -5015,6 +5015,10 @@
     "en": "That can’t be undone right now. Check your connection.",
     "es": "Ahora no se puede deshacer. Comprueba tu conexión."
   },
+  "pagesUndoGone": {
+    "en": "That can’t be undone any more.",
+    "es": "Eso ya no se puede deshacer."
+  },
   "pagesPassageAway": {
     "en": "This passage can’t be opened right now.",
     "es": "Ahora no se puede abrir este pasaje."
@@ -5106,6 +5110,10 @@
   "pagesFull": {
     "en": "This page is full. Your words are kept on this phone. Move some lines to another page, then try again.",
     "es": "Esta página está llena. Tus palabras se conservan en este teléfono. Lleva algunas líneas a otra página y vuelve a intentarlo."
+  },
+  "pagesCrowded": {
+    "en": "Your notebook is full. Your words are kept on this phone. Delete pages you don’t need, then try again.",
+    "es": "Tu cuaderno está lleno. Tus palabras están guardadas en este teléfono. Borra páginas que no necesites e inténtalo de nuevo."
   },
   "pagesNotSaved": {
     "en": "Your server couldn’t save this page. Your words are kept on this phone.",

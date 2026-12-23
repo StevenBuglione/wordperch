@@ -395,16 +395,18 @@ class NotePageViewState extends State<NotePageView>
     writer.hold(null);
     setState(() => current = null);
     final result = await writer.undo();
-    if (!mounted) return;
+    if (mounted) _tellUndone(context, result);
+  }
+
+  static void _tellUndone(BuildContext context, UndoResult result) {
     final w = context.words;
-    switch (result) {
-      case UndoResult.some:
-        toast(context, w.pagesUndoneSome);
-      case UndoResult.unreachable:
-        toast(context, w.pagesUndoLater);
-      case UndoResult.nothing || UndoResult.all:
-        break;
-    }
+    final said = switch (result) {
+      UndoResult.some => w.pagesUndoneSome,
+      UndoResult.expired => w.pagesUndoGone,
+      UndoResult.unreachable => w.pagesUndoLater,
+      UndoResult.nothing || UndoResult.all => null,
+    };
+    if (said != null) toast(context, said);
   }
 
   Future<void> _link() async {
@@ -679,8 +681,8 @@ class NotePageViewState extends State<NotePageView>
         action: (
           label: w.readerUndo,
           tap: () => unawaited(
-            desk.undo(change).catchError((Object _) {
-              if (outside.mounted) toast(outside, w.pagesUndoLater);
+            desk.undo(change).then((result) {
+              if (outside.mounted) _tellUndone(outside, result);
             }),
           ),
         ),
@@ -1149,6 +1151,7 @@ class NotePageViewState extends State<NotePageView>
               switch (trouble) {
                 PageTrouble.waiting => w.pagesSavedHere,
                 PageTrouble.full => w.pagesFull,
+                PageTrouble.crowded => w.pagesCrowded,
                 PageTrouble.refused => w.pagesNotSaved,
                 PageTrouble.unkept => w.pagesNotKept,
               },

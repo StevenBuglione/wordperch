@@ -13,9 +13,9 @@ import 'pages_remote.dart';
 
 enum PageState { loading, unread, gone, ready }
 
-enum PageTrouble { waiting, full, refused, unkept }
+enum PageTrouble { waiting, full, crowded, refused, unkept }
 
-enum UndoResult { nothing, all, some, unreachable }
+enum UndoResult { nothing, all, some, expired, unreachable }
 
 String freshId() => const Uuid().v4();
 
@@ -44,7 +44,7 @@ class PageWriter extends ChangeNotifier {
   Timer? _next;
   NotePage? _keptBase;
   bool _stored = false;
-  Future<void>? _keeping;
+  Future<void>? _keeping, _sending;
   bool _dirty = false;
   String? _arrived;
   final _mine = <String>{};
@@ -203,7 +203,7 @@ class PageWriter extends ChangeNotifier {
         ];
         notifyListeners();
       }
-      return UndoResult.unreachable;
+      return error.status == 404 ? UndoResult.expired : UndoResult.unreachable;
     }
   }
 
@@ -216,6 +216,11 @@ class PageWriter extends ChangeNotifier {
     await _keep();
     _next?.cancel();
     _pump();
+  }
+
+  Future<void> sent() async {
+    await flush();
+    await _sending;
   }
 
   void again() {
@@ -280,7 +285,7 @@ class PageWriter extends ChangeNotifier {
     if (!_born && _draft!.page.empty) return;
     _busy = true;
     unawaited(
-      _send().whenComplete(() {
+      _sending = _send().whenComplete(() {
         _busy = false;
         if (_closed) return;
         if (_again) {
@@ -335,9 +340,11 @@ class PageWriter extends ChangeNotifier {
         if (const {400, 409, 413, 422}.contains(error.status)) {
           draft.refused();
           await _keep();
-          return _say(
-            error.status == 409 ? PageTrouble.full : PageTrouble.refused,
-          );
+          return _say(switch (error.code) {
+            'notebook_full' => PageTrouble.crowded,
+            'notebook_page_full' => PageTrouble.full,
+            _ => PageTrouble.refused,
+          });
         }
         return _wait();
       }

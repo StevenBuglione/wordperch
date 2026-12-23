@@ -8,6 +8,7 @@ String importReport(Map<String, dynamic> data) {
   }
 
   put(count('notes'), 'note');
+  put(count('pages'), 'notebook page');
   put(count('bookmarks'), 'bookmark');
   put(count('places'), 'place');
   put(count('marks') + count('ratings'), 'mark');

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../domain/notebook/journal.dart';
 import '../../domain/notebook/note_page.dart';
 import '../../domain/wire_values.dart' show Json;
+import '../api.dart' show ApiFailure;
 import 'page_store.dart';
 import 'page_writer.dart';
 import 'pages_remote.dart';
@@ -103,15 +104,21 @@ class PageDesk extends ChangeNotifier {
       Future.wait([for (final writer in _writers.values) writer.flush()]);
 
   Future<String> delete(PageWriter writer) async {
+    await writer.sent();
     final change = await remote.delete(writer.id);
     writer.discard();
     _tell();
     return change;
   }
 
-  Future<void> undo(String change) async {
-    await remote.undo(change);
-    _tell();
+  Future<UndoResult> undo(String change) async {
+    try {
+      final undone = await remote.undo(change);
+      _tell();
+      return undone.kept > 0 ? UndoResult.some : UndoResult.all;
+    } on ApiFailure catch (error) {
+      return error.status == 404 ? UndoResult.expired : UndoResult.unreachable;
+    }
   }
 
   void _hear(Json event) {

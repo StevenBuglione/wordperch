@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/notebook/page_desk.dart';
 import 'package:wordperch_playground/data/notebook/page_store.dart';
 import 'package:wordperch_playground/data/notebook/page_writer.dart';
@@ -173,5 +174,54 @@ void main() {
     type(writer, 'a', 'Risky');
     await settle();
     expect(writer.trouble, PageTrouble.unkept);
+  });
+
+  test('words typed just before a delete come back with the page', () async {
+    final writer = desk.open('p');
+    await settle();
+    type(writer, 'a', 'Last thought');
+    expect(await desk.delete(writer), 'deleted');
+    expect(remote.removed['p']!.blocks.first.text, 'Last thought');
+  });
+
+  test('a delete without a connection keeps the page and the words', () async {
+    final writer = desk.open('p');
+    await settle();
+    remote.offline = true;
+    type(writer, 'a', 'Still here');
+    await expectLater(desk.delete(writer), throwsA(isA<ApiFailure>()));
+    expect(writer.unsent, isTrue);
+    expect(writer.page!.block('a')!.text, 'Still here');
+  });
+
+  test('a full page and a full notebook are told apart', () async {
+    for (final (code, trouble) in [
+      ('notebook_page_full', PageTrouble.full),
+      ('notebook_full', PageTrouble.crowded),
+    ]) {
+      final writer = desk.open('p');
+      await settle();
+      remote
+        ..refuse = 409
+        ..refusal = code;
+      type(writer, 'a', code);
+      await settle();
+      expect(writer.trouble, trouble);
+      expect(writer.unsent, isTrue);
+      remote.refuse = null;
+      writer.again();
+      await settle();
+      expect(server('p').first, code);
+      desk.close(writer);
+    }
+  });
+
+  test('an undo that came too late says so', () async {
+    remote.expired = true;
+    expect(await desk.undo('old'), UndoResult.expired);
+    remote
+      ..expired = false
+      ..offline = true;
+    expect(await desk.undo('old'), UndoResult.unreachable);
   });
 }
