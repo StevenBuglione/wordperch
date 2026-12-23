@@ -219,7 +219,7 @@ stops answering stops the music, and the reader picks this phone or another plac
 
 **The phone's player gets no address and no sign-in.** It asks the app for each range, and the app fetches it in the
 reader's own session. The lock screen shows the track, the artist and the cover, never the book. While Listen is on the
-lock screen, the book keeps it.
+lock screen, the book keeps it. On iPhone, music never changes or closes the audio session of a live voice conversation.
 
 **On Android** a `mediaPlayback` foreground service runs while music sounds and drops to an ordinary notification when it
 pauses.
@@ -269,6 +269,10 @@ file from any byte without holding it in the plugin's memory. There is no comman
   `music_pages_test.dart` goes through the screens in English and Spanish at 200% text.
 - `tests/integration/flutter_music.py` runs the app's own code against a real server: it adds a folder as the owner, picks an
   album, plays it and compares every byte with the file, then loses access.
+- `tests/integration/flutter_music_apple.py` plays generated tones in an iPhone simulator, from the same server through a
+  tunnel. It is run by hand on the Mac, and its first lines say how. It reads the real player, its volume, the lock screen's
+  information and the audio session while the app plays, pauses, goes to the next track, reads aloud, is interrupted, has a
+  live voice conversation and closes the book. It passed on December 23, 2026 on iOS 26.5.
 - `tests/integration/music_scan.py` measures a large folder. It is run by hand.
 
 On December 23, 2026 it read 20,000 generated tracks (491 MiB, three in four with a cover) on a 32-thread build machine:
@@ -284,4 +288,5 @@ On December 23, 2026 it read 20,000 generated tracks (491 MiB, three in four wit
 The files had just been written, so they came from the disk's cache. A slow disk or a network share will take longer.
 
 **Not verified:** a real music service or speaker, a music folder on a network disk, sound from a real phone (the lock
-screen, calls, headphones, long playback with the screen off) and which phones play Ogg and Opus.
+screen's own buttons, phone calls, headphones, a live voice conversation with the microphone, long playback with the screen
+off) and which phones play Ogg and Opus. In the simulator the interruption was a notice the check sent itself.

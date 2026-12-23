@@ -147,6 +147,7 @@ files = [
   "tests/integration/flutter_bravia.py",
   "tests/integration/flutter_bravia_navigation.py",
   "tests/integration/flutter_iphone.py",
+  "tests/integration/flutter_music_apple.py",
   "tests/integration/flutter_native.py",
   "tests/integration/flutter_safari.py",
 ]
