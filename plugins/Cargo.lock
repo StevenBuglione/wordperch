@@ -573,6 +573,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-harness-antigravity"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "wordperch-harness",
+]
+
+[[package]]
 name = "wordperch-harness-claude"
 version = "0.0.0"
 dependencies = [

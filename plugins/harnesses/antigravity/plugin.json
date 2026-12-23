@@ -1,0 +1,322 @@
+{
+  "id": "wordperch-antigravity",
+  "name": "Antigravity",
+  "version": "1.0.0",
+  "api": 2,
+  "apiMinor": 2,
+  "description": "Answers with Google's own Antigravity CLI in WordPerch's sandbox, with each reader's own Google account.",
+  "author": "WordPerch",
+  "permissions": [],
+  "provides": [
+    {
+      "contract": "agent-harness",
+      "version": 1
+    }
+  ],
+  "data": {
+    "sends": "Your conversation, the passages it needs and what WordPerch's tools look up",
+    "to": "Google, through Antigravity",
+    "kept": "Google stores prompts and answers, and people at Google may review them. It states no period",
+    "paidBy": "READER",
+    "signIn": "READER"
+  },
+  "harness": {
+    "program": "antigravity",
+    "task": {
+      "arguments": [
+        "acp",
+        "--disable-telemetry",
+        "--include-default-customizations=false",
+        "--sandbox"
+      ],
+      "protocol": {
+        "kind": "LINES",
+        "lines": [
+          {
+            "jsonrpc": "2.0",
+            "id": "$id",
+            "method": "initialize",
+            "params": {
+              "protocolVersion": 1,
+              "clientCapabilities": {
+                "fs": {
+                  "readTextFile": false,
+                  "writeTextFile": false
+                },
+                "terminal": false
+              },
+              "clientInfo": {
+                "name": "wordperch",
+                "version": "1"
+              }
+            }
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": "$id",
+            "method": "session/new",
+            "params": {
+              "cwd": "/work",
+              "mcpServers": [
+                {
+                  "type": "http",
+                  "name": "wordperch",
+                  "url": "$toolsUrl",
+                  "headers": [
+                    {
+                      "name": "Authorization",
+                      "value": "Bearer $toolsToken"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": "$id",
+            "method": "session/set_config_option",
+            "params": {
+              "sessionId": "$text",
+              "configId": "$text",
+              "value": "$text"
+            }
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": "$id",
+            "method": "session/prompt",
+            "params": {
+              "sessionId": "$text",
+              "prompt": [
+                {
+                  "type": "text",
+                  "text": "$text"
+                },
+                "$many"
+              ]
+            }
+          },
+          {
+            "jsonrpc": "2.0",
+            "method": "session/cancel",
+            "params": {
+              "sessionId": "$text"
+            }
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": "$id",
+            "result": {
+              "outcome": {
+                "outcome": "selected",
+                "optionId": "$refusal"
+              }
+            }
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": "$id",
+            "result": {
+              "outcome": {
+                "outcome": "cancelled"
+              }
+            }
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": "$id",
+            "error": {
+              "code": -32601,
+              "message": "refused by WordPerch"
+            }
+          }
+        ]
+      }
+    },
+    "account": {
+      "arguments": [
+        "login",
+        "--status"
+      ],
+      "protocol": {
+        "kind": "NOTHING"
+      }
+    },
+    "models": {
+      "arguments": [
+        "acp",
+        "--disable-telemetry",
+        "--include-default-customizations=false",
+        "--sandbox"
+      ],
+      "protocol": {
+        "kind": "LINES",
+        "lines": [
+          {
+            "jsonrpc": "2.0",
+            "id": "$id",
+            "method": "initialize",
+            "params": {
+              "protocolVersion": 1,
+              "clientCapabilities": {
+                "fs": {
+                  "readTextFile": false,
+                  "writeTextFile": false
+                },
+                "terminal": false
+              },
+              "clientInfo": {
+                "name": "wordperch",
+                "version": "1"
+              }
+            }
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": "$id",
+            "method": "session/new",
+            "params": {
+              "cwd": "/work",
+              "mcpServers": []
+            }
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": "$id",
+            "result": {
+              "outcome": {
+                "outcome": "selected",
+                "optionId": "$refusal"
+              }
+            }
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": "$id",
+            "result": {
+              "outcome": {
+                "outcome": "cancelled"
+              }
+            }
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": "$id",
+            "error": {
+              "code": -32601,
+              "message": "refused by WordPerch"
+            }
+          }
+        ]
+      }
+    },
+    "supply": {
+      "name": "Antigravity",
+      "vendor": "Google",
+      "terms": "https://antigravity.google/terms/",
+      "version": "1.5.29",
+      "downloads": {
+        "linux/amd64": {
+          "source": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.29-4984632496750592/linux-x64/cli_linux_x64.tar.gz",
+          "sha512": "c1a8daa2fba8a7e03d2281c524bf48ff8f76d83d8f91b8dda24d9638b913eed3c98a83bc7b2d3e46ca285ce908bc363ac0d04332a37b53ffa24bab989f892c26",
+          "libraries": [
+            {
+              "source": "https://snapshot.debian.org/archive/debian/20261215T000000Z/pool/main/g/glibc/libc6_2.41-12+deb13u5_amd64.deb",
+              "sha256": "b59b0625cd1a791375d40dab23a4d5d3d0641e3d0a773501becdc3725b7f99cf",
+              "files": [
+                "ld-linux-x86-64.so.2",
+                "libc.so.6",
+                "libm.so.6",
+                "libpthread.so.0",
+                "libdl.so.2",
+                "librt.so.1",
+                "libresolv.so.2"
+              ]
+            }
+          ]
+        },
+        "linux/arm64": {
+          "source": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.29-4984632496750592/linux-arm/cli_linux_arm64.tar.gz",
+          "sha512": "040fbdca9f8baac95744e03d5861229745861d694ef59c5c52d24b9fc430e31f99f3a355debac8692dde8a9f260e2a85842c9611d0df4dc52cf92149b3ec1b3b",
+          "libraries": [
+            {
+              "source": "https://snapshot.debian.org/archive/debian/20261215T000000Z/pool/main/g/glibc/libc6_2.41-12+deb13u5_arm64.deb",
+              "sha256": "0966fc3da1a26cc57647c68b5736f791b6e7eb498173a7993f63b6c89b4ed4f5",
+              "files": [
+                "ld-linux-aarch64.so.1",
+                "libc.so.6",
+                "libm.so.6",
+                "libpthread.so.0",
+                "libdl.so.2",
+                "librt.so.1",
+                "libresolv.so.2"
+              ]
+            }
+          ]
+        }
+      },
+      "archiveMember": "antigravity",
+      "hosts": [
+        "daily-cloudcode-pa.googleapis.com",
+        "aicode.googleapis.com",
+        "oauth2.googleapis.com",
+        "www.googleapis.com"
+      ],
+      "files": {
+        ".gemini/antigravity-cli/settings.json": {
+          "toolPermission": "strict",
+          "useG1Credits": false,
+          "permissions": {
+            "allow": [
+              "mcp(wordperch/*)"
+            ],
+            "ask": [],
+            "deny": [
+              "read_file(*)",
+              "write_file(*)",
+              "read_url(*)",
+              "execute_url(*)",
+              "command(*)",
+              "unsandboxed(*)"
+            ]
+          }
+        },
+        ".gemini/antigravity-cli/mcp": {}
+      },
+      "tasks": [
+        "explain",
+        "ask",
+        "quiz",
+        "recap",
+        "xray",
+        "word"
+      ],
+      "limits": {
+        "memoryMiB": 2048,
+        "processes": 256
+      },
+      "signIn": {
+        "kind": "PASTE_CODE",
+        "arguments": [
+          "login",
+          "--no-browser"
+        ],
+        "host": "accounts.google.com"
+      },
+      "signOut": [
+        "logout"
+      ],
+      "disclosure": {
+        "adultsOnly": true,
+        "points": [
+          "Google stores your prompts and the answers. People at Google may review them, and Google states no retention period. To delete them, contact Google.",
+          "Signing out in WordPerch removes only the sign-in on your server. To revoke access fully, remove Antigravity in your Google Account under Connections.",
+          "Requests use your Antigravity (Gemini) quota, which you share with your own Antigravity use. One short explanation used about 1% of a weekly allowance in testing.",
+          "WordPerch sends your conversation, the passages it needs and what WordPerch's own tools look up in your books. It never sends a whole book."
+        ],
+        "manage": "https://myaccount.google.com/connections"
+      }
+    }
+  }
+}

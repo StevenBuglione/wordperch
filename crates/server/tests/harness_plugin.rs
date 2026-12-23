@@ -1,10 +1,14 @@
 #![expect(clippy::unwrap_used, clippy::panic, reason = "tests fail by panicking")]
 
+#[path = "harness_plugin/antigravity.rs"]
+mod antigravity;
 #[path = "../../plugins/tests/common/mod.rs"]
 mod common;
 #[expect(dead_code, reason = "the tests use the program's answers, not its main function")]
 #[path = "../../../plugins/samples/hello-agent/examples/hello-agent.rs"]
 mod hello_agent;
+#[path = "../../../plugins/harnesses/antigravity/src/stand_in.rs"]
+mod stand_in;
 
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
@@ -73,9 +77,12 @@ impl Harnesses for FromTheTestVendor {
     fn supplied(&self) -> Vec<Arc<Supplied>> {
         let moved = |supplied: Arc<Supplied>| {
             let mut supplied = Supplied::clone(&supplied);
+            supplied.supply.archive_member = None;
             for download in supplied.supply.downloads.values_mut() {
                 download.source.clone_from(&self.source);
                 download.sha256.clone_from(&self.sha256);
+                download.sha512.clear();
+                download.libraries.clear();
             }
             Arc::new(supplied)
         };
@@ -92,19 +99,18 @@ struct World {
     recipes: Recipes,
     images: RecipeImages,
     trust_store: String,
+    program: Arc<dyn Program>,
 }
 
-fn package() -> Arc<[u8]> {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../plugins/samples/hello-agent/hello-agent.wasm"
-    );
-    std::fs::read(path).unwrap().into()
+fn package(path: &str) -> Arc<[u8]> {
+    let plugins = concat!(env!("CARGO_MANIFEST_DIR"), "/../../plugins/");
+    std::fs::read(format!("{plugins}{path}")).unwrap().into()
 }
 
 async fn installed(program_sha256: &str) -> World {
     let lab = Lab::new(|_| {});
-    let info = lab.host.install(package()).await.unwrap();
+    let hello = package("samples/hello-agent/hello-agent.wasm");
+    let info = lab.host.install(hello).await.unwrap();
     assert_ne!(info.reviewed, Some(true));
     let shown = info.runs.unwrap();
     assert_eq!(
@@ -115,7 +121,11 @@ async fn installed(program_sha256: &str) -> World {
     let host = Installed::new(Some(lab.host.clone()));
     assert_eq!(host.supplied(), [], "nothing runs before the owner approves the plugin");
     lab.host.approve(HELLO, &[]).await.unwrap();
+    world(lab, program_sha256, Arc::new(HelloAgent)).await
+}
 
+async fn world(lab: Lab, program_sha256: &str, program: Arc<dyn Program>) -> World {
+    let host = Installed::new(Some(lab.host.clone()));
     let vendor = Registry::start(Vec::new()).unwrap();
     vendor.set_file("/vendor/hello-agent", VENDORS_FILE);
     let harnesses: Arc<dyn Harnesses> = Arc::new(FromTheTestVendor {
@@ -149,6 +159,7 @@ async fn installed(program_sha256: &str) -> World {
         harnesses,
         recipes,
         images,
+        program,
     }
 }
 
@@ -172,7 +183,7 @@ impl World {
     async fn update(&self) -> ImageUpdate {
         let plan = self.plan();
         let image = format!("sha256:{}", sha256(plan.recipe.tag().as_bytes()));
-        self.engine.program(&image, Arc::new(HelloAgent));
+        self.engine.program(&image, Arc::clone(&self.program));
         self.images
             .update(&plan.recipe, &plan.source, &plan.layout, &plan.smoke)
             .await
@@ -308,7 +319,10 @@ async fn another_file_is_never_built_or_started() {
         panic!("another file was built");
     };
     assert_eq!(kept, None);
-    assert!(reasons[0].contains("doesn't match the recipe's SHA-256"), "{reasons:?}");
+    assert!(
+        reasons[0].contains("doesn't match the recipe's checksum"),
+        "{reasons:?}"
+    );
 
     let world = installed(&sha256(VENDORS_FILE)).await;
     let provider = world.built().await;

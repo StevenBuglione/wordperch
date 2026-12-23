@@ -1,0 +1,19 @@
+[package]
+name = "wordperch-harness-antigravity"
+description = "Antigravity CLI as a WordPerch harness: chat and reading tasks over ACP, with its own sign-in and model list."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wordperch-harness.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
