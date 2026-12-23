@@ -2,9 +2,9 @@
 """The large-library gate names each path that is over its ceiling (#77)."""
 import pathlib
 import sys
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "tools/dev"), str(ROOT / "tests/integration")]
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
 import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import unittest  # noqa: E402
 
 from large_library import CEILINGS, over  # noqa: E402

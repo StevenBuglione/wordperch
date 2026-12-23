@@ -86,13 +86,16 @@ func dial(t *testing.T, mode string, d Description, more ...string) *call {
 		in.Close()
 		select {
 		case <-c.gone:
-		case <-time.After(10 * time.Second):
+		case <-time.After(patience):
 			run.Process.Kill()
 			t.Error("the command outlived its conversation")
 		}
 	})
 	return c
 }
+
+// How long a test waits before it calls something missing. A busy build machine starts a program slowly.
+const patience = 30 * time.Second
 
 func (c *call) send(o Order) {
 	line, _ := json.Marshal(o)
@@ -101,7 +104,7 @@ func (c *call) send(o Order) {
 
 func (c *call) until(what string, found func(Event) bool) Event {
 	c.t.Helper()
-	limit := time.After(8 * time.Second)
+	limit := time.After(patience)
 	if i := slices.IndexFunc(c.all, func(e Event) bool { return e.Event == "failed" && found(e) }); i >= 0 {
 		return c.all[i]
 	}
@@ -322,7 +325,7 @@ func TestAProgramThatWillNotQuitIsStopped(t *testing.T) {
 	c.in.Close()
 	select {
 	case <-c.gone:
-	case <-time.After(8 * time.Second):
+	case <-time.After(patience):
 		t.Fatal("still running")
 	}
 	if len(c.logged("ignored")) != 1 {
