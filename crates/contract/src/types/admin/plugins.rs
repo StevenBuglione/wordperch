@@ -46,6 +46,12 @@ pub struct PluginInfo {
         description = "The vendor's program an AI plugin runs in the sandbox. Shown to the owner before approval."
     )]
     pub runs: Option<PluginProgram>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Why a signed block list stopped this version. It doesn't run and can't be approved."
+    )]
+    pub blocked: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
