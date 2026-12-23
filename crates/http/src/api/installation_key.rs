@@ -1,7 +1,7 @@
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use rusqlite::Connection;
 use serde::Serialize;
@@ -11,7 +11,6 @@ use wordperch_store::{Store, StoreError, StoreOptions};
 use super::ApiConfig;
 
 const PATIENCE: Duration = Duration::from_mins(2);
-const PAUSE: Duration = Duration::from_millis(20);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -82,20 +81,12 @@ fn prepare(state: &Path, path: &Path) -> Prepared {
     in_turn(&file, path, StoreOptions::default(), PATIENCE)
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "this runs before the server serves anyone, and another process holds the database"
-)]
 fn in_turn(file: &Path, path: &Path, options: StoreOptions, patience: Duration) -> Prepared {
-    let begun = Instant::now();
-    loop {
-        match make(file, path, options) {
-            Ok(prepared) => return prepared,
-            Err(error) if error.is_busy() && !missing(path) => return Prepared::Kept,
-            Err(error) if error.is_busy() && begun.elapsed() < patience => std::thread::sleep(PAUSE),
-            Err(error) => return Prepared::Refused(error.to_string()),
-        }
-    }
+    wordperch_store::block_until_free(patience, || match make(file, path, options) {
+        Err(error) if error.is_busy() && !missing(path) => Ok(Prepared::Kept),
+        made => made,
+    })
+    .unwrap_or_else(|error| Prepared::Refused(error.to_string()))
 }
 
 fn make(file: &Path, path: &Path, options: StoreOptions) -> Result<Prepared, StoreError> {
