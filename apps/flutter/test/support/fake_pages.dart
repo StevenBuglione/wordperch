@@ -1,0 +1,127 @@
+import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/notebook/pages_remote.dart';
+import 'package:wordperch_playground/domain/notebook/block.dart';
+import 'package:wordperch_playground/domain/notebook/journal.dart';
+import 'package:wordperch_playground/domain/notebook/note_page.dart';
+
+class FakePages implements PagesRemote {
+  final pages = <String, NotePage>{};
+  final seen = <String>[];
+  bool offline = false, dropReply = false;
+  int? refuse;
+  final past = <PastChange>[];
+  final undone = <String>[];
+
+  void _reach() {
+    if (offline) throw const ApiFailure(0, 'offline');
+  }
+
+  void elsewhere(String id, List<PageBlock> blocks) {
+    final page = pages[id]!;
+    pages[id] = page.copy(
+      card: page.card.having({'revision': page.revision + 1}),
+      blocks: blocks,
+    );
+  }
+
+  @override
+  Future<Edited> create(PageCard card, String operation) async {
+    _reach();
+    final page = pages[card.id] ??= NotePage(
+      card: card.having(const {'revision': 1}),
+    );
+    return (card: page.card, change: 'made', blocks: page.blocks);
+  }
+
+  @override
+  Future<Edited> edit(String id, Map<String, dynamic> body) async {
+    _reach();
+    final page = pages[id];
+    if (page == null) throw const ApiFailure(404, 'notebook_page_not_found');
+    final operation = body['operationId'] as String;
+    if (seen.contains(operation)) {
+      return (card: page.card, change: operation, blocks: page.blocks);
+    }
+    if (refuse case final status?) throw ApiFailure(status, 'refused');
+    if (body['revision'] != page.revision) {
+      throw const ApiFailure(409, 'notebook_changed');
+    }
+    seen.add(operation);
+    var blocks = [...page.blocks];
+    var card = page.card.having({'revision': page.revision + 1});
+    for (final op
+        in (body['operations'] as List).cast<Map<String, dynamic>>()) {
+      int place() {
+        final beside = op['after'] ?? op['before'];
+        final at = blocks.indexWhere((block) => block.id == beside);
+        return beside == null
+            ? blocks.length
+            : op['after'] == null
+            ? at
+            : at + 1;
+      }
+
+      switch (op['type']) {
+        case 'insert':
+          blocks.insert(
+            place(),
+            PageBlock.fromJson(op['block'] as Map<String, dynamic>),
+          );
+        case 'change':
+          final at = blocks.indexWhere((block) => block.id == op['block']);
+          blocks[at] = blocks[at].copy(
+            text: op['text'] as String?,
+            byAgent: false,
+          );
+        case 'move':
+          final moved = blocks.firstWhere((block) => block.id == op['block']);
+          blocks.remove(moved);
+          blocks.insert(place(), moved);
+        case 'remove':
+          blocks = [
+            for (final block in blocks)
+              if (block.id != op['block']) block,
+          ];
+        case 'title':
+          card = card.having({'title': op['title']});
+      }
+    }
+    final next = pages[id] = page.copy(card: card, blocks: blocks);
+    if (dropReply) {
+      dropReply = false;
+      throw const ApiFailure(0, 'lost');
+    }
+    return (card: next.card, change: operation, blocks: next.blocks);
+  }
+
+  @override
+  Future<NotePage> read(String page) async {
+    _reach();
+    return pages[page] ?? (throw const ApiFailure(404, 'gone'));
+  }
+
+  @override
+  Future<String> delete(String page) async {
+    pages.remove(page);
+    return 'deleted';
+  }
+
+  @override
+  Future<List<PastChange>> history(String page) async => past;
+
+  @override
+  Future<Undoing> undo(String change) async {
+    _reach();
+    undone.add(change);
+    return (pages: const <String>[], kept: 0);
+  }
+
+  @override
+  Future<Found> find({String? words, String? book, String? before}) async =>
+      (pages: const <PageCard>[], next: null);
+  @override
+  Future<NotebookHome> home() async => const NotebookHome();
+  @override
+  Future<Journal> journal(String book, {String? before}) async =>
+      Journal(book: book);
+}
