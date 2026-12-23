@@ -156,6 +156,7 @@ class SampleOwner {
       return market.reply(method, path, input);
     }
     if (path.startsWith('admin/plugins') ||
+        path == 'admin/plugin-developer' ||
         path.startsWith('admin/plugin-registries')) {
       return plugins.reply(method, path, input);
     }

@@ -8,18 +8,6 @@ pub const AUTOMATIC_BY_DEFAULT: bool = false;
 const AUTOMATIC: &str = "plugins.automatic_updates";
 const CONNECTOR: &str = "plugins.connector.";
 const RECENT: i64 = 20;
-const ORIGIN: [&str; 10] = [
-    "plugin_id",
-    "registry_id",
-    "registry_url",
-    "version",
-    "sha256",
-    "key_id",
-    "publisher",
-    "permissions_json",
-    "approved_at",
-    "manifest_digest",
-];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Previous {
@@ -101,28 +89,36 @@ pub(crate) fn forget(store: &Store, plugin: &str) -> Result<(), StoreError> {
 }
 
 pub(crate) fn origin(store: &Store, plugin: &str) -> Result<Option<String>, StoreError> {
-    let fields: Vec<String> = ORIGIN.iter().map(|name| format!("'{name}', {name}")).collect();
-    let sql = format!(
-        "SELECT json_object({}) FROM plugin_registry_install WHERE plugin_id = ?",
-        fields.join(", ")
-    );
-    store.read(|db| Ok(db.query_row(&sql, [plugin], |row| row.get(0)).optional()?))
+    store.read(|db| {
+        let found = db.query_row(
+            "SELECT json_object(
+               'plugin_id', plugin_id, 'registry_id', registry_id, 'registry_url', registry_url,
+               'version', version, 'sha256', sha256, 'key_id', key_id, 'publisher', publisher,
+               'permissions_json', permissions_json, 'approved_at', approved_at,
+               'manifest_digest', manifest_digest)
+             FROM plugin_registry_install WHERE plugin_id = ?",
+            [plugin],
+            |row| row.get(0),
+        );
+        Ok(found.optional()?)
+    })
 }
 
 pub(crate) fn restore_origin(store: &Store, plugin: &str, origin: Option<&str>) -> Result<(), StoreError> {
-    let fields: Vec<String> = ORIGIN
-        .iter()
-        .map(|name| format!("json_extract(?1, '$.{name}')"))
-        .collect();
-    let sql = format!(
-        "INSERT INTO plugin_registry_install({}) SELECT {}",
-        ORIGIN.join(", "),
-        fields.join(", ")
-    );
     store.write(|db| {
         db.execute("DELETE FROM plugin_registry_install WHERE plugin_id = ?", [plugin])?;
         if let Some(origin) = origin {
-            db.execute(&sql, [origin])?;
+            db.execute(
+                "INSERT INTO plugin_registry_install(
+                   plugin_id, registry_id, registry_url, version, sha256, key_id, publisher,
+                   permissions_json, approved_at, manifest_digest)
+                 SELECT json_extract(?1, '$.plugin_id'), json_extract(?1, '$.registry_id'),
+                   json_extract(?1, '$.registry_url'), json_extract(?1, '$.version'),
+                   json_extract(?1, '$.sha256'), json_extract(?1, '$.key_id'),
+                   json_extract(?1, '$.publisher'), json_extract(?1, '$.permissions_json'),
+                   json_extract(?1, '$.approved_at'), json_extract(?1, '$.manifest_digest')",
+                [origin],
+            )?;
         }
         Ok(())
     })

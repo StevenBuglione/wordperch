@@ -115,10 +115,10 @@ void main() {
     (t) async {
       await show(t, (api) => body(PluginsBody(api, powers: store)));
       expect(find.text('Open Library'), findsOneWidget);
+      expect(find.text('Claude'), findsOneWidget);
       expect(find.text(words.marketStoreOpen), findsOneWidget);
       for (final absent in [
         'ChatGPT',
-        'Claude',
         'Stump',
         words.marketGet,
         words.marketUpdates,
@@ -138,7 +138,7 @@ void main() {
       words.marketUpdates,
       words.marketCustom,
     ]) {
-      expect(find.text(present), findsOneWidget, reason: present);
+      expect(find.text(present), findsWidgets, reason: present);
     }
     expect(find.text(words.marketGet), findsWidgets);
     expect(find.text(words.marketStoreOpen), findsNothing);

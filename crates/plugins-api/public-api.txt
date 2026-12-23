@@ -71,8 +71,37 @@ library::trait Library
 library::trait Library::fn book (& self , caller : & Caller , id : & str) -> Option < BookFacts >
 macro plugins_contract
 manifest::const LIBRARY_READ: & str
+market::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Decision { Rejected , Later , }
+market::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum SetupState { Running , Stopped , Ready , }
+market::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct ShelfSource { pub folder : Option < PathBuf > , pub turned_on : Vec < String > , }
+market::# [derive (Debug , Clone , Default , PartialEq)] pub struct Offers { pub offers : Vec < Offer > , pub unread : Vec < MarketplaceUnread > , }
+market::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Changed { pub kind : PluginUpdateKind , pub id : String , pub name : String , pub from : Option < String > , pub to : String , pub how : PluginChangeHow , }
+market::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Connector { pub plugin : String , pub program : String , pub name : String , pub icon : String , }
+market::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Setup { pub plugin : String , pub program : String , pub asked_by : Option < String > , pub state : SetupState , pub problem : Option < String > , }
+market::# [derive (Debug , Clone , PartialEq)] pub struct Offer { pub item : MarketplaceItem , pub program : Option < String > , }
+market::trait Market< D : Db >
+market::trait Market< D : Db >::fn adopt (& self , programs : & [String]) -> impl Future < Output = Result < Vec < String > , Error < D :: Failure > > > + Send
+market::trait Market< D : Db >::fn automatic (& self) -> Result < bool , Error < D :: Failure > >
+market::trait Market< D : Db >::fn connectors (& self) -> Result < Vec < Connector > , Error < D :: Failure > >
+market::trait Market< D : Db >::fn decide (& self , kind : PluginUpdateKind , id : & str , version : & str , decision : Option < Decision > ,) -> Result < () , Error < D :: Failure > >
+market::trait Market< D : Db >::fn decision (& self , kind : PluginUpdateKind , id : & str , version : & str) -> Result < Option < Decision > , Error < D :: Failure > >
+market::trait Market< D : Db >::fn forget_setup (& self , plugin : & str) -> Result < () , Error < D :: Failure > >
+market::trait Market< D : Db >::fn get (& self , id : & str , request : & MarketplaceGet , how : PluginChangeHow ,) -> impl Future < Output = Result < PluginInfo , Error < D :: Failure > > > + Send
+market::trait Market< D : Db >::fn go_back (& self , id : & str) -> impl Future < Output = Result < PluginInfo , Error < D :: Failure > > > + Send
+market::trait Market< D : Db >::fn new (store : Arc < D :: Store > , host : Self :: Host , registries : Self :: Registries , shelf : ShelfSource) -> Self
+market::trait Market< D : Db >::fn note (& self , change : & Changed) -> Result < () , Error < D :: Failure > >
+market::trait Market< D : Db >::fn offers (& self) -> impl Future < Output = Result < Offers , Error < D :: Failure > > > + Send
+market::trait Market< D : Db >::fn recent (& self) -> Result < Vec < PluginChange > , Error < D :: Failure > >
+market::trait Market< D : Db >::fn refresh_blocks (& self) -> impl Future < Output = Result < () , Error < D :: Failure > > > + Send
+market::trait Market< D : Db >::fn save_setup (& self , setup : & Setup) -> Result < () , Error < D :: Failure > >
+market::trait Market< D : Db >::fn set_automatic (& self , on : bool) -> Result < () , Error < D :: Failure > >
+market::trait Market< D : Db >::fn setups (& self) -> Result < Vec < Setup > , Error < D :: Failure > >
+market::trait Market< D : Db >::fn updates (& self) -> impl Future < Output = Result < Vec < PluginUpdate > , Error < D :: Failure > > > + Send
+market::trait Market< D : Db >::type type Host ;
+market::trait Market< D : Db >::type type Registries ;
 pub use host :: { Host , HostError , Inspected , InvalidPlugin } ;
 pub use library :: { BookFacts , Caller , Library } ;
+pub use market :: Market ;
 pub use registry :: Registries ;
 pub use running :: { CALL_TIMEOUT , CallError , LOOKUP_TIMEOUT , RENDER_TIMEOUT , Running } ;
 registry::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Failure { pub code : & 'static str , # [serde (skip)] pub status : u16 , pub detail : String , }

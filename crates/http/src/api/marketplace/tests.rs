@@ -31,7 +31,9 @@ const CLAUDE: &str = "wordperch-claude";
 const DOWNLOAD: &str = "/vendor/claude";
 
 fn shelf() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/shelf")
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../plugins")
+        .join("shelf")
 }
 
 fn passing() -> SmokeFn {

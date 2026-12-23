@@ -194,7 +194,9 @@ mod tests {
     use super::*;
 
     fn repository() -> PathBuf {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins/shelf")
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../plugins")
+            .join("shelf")
     }
 
     fn copied() -> tempfile::TempDir {

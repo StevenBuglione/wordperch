@@ -206,6 +206,18 @@ class SampleMarket {
     }
   }
 
+  SampleMarket() {
+    for (final item in _items) {
+      final program = item['program'];
+      if (program is! Json || program['id'] == 'codex') continue;
+      final version = program['id'] == 'claude' ? '2.1.4' : '2.1.9';
+      item
+        ..['state'] = 'INSTALLED'
+        ..['installed'] = '1.0.0'
+        ..['program'] = {...program, 'accepted': true, 'installed': version};
+    }
+  }
+
   Json? reply(String method, String path, Object? input) {
     final parts = path.split('/');
     if (parts[1] == 'plugin-updates') return _updates(method, parts, input);

@@ -53,7 +53,7 @@ Plugins and AI programs share one page and the same rules.
 
 The earlier decision was "Not now: every update is the owner's action". The reason was that a stolen signing key could otherwise push code. It changed because updates by hand mean most servers stay on old versions, and because each part of the risk now has its own limit: only reviewed items, nothing that asks for more, a check before replacing, going back, and a block list.
 
-The job exists and is **off**. One switch on the Updates page turns it on, and `AUTOMATIC_BY_DEFAULT` in [`market.rs`](../../../crates/plugins-api/src/market.rs) holds the default. It runs between 1 and 6 in the server's own time zone, only after 45 minutes in which nobody read and no AI worked. A version that fails isn't tried again until the server restarts or a newer one arrives.
+The job exists and is **off**. One switch on the Updates page turns it on, and `AUTOMATIC_BY_DEFAULT` in [`versions.rs`](../../../crates/plugins/src/versions.rs) holds the default. It runs between 1 and 6 in the server's own time zone, only after 45 minutes in which nobody read and no AI worked. A version that fails isn't tried again until the server restarts or a newer one arrives.
 
 This also covers AI programs. They used to update once a day; now a working program is replaced only by the admin or with this switch on. `WORDPERCH_AGENT_UPDATES=manual` still turns off the daily check.
 
