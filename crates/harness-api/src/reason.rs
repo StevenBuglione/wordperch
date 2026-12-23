@@ -3,6 +3,8 @@ pub const UNKNOWN: &str = "other";
 const SKIPPED: usize = 4;
 
 const OPEN: &str = "open";
+const ANOTHER_TOOL: &str = "another_tool";
+const ONLY_ANOTHER_TOOL: &str = "only_another_tool";
 
 pub const SETTINGS: [&str; 10] = [
     "claude_code_version",
@@ -17,7 +19,46 @@ pub const SETTINGS: [&str; 10] = [
     "plugins",
 ];
 
-pub const REASONS: [(&str, &str); 106] = [
+const PROGRAM_TOOLS: [&str; 36] = [
+    "ask_custom_permission",
+    "ask_permission",
+    "ask_question",
+    "browser_subagent",
+    "call_mcp_tool",
+    "command_status",
+    "define_subagent",
+    "delete_file",
+    "edit_file",
+    "execute_browser_javascript",
+    "find_by_name",
+    "generate_image",
+    "grep_search",
+    "invoke_subagent",
+    "list_dir",
+    "list_permissions",
+    "list_resources",
+    "manage_inbox",
+    "manage_subagents",
+    "manage_task",
+    "multi_replace_file_content",
+    "open_browser_url",
+    "read_browser_page",
+    "read_file",
+    "read_resource",
+    "read_url_content",
+    "replace_file_content",
+    "run_command",
+    "schedule",
+    "search_web",
+    "send_command_input",
+    "send_message",
+    "update_steps",
+    "view_file",
+    "write_file",
+    "write_to_file",
+];
+
+pub const REASONS: [(&str, &str); 107] = [
     ("started with more than WordPerch allows", OPEN),
     ("sent something WordPerch doesn't know", "unknown_form"),
     ("sent something before it said how it started", "too_early"),
@@ -36,7 +77,8 @@ pub const REASONS: [(&str, &str); 106] = [
     ("stopped", "stopped"),
     ("used something other than a reply", "not_a_reply"),
     ("used something other than WordPerch's tools", "not_a_tool_of_ours"),
-    ("used a tool that isn't WordPerch's", "another_tool"),
+    ("used a tool that isn't WordPerch's", ANOTHER_TOOL),
+    ("only tried a tool that isn't WordPerch's", ONLY_ANOTHER_TOOL),
     ("printed a line that is not an event", "not_an_event"),
     ("printed an unexpected event", "unexpected_event"),
     ("sent an item without a body", "empty_item"),
@@ -158,8 +200,13 @@ pub fn reason(detail: &str) -> &'static str {
 }
 
 pub fn setting(detail: &str) -> Option<&'static str> {
-    let (_, told) = detail.split_once(": ").filter(|_| reason(detail) == OPEN)?;
-    let known = SETTINGS.into_iter().find(|name| *name == told);
+    let (_, told) = detail.split_once(": ")?;
+    let known: &[&'static str] = match reason(detail) {
+        OPEN => &SETTINGS,
+        ANOTHER_TOOL | ONLY_ANOTHER_TOOL => &PROGRAM_TOOLS,
+        _ => return None,
+    };
+    let known = known.iter().copied().find(|name| *name == told);
     Some(known.unwrap_or(UNKNOWN))
 }
 
@@ -200,6 +247,35 @@ mod tests {
         ] {
             assert_eq!(setting(&detail), name, "{detail}");
         }
+    }
+
+    #[test]
+    fn a_programs_own_tool_is_named_only_from_the_list() {
+        let used = "used a tool that isn't WordPerch's";
+        for (detail, name) in [
+            (format!("{used}: run_command"), Some("run_command")),
+            (format!("Antigravity {used}: call_mcp_tool"), Some("call_mcp_tool")),
+            (
+                "only tried a tool that isn't WordPerch's: write_file".to_owned(),
+                Some("write_file"),
+            ),
+            (format!("{used}: rm Elinor"), Some(UNKNOWN)),
+            (used.to_owned(), None),
+        ] {
+            assert_eq!(setting(&detail), name, "{detail}");
+        }
+        assert_eq!(reason(&format!("{used}: run_command")), ANOTHER_TOOL);
+    }
+
+    #[test]
+    fn every_tool_antigravitys_plugin_names_is_listed() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let source = std::fs::read_to_string(root.join("plugins/harnesses/antigravity/src/lib.rs")).unwrap();
+        let (_, tools) = source.split_once("const OWN_TOOLS").unwrap();
+        let (_, tools) = tools.split_once("= [").unwrap();
+        let (tools, _) = tools.split_once("];").unwrap();
+        let named: Vec<&str> = tools.split('"').skip(1).step_by(2).collect();
+        assert_eq!(named, PROGRAM_TOOLS);
     }
 
     #[test]

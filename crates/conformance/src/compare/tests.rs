@@ -113,6 +113,14 @@ fn shelf_and_font_ids_are_identifiers() {
 }
 
 #[test]
+fn how_full_the_test_machines_disk_is_does_not_count() {
+    let alert = |kind: &str, name: &str| norm(&json!({"kind": kind, "subject": "", "name": name}));
+    assert_eq!(alert("disk_full", "93%"), alert("disk_full", "94%"));
+    assert_ne!(alert("disk_full", "93%"), alert("backup_failed", "93%"));
+    assert_ne!(alert("backup_failed", "one"), alert("backup_failed", "two"));
+}
+
+#[test]
 fn error_codes_stay_as_they_are() {
     for code in ["owner_exists", "request_rate_limited", "display_pairing_invalid"] {
         assert_eq!(norm(&json!({"code": code})), json!({"code": code}));
