@@ -28,6 +28,7 @@ class ChatGroupView extends StatelessWidget {
     this.group, {
     required this.now,
     required this.first,
+    required this.roomy,
     required this.opened,
     required this.open,
     required this.enter,
@@ -40,7 +41,7 @@ class ChatGroupView extends StatelessWidget {
   final ChatRooms rooms;
   final ChatGroup group;
   final DateTime now;
-  final bool first;
+  final bool first, roomy;
   final ValueNotifier<Object?> opened;
   final ValueChanged<SavedChat> open;
   final ValueChanged<ChatRoom> enter;
@@ -57,12 +58,18 @@ class ChatGroupView extends StatelessWidget {
         : first
         ? (wide * .31).clamp(104.0, 128.0)
         : (wide * .25).clamp(84.0, 104.0);
-    final face = group.face;
+    final alone = group.books.isEmpty;
+    final face = group.showing(
+      alone
+          ? 3
+          : roomy
+          ? 2
+          : 0,
+    );
     final lead = face.lead;
-    final shown = 1 + face.pinned.length;
+    final shown = 1 + face.next.length + face.pinned.length;
     final rest = rooms.more(book, held: shown + face.rest, shown: shown);
     final session = rooms.desk.session;
-    final alone = group.books.isEmpty;
     final go = room == null ? () => open(lead) : () => enter(room);
     Widget actions(SavedChat chat, Widget child) => ChatActions(
       rooms,
@@ -74,79 +81,101 @@ class ChatGroupView extends StatelessWidget {
       label: ChatLine.label(context, chat, now),
       child: child,
     );
-    Widget line(SavedChat chat, {bool leading = false}) => actions(
-      chat,
-      Padding(
-        padding: EdgeInsets.symmetric(vertical: leading ? 4 : 5),
-        child: ChatLine(
+    Widget line(SavedChat chat, {bool leading = false, int lines = 3}) =>
+        actions(
           chat,
-          now,
-          leading: leading,
-          timed: alone || !identical(chat, lead),
-          snug: !alone && !large,
-          lines: 3,
-        ),
-      ),
-    );
-    final caption = Press(
-      bookLine(context, group.books),
-      go,
-      Padding(
-        padding: EdgeInsets.only(bottom: first ? 4 : 2),
-        child: Row(
-          children: [
-            Expanded(
+          Padding(
+            padding: EdgeInsets.symmetric(
+              vertical: alone
+                  ? 7
+                  : leading
+                  ? 4
+                  : 5,
+            ),
+            child: ChatLine(
+              chat,
+              now,
+              leading: leading,
+              timed: alone || !identical(chat, lead),
+              snug: !alone && !large,
+              lines: lines,
+            ),
+          ),
+        );
+    final caption = alone
+        ? Semantics(
+            header: true,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: first ? 4 : 2),
+              child: text(
+                w.chatsAboutNoBook,
+                14,
+                color: Tones.of(context).coverCaption,
+                tracking: -.1,
+                lines: 1,
+              ),
+            ),
+          )
+        : Press(
+            bookLine(context, group.books),
+            go,
+            Padding(
+              padding: EdgeInsets.only(bottom: first ? 4 : 2),
               child: Row(
                 children: [
-                  Flexible(
-                    child: text(
-                      bookLine(context, group.books),
-                      14,
-                      color: Tones.of(context).coverCaption,
-                      tracking: -.1,
-                      lines: 1,
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: text(
+                            bookLine(context, group.books),
+                            14,
+                            color: Tones.of(context).coverCaption,
+                            tracking: -.1,
+                            lines: 1,
+                          ),
+                        ),
+                        if (room != null) ...[
+                          gap(3),
+                          WpGlyph(
+                            Icons.chevron_right,
+                            size: MediaQuery.textScalerOf(
+                              context,
+                            ).scale(13).clamp(13, 21),
+                            color: Tones.of(context).coverCaption,
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  if (room != null) ...[
-                    gap(3),
-                    WpGlyph(
-                      Icons.chevron_right,
-                      size: MediaQuery.textScalerOf(
-                        context,
-                      ).scale(13).clamp(13, 21),
-                      color: Tones.of(context).coverCaption,
+                  if (!large) ...[
+                    gap(10),
+                    text(
+                      chatTime(context, lead.at, now),
+                      14,
+                      color: muted,
+                      tracking: -.05,
+                      lines: 1,
                     ),
                   ],
                 ],
               ),
             ),
-            if (!large) ...[
-              gap(10),
-              text(
-                chatTime(context, lead.at, now),
-                14,
-                color: muted,
-                tracking: -.05,
-                lines: 1,
-              ),
-            ],
-          ],
-        ),
-      ),
-      grow: false,
-      radius: 8,
-    );
+            grow: false,
+            radius: 8,
+          );
     final more = [
       w.aiChatsMore(rest),
       if (face.drafts > 0) w.aiChatsMoreDrafts(face.drafts, face.drafts),
       if (face.unread > 0) w.aiChatsMoreUnread(face.unread, face.unread),
     ];
     final lines = [
-      line(lead, leading: first),
+      line(lead, leading: first, lines: roomy && face.next.isNotEmpty ? 2 : 3),
       if (spread)
         for (final chat in group.chats)
-          if (!identical(chat, lead)) line(chat),
+          if (!identical(chat, lead)) line(chat, lines: alone ? 2 : 3),
       if (!spread) ...[
+        for (final chat in face.next) line(chat, lines: alone ? 2 : 1),
         for (final chat in face.pinned)
           actions(
             chat,
@@ -188,7 +217,7 @@ class ChatGroupView extends StatelessWidget {
     if (alone) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: lines,
+        children: [caption, ...lines],
       );
     }
     final cover = Press(

@@ -181,15 +181,7 @@ void main() {
           await back();
           await visit('Notebook', find.text('Notebook'));
           await visit('Search', find.text('Search'));
-          await tester.tap(find.text('Chats').hitTestable().first);
-          await settle();
-          await visit(
-            'Chats',
-            find.byWidgetPredicate(
-              (widget) =>
-                  widget is Semantics && widget.properties.label == 'All chats',
-            ),
-          );
+          await visit('Chats', find.text('Chats'));
           await visit('A book in Chats', find.text('A World of Tides'));
           await visit('A chat', find.text('Rivers that run backwards'));
           expect(found, isEmpty);

@@ -1214,6 +1214,7 @@ class ReaderStrings {
   String careSince(Object? v1) => _language == 'es' ? "Detectado: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîŕšţ ñöţîçéđ: $v1 ŏñé⟧" : "First noticed: $v1";
   String careUpdate(Object? v1) => _language == 'es' ? "WordPerch $v1 ya está disponible" : kDebugMode && _language == 'en-XA' ? "⟦ŴöŕđÞéŕçĥ $v1 îš åʋåîļåƀļé ŏñé ţŵŏ⟧" : "WordPerch $v1 is available";
   String get careUpdateNote => _language == 'es' ? "Los lectores pueden seguir igual. Actualiza cuando te venga bien." : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđéŕš çåñ çåŕŕý öñ åš ţĥéý åŕé. Ûþđåţé ŵĥéñ îţ šûîţš ýöû. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Readers can carry on as they are. Update when it suits you.";
+  String get chatsAboutNoBook => _language == 'es' ? "Sin libro" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ åƀöûţ å ƀööķ ŏñé ţ⟧" : "Not about a book";
   String get client1Note => _language == 'es' ? "1 nota" : kDebugMode && _language == 'en-XA' ? "⟦1 ñöţé ŏñ⟧" : "1 note";
   String get client1Place => _language == 'es' ? "1 posición" : kDebugMode && _language == 'en-XA' ? "⟦1 þļåçé ŏñ⟧" : "1 place";
   String get clientAIAccountsAndPermissions => _language == 'es' ? "Cuentas y permisos de IA" : kDebugMode && _language == 'en-XA' ? "⟦ÅÎ åççöûñţš åñđ þéŕɱîššîöñš ŏñé ţŵŏ⟧" : "AI accounts and permissions";

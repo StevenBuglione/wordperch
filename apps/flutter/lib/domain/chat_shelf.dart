@@ -173,7 +173,9 @@ class ChatGroup {
   DateTime get at =>
       chats.map((c) => c.at).reduce((a, b) => a.isAfter(b) ? a : b);
 
-  GroupFace get face {
+  GroupFace get face => showing(0);
+
+  GroupFace showing(int more) {
     int rank(SavedChat chat) => chat.begun
         ? 0
         : chat.draft != null
@@ -191,10 +193,17 @@ class ChatGroup {
     });
     final others = chats.where((chat) => !identical(chat, lead));
     final kept = [...others.where((chat) => chat.pinned)];
-    final rest = others.where((chat) => !chat.pinned);
+    final loose = [...others.where((chat) => !chat.pinned)]
+      ..sort((a, b) {
+        final order = rank(a) - rank(b);
+        return order != 0 ? order : b.at.compareTo(a.at);
+      });
+    final next = loose.take(more).toList();
+    final rest = loose.skip(more);
     final drafts = rest.where((chat) => chat.draft != null).length;
     return (
       lead: lead,
+      next: next,
       pinned: kept,
       rest: rest.length,
       drafts: drafts,
@@ -205,6 +214,7 @@ class ChatGroup {
 
 typedef GroupFace = ({
   SavedChat lead,
+  List<SavedChat> next,
   List<SavedChat> pinned,
   int rest,
   int drafts,
