@@ -1451,6 +1451,22 @@
     "en": "Tap the mic to speak.\nEnding clears this chat.",
     "es": "Toca el micrófono para hablar.\nAl terminar, el chat se borra."
   },
+  "voiceLivePrivacy": {
+    "en": "The mic stays on until you mute or end.\nEnding clears this chat.",
+    "es": "El micrófono sigue activo hasta que lo silencies o termines.\nAl terminar, el chat se borra."
+  },
+  "voiceAnsweringLive": {
+    "en": "Answering. Talk to interrupt.",
+    "es": "Respondiendo. Habla para interrumpir."
+  },
+  "voiceMuted": {
+    "en": "You're muted. Unmute to talk.",
+    "es": "Tu micrófono está silenciado. Actívalo para hablar."
+  },
+  "voiceUnmute": {
+    "en": "Unmute",
+    "es": "Activar micrófono"
+  },
   "phoneVoiceType": {
     "en": "Type a question",
     "es": "Escribe una pregunta"
