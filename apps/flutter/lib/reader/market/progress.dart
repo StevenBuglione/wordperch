@@ -97,7 +97,9 @@ class InstallProgress extends StatelessWidget {
                 child: ProgressLine(progress, item.name_),
               ),
             const SizedBox(height: 12),
-            for (final (i, step) in progress.steps.indexed) _Step(i + 1, step),
+            for (final (i, step) in progress.steps.indexed)
+              if (!item.isUpdating || step.step != MarketplaceStepName.signIn)
+                _Step(i + 1, step),
           ],
         ),
       ),

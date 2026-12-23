@@ -227,7 +227,7 @@ where
     assert_eq!(statuses.len(), 1);
     assert_eq!(
         (status.handle.as_str(), status.state.as_str(), status.title.as_str()),
-        (handle.as_str(), "linked", "Codex sign-in")
+        (handle.as_str(), "linked", "ChatGPT sign-in")
     );
     assert_eq!(opened("opened", NOW)?, Some(("first".to_owned(), true)));
     assert!(!replace("replace from an older secret", "older", "second", NOW + 1)?);

@@ -106,7 +106,7 @@ class OwnerIntelligence extends StatelessWidget {
             if (asks('codexOperator', 'codexOffered')) ...[
               section(context.words.adminCodexOperator),
               gate(
-                'Allow the operator’s ChatGPT plan through Codex',
+                'Allow the operator’s ChatGPT plan',
                 'codexOperator',
                 value['codexOffered'] == true,
                 codexTerms,
@@ -115,7 +115,7 @@ class OwnerIntelligence extends StatelessWidget {
             if (!phone || operator) ...[
               section(context.words.adminVoiceAgents),
               gate(
-                'Allow the operator’s ChatGPT voice through Codex',
+                'Allow the operator’s ChatGPT voice',
                 'codexVoice',
                 operator,
                 voiceTerms,

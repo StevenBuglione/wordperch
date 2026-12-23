@@ -137,7 +137,7 @@ fn told(failure: &wordperch_harness_api::Failure) -> (OpenCodeProblem, String) {
         | Problem::Quota => OpenCodeProblem::Failed,
     };
     let detail = failure.detail.as_deref().unwrap_or("didn't answer");
-    (problem, format!("OpenCode {detail}"))
+    (problem, format!("OpenRouter's program {detail}"))
 }
 
 fn read_log(process: &ContainerProcess, log: Arc<Log>) {
@@ -267,7 +267,7 @@ impl OpenCodeContainers {
         if labels.get(PROGRAM_LABEL).map(String::as_str) != Some(PROGRAM) {
             return Err(OpenCodeFailure::new(
                 OpenCodeProblem::Sandbox,
-                "The image is not an OpenCode recipe image",
+                "The image is not an OpenRouter recipe image",
             ));
         }
         let cleanup = Cleanup::default();

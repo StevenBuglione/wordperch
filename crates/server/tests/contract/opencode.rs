@@ -48,8 +48,8 @@ fn declaration() -> Declaration {
             "With Free models only on, WordPerch checks that the endpoint's every price is zero before sending. \
              Turned off, a zero-retention endpoint answers from your own credits, within the limits you set. A key \
              without a credit limit is refused.",
-            "The passages go through OpenCode to OpenRouter and the one endpoint WordPerch names. Your key stays in \
-             your vault on this server and never enters OpenCode.",
+            "The passages go through the AI sandbox on this server to OpenRouter and the one endpoint WordPerch names. Your key stays in \
+             your vault on this server and never enters the sandbox.",
             "OpenRouter's terms and the model provider's terms apply to your account and its use. OpenCode runs \
              unmodified.",
             "Create a key with a credit limit on OpenRouter and paste it here. Removing it here doesn't disable it on \
@@ -61,7 +61,7 @@ fn declaration() -> Declaration {
         branding: Some(Branding {
             monogram: "OR".into(),
             site: Some("openrouter.ai".into()),
-            via: Some("OpenCode".into()),
+            via: None,
         }),
         models: Some(ModelDiscovery {
             source: ModelSource::Configured,
