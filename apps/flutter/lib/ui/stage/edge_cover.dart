@@ -6,37 +6,48 @@ import 'edge_painter.dart';
 import 'look.dart';
 
 class EdgeCover extends StatelessWidget {
-  const EdgeCover(this.cover, this.arrival, this.start, this.wide, {super.key});
+  const EdgeCover(
+    this.cover,
+    this.arrival,
+    this.start,
+    this.geometry, {
+    super.key,
+  });
   final ImageProvider cover;
-  final double arrival, wide;
+  final double arrival;
   final Rect start;
+  final EdgeGeometry geometry;
 
-  static double tilt(double arrival) =>
-      const Interval(.06, .58, curve: Curves.easeInOutCubic).transform(arrival);
-  static double fan(double arrival) =>
-      const Interval(.3, 1, curve: StageLook.settle).transform(arrival);
+  static double turn(double arrival) =>
+      const Interval(.10, .50, curve: Curves.easeInOutCubic).transform(arrival);
+  static double shown(double arrival) =>
+      const Interval(.34, .48).transform(arrival);
+  static double spread(double arrival) =>
+      const Interval(.44, 1, curve: Cubic(.3, .1, .06, 1)).transform(arrival);
 
   @override
   Widget build(BuildContext context) {
-    final turned = tilt(arrival), risen = fan(arrival);
+    final turned = turn(arrival);
     if (turned >= 1) return const SizedBox.shrink();
+    final tall = geometry.radius * 1.07;
     final end = Rect.fromLTWH(
-      StageLook.margin + EdgeGeometry.inset - 4,
-      EdgeGeometry.board - wide / start.width * start.height,
-      wide,
-      wide / start.width * start.height,
+      geometry.root.dx - tall * start.width / start.height / 2,
+      geometry.root.dy - tall,
+      tall * start.width / start.height,
+      tall,
     );
-    final at = Rect.lerp(start, end, risen)!;
     return Positioned.fromRect(
-      rect: at,
+      rect: Rect.lerp(start, end, StageLook.settle.transform(turned))!,
       child: IgnorePointer(
         child: Opacity(
-          opacity: (arrival * 7).clamp(0, 1),
+          opacity:
+              (arrival * 9).clamp(0.0, 1.0) *
+              (1 - const Interval(.86, 1).transform(turned)),
           child: Transform(
-            alignment: Alignment.bottomCenter,
+            alignment: Alignment.center,
             transform: Matrix4.identity()
-              ..setEntry(3, 2, .0011)
-              ..rotateX(-turned * math.pi / 2),
+              ..setEntry(3, 2, .0012)
+              ..rotateY(turned * math.pi / 2),
             child: ClipRRect(
               borderRadius: const BorderRadius.horizontal(
                 left: Radius.circular(4),

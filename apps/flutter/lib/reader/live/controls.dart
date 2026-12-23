@@ -29,6 +29,8 @@ class LiveControls extends StatefulWidget {
     this.talk, {
     required this.tint,
     required this.orb,
+    required this.seat,
+    required this.lift,
     required this.status,
     required this.problem,
     required this.voice,
@@ -41,7 +43,8 @@ class LiveControls extends StatefulWidget {
   });
   final LiveTalk talk;
   final CoverTint tint;
-  final Rect orb;
+  final Rect orb, seat;
+  final double lift;
   final String status, voice;
   final String? problem;
   final VoidCallback? choose;
@@ -69,9 +72,13 @@ class LiveControlsState extends State<LiveControls>
   @override
   void initState() {
     super.initState();
-    if (!widget.introduce) return;
-    folding = Timer(const Duration(milliseconds: 700), () {
-      if (!mounted || !widget.foldable) return;
+    _introduce();
+  }
+
+  void _introduce() {
+    if (!widget.introduce || widget.lift < 1 || !widget.foldable) return;
+    folding = Timer(const Duration(milliseconds: 450), () {
+      if (!mounted || open || !widget.foldable) return;
       widget.met();
       show();
     });
@@ -80,6 +87,7 @@ class LiveControlsState extends State<LiveControls>
   @override
   void didUpdateWidget(LiveControls oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.lift >= 1 && oldWidget.lift < 1) _introduce();
     if (!widget.foldable) {
       if (open) hide();
     } else if (trouble && oldWidget.problem == null) {
@@ -194,8 +202,17 @@ class LiveControlsState extends State<LiveControls>
         curve: _travel,
         builder: (context, orb, _) => AnimatedBuilder(
           animation: unfold,
-          builder: (context, _) =>
-              _whole(context, box.biggest, orb!, still: still),
+          builder: (context, _) => _whole(
+            context,
+            box.biggest,
+            still || widget.lift >= 1
+                ? orb!
+                : MaterialRectCenterArcTween(
+                    begin: widget.seat,
+                    end: orb,
+                  ).lerp(widget.lift.clamp(0, 1)),
+            still: still,
+          ),
         ),
       ),
     );
@@ -231,7 +248,7 @@ class LiveControlsState extends State<LiveControls>
         if (unfold.value > 0)
           _panel(context, size, orb, t, beside: beside, still: still),
         Positioned.fromRect(
-          rect: orb,
+          rect: orb.inflate(math.max(0, (cornerReach - orb.width) / 2)),
           child: Semantics(
             button: true,
             expanded: open,
@@ -246,7 +263,21 @@ class LiveControlsState extends State<LiveControls>
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _toggle,
-              child: LiveOrb(talk.motion, tint: widget.tint, size: orb.width),
+              child: Center(
+                child: Opacity(
+                  opacity: still
+                      ? widget.lift.clamp(0, 1)
+                      : const Interval(
+                          0,
+                          .1,
+                        ).transform(widget.lift.clamp(0, 1)),
+                  child: LiveOrb(
+                    talk.motion,
+                    tint: widget.tint,
+                    size: orb.width,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -299,6 +330,7 @@ class LiveControlsState extends State<LiveControls>
     final said = widget.problem ?? widget.status;
     final state = _tall(said, headline, room, scaler) + (trouble ? 0 : 44);
     final foot = math.max(beside ? widget.orb.height : 52.0, state);
+    final arrow = beside ? widget.orb.height / 2 : foot / 2;
     final tall = 22 + rows * row + (rows - 1) * 18 + 16 + foot + 14;
     final right = size.width - (size.width - wide) / 2;
     final bottom = beside
@@ -355,11 +387,11 @@ class LiveControlsState extends State<LiveControls>
           ),
           Positioned(
             right: inset - 6 + (beside ? widget.orb.width + 6 : 0),
-            bottom: 14 + foot / 2 - 23,
+            bottom: 14 + arrow - 23,
             child: emerge(
               Offset(
                 whole.width - inset - 24 - (beside ? widget.orb.width : 0),
-                whole.height - 14 - foot / 2,
+                whole.height - 14 - arrow,
               ),
               circle(
                 context.words.composerKeepReading,
@@ -376,7 +408,9 @@ class LiveControlsState extends State<LiveControls>
     return Positioned.fromRect(
       rect: at,
       child: Opacity(
-        opacity: still ? unfold.value : (unfold.value * 9).clamp(0, 1),
+        opacity:
+            (still ? unfold.value : (unfold.value * 9).clamp(0, 1)) *
+            const Interval(.6, 1).transform(widget.lift.clamp(0, 1)),
         child: Listener(
           onPointerDown: (_) {
             held = true;

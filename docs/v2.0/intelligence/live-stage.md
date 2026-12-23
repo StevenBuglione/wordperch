@@ -101,19 +101,19 @@ The catalog is `https://wordperch.app/a2ui/stage/1`. Every surface has one compo
 
 ### Passage
 
-The real page. One sentence lights, then lifts out of the page and is set large.
+The real page. One sentence lights, then lifts out of the page and is set as large as the screen allows. When `lit` changes, the sentence moves so that those words come to the middle.
 
 `heading`, `text` (paragraphs separated by a blank line), `quote` (exact words in `text`), `lifted` (boolean), `lit` (words inside the quote to dwell on, or empty), `echo` and `echoFrom` (optional: a second quote that answers the first, and where it's from).
 
 ### Edge
 
-The reader's own book, seen from its edge. It opens from the closed cover. Each line is a slice of the pages read so far, and someone's pages are bright. With two people, the pages they share join into one line.
+The reader's own book, standing on its spine with its pages fanned out. The closed cover turns, becomes the spine and opens. Someone's pages glow and stand out from the rest, with chapter numbers only where they appear. With two people, each has a color from the cover, and the pages they share blend the two. A ribbon marks where the reader is. The pages after it are plain.
 
-`people` (none, one or two of `{id, name, on}`), where `on` lists `{chapter, at, much}`. `at` runs from 0 to 1 within the part of the chapter already read, so it never gives away how long the current chapter is. It may be left out when only the chapter is known. `much` runs from 0 to 1. Up to about 160 slices are sent. `on` is empty for a name seen fewer than three times, and the picture then says "Barely named so far". `chapters` (`{number, title, size}`, only chapters already read, with `title` optional). `moments` (`{id, who, chapter, at, quote}`). `open` (the id of a moment, or empty) parts the pages there. `title` heads the picture when no person is named. `left` (0 to 1) is how much of the book is unread: those pages are plain and equal, and nothing else is said about them.
+`people` (none, one or two of `{id, name, on}`), where `on` lists `{chapter, at, much}`. `at` runs from 0 to 1 within the part of the chapter already read, so it never gives away how long the current chapter is. It may be left out when only the chapter is known. `much` runs from 0 to 1. Up to about 160 slices are sent. `on` is empty for a name seen fewer than three times, and the picture then says "Barely named so far". `chapters` (`{number, title, size}`, only chapters already read, with `title` optional). `moments` (`{id, who, chapter, at, quote}`). `deeds` (`{chapter, words}`) are the agent's own few words for what the person does in a chapter, at most about 60 characters. `lit` is the chapter being talked about, or 0. The book turns to it, its pages part, and its deed stands above them. Send the same surface again with a new `lit` as the talk moves on, and mark it `reading` when it shows a deed. `open` (the id of a moment, or empty) parts the pages there and shows the quote instead. Touching the pages opens that chapter at once, with its deed or its title, and tells the agent. It stays open until the next change. `title` heads the picture when no person is named. `left` (0 to 1) is how much of the book is unread: those pages are plain and equal, and nothing else is said about them.
 
 ### Ties
 
-Names in one column and the lines that join them. The name being talked about is on top, and each other name says what it is to that one. A follow-up brings another name to the top, and the same lines move with it. While the voice dwells on one tie, that line is bright and the others rest.
+The tie being talked about fills the screen. The person who leads it is large at the top, and a thread of light runs down to each other person, with what they are to each other above their name. Everyone else waits in small type at the bottom. A new `lit` or `focus` moves the same names: one comes up, the last one goes down to wait. With `lit` empty, the focus leads everyone. At most four people are joined to the leader at once and the rest wait below. Opening a person shows them alone with the book's own words about them. With `shape` set to `ring`, the names run in the order given and a line comes back round to the first.
 
 `nodes` (`{id, name, detail, line}`, where `line` is optional: the book's own words about them, shown at once when the reader taps the name), `links` (`{from, to, label, kind, source}`, where `kind` is `tie` or `cause`), `focus`, `shape` (`web` or `ring`, for a cause that comes back round), `blanks` (ids whose names are hidden until the reader says them), `lit` (the ids at both ends of the tie being talked about, or empty), `told` (the id whose `line` is open, or empty), `title` (optional).
 

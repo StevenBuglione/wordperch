@@ -10,6 +10,7 @@ import 'run.dart';
 
 class StageFootnote extends StatelessWidget {
   const StageFootnote(this.run, this.look, this.open, {super.key});
+  static const height = 64.0;
   final StageRun run;
   final StageLook look;
   final VoidCallback open;
@@ -65,7 +66,7 @@ class StageFootnote extends StatelessWidget {
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.4,
       child: SizedBox(
-        height: 76,
+        height: height,
         child: AnimatedSwitcher(
           duration: motion(context, 320),
           layoutBuilder: (now, before) => Stack(
@@ -74,20 +75,33 @@ class StageFootnote extends StatelessWidget {
           ),
           child: Padding(
             key: ValueKey(note),
-            padding: const EdgeInsets.fromLTRB(StageLook.margin, 0, 104, 0),
+            padding: EdgeInsets.fromLTRB(
+              tap == null ? StageLook.margin : 16,
+              0,
+              92,
+              0,
+            ),
             child: tap == null
                 ? line
-                : Press(
-                    note,
-                    () {
-                      Haptics.press();
-                      tap();
-                    },
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 44),
-                      child: line,
+                : GlassSurface(
+                    radius: 22,
+                    overArtwork: true,
+                    child: Press(
+                      note,
+                      () {
+                        Haptics.press();
+                        tap();
+                      },
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 44),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 0, 11, 0),
+                          child: line,
+                        ),
+                      ),
+                      grow: false,
+                      radius: 22,
                     ),
-                    grow: false,
                   ),
           ),
         ),

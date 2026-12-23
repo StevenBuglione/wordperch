@@ -31,7 +31,8 @@ class BookTint extends StatefulWidget {
 }
 
 class _BookTintState extends State<BookTint> {
-  (HSLColor, HSLColor) colors = _plain;
+  static final _known = <String, (HSLColor, HSLColor)>{};
+  late (HSLColor, HSLColor) colors = _known[widget.book] ?? _plain;
   int request = 0;
 
   @override
@@ -59,9 +60,9 @@ class _BookTintState extends State<BookTint> {
       final found = await CoverColors.resolve(cover, info.image);
       info.dispose();
       if (!mounted || current != request) return;
-      setState(
-        () => colors = found == null ? _plain : (found.primary, found.accent),
-      );
+      final pair = found == null ? _plain : (found.primary, found.accent);
+      _known[id!] = pair;
+      setState(() => colors = pair);
     }, onError: (_, _) => stream.removeListener(listener));
     stream.addListener(listener);
   }

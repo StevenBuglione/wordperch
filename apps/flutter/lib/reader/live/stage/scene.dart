@@ -19,6 +19,7 @@ class LiveScene extends StatefulWidget {
     required this.captions,
     required this.open,
     required this.book,
+    required this.under,
     this.cover,
     super.key,
   });
@@ -27,6 +28,7 @@ class LiveScene extends StatefulWidget {
   final bool captions;
   final VoidCallback open;
   final Rect book;
+  final double under;
   final ImageProvider? cover;
 
   @override
@@ -65,6 +67,7 @@ class _LiveSceneState extends State<LiveScene>
 
   @override
   void dispose() {
+    widget.run.kept = now;
     widget.run.removeListener(_follow);
     carry.dispose();
     change.dispose();
@@ -114,8 +117,8 @@ class _LiveSceneState extends State<LiveScene>
           CurvedAnimation(
             parent: change,
             curve: leaving
-                ? const Interval(.08, .55, curve: Curves.easeOut)
-                : const Interval(.22, .8, curve: Curves.easeOut),
+                ? const Interval(0, .30, curve: Curves.easeOut)
+                : const Interval(.26, .8, curve: Curves.easeOut),
           ),
         );
     return Positioned.fill(
@@ -132,6 +135,7 @@ class _LiveSceneState extends State<LiveScene>
               still: still,
               carried: carried,
               leaving: leaving,
+              settled: widget.run.kept == picture,
               reading: leaving ? null : widget.run.reading,
               cover: widget.cover,
               book: show.moments.isEmpty ? widget.book : null,
@@ -167,13 +171,18 @@ class _LiveSceneState extends State<LiveScene>
               clipBehavior: Clip.none,
               children: [
                 Positioned.fill(
+                  bottom: -widget.under - StageFootnote.height,
                   child: IgnorePointer(
                     ignoring: picture != null,
                     child: AnimatedOpacity(
                       opacity: picture == null ? 1 : 0,
                       duration: motion(context, 420),
                       child: picture == null || before != null
-                          ? SpokenWords(run, look)
+                          ? SpokenWords(
+                              run,
+                              look,
+                              under: widget.under + StageFootnote.height,
+                            )
                           : null,
                     ),
                   ),

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,7 +43,7 @@ class LiveStage extends StatefulWidget {
 }
 
 class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
-  static const pill = Size(66, 66), corner = 64.0;
+  static const pill = Size.square(cornerReach), corner = cornerOrb;
   late final lift = AnimationController(vsync: this);
   late final Ticker ticker = createTicker(_tick);
   final typing = TextEditingController();
@@ -183,8 +182,12 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     final leaving = talk.leaving;
     await lift.animateTo(
       to,
-      duration: motion(context, to == 1 ? 520 : 420),
-      curve: const Cubic(.32, .72, 0, 1),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? const Duration(milliseconds: 180)
+          : Duration(milliseconds: to == 1 ? 760 : 520),
+      curve: to == 1
+          ? const Cubic(.42, .08, .08, 1)
+          : const Cubic(.32, .72, 0, 1),
     );
     if (mounted && to == 0 && leaving) talk.gone();
   }
@@ -248,6 +251,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
   Widget build(BuildContext context) => BookTint(
     talk.desk.session,
     talk.book?.id,
+    key: ValueKey(talk.book?.id),
     (context, tint) => AnimatedBuilder(
       animation: lift,
       builder: (context, _) => _frame(context, tint),
@@ -266,43 +270,18 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
       if (home != null || talk.leaving) return const SizedBox.shrink();
       return _pill(context, tint, size, rest);
     }
-    final whole = Offset.zero & size;
-    final area = Rect.lerp(rest, whole, p)!;
-    final corners = p >= 1
-        ? 0.0
-        : lerpDouble(rest.height / 2, 46, math.min(1, p * 2.4))!;
-    final shown = const Interval(.34, .86).transform(p);
+    final side = math.min(rest.shortestSide, corner);
+    final seat = Rect.fromCenter(
+      center: rest.center,
+      width: side,
+      height: side,
+    );
     return Stack(
+      fit: StackFit.expand,
       children: [
-        Positioned.fill(
-          child: IgnorePointer(
-            child: ColoredBox(color: Colors.black.withValues(alpha: .5 * p)),
-          ),
-        ),
-        Positioned.fromRect(
-          rect: area,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(corners),
-            child: Opacity(
-              opacity: const Interval(0, .06).transform(p),
-              child: OverflowBox(
-                alignment: Alignment.topCenter,
-                minWidth: size.width,
-                maxWidth: size.width,
-                minHeight: size.height,
-                maxHeight: size.height,
-                child: Transform.scale(
-                  scale: lerpDouble(
-                    math.max(area.width / size.width, .24),
-                    1,
-                    shown,
-                  ),
-                  alignment: Alignment.topCenter,
-                  child: _stage(context, tint, live, shown),
-                ),
-              ),
-            ),
-          ),
+        ExcludeSemantics(
+          excluding: p < 1 && !wanted,
+          child: _stage(context, tint, live, p, seat),
         ),
       ],
     );
@@ -336,7 +315,9 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                   Haptics.press();
                   talk.expand();
                 },
-                LiveOrb(talk.motion, tint: tint, size: pill.width),
+                Center(
+                  child: LiveOrb(talk.motion, tint: tint, size: cornerOrb),
+                ),
                 grow: false,
               ),
             ),
@@ -358,12 +339,14 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     if (talk.stage.opened && !choosing) {
       return Rect.fromLTWH(
         size.width - 22 - corner,
-        size.height - bottom - 8 - corner,
+        size.height - bottom - 12 - corner,
         corner,
         corner,
       );
     }
-    final wide = (size.height * (choosing ? .19 : .235)).clamp(96.0, 206.0);
+    final wide = choosing
+        ? (size.height * .19).clamp(96.0, 206.0)
+        : centreOrb(size.height);
     return Rect.fromCenter(
       center: Offset(
         size.width / 2,
@@ -386,8 +369,11 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     BuildContext context,
     CoverTint tint,
     LiveTalk live,
-    double shown,
+    double p,
+    Rect seat,
   ) {
+    final shown = const Interval(.42, .92).transform(p);
+    final veil = const Interval(0, .62, curve: Curves.easeOut).transform(p);
     final view = MediaQuery.of(context);
     final tone = Tones.of(context);
     final size = view.size;
@@ -397,7 +383,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     final orb = _orb(size, top, bottom, keyboard);
     final style = StyleScope.of(context);
     return Material(
-      color: tone.navigationCanvas,
+      type: MaterialType.transparency,
       child: Semantics(
         scopesRoute: true,
         namesRoute: true,
@@ -412,23 +398,27 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
             fit: StackFit.expand,
             children: [
               IgnorePointer(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    BookLight(
-                      talk.desk.session,
-                      talk.book,
-                      const SizedBox.expand(),
-                      navigation: true,
-                      dim: .1,
-                    ),
-                    if (tone == Tones.paper) PaperGlow(tint),
-                    ColoredBox(
-                      color: tone.navigationCanvas.withValues(
-                        alpha: (tone == Tones.paper ? .3 : .52) * shown,
+                child: Opacity(
+                  opacity: veil,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ColoredBox(color: tone.navigationCanvas),
+                      BookLight(
+                        talk.desk.session,
+                        talk.book,
+                        const SizedBox.expand(),
+                        navigation: true,
+                        dim: .1,
                       ),
-                    ),
-                  ],
+                      if (tone == Tones.paper) PaperGlow(tint),
+                      ColoredBox(
+                        color: tone.navigationCanvas.withValues(
+                          alpha: tone == Tones.paper ? .3 : .52,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               if (choosing) ...[
@@ -461,36 +451,35 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                     orb: Rect.fromCenter(
                       center: Offset(size.width / 2, size.height * .38),
                       width: orb.width,
-                      height: (size.height * .235).clamp(96.0, 206.0),
+                      height: centreOrb(size.height),
                     ),
                   )),
                 ),
               Positioned.fill(
-                child: Opacity(
-                  opacity: shown,
-                  child: LiveControls(
-                    talk,
-                    tint: tint,
-                    orb: orb,
-                    status: barging
-                        ? context.words.composerGoAhead
-                        : liveStatus(context.words, live),
-                    problem: _problem(context),
-                    voice: _named(live),
-                    choose: talk.voices == null
-                        ? null
-                        : () {
-                            talk.hush();
-                            setState(() => choosing = true);
-                          },
-                    write: () {
-                      setState(() => writing = true);
-                      typed.requestFocus();
-                    },
-                    foldable: !choosing && !writing && wanted,
-                    introduce: !(style?.settings.metLive ?? true),
-                    met: () => style?.change((s) => s.meetLive()),
-                  ),
+                child: LiveControls(
+                  talk,
+                  tint: tint,
+                  orb: orb,
+                  seat: seat,
+                  lift: p,
+                  status: barging
+                      ? context.words.composerGoAhead
+                      : liveStatus(context.words, live),
+                  problem: _problem(context),
+                  voice: _named(live),
+                  choose: talk.voices == null
+                      ? null
+                      : () {
+                          talk.hush();
+                          setState(() => choosing = true);
+                        },
+                  write: () {
+                    setState(() => writing = true);
+                    typed.requestFocus();
+                  },
+                  foldable: !choosing && !writing && wanted,
+                  introduce: !(style?.settings.metLive ?? true),
+                  met: () => style?.change((s) => s.meetLive()),
                 ),
               ),
               if (writing)

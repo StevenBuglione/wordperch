@@ -24,6 +24,7 @@ class StageRun extends ChangeNotifier {
   int? reading;
   StageTouch? next;
   bool opened = false;
+  StagePicture? kept;
   double _words = 0;
   String _said = '';
 

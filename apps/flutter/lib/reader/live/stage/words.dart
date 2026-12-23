@@ -9,9 +9,10 @@ import '../../../ui/stage/look.dart';
 import 'run.dart';
 
 class SpokenWords extends StatefulWidget {
-  const SpokenWords(this.run, this.look, {super.key});
+  const SpokenWords(this.run, this.look, {required this.under, super.key});
   final StageRun run;
   final StageLook look;
+  final double under;
 
   @override
   State<SpokenWords> createState() => _SpokenWordsState();
@@ -75,28 +76,24 @@ class _SpokenWordsState extends State<SpokenWords> {
     final speaking = widget.run.speaking;
     return LayoutBuilder(
       builder: (context, box) {
-        _follow(box.maxHeight);
+        final room = box.maxHeight - widget.under;
+        _follow(room);
         return ShaderMask(
           blendMode: BlendMode.dstIn,
           shaderCallback: const LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
-              Color(0x00000000),
-              Color(0xff000000),
-              Color(0xff000000),
-              Color(0x00000000),
-            ],
-            stops: [0, .09, .88, 1],
+            colors: [Color(0x00000000), Color(0xff000000)],
+            stops: [0, .08],
           ).createShader,
           child: SingleChildScrollView(
             controller: scroll,
             physics: const BouncingScrollPhysics(),
             padding: EdgeInsets.fromLTRB(
               StageLook.margin,
-              box.maxHeight * .2,
+              room * .2,
               StageLook.margin,
-              box.maxHeight * .5,
+              room * .5 + widget.under,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -159,7 +156,7 @@ class RunningCaption extends StatelessWidget {
     final words = run.spoken;
     final lines = sentencesOf(words);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(StageLook.margin, 8, 104, 4),
+      padding: const EdgeInsets.fromLTRB(StageLook.margin, 8, 92, 4),
       child: Semantics(
         label: words,
         excludeSemantics: true,

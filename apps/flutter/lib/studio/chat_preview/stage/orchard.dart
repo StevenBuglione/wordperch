@@ -91,7 +91,22 @@ const _moments = [
   },
 ];
 
-Map<String, Object?> _edge(List<Object?> people, [String open = '']) => {
+const _deeds = [
+  {'chapter': 1, 'words': 'He mends the wall after the frost'},
+  {'chapter': 3, 'words': 'He teaches Nell to graft'},
+  {'chapter': 4, 'words': 'He takes his wages from Ruth'},
+  {'chapter': 5, 'words': 'His ladder is found at the fire'},
+  {'chapter': 8, 'words': 'He picks up the windfalls alone'},
+];
+
+Map<String, Object?> _edge(
+  List<Object?> people, [
+  String open = '',
+  int lit = 0,
+  bool told = false,
+]) => {
+  'deeds': told ? _deeds : const <Object?>[],
+  'lit': lit,
   'chapters': _chapters,
   'people': people,
   'moments': _moments,
@@ -185,6 +200,15 @@ final orchardScript = StageScript(
       'Tomas is named in 5 of the 9 chapters read so far: 1, 3, 4, 5 and 8.',
       _edge([_tomas]),
     ),
+    for (final deed in _deeds)
+      'in${deed['chapter']}': cue(
+        'edge',
+        'Edge',
+        'Tomas in chapter ${deed['chapter']}: ${deed['words']}.',
+        _edge([_tomas], '', deed['chapter']! as int, true),
+        source: StageSource.reading,
+        chapter: deed['chapter'] as int?,
+      ),
     'ruth': cue(
       'ties',
       'Ties',
@@ -266,9 +290,9 @@ final orchardScript = StageScript(
   },
   beats: const [
     Beat(
-      '[[edge]]Tomas. He’s been here since the first chapter, though never for long. Let me look at who he belongs with.',
+      '[[edge]]Tomas. He’s been here since the first chapter, though never for long. Let me look back at what he’s done.',
       reads: [1, 3, 4, 5],
-      then: '[[ruth]]He keeps the trees for Ruth. [[nell]]He taught Nell to graft when she was nine. [[three]]And Idris hasn’t said a word to him since the fire.',
+      then: '[[in1]]You met him mending the wall after the first frost. [[in3]]Later he teaches Nell to graft, and he’s gentler with her than with anyone. [[in4]]In September he takes his wages from Ruth and says nothing. [[in5]]And then there’s the fire, and it’s his ladder they find. [[ruth]]He keeps the trees for Ruth. [[nell]]He taught Nell to graft when she was nine. [[three]]And Idris hasn’t said a word to him since the fire.',
       asked: 'Who’s Tomas again? I’ve lost track of him.',
       think: 700,
     ),

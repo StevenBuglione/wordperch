@@ -15,6 +15,10 @@ class StageLook {
     required this.second,
     required this.link,
     required this.paper,
+    required this.glowFirst,
+    required this.glowSecond,
+    required this.board,
+    required this.boardEdge,
   });
 
   factory StageLook.from(Tones tone, CoverTint tint) {
@@ -27,6 +31,15 @@ class StageLook {
           .toColor();
     }
 
+    Color own(Color color, double low, double high, double light) {
+      final hue = HSLColor.fromColor(color);
+      if (hue.saturation < .09) return hue.withLightness(light).toColor();
+      return hue
+          .withSaturation(hue.saturation.clamp(low, high))
+          .withLightness(light)
+          .toColor();
+    }
+
     return StageLook(
       ink: tone.ink,
       quiet: tone == Tones.phoneDark ? const Color(0xffb4b4bc) : tone.secondary,
@@ -35,11 +48,25 @@ class StageLook {
       second: lit(tint.start),
       link: tone.accent,
       paper: paper,
+      glowFirst: own(tint.end, .55, .88, paper ? .60 : .69),
+      glowSecond: own(tint.start, .55, .88, paper ? .52 : .53),
+      board: own(tint.start, .40, .66, paper ? .42 : .30),
+      boardEdge: own(tint.start, .45, .70, paper ? .50 : .46),
     );
   }
 
   final Color ink, quiet, canvas, first, second, link;
+  final Color glowFirst, glowSecond, board, boardEdge;
   final bool paper;
+
+  Color get leaf => paper ? const Color(0xfffffaf0) : const Color(0xffd9c2a3);
+  Color get leafDark =>
+      paper ? const Color(0xffdccdb4) : const Color(0xff3c2c24);
+  Color get leafDeep =>
+      paper ? const Color(0xff8a775e) : const Color(0xff0d0908);
+  Color get rim => paper ? const Color(0xffa8967a) : const Color(0xffe6d5bb);
+  Color get rimDark =>
+      paper ? const Color(0xffc4b498) : const Color(0xff8c7864);
 
   static const margin = 24.0;
   static const stroke = 1.5;
@@ -47,12 +74,12 @@ class StageLook {
   static const moving = Duration(milliseconds: 820);
   static const arriving = Duration(milliseconds: 520);
 
-  TextStyle title([Color? color]) => type(
-    32,
+  TextStyle title([Color? color, double size = 38]) => type(
+    size,
     weight: FontWeight.w700,
     color: color ?? ink,
-    height: 1.12,
-    tracking: -1,
+    height: 1.1,
+    tracking: size * -.032,
     optical: true,
   );
   TextStyle name([Color? color, double size = 20]) => type(
@@ -95,6 +122,7 @@ class StageScope extends InheritedWidget {
     this.still = false,
     this.carried,
     this.leaving = false,
+    this.settled = false,
     this.reading,
     this.cover,
     this.book,
@@ -104,7 +132,7 @@ class StageScope extends InheritedWidget {
   final StageAnchors anchors;
   final StageCopy copy;
   final String? carried;
-  final bool leaving;
+  final bool leaving, settled;
   final int? reading;
   final ImageProvider? cover;
   final Rect? book;

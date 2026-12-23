@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
@@ -5,6 +7,10 @@ import '../../ui/cover_tint.dart';
 import '../../ui/orb_light.dart';
 import '../../ui/wp_glyph.dart';
 import 'motion.dart';
+
+const cornerOrb = 52.0, cornerReach = 64.0;
+
+double centreOrb(double tall) => (tall * .2014).clamp(84.0, 176.0);
 
 class LiveOrb extends StatefulWidget {
   const LiveOrb(
@@ -73,7 +79,13 @@ class _LiveOrbState extends State<LiveOrb> {
           child: Center(
             child: WpGlyph(
               Icons.mic_off_rounded,
-              size: widget.size * (widget.size > 100 ? .34 : .46),
+              size:
+                  widget.size *
+                  lerpDouble(
+                    .54,
+                    .34,
+                    ((widget.size - cornerOrb) / 70).clamp(0, 1),
+                  )!,
               color: Colors.white,
             ),
           ),
@@ -96,7 +108,7 @@ class _OrbPainter extends CustomPainter {
     final center = size.center(Offset.zero);
     final radius = size.width / 2 * motion.scale;
     if (light case final light?) {
-      light.paint(canvas, center, radius, ratio, motion.pose, tint);
+      light.paint(canvas, center, radius, ratio, motion.pose, tint, size.width);
     } else {
       OrbLight.plain(canvas, center, radius, motion.pose, tint);
     }
