@@ -67,12 +67,19 @@ def verify(engine, width, height):
             assert payload["body"] == text
             assert payload["quote"] and payload["end"] - payload["start"] == len(payload["quote"].encode("utf-16-le")) // 2
             click(page, "#return")
-            expect(page.get_by_role("textbox").first).to_be_visible()
+            # The browser's hidden autofill inputs come first in the page, so find the field by where it lives.
+            search = page.locator("flt-semantics-host").get_by_role("textbox").first
+            expect(search).to_be_visible()
+            focus_field(page, search)
+            expect(search).to_have_value("#return")
+            expect(page.get_by_role("button", name="Chapter 1 The Lantern", exact=True)).to_have_count(1)
             expect(button(page, "Edit note")).to_have_count(int(width >= 845))
             assert sum(path.endswith("/notes") for path in writes) == 1, writes
             assert all(path.endswith(("/prepare", "/notes")) and "/intelligence/" not in path for path in writes), writes
             writes.clear()
+            click(page, "Notebook tools")
             click(page, "Select notes")
+            expect(button(page, "Stop selecting")).to_be_visible()
             selected = page.get_by_role("checkbox", name="Chapter 1 The Lantern", exact=True)
             expect(selected).not_to_be_checked()
             selected.click()
@@ -98,7 +105,12 @@ def verify(engine, width, height):
             assert removed.value.ok and removed.value.url.endswith("/notes/" + card["id"])
             assert len(writes) == 2, writes
             click(page, "Done")
+            # Selecting has ended, and the tools offer it again.
+            expect(button(page, "Stop selecting")).to_have_count(0)
+            click(page, "Notebook tools")
             expect(button(page, "Select notes")).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(button(page, "Select notes")).to_have_count(0)
             assert not errors, errors
             print(engine.name, "pin reload, saved paragraph, exact tag, local suggestion, apply and undo passed", flush=True)
         except Exception:
