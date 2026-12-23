@@ -73,7 +73,6 @@ fn unlink(cx: &Context<'_>) -> anyhow::Result<()> {
     for wrong in [
         json!({"secret": "not the password", "username": other.username}),
         json!({"secret": "", "username": other.username}),
-        json!({"secret": "synthetic-nobody"}),
     ] {
         refused(
             &cx.client.put(As::Cookie(&session), KAVITA, &wrong)?,
@@ -81,6 +80,15 @@ fn unlink(cx: &Context<'_>) -> anyhow::Result<()> {
             "invalid_credential",
         )?;
     }
+    refused(
+        &cx.client.put(
+            As::Cookie(&session),
+            KAVITA,
+            &json!({"secret": cx.descriptor.account("reader")?.key}),
+        )?,
+        409,
+        "library_account_in_use",
+    )?;
     cx.client.get(As::Cookie(&session), "/api/v2/me")?.expect(200)?;
     cx.client
         .put(

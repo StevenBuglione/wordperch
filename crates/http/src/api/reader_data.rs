@@ -83,8 +83,8 @@ async fn delete_profile<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result
         return Err(untrusted());
     }
     let token = token(api, parts, false).await?;
-    let reader = reader(api, token.clone(), false).await?;
-    forget_study(api, &reader.grant.id, None).await?;
+    let reader = act(api, token.clone(), false, false, |_, grant, _| Ok(grant.id.clone())).await?;
+    forget_study(api, &reader, None).await?;
     act(api, token, false, true, |db, grant, _| {
         S::ReadingForget::delete_profile(db, &grant.id)
     })
