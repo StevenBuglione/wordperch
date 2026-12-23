@@ -262,3 +262,28 @@ async fn the_list_finds_what_was_said_and_shows_the_line() {
     let all = world.get(ANN, "me/ai/threads").await;
     assert!(all["threads"][0].get("match").is_none(), "only a search fills it");
 }
+
+#[tokio::test]
+async fn an_old_chat_with_a_step_of_a_tool_that_is_gone_still_opens() {
+    let world = World::new();
+    let thread = earlier(&world).await;
+    let step = json!({"type": "tool_call", "callId": "call-1", "tool": "render_card", "label": "Show a card",
+        "input": "quiz", "state": "done", "result": "A quiz card",
+        "count": null, "chars": null, "seconds": null});
+    let parts = json!([step, {"type": "text", "text": "Here is a quiz."}]).to_string();
+    let old = "UPDATE ai_message SET parts=?, text='Here is a quiz.' WHERE thread_id=? AND role='assistant'";
+    world.db.execute(old, [&parts, &thread]).unwrap();
+    let page = world.get(ANN, &format!("me/ai/threads/{thread}")).await;
+    let answer = &page["messages"][1];
+    assert_eq!(answer["parts"][0], step, "{answer}");
+    assert_eq!(text_of(answer), "Here is a quiz.");
+    let steps = vec![
+        Step::Call("read_conversation", json!({"message": 2})),
+        say(&["It was a quiz."]),
+    ];
+    world.ask(ANN, &thread, "What did you show me?", steps).await;
+    assert_eq!(
+        world.last_told()["text"],
+        "[Used Show a card: A quiz card]\n\nHere is a quiz."
+    );
+}

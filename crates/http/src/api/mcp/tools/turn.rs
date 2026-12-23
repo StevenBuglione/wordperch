@@ -16,7 +16,7 @@ use wordperch_intelligence_api::rules::conversation::{conversation_list, convers
 use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_mcp_api::json::Json;
 use wordperch_mcp_api::rpc::{Arguments, Bad, Call};
-use wordperch_mcp_api::tools::{CARDS, CHAPTER_CHARS, MAX_CARD, MESSAGE_CHARS, PASSAGE_TOOL};
+use wordperch_mcp_api::tools::{CHAPTER_CHARS, MESSAGE_CHARS, PASSAGE_TOOL};
 use wordperch_mcp_api::turn::{Live, ToolEvent, TurnGrant, Unmet};
 use wordperch_store::Error;
 
@@ -36,7 +36,6 @@ pub(super) struct Answer {
     pub(super) json: String,
     pub(super) count: Option<i32>,
     pub(super) summary: String,
-    pub(super) card: Option<Json>,
 }
 
 impl From<Told> for Answer {
@@ -45,7 +44,6 @@ impl From<Told> for Answer {
             json: told.json.to_string(),
             count: Some(told.count),
             summary: told.summary,
-            card: None,
         }
     }
 }
@@ -60,7 +58,6 @@ pub(in super::super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnG
         summary,
         count: None,
         chars: 0,
-        card: None,
     };
     let failed = |summary: &str| {
         let summary = utf16::take(sentence(summary), 120).into_owned();
@@ -95,7 +92,6 @@ pub(in super::super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnG
             grant.emit(ToolEvent {
                 count: answer.count,
                 chars: sent,
-                card: answer.card,
                 ..event("done", Some(answer.summary))
             });
             S::McpRpc::result(&answer.json)
@@ -143,10 +139,6 @@ fn sentence(text: &str) -> &str {
 async fn run<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> Result<Answer, Fail> {
     let args = Arguments::new(&call.arguments, &call.tool)?;
     match call.tool.name {
-        "render_card" => {
-            admitted(api, grant).await?;
-            card(&args)
-        }
         "search_library" => {
             admitted(api, grant).await?;
             let books = Box::pin(search(api, &grant.reader, &args)).await?;
@@ -155,7 +147,6 @@ async fn run<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> 
                 json: books_json(&books),
                 count: Some(count),
                 summary: many(count, "book", "books"),
-                card: None,
             })
         }
         PASSAGE_TOOL => {
@@ -165,7 +156,6 @@ async fn run<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> 
                 json: json!({ "text": passage, "untrusted": UNTRUSTED }).to_string(),
                 count: None,
                 summary: "The passage on screen".to_owned(),
-                card: None,
             })
         }
         "read_conversation" => Box::pin(conversation(api, grant, &args)).await,
@@ -351,26 +341,4 @@ async fn conversation<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, args: &
         })
         .await?;
     Ok(told.into())
-}
-
-fn card(args: &Arguments<'_>) -> Result<Answer, Fail> {
-    let kind = args.required("kind", 20)?;
-    let data = card_data(&kind, args.raw("data")).ok_or_else(|| failure("invalid_card"))?;
-    Ok(Answer {
-        json: json!({ "shown": true, "kind": kind }).to_string(),
-        count: None,
-        summary: format!("A {kind} card"),
-        card: Some(Json::Object(vec![
-            ("kind".into(), Json::String(kind)),
-            ("data".into(), data),
-        ])),
-    })
-}
-
-fn card_data(kind: &str, data: Option<&Json>) -> Option<Json> {
-    let data = data.filter(|d| matches!(d, Json::Object(_)))?;
-    let fits = data
-        .to_json()
-        .is_ok_and(|written| utf16::utf16_len(&written) <= MAX_CARD);
-    (CARDS.contains(&kind) && fits).then(|| data.clone())
 }

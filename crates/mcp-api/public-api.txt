@@ -44,7 +44,6 @@ rpc::impl < 'a >Arguments < 'a >::fn flag (& self , name : & str) -> Result < Op
 rpc::impl < 'a >Arguments < 'a >::fn get (& self , name : & str) -> Option < & 'a Json >
 rpc::impl < 'a >Arguments < 'a >::fn int (& self , name : & str , min : i32 , max : i32) -> Result < Option < i32 > , Bad >
 rpc::impl < 'a >Arguments < 'a >::fn new (values : & 'a [(String , Json)] , tool : & Tool) -> Result < Self , Bad >
-rpc::impl < 'a >Arguments < 'a >::fn raw (& self , name : & str) -> Option < & 'a Json >
 rpc::impl < 'a >Arguments < 'a >::fn required (& self , name : & str , max : usize) -> Result < String , Bad >
 rpc::impl < 'a >Arguments < 'a >::fn string (& self , name : & str , max : usize) -> Result < Option < String > , Bad >
 rpc::impl Reply::const fn new (status : u16 , body : String) -> Self
@@ -70,10 +69,8 @@ tools::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] # [expect (c
 tools::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Tool { pub name : & 'static str , pub title : & 'static str , pub description : String , pub write : bool , pub schema : Value , pub idempotent : bool , }
 tools::const AGENT_BOOK_CHARS: i32
 tools::const AGENT_PASSAGE_CHARS: i32
-tools::const CARDS: [& str ; 5]
 tools::const CHAPTER_CHARS: i32
 tools::const KINDS: [& str ; 4]
-tools::const MAX_CARD: usize
 tools::const MESSAGE_CHARS: i32
 tools::const PASSAGE_TOOL: & str
 tools::impl Tool::fn listed (& self) -> Value
@@ -85,7 +82,7 @@ tools::trait Tools< D : Db >::fn turn_title (name : & str) -> & 'static str
 turn::# [derive (Clone)] pub struct Live { pub tools : Vec < Tool > , pub call : LiveCall , pub question : LiveQuestion , }
 turn::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct TurnBudget { pub calls : i32 , pub chars : i32 , pub seconds : u64 , pub whole : i32 , pub whole_chars : i32 , }
 turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Asked { pub thread : String , pub message : String , }
-turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ToolEvent { pub call_id : String , pub tool : String , pub args : Vec < (String , Json) > , pub state : & 'static str , pub summary : Option < String > , pub count : Option < i32 > , pub chars : i32 , pub card : Option < Json > , }
+turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ToolEvent { pub call_id : String , pub tool : String , pub args : Vec < (String , Json) > , pub state : & 'static str , pub summary : Option < String > , pub count : Option < i32 > , pub chars : i32 , }
 turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Unmet { pub reason : & 'static str , pub words : String , }
 turn::# [derive (Debug , Clone)] pub struct TurnFor { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub turn : String , pub live : Option < Live > , pub passage : Option < String > , pub spoken : bool , pub acts : bool , pub chats : bool , }
 turn::# [derive (Debug , Default)] pub struct TurnTokens { pub grants : Mutex < HashMap < String , Arc < TurnGrant > > > , }

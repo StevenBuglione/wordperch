@@ -67,7 +67,7 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
 
   The last five are listed only while a saved question of the reader's is being answered, typed or aloud. [A book's chats share what they know](../intelligence/book-space.md) has their rules.
 
-  A chat without a book gets `search_library` and `read_conversation` only. `render_card` still exists but isn't listed, because the app can't draw a card a model made.
+  A chat without a book gets `search_library` and `read_conversation` only. No tool makes a card. A model writes one in its answer, where the server checks it.
 
   Of these, only `remember` and `forget` write. `remember` keeps its one sentence, which the reader sees and can correct or forget. `forget` works only when the reader's newest words ask for it. Every
   other change stays behind the reader's **Allow changes** and their own tokens, or
@@ -87,12 +87,11 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
 - **Steps.** Each call reports an `AgentToolEvent` to the turn: once as it starts (`running`), and once as it ends (`done` or `failed`). The event carries:
   - the call id, the tool and its arguments;
   - a summary with no book text ("3 matches", "4,210 words", or the reason it failed);
-  - how many chapters or matches were sent, and how many characters;
-  - for a card, the card itself.
+  - how many chapters or matches were sent, and how many characters.
 
   The thread turns these into steps. Turn tokens write nothing to the `agent_activity` log, which belongs to the reader's own tokens.
 - **Failures.** A turn tool's failure codes answer with deliberate HTTP statuses, never 401, so a client never takes them for an expired sign-in:
-  - `invalid_query` and `invalid_card` answer 422;
+  - `invalid_query` answers 422;
   - `book_not_in_turn` and `permission_denied` answer 403;
   - `turn_budget_used` answers 429.
 - **Not yet.** `search_book` is whole-word only: the server has no embedding index for semantic search. The tools don't download a book: one that has no text on the server yet gets `passage_not_read`.
@@ -102,7 +101,7 @@ The conformance suite (`crates/conformance/src/suite/mcp.rs`) and `crates/mcp/te
 - refusals before the reader opens the book and past their place;
 - whole-word and all-words search;
 - X-Ray and recaps that stop at the place;
-- card kinds, another book, and the steps reported with no book text;
+- another book, and the steps reported with no book text;
 - revocation;
 - the call budget, and the outline when the characters left are too few;
 - another reader's turn on a book they can't see;

@@ -453,17 +453,6 @@ async fn a_chat_without_a_book_sees_the_library_and_only_its_own_messages() {
         world.refused(&loose, "read_conversation", json!({})).await,
         "no_thread_in_turn"
     );
-    let card = world
-        .told(
-            &token,
-            "render_card",
-            json!({"kind": "quiz", "data": {"title": "Bells"}}),
-        )
-        .await;
-    assert_eq!(card, json!({"shown": true, "kind": "quiz"}));
-    let events = world.events.lock().unwrap();
-    let last = events.last().unwrap();
-    assert_eq!((last.state, last.card.is_some(), last.chars > 0), ("done", true, true));
 }
 
 #[path = "tests/acting.rs"]

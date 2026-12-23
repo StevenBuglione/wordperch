@@ -45,7 +45,6 @@ pub struct ToolEvent {
     pub summary: Option<String>,
     pub count: Option<i32>,
     pub chars: i32,
-    pub card: Option<Json>,
 }
 
 pub type Listener = Box<dyn Fn(ToolEvent) + Send + Sync>;

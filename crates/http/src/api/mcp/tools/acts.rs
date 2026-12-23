@@ -137,6 +137,5 @@ pub(super) async fn act<S: Services>(
         summary: told(&answer),
         json: answer.to_string(),
         count: None,
-        card: None,
     })
 }

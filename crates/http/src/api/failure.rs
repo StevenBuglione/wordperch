@@ -302,7 +302,6 @@ fn refused_requests(code: &str) -> Option<u16> {
         | "invalid_study_schedule"
         | "invalid_credential"
         | "invalid_query"
-        | "invalid_card"
         | "invalid_highlight_query"
         | "invalid_archive"
         | "invalid_catalog_query"

@@ -226,3 +226,43 @@ async fn a_plain_turn_a_private_book_or_a_spent_turn_moves_nothing() {
     );
     assert_eq!(app.taken(), []);
 }
+
+#[tokio::test]
+async fn no_turn_can_write_a_note_or_a_bookmark_itself() {
+    let world = World::new();
+    world.read_into_the_second_chapter();
+    let (app, seat) = App::open(&world);
+    let every = TurnFor {
+        reader: "r1".into(),
+        book: Some(LANTERN.into()),
+        thread: Some("t1".into()),
+        turn: "every".into(),
+        live: None,
+        passage: Some("Mara walked past the stones.".into()),
+        spoken: true,
+        acts: true,
+        chats: true,
+    };
+    let token = world.minted(every, PLENTY);
+    let quote = json!({"book_id": LANTERN, "quote": "Mara walked past", "note": "Why?"});
+    let ask = |tool: &str| json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": quote.clone()}});
+    let unknown = |tool: &str| json!({"code": -32_602, "message": format!("Unknown tool: {tool}")});
+    for tool in ["create_note", "add_bookmark", "render_card", "no_such_tool"] {
+        let (status, body) = world.rpc(&token, &ask(tool)).await;
+        assert_eq!((status, &body["error"]), (200, &unknown(tool)), "{body}");
+    }
+    assert!(world.events.lock().unwrap().is_empty(), "an unknown tool is no step");
+    let words = json!({"words": "Mara lied"});
+    world.told(&token, "write_note", words.clone()).await;
+    world.told(&token, "bookmark_passage", json!({})).await;
+    assert_eq!(app.taken().len(), 2, "the reader's own app is asked, and nothing else");
+    drop(seat);
+    for (tool, arguments) in [("write_note", words), ("bookmark_passage", json!({}))] {
+        assert_eq!(world.refused(&token, tool, arguments).await, "voice_reader_not_here");
+    }
+    for table in ["reader_note", "reader_bookmark"] {
+        let count = format!("SELECT count(*) FROM {table}");
+        let kept: i64 = world.db.query_row(&count, [], |row| row.get(0)).unwrap();
+        assert_eq!(kept, 0, "{table}");
+    }
+}

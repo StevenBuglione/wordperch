@@ -501,7 +501,6 @@ where
     assert_eq!(arguments.flag("exact"), Ok(Some(true)));
     assert_eq!(arguments.flag("limit"), bad("limit must be true or false."));
     assert_eq!(arguments.int("missing", 1, 20), Ok(None));
-    assert_eq!(arguments.raw("missing"), None);
     let listed = tool.listed();
     assert_eq!(field(&listed, "/annotations/readOnlyHint"), true);
     assert_eq!(field(&listed, "/annotations/idempotentHint"), true);
