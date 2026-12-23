@@ -6,7 +6,7 @@ import '../../kit.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
-import '../composer/copy.dart';
+import '../i18n/language.dart';
 import '../library_session.dart';
 import '../portrait_dock.dart';
 import '../shelf_player.dart';
@@ -32,7 +32,7 @@ class CallStrip extends ShelfPlayer {
       builder: (context, _) {
         final tone = Tones.of(context);
         final book = live.book;
-        final status = liveStatus(live);
+        final status = liveStatus(context.words, live);
         return GlassSurface.dock(
           captioned: true,
           child: SizedBox(
@@ -41,7 +41,7 @@ class CallStrip extends ShelfPlayer {
               children: [
                 Expanded(
                   child: Press(
-                    '$status. ${ChatCopy.expand}',
+                    '$status. ${context.words.composerExpand}',
                     live.expand,
                     Padding(
                       padding: const EdgeInsetsDirectional.only(start: 12),
@@ -66,7 +66,7 @@ class CallStrip extends ShelfPlayer {
                   ),
                 ),
                 Press(
-                  ChatCopy.endTalk,
+                  context.words.composerEndTalk,
                   () {
                     Haptics.commit();
                     unawaited(live.end());

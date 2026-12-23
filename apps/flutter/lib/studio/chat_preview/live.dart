@@ -75,10 +75,7 @@ class PreviewTalks {
     return Conversation(
       () async {
         opened++;
-        final failing =
-            hold == PreviewHold.lost && opened > 1 ||
-            hold == PreviewHold.reconnecting && opened > 3;
-        if (failing) throw const ApiFailure(0, 'voice_unavailable');
+        if (hold == PreviewHold.lost && opened > 1) throw const ApiFailure(0, 'voice_unavailable');
         return _PreviewWire(this, sound, agent);
       },
       sound,

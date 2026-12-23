@@ -5,7 +5,7 @@ import '../../domain/chat_models.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
-import 'copy.dart';
+import '../i18n/language.dart';
 import 'desk.dart';
 import 'panels.dart';
 
@@ -24,6 +24,7 @@ Future<PickedModel?> pickModel(
     current,
     thinking,
     reduced: motion(context, 1),
+    close: context.words.composerCloseAdd,
   );
   void leave() {
     if (route.isActive) navigator.removeRoute(route);
@@ -43,18 +44,20 @@ class _PickerRoute extends PopupRoute<PickedModel> {
     this.current,
     this.thinking, {
     required this.reduced,
+    required this.close,
   });
   final ChatModels models;
   final ModelId? current;
   final ValueNotifier<ThinkingLevel>? thinking;
   final Duration reduced;
+  final String close;
 
   @override
   Color? get barrierColor => const Color(0x38000000);
   @override
   bool get barrierDismissible => true;
   @override
-  String get barrierLabel => ChatCopy.closeAdd;
+  String get barrierLabel => close;
   @override
   Duration get transitionDuration =>
       reduced == Duration.zero ? reduced : const Duration(milliseconds: 340);
@@ -180,7 +183,7 @@ class _PickerState extends State<_Picker> {
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
-                hintText: ChatCopy.findModel,
+                hintText: context.words.composerFindModel,
                 hintStyle: type(17, color: Tones.of(context).secondary),
               ),
             ),
@@ -193,7 +196,7 @@ class _PickerState extends State<_Picker> {
               if (rows.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(18),
-                  child: text(ChatCopy.noModel, 16, color: muted),
+                  child: text(context.words.composerNoModel, 16, color: muted),
                 ),
               ...rows,
               if (words.isEmpty)
@@ -220,7 +223,7 @@ class _PickerState extends State<_Picker> {
                           gap(12),
                           Expanded(
                             child: text(
-                              ChatCopy.addAccount,
+                              context.words.composerAddAccount,
                               17,
                               tracking: -.2,
                               color: Tones.of(context).accent,
@@ -265,7 +268,7 @@ class _PickerState extends State<_Picker> {
           child: Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(50, 11, 18, 11),
             child: text(
-              ChatCopy.allFrom(account.label, found.length),
+              context.words.composerAllFrom(account.label, found.length),
               16,
               color: Tones.of(context).accent,
             ),
@@ -311,7 +314,7 @@ class _PickerState extends State<_Picker> {
             ),
             if (!signedIn)
               Press(
-                '${ChatCopy.signIn}, ${account.label}',
+                '${context.words.composerSignIn}, ${account.label}',
                 connect,
                 SizedBox(
                   height: 44,
@@ -319,7 +322,7 @@ class _PickerState extends State<_Picker> {
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Center(
                       child: text(
-                        ChatCopy.signIn,
+                        context.words.composerSignIn,
                         16,
                         weight: FontWeight.w500,
                         color: tone.accent,
@@ -405,11 +408,12 @@ class ThinkingControl extends StatelessWidget {
   const ThinkingControl(this.level, {super.key});
   final ValueNotifier<ThinkingLevel> level;
 
-  static String nameOf(ThinkingLevel level) => switch (level) {
-    ThinkingLevel.faster => ChatCopy.faster,
-    ThinkingLevel.balanced => ChatCopy.balanced,
-    ThinkingLevel.deeper => ChatCopy.deeper,
-  };
+  static String nameOf(ReaderStrings words, ThinkingLevel level) =>
+      switch (level) {
+        ThinkingLevel.faster => words.composerFaster,
+        ThinkingLevel.balanced => words.composerBalanced,
+        ThinkingLevel.deeper => words.composerDeeper,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -420,7 +424,7 @@ class ThinkingControl extends StatelessWidget {
       valueListenable: level,
       builder: (context, current, _) => Semantics(
         container: true,
-        label: ChatCopy.thinkingLevel,
+        label: context.words.composerThinkingLevel,
         child: Container(
           height: tall,
           decoration: BoxDecoration(
@@ -463,7 +467,7 @@ class ThinkingControl extends StatelessWidget {
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: text(
-                                nameOf(each),
+                                nameOf(context.words, each),
                                 15,
                                 weight: each == current
                                     ? FontWeight.w600

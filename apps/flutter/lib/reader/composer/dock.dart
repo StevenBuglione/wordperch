@@ -9,12 +9,12 @@ import '../../ui/cover_tint.dart';
 import '../../ui/navigation_mark.dart';
 import '../../ui/phone_tab_fold.dart';
 import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
 import '../live/talk.dart';
 import '../live/voice_mark.dart';
 import '../portrait_dock.dart';
 import 'book_tint.dart';
 import 'composer.dart';
-import 'copy.dart';
 import 'desk.dart';
 import 'panels.dart';
 
@@ -273,7 +273,9 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
                                 final calling = live?.active ?? false;
                                 final ink = Tones.of(context).ink;
                                 return Press(
-                                  calling ? ChatCopy.expand : ChatCopy.write,
+                                  calling
+                                      ? context.words.composerExpand
+                                      : context.words.composerWrite,
                                   () {
                                     if (calling) return live!.expand();
                                     desk.writing.value = true;
@@ -376,7 +378,7 @@ class _FoldedTabs extends StatelessWidget {
             width: pill,
             height: tall,
             child: Press(
-              ChatCopy.showTabs,
+              context.words.composerShowTabs,
               open,
               const GlassSurface.dock(child: SizedBox.expand()),
               grow: false,

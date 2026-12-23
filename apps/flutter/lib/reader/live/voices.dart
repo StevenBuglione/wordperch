@@ -8,7 +8,7 @@ import '../../data/voice_agents.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
-import '../composer/copy.dart';
+import '../i18n/language.dart';
 import '../voice/sampler.dart';
 import '../voice/scope.dart';
 import 'talk.dart';
@@ -176,7 +176,7 @@ class LiveVoicesState extends State<LiveVoices> {
         if (failed)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: text(ChatCopy.lost, 15, color: muted),
+            child: text(context.words.composerLost, 15, color: muted),
           ),
         Expanded(
           child: Align(
@@ -206,7 +206,7 @@ class LiveVoicesState extends State<LiveVoices> {
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 14, 24, 4),
             child: Press(
-              ChatCopy.startTalking,
+              context.words.composerStartTalking,
               () => unawaited(_begin()),
               Container(
                 constraints: const BoxConstraints(minHeight: 54),
@@ -216,7 +216,7 @@ class LiveVoicesState extends State<LiveVoices> {
                   borderRadius: BorderRadius.circular(27),
                 ),
                 child: text(
-                  ChatCopy.startTalking,
+                  context.words.composerStartTalking,
                   18,
                   weight: FontWeight.w600,
                   color: tone == Tones.paper
@@ -330,8 +330,8 @@ class LiveVoicesState extends State<LiveVoices> {
                         ),
                         text(
                           ready || each.connectable
-                              ? ChatCopy.goesTo(each.destination)
-                              : each.reason ?? ChatCopy.voiceOff,
+                              ? context.words.composerGoesTo(each.destination)
+                              : each.reason ?? context.words.composerVoiceOff,
                           14.5,
                           color: tone.coverCaption,
                           height: 1.25,
@@ -344,7 +344,7 @@ class LiveVoicesState extends State<LiveVoices> {
                   WpGlyph(Icons.check, size: 19, color: tone.accent)
                 else if (each.connectable)
                   text(
-                    ChatCopy.signIn,
+                    context.words.composerSignIn,
                     16,
                     weight: FontWeight.w500,
                     color: tone.accent,

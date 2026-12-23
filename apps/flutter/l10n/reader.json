@@ -2598,5 +2598,413 @@
   "readerChatCountToPlace": {
     "en": "I’ve read up to my place",
     "es": "He leído hasta mi posición"
+  },
+  "composerAdd": {
+    "en": "Add to your question",
+    "es": "Añadir a tu pregunta"
+  },
+  "composerCloseAdd": {
+    "en": "Close",
+    "es": "Cerrar"
+  },
+  "composerDictate": {
+    "en": "Dictate",
+    "es": "Dictar"
+  },
+  "composerTalk": {
+    "en": "Talk",
+    "es": "Hablar"
+  },
+  "composerSend": {
+    "en": "Send",
+    "es": "Enviar"
+  },
+  "composerStop": {
+    "en": "Stop answering",
+    "es": "Detener la respuesta"
+  },
+  "composerShowTabs": {
+    "en": "Show tabs",
+    "es": "Mostrar pestañas"
+  },
+  "composerWrite": {
+    "en": "Write a question",
+    "es": "Escribir una pregunta"
+  },
+  "composerAskAnything": {
+    "en": "Ask anything",
+    "es": "Pregunta lo que quieras"
+  },
+  "composerFollowUp": {
+    "en": "Ask a follow-up",
+    "es": "Sigue preguntando"
+  },
+  "composerAnswering": {
+    "en": "Write the next question",
+    "es": "Escribe la siguiente pregunta"
+  },
+  "composerOffline": {
+    "en": "You’re offline",
+    "es": "Sin conexión"
+  },
+  "composerConnect": {
+    "en": "Connect an AI account",
+    "es": "Conectar una cuenta de IA"
+  },
+  "composerPasted": {
+    "en": "Pasted text",
+    "es": "Texto pegado"
+  },
+  "composerNext": {
+    "en": "Up next",
+    "es": "A continuación"
+  },
+  "composerCancel": {
+    "en": "Cancel",
+    "es": "Cancelar"
+  },
+  "composerDone": {
+    "en": "Done",
+    "es": "Listo"
+  },
+  "composerListening": {
+    "en": "Listening",
+    "es": "Escuchando"
+  },
+  "composerHistory": {
+    "en": "Chats",
+    "es": "Chats"
+  },
+  "composerFresh": {
+    "en": "New chat",
+    "es": "Nuevo chat"
+  },
+  "composerPickModel": {
+    "en": "Choose a model",
+    "es": "Elegir un modelo"
+  },
+  "composerTryAgain": {
+    "en": "Try again",
+    "es": "Reintentar"
+  },
+  "composerEdit": {
+    "en": "Edit",
+    "es": "Editar"
+  },
+  "composerChooseBook": {
+    "en": "Choose a book",
+    "es": "Elegir un libro"
+  },
+  "composerCatchUp": {
+    "en": "Catch me up",
+    "es": "Ponme al día"
+  },
+  "composerPeople": {
+    "en": "Who’s who so far",
+    "es": "Quién es quién hasta ahora"
+  },
+  "composerQuiz": {
+    "en": "Quiz me",
+    "es": "Ponme a prueba"
+  },
+  "composerWhatAbout": {
+    "en": "What is it about?",
+    "es": "¿De qué trata?"
+  },
+  "composerIsItForMe": {
+    "en": "Will I like it?",
+    "es": "¿Me gustará?"
+  },
+  "composerNextRead": {
+    "en": "What should I read next?",
+    "es": "¿Qué debería leer después?"
+  },
+  "composerStarting": {
+    "en": "Opening the book",
+    "es": "Abriendo el libro"
+  },
+  "composerCopyAnswer": {
+    "en": "Copy",
+    "es": "Copiar"
+  },
+  "composerAskAgain": {
+    "en": "Ask again",
+    "es": "Preguntar otra vez"
+  },
+  "composerCopied": {
+    "en": "Copied",
+    "es": "Copiado"
+  },
+  "composerQuoteAnswer": {
+    "en": "Ask about this",
+    "es": "Preguntar sobre esto"
+  },
+  "composerPassage": {
+    "en": "A passage",
+    "es": "Un pasaje"
+  },
+  "composerPassageHint": {
+    "en": "From the page you’re on",
+    "es": "De la página en la que estás"
+  },
+  "composerHighlights": {
+    "en": "Highlights and notes",
+    "es": "Subrayados y notas"
+  },
+  "composerAnotherBook": {
+    "en": "Another book",
+    "es": "Otro libro"
+  },
+  "composerPhoto": {
+    "en": "Photo",
+    "es": "Foto"
+  },
+  "composerFile": {
+    "en": "File",
+    "es": "Archivo"
+  },
+  "composerRecap": {
+    "en": "Recap",
+    "es": "Resumen"
+  },
+  "composerRecapHint": {
+    "en": "The story up to your place",
+    "es": "La historia hasta donde vas"
+  },
+  "composerQuizHint": {
+    "en": "One question at a time",
+    "es": "Una pregunta cada vez"
+  },
+  "composerXray": {
+    "en": "X-Ray",
+    "es": "X-Ray"
+  },
+  "composerXrayHint": {
+    "en": "The people you’ve met",
+    "es": "Las personas que has conocido"
+  },
+  "composerExplain": {
+    "en": "Explain",
+    "es": "Explicar"
+  },
+  "composerExplainHint": {
+    "en": "In plain words",
+    "es": "Con palabras sencillas"
+  },
+  "composerFaster": {
+    "en": "Faster",
+    "es": "Más rápido"
+  },
+  "composerBalanced": {
+    "en": "Balanced",
+    "es": "Equilibrado"
+  },
+  "composerDeeper": {
+    "en": "Deeper",
+    "es": "Más a fondo"
+  },
+  "composerThinkingLevel": {
+    "en": "How long to think",
+    "es": "Cuánto tiempo pensar"
+  },
+  "composerSignIn": {
+    "en": "Sign in",
+    "es": "Iniciar sesión"
+  },
+  "composerAddAccount": {
+    "en": "Add an account",
+    "es": "Añadir una cuenta"
+  },
+  "composerFindModel": {
+    "en": "Find a model",
+    "es": "Buscar un modelo"
+  },
+  "composerNoModel": {
+    "en": "No model matches that",
+    "es": "Ningún modelo coincide"
+  },
+  "composerBackToBook": {
+    "en": "Back to the book",
+    "es": "Volver al libro"
+  },
+  "composerPauseReading": {
+    "en": "Pause reading aloud",
+    "es": "Pausar la lectura en voz alta"
+  },
+  "composerPlayReading": {
+    "en": "Continue reading aloud",
+    "es": "Seguir leyendo en voz alta"
+  },
+  "composerBack": {
+    "en": "Back",
+    "es": "Atrás"
+  },
+  "composerLatest": {
+    "en": "Latest",
+    "es": "Lo último"
+  },
+  "composerConnecting": {
+    "en": "Connecting",
+    "es": "Conectando"
+  },
+  "composerLiveListening": {
+    "en": "Listening",
+    "es": "Escuchando"
+  },
+  "composerThinking": {
+    "en": "Thinking",
+    "es": "Pensando"
+  },
+  "composerSpeaking": {
+    "en": "Speaking",
+    "es": "Hablando"
+  },
+  "composerGoAhead": {
+    "en": "Go ahead",
+    "es": "Te escucho"
+  },
+  "composerMicOff": {
+    "en": "Muted",
+    "es": "Silenciado"
+  },
+  "composerReconnecting": {
+    "en": "Reconnecting",
+    "es": "Reconectando"
+  },
+  "composerEnded": {
+    "en": "Ended",
+    "es": "Finalizado"
+  },
+  "composerMicDenied": {
+    "en": "The microphone is off. You can type instead.",
+    "es": "El micrófono está desactivado. Puedes escribir."
+  },
+  "composerLost": {
+    "en": "The connection dropped",
+    "es": "Se perdió la conexión"
+  },
+  "composerMute": {
+    "en": "Mute",
+    "es": "Silenciar"
+  },
+  "composerUnmute": {
+    "en": "Unmute",
+    "es": "Activar"
+  },
+  "composerCaptions": {
+    "en": "Captions",
+    "es": "Subtítulos"
+  },
+  "composerType": {
+    "en": "Type",
+    "es": "Escribir"
+  },
+  "composerTypeInstead": {
+    "en": "Type instead",
+    "es": "Escribe tu pregunta"
+  },
+  "composerEnd": {
+    "en": "End",
+    "es": "Terminar"
+  },
+  "composerEndTalk": {
+    "en": "End the conversation",
+    "es": "Terminar la conversación"
+  },
+  "composerStartTalking": {
+    "en": "Start talking",
+    "es": "Empezar a hablar"
+  },
+  "composerVoiceOff": {
+    "en": "Not available right now",
+    "es": "No disponible por ahora"
+  },
+  "composerWaitTurn": {
+    "en": "It can’t hear you until the answer ends. Tap the book to stop it.",
+    "es": "No puede oírte hasta que termine la respuesta. Toca el libro para detenerla."
+  },
+  "composerKeepReading": {
+    "en": "Keep reading",
+    "es": "Seguir leyendo"
+  },
+  "composerInterrupt": {
+    "en": "Interrupt",
+    "es": "Interrumpir"
+  },
+  "composerExpand": {
+    "en": "Open the conversation",
+    "es": "Abrir la conversación"
+  },
+  "composerYourVoice": {
+    "en": "Voice",
+    "es": "Voz"
+  },
+  "composerAskAbout": {
+    "en": "Ask about %1$s",
+    "es": "Pregunta sobre %1$s"
+  },
+  "composerUpTo": {
+    "en": "To chapter %1$s",
+    "es": "Hasta el capítulo %1$s"
+  },
+  "composerRemove": {
+    "en": "Remove %1$s",
+    "es": "Quitar %1$s"
+  },
+  "composerPastedWords": {
+    "en": "%1$s words",
+    "es": "%1$s palabras"
+  },
+  "composerQuizChapter": {
+    "en": "Quiz me on chapter %1$s",
+    "es": "Pregúntame sobre el capítulo %1$s"
+  },
+  "composerChapterName": {
+    "en": "Chapter %1$s",
+    "es": "Capítulo %1$s"
+  },
+  "composerCantSee": {
+    "en": "%1$s can’t read these",
+    "es": "%1$s no puede leerlos"
+  },
+  "composerAllFrom": {
+    "en": "All %2$s from %1$s",
+    "es": "Los %1$s de %2$s"
+  },
+  "composerGoesTo": {
+    "en": "Your voice and this passage go to %1$s",
+    "es": "Tu voz y este pasaje se envían a %1$s"
+  },
+  "composerNothingMarked": {
+    "en": "Nothing marked in this book yet",
+    "es": "Aún no hay nada marcado en este libro"
+  },
+  "composerHereNow": {
+    "en": "Where you are",
+    "es": "Donde estás"
+  },
+  "composerAnyBook": {
+    "en": "Ask about any book,\nor all of them",
+    "es": "Pregunta sobre un libro\no sobre todos"
+  },
+  "composerOfflineKept": {
+    "en": "You’re offline. Your question is saved here.",
+    "es": "Sin conexión. Tu pregunta se guarda aquí."
+  },
+  "composerSayRecap": {
+    "en": "Catch me up on the story so far.",
+    "es": "Ponme al día con la historia hasta ahora."
+  },
+  "composerSayQuiz": {
+    "en": "Quiz me on what I’ve read, one question at a time.",
+    "es": "Pregúntame sobre lo que he leído, una pregunta cada vez."
+  },
+  "composerSayPeople": {
+    "en": "Who’s who so far? Just the people I’ve met.",
+    "es": "¿Quién es quién hasta ahora? Solo las personas que he conocido."
+  },
+  "composerSayExplain": {
+    "en": "Explain this in plain words.",
+    "es": "Explícalo con palabras sencillas."
   }
 }

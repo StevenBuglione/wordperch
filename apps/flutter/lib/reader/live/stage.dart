@@ -16,7 +16,6 @@ import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
 import '../composer/book_tint.dart';
 import '../composer/chips.dart';
-import '../composer/copy.dart';
 import '../i18n/language.dart';
 import '../voice/live.dart';
 import 'live_book.dart';
@@ -26,15 +25,15 @@ import 'voices.dart';
 
 const endRed = Color(0xffe5352b);
 
-String liveStatus(LiveTalk live) => switch (live.phase) {
-  LivePhase.connecting => ChatCopy.connecting,
-  LivePhase.listening => ChatCopy.liveListening,
-  LivePhase.thinking => ChatCopy.thinking,
-  LivePhase.speaking => ChatCopy.speaking,
-  LivePhase.interrupted => ChatCopy.goAhead,
-  LivePhase.muted => ChatCopy.micOff,
-  LivePhase.reconnecting => ChatCopy.reconnecting,
-  LivePhase.ended => ChatCopy.ended,
+String liveStatus(ReaderStrings words, LiveTalk live) => switch (live.phase) {
+  LivePhase.connecting => words.composerConnecting,
+  LivePhase.listening => words.composerLiveListening,
+  LivePhase.thinking => words.composerThinking,
+  LivePhase.speaking => words.composerSpeaking,
+  LivePhase.interrupted => words.composerGoAhead,
+  LivePhase.muted => words.composerMicOff,
+  LivePhase.reconnecting => words.composerReconnecting,
+  LivePhase.ended => words.composerEnded,
 };
 
 class LiveStage extends StatefulWidget {
@@ -341,7 +340,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
               onPanEnd: (_) => _place(size),
               child: GlassSurface(
                 child: Press(
-                  '${liveStatus(live)}. ${ChatCopy.expand}',
+                  '${liveStatus(context.words, live)}. ${context.words.composerExpand}',
                   () {
                     Haptics.press();
                     talk.expand();
@@ -405,7 +404,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
         scopesRoute: true,
         namesRoute: true,
         explicitChildNodes: true,
-        label: ChatCopy.talk,
+        label: context.words.composerTalk,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onVerticalDragUpdate: _pull,
@@ -463,9 +462,9 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                             }
                           : null,
                       child: Semantics(
-                        label: liveStatus(live),
+                        label: liveStatus(context.words, live),
                         hint: live.phase == LivePhase.speaking
-                            ? ChatCopy.interrupt
+                            ? context.words.composerInterrupt
                             : null,
                         child: TweenAnimationBuilder<double>(
                           tween: Tween(end: tall),
@@ -550,7 +549,9 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
         children: [
           GlassSurface(
             child: circle(
-              choosing ? ChatCopy.back : ChatCopy.keepReading,
+              choosing
+                  ? context.words.composerBack
+                  : context.words.composerKeepReading,
               choosing ? Icons.arrow_back_ios_new : Icons.expand_more,
               () {
                 if (choosing) {
@@ -567,7 +568,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
             child: Center(
               child: choosing
                   ? text(
-                      ChatCopy.yourVoice,
+                      context.words.composerYourVoice,
                       17,
                       weight: FontWeight.w600,
                       tracking: -.3,
@@ -575,7 +576,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                   : talk.voices == null
                   ? text(_named(live), 17, weight: FontWeight.w600, lines: 1)
                   : Press(
-                      '${ChatCopy.yourVoice}, ${_named(live)}',
+                      '${context.words.composerYourVoice}, ${_named(live)}',
                       () {
                         talk.hush();
                         setState(() => choosing = true);
@@ -618,7 +619,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
               toggled: talk.captions,
               child: GlassSurface(
                 child: circle(
-                  ChatCopy.captions,
+                  context.words.composerCaptions,
                   Icons.closed_caption_outlined,
                   () => talk.showCaptions(on: !talk.captions),
                   flat: true,
@@ -669,7 +670,9 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
               live.problem == null &&
               live.phase != LivePhase.ended)
             text(
-              title == null ? ChatCopy.askAnything : ChatCopy.askAbout(title),
+              title == null
+                  ? context.words.composerAskAnything
+                  : context.words.composerAskAbout(title),
               24,
               weight: FontWeight.w500,
               color: tone.coverCaption,
@@ -705,7 +708,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                       Padding(
                         padding: const EdgeInsets.only(top: 16),
                         child: Press(
-                          '${told.quote}. ${ChatCopy.keepReading}',
+                          '${told.quote}. ${context.words.composerKeepReading}',
                           talk.readBook,
                           SettlingText(
                             '“${told.quote}”',
@@ -742,7 +745,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: text(
-              ChatCopy.waitTurn,
+              context.words.composerWaitTurn,
               15,
               color: tone.coverCaption,
               align: TextAlign.center,
@@ -775,12 +778,15 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     final tone = Tones.of(context);
     final problem = switch (live.problem) {
       null => null,
-      LiveProblem.microphone => ChatCopy.micDenied,
-      LiveProblem.dropped => ChatCopy.lost,
-      LiveProblem.refused => live.refusal(context.words) ?? ChatCopy.lost,
+      LiveProblem.microphone => context.words.composerMicDenied,
+      LiveProblem.dropped => context.words.composerLost,
+      LiveProblem.refused =>
+        live.refusal(context.words) ?? context.words.composerLost,
       _ => null,
     };
-    final word = barging ? ChatCopy.goAhead : liveStatus(live);
+    final word = barging
+        ? context.words.composerGoAhead
+        : liveStatus(context.words, live);
     return Semantics(
       liveRegion: true,
       child: AnimatedSwitcher(
@@ -898,10 +904,12 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
         if (live.lost ||
             live.problem == LiveProblem.refused ||
             live.problem == LiveProblem.microphone)
-          button(ChatCopy.tryAgain, Icons.refresh, live.tryAgain)
+          button(context.words.composerTryAgain, Icons.refresh, live.tryAgain)
         else
           button(
-            live.muted ? ChatCopy.unmute : ChatCopy.mute,
+            live.muted
+                ? context.words.composerUnmute
+                : context.words.composerMute,
             live.muted ? Icons.mic_off_outlined : Icons.mic_none_rounded,
             () {
               Haptics.press();
@@ -910,11 +918,11 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
             on: live.muted,
           ),
         if (live.canType)
-          button(ChatCopy.type, Icons.keyboard_outlined, () {
+          button(context.words.composerType, Icons.keyboard_outlined, () {
             setState(() => writing = true);
             typed.requestFocus();
           }),
-        button(ChatCopy.end, Icons.close_rounded, () {
+        button(context.words.composerEnd, Icons.close_rounded, () {
           Haptics.commit();
           unawaited(talk.end());
         }, fill: endRed),
@@ -955,13 +963,13 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
-                  hintText: ChatCopy.typeInstead,
+                  hintText: context.words.composerTypeInstead,
                   hintStyle: type(17, color: tone.secondary),
                 ),
               ),
             ),
             Press(
-              ChatCopy.send,
+              context.words.composerSend,
               send,
               Padding(
                 padding: const EdgeInsets.all(7),

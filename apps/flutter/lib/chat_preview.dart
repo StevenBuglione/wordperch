@@ -58,7 +58,12 @@ Future<void> _start() async {
     final app = GlobalKey();
     final api = library.open(
       tv: false,
-      wrap: (inner) => client = ChatPreviewClient(inner, server, library.books),
+      wrap: (inner) => client = ChatPreviewClient(
+        inner,
+        server,
+        library.books,
+        cover: query['cover'],
+      ),
     );
     final talks = PreviewTalks(() => library.books);
     final steps = PreviewSteps(app, server, client, talks, style, look);
@@ -282,12 +287,17 @@ class PreviewSteps {
       chat.fresh();
       await dock?.live?.findVoices();
       talk();
-      if (state != 'muted') return;
+      final next = switch (state) {
+        'muted' => LivePhase.listening,
+        'reconnecting' => LivePhase.ended,
+        _ => null,
+      };
+      if (next == null) return;
       for (var i = 0; i < 80; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 50));
-        if (talking?.phase != LivePhase.listening) continue;
-        talking?.toggleMute();
-        return;
+        final now = talking;
+        if (now?.phase != next) continue;
+        return state == 'muted' ? now?.toggleMute() : now?.tryAgain();
       }
       return;
     }

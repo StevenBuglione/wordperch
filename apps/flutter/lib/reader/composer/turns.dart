@@ -17,8 +17,8 @@ import '../../ui/wp_glyph.dart';
 import '../chat/answer_text.dart';
 import '../chat/phone_passage.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import 'chips.dart';
-import 'copy.dart';
 import 'desk.dart';
 
 class Turns extends StatefulWidget {
@@ -173,7 +173,7 @@ class _TurnsState extends State<Turns> {
           child: Center(
             child: GlassSurface(
               child: circle(
-                ChatCopy.latest,
+                context.words.composerLatest,
                 Icons.arrow_downward,
                 latest,
                 flat: true,
@@ -300,9 +300,9 @@ class _Outgoing extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      act(ChatCopy.edit, desk.takeBack),
+                      act(context.words.composerEdit, desk.takeBack),
                       act(
-                        ChatCopy.tryAgain,
+                        context.words.composerTryAgain,
                         () => unawaited(desk.retry()),
                         strong: true,
                       ),
@@ -399,7 +399,7 @@ class _PendingState extends State<_Pending>
       final line = task == null
           ? null
           : stepsLine(task, DateTime.now().millisecondsSinceEpoch);
-      final label = (line ?? ChatCopy.starting).split(' · ').first;
+      final label = (line ?? context.words.composerStarting).split(' · ').first;
       return Padding(
         padding: const EdgeInsets.only(top: 14),
         child: AnimatedSize(
@@ -478,7 +478,7 @@ class Answer extends StatelessWidget {
                     anchors: region.contextMenuAnchors,
                     buttonItems: [
                       ContextMenuButtonItem(
-                        label: ChatCopy.quoteAnswer,
+                        label: context.words.composerQuoteAnswer,
                         onPressed: () {
                           ContextMenuController.removeAny();
                           region.clearSelection();
@@ -518,21 +518,23 @@ class Answer extends StatelessWidget {
               child: Row(
                 children: [
                   tool(
-                    ChatCopy.copyAnswer,
+                    context.words.composerCopyAnswer,
                     glyph(Icons.content_copy),
                     () async {
                       await Clipboard.setData(ClipboardData(text: body));
-                      if (context.mounted) toast(context, ChatCopy.copied);
+                      if (context.mounted) {
+                        toast(context, context.words.composerCopied);
+                      }
                     },
                   ),
                   if (before case final question?)
                     tool(
-                      ChatCopy.askAgain,
+                      context.words.composerAskAgain,
                       glyph(Icons.refresh),
                       () => unawaited(desk.send(words: question)),
                     ),
                   tool(
-                    ChatCopy.quoteAnswer,
+                    context.words.composerQuoteAnswer,
                     QuoteMark(18, tone.secondary),
                     () => quote(
                       context,

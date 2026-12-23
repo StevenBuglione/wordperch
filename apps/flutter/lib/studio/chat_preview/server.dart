@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../../data/api.dart';
 import '../../reader/voice/conversation.dart';
 import 'answers.dart';
+import 'covers.dart';
 
 class ChatPreviewState extends ChangeNotifier {
   bool _offline = false, _connected = true, failNext = false, _slow = false;
@@ -24,10 +25,11 @@ class ChatPreviewState extends ChangeNotifier {
 }
 
 class ChatPreviewClient extends http.BaseClient {
-  ChatPreviewClient(this.inner, this.state, this.books) {
+  ChatPreviewClient(this.inner, this.state, this.books, {this.cover}) {
     _seed();
   }
   final http.Client inner;
+  final String? cover;
   final ChatPreviewState state;
   final List<Json> books;
   final _threads = <String, Json>{};
@@ -296,6 +298,11 @@ class ChatPreviewClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = request.url.path.replaceFirst('/api/v2/', '');
+    if (path.endsWith('books/test/cover')) {
+      if (await previewCover(cover) case final bytes?) {
+        return http.StreamedResponse(Stream.value(bytes), 200);
+      }
+    }
     if (path.startsWith('me/voice/agents') && !path.endsWith('/sample')) {
       return _voices(request);
     }

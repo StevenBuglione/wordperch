@@ -4,14 +4,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../data/free_models.dart';
+import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
 import '../chat/phone_sheet.dart';
 import '../chat/terms.dart';
+import '../i18n/language.dart';
 import '../intelligence/accounts.dart';
 import '../library_session.dart';
 import '../listening_dock.dart';
 import '../live/talk.dart';
-import 'copy.dart';
 import 'desk.dart';
 import 'dock.dart';
 import 'extras.dart';
@@ -34,7 +35,12 @@ class ChatHub {
   final ListeningDock? listening;
   final ValueChanged<CatalogBook>? read;
   String? _last;
-  late final desk = ChatDesk(session, consent: consent, connect: connect);
+  late final desk = ChatDesk(
+    session,
+    consent: consent,
+    connect: connect,
+    phrase: phrase,
+  );
   late final live = LiveTalk(desk, listening: listening, read: read);
 
   void _remember() {
@@ -44,6 +50,13 @@ class ChatHub {
     opened?.call(id);
   }
 
+  String phrase(ChatAction action) => switch (action) {
+    ChatAction.recap => context.words.composerSayRecap,
+    ChatAction.quiz => context.words.composerSayQuiz,
+    ChatAction.people => context.words.composerSayPeople,
+    ChatAction.explain => context.words.composerSayExplain,
+  };
+
   Future<bool> consent() =>
       reviewTerms(context, FreeModels(session.api, session.reader.id));
 
@@ -51,7 +64,7 @@ class ChatHub {
     desk.focus.unfocus();
     await showChatSheet<void>(
       context,
-      ChatCopy.connect,
+      context.words.composerConnect,
       (_) => IntelligenceAccounts(session, fromChat: true, embedded: true),
     );
     await desk.chat.refreshModels();

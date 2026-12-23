@@ -38,7 +38,6 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     desk.chat.addListener(_look);
     unawaited(findVoices());
   }
-  static const _tries = 3;
   final ChatDesk desk;
   final ListeningDock? listening;
   final ValueChanged<CatalogBook>? read;
@@ -58,10 +57,8 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   OverlayEntry? _entry;
   Conversation Function(VoiceAgentInfo)? _create;
   SaveTalk? _save;
-  Timer? _again;
   _Face? _face;
   String? _thread;
-  int _tried = 0;
   bool expanded = false, captions = true, leaving = false, asking = false;
   bool lost = false;
   bool _resume = false, _spoken = false, _wasOpen = false, _closed = false;
@@ -93,7 +90,6 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  bool get retrying => _again != null || _tried > 0 && !lost;
   VoiceAgentInfo? get agent => talk?.agent ?? voices?.offer.current;
   LiveVoice? get state => talk?.state.value;
   bool get muted => _spoken && !(talk?.microphoneOpen ?? false);
@@ -103,7 +99,6 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   LivePhase get phase {
     if (leaving) return LivePhase.ended;
     if (lost) return LivePhase.ended;
-    if (retrying) return LivePhase.reconnecting;
     final now = state;
     if (now == null || !_spoken && now.phase == LivePhase.muted) {
       return LivePhase.connecting;
@@ -115,8 +110,6 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
       ? null
       : lost
       ? LiveProblem.dropped
-      : retrying
-      ? null
       : state?.problem;
 
   bool get answering {
@@ -164,7 +157,6 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     _thread = desk.chat.thread?['id'] as String?;
     _past.clear();
     leaving = lost = _spoken = false;
-    _tried = 0;
     expanded = on.value = true;
     asking = offer.allowed == false;
     WidgetsBinding.instance.addObserver(this);
@@ -186,7 +178,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
       final place = await talkPlace(desk, book!.id);
       if (now == talk) await now.start(place);
     } on Object catch (_) {
-      if (now == talk) _retry();
+      if (now == talk) _broke();
     }
   }
 
@@ -206,8 +198,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     if (now == null || leaving) return;
     if (now.phase == TalkPhase.ready && !_spoken) {
       _spoken = true;
-      _tried = 0;
-      if (now.canSpeak) {
+        if (now.canSpeak) {
         unawaited(now.speak());
         return;
       }
@@ -217,7 +208,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
         now.phase == TalkPhase.denied &&
             !now.microphoneDenied &&
             now.refusal == null;
-    if (broken && !lost && _again == null) _retry();
+    if (broken && !lost) return _broke();
     final shown = now.state.value;
     final face = (
       phase: shown.phase,
@@ -233,33 +224,21 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  void _retry() {
-    if (_tried >= _tries) {
-      lost = true;
-      _tried = 0;
-      notifyListeners();
-      return;
-    }
-    _tried++;
-    _again = Timer(Duration(milliseconds: 700 * _tried), () {
-      _again = null;
-      final now = talk;
-      if (now == null || leaving) return;
-      _spoken = false;
-      if (now.phase == TalkPhase.dropped) {
-        now.resume();
-      } else {
-        unawaited(_open(now.agent));
-      }
-    });
+  void _broke() {
+    lost = true;
     notifyListeners();
   }
 
   void tryAgain() {
-    final now = agent;
-    if (now == null) return;
-    _tried = 0;
-    unawaited(_open(now));
+    final now = talk;
+    final wanted = agent;
+    lost = _spoken = false;
+    if (now?.phase == TalkPhase.dropped) {
+      now!.resume();
+    } else if (wanted != null) {
+      unawaited(_open(wanted));
+    }
+    notifyListeners();
   }
 
   void toggleMute() {
@@ -295,8 +274,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     if (wanted == null) return;
     if (asking || changed) {
       asking = false;
-      _tried = 0;
-      unawaited(_open(wanted));
+        unawaited(_open(wanted));
     } else if (_wasOpen && (talk?.canSpeak ?? false)) {
       unawaited(talk!.speak());
     }
@@ -312,14 +290,9 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
       case AppLifecycleState.hidden ||
           AppLifecycleState.paused ||
           AppLifecycleState.detached:
-        if (now.phase == TalkPhase.paused) return;
-        _wasOpen = now.microphoneOpen;
         now.interrupt(background: true);
       case AppLifecycleState.resumed:
-        if (now.phase != TalkPhase.paused) return;
-        now.resume();
-        if (_wasOpen && now.canSpeak) unawaited(now.speak());
-        _wasOpen = false;
+        if (now.phase == TalkPhase.paused) now.resume();
       case AppLifecycleState.inactive:
         return;
     }
@@ -350,8 +323,6 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> end() async {
     if (!on.value || leaving) return;
     leaving = true;
-    _again?.cancel();
-    _again = null;
     _drop();
     notifyListeners();
     final said = [
@@ -382,8 +353,6 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
 
   void gone() {
     if (!on.value) return;
-    _again?.cancel();
-    _again = null;
     _drop();
     _face = null;
     leaving = asking = false;
