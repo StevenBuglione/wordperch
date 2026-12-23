@@ -20,6 +20,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"time"
 )
 
@@ -124,3 +125,15 @@ func socketBeside(started string) string {
 }
 
 func seconds(n int) time.Duration { return time.Duration(n) * time.Second }
+
+// stretch multiplies how long the program may take before something counts as missing. Only the tests set it, when they
+// build this command: a busy build machine starts a program slowly. It changes nothing about the sound.
+var stretch = "1"
+
+func allowed(limit time.Duration) time.Duration {
+	times, err := strconv.Atoi(stretch)
+	if err != nil {
+		return limit
+	}
+	return time.Duration(times) * limit
+}

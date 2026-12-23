@@ -128,7 +128,7 @@ func (v *View) onButton(b *Box, before *View) bool {
 
 // settles waits until the screen is as expected.
 func (s *server) settles(limit time.Duration, expected func(*View) bool) bool {
-	for end := time.Now().Add(limit); ; time.Sleep(glance) {
+	for end := time.Now().Add(allowed(limit)); ; time.Sleep(glance) {
 		view := s.screen.View()
 		if expected(&view) {
 			return true
@@ -266,7 +266,7 @@ func (s *server) greet(gone <-chan struct{}) {
 			if !reported {
 				since = time.Now()
 			}
-			patience := seconds(s.d.Patience)
+			patience := allowed(seconds(s.d.Patience))
 			if time.Since(still) > patience || time.Since(since) > 2*patience {
 				s.fail(whyPage, last)
 				return

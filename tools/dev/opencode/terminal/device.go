@@ -30,6 +30,9 @@ func samples(length time.Duration, rate int) int {
 // Device is the sound device the container doesn't have: it lends the program the reader's microphone and passes on
 // what the program plays.
 type Device struct {
+	// telling is held from a decision about the program's sound until WordPerch was told, so that it hears everything in
+	// the order it happened. It is taken before mu.
+	telling sync.Mutex
 	mu      sync.Mutex
 	waiting []float64
 	// flowing is set while a voice is being handed on, and since is when the first of it arrived.
@@ -99,8 +102,10 @@ func (d *Device) take(count int) []float64 {
 	return out
 }
 
-// hush throws away the rest of the answer being played.
+// hush throws away the rest of the answer being played. Nothing of it is told after hush returns.
 func (d *Device) hush() {
+	d.telling.Lock()
+	defer d.telling.Unlock()
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.hushed, d.answered = true, false
@@ -115,11 +120,11 @@ func (d *Device) setTalkOver(on bool) {
 
 // settle notices when the program has stopped talking.
 func (d *Device) settle() {
+	d.telling.Lock()
+	defer d.telling.Unlock()
 	d.mu.Lock()
 	now := d.now()
-	if d.hushed && d.answered && now.Sub(d.lastSound) >= pause {
-		d.hushed = false
-	}
+	d.forgive(now)
 	finished := d.speaking && now.Sub(d.ends) >= pause && now.Sub(d.lastSound) >= pause
 	if finished {
 		d.speaking = false
@@ -130,10 +135,21 @@ func (d *Device) settle() {
 	}
 }
 
+// forgive lets the program be heard again once a stopped answer has gone still and the reader has spoken.
+func (d *Device) forgive(now time.Time) {
+	if d.hushed && d.answered && now.Sub(d.lastSound) >= pause {
+		d.hushed = false
+	}
+}
+
 // say passes on a piece of what the program plays, and reports whether anyone hears it.
 func (d *Device) say(voice []float64, length time.Duration) bool {
+	d.telling.Lock()
+	defer d.telling.Unlock()
 	d.mu.Lock()
 	now, still := d.now(), quiet(voice)
+	// The next answer may begin before settle has looked.
+	d.forgive(now)
 	if !still {
 		d.lastSound = now
 	}
@@ -164,18 +180,24 @@ func (d *Device) say(voice []float64, length time.Duration) bool {
 	return true
 }
 
-func (d *Device) record(connection net.Conn, r Request) {
-	defer connection.Close()
+// pickUp opens the microphone. WordPerch is told of it afterwards, so nothing the reader says then is lost.
+func (d *Device) pickUp() {
 	d.mu.Lock()
+	defer d.mu.Unlock()
 	d.open++
 	d.waiting = nil
-	d.mu.Unlock()
-	defer func() {
-		d.mu.Lock()
-		d.open--
-		d.closed = d.now()
-		d.mu.Unlock()
-	}()
+}
+
+func (d *Device) putDown() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.open--
+	d.closed = d.now()
+}
+
+// record hands the program the reader's voice until it hangs up.
+func (d *Device) record(connection net.Conn, r Request) {
+	defer connection.Close()
 	change := resampler(ourRate, r.Rate)
 	ticker := time.NewTicker(beat)
 	defer ticker.Stop()

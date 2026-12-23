@@ -9,6 +9,7 @@ import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 PASSES = "import unittest\nclass T(unittest.TestCase):\n    def test_it(self):\n        pass\n"
@@ -89,6 +90,15 @@ class TestFilesTests(unittest.TestCase):
         self.assertIn("1 skipped here", output)
         self.table('clone = ["tests/integration/test_one.py"]\n')
         self.assertEqual(1, self.call("run", "--clone")[0])
+
+    def test_a_skipped_go_test_is_named_with_its_reason(self):
+        self.write("bin/go", "#!/bin/sh\nprintf '    delay_test.go:9: too busy: load 90\\n--- SKIP: TestDelay (1.00s)\\nPASS\\n'\n")
+        (self.root / "bin/go").chmod(0o755)
+        self.write("tools/dev/lab/delay_test.go", "package main\n")
+        with mock.patch.dict(os.environ, PATH=f"{self.root / 'bin'}:{os.environ['PATH']}"):
+            code, output = self.call("run")
+        self.assertEqual(0, code, output)
+        self.assertIn("tools/dev/lab, 1 skipped here; TestDelay: too busy: load 90", output)
 
 
 if __name__ == "__main__":
