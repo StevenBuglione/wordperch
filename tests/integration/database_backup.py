@@ -156,6 +156,7 @@ def jobs():
         env = {"HOME": str(directory), "PATH": os.environ["PATH"], "LANG": "C.UTF-8",
                "WORDPERCH_STATE_DIR": str(state), "WORDPERCH_ASSETS_DIR": str(assets),
                "WORDPERCH_PLUGINS_DIR": str(directory / "plugins"), "WORDPERCH_KEY_FILE": str(directory / "key"),
+               "WORDPERCH_SHELF_DIR": str(ROOT / "plugins/shelf"),
                "WORDPERCH_BACKUP_DIR": str(backups), "WORDPERCH_BIND_ADDRESS": "127.0.0.1",
                "WORDPERCH_WEB_DIR": str(ROOT / "apps/flutter/build/reader"),
                "WORDPERCH_PORT": str(port), "WORDPERCH_LOCAL_PORT": str(port)}
