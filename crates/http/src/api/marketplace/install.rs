@@ -291,7 +291,7 @@ async fn tell<S: Services>(api: &Arc<Api<S>>, market: &S::PluginMarket, setup: &
         return;
     };
     let title = format!("{} is ready", connector.name);
-    if crate::api::push::tell(api, reader, "plugin_ready", &title, "Sign in to start using it.")
+    if crate::api::push::tell_reader(api, reader, "plugin_ready", &title, "Sign in to start using it.")
         .await
         .is_err()
     {
