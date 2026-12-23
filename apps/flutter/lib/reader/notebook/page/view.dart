@@ -320,6 +320,7 @@ class NotePageViewState extends State<NotePageView>
       if ((before ?? 0) > scroll.position.maxScrollExtent) await _rest(null);
       return;
     }
+    final start = scroll.offset;
     await _reachLine(first);
     if (!mounted || !scroll.hasClients) return;
     final box = _boxOf(first);
@@ -333,7 +334,7 @@ class NotePageViewState extends State<NotePageView>
           next.localToGlobal(Offset.zero).dy + scroll.offset + next.size.height;
       if (end - from <= _clearBottom - _clearTop) to = math.max(to, end);
     }
-    await _rest((top: from, bottom: to));
+    await _rest((top: from, bottom: to), start);
   }
 
   Future<void> _reachLine(String id) async {
@@ -342,35 +343,47 @@ class NotePageViewState extends State<NotePageView>
       if (!mounted || now == null || !scroll.hasClients) return;
       if (_boxOf(id) != null) return;
       final at = now.at(id);
-      if (at < 0) return;
-      final position = scroll.position;
       final built = [
         for (final (i, block) in now.blocks.indexed)
-          if (_boxOf(block.id) != null) i,
+          if (_boxOf(block.id) case final box?)
+            (
+              at: i,
+              top: box.localToGlobal(Offset.zero).dy + scroll.offset,
+              height: box.size.height,
+            ),
       ];
-      final guess = tries == 0 || built.isEmpty
-          ? position.maxScrollExtent * at / math.max(1, now.blocks.length)
-          : scroll.offset +
-                position.viewportDimension * (at > built.last ? .8 : -.8);
-      await _glide(guess.clamp(0, position.maxScrollExtent));
+      if (at < 0) return;
+      final most = scroll.position.maxScrollExtent;
+      if (built.isEmpty) {
+        await _glide(most * at / math.max(1, now.blocks.length));
+      } else {
+        final first = built.first, last = built.last;
+        final tall =
+            (last.top + last.height - first.top) / math.max(1, built.length);
+        final to = at > last.at
+            ? last.top + last.height + tall * (at - last.at) - _clearBottom
+            : first.top - tall * (first.at - at) - _clearTop;
+        await _glide(to.clamp(0, most));
+      }
       await WidgetsBinding.instance.endOfFrame;
     }
   }
 
-  Future<void> _rest(({double top, double bottom})? show) => _glide(
-    restingOffset(
-      offset: scroll.offset,
-      most: scroll.position.maxScrollExtent,
-      clearTop: _clearTop,
-      clearBottom: _clearBottom,
-      tops: [
-        for (final block in page?.blocks ?? <PageBlock>[])
-          if (_boxOf(block.id) case final box?)
-            box.localToGlobal(Offset.zero).dy + scroll.offset,
-      ],
-      show: show,
-    ),
-  );
+  Future<void> _rest(({double top, double bottom})? show, [double? start]) =>
+      _glide(
+        restingOffset(
+          offset: start ?? scroll.offset,
+          most: scroll.position.maxScrollExtent,
+          clearTop: _clearTop,
+          clearBottom: _clearBottom,
+          tops: [
+            for (final block in page?.blocks ?? <PageBlock>[])
+              if (_boxOf(block.id) case final box?)
+                box.localToGlobal(Offset.zero).dy + scroll.offset,
+          ],
+          show: show,
+        ),
+      );
 
   Future<void> _glide(double to) async {
     if ((to - scroll.offset).abs() < 1) return;

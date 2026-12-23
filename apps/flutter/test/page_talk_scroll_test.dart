@@ -120,6 +120,16 @@ void main() {
       const PageBlock(id: 'one', text: 'Written first', byAgent: true),
     ]);
     await shows('c1', 2, 'Written first');
+    final before = find.text(
+      'Line 52 of what is already here',
+      findRichText: true,
+    );
+    expect(before, findsOneWidget);
+    expect(
+      t.getRect(before.first).top,
+      greaterThan(0),
+      reason: 'it goes no further than it has to',
+    );
     remote.elsewhere('p', [
       const PageBlock(id: 'two', text: 'Written at the top', byAgent: true),
       ...remote.pages['p']!.blocks,
