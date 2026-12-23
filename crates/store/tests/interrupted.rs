@@ -127,14 +127,31 @@ fn child() {
     }
 }
 
+const PARTS: usize = 3;
+
 #[test]
 fn a_process_killed_during_any_migration_restarts_and_finishes() {
+    killed_during(0);
+}
+
+#[test]
+fn a_process_killed_during_any_migration_restarts_and_finishes_in_the_second_part() {
+    killed_during(1);
+}
+
+#[test]
+fn a_process_killed_during_any_migration_restarts_and_finishes_in_the_third_part() {
+    killed_during(2);
+}
+
+fn killed_during(part: usize) {
     let root = tempfile::tempdir().unwrap();
     let base = root.path().join("base");
     let mut expected = BTreeMap::new();
     let mut trials = Vec::new();
     for (index, migration) in migrations().iter().enumerate() {
-        for (point, _) in interruptions(migration) {
+        let mine = index % PARTS == part;
+        for (point, _) in interruptions(migration).into_iter().filter(|_| mine) {
             let state = root
                 .path()
                 .join(format!("trial-{}-{}", migration.version, point.replace(' ', "-")));
@@ -166,13 +183,15 @@ fn a_process_killed_during_any_migration_restarts_and_finishes() {
         expected = readers::read(&db, number(migration));
     }
     let versions: std::collections::BTreeSet<_> = trials.iter().map(|t| t.version).collect();
-    assert_eq!(versions.len(), migrations().len(), "every migration is interrupted");
+    let mine: std::collections::BTreeSet<_> = (part..migrations().len()).step_by(PARTS).collect();
+    assert_eq!(versions, mine, "every migration of this part is interrupted");
 
     let workers = std::thread::available_parallelism().map_or(2, |n| n.get().clamp(2, 8));
+    let waiting = std::sync::Mutex::new(trials.iter());
+    let next = || waiting.lock().unwrap().next();
     let failures: Vec<String> = std::thread::scope(|scope| {
-        let handles: Vec<_> = trials
-            .chunks(trials.len().div_ceil(workers))
-            .map(|share| scope.spawn(move || share.iter().filter_map(check).collect::<Vec<_>>()))
+        let handles: Vec<_> = (0..workers)
+            .map(|_| scope.spawn(|| std::iter::from_fn(next).filter_map(check).collect::<Vec<_>>()))
             .collect();
         handles.into_iter().flat_map(|h| h.join().unwrap()).collect()
     });
