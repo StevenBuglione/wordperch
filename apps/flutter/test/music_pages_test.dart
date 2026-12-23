@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:wordperch_playground/reader/music/chapters.dart';
 import 'package:wordperch_playground/reader/music/dock.dart';
 import 'package:wordperch_playground/reader/music/picker.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
+import 'package:wordperch_playground/studio/music/steps.dart';
 import 'package:wordperch_playground/ui/press.dart';
 
 import 'support/music.dart';
@@ -174,6 +176,28 @@ void main() {
       await tour.tapStarting('Use for');
       expect(puts().last, allOf(contains('a-2'), contains('["g","h"]')));
       expect(puts().last, isNot(contains('"on"')));
+    });
+  });
+
+  testWidgets('Studio opens the chapters with three chosen', (t) async {
+    await run(t, music: RecordedMusic(step: 'select'), (tour) async {
+      await read(tour);
+      final root = t.element(find.byType(WidgetsApp));
+      Object? failed;
+      var done = false;
+      unawaited(
+        showMusic(
+          root,
+          'music',
+          'select',
+        ).then((_) => done = true, onError: (Object error) => failed = error),
+      );
+      for (var i = 0; i < 120 && !done && failed == null; i++) {
+        await tour.settle(1);
+      }
+      await tour.settle(6);
+      expect(failed, isNull);
+      expect(find.text('3 chosen'), findsOne);
     });
   });
 

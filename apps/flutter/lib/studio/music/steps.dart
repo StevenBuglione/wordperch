@@ -67,8 +67,9 @@ bool _named(Widget widget, String name) => switch (widget) {
 };
 
 Future<void> _press(Element root, String name) async {
-  final found = await _wait(root, (widget) => _named(widget, name));
+  await _wait(root, (widget) => _named(widget, name));
   await Future<void>.delayed(const Duration(milliseconds: 460));
+  final found = await _wait(root, (widget) => _named(widget, name));
   switch (found.widget) {
     case final Press press:
       press.run();
