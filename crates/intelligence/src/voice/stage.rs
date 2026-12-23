@@ -12,6 +12,7 @@ use words::{Said, Word, words};
 pub(super) use book::Book;
 pub(super) use tools::{HOW, tools};
 
+mod asked;
 mod book;
 mod check;
 mod draw;

@@ -1,8 +1,8 @@
-use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use wordperch_core::utf16;
 use wordperch_voice_api::Unmet;
 
+use super::asked::{Asked, Question};
 use super::book::{Book, Excerpt};
 use super::check::{self, plain};
 use super::picture::{Kind, Picture, Source};
@@ -15,114 +15,6 @@ const LONGEST_DETAIL: usize = 160;
 const LONGEST_SUMMARY: usize = 400;
 const LONGEST_TOLD: usize = 1_000;
 const CONTROL: &str = "control";
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Node {
-    name: String,
-    #[serde(default)]
-    detail: String,
-    #[serde(default)]
-    hidden: bool,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Link {
-    from: String,
-    to: String,
-    #[serde(default)]
-    label: String,
-    #[serde(default)]
-    cause: bool,
-    #[serde(default)]
-    imagined: bool,
-    #[serde(default)]
-    quote: String,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Water {
-    path: Vec<[f64; 2]>,
-    width: f64,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Way {
-    path: Vec<[f64; 2]>,
-    #[serde(default)]
-    state: String,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Spot {
-    name: String,
-    x: f64,
-    y: f64,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Standing {
-    name: String,
-    at: String,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Control {
-    label: String,
-    value: f64,
-    min: f64,
-    max: f64,
-    step: f64,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Question {
-    text: String,
-    #[serde(default)]
-    choices: Vec<String>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields, default)]
-#[derive(Default)]
-struct Asked {
-    kind: String,
-    title: String,
-    summary: String,
-    quote: String,
-    echo: String,
-    lit: String,
-    names: Vec<String>,
-    quotes: Vec<String>,
-    nodes: Vec<Node>,
-    links: Vec<Link>,
-    ring: bool,
-    waters: Vec<Water>,
-    ways: Vec<Way>,
-    places: Vec<Spot>,
-    people: Vec<Standing>,
-    rise: f64,
-    one: String,
-    many: String,
-    start: Option<f64>,
-    every: Option<f64>,
-    unit: String,
-    time: f64,
-    end: Option<f64>,
-    kept: Option<f64>,
-    hidden: bool,
-    control: Option<Control>,
-    imagined: bool,
-    focus: String,
-    question: Option<Question>,
-}
 
 pub(super) fn unmet(reason: &'static str, words: impl Into<String>) -> Unmet {
     Unmet {

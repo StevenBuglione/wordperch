@@ -11,7 +11,8 @@ use wordperch_store::Error;
 use wordperch_voice_api::Asked;
 
 use super::super::board::Board;
-use super::{Saves, Talk, provider};
+use super::opening::provider;
+use super::{Saves, Talk};
 use crate::spaces;
 use crate::tasks::model::{Message, Part, Role, Scope};
 

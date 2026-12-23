@@ -3,25 +3,23 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, watch};
-use wordperch_harness_api::{
-    ACTIONS, Conversation, Failure, Input, Outcome, Output, Problem, VoiceFunction, WorkState,
-};
-use wordperch_store::Error;
-use wordperch_voice_api::{About, Behind, Payer, Talking};
+use wordperch_harness_api::{Input, Outcome, Output, Problem, WorkState};
+use wordperch_voice_api::{About, Behind, Talking};
 
 use acting::Acting;
 use answers::Answers;
 use calls::Asked;
 use helper::{Helper, Told};
 use microphone::Microphone;
+use opening::{board, conversation, offered, receipt, refused, settle, start_task};
 use saver::Saver;
 
 use super::board::Board;
-use super::stage::{self, Book, Touched};
-use super::{asks as asks_for, context, instructions, parse, string, work};
-use crate::gate::{self, Record, Usage};
-use crate::tasks::model::{Sent, Status, StepKind, TaskKind, TaskProvider};
-use crate::tasks::store::{Handle, Start};
+use super::stage::Touched;
+use super::{parse, string};
+use crate::gate::Usage;
+use crate::tasks::model::{Status, StepKind};
+use crate::tasks::store::Handle;
 pub use wordperch_intelligence_api::voice::session::{INTERNAL, NORMAL, POLICY};
 pub use wordperch_intelligence_api::voice::session::{Incoming, Limits, Outgoing, Reading, Wire};
 use wordperch_intelligence_api::voice::whole;
@@ -33,12 +31,12 @@ mod frames;
 mod helper;
 mod kept;
 mod microphone;
+mod opening;
 mod saver;
 
 const MAX_TEXT: usize = 2_000;
 const PAUSE: usize = 24_000;
 const PAUSES: usize = 2;
-const LIMIT: &str = "You've reached your AI limit for now.";
 
 pub async fn deny(socket: &impl Wire, code: &str, words: &str) {
     socket
@@ -54,77 +52,6 @@ static ORIGIN: LazyLock<Instant> = LazyLock::new(Instant::now);
 
 fn now() -> i64 {
     i64::try_from(ORIGIN.elapsed().as_secs()).unwrap_or(i64::MAX)
-}
-
-fn functions() -> Vec<VoiceFunction> {
-    let tools = stage::tools(true).into_iter();
-    let function = |tool: wordperch_voice_api::LiveTool| VoiceFunction {
-        name: tool.name.to_owned(),
-        description: tool.description,
-        parameters: tool.schema,
-        waits: false,
-    };
-    tools.map(function).collect()
-}
-
-fn board(talk: &Talk) -> Arc<Board> {
-    let read = talk.read.clone().filter(|_| talk.shows);
-    let book = read.and_then(|read| Book::new(read, &talk.title));
-    Arc::new(Board::new(book, talk.shows))
-}
-
-fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Conversation {
-    let able = talk.agent.abilities();
-    let voices = &able.voices;
-    let asks = talk.backing.is_some() && able.functions;
-    let mut said = if asks {
-        asks_for(&offered)
-    } else {
-        instructions(&offered, able.hands_off)
-    };
-    let draws = able.functions && shows && !asks;
-    if draws {
-        said = format!("{said} {}", stage::HOW);
-    }
-    let acts = talk.reading.tracked && talk.book.is_some();
-    Conversation {
-        functions: if asks {
-            vec![helper::function()]
-        } else if draws {
-            functions()
-        } else {
-            Vec::new()
-        },
-        work: if able.hands_off {
-            work(acts, shows, talk.known.as_deref())
-        } else {
-            String::new()
-        },
-        earlier: talk.earlier.clone(),
-        tools: wordperch_harness_api::Tools::default(),
-        instructions: said,
-        context: context(&talk.title, &talk.passage),
-        language: talk.language.clone(),
-        model: talk.model.clone(),
-        voice: talk
-            .voice
-            .clone()
-            .filter(|id| voices.iter().any(|voice| voice.id == *id)),
-        offer: None,
-        actions: offered,
-    }
-}
-
-fn offered(talk: &Talk) -> Vec<String> {
-    if talk.agent.abilities().hands_off {
-        return Vec::new();
-    }
-    let able = &talk.agent.abilities().actions;
-    let known = able.iter().filter(|action| ACTIONS.contains(&action.as_str()));
-    known
-        .filter(|action| talk.actions.contains(action) && (talk.reading.tracked || *action == "bookmark"))
-        .cloned()
-        .collect()
 }
 
 pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
@@ -191,100 +118,6 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
     let seconds = started.elapsed().as_secs();
     socket.text(&live.ended(ending, seconds)).await;
     socket.send(Outgoing::Close(NORMAL, "ended".into())).await;
-}
-
-async fn receipt<C: crate::Config>(talk: &Talk, socket: &impl Wire) -> Option<String> {
-    let about = talk.agent.about();
-    let record = Record {
-        reader: &talk.reader,
-        book: talk.book.as_deref(),
-        task: "voice",
-        model: &about.label,
-        id: &talk.id,
-        destination: &about.route,
-        provider: Some(&about.route),
-        charge: match about.payer {
-            Payer::Reader => "allowance",
-            Payer::Nobody | Payer::Owner => "none",
-        },
-        compares: None,
-        free_terms: false,
-    };
-    match talk
-        .tasks
-        .store()
-        .write(|tx| gate::record::<C>(tx, &record, wordperch_store::now()))
-    {
-        Ok(_) => Some(talk.id.clone()),
-        Err(Error::Failure(code)) => {
-            deny(socket, code, LIMIT).await;
-            None
-        }
-        Err(_) => {
-            socket.send(Outgoing::Close(INTERNAL, String::new())).await;
-            None
-        }
-    }
-}
-
-async fn refused(talk: &Talk, socket: &impl Wire, receipt: &str, failure: &Failure) {
-    let about = talk.agent.about();
-    let account = matches!(failure.problem, Problem::SignedOut | Problem::Account);
-    let sign_in = about.sign_in.as_deref().filter(|_| account);
-    let (reader, now) = (talk.reader.as_str(), wordperch_store::now());
-    drop(talk.tasks.store().write(|tx| {
-        if sign_in.is_some() {
-            gate::refuse(tx, reader, receipt, now)
-        } else {
-            gate::withdraw(tx, reader, receipt)
-        }
-    }));
-    match sign_in {
-        Some(words) => deny(socket, "signed_out", words).await,
-        None => deny(socket, about.codes.unavailable, &about.not_started()).await,
-    }
-}
-
-fn settle(talk: &Talk, receipt: &str, usage: &Usage) {
-    let (reader, now) = (talk.reader.as_str(), wordperch_store::now());
-    drop(
-        talk.tasks
-            .store()
-            .write(|tx| gate::report(tx, reader, receipt, Some(("completed", now)), usage)),
-    );
-}
-
-fn provider(about: &About) -> TaskProvider {
-    TaskProvider {
-        id: about.provider.clone(),
-        label: about.label.clone(),
-        monogram: about.monogram.clone(),
-        account: about.account.clone(),
-        model: Some(about.label.clone()),
-        via: None,
-        free: false,
-    }
-}
-
-fn start_task(talk: &Talk) -> Option<Arc<Handle>> {
-    let mut start = Start::new(
-        Some(talk.reader.clone()),
-        wordperch_store::uuid().ok()?,
-        TaskKind::Talk,
-        "Talk",
-    );
-    start.book.clone_from(&talk.book);
-    start.book_title = talk.book.as_ref().map(|_| talk.title.clone());
-    let about = talk.agent.about();
-    start.provider = Some(provider(about));
-    let handle = talk.tasks.start(start).ok()?;
-    handle.set_running(true);
-    handle.sent(Sent {
-        passages: i32::from(talk.book.is_some()),
-        notes: 0,
-        destination: about.destination.clone(),
-    });
-    Some(handle)
 }
 
 #[expect(
