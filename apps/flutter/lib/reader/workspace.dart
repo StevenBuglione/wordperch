@@ -1071,7 +1071,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         ? null
         : () => notebookKey.currentState?.createNote(),
     inspect: inspectingNote && !highlights,
-    switchTo: setHighlights,
+    switchTo: (value) {
+      olderNotes = pagedNotes;
+      setHighlights(value);
+    },
     leave: pagedNotes ? () => showOlderNotes(false) : null,
     child: highlights
         ? HighlightView(session, openHighlight, key: highlightView)

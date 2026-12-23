@@ -38,7 +38,9 @@ class Editor(Device):
         self.tap("Kavita API key")
         self.enter("synthetic-reader")
         self.tap("Start reading")
-        self.path = [self.tap(label) for label in ("Notebook", "New note", "The Lantern")]
+        self.path = [self.tap("Notebook"),
+                     self.tap("All highlights and notes", r"(?s)All highlights and notes.*"),
+                     *(self.tap(label) for label in ("New note", "The Lantern"))]
         self.wait("Save")
 
     def reopen(self):

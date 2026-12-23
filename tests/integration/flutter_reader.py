@@ -23,6 +23,12 @@ def click(page, name):
     page.wait_for_timeout(350)
 
 
+def older_notes(page):
+    """On a phone, every highlight and note is one step inside the Notes tab."""
+    page.get_by_role("button", name=re.compile("^All highlights and notes")).first.click()
+    page.wait_for_timeout(600)
+
+
 def expect_no_composer(page):
     """Without an AI account, a phone offers to connect one where the message box would be."""
     expect(button(page, "Connect an AI account")).to_be_visible()

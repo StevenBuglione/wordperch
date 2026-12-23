@@ -597,6 +597,11 @@ def tap(page, name):
     page.wait_for_timeout(450)
 
 
+def older_notes(page):
+    """On a phone, every highlight and note is one step inside the Notes tab."""
+    tap(page, re.compile("^All highlights and notes"))
+
+
 def shown(page, words):
     page.locator("flt-semantics-host").get_by_text(words).first.wait_for()
 
@@ -614,6 +619,7 @@ def reveal_card(wp, tab, selected):
     with tab.expect_response(lambda r: r.url.endswith("/api/v2/notebook")):
         tab.goto(wp.origin + "/reader/#/notebook")
     turn_on(tab)
+    older_notes(tab)
     tap(tab, "1 due")
     tap(tab, "Show answer")
 
@@ -808,6 +814,7 @@ def check_edits(wp, reader, context, book, errors, output):
         page.goto(wp.origin + "/reader/#/notebook")
     assert seen.value.json()["notes"][0]["id"] == note
     turn_on(page)
+    older_notes(page)
     open_editor(page)
     rewrite(page, mine)
 
@@ -908,6 +915,7 @@ def check_edit_tabs(wp, reader, context, errors, output):
             tab.goto(wp.origin + "/reader/#/notebook")
         assert notebook.value.json()["notes"][0]["revision"] == base["revision"]
         turn_on(tab)
+        older_notes(tab)
         open_editor(tab)
         rewrite(tab, draft)
         tabs.append(tab)
@@ -1033,6 +1041,7 @@ def check_browser(wp, reader, output, book, database):
         card = notebook.value.json()["notes"][0]["review"]
         assert card["due"] and card["revision"] == 0
         turn_on(page)
+        older_notes(page)
         page.wait_for_timeout(900)
         page.screenshot(path=str(output / "cards-due.png"))
         tap(page, "1 due")
