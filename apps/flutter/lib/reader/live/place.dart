@@ -5,6 +5,10 @@ import '../composer/desk.dart';
 import '../voice/conversation.dart';
 
 Future<Passage> talkPlace(ChatDesk desk, String book) async {
+  final open = desk.session.pageOf(book);
+  if (open != null) {
+    return (bookId: book, href: open.href, offset: open.offset);
+  }
   final ready = desk.session.readingSpot.value?.ready;
   if (ready != null && ready.bookId == book) {
     return (bookId: book, href: ready.href, offset: ready.offset);

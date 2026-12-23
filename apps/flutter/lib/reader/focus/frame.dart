@@ -34,6 +34,7 @@ class FocusFrame extends StatefulWidget {
     required this.close,
     required this.busy,
     required this.dock,
+    this.extras,
     super.key,
   });
   final LibrarySession session;
@@ -42,6 +43,7 @@ class FocusFrame extends StatefulWidget {
   final VoidCallback close;
   final bool busy;
   final Widget Function({ValueChanged<BuildContext>? display}) dock;
+  final List<PlayerAction> Function(BuildContext trigger)? extras;
   @override
   State<FocusFrame> createState() => _FocusFrameState();
 }
@@ -186,7 +188,17 @@ class _FocusFrameState extends State<FocusFrame> {
                   builder: (trigger) => pageButton(
                     w.readerChromeMore,
                     PageIcon.ellipsis,
-                    () => focusMenu(trigger, r, more: true),
+                    () => focusMenu(
+                      trigger,
+                      r,
+                      more: true,
+                      extras: [
+                        if (mobile) ...[
+                          (w.settingsDisplay, () => display(trigger)),
+                          ...?widget.extras?.call(trigger),
+                        ],
+                      ],
+                    ),
                     tint: titleInk,
                   ),
                 ),

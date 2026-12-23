@@ -289,10 +289,10 @@ class _PageBody extends State<PageBody> {
                   if (widget.highlight != null)
                     (
                       existing == null
-                          ? 'Highlight'
+                          ? context.words.readerOriginalHighlight
                           : existing.body.trim().isEmpty
-                          ? 'Highlighted'
-                          : 'Your note',
+                          ? context.words.readerHighlightedHere
+                          : context.words.readerYourNote,
                       Icons.border_color_outlined,
                       () => widget.highlight!(range),
                     ),
@@ -304,15 +304,21 @@ class _PageBody extends State<PageBody> {
                     ),
                   if (widget.ask != null && words != null) ...[
                     (
-                      'Ask about selection',
+                      kIsWeb
+                          ? context.words.readerAskSelection
+                          : context.words.aiFeatureAsk,
                       Icons.chat_bubble_outline,
                       () => ask(false),
                     ),
-                    ('Explain', Icons.lightbulb_outline, () => ask(true)),
+                    (
+                      context.words.aiFeatureExplain,
+                      Icons.lightbulb_outline,
+                      () => ask(true),
+                    ),
                   ],
                   if (picked(value) case final PickedWord word)
                     (
-                      'Look up',
+                      context.words.clientLookUp,
                       Icons.menu_book_outlined,
                       () => widget.lookup!(word),
                     ),

@@ -24,30 +24,21 @@ class PassageTools extends StatelessWidget {
   final VoidCallback dismiss;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (c, box) {
-      final controls = [...actions, ('Close selection', Icons.close, () {})];
-      final d = displayOf(c);
-      final phone = d.mobile && !d.short;
+  Widget build(BuildContext context) => Builder(
+    builder: (c) {
+      final controls = [
+        ...actions,
+        (c.words.readerCloseSelection, Icons.close, () {}),
+      ];
+      final phone = displayOf(c).mobile;
       final tone = ink.computeLuminance() < .5 ? Tones.paper : Tones.of(c);
-      final named =
-          phone &&
-          box.maxWidth >= controls.length * 44 + 50 &&
-          MediaQuery.textScalerOf(c).scale(16) <= 18;
       Widget control(String title, IconData icon, VoidCallback run) {
         void choose() {
           dismiss();
           run();
         }
 
-        final label = !named
-            ? null
-            : switch (icon) {
-                Icons.chat_bubble_outline => c.words.aiFeatureAsk,
-                Icons.lightbulb_outline => c.words.aiFeatureExplain,
-                _ => null,
-              };
-        if (label == null) {
+        if (!phone || icon == Icons.close) {
           return circle(title, icon, choose, flat: true, tint: ink);
         }
         return Press(
@@ -58,7 +49,7 @@ class PassageTools extends StatelessWidget {
             constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
             padding: const EdgeInsets.symmetric(horizontal: 9),
             child: text(
-              label,
+              icon == Icons.chat_bubble_outline ? c.words.aiFeatureAsk : title,
               16,
               weight: FontWeight.w500,
               color: ink,

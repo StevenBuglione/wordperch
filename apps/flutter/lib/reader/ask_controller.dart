@@ -177,6 +177,15 @@ class AskController extends ChangeNotifier {
 
   bool behind = false;
 
+  ({String book, int? chapter})? _reached;
+
+  void reached(String book, int? chapter) {
+    final next = (book: book, chapter: chapter);
+    if (_reached == next) return;
+    _reached = next;
+    _publish();
+  }
+
   void readingBehind(bool value) {
     if (behind == value) return;
     behind = value;
@@ -191,8 +200,11 @@ class AskController extends ChangeNotifier {
         .expand((m) => items(m, 'context'))
         .where((c) => c['kind'] == 'book' && c['book'] == id)
         .firstOrNull;
+    final reached = _reached;
     final chapter = origin != null
         ? origin!.chapter
+        : reached != null && reached.book == id
+        ? reached.chapter
         : book?.chapter ?? recent?['upToChapter'] as int?;
     final part = remote.api.isDisplay ? 'Ch.' : 'Chapter';
     final label = chapter == null || behind

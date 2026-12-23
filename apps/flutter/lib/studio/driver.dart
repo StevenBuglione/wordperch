@@ -211,6 +211,14 @@ class Driver {
   }
 
   Future<void> _tap(String label) async {
+    if (const {'Display', 'X-Ray', 'Talk'}.contains(label)) {
+      final shown = controls;
+      if (!shown.containsKey(label) && shown.containsKey('More')) {
+        await _tap('More');
+        await _wait(label);
+        await Future<void>.delayed(const Duration(milliseconds: 360));
+      }
+    }
     for (var attempt = 0; attempt < 12; attempt++) {
       final point = await _reach(label);
       if (point != null) return _tapPoint(point);

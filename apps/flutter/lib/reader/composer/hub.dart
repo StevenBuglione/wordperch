@@ -19,6 +19,7 @@ import 'desk.dart';
 import 'dock.dart';
 import 'extras.dart';
 import 'model_picker.dart';
+import 'open_book.dart';
 import 'page.dart';
 
 class ChatHub {
@@ -29,15 +30,23 @@ class ChatHub {
     this.listening,
     this.read,
     this.resumes = false,
+    this.page,
   }) {
     desk.chat.addListener(_remember);
+    (_all[session] ??= []).add(this);
+    if (page != null) live;
   }
+  static final _all = Expando<List<ChatHub>>();
+
   final BuildContext context;
   final bool resumes;
   final LibrarySession session;
   final ValueChanged<String>? opened;
   final ListeningDock? listening;
   final ReadAt? read;
+  final OpenBook? page;
+  PagePassage? _passage;
+  ChatAttachment? _quoted;
   String? _last;
   late final desk = ChatDesk(
     session,
@@ -45,8 +54,20 @@ class ChatHub {
     connect: connect,
     phrase: phrase,
     resumes: resumes,
+    within: page?.book,
   );
-  late final live = LiveTalk(desk, listening: listening, read: read);
+  late final live = LiveTalk(
+    desk,
+    listening: listening,
+    read: read,
+    page: page == null ? null : _talkPage,
+    ended: page?.talked,
+  );
+
+  TalkPage? _talkPage() => page!.talkPage(
+    desk.attachments.contains(_quoted) ? _passage : null,
+    plays: () => unawaited(live.end()),
+  );
 
   void _remember() {
     final id = desk.chat.thread?['id'] as String?;
@@ -103,7 +124,69 @@ class ChatHub {
     await desk.chat.choose(model);
   }
 
-  void talk() => live.start(context);
+  void talk() => unawaited(_talk());
+
+  Future<void> _talk() async {
+    if (live.on.value) return live.expand();
+    for (final other in [...?_all[session]]) {
+      if (other == this || !other.live.active) continue;
+      if (page == null || other.live.book?.id == page?.book.id) {
+        return other.live.expand();
+      }
+      await other.live.end();
+    }
+    if (!desk.placed) await desk.settled;
+    if (context.mounted) live.start(context);
+  }
+
+  Future<void> ask({
+    String? question,
+    PagePassage? passage,
+    bool explain = false,
+  }) async {
+    final here = page!;
+    if (!desk.placed) await desk.settled;
+    if (!context.mounted) return;
+    desk.panel.value = ComposerPanel.none;
+    desk.writing.value = true;
+    desk.chat.reached(here.book.id, here.chapter);
+    final quoted = passage == null
+        ? null
+        : ChatAttachment.quote(
+            passage.quote,
+            book: here.book.id,
+            chapter: here.chapter,
+          );
+    if (question == null && !explain) {
+      if (quoted != null) _carry(quoted, passage!);
+      return;
+    }
+    if (desk.chat.models == null) await desk.chat.refreshModels();
+    if (!context.mounted) return;
+    if (desk.offline || desk.chat.selected?.enabled != true) {
+      if (quoted != null) _carry(quoted, passage!);
+      if (question != null) desk.write(question);
+      return desk.offline ? null : connect();
+    }
+    await desk.send(
+      words: question,
+      about: [?quoted],
+      action: explain ? ChatAction.explain : null,
+    );
+  }
+
+  void _carry(ChatAttachment quoted, PagePassage passage) {
+    if (_quoted case final old? when desk.draft.text.trim().isEmpty) {
+      desk.detach(old);
+    }
+    if (!desk.attachments.any((item) => item.body == quoted.body)) {
+      desk.attach(quoted);
+    }
+    _quoted = desk.attachments
+        .where((item) => item.body == quoted.body)
+        .firstOrNull;
+    _passage = passage;
+  }
 
   Future<void> start(
     String? id, {
@@ -126,6 +209,7 @@ class ChatHub {
   }
 
   void dispose() {
+    _all[session]?.remove(this);
     desk.chat.removeListener(_remember);
     live.dispose();
     desk.dispose();
@@ -140,7 +224,16 @@ class ChatRoute extends StatefulWidget {
     this.question,
     this.askNow = false,
     super.key,
-  });
+  }) : hub = null;
+
+  ChatRoute.within(ChatHub this.hub, {super.key})
+    : session = hub.session,
+      thread = null,
+      book = null,
+      question = null,
+      askNow = false;
+
+  final ChatHub? hub;
   final LibrarySession session;
   final String? thread, question;
   final CatalogBook? book;
@@ -151,11 +244,12 @@ class ChatRoute extends StatefulWidget {
 }
 
 class _ChatRouteState extends State<ChatRoute> {
-  late final hub = ChatHub(context, widget.session);
+  late final hub = widget.hub ?? ChatHub(context, widget.session);
 
   @override
   void initState() {
     super.initState();
+    if (widget.hub != null) return;
     unawaited(
       hub.start(
         widget.thread,
@@ -168,7 +262,7 @@ class _ChatRouteState extends State<ChatRoute> {
 
   @override
   void dispose() {
-    hub.dispose();
+    if (widget.hub == null) hub.dispose();
     super.dispose();
   }
 

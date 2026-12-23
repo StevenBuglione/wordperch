@@ -1,7 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
-import '../data/voice_agents.dart';
 import '../kit.dart';
 import '../ui/glass_menu.dart';
 import '../ui/wp_glyph.dart';
@@ -12,6 +13,7 @@ import 'display_options.dart';
 import 'focus/progress.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'music/dock.dart';
 import 'music/picker.dart';
 import 'page_heading.dart';
 import 'page_icons.dart';
@@ -39,7 +41,6 @@ class PageControls extends StatelessWidget {
     required this.back,
     required this.find,
     required this.contents,
-    required this.account,
     required this.talk,
     required this.ask,
     required this.about,
@@ -54,15 +55,32 @@ class PageControls extends StatelessWidget {
   final bool expanded, showModes;
   final VoidCallback switchModes;
   final VoidCallback hide, reveal, back, find, contents;
-  final VoidCallback? ask, about, notebook;
-  final Future<VoiceDesk?> account;
-  final ValueChanged<VoiceDesk> talk;
+  final VoidCallback? ask, talk, about, notebook;
   final Widget child;
 
   Future<void> more(BuildContext context, {bool hasBookmark = false}) async {
     final words = context.words;
     final saved = places.here(r) != null;
+    final d = displayOf(context);
+    final music = r.music;
+    final tools = [
+      if (d.mobile) ...[
+        if (talk case final talk?) (Icons.graphic_eq, words.readerTalk, talk),
+        if (session.reader.canAsk)
+          (
+            Icons.center_focus_strong,
+            words.settingsXray,
+            () => ReadingTools(session, book, r).xray(context),
+          ),
+        (
+          Icons.text_fields,
+          words.settingsDisplay,
+          () => unawaited(ReadingTools(session, book, r).display(context)),
+        ),
+      ],
+    ];
     final options = <(IconData, String, VoidCallback)>[
+      ...tools,
       (Icons.search, words.clientFindInBook, find),
       if (!hasBookmark)
         (
@@ -75,24 +93,33 @@ class PageControls extends StatelessWidget {
             }
           },
         ),
-      if (r.music case final music? when music.offered)
+      if (music != null && music.offered)
         (
           Icons.music_note_outlined,
-          words.musicWhileReading,
-          () => openMusic(context, session, music.choices),
+          music.on ? words.musicTitle : words.musicWhileReading,
+          () => unawaited(
+            music.on
+                ? showMusicCard(
+                    context,
+                    music,
+                    origin: AlignmentDirectional.topEnd,
+                  )
+                : openMusic(context, session, music.choices),
+          ),
         ),
       if (notebook != null) (Icons.edit_note, words.readerNotebook, notebook!),
       if (about != null)
         (Icons.menu_book_outlined, words.readerAboutBook, about!),
     ];
-    final d = displayOf(context);
     final choice = d.readerChrome
         ? await showGlassMenu<int>(
             context,
             dismiss: MaterialLocalizations.of(context).modalBarrierDismissLabel,
             items: [
               for (final (i, item) in options.indexed) ...[
-                if (i == (hasBookmark ? 1 : 2)) null,
+                if (i == tools.length && i > 0 ||
+                    i == tools.length + (hasBookmark ? 1 : 2))
+                  null,
                 GlassMenuItem(i, item.$2, item.$1),
               ],
             ],
@@ -135,24 +162,19 @@ class PageControls extends StatelessWidget {
       back: back,
       bookmark: BookmarkButton(places, r),
       more: (anchor) => more(anchor, hasBookmark: true),
-      dock: (progress, {required resting}) => FutureBuilder<VoiceDesk?>(
-        future: ask == null ? null : account,
-        builder: (_, s) => ReadingDock(
-          r,
-          contents: () => open(contents),
-          display: (_) => open(() => tools.display(context)),
-          xray: session.reader.canAsk
-              ? () => open(() => tools.xray(context))
-              : null,
-          ask: ask == null ? null : () => open(ask!),
-          talk: s.data == null || ask == null
-              ? null
-              : () => open(() => talk(s.data!)),
-          close: hide,
-          choosing: reveal,
-          resting: resting,
-          progress: progress,
-        ),
+      dock: (progress, {required resting}) => ReadingDock(
+        r,
+        contents: () => open(contents),
+        display: (_) => open(() => tools.display(context)),
+        xray: session.reader.canAsk
+            ? () => open(() => tools.xray(context))
+            : null,
+        ask: ask == null ? null : () => open(ask!),
+        talk: talk == null ? null : () => open(talk!),
+        close: hide,
+        choosing: reveal,
+        resting: resting,
+        progress: progress,
       ),
       child: child,
     );
@@ -199,24 +221,19 @@ class PageControls extends StatelessWidget {
         (portrait || MediaQuery.textScalerOf(context).scale(1) <= 1.25) &&
         d.w >= 360;
     final dockInset = docked && d.w < 380 ? 12.0 : margin;
-    final actions = FutureBuilder<VoiceDesk?>(
-      future: ask == null ? null : account,
-      builder: (_, s) => ReadingDock(
-        r,
-        contents: () => open(contents),
-        display: docked
-            ? (_) => open(() => ReadingTools(session, book, r).display(context))
-            : null,
-        xray: !session.reader.canAsk
-            ? null
-            : () => open(() => ReadingTools(session, book, r).xray(context)),
-        ask: ask == null ? null : () => open(ask!),
-        talk: s.data == null || ask == null
-            ? null
-            : () => open(() => talk(s.data!)),
-        close: hide,
-        initiallyChoosing: showModes,
-      ),
+    final actions = ReadingDock(
+      r,
+      contents: () => open(contents),
+      display: docked
+          ? (_) => open(() => ReadingTools(session, book, r).display(context))
+          : null,
+      xray: !session.reader.canAsk
+          ? null
+          : () => open(() => ReadingTools(session, book, r).xray(context)),
+      ask: ask == null ? null : () => open(ask!),
+      talk: talk == null ? null : () => open(talk!),
+      close: hide,
+      initiallyChoosing: showModes,
     );
     final top = pageHeadingHeight(context);
     final (fadeDepth, solidDepth) = switch (d) {

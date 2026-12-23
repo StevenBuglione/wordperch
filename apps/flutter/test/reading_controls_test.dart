@@ -16,7 +16,7 @@ const _names = [
   'More',
   'Reading mode',
   'Contents',
-  'Display',
+  'Ask',
 ];
 
 Finder _named(String name) => find.byWidgetPredicate(
@@ -196,7 +196,7 @@ void main() {
       await _Reading.open(tester, layout, (reading) async {
         await reading.tapPage();
         reading.shows(controls: false);
-        for (final name in ['Close book', 'Display', 'Reading mode']) {
+        for (final name in ['Close book', 'Contents', 'Reading mode']) {
           expect(find.semantics.byLabel(name), findsOne, reason: name);
         }
         tester.semantics.performAction(
@@ -243,6 +243,8 @@ void main() {
   ) async {
     await _Reading.open(tester, 'scroll', (reading) async {
       expect(find.byType(ChapterScroll), findsOneWidget);
+      await tester.tap(_named('More').hitTestable());
+      await reading.tour.settle();
       await tester.tap(_named('Display').hitTestable());
       await reading.tour.settle();
       expect(PhoneClock.hidden.value, isFalse);

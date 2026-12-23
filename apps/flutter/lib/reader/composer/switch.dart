@@ -14,6 +14,5 @@ bool newChatOn(BuildContext context) {
     return true;
   }(), 'Reads the switch a test sets');
   if (!on) return false;
-  final display = displayOf(context);
-  return display.mobile && !display.short;
+  return displayOf(context).mobile;
 }

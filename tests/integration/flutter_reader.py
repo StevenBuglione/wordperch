@@ -19,6 +19,10 @@ def speed(page, wpm):
 
 
 def click(page, name):
+    """Press a control by name. An upright or sideways phone keeps some reading tools in the More menu."""
+    if name in ("Display", "X-Ray", "Talk") and not button(page, name).count() and button(page, "More").count():
+        button(page, "More").click()
+        page.wait_for_timeout(350)
     button(page, name).click()
     page.wait_for_timeout(350)
 

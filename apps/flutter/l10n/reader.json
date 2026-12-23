@@ -5294,5 +5294,21 @@
   "focusTurnEnd": {
     "en": "The End",
     "es": "Fin"
+  },
+  "readerAskWordHere": {
+    "en": "What does “%1$s” mean here?",
+    "es": "¿Qué significa «%1$s» aquí?"
+  },
+  "readerCloseSelection": {
+    "en": "Close selection",
+    "es": "Cerrar selección"
+  },
+  "readerHighlightedHere": {
+    "en": "Highlighted",
+    "es": "Resaltado"
+  },
+  "readerAskSelection": {
+    "en": "Ask about selection",
+    "es": "Preguntar sobre la selección"
   }
 }

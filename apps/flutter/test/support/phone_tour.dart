@@ -101,7 +101,9 @@ class PhoneTour {
     ChatPreviewState? chats,
     DeviceReports? reports,
   }) async {
-    final insets = const FakeViewPadding(top: 59, bottom: 34);
+    final insets = screen.width > screen.height && screen.height < 510
+        ? const FakeViewPadding(left: 59, right: 59, bottom: 21)
+        : const FakeViewPadding(top: 59, bottom: 34);
     tester.view
       ..physicalSize = screen
       ..devicePixelRatio = 1

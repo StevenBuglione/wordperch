@@ -59,6 +59,7 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
     curve: Curves.easeOutCubic,
     reverseCurve: Curves.easeInCubic,
   );
+  static const _oneMore = 44.0 + 8;
   final _scroll = GlobalKey<DockScrollState>();
   final _bars = FocusNode(
     debugLabel: 'reading bars',
@@ -260,7 +261,14 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
               tint: ink,
             ),
           ),
-          middle: PhoneQuestionSlot.of(context) ?? _title(),
+          middle: LayoutBuilder(
+            builder: (context, room) => ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: math.max(0, room.maxWidth - _oneMore),
+              ),
+              child: _title(),
+            ),
+          ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -291,7 +299,10 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
         child: Center(
           widthFactor: 1,
           heightFactor: 1,
-          child: text(widget.title, 16, lines: 1, bold: true),
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.35,
+            child: text(widget.title, 16, lines: 1, bold: true),
+          ),
         ),
       ),
     ),
