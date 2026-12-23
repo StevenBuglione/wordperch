@@ -198,7 +198,11 @@ class WorkspaceFrame extends StatelessWidget {
                                 : safeBottom,
                           )
                         : d.mobile && selected == Destination.notebook
-                        ? EdgeInsets.only(top: statusHeight)
+                        ? EdgeInsets.only(
+                            top: MediaQuery.paddingOf(
+                              Navigator.of(context).context,
+                            ).top,
+                          )
                         : EdgeInsets.zero,
                     child: body,
                   ),

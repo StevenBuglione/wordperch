@@ -165,9 +165,9 @@ class SamplePages {
           'paragraph',
           'The map is the only thing her mother left behind, so doubting it feels like doubting her.',
           spans: [
-            {'end': 8, 'marks': <String, dynamic>{}},
+            {'end': 11, 'marks': <String, dynamic>{}},
             {
-              'end': 22,
+              'end': 25,
               'marks': {'bold': true},
             },
           ],
