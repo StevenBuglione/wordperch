@@ -3,6 +3,7 @@ use std::time::Duration;
 use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, header};
 use serde_json::{Value, json};
+use wordperch_signals::event::Failed;
 use wordperch_signals::{hub, record};
 use wordperch_telemetry_api::{Gauges, Records as _};
 
@@ -10,7 +11,7 @@ use super::super::watch::watched;
 use super::super::{keep, packed};
 use super::{SPAN, TRACE, on_disk, unpacked};
 use crate::api::ai::space::tests::script::{Step, say};
-use crate::api::ai::space::tests::world::{ANN, BOB, World};
+use crate::api::ai::space::tests::world::{ANN, BOB, BOOK, World};
 
 const QUESTION: &str = "Who walked past the crooked stones?";
 const THOUGHT: &str = "The lantern gives it away, surely.";
@@ -134,4 +135,38 @@ async fn a_reader_who_did_not_turn_it_on_leaves_no_words_behind() {
             assert!(!whole.contains(text), "{text} is in the {place}");
         }
     }
+}
+
+#[tokio::test]
+async fn deleting_a_note_deletes_what_was_recorded_about_it() {
+    const NOTE: &str = "She keeps the lantern lit for someone";
+    const ID: &str = "00000000-0000-4000-8000-000000000077";
+    let world = World::new();
+    world.read(ANN, "e1", "one", 900);
+    world
+        .db
+        .execute(
+            "INSERT INTO reader_note(id,principal_id,book_id,edition_id,href,start_offset,end_offset,quote,body,chapter,
+                created_at,updated_at) VALUES(?1,?2,?3,'e1','one',1,18,'the lantern swung',?4,1,1,1)",
+            rusqlite::params![ID, ANN, BOOK, NOTE],
+        )
+        .unwrap();
+    hub::develop([(ANN.to_owned(), i64::MAX)]);
+    let development = hub::development(ANN).unwrap();
+    wordperch_signals::send(Failed::of(&development, "tool", &format!("read the note: {NOTE}")));
+    wordperch_signals::send(Failed::of(&development, "tool", "nothing about the note"));
+    keep::collect(&world.api, true).await.unwrap();
+    assert!(on_disk(&world.api.config.state).contains(NOTE));
+    let sent = Request::builder()
+        .method("DELETE")
+        .uri(format!("/api/v2/notes/{ID}"))
+        .header(header::COOKIE, format!("wordperch-reader={}", "A".repeat(43)))
+        .header(header::ORIGIN, "https://books.test")
+        .body(Body::empty())
+        .unwrap();
+    let gone = Box::pin(world.api.serve(sent)).await.unwrap();
+    assert_eq!(gone.status(), 204);
+    keep::collect(&world.api, true).await.unwrap();
+    let left = on_disk(&world.api.config.state);
+    assert!(!left.contains(NOTE) && left.contains("nothing about the note"));
 }

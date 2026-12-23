@@ -383,3 +383,37 @@ fn no_ai_tool_offers_what_was_recorded() {
         assert!(!name.contains("diagnostic") && !name.contains("telemetry"), "{name}");
     }
 }
+
+#[tokio::test]
+async fn a_paired_tv_reports_as_its_reader() {
+    let house = House::new();
+    house.library();
+    house.enroll("ada", PHONE).await;
+    let token = "T".repeat(43);
+    house
+        .db
+        .execute(
+            "INSERT INTO display_device(id,principal_id,name,verifier,expires_at,last_active_at)
+             SELECT '00000000-0000-4000-8000-000000000001', principal_id, 'Living room', ?1, ?2, 5 FROM reader_account",
+            rusqlite::params![
+                wordperch_crypto::tokens::verifier(&token).as_slice(),
+                wordperch_store::now() + 1_000
+            ],
+        )
+        .unwrap();
+    let sent = batch("from-the-tv-1", &json!([crash()]));
+    let path = format!("display/{REPORTS}");
+    let tv = format!("wordperch-display={token}");
+    let reply = house.call("POST", &path, &tv, sent.clone()).await;
+    assert_eq!(
+        (reply.status, &reply.body["recorded"]),
+        (200, &json!(true)),
+        "{}",
+        reply.body
+    );
+    let page = house.server_page().await;
+    assert_eq!(page["problems"][0]["device"], "Living room", "{page}");
+    assert_eq!(page["problems"][0]["reader"], "ada");
+    house.db.execute("DELETE FROM display_device", []).unwrap();
+    assert_eq!(house.call("POST", &path, &tv, sent).await.status, 401);
+}
