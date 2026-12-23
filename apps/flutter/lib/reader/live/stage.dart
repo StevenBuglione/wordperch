@@ -9,7 +9,7 @@ import '../../kit.dart';
 import '../../ui/cover_tint.dart';
 import '../../ui/haptics.dart';
 import '../../ui/paper_glow.dart';
-import '../../ui/settling_text.dart';
+import '../../ui/stage/look.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
 import '../composer/book_tint.dart';
@@ -17,6 +17,9 @@ import '../composer/chips.dart';
 import '../composer/copy.dart';
 import 'live_book.dart';
 import 'session.dart';
+import 'stage/dock.dart';
+import 'stage/run.dart';
+import 'stage/scene.dart';
 import 'talk.dart';
 import 'voice_mark.dart';
 import 'voices.dart';
@@ -53,6 +56,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
   Alignment corner = Alignment.bottomRight;
   Rect origin = Rect.zero;
   ImageProvider? cover;
+  StageRun? run;
 
   LiveTalk get talk => widget.talk;
   LiveSession? get session => talk.session;
@@ -77,6 +81,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
   @override
   void dispose() {
     talk.removeListener(_follow);
+    run?.dispose();
     ticker.dispose();
     lift.dispose();
     typing.dispose();
@@ -117,6 +122,22 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     if (box is! RenderBox || !box.hasSize || stage is! RenderBox) return null;
     return box.localToGlobal(Offset.zero, ancestor: stage) & box.size;
   }
+
+  StageRun _run(LiveSession live) {
+    if (run?.live == live) return run!;
+    run?.dispose();
+    return run = StageRun(live)..addListener(_staged);
+  }
+
+  void _staged() {
+    if (mounted) setState(() {});
+  }
+
+  String _status(LiveSession live) => switch (live.problem) {
+    null => liveStatus(live),
+    LiveProblem.microphone => ChatCopy.micDenied,
+    _ => ChatCopy.lost,
+  };
 
   void _follow() {
     if (!mounted) return;
@@ -323,22 +344,20 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     final large = view.textScaler.scale(1) > 1.3;
     final top = math.max(view.viewPadding.top, 12.0) + 4;
     final bottom = math.max(view.viewPadding.bottom, 14.0);
-    final open = !talk.captions && !choosing;
-    final roomy = choosing && !large;
-    final double tall =
-        (keyboard > 0
-                ? size.height * .13
-                : open || roomy
-                ? size.height * .34
-                : large
-                ? size.height * .17
-                : size.height * .245)
-            .clamp(88.0, 340.0);
-    final center = keyboard > 0
-        ? top + 62 + tall / 2
-        : open
-        ? size.height * .43
-        : top + 74 + tall / 2 + (large ? 0 : size.height * .012);
+    final scene = _run(live);
+    final small = !choosing && scene.opened;
+    final dockTop = size.height - bottom - 6 - LiveDock.height;
+    final tall = small
+        ? 42.0
+        : (choosing && large ? size.height * .17 : size.height * .34).clamp(
+            88.0,
+            340.0,
+          );
+    final center = small
+        ? dockTop + LiveDock.height / 2
+        : choosing
+        ? top + 74 + tall / 2
+        : size.height * .41;
     return Material(
       color: tone.navigationCanvas,
       child: Semantics(
@@ -374,36 +393,104 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                   ],
                 ),
               ),
-              AnimatedPositioned(
-                duration: motion(context, 460),
+              if (!choosing && !scene.opened)
+                Positioned(
+                  top: center + tall / 2 + 34,
+                  left: 32,
+                  right: 32,
+                  child: text(
+                    switch (talk.desk.bookTitle) {
+                      final title? => ChatCopy.askAbout(title),
+                      _ => ChatCopy.askAnything,
+                    },
+                    24,
+                    weight: FontWeight.w600,
+                    height: 1.25,
+                    tracking: -.5,
+                    align: TextAlign.center,
+                  ),
+                ),
+              if (!choosing) ...[
+                Positioned(
+                  top: top + 60,
+                  left: 0,
+                  right: 0,
+                  bottom: keyboard > 0
+                      ? keyboard + 70
+                      : size.height - dockTop + 2,
+                  child: AnimatedOpacity(
+                    opacity: scene.opened ? 1 : 0,
+                    duration: motion(context, 420),
+                    child: LiveScene(
+                      run: scene,
+                      look: StageLook.from(tone, tint),
+                      captions: talk.captions,
+                      open: talk.readBook,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 14,
+                  right: 14,
+                  bottom: keyboard > 0 ? keyboard + 10 : bottom + 6,
+                  child: AnimatedSwitcher(
+                    duration: motion(context, 220),
+                    child: writing
+                        ? _field(context, live)
+                        : LiveDock(
+                            live: live,
+                            motion: talk.motion,
+                            booked: small,
+                            status: _status(live),
+                            type: () {
+                              setState(() => writing = true);
+                              typed.requestFocus();
+                            },
+                            end: () {
+                              Haptics.commit();
+                              unawaited(talk.end());
+                            },
+                          ),
+                  ),
+                ),
+              ],
+              TweenAnimationBuilder<Rect?>(
+                tween: RectTween(
+                  end: Rect.fromCenter(
+                    center: Offset(small ? 49 : size.width / 2, center),
+                    width: tall * LiveBook.ratio,
+                    height: tall,
+                  ),
+                ),
+                duration: motion(context, 760),
                 curve: const Cubic(.32, .72, 0, 1),
-                left: 0,
-                right: 0,
-                top: center - tall / 2,
-                height: tall,
-                child: Center(
-                  child: GestureDetector(
-                    onTap: live.phase == LivePhase.speaking
-                        ? () {
-                            Haptics.press();
-                            live.interrupt();
-                          }
-                        : null,
-                    child: Semantics(
-                      label: liveStatus(live),
-                      hint: live.phase == LivePhase.speaking
-                          ? ChatCopy.interrupt
-                          : null,
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(end: tall),
-                        duration: motion(context, 460),
-                        curve: const Cubic(.32, .72, 0, 1),
-                        builder: (context, height, _) => LiveBook(
-                          talk.motion,
-                          tint: tint,
-                          height: height,
-                          presence: shown,
-                          cover: cover,
+                builder: (context, at, _) => Positioned(
+                  left: at!.left,
+                  top: at.top,
+                  child: IgnorePointer(
+                    ignoring: writing && small,
+                    child: AnimatedOpacity(
+                      opacity: writing && small ? 0 : 1,
+                      duration: motion(context, 160),
+                      child: GestureDetector(
+                        onTap: live.phase == LivePhase.speaking
+                            ? () {
+                                Haptics.press();
+                                live.interrupt();
+                              }
+                            : null,
+                        child: Semantics(
+                          label: liveStatus(live),
+                          hint: live.phase == LivePhase.speaking
+                              ? ChatCopy.interrupt
+                              : null,
+                          child: LiveBook(
+                            talk.motion,
+                            tint: tint,
+                            height: at.height,
+                            presence: small ? 0 : shown,
+                            cover: cover,
+                          ),
                         ),
                       ),
                     ),
@@ -423,27 +510,7 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
                   right: 0,
                   bottom: bottom,
                   child: LiveVoices(talk, sounding: (level) => sample = level),
-                )
-              else ...[
-                Positioned(
-                  top: center + tall / 2 + (keyboard > 0 ? 16 : 30),
-                  left: 24,
-                  right: 24,
-                  bottom: keyboard > 0 ? keyboard + 74 : bottom + 118,
-                  child: _words(context, tint, live),
                 ),
-                Positioned(
-                  left: 20,
-                  right: 20,
-                  bottom: keyboard > 0 ? keyboard + 10 : bottom + 12,
-                  child: AnimatedSwitcher(
-                    duration: motion(context, 220),
-                    child: writing
-                        ? _field(context, live)
-                        : _controls(context, live),
-                  ),
-                ),
-              ],
             ],
           ),
         ),
@@ -544,247 +611,6 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
     );
   }
 
-  Widget _words(BuildContext context, CoverTint tint, LiveSession live) {
-    final tone = Tones.of(context);
-    final problem = switch (live.problem) {
-      null => null,
-      LiveProblem.microphone => ChatCopy.micDenied,
-      _ => ChatCopy.lost,
-    };
-    final status = Semantics(
-      liveRegion: true,
-      child: AnimatedSwitcher(
-        duration: motion(context, 260),
-        switchInCurve: const Interval(.45, 1),
-        switchOutCurve: const Interval(.55, 1),
-        child: KeyedSubtree(
-          key: ValueKey(problem ?? liveStatus(live)),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              VoiceMark(talk.motion, tone.ink, size: 27),
-              gap(9),
-              Flexible(
-                child: text(
-                  problem ?? liveStatus(live),
-                  problem == null ? 20 : 17,
-                  weight: FontWeight.w600,
-                  tracking: -.35,
-                  align: TextAlign.center,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (!talk.captions) {
-      return Align(alignment: Alignment.topCenter, child: status);
-    }
-    final reader = live.reader, answer = live.answer, cited = live.cited;
-    final title = talk.desk.bookTitle;
-    final answering = answer != null && answer.text.isNotEmpty;
-    final view = MediaQuery.of(context);
-    final growth = view.textScaler.scale(1);
-    final large = MediaQuery(
-      data: view.copyWith(
-        textScaler: TextScaler.linear(growth > 1.35 ? 1.35 : growth),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          gap(18),
-          if (reader == null &&
-              answer == null &&
-              live.phase != LivePhase.reconnecting &&
-              live.phase != LivePhase.ended)
-            text(
-              title == null ? ChatCopy.askAnything : ChatCopy.askAbout(title),
-              24,
-              weight: FontWeight.w500,
-              color: tone.coverCaption,
-              height: 1.3,
-              tracking: -.5,
-              align: TextAlign.center,
-            ),
-          if (reader != null && reader.text.isNotEmpty)
-            SettlingText(
-              reader.text,
-              style: type(
-                answering ? 17 : 24,
-                color: answering ? tone.secondary : tone.ink,
-                height: 1.3,
-                tracking: answering ? -.15 : -.5,
-                weight: answering ? FontWeight.w400 : FontWeight.w500,
-              ),
-            ),
-          if (cited != null)
-            _Risen(
-              key: ValueKey(cited.quote),
-              Padding(
-                padding: const EdgeInsets.only(top: 18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 5,
-                  children: [
-                    text(
-                      _quoted(cited.quote),
-                      21,
-                      book: true,
-                      height: 1.34,
-                      color: tone == Tones.paper
-                          ? HSLColor.fromColor(
-                              tint.start,
-                            ).withLightness(.27).toColor()
-                          : HSLColor.fromColor(
-                              tint.end,
-                            ).withLightness(.8).toColor(),
-                    ),
-                    if (cited.chapter case final chapter?)
-                      Press(
-                        '${ChatCopy.chapterName(chapter)}, ${ChatCopy.keepReading}',
-                        talk.readBook,
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: text(
-                            ChatCopy.chapterName(chapter),
-                            15,
-                            color: tone.coverCaption,
-                          ),
-                        ),
-                        grow: false,
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          if (answering)
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: AnimatedOpacity(
-                opacity: answer.stopped ? .5 : 1,
-                duration: motion(context, 240),
-                child: SettlingText(
-                  answer.text,
-                  style: type(
-                    27,
-                    book: true,
-                    optical: true,
-                    color: tone.ink,
-                    height: 1.27,
-                    tracking: -.35,
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-    return Column(
-      children: [
-        status,
-        Expanded(
-          child: ShaderMask(
-            blendMode: BlendMode.dstIn,
-            shaderCallback: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x00000000), Color(0xff000000)],
-              stops: [0, .07],
-            ).createShader,
-            child: _Newest(large),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _controls(BuildContext context, LiveSession live) {
-    final tone = Tones.of(context);
-    final inverse = tone == Tones.paper
-        ? Colors.white
-        : const Color(0xff101012);
-    Widget button(
-      String label,
-      IconData icon,
-      VoidCallback run, {
-      bool on = false,
-      Color? fill,
-    }) {
-      final solid = fill ?? (on ? tone.ink : null);
-      final face = SizedBox.square(
-        dimension: 62,
-        child: Center(
-          child: WpGlyph(
-            icon,
-            size: 26,
-            color: fill != null
-                ? Colors.white
-                : on
-                ? inverse
-                : tone.ink,
-          ),
-        ),
-      );
-      return Expanded(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Press(
-              label,
-              run,
-              solid == null
-                  ? GlassSurface(child: face)
-                  : DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: solid,
-                      ),
-                      child: face,
-                    ),
-              grow: false,
-            ),
-            gap(7),
-            ExcludeSemantics(
-              child: GestureDetector(
-                onTap: run,
-                child: MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: 1.4,
-                  child: text(label, 14, lines: 1, tracking: -.05),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Row(
-      key: const ValueKey('controls'),
-      children: [
-        button(
-          live.muted ? ChatCopy.unmute : ChatCopy.mute,
-          live.muted ? Icons.mic_off_outlined : Icons.mic_none_rounded,
-          () {
-            Haptics.press();
-            live.mute(on: !live.muted);
-          },
-          on: live.muted,
-        ),
-        if (live.canType)
-          button(ChatCopy.type, Icons.keyboard_outlined, () {
-            setState(() => writing = true);
-            typed.requestFocus();
-          }),
-        button(ChatCopy.end, Icons.close_rounded, () {
-          Haptics.commit();
-          unawaited(talk.end());
-        }, fill: const Color(0xffe5352b)),
-      ],
-    );
-  }
-
   Widget _field(BuildContext context, LiveSession live) {
     final tone = Tones.of(context);
     void send() {
@@ -852,51 +678,4 @@ class _LiveStageState extends State<LiveStage> with TickerProviderStateMixin {
       ),
     );
   }
-}
-
-String _quoted(String words) =>
-    words.startsWith(RegExp('[“"‘]')) ? words : '“$words”';
-
-class _Newest extends StatelessWidget {
-  const _Newest(this.child);
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => SingleChildScrollView(
-      reverse: true,
-      physics: const NeverScrollableScrollPhysics(),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: box.maxHeight),
-        child: Align(alignment: Alignment.topCenter, child: child),
-      ),
-    ),
-  );
-}
-
-class _Risen extends StatelessWidget {
-  const _Risen(this.child, {super.key});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: 1),
-    duration: motion(context, 720),
-    curve: const Cubic(.2, .9, .2, 1),
-    builder: (context, t, child) => ClipRect(
-      child: Align(
-        alignment: Alignment.topCenter,
-        heightFactor: t,
-        child: Transform.translate(
-          offset: Offset(0, -54 * (1 - t)),
-          child: Transform.scale(
-            scale: .62 + .38 * t,
-            alignment: Alignment.topCenter,
-            child: Opacity(opacity: t, child: child),
-          ),
-        ),
-      ),
-    ),
-    child: child,
-  );
 }

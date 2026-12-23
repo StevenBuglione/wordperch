@@ -23,7 +23,7 @@ class LiveTalk extends ChangeNotifier {
   VoiceDesk? voices;
   CatalogBook? book;
   OverlayEntry? _entry;
-  bool expanded = false, captions = true, leaving = false, _resume = false;
+  bool expanded = false, captions = false, leaving = false, _resume = false;
   DateTime? started;
 
   bool get active => session != null && !leaving;

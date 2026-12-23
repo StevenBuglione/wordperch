@@ -261,9 +261,8 @@ class _LiveVoicesState extends State<LiveVoices> {
                   child: DefaultTextStyle(
                     style: TextStyle(color: tone.ink),
                     child:
-                        ProviderMark.of(
-                          each.provider?.toLowerCase(),
-                        )?.glyph(21, tinted: true) ??
+                        ProviderMark.of(each.provider?.toLowerCase())
+                            ?.glyph(21, tinted: true) ??
                         WpGlyph(Icons.home_outlined, size: 21, color: tone.ink),
                   ),
                 ),

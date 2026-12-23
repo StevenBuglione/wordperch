@@ -17,8 +17,7 @@ ScriptedAnswer scriptedAnswer(String question, Json? book) {
     return gate
         ? (
             steps: ['Reading chapter 1'],
-            body:
-                'Mara, a mapmaker’s daughter, goes down to the last crossing before high tide with her mother’s iron key. Two things are wrong when she gets there.\n\n- **The river is wider.** The little bridge she has drawn from memory for years has gone.\n- **There are two maps.** Jory, who keeps the ferry steps, says one was drawn for the pilot and one for the keeper.\n\nUnder the landing they find a door with a keyhole that fits. The light across the river goes out just before she turns the key.',
+            body: 'Mara, a mapmaker’s daughter, goes down to the last crossing before high tide with her mother’s iron key. Two things are wrong when she gets there.\n\n- **The river is wider.** The little bridge she has drawn from memory for years has gone.\n- **There are two maps.** Jory, who keeps the ferry steps, says one was drawn for the pilot and one for the keeper.\n\nUnder the landing they find a door with a keyhole that fits. The light across the river goes out just before she turns the key.',
             cited: riverLine,
             next: ['Which map does Mara have?', 'What is the door for?'],
           )
@@ -63,8 +62,7 @@ ScriptedAnswer scriptedAnswer(String question, Json? book) {
   if (book == null) {
     return (
       steps: ['Looking through your library'],
-      body:
-          'You’ve been finishing short, atmospheric books quickly and slowing down in the long ones, so I’d go with **Orchard at Low Tide**. It’s under four hours, and it has the same kind of narrator you liked in The River Gate.\n\nIf you want something bigger, *The Last Light* is the one to save for a weekend.',
+      body: 'You’ve been finishing short, atmospheric books quickly and slowing down in the long ones, so I’d go with **Orchard at Low Tide**. It’s under four hours, and it has the same kind of narrator you liked in The River Gate.\n\nIf you want something bigger, *The Last Light* is the one to save for a weekend.',
       cited: null,
       next: const [],
     );

@@ -1,0 +1,246 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../kit.dart';
+import '../../../ui/a2ui/stage_show.dart';
+import '../../../ui/settling_text.dart';
+import '../../../ui/stage/anchors.dart';
+import '../../../ui/stage/edge_words.dart';
+import '../../../ui/stage/look.dart';
+import '../session.dart';
+import 'footnote.dart';
+import 'run.dart';
+import 'words.dart';
+
+class LiveScene extends StatefulWidget {
+  const LiveScene({
+    required this.run,
+    required this.look,
+    required this.captions,
+    required this.open,
+    super.key,
+  });
+  final StageRun run;
+  final StageLook look;
+  final bool captions;
+  final VoidCallback open;
+
+  @override
+  State<LiveScene> createState() => _LiveSceneState();
+}
+
+class _LiveSceneState extends State<LiveScene>
+    with SingleTickerProviderStateMixin {
+  late final change = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 950),
+  )..addStatusListener(_changed);
+  late final carry = CurvedAnimation(parent: change, curve: StageLook.settle);
+  final anchors = <StagePicture, StageAnchors>{};
+  StagePicture? now, before;
+  StageAnchor? from;
+  String? carried;
+
+  StageShow get show => widget.run.show;
+
+  @override
+  void initState() {
+    super.initState();
+    now = show.shown;
+    change.value = 1;
+    widget.run.addListener(_follow);
+  }
+
+  @override
+  void didUpdateWidget(LiveScene old) {
+    super.didUpdateWidget(old);
+    if (old.run == widget.run) return;
+    old.run.removeListener(_follow);
+    widget.run.addListener(_follow);
+  }
+
+  @override
+  void dispose() {
+    widget.run.removeListener(_follow);
+    carry.dispose();
+    change.dispose();
+    super.dispose();
+  }
+
+  void _follow() {
+    final next = show.shown;
+    if (next != now) {
+      final still = MediaQuery.disableAnimationsOf(context);
+      final thing = show.looking == null && !still ? show.carry : null;
+      before = still ? null : now;
+      from = before == null || thing == null ? null : anchors[before]?[thing];
+      carried = from == null ? null : thing;
+      now = next;
+      anchors.removeWhere((picture, _) => picture != now && picture != before);
+      if (still) {
+        change.value = 1;
+      } else {
+        change.forward(from: 0).ignore();
+      }
+    }
+    setState(() {});
+  }
+
+  void _changed(AnimationStatus status) {
+    if (status != AnimationStatus.completed || before == null) return;
+    setState(() {
+      before = carried = from = null;
+    });
+  }
+
+  void _swipe(DragEndDetails event) {
+    final speed = event.velocity.pixelsPerSecond.dx;
+    if (speed.abs() < 260 || show.moments.isEmpty) return;
+    final at = show.looking ?? show.moments.length;
+    final to = at + (speed > 0 ? -1 : 1);
+    if (to < 0) return;
+    widget.run.look(to >= show.moments.length ? null : to);
+  }
+
+  Widget _picture(StagePicture picture, {required bool leaving}) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    final faded = Tween<double>(begin: leaving ? 1 : 0, end: leaving ? 0 : 1)
+        .animate(
+          CurvedAnimation(
+            parent: change,
+            curve: leaving
+                ? const Interval(.08, .55, curve: Curves.easeOut)
+                : const Interval(.22, .8, curve: Curves.easeOut),
+          ),
+        );
+    return Positioned.fill(
+      key: ObjectKey(picture),
+      child: IgnorePointer(
+        ignoring: leaving,
+        child: ExcludeSemantics(
+          excluding: leaving,
+          child: FadeTransition(
+            opacity: faded,
+            child: StageScope(
+              look: widget.look,
+              anchors: anchors.putIfAbsent(picture, StageAnchors.new),
+              still: still,
+              carried: carried,
+              leaving: leaving,
+              reading: leaving ? null : widget.run.reading,
+              touch: widget.run.touch,
+              child: Semantics(
+                container: true,
+                explicitChildNodes: true,
+                label: picture.event.plain,
+                child: StageArea(picture.view),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final live = widget.run.live;
+    final look = widget.look;
+    final reader = live.reader;
+    final hearing =
+        reader != null &&
+        reader.text.isNotEmpty &&
+        (live.answer?.text.isEmpty ?? true) &&
+        live.phase != LivePhase.speaking;
+    final picture = now;
+    final asked = hearing && show.looking == null;
+    return GestureDetector(
+      onHorizontalDragEnd: _swipe,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: IgnorePointer(
+                    ignoring: picture != null,
+                    child: AnimatedOpacity(
+                      opacity: picture == null ? 1 : 0,
+                      duration: motion(context, 420),
+                      child: picture == null || before != null
+                          ? SpokenWords(live, look)
+                          : null,
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: AnimatedOpacity(
+                    opacity: asked ? .22 : 1,
+                    duration: motion(context, 420),
+                    curve: Curves.easeOut,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        if (before case final old?)
+                          _picture(old, leaving: true),
+                        if (picture != null) _picture(picture, leaving: false),
+                        if (from case final start? when carried != null)
+                          Positioned.fill(
+                            child: Carrier(
+                              thing: carried!,
+                              from: start,
+                              to: anchors.putIfAbsent(
+                                picture!,
+                                StageAnchors.new,
+                              ),
+                              progress: carry,
+                              scaler: MediaQuery.textScalerOf(context),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (picture != null)
+                  Positioned(
+                    left: StageLook.margin,
+                    right: StageLook.margin,
+                    bottom: 12,
+                    child: IgnorePointer(
+                      child: AnimatedOpacity(
+                        opacity: asked ? 1 : 0,
+                        duration: motion(context, 320),
+                        child: SettlingText(
+                          reader?.text ?? '',
+                          style: look.title().copyWith(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          AnimatedSize(
+            duration: motion(context, 420),
+            curve: StageLook.settle,
+            alignment: Alignment.topCenter,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (picture != null && widget.captions && !hearing)
+                  RunningCaption(live, look),
+                if (widget.run.asking && show.looking == null)
+                  StageChoices(widget.run, look),
+              ],
+            ),
+          ),
+          StageFootnote(widget.run, look, widget.open),
+        ],
+      ),
+    );
+  }
+}

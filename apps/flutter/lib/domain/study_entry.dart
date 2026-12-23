@@ -10,9 +10,8 @@ class StudyEntry {
 
   factory StudyEntry.parse(String raw) {
     final plain = StudyEntry(EntryFormat.note, raw);
-    final marker = RegExp(
-      r'\n\n#(explanation|recap|reflection|flashcard)$',
-    ).firstMatch(raw);
+    final marker = RegExp(r'\n\n#(explanation|recap|reflection|flashcard)$')
+        .firstMatch(raw);
     if (marker == null) return plain;
     final body = raw.substring(0, marker.start);
     final format = EntryFormat.values

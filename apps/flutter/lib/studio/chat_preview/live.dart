@@ -61,24 +61,21 @@ class PreviewLive extends ChangeNotifier implements LiveSession {
       ? [
           (
             asked: 'Why does the old map matter so much?',
-            answered:
-                'Because it’s the first thing in the story that can be wrong. Listen to how the chapter says it. The bridge has gone, and the map still insists it’s there.',
+            answered: 'Because it’s the first thing in the story that can be wrong. Listen to how the chapter says it. The bridge has gone, and the map still insists it’s there.',
             cited: riverLine,
             citedAt: 19,
             cutAt: null,
           ),
           (
             asked: 'So who drew the second one?',
-            answered:
-                'Jory says one was made for the pilot and one for the keeper. The book hasn’t told you who held the pen, but look at the empty corner where her mother',
+            answered: 'Jory says one was made for the pilot and one for the keeper. The book hasn’t told you who held the pen, but look at the empty corner where her mother',
             cited: null,
             citedAt: 0,
             cutAt: 25,
           ),
           (
             asked: 'Wait, her mother drew it?',
-            answered:
-                'It hints at that. Her mother always put a compass rose in that corner, and here it’s blank. I won’t say more than chapter one does.',
+            answered: 'It hints at that. Her mother always put a compass rose in that corner, and here it’s blank. I won’t say more than chapter one does.',
             cited: null,
             citedAt: 0,
             cutAt: null,
@@ -87,16 +84,14 @@ class PreviewLive extends ChangeNotifier implements LiveSession {
       : [
           (
             asked: 'What should I be noticing here?',
-            answered:
-                'Watch what people avoid saying. The story keeps coming back to the same question in slightly different words, and nobody answers it.',
+            answered: 'Watch what people avoid saying. The story keeps coming back to the same question in slightly different words, and nobody answers it.',
             cited: null,
             citedAt: 0,
             cutAt: null,
           ),
           (
             asked: 'Does it get answered?',
-            answered:
-                'Not by your place in the book, so I’ll leave it there. You’re close, though.',
+            answered: 'Not by your place in the book, so I’ll leave it there. You’re close, though.',
             cited: null,
             citedAt: 0,
             cutAt: null,

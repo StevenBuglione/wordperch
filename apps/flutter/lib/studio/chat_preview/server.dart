@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../../data/api.dart';
 import '../../reader/live/session.dart';
 import 'answers.dart';
+import 'stage/books.dart';
 
 typedef PreviewTurn = ({bool reader, String words, String? cited});
 
@@ -294,6 +295,9 @@ class ChatPreviewClient extends http.BaseClient {
     }
     if (path.endsWith('/sample') && path.startsWith('me/voice/')) {
       return http.StreamedResponse(Stream.value(List.filled(148000, 0)), 200);
+    }
+    if (await stageCover(path) case final cover?) {
+      return http.StreamedResponse(Stream.value(cover), 200);
     }
     if (!path.startsWith('me/ai/')) return inner.send(request);
     if (state.offline) throw http.ClientException('offline', request.url);

@@ -1,0 +1,160 @@
+import '../../../domain/stage_event.dart';
+import '../../../ui/a2ui/stage_catalog.dart';
+
+typedef Cue = ({
+  String surface,
+  String kind,
+  StageSource source,
+  String plain,
+  int? chapter,
+  String? quote,
+  String? from,
+  Map<String, Object?> data,
+});
+
+Cue cue(
+  String surface,
+  String kind,
+  String plain,
+  Map<String, Object?> data, {
+  StageSource source = StageSource.known,
+  int? chapter,
+  String? quote,
+  String? from,
+}) => (
+  surface: surface,
+  kind: kind,
+  source: source,
+  plain: plain,
+  chapter: chapter,
+  quote: quote,
+  from: from,
+  data: data,
+);
+
+class Beat {
+  const Beat(
+    this.said, {
+    this.asked,
+    this.touch,
+    this.answers = const {},
+    this.free = true,
+    this.think = 900,
+  });
+  final String said;
+  final String? asked;
+  final String? touch;
+  final Map<String, int> answers;
+  final bool free;
+  final int think;
+}
+
+class StageScript {
+  const StageScript({
+    required this.title,
+    required this.book,
+    required this.cues,
+    required this.beats,
+    this.known = const {},
+  });
+  final String title, book;
+  final Map<String, Cue> cues;
+  final List<Beat> beats;
+  final Map<String, (String, Cue)> known;
+}
+
+typedef Step = ({int at, int after, StageEvent? event});
+typedef Reading = ({String text, List<Step> steps});
+
+StageEvent eventOf(Cue cue, int answer, int at, {bool failed = false}) =>
+    StageEvent(
+      answer: answer,
+      at: at,
+      surface: cue.surface,
+      plain: cue.plain,
+      source: cue.source,
+      chapter: cue.chapter,
+      quote: cue.quote,
+      from: cue.from,
+      failed: failed,
+      messages: failed
+          ? const []
+          : [
+              {
+                'version': '1.0',
+                'createSurface': {
+                  'surfaceId': cue.surface,
+                  'catalogId': stageCatalogId,
+                  'components': [stageRoot(cue.kind)],
+                  'dataModel': cue.data,
+                },
+              },
+            ],
+    );
+
+final _mark = RegExp(r'\[\[(.+?)\]\]');
+
+Reading readingOf(StageScript script, Beat beat, int answer) {
+  final text = StringBuffer();
+  final steps = <Step>[];
+  var from = 0;
+  for (final match in _mark.allMatches(beat.said)) {
+    text.write(beat.said.substring(from, match.start));
+    from = match.end;
+    final at = text.length;
+    final parts = match[1]!.split(' ');
+    StageEvent plain({bool looks = false, int? chapter}) => StageEvent(
+      answer: answer,
+      at: at,
+      surface: '',
+      plain: '',
+      searching: looks,
+      looking: chapter,
+      expected: !looks,
+    );
+    steps.add(switch (parts) {
+      ['wait', final time] => (at: at, after: int.parse(time), event: null),
+      ['read', final chapter] => (
+        at: at,
+        after: 0,
+        event: plain(looks: true, chapter: int.parse(chapter)),
+      ),
+      ['found'] => (at: at, after: 0, event: plain(looks: true)),
+      ['expect'] => (at: at, after: 0, event: plain()),
+      ['leave', final surface] => (
+        at: at,
+        after: 0,
+        event: StageEvent(
+          answer: answer,
+          at: at,
+          surface: surface,
+          plain: '',
+          messages: [
+            {
+              'version': '1.0',
+              'deleteSurface': {'surfaceId': surface},
+            },
+          ],
+        ),
+      ),
+      ['fail', final name] => (
+        at: at,
+        after: 0,
+        event: eventOf(script.cues[name]!, answer, at, failed: true),
+      ),
+      ['late', final time, final name] => (
+        at: at,
+        after: -int.parse(time),
+        event: eventOf(script.cues[name]!, answer, at),
+      ),
+      [final name] => (
+        at: at,
+        after: 0,
+        event: eventOf(script.cues[name]!, answer, at),
+      ),
+      _ => throw StateError('Unknown mark ${match[0]}'),
+    });
+  }
+  text.write(beat.said.substring(from));
+  return (text: '$text', steps: steps);
+}
