@@ -323,14 +323,14 @@ Each fresh Studio library starts with disposable state. The five book shortcuts 
 
 ## Music while reading
 
-These screens are drawings for [#113](https://github.com/StevenBuglione/wordperch/issues/113). They use the reader's own widgets with made-up albums, painted covers and no sound, and live only in `lib/studio/music`. Nothing in the shipped reader opens them yet.
+These scenes open the reader's own music screens ([how music works](../v2.0/platform/background-music.md#in-the-app)). `lib/studio/music` answers for the server with made-up albums, painted covers and a silent player, then presses the buttons a reader would.
 
 Open the reader build with one of these scenes and a `step`, for example `flutter/index.html?display=phone&scene=music&step=picker`. Add `theme=paper&page=paper` for light and `scale=2` for 200% text.
 
 | Scene | Steps |
 | --- | --- |
 | `musicBook` | The row in the book's panel |
-| `music` | `picker`, `search`, `nothing`, `album`, `chapters`, `select`, `reading`, `paused`, `card`, `speaker`, `places`, `bare`, `gone`, `emptyReader`, `emptyOwner` |
+| `music` | `picker`, `search`, `nothing`, `album`, `chapters`, `select`, `choose`, `reading`, `card`, `speaker`, `places`, `bare`, `gone`, `emptyReader`, `emptyOwner` |
 | `musicFolders` | The owner's page, or `add` to choose a folder |
 
 `bare` is a source with no pictures, artist, next track, volume or speakers. `gone` is a speaker that stopped answering.

@@ -4,8 +4,8 @@
 It comes from music files the owner already has, or from a plugin. WordPerch has no account with a music service and no
 plugin for one.
 
-This page covers the server, the contract and the plugin kit. There are no app screens yet: the owner sees pictures of
-them first.
+This page covers the server, the contract, the plugin kit and [the phone app](#in-the-app). Tablets, computers and TVs
+have no music screens yet.
 
 ## The two ways to play
 
@@ -184,6 +184,46 @@ A destination acts on something outside WordPerch, so the server keeps the rules
   still playing, the server pauses it until the reader plays again.
 - Changing or leaving a place pauses the old one. So does losing access.
 
+## In the app
+
+Phones only. `MusicDesk` asks for the reader's sources once. No source, an older server, a paired display or a saved copy
+read offline means no control, no row and no further request.
+
+| Part | Where |
+| --- | --- |
+| Rules with no screen or network: what is due in a chapter, what a source can do, how loud | [`lib/domain/music.dart`](../../../apps/flutter/lib/domain/music.dart) |
+| The API, covers and ranges | [`lib/data/music_shelf.dart`](../../../apps/flutter/lib/data/music_shelf.dart), [`track_stream.dart`](../../../apps/flutter/lib/data/track_stream.dart) |
+| The phone's own player | [`lib/speech/native_music.dart`](../../../apps/flutter/lib/speech/native_music.dart), `MusicBridge.swift`, `MusicBridge.kt` and `MusicService.kt` |
+| When music plays for the open book | [`lib/reader/music/reading_music.dart`](../../../apps/flutter/lib/reader/music/reading_music.dart) |
+| Screens, shared with Studio | [`lib/reader/music`](../../../apps/flutter/lib/reader/music), [`lib/reader/admin/music.dart`](../../../apps/flutter/lib/reader/admin/music.dart) |
+
+**When it plays.** `ReadingMusic` keeps one wish (the reader wants music) and a set of reasons to hold it. Music sounds
+only with the wish and no reason left.
+
+| What happens | Music |
+| --- | --- |
+| A book opens with music switched on | Starts on this phone. Not if it was paused earlier in this run, another app is playing or a screen reader is on |
+| The same, for a source playing on a speaker | Nothing starts. If the speaker already plays this book's music, the app shows it |
+| Listen speaks | Lowered. A source with no volume pauses instead |
+| Live voice, a call, another song being tried in the picker | Pauses, then comes back |
+| Headphones come out | Pauses until the reader presses play |
+| The reader leaves the app | Carries on for a minute, then fades. It keeps going if Listen is speaking or the reader presses play on the lock screen |
+| The reader comes back | Plays again, after the app lock is opened |
+| The book closes | Stops, on a speaker too |
+| A chapter with other music | Changes with a slow fade, 1.2 seconds after the reader settles there |
+| The connection drops | Plays what it holds (about 3 MiB ahead), waits and carries on from the same byte |
+| A track can't be played | The next one plays. If none can, one line says so and the choice stays |
+
+**Where it plays.** Choosing a place pauses the old one and starts nothing. The app never moves music by itself: a place that
+stops answering stops the music, and the reader picks this phone or another place.
+
+**The phone's player gets no address and no sign-in.** It asks the app for each range, and the app fetches it in the
+reader's own session. The lock screen shows the track, the artist and the cover, never the book. While Listen is on the
+lock screen, the book keeps it.
+
+**On Android** a `mediaPlayback` foreground service runs while music sounds and drops to an ordinary notification when it
+pauses.
+
 ## Writing a plugin
 
 ```bash
@@ -224,6 +264,9 @@ file from any byte without holding it in the plugin's memory. There is no comman
   20,000 tracks. `crates/content-helper/tests/audio.rs` reads every format.
 - `crates/http/src/api/music/tests` covers access, ranges, dropped listeners, destinations and chapter changes.
 - The conformance suite does the same against a running server with the real helper, and with the controlling sample.
+- `apps/flutter/test/reading_music_test.dart` runs every row of the two tables above against a stand-in player. Beside it,
+  `track_stream_test.dart` cuts and changes files, `native_music_test.dart` checks the phone's channel, and
+  `music_pages_test.dart` goes through the screens in English and Spanish at 200% text.
 - `tests/integration/music_scan.py` measures a large folder. It is run by hand.
 
 On December 23, 2026 it read 20,000 generated tracks (491 MiB, three in four with a cover) on a 32-thread build machine:
@@ -238,5 +281,5 @@ On December 23, 2026 it read 20,000 generated tracks (491 MiB, three in four wit
 
 The files had just been written, so they came from the disk's cache. A slow disk or a network share will take longer.
 
-**Not verified:** a real music service or speaker, a music folder on a network disk, playback on any phone, tablet, TV or
-browser, and which devices play Ogg and Opus. The apps have no music screens yet.
+**Not verified:** a real music service or speaker, a music folder on a network disk, sound from a real phone (the lock
+screen, calls, headphones, long playback with the screen off) and which phones play Ogg and Opus.
