@@ -15,11 +15,9 @@ import 'display_options.dart';
 import 'hyphenation.dart';
 import 'i18n/language.dart';
 import 'page_format.dart';
-import 'page_heading.dart';
 import 'page_layout.dart';
 import 'page_room.dart';
 import 'page_turn.dart';
-import 'passage_lift.dart';
 import 'passage_tools.dart';
 import 'player_pull.dart';
 import 'reading_session.dart';
@@ -148,13 +146,6 @@ class _PageBody extends State<PageBody> {
     final r = widget.reader, d = displayOf(context);
     final look = r.look, ink = PageTone.of(r).palette(context).ink;
     final question = PhoneQuestionSlot.passageOf(context, r.href, r.text);
-    final window = PhoneQuestionSlot.windowOf(context);
-    final passage = window == null || question == null
-        ? null
-        : PassageWindow(
-            window.level,
-            window.height - pageHeadingHeight(context),
-          );
     final format = PageFormat(context, r);
     final continuous = format.continuous, columns = format.columns;
     final gutter = format.gutter;
@@ -495,7 +486,6 @@ class _PageBody extends State<PageBody> {
                       },
                       key: ValueKey((r.href, current)),
                       room: room,
-                      passage: passage,
                       selection: question,
                       showContext:
                           d.mobile &&
@@ -545,18 +535,7 @@ class _PageBody extends State<PageBody> {
                   pageSurface = PageFade(
                     key: ValueKey((r.href, current)),
                     start: page.start,
-                    child: PassageLift(
-                      passage,
-                      passage == null || question == null
-                          ? 0
-                          : passage.pageLift(
-                              current,
-                              page.start,
-                              page.end,
-                              question,
-                            ),
-                      pageSurface,
-                    ),
+                    child: pageSurface,
                   );
                 }
                 final canSwipe = !continuous && selection?.isCollapsed != false;

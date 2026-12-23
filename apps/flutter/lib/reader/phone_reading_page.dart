@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import '../ui/ground.dart';
 import '../ui/phone_clock.dart';
-import 'chat/phone_passage.dart';
 import 'components.dart';
 import 'display_options.dart';
 import 'dock_scroll.dart';
@@ -98,10 +97,7 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
       : widget.reveal?.call();
 
   void _settle() {
-    _shown =
-        widget.shown ||
-        PhoneQuestionSlot.of(context) != null ||
-        MediaQuery.accessibleNavigationOf(context);
+    _shown = widget.shown || MediaQuery.accessibleNavigationOf(context);
     _scroll.currentState?.compact.value = !widget.shown;
     if (!_shown && _bars.hasFocus) _bars.unfocus();
     if (MediaQuery.disableAnimationsOf(context)) {
@@ -110,11 +106,7 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
       unawaited(_shown ? _motion.forward() : _motion.reverse());
     }
     if (widget.hide == null) return;
-    _clock.hide(
-      !_shown &&
-          PhoneQuestionSlot.windowOf(context) == null &&
-          ModalRoute.of(context)?.isCurrent != false,
-    );
+    _clock.hide(!_shown && ModalRoute.of(context)?.isCurrent != false);
   }
 
   MediaQueryData _steady(MediaQueryData screen) {

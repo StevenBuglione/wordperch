@@ -179,7 +179,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         (!again || showingHistory || newChatOn(context))) {
       return composeChat();
     }
-    if (newChat && next == Destination.ask && again && !showingHistory) {
+    if (next == Destination.ask && again && !showingHistory) {
       hub.desk.writing.value = true;
       return;
     }

@@ -13,9 +13,9 @@ import '../../ui/wp_glyph.dart';
 import '../ask.dart';
 import '../ask_controller.dart';
 import '../components.dart';
+import '../composer/switch.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
-import '../passage_lift.dart';
 import 'pane_motion.dart';
 import 'parked_question.dart';
 import 'passage_deck.dart';
@@ -28,6 +28,7 @@ Future<void> askFromReading(
   String? prompt,
   int? chapter,
 ]) async {
+  assert(!newChatOn(context), 'Phones open the new chat and live voice');
   if (!session.reader.canAsk || session.offline) return;
   final host = context.findAncestorStateOfType<ReaderAskHostState>();
   if (!session.api.isDisplay && !displayOf(context).couch && host != null) {
@@ -152,7 +153,6 @@ class ReaderAskHostState extends State<ReaderAskHost>
         _full = parked.full;
         _passage = parked.passage;
         if (parked.passage case final passage?) {
-          _motion.anchored = true;
           final actions = widget.passageActions?.call(passage);
           _annotate = actions?.annotate;
           _talk = actions?.talk;
@@ -188,7 +188,6 @@ class ReaderAskHostState extends State<ReaderAskHost>
     final action = _annotate;
     final talk = _talk;
     final d = displayOf(context);
-    double? sheetHeight;
     final edit = d.readerChrome
         ? await showPhonePassage(
             context,
@@ -202,7 +201,6 @@ class ReaderAskHostState extends State<ReaderAskHost>
             selected: true,
             deck: _deck.currentState,
             canAnnotate: action != null,
-            onNoteHeight: d.mobile && !d.short ? (h) => sheetHeight = h : null,
             talk: talk,
           )
         : await showPanel<PassageChoice>(
@@ -239,7 +237,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
           );
     if (!mounted || _question != question) return;
     if (edit == PassageChoice.note) {
-      await action?.call(sheetHeight: sheetHeight);
+      await action?.call();
     }
     if (edit == PassageChoice.talk) {
       final start = await talk;
@@ -260,6 +258,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
     AnnotatePassage? annotate,
     Future<VoidCallback?>? talk,
   }) {
+    assert(!newChatOn(context), 'Phones open the new chat and live voice');
     final s = widget.session;
     if (!s.reader.canAsk ||
         s.offline ||
@@ -288,7 +287,6 @@ class ReaderAskHostState extends State<ReaderAskHost>
       };
       _annotate = annotate;
       _talk = talk;
-      _motion.anchored = _passage != null;
       _full = false;
       _bar = false;
     });
@@ -330,11 +328,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
       final display = displayOf(c);
       final portrait = display.readerChrome && !display.short && width < 840;
       final safe = MediaQuery.paddingOf(c).top;
-      final baseTone = Tones.of(c);
-      final phone = portrait && display.mobile;
-      final tone = phone
-          ? baseTone.forPhone(increasedContrast: MediaQuery.highContrastOf(c))
-          : baseTone;
+      final tone = Tones.of(c);
       final keyboard = MediaQuery.viewInsetsOf(c).bottom;
       final height = math.max(0.0, b.maxHeight - keyboard);
       final nativeTablet =
@@ -368,7 +362,6 @@ class ReaderAskHostState extends State<ReaderAskHost>
       final about = c.words.studyAskAbout(widget.book.title);
       final top = math.min(80.0, height * .18);
       final rest = _motion.rest(Size(width, height));
-      final anchored = portrait && display.mobile && _passage != null;
       final rect = switch (layout) {
         _Layout.dock => Rect.fromLTWH(
           nativeTablet ? 0 : width - panelWidth,
@@ -421,13 +414,6 @@ class ReaderAskHostState extends State<ReaderAskHost>
                       ? PhoneQuestionBar(about, restore, close)
                       : null,
                   passage: _passage,
-                  window: anchored && !_bar
-                      ? PassageWindow(
-                          _motion.level,
-                          b.maxHeight * _motion.rest(Size(width, b.maxHeight)) -
-                              safe,
-                        )
-                      : null,
                   child: widget.child,
                 ),
               ),
@@ -441,8 +427,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
                       builder: (context, child) => ModalBarrier(
                         color: Colors.black.withValues(
                           alpha:
-                              (anchored ||
-                                      display.portraitTablet && _passage != null
+                              (display.portraitTablet && _passage != null
                                   ? .33
                                   : .52) *
                               _motion.level.value.clamp(0.0, 1.0),
@@ -480,11 +465,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
                     offstage: _bar,
                     child: Material(
                       color: portrait
-                          ? Color.lerp(
-                              tone.raised,
-                              phone ? tone.navigationCanvas : tone.canvas,
-                              expanded,
-                            )
+                          ? Color.lerp(tone.raised, tone.canvas, expanded)
                           : base,
                       borderRadius: portrait
                           ? BorderRadius.vertical(
@@ -524,8 +505,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
                         askNow: question.first != null,
                         paneHeader: (title) => _PaneHeader(
                           title,
-                          close: _full || anchored ? dismiss : close,
-                          annotate: anchored ? _annotate : null,
+                          close: _full ? dismiss : close,
                           motion: width < 840 || sliding ? _motion : null,
                           height: height,
                           resize: resize,
@@ -590,11 +570,10 @@ class _PaneHeader extends StatelessWidget {
     required this.minimize,
     required this.expand,
     required this.source,
-    required this.annotate,
   });
   final String title;
   final VoidCallback close, minimize;
-  final VoidCallback? expand, source, annotate;
+  final VoidCallback? expand, source;
   final PaneMotion? motion;
   final double height;
   final ValueChanged<bool> resize;
@@ -624,7 +603,6 @@ class _PaneHeader extends StatelessWidget {
                 minimize: minimize,
                 expand: expand,
                 source: source,
-                annotate: annotate,
                 restore: () => resize(false),
               )
             : Stack(

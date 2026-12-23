@@ -241,13 +241,14 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   }
 
   VoidCallback? talkingIn(ReadingSession r) {
-    if (_chat case final hub? when newChatOn(context)) {
-      return !_speakable
-          ? null
-          : () {
-              quieten(r);
-              hub.talk();
-            };
+    if (newChatOn(context)) {
+      return switch (chatIn(r)) {
+        final hub? when _speakable => () {
+          quieten(r);
+          hub.talk();
+        },
+        _ => null,
+      };
     }
     return switch (_desk) {
       final desk? => () => talkHere(
@@ -721,9 +722,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
 
     return (
       talk: voice ? talkDesk.then(startTalk) : null,
-      annotate: ({sheetHeight}) async {
+      annotate: () async {
         if (stillHere()) {
-          await note(range, exact: true, sheetHeight: sheetHeight);
+          await note(range, exact: true);
         }
       },
     );
@@ -764,7 +765,6 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     ReadRange range, {
     bool speak = false,
     bool exact = false,
-    double? sheetHeight,
   }) async {
     final r = reader!..pause();
     if (widget.session.api.isDisplay) {
@@ -801,7 +801,6 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                 chapter: r.section + 1,
               ),
       ),
-      sheetHeight: sheetHeight,
     );
     if (mounted && saved == true) await r.refreshMarks();
   }

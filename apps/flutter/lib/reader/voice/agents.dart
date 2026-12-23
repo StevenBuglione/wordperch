@@ -6,14 +6,7 @@ import 'conversation.dart';
 import 'status.dart';
 
 class AgentLine extends StatelessWidget {
-  const AgentLine(
-    this.talk,
-    this.output, {
-    this.options,
-    this.brief = false,
-    super.key,
-  });
-  final bool brief;
+  const AgentLine(this.talk, this.output, {this.options, super.key});
   final Conversation talk;
   final String output;
   final VoidCallback? options;
@@ -37,7 +30,7 @@ class AgentLine extends StatelessWidget {
           color: muted,
           align: TextAlign.center,
         ),
-        if (!brief) AgentPlace(talk, options),
+        AgentPlace(talk, options),
       ],
     );
   }

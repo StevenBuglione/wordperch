@@ -20,6 +20,35 @@ const drawnBy = <String, List<String>>{
 };
 const shipping = ['lib/reader_main.dart', 'lib/native_main.dart'];
 
+const replacedOnPhones = <String, List<String>>{
+  'askFromReading': [
+    'lib/reader/chat/reader_pane.dart',
+    'lib/reader/composer/book_chat.dart',
+    'lib/reader/reading_page.dart',
+  ],
+  'AskPage': [
+    'lib/reader/ask.dart',
+    'lib/reader/asking_page.dart',
+    'lib/reader/chat/ask_workspace.dart',
+    'lib/reader/chat/reader_pane.dart',
+    'lib/reader/workspace.dart',
+  ],
+  'AskWorkspace': [
+    'lib/reader/chat/ask_workspace.dart',
+    'lib/reader/workspace.dart',
+  ],
+  'ReaderAskHost': [
+    'lib/reader/chat/reader_pane.dart',
+    'lib/reader/reading_page.dart',
+  ],
+  'talkHere': ['lib/reader/reading_page.dart', 'lib/reader/voice/talk.dart'],
+  'TalkPanel': ['lib/reader/voice/panel.dart', 'lib/reader/voice/talk.dart'],
+  'showPhoneTalk': [
+    'lib/reader/voice/phone_talk.dart',
+    'lib/reader/voice/talk.dart',
+  ],
+};
+
 final directive = RegExp(
   r'''^(?:import|export|part)\s+([^;]+);''',
   multiLine: true,
@@ -61,6 +90,14 @@ void main() {
     final path = file.path;
     if (!path.endsWith('.dart')) continue;
     final code = file.readAsStringSync();
+    if (path.startsWith('lib/reader/')) {
+      for (final screen in replacedOnPhones.entries) {
+        if (!screen.value.contains(path) &&
+            RegExp('\\b${screen.key}\\(').hasMatch(code)) {
+          errors.add('$path opens ${screen.key}, which phones no longer use');
+        }
+      }
+    }
     final links = graph[path] = dependencies(path, code).toSet();
     for (final target in links) {
       if (target == 'lib/data/api/models.g.dart') continue;
