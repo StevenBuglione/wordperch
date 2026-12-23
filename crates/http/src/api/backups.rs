@@ -1,3 +1,5 @@
+use std::io;
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -50,17 +52,21 @@ impl State {
         self.restoring.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    fn begin(&self, name: &str) -> bool {
+    fn begin(&self, state: &Path, name: &str) -> io::Result<bool> {
         let mut restoring = self.restoring.lock().unwrap_or_else(PoisonError::into_inner);
-        let free = restoring.is_none();
-        if free {
-            *restoring = Some(name.to_owned());
+        if restoring.is_some() {
+            return Ok(false);
         }
-        free
+        replace::record(state, &Status::new(name.to_owned(), Phase::Preparing, None))?;
+        *restoring = Some(name.to_owned());
+        Ok(true)
     }
 
-    fn end(&self) {
-        *self.restoring.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    fn fail(&self, state: &Path, name: String, reason: &str) -> io::Result<()> {
+        let mut restoring = self.restoring.lock().unwrap_or_else(PoisonError::into_inner);
+        let written = replace::record(state, &Status::new(name, Phase::Failed, Some(reason)));
+        *restoring = None;
+        written
     }
 
     fn time_to_look(&self) -> bool {
@@ -220,15 +226,12 @@ async fn delete<S: Services>(api: &Arc<Api<S>>, parts: &Parts, name: String) -> 
 async fn restore<S: Services>(api: &Arc<Api<S>>, parts: &Parts, name: String) -> Result<Response, Stop> {
     signed_in_owner(api, parts).await?;
     known(api, &name).await?;
-    if !api.backups.begin(&name) {
-        return Err(refuse(StatusCode::CONFLICT, "restore_running"));
-    }
-    let state = api.config.state.clone();
-    let begun = Status::new(name, Phase::Preparing, None);
-    let written = tokio::task::spawn_blocking(move || replace::record(&state, &begun)).await;
-    if !matches!(written, Ok(Ok(()))) {
-        api.backups.end();
-        return Err(refuse(StatusCode::SERVICE_UNAVAILABLE, "restore_write_failed"));
+    let worker = Arc::clone(api);
+    let begun = tokio::task::spawn_blocking(move || worker.backups.begin(&worker.config.state, &name)).await;
+    match begun {
+        Ok(Ok(true)) => {}
+        Ok(Ok(false)) => return Err(refuse(StatusCode::CONFLICT, "restore_running")),
+        Ok(Err(_)) | Err(_) => return Err(refuse(StatusCode::SERVICE_UNAVAILABLE, "restore_write_failed")),
     }
     super::jobs::wake();
     Ok(private_json(StatusCode::ACCEPTED, &listed(api).await?))
@@ -257,13 +260,11 @@ pub(super) async fn run_waiting_restore<S: Services>(api: &Arc<Api<S>>) -> bool 
 
 async fn give_up<S: Services>(api: &Arc<Api<S>>, name: String, reason: &'static str) {
     tracing::warn!(backup = %name, reason, "The backup could not be restored; nothing changed");
-    let state = api.config.state.clone();
-    let failed = Status::new(name, Phase::Failed, Some(reason));
-    let written = tokio::task::spawn_blocking(move || replace::record(&state, &failed)).await;
+    let worker = Arc::clone(api);
+    let written = tokio::task::spawn_blocking(move || worker.backups.fail(&worker.config.state, name, reason)).await;
     if !matches!(written, Ok(Ok(()))) {
         tracing::warn!("The restore's failure could not be recorded");
     }
-    api.backups.end();
 }
 
 fn prepare<S: Services>(api: &Api<S>, store: &Store, name: &str) -> Result<(), &'static str> {
@@ -337,4 +338,78 @@ fn submit_nightly<S: Services>(tx: &rusqlite::Transaction<'_>, id: &str, now: i6
         now,
     )?;
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BACKUP: &str = "wordperch-20261221-030000-nightly";
+
+    fn phase(state: &Path) -> Option<Phase> {
+        replace::status(state).map(|found| found.phase)
+    }
+
+    #[test]
+    fn a_restore_that_says_it_failed_can_be_tried_again_at_once() {
+        let folder = tempfile::tempdir().unwrap();
+        let backups = State::default();
+        for _ in 0..200 {
+            assert!(backups.begin(folder.path(), BACKUP).unwrap());
+            std::thread::scope(|scope| {
+                scope.spawn(|| {
+                    backups
+                        .fail(folder.path(), BACKUP.to_owned(), "backup_damaged")
+                        .unwrap();
+                });
+                while phase(folder.path()) != Some(Phase::Failed) {
+                    std::thread::yield_now();
+                }
+                assert!(backups.begin(folder.path(), BACKUP).unwrap(), "it was refused");
+            });
+            assert_eq!(phase(folder.path()), Some(Phase::Preparing), "the old end replaced it");
+            backups
+                .fail(folder.path(), BACKUP.to_owned(), "backup_damaged")
+                .unwrap();
+        }
+    }
+
+    #[test]
+    fn a_waiting_restore_already_says_it_is_preparing() {
+        let folder = tempfile::tempdir().unwrap();
+        let backups = State::default();
+        for _ in 0..200 {
+            std::thread::scope(|scope| {
+                scope.spawn(|| assert!(backups.begin(folder.path(), BACKUP).unwrap()));
+                while backups.restoring().is_none() {
+                    std::thread::yield_now();
+                }
+                assert_eq!(phase(folder.path()), Some(Phase::Preparing));
+                backups
+                    .fail(folder.path(), BACKUP.to_owned(), "backup_damaged")
+                    .unwrap();
+            });
+            assert_eq!(phase(folder.path()), Some(Phase::Failed), "the start replaced the end");
+        }
+    }
+
+    #[test]
+    fn only_one_restore_runs_at_a_time() {
+        let folder = tempfile::tempdir().unwrap();
+        let backups = State::default();
+        assert!(backups.begin(folder.path(), BACKUP).unwrap());
+        assert!(!backups.begin(folder.path(), "another").unwrap());
+        assert_eq!(backups.restoring().as_deref(), Some(BACKUP));
+        assert_eq!(replace::status(folder.path()).unwrap().backup, BACKUP);
+    }
+
+    #[test]
+    fn a_start_that_could_not_be_written_leaves_restoring_free() {
+        let folder = tempfile::tempdir().unwrap();
+        let missing = folder.path().join("missing");
+        let backups = State::default();
+        assert!(backups.begin(&missing, BACKUP).is_err());
+        assert_eq!(backups.restoring(), None);
+        assert!(backups.begin(folder.path(), BACKUP).unwrap());
+    }
 }
