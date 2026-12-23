@@ -380,3 +380,89 @@ fn a_book_already_private_from_ai_counts_under_every_id_it_goes_by() {
     assert_eq!(rows(&db, recent), [[i(2)]]);
     sound(&db);
 }
+
+const ADMIN_AT_V118: &str =
+    "INSERT INTO library_connection(id, generation, base_url) VALUES('kavita', 1, 'https://library.test');
+         INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES
+             ('ann','kavita',7,'Ann',X'00',1),('bob','kavita',8,'Bob',X'00',1);
+         INSERT INTO reader_session VALUES(X'01','ann',9999999999),(X'02','ann',9999999999),(X'03','bob',9999999999);
+         INSERT INTO reader_permission(principal_id,download,updated_at) VALUES('bob',0,1);
+         INSERT INTO admin_account VALUES(1,'ann',5);
+         INSERT INTO admin_trusted_device(verifier,secret_verifier,trusted_at) VALUES(X'01',X'AA',6);
+         INSERT INTO admin_session VALUES(X'0A',9999999999);
+         INSERT INTO admin_session_device VALUES(X'0A',X'01');
+         INSERT INTO plugin_storage VALUES
+             ('depth','reader/owner/marks','mine',1),
+             ('depth','reader/bob/marks','bobs',1),
+             ('both','reader/owner/marks','opened',1),
+             ('both','reader/ann/marks','closed',1),
+             ('both','shared','all',1);";
+
+#[test]
+fn the_admin_keeps_the_role_their_trusted_phone_and_what_a_plugin_kept_for_them() {
+    let (_dir, db) = upgraded("118", ADMIN_AT_V118);
+    assert_eq!(
+        rows(&db, "SELECT principal_id, linked_at FROM admin_account"),
+        [[t("ann"), i(5)]]
+    );
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT hex(verifier), hex(secret_verifier), trusted_at FROM admin_trusted_device"
+        ),
+        [[t("01"), t("AA"), i(6)]]
+    );
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT hex(d.verifier), hex(d.device) FROM admin_session s JOIN admin_session_device d USING(verifier)"
+        ),
+        [[t("0A"), t("01")]]
+    );
+    assert_eq!(
+        rows(&db, "SELECT principal_id, download FROM reader_permission"),
+        [[t("bob"), i(0)]]
+    );
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT plugin_id, key, value FROM plugin_storage ORDER BY plugin_id, key"
+        ),
+        [
+            [t("both"), t("reader/ann/marks"), t("closed")],
+            [t("both"), t("reader/owner/marks"), t("opened")],
+            [t("both"), t("shared"), t("all")],
+            [t("depth"), t("reader/ann/marks"), t("mine")],
+            [t("depth"), t("reader/bob/marks"), t("bobs")],
+            [t("depth"), t("reader/owner/marks"), t("mine")],
+        ]
+    );
+    sound(&db);
+}
+
+#[test]
+fn a_server_without_an_admin_leaves_what_plugins_kept_where_it_was() {
+    let nobody = format!("{ADMIN_AT_V118} DELETE FROM admin_account;");
+    let (_dir, db) = upgraded("118", &nobody);
+    assert_eq!(rows(&db, "SELECT count(*) FROM admin_account"), [[i(0)]]);
+    assert_eq!(rows(&db, "SELECT count(*) FROM plugin_storage"), [[i(5)]]);
+    sound(&db);
+}
+
+#[test]
+fn trust_ends_only_for_the_person_who_stops_being_an_admin() {
+    let (_dir, db) = upgraded("118", ADMIN_AT_V118);
+    db.execute_batch(
+        "INSERT INTO admin_account VALUES('bob',7);
+         INSERT INTO admin_trusted_device(verifier,trusted_at) VALUES(X'03',8);
+         DELETE FROM admin_account WHERE principal_id='bob';",
+    )
+    .unwrap();
+    assert_eq!(rows(&db, "SELECT hex(verifier) FROM admin_trusted_device"), [[t("01")]]);
+    db.execute_batch("DELETE FROM admin_account WHERE principal_id='ann';")
+        .unwrap();
+    for table in ["admin_trusted_device", "admin_session_device", "admin_session"] {
+        assert_eq!(rows(&db, &format!("SELECT count(*) FROM {table}")), [[i(0)]], "{table}");
+    }
+    sound(&db);
+}
