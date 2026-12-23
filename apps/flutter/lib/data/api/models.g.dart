@@ -6419,6 +6419,7 @@ final class DisplayCinemaNote {
     this.review,
     this.revision,
     this.placement,
+    this.author,
   });
 
   factory DisplayCinemaNote.fromJson(Json json) => DisplayCinemaNote(
@@ -6435,6 +6436,7 @@ final class DisplayCinemaNote {
     review: switch (json['review']) { null => null, final v => CardReview.fromJson(v as Json) },
     revision: switch (json['revision']) { null => null, final v => (v as num).toInt() },
     placement: switch (json['placement']) { null => null, final v => DisplayCinemaNotePlacement.fromJson(v) },
+    author: switch (json['author']) { null => null, final v => v as String },
   );
 
   final String id;
@@ -6450,6 +6452,7 @@ final class DisplayCinemaNote {
   final CardReview? review;
   final int? revision;
   final DisplayCinemaNotePlacement? placement;
+  final String? author;
 
   Json toJson() => {
     'id': id,
@@ -6465,6 +6468,7 @@ final class DisplayCinemaNote {
     if (review != null) 'review': review!.toJson(),
     if (revision != null) 'revision': revision!,
     if (placement != null) 'placement': placement!.toJson(),
+    if (author != null) 'author': author!,
   };
 }
 
@@ -12994,6 +12998,7 @@ final class ReaderNote {
     required this.updatedAt,
     this.placement,
     this.revision,
+    this.author,
   });
 
   factory ReaderNote.fromJson(Json json) => ReaderNote(
@@ -13009,6 +13014,7 @@ final class ReaderNote {
     updatedAt: switch (json['updatedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('updatedAt') },
     placement: switch (json['placement']) { null => null, final v => v as String },
     revision: switch (json['revision']) { null => null, final v => (v as num).toInt() },
+    author: switch (json['author']) { null => null, final v => v as String },
   );
 
   final String id;
@@ -13023,6 +13029,7 @@ final class ReaderNote {
   final int updatedAt;
   final String? placement;
   final int? revision;
+  final String? author;
 
   Json toJson() => {
     'id': id,
@@ -13037,6 +13044,7 @@ final class ReaderNote {
     'updatedAt': updatedAt,
     if (placement != null) 'placement': placement!,
     if (revision != null) 'revision': revision!,
+    if (author != null) 'author': author!,
   };
 }
 

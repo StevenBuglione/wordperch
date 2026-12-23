@@ -33,6 +33,8 @@ mod sessions;
 mod shelf;
 #[path = "intelligence_voice/together.rs"]
 mod together;
+#[path = "intelligence_voice/turns.rs"]
+mod turns;
 #[path = "intelligence_voice/world.rs"]
 mod world;
 

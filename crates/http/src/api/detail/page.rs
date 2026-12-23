@@ -111,6 +111,8 @@ struct CinemaNote {
     revision: Option<i32>,
     review: Option<Value>,
     placement: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    author: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

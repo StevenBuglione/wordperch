@@ -90,6 +90,13 @@ pub struct ReaderNote {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub revision: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        max_length = 60,
+        description = "The name the reader gave the AI agent that added this note. Absent when the reader wrote it."
+    )]
+    pub author: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

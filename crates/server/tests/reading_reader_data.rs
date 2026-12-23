@@ -239,7 +239,7 @@ fn an_archive_puts_back_what_fits_here() {
     let text = r#"{"format":"wordperch-reader-archive","version":1,
         "notes":[
           {"id":"5ef05e00-0000-4000-8000-000000000001","anchor":{"bookId":"lantern","title":"The Lantern","editionSha256":"old","href":"a.xhtml","start":0,"end":5},
-           "quote":"Mara called to Jory.","body":"b","createdAt":5,"updatedAt":6},
+           "quote":"Mara called to Jory.","body":"b","author":"Desk helper","createdAt":5,"updatedAt":6},
           {"id":"5ef05e00-0000-4000-8000-000000000002","anchor":{"bookId":"lantern","title":"The Lantern","editionSha256":"sha-1","href":"a.xhtml","start":4,"end":11},
            "quote":"lantern","body":"","createdAt":5,"updatedAt":6},
           {"id":"5ef05e00-0000-4000-8000-000000000003","anchor":{"bookId":"lantern","title":"The Lantern","editionSha256":"old","href":"a.xhtml","start":0,"end":5},
@@ -281,6 +281,11 @@ fn an_archive_puts_back_what_fits_here() {
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )?;
             assert_eq!(found, ("b.xhtml".to_owned(), 25, 45));
+            let authors: Vec<Option<String>> = db
+                .prepare("SELECT author FROM reader_note ORDER BY id")?
+                .query_map([], |r| r.get(0))?
+                .collect::<Result<_, _>>()?;
+            assert_eq!(authors, [Some("Desk helper".to_owned()), None]);
             let place: (String, i64) = db.query_row(
                 "SELECT href, utf16_offset FROM reading_checkpoint WHERE principal_id='ann'",
                 [],

@@ -98,7 +98,7 @@ async fn a_book_or_reader_without_ai_gives_and_learns_nothing() {
         (
             format!("INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES('{ANN}','{BOOK}',1,1)"),
             "DELETE FROM ai_book_policy",
-            "book_private_from_ai",
+            "book_not_found",
         ),
         (
             format!("INSERT INTO reader_permission(principal_id,intelligence,updated_at) VALUES('{ANN}',0,1)"),

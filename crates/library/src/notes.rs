@@ -14,7 +14,7 @@ pub use wordperch_library_api::notes::{Draft, Input, Note, Place, Review, Revisi
 use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
-pub(crate) const COLUMNS: &str = "id, book_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at, placement, revision, edition_id";
+pub(crate) const COLUMNS: &str = "id, book_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at, placement, revision, edition_id, author";
 
 pub(crate) fn read(r: &Row<'_>) -> rusqlite::Result<(Note, String)> {
     Ok((
@@ -31,6 +31,7 @@ pub(crate) fn read(r: &Row<'_>) -> rusqlite::Result<(Note, String)> {
             updated_at: r.get(9)?,
             placement: r.get(10)?,
             revision: r.get(11)?,
+            author: r.get(13)?,
         },
         r.get(12)?,
     ))
@@ -112,6 +113,8 @@ pub fn edition_for(db: &Connection, principal: &str, book: &str) -> rusqlite::Re
     )
     .optional()
 }
+
+const AUTHOR_CHARS: usize = 60;
 
 const CHAPTER_MIN_CHARS: i64 = 1000;
 
@@ -239,6 +242,10 @@ fn note_id(id: &str) -> bool {
             .all(|(p, n)| p.len() == n && p.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
 }
 
+fn author_name(name: &str) -> bool {
+    !utf16::is_blank(name) && utf16::utf16_len(name) <= AUTHOR_CHARS && !name.chars().any(char::is_control)
+}
+
 pub fn validate(input: &Input) -> Result<()> {
     let span_ok = input.start >= 0 && input.end > input.start && input.end - input.start <= 20_000;
     let ok = (1..=1024).contains(&utf16::utf16_len(&input.href))
@@ -248,6 +255,7 @@ pub fn validate(input: &Input) -> Result<()> {
         && utf16::utf16_len(&input.body) <= 8000
         && !input.body.contains('\0')
         && !input.quote.contains('\0')
+        && input.author.as_deref().is_none_or(author_name)
         && input.id.as_deref().is_none_or(note_id);
     if ok {
         Ok(())
@@ -333,9 +341,9 @@ fn insert_as(db: &Connection, at: ReaderEdition<'_>, input: &Input, now: i64, em
     discard_draft(db, principal, &id)?;
     let (quote, body) = (utf16::trim(&input.quote), utf16::trim(&input.body));
     db.execute(
-        "INSERT INTO reader_note(id, principal_id, book_id, edition_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at)
-         VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-        params![id, principal, book, edition, input.href, input.start, input.end, quote, body, input.chapter, now, now],
+        "INSERT INTO reader_note(id, principal_id, book_id, edition_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at, author)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        params![id, principal, book, edition, input.href, input.start, input.end, quote, body, input.chapter, now, now, input.author],
     )?;
     if emit {
         let kind = if utf16::is_blank(&input.body) {
@@ -369,5 +377,6 @@ fn insert_as(db: &Connection, at: ReaderEdition<'_>, input: &Input, now: i64, em
         updated_at: now,
         placement: None,
         revision: 1,
+        author: input.author.clone(),
     })
 }

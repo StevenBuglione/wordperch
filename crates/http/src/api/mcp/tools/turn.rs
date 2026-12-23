@@ -3,6 +3,7 @@ use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::spaces::SpacesCalls as _;
 use wordperch_intelligence_api::threads::{ReaderAccounts as _, Threads as _};
+use wordperch_library_api::events::Events as _;
 use wordperch_library_api::notes::Notes as _;
 use wordperch_mcp_api::rpc::Rpc as _;
 use wordperch_mcp_api::tools::Tools as _;
@@ -26,7 +27,7 @@ use super::super::super::book::with_book_titled;
 use super::super::super::catalog::scheduled;
 use super::acts;
 use super::notebook::{agent_note, kept_notes};
-use super::{Fail, books_json, failure, open_to_ai, search};
+use super::{Fail, NO_SUCH_BOOK, book_ai_knows, books_json, failure, open_to_ai, search};
 use crate::hosts::ReaderAccounts;
 use crate::{Ports, Services};
 
@@ -34,10 +35,12 @@ mod chats;
 
 const SPENT: &str = "turn_budget_used";
 
+const PRIVATE: &str = "book_private";
+
 fn rule(reason: &str) -> Option<&'static str> {
     Some(match reason {
         "passage_not_read" => "You haven't read that far yet",
-        "book_private_from_ai" | "book_private" => "You keep this book private from AI",
+        PRIVATE => "You keep this book private from AI",
         "book_not_in_turn" => "This chat is about one book only",
         "permission_denied" => "AI is turned off for you on this server",
         "memory_private" => "That looks private, so it wasn't kept",
@@ -91,6 +94,10 @@ pub(in super::super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnG
         unmet(reason, &S::McpTools::explain(reason));
         S::McpRpc::refused(reason)
     };
+    let refused_book = |rule: &str| {
+        unmet(rule, &S::McpTools::explain(NO_SUCH_BOOK));
+        S::McpRpc::refused(NO_SUCH_BOOK)
+    };
     if id.is_none() {
         return refused(SPENT);
     }
@@ -101,6 +108,7 @@ pub(in super::super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnG
                 grant.emit(event("done", Some(call.tool.title.to_owned())));
                 S::McpRpc::result(&told)
             }
+            Err(stage) if of_the_book(stage.reason) => refused_book(why_no_book(api, grant).await),
             Err(stage) => {
                 unmet(stage.reason, &stage.words);
                 S::McpRpc::tool_error(&stage.words, Some(stage.reason))
@@ -124,6 +132,9 @@ pub(in super::super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnG
             failed("Wrong arguments");
             S::McpRpc::tool_error(&text, None)
         }
+        Err(Fail::Stop(Stop::Fail(Error::Failure(code)))) if of_the_book(code) => {
+            refused_book(why_no_book(api, grant).await)
+        }
         Err(Fail::Stop(Stop::Fail(Error::Failure(code)))) => refused(code),
         Err(Fail::Stop(Stop::Library(_))) => {
             failed("The library isn't reachable right now");
@@ -137,6 +148,20 @@ pub(in super::super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnG
     }
 }
 
+fn of_the_book(reason: &str) -> bool {
+    [NO_SUCH_BOOK, PRIVATE].contains(&reason)
+}
+
+async fn why_no_book<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> &'static str {
+    let (reader, book) = (grant.reader.clone(), grant.book.clone().unwrap_or_default());
+    let private = api.db(move |store| store.read(|db| Ok(S::LibraryEvents::private_book(db, &reader, &book)?)));
+    if private.await.unwrap_or(false) {
+        PRIVATE
+    } else {
+        NO_SUCH_BOOK
+    }
+}
+
 async fn on_stage<S: Services>(
     api: &Arc<Api<S>>,
     grant: &TurnGrant,
@@ -147,7 +172,7 @@ async fn on_stage<S: Services>(
         reason,
         words: S::McpTools::explain(reason),
     };
-    match admitted(api, grant).await {
+    match with_its_book(api, grant).await {
         Ok(()) => {}
         Err(Fail::Stop(Stop::Fail(Error::Failure(code)))) => return Err(unmet(code)),
         Err(Fail::Bad(_) | Fail::Stop(_)) => return Err(unmet("server_error")),
@@ -174,7 +199,7 @@ async fn run<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> 
             })
         }
         PASSAGE_TOOL => {
-            admitted(api, grant).await?;
+            with_its_book(api, grant).await?;
             let passage = grant.passage.as_deref().ok_or_else(|| failure("no_passage_in_turn"))?;
             Ok(Answer {
                 json: json!({ "text": passage, "untrusted": UNTRUSTED }).to_string(),
@@ -201,8 +226,9 @@ async fn book_tool<S: Services>(
         return Err(failure("book_not_in_turn"));
     }
     if let Some(command) = acts::command(name, args)? {
-        admitted(api, grant).await?;
-        return acts::act(api, grant, book, command, args.flag("play")?.unwrap_or(false)).await;
+        let known = admitted(api, grant).await?;
+        let known = known.as_deref().unwrap_or(book);
+        return acts::act(api, grant, known, command, args.flag("play")?.unwrap_or(false)).await;
     }
     let left = grant.chars_left();
     match name {
@@ -259,10 +285,10 @@ async fn in_book<S: Services>(
     book: &str,
     work: impl FnOnce(Open<'_>) -> wordperch_store::Result<Told> + Send + 'static,
 ) -> Result<Answer, Fail> {
-    admitted(api, grant).await?;
+    let book = admitted(api, grant).await?.unwrap_or_else(|| book.to_owned());
     let reader = scheduled(api, &grant.reader).await?;
-    let title = with_book_titled(api, &reader, book).await?;
-    let (id, book) = (grant.reader.clone(), book.to_owned());
+    let title = with_book_titled(api, &reader, &book).await?;
+    let id = grant.reader.clone();
     let told = api
         .db(move |store| {
             store.read(|db| {
@@ -299,11 +325,23 @@ fn allowed<S: Services>(db: &Connection, reader: &str, book: Option<&str>) -> wo
     book.map_or(Ok(()), |book| open_to_ai::<S>(db, reader, book))
 }
 
-async fn admitted<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> Result<(), Fail> {
+async fn admitted<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> Result<Option<String>, Fail> {
     let (reader, book) = (grant.reader.clone(), grant.book.clone());
     Ok(api
-        .db(move |store| store.read(|db| allowed::<S>(db, &reader, book.as_deref())))
+        .db(move |store| {
+            store.read(|db| {
+                allowed::<S>(db, &reader, None)?;
+                book.map(|book| book_ai_knows::<S>(db, &reader, book)).transpose()
+            })
+        })
         .await?)
+}
+
+async fn with_its_book<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> Result<(), Fail> {
+    if admitted(api, grant).await? != grant.book {
+        return Err(failure(NO_SUCH_BOOK));
+    }
+    Ok(())
 }
 
 fn notes<S: Services>(open: &Open<'_>, limit: i32, room: i32) -> wordperch_store::Result<Told> {

@@ -88,6 +88,7 @@ class NoteFacts {
   String get source => note['bookId'] as String? ?? 'title:$book';
   String get body => note['body'] as String? ?? '';
   String get quote => note['quote'] as String? ?? '';
+  String get author => (note['author'] as String? ?? '').trim();
   int get time => note['createdAt'] as int? ?? 0;
   bool get unplaced => note['placement'] == 'review';
   bool get elsewhere => anchoredElsewhere(note);

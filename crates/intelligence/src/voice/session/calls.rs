@@ -4,13 +4,13 @@ use std::time::Duration;
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
 use wordperch_intelligence_api::providers::BoxFuture;
-use wordperch_intelligence_api::voice::Place;
-use wordperch_intelligence_api::voice::acts::{Answer, Call, Hands, Typed};
+use wordperch_intelligence_api::voice::acts::{Answer, Call, Hands, Source};
 use wordperch_library_api::notes::Notes as _;
 use wordperch_store::Error;
 
-use super::acting::{Acting, Wish};
+use super::acting::{Acting, Request, Wish};
 use super::frames;
+use super::order::{Mark, Order};
 use crate::voice::commands::{self, Judged};
 
 const CONFIRMS: Duration = Duration::from_secs(12);
@@ -25,17 +25,26 @@ pub(super) struct Asked {
 struct Open {
     book: String,
     calls: mpsc::Sender<Asked>,
+    order: Arc<Order>,
 }
 
-pub(super) fn hands(book: &str) -> (Arc<dyn Hands>, mpsc::Receiver<Asked>) {
+pub(super) fn hands(book: &str, order: Arc<Order>) -> (Arc<dyn Hands>, mpsc::Receiver<Asked>) {
     let (calls, asked) = mpsc::channel(WAITING);
     let book = book.to_owned();
-    (Arc::new(Open { book, calls }), asked)
+    (Arc::new(Open { book, calls, order }), asked)
 }
 
 impl Hands for Open {
     fn book(&self) -> &str {
         &self.book
+    }
+
+    fn turn(&self) -> u64 {
+        self.order.turn()
+    }
+
+    fn wrote(&self, message: &str) {
+        self.order.wrote(message);
     }
 
     fn call(&self, call: Call) -> BoxFuture<'static, Answer> {
@@ -56,7 +65,7 @@ impl Hands for Open {
 
 #[derive(Debug)]
 pub(super) struct Act {
-    pub(super) request: String,
+    pub(super) request: Request,
     pub(super) name: &'static str,
     pub(super) id: String,
     pub(super) moves: bool,
@@ -67,7 +76,7 @@ pub(super) struct Act {
 struct Evidence {
     request: String,
     words: String,
-    at: Option<Place>,
+    mark: Mark,
 }
 
 impl Acting<'_> {
@@ -89,7 +98,7 @@ impl Acting<'_> {
         frames: &mut Vec<Value>,
     ) -> Result<(), (&'static str, oneshot::Sender<Answer>)> {
         let name = call.command.name();
-        let Some(evidence) = self.evidence(call.typed) else {
+        let Some(evidence) = self.evidence(call.source) else {
             return Err(("voice_action_not_asked", reply));
         };
         if let Some(done) = self.act(&evidence.request, name) {
@@ -105,18 +114,31 @@ impl Acting<'_> {
             Judged::Unclear(why) => return Err((frames::doubt(why), reply)),
             Judged::NotAsked => return Err(("voice_action_not_asked", reply)),
         };
+        if command.steers() && self.steered > evidence.mark.nth {
+            return Err(("voice_action_not_asked", reply));
+        }
         self.gate.take();
-        let moved = self.acts.iter().any(|act| act.moves && act.request == evidence.request);
-        let wish = Wish {
+        let moved = self
+            .acts
+            .iter()
+            .any(|act| act.moves && act.request.id == evidence.request);
+        let mut wish = Wish {
             command,
             plays,
             sure,
-            at: evidence.at.filter(|_| !moved),
+            at: evidence.mark.at.filter(|_| !moved),
+            withdrew: false,
         };
-        if !self.asking_for(&evidence.request) {
-            frames.extend(self.withdraw());
+        let request = Request {
+            id: evidence.request.clone(),
+            nth: evidence.mark.nth,
+        };
+        match self.asked_by() {
+            Some(asker) if asker.id == request.id => {}
+            Some(asker) if asker.nth > request.nth => return Err(("voice_question_open", reply)),
+            _ => frames.extend(self.withdraw(&mut wish)),
         }
-        frames.extend(self.start::<C>(wish, name, evidence.request.clone(), None));
+        frames.extend(self.start::<C>(wish, name, request, None));
         match self.act(&evidence.request, name) {
             Some(act) => {
                 act.waiting.push(reply);
@@ -126,20 +148,22 @@ impl Acting<'_> {
         }
     }
 
-    fn evidence(&self, typed: Option<Typed>) -> Option<Evidence> {
-        if let Some(typed) = typed {
-            return Some(Evidence {
+    fn evidence(&self, source: Source) -> Option<Evidence> {
+        match source {
+            Source::Typed(typed) => Some(Evidence {
                 request: format!("message-{}", typed.message),
-                at: (self.moved_at < typed.at).then(|| self.at.clone()),
+                mark: self.order.written(&typed.message),
                 words: typed.text,
-            });
+            }),
+            Source::Said(turn) => {
+                self.gate.current().filter(|_| self.order.answers_now(turn))?;
+                Some(Evidence {
+                    request: self.spoken_request().id,
+                    words: self.said.clone(),
+                    mark: self.said_mark.clone(),
+                })
+            }
         }
-        self.gate.current()?;
-        Some(Evidence {
-            request: self.spoken_request(),
-            words: self.said.clone(),
-            at: self.said_at.clone(),
-        })
     }
 
     fn performs(&self, name: &str) -> bool {
@@ -149,15 +173,13 @@ impl Acting<'_> {
     fn act(&mut self, request: &str, name: &str) -> Option<&mut Act> {
         self.acts
             .iter_mut()
-            .find(|act| act.request == request && act.name == name)
+            .find(|act| act.request.id == request && act.name == name)
     }
 
-    fn asking_for(&self, request: &str) -> bool {
-        self.question.as_ref().is_some_and(|question| {
-            self.acts
-                .iter()
-                .any(|act| act.id == question.id && act.request == request)
-        })
+    fn asked_by(&self) -> Option<Request> {
+        self.question
+            .as_ref()
+            .and_then(|question| self.request_of(&question.id))
     }
 
     pub(super) fn settled<C: crate::Config>(&mut self, frames: &[Value]) {

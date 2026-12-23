@@ -49,6 +49,7 @@ pub(super) async fn create_note<S: Services>(
             body: utf16::trim(&body).to_owned(),
             chapter: None,
             id: None,
+            author: Some(access.label.clone()),
         };
         S::LibraryNotes::validate(&input)?;
         input.chapter = S::LibraryNotes::chapter(db, &edition, &input.href)?;
@@ -73,6 +74,9 @@ pub(super) async fn create_note<S: Services>(
     }
     out.insert("quote".into(), made.quote.into());
     out.insert("note".into(), made.body.into());
+    if let Some(author) = made.author {
+        out.insert("author".into(), author.into());
+    }
     Ok(Value::Object(out).to_string())
 }
 

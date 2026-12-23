@@ -264,7 +264,7 @@ fn reading_rows<S: Services>(
     Ok((all.into_iter().map(|(b, _)| b).collect(), next))
 }
 
-fn shelf_query<S: Services>(
+pub(super) fn shelf_query<S: Services>(
     db: &Connection,
     owner: Owner<'_>,
     id: &str,

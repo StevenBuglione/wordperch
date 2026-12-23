@@ -382,6 +382,49 @@ async fn study<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, di
     ))
 }
 
+pub(super) struct SourceQuiz {
+    pub(super) started: bool,
+    pub(super) questions: usize,
+    pub(super) answered: usize,
+}
+
+pub(super) async fn source_quiz<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+    count: i32,
+) -> Result<SourceQuiz, Stop> {
+    let (id, asked) = (reader.grant.id.clone(), book.to_owned());
+    let opened = api
+        .db(move |store| store.read(|db| Ok(S::LibraryNotes::edition_for(db, &id, &asked)?)))
+        .await?;
+    if opened.is_none() {
+        return Err(Stop::Fail(Error::Failure("study_not_ready")));
+    }
+    let input = StudyRequest {
+        mode: "quiz".into(),
+        count,
+        choice: Some("source".into()),
+        ..StudyRequest::default()
+    };
+    let planned = plan::plan(api, reader, book, &input, &api.study.operations(), false).await?;
+    if planned.dispatch {
+        return Err(Stop::Fail(Error::Internal(
+            "a quiz from the book alone asked for an AI account",
+        )));
+    }
+    let started = planned.fresh();
+    let page = plan::start(api, reader, book, &planned, None, None).await?;
+    if page.session.is_none() || page.questions.is_empty() {
+        return Err(Stop::Fail(Error::Failure("study_not_ready")));
+    }
+    Ok(SourceQuiz {
+        started,
+        questions: page.questions.len(),
+        answered: page.results.len(),
+    })
+}
+
 type Work =
     Box<dyn FnOnce(plan::Emit) -> std::pin::Pin<Box<dyn Future<Output = Result<StudyPage, Stop>> + Send>> + Send>;
 
