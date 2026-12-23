@@ -72,10 +72,11 @@ final class LockBridge {
 
   private func derive(_ password: String, _ salt: [UInt8], _ rounds: UInt32, _ reply: @escaping FlutterResult) {
     work.async {
-      var key = [UInt8](repeating: 0, count: 32)
+      let size = 32
+      var key = [UInt8](repeating: 0, count: size)
       let status = CCKeyDerivationPBKDF(
         CCPBKDFAlgorithm(kCCPBKDF2), password, password.utf8.count, salt, salt.count,
-        CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), rounds, &key, key.count)
+        CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), rounds, &key, size)
       let result: Any = status == Int32(kCCSuccess)
         ? FlutterStandardTypedData(bytes: Data(key))
         : FlutterError(code: "unavailable", message: nil, details: nil)
