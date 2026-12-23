@@ -344,6 +344,18 @@ This is how ChatGPT's voice, which takes sound over WebRTC, is given the microph
 
 A slow app never holds up the microphone: what the voice says waits in a queue of its own.
 
+### Times in the log
+
+Each talk leaves one line when it ends, at info level: `a live talk ended`. It has no words, books or readers.
+
+| Field | Meaning |
+| --- | --- |
+| `ending`, `seconds` | Why it ended, and how long it was open |
+| `ready_ms` | From the request to `connected` |
+| `replies`, `reply_median_ms`, `reply_worst_ms` | From the reader's last words, as the service wrote them down, to the first sound of the answer. A service that writes them down late makes this look shorter than it was. |
+| `microphone_wait_ms` | The most sound that ever waited to be sent. Only for ChatGPT's voice. |
+| `tool_calls`, `tools_ms` | The agent's tool calls and the time in them |
+
 ### Call sounds
 
 A rising pair of notes says the voice is ready and the microphone is open. It plays once in a call. What the microphone

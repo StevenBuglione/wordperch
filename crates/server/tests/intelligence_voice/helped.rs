@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
 use wordperch_harness_api::{Conversation, EarlierMessage, Input, Output, Speaker};
 use wordperch_intelligence_api::providers::BoxFuture;
-use wordperch_intelligence_api::voice::session::{Backing, Question};
+use wordperch_intelligence_api::voice::session::{Backing, Outgoing, Question};
 use wordperch_testkit::voice::{KEY, VoiceServer};
 use wordperch_voice_api::{Abilities, About, Behind, Codes, Opened, Payer, Pending, Refusal, Talking, VoiceAgent};
 
@@ -341,6 +341,63 @@ async fn a_noise_during_the_wait_leaves_the_agent_drawing_and_its_answer_comes_a
     scene.voice.send(answer).unwrap();
     let shown = scene.until("show").await;
     assert_eq!((&shown["surface"], &shown["answer"]), (&json!("agent-page"), &json!(2)));
+}
+
+#[derive(Clone, Default)]
+struct Log(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for Log {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().write(bytes)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn a_call_leaves_one_line_of_times_in_the_log_and_none_of_its_words() {
+    let log = Log::default();
+    let written = log.clone();
+    let lines = tracing_subscriber::fmt()
+        .with_ansi(false)
+        .with_writer(move || written.clone());
+    let listening = tracing::subscriber::set_default(lines.finish());
+    let mut scene = Scene::begin().await;
+    let (question, reply) = scene.asks(1, "Where did Mara row?").await;
+    let step = |state: &str| json!({"callId": "call-7", "tool": "show", "label": "Draws", "state": state});
+    for state in ["running", "done"] {
+        question.aloud.tools.used(&step(state).to_string());
+    }
+    reply.send(Ok("To the lighthouse.".into())).unwrap();
+    scene.returned().await;
+    let pcm = vec![0; 4_800];
+    scene.voice.send(Output::Audio { answer: 1, pcm }).unwrap();
+    scene.until("speaking").await;
+    assert!(matches!(scene.device.next().await, Outgoing::Binary(_)));
+    scene.device.say(json!({"type": "end"})).await;
+    scene.until("ended").await;
+    drop(listening);
+    let log = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    let lines: Vec<&str> = log.lines().filter(|line| line.contains("a live talk ended")).collect();
+    let [line] = lines.as_slice() else { panic!("{log}") };
+    for told in [
+        "INFO",
+        "ending=\"ended\"",
+        "ready_ms=",
+        "replies=1",
+        "reply_worst_ms=",
+        "tool_calls=1",
+        "tools_ms=",
+    ] {
+        assert!(line.contains(told), "{told}: {line}");
+    }
+    assert!(!line.contains("Mara") && !line.contains("lighthouse"), "{line}");
+    assert!(
+        !line.contains("microphone_wait_ms"),
+        "this voice keeps no microphone waiting"
+    );
 }
 
 #[tokio::test]

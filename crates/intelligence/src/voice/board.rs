@@ -1,5 +1,5 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
 use tokio::sync::{Notify, watch};
@@ -7,6 +7,7 @@ use wordperch_core::utf16;
 use wordperch_harness_api::{Input, WorkState};
 use wordperch_voice_api::{Asked, LiveTool, LiveTools, Pending, Talking, Unmet};
 
+use super::session::timings::Tools;
 use super::stage::{self, Book, Stage, Touched};
 
 const SAVING: Duration = Duration::from_secs(6);
@@ -30,6 +31,7 @@ pub(super) struct Board {
     ready: Notify,
     tells: bool,
     asked: watch::Sender<Option<Asked>>,
+    pub(super) tools: Tools,
 }
 
 fn refused(reason: &'static str, words: &str) -> Unmet {
@@ -54,6 +56,7 @@ impl Board {
             ready: Notify::new(),
             tells,
             asked: watch::Sender::new(None),
+            tools: Tools::default(),
         }
     }
 
@@ -96,6 +99,10 @@ impl Board {
 
     pub(super) fn shows(&self) -> bool {
         self.state().stage.ready()
+    }
+
+    pub(super) fn turn(&self) -> u32 {
+        self.state().turn
     }
 
     pub(super) fn turns(&self) -> u32 {
@@ -265,6 +272,7 @@ impl LiveTools for Board {
         let Ok(call) = serde_json::from_str::<Value>(step) else {
             return;
         };
+        self.tools.used(&call, Instant::now());
         self.change(|state| {
             if state.working() {
                 state.frames.push(json!({"type": "step", "call": call}));
