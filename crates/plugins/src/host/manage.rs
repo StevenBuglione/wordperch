@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use wordperch_contract::types::PluginInfo;
+use wordperch_contract::types::{PluginChangeHow, PluginInfo};
 
 use super::{Entry, Host, HostError, lock};
 use crate::manifest::{SettingType, length};
@@ -19,14 +19,30 @@ impl Host {
         let id = package.manifest.id.clone();
         self.admit(&package)?;
         let _changing = self.0.changes.lock().await;
+        let before = self.snapshot(&id)?;
+        self.place(&package, &bytes)?;
+        let sha256 = package.sha256.clone();
+        lock(&self.0.shared).compiled.insert(sha256.clone(), package);
+        self.reconcile_locked().await?;
+        let info = self
+            .info(&id)?
+            .ok_or_else(|| HostError::Invalid("The plugin disappeared during installation.".into()))?;
+        if let Some(before) = before.filter(|before| before.sha256() != sha256) {
+            self.keep_previous(&before, &info, PluginChangeHow::Owner)?;
+        }
+        Ok(info)
+    }
+
+    pub(super) fn place(&self, package: &Package, bytes: &[u8]) -> Result<(), HostError> {
+        let id = &package.manifest.id;
         let temp = self.0.incoming.join(format!("upload-{}.wasm", &package.sha256[..16]));
-        std::fs::write(&temp, &bytes)?;
+        std::fs::write(&temp, bytes)?;
         let target = self.0.directory.join(format!("{id}.wasm"));
         let others: Vec<String> = lock(&self.0.shared)
             .known
             .iter()
             .filter_map(|entry| match entry {
-                Entry::Valid { file, package } if package.manifest.id == id => Some(file.clone()),
+                Entry::Valid { file, package } if package.manifest.id == *id => Some(file.clone()),
                 Entry::Valid { .. } | Entry::Invalid { .. } | Entry::Java { .. } => None,
             })
             .collect();
@@ -44,35 +60,27 @@ impl Host {
             drop(std::fs::remove_file(&temp));
             return Err(error.into());
         }
-        lock(&self.0.shared).compiled.insert(package.sha256.clone(), package);
-        self.reconcile_locked().await?;
-        self.info(&id)?
-            .ok_or_else(|| HostError::Invalid("The plugin disappeared during installation.".into()))
+        Ok(())
     }
 
     fn vouched(&self, package: &Package) -> bool {
         reviewed::shipped(&package.sha256) || lock(&self.0.shared).vouched.as_deref() == Some(package.sha256.as_str())
     }
 
-    fn admit(&self, package: &Package) -> Result<(), HostError> {
-        if super::harnesses::describes_no_program(package) {
-            return Err(InvalidPlugin(super::harnesses::NO_PROGRAM.into()).into());
+    pub(super) fn admit(&self, package: &Package) -> Result<(), HostError> {
+        let standing = self.standing()?;
+        if let Some(why) = standing.blocked(package) {
+            return Err(InvalidPlugin(why).into());
         }
         let known = state::record(&self.0.services.store, &package.manifest.id)?;
-        if self.vouched(package) || super::status::reviewed(package, known.as_ref()) || self.developer()?.on {
+        let reviewed = self.vouched(package) || super::status::reviewed(package, known.as_ref());
+        if !reviewed && super::harnesses::describes_no_program(package) {
+            return Err(InvalidPlugin(super::harnesses::NO_PROGRAM.into()).into());
+        }
+        if reviewed || standing.developer {
             return Ok(());
         }
         Err(InvalidPlugin(reviewed::DEVELOPER_OFF.into()).into())
-    }
-
-    pub(super) async fn install_reviewed(
-        &self,
-        bytes: Arc<[u8]>,
-        permissions: &[String],
-    ) -> Result<PluginInfo, HostError> {
-        lock(&self.0.shared).vouched = Some(package::sha256(&bytes));
-        let installed = self.install(bytes).await?;
-        self.approve(&installed.id, permissions).await
     }
 
     pub async fn uninstall(&self, id: &str, keep_data: bool) -> Result<bool, HostError> {
@@ -88,6 +96,7 @@ impl Host {
             _ => {}
         }
         self.reconcile_locked().await?;
+        self.forget_previous(id)?;
         if !keep_data {
             state::delete(&self.0.services.store, id)?;
         }
@@ -97,24 +106,34 @@ impl Host {
     pub async fn approve(&self, id: &str, permissions: &[String]) -> Result<PluginInfo, HostError> {
         let _changing = self.0.changes.lock().await;
         let (_, package) = self.valid(id).ok_or(HostError::NotFound)?;
+        self.approve_locked(&package, permissions, true).await
+    }
+
+    pub(super) async fn approve_locked(
+        &self,
+        package: &Package,
+        permissions: &[String],
+        enabled: bool,
+    ) -> Result<PluginInfo, HostError> {
+        let id = &package.manifest.id;
         let requested: BTreeSet<String> = package.manifest.permissions.iter().cloned().collect();
         if permissions.iter().cloned().collect::<BTreeSet<_>>() != requested {
             return Err(HostError::Invalid(
                 "Approve the exact permissions the plugin requests.".into(),
             ));
         }
-        self.admit(&package)?;
-        let reviewed = self.vouched(&package).then(|| package.sha256.clone());
+        self.admit(package)?;
+        let reviewed = self.vouched(package).then(|| package.sha256.clone());
         let store = &self.0.services.store;
         let mut settings = state::record(store, id)?.map_or_else(Vec::new, |record| record.settings);
         if package.pinned() {
-            settings = vec![(super::providers::PIN.to_owned(), package.sha256)];
+            settings = vec![(super::providers::PIN.to_owned(), package.sha256.clone())];
         }
         state::save(
             store,
             &Record {
                 id: id.to_owned(),
-                enabled: true,
+                enabled,
                 granted: requested,
                 settings,
                 reviewed,

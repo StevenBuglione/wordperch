@@ -121,6 +121,14 @@ pub fn delete(store: &Store, id: &str) -> Result<(), StoreError> {
     })
 }
 
+pub(crate) fn forget(store: &Store, id: &str) -> Result<(), StoreError> {
+    store.write(|db| {
+        db.execute("DELETE FROM plugin_installation WHERE id = ?", [id])
+            .map_err(from_sql)?;
+        Ok(())
+    })
+}
+
 pub fn get(store: &Store, plugin: &str, key: &str) -> Result<Option<String>, StoreError> {
     store.read(|db| {
         db.query_row(

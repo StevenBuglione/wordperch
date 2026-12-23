@@ -4,9 +4,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use wordperch_contract::types::{PluginDeveloper, PluginInfo};
+use wordperch_contract::types::{
+    MarketplaceGet, PluginChange, PluginChangeHow, PluginDeveloper, PluginInfo, PluginUpdate, PluginUpdateKind,
+};
 use wordperch_plugins_api::host::{Inspected, Plugged, PluginSpeaker, VoiceFormat};
 use wordperch_plugins_api::library::{Caller, Library};
+use wordperch_plugins_api::market::{Changed, Connector, Decision, Offers, Setup, ShelfSource};
 use wordperch_plugins_api::registry::Gate;
 use wordperch_plugins_api::registry::wire::{
     InstallRequest, Listing, ReaderPluginOut, ReaderPlugins, RegistryInput, RegistryList, RegistryOut,
@@ -20,6 +23,7 @@ use wordperch_store::{Sqlite, Store};
 use crate::bindings::wordperch::plugin::types;
 use crate::host::{Host, HostError, Options};
 use crate::imports::Services;
+use crate::market::Market;
 use crate::package::InvalidPlugin;
 use crate::registry::{self, Failure, Registries};
 use crate::reviewed::Developer;
@@ -290,5 +294,101 @@ impl wordperch_plugins_api::registry::Registries<Sqlite> for Registries {
     #[inline]
     fn gate(&self, owner: bool, reader: Option<&str>) -> Result<Gate, Refused> {
         Self::gate(self, owner, reader).map_err(Into::into)
+    }
+}
+
+impl wordperch_plugins_api::market::Market<Sqlite> for Market {
+    type Host = Host;
+    type Registries = Registries;
+
+    #[inline]
+    fn new(store: Arc<Store>, host: Host, registries: Registries, shelf: ShelfSource) -> Self {
+        Self::new(store, host, registries, shelf)
+    }
+
+    #[inline]
+    fn connectors(&self) -> Result<Vec<Connector>, Refused> {
+        Ok(Self::connectors(self))
+    }
+
+    #[inline]
+    async fn offers(&self) -> Result<Offers, Refused> {
+        Self::offers(self).await.map_err(Into::into)
+    }
+
+    #[inline]
+    async fn get(&self, id: &str, request: &MarketplaceGet, how: PluginChangeHow) -> Result<PluginInfo, Refused> {
+        Self::get(self, id, request, how).await.map_err(Into::into)
+    }
+
+    #[inline]
+    async fn updates(&self) -> Result<Vec<PluginUpdate>, Refused> {
+        Self::updates(self).await.map_err(Into::into)
+    }
+
+    #[inline]
+    fn recent(&self) -> Result<Vec<PluginChange>, Refused> {
+        Self::recent(self).map_err(Into::into)
+    }
+
+    #[inline]
+    async fn go_back(&self, id: &str) -> Result<PluginInfo, Refused> {
+        Self::go_back(self, id).await.map_err(Into::into)
+    }
+
+    #[inline]
+    fn automatic(&self) -> Result<bool, Refused> {
+        Self::automatic(self).map_err(Into::into)
+    }
+
+    #[inline]
+    fn set_automatic(&self, on: bool) -> Result<(), Refused> {
+        Self::set_automatic(self, on).map_err(Into::into)
+    }
+
+    #[inline]
+    fn decision(&self, kind: PluginUpdateKind, id: &str, version: &str) -> Result<Option<Decision>, Refused> {
+        Self::decision(self, kind, id, version).map_err(Into::into)
+    }
+
+    #[inline]
+    fn decide(
+        &self,
+        kind: PluginUpdateKind,
+        id: &str,
+        version: &str,
+        decision: Option<Decision>,
+    ) -> Result<(), Refused> {
+        Self::decide(self, kind, id, version, decision).map_err(Into::into)
+    }
+
+    #[inline]
+    fn note(&self, change: &Changed) -> Result<(), Refused> {
+        Self::note(self, change).map_err(Into::into)
+    }
+
+    #[inline]
+    fn setups(&self) -> Result<Vec<Setup>, Refused> {
+        Self::setups(self).map_err(Into::into)
+    }
+
+    #[inline]
+    fn save_setup(&self, setup: &Setup) -> Result<(), Refused> {
+        Self::save_setup(self, setup).map_err(Into::into)
+    }
+
+    #[inline]
+    fn forget_setup(&self, plugin: &str) -> Result<(), Refused> {
+        Self::forget_setup(self, plugin).map_err(Into::into)
+    }
+
+    #[inline]
+    async fn refresh_blocks(&self) -> Result<(), Refused> {
+        Self::refresh_blocks(self).await.map_err(Into::into)
+    }
+
+    #[inline]
+    async fn adopt(&self, programs: &[String]) -> Result<Vec<String>, Refused> {
+        Self::adopt(self, programs).await.map_err(Into::into)
     }
 }
