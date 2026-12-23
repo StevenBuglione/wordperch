@@ -18,7 +18,9 @@ import lab_state  # noqa: E402  Every lab refuses to run inside an automated tes
 ANT_URL = "https://github.com/anthropics/anthropic-cli/releases/download/v2.19.0/ant_2.19.0_linux_amd64.tar.gz"
 ANT_PACKAGE = "9bb37a628207f19aac95a8d576bf0c80a4876feb9aa7c7f7b453fb182919594d"
 ANT = "b4979e7c72385afc48bf347fdfe8e61e454fcb84c56ac630ba583a297fabeb67"
-AGY = "ca79492ae5ff167733fd08caa2fe41922fbe289bee80cdbd00f266fe981151f6"
+# The nixpkgs build of Antigravity CLI 1.5.29, as installed (#320). nixpkgs fetched it from Google's bucket under build
+# 6487878381993984. Google's release manifest lists another build of 1.5.29, so this is not a checksum Google published.
+AGY = "c08ea2c4a5f61fc701ea98d9ab11937ffe50f654f60773c9db9d6d376a69a00b"
 APP_VERSION = (Path(__file__).resolve().parents[2] / "VERSION").read_text().strip()
 INITIALIZE = {
     "jsonrpc": "2.0", "id": 1, "method": "initialize",
@@ -97,9 +99,9 @@ def preflight(name, command):
         reply = json.loads(raw)
         check(reply["id"] == 1 and reply["jsonrpc"] == "2.0")
         result = reply["result"]
-        check(result["protocolVersion"] == 1 and result["agentInfo"]["version"] == "1.5.21")
+        check(result["protocolVersion"] == 1 and result["agentInfo"]["version"] == "1.5.29")
         check("oauth-personal" in {item["id"] for item in result["authMethods"]})
-        print("Verified Antigravity 1.5.21, ACP v1 and personal Google sign-in support.")
+        print("Verified Antigravity 1.5.29, ACP v1 and personal Google sign-in support.")
 
 
 def sign_in(name, command, report):

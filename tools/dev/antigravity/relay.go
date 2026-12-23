@@ -5,7 +5,8 @@
 // The CLI's HTTPS_PROXY points at 127.0.0.1:<proxy-port> in the sandbox. Each connection there is
 // passed to /net/proxy.sock, where the host proxy admits only Google endpoints. During sign-in the
 // host passes the browser's return through /net/callback.sock to the CLI's own loopback listener,
-// whose port is read from the authorization request the CLI wrote to /open/request.
+// whose port is read from the authorization request the CLI wrote to /open/request. WORDPERCH_LAB_TOOLS names a loopback
+// port that reaches the lab's pretend WordPerch tools at /net/tools.sock.
 package main
 
 import (
@@ -35,6 +36,13 @@ func main() {
 	go serve(proxy, func() (net.Conn, error) { return net.Dial("unix", "/net/proxy.sock") })
 	if callback, err := net.Listen("unix", "/net/callback.sock"); err == nil {
 		go serve(callback, dialCallback)
+	}
+	if tools := os.Getenv("WORDPERCH_LAB_TOOLS"); tools != "" {
+		listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", tools))
+		if err != nil {
+			os.Exit(3)
+		}
+		go serve(listener, func() (net.Conn, error) { return net.Dial("unix", "/net/tools.sock") })
 	}
 	cmd := exec.Command(os.Args[3], os.Args[4:]...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
