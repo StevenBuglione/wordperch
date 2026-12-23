@@ -430,6 +430,7 @@ async fn a_conversations_prose_streams_onto_its_task() {
                     question: "Where did Mara row?".into(),
                     history: History::default(),
                     about: None,
+                    known: None,
                     passages: brief.excerpts.clone(),
                 };
                 models::prose(asked, runner.chat::<Domains>(&choice, chat, Some(OP)).await)
@@ -487,6 +488,7 @@ async fn a_chat_without_a_book_is_answered_and_its_receipt_names_none() {
             left_out: 0,
         },
         about: None,
+        known: None,
         passages: Vec::new(),
     };
     let written = runner.chat::<Domains>(&choice, chat, Some(OP)).await.unwrap();

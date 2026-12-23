@@ -149,6 +149,7 @@ pub struct Api<S: Services> {
     live_writers: std::sync::Mutex<std::collections::HashMap<String, (i64, Option<String>)>>,
     prepare: prepare::State,
     threads: OnceLock<Arc<crate::hosts::Threads<S>>>,
+    ledgers: wordperch_intelligence_api::spaces::Ledgers,
     sweep_pending: bool,
     agent_host: agents::Agents,
     ai_accounts: ai_accounts::Held<S>,
@@ -193,6 +194,7 @@ impl<S: Services> Api<S> {
             live_writers: std::sync::Mutex::default(),
             prepare: prepare::State::new(config_assets),
             threads: OnceLock::new(),
+            ledgers: wordperch_intelligence_api::spaces::Ledgers::default(),
             sweep_pending,
             agent_host: agents::Agents::default(),
             ai_accounts: ai_accounts::Held::default(),
@@ -292,6 +294,15 @@ impl<S: Services> Api<S> {
             let tasks = crate::hosts::Tasks::<S>::new(store);
             Arc::new(crate::hosts::Threads::<S>::new(tasks))
         })))
+    }
+
+    fn space_changed(&self, reader: &str, book: &str) {
+        use wordperch_intelligence_api::tasks::store::Tasks as _;
+        use wordperch_intelligence_api::threads::Threads as _;
+        if let Some(threads) = self.threads.get() {
+            let changed = wordperch_intelligence_api::tasks::model::Event::Space(book.to_owned());
+            threads.tasks().announce(reader, changed);
+        }
     }
 
     async fn db<T: Send + 'static>(

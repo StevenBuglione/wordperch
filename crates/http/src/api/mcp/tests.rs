@@ -199,6 +199,14 @@ fn routes_match_the_mcp_paths() {
     assert!(route(&Method::POST, "/mcp/").is_none());
 }
 
+#[test]
+fn the_tools_offer_every_kind_of_item_a_space_keeps() {
+    assert_eq!(
+        wordperch_mcp_api::tools::KINDS,
+        wordperch_intelligence_api::spaces::KINDS
+    );
+}
+
 #[tokio::test]
 async fn only_a_live_turns_token_speaks_mcp() {
     let world = World::new();
@@ -220,7 +228,7 @@ async fn only_a_live_turns_token_speaks_mcp() {
         let tools = body["result"]["tools"].as_array().unwrap();
         tools.iter().map(|t| t["name"].as_str().unwrap().to_owned()).collect()
     };
-    assert_eq!(names(&world.rpc(&token, &list).await.1).len(), 8);
+    assert_eq!(names(&world.rpc(&token, &list).await.1).len(), 12);
     let open = world.mint(None, None, "b", PLENTY);
     assert_eq!(
         names(&world.rpc(&open, &list).await.1),

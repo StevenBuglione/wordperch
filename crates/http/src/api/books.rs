@@ -247,6 +247,7 @@ async fn add_note<S: Services>(
         S::LibraryNotes::insert(db, &g.id, &book, &edition, &input, now)
     })
     .await?;
+    api.space_changed(&reader.grant.id, &note.book_id);
     Ok(created(&note))
 }
 
