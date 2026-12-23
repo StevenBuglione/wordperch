@@ -257,7 +257,7 @@ async fn the_owners_voice_asks_the_readers_agent_and_says_its_answer() {
 }
 
 #[tokio::test]
-async fn a_question_in_another_language_shows_and_one_with_a_name_ahead_is_said_aloud() {
+async fn a_question_shows_or_is_asked_aloud_and_one_with_a_name_ahead_is_only_warned_about() {
     let mut scene = Scene::opened(false).await;
     let ask = |text: &str| json!({"picture": "page", "text": text, "choices": ["Dos", "Tres"]});
     let page = json!({"picture": "page", "kind": "passage", "quote": "Mara rowed to the lighthouse"});
@@ -268,9 +268,20 @@ async fn a_question_in_another_language_shows_and_one_with_a_name_ahead_is_said_
     let question = &shown["messages"][0]["createSurface"]["dataModel"]["ask"]["text"];
     assert_eq!(question, "¿Cuántas noches?");
     scene.uses("ask", 1, "call-3", &ask("¿Corin lo sabía?"));
+    let told = tokio::time::timeout(Duration::from_secs(10), scene.said.recv()).await;
+    let Input::Noticed(note) = told.unwrap().unwrap() else {
+        panic!("a name ahead never makes the voice speak");
+    };
+    assert!(note.contains("don't hint at it"), "{note}");
+    assert!(
+        !note.contains("Corin") && !note.contains("drowned") && !note.contains("aloud"),
+        "{note}"
+    );
+    let gone = json!({"picture": "gone", "text": "¿Cuántas noches?"});
+    scene.uses("ask", 1, "call-4", &gone);
     let (call, text) = scene.returned().await;
-    assert_eq!(call, "call-3", "the one that was shown is never returned");
-    assert!(text.contains("Ask it aloud") && !text.contains("drowned"), "{text}");
+    assert_eq!(call, "call-4", "the one that was shown is never returned");
+    assert!(text.contains("Ask it aloud"), "{text}");
 }
 
 #[tokio::test]

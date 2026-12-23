@@ -16,6 +16,8 @@ const LONGEST_SUMMARY: usize = 400;
 const LONGEST_TOLD: usize = 1_000;
 const CONTROL: &str = "control";
 
+pub(super) const UNREADABLE: &str = "That picture can't be read";
+
 pub(super) fn unmet(reason: &'static str, words: impl Into<String>) -> Unmet {
     Unmet {
         reason,
@@ -426,7 +428,7 @@ pub(super) fn edge(book: &Book, names: &[String], moments: &[Excerpt], title: &s
 
 pub(super) fn draw(book: &Book, asked: &Map<String, Value>, moved: Option<f64>) -> Result<Picture, Unmet> {
     let read: Asked = serde_json::from_value(Value::Object(asked.clone()))
-        .map_err(|error| wrong(format!("That picture can't be read: {error}.")))?;
+        .map_err(|error| wrong(format!("{UNREADABLE}: {error}.")))?;
     let artist = Artist { book };
     let kind = Kind::read(&read.kind).ok_or_else(|| wrong("The kind must be passage, edge, ties, place or count."))?;
     let mut picture = match kind {
