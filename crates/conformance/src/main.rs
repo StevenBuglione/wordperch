@@ -8,6 +8,7 @@ use wordperch_conformance::client::Client;
 use wordperch_conformance::compare;
 use wordperch_conformance::contract::Contract;
 use wordperch_conformance::golden::Recording;
+use wordperch_conformance::large::{self, Visit};
 use wordperch_conformance::suite::{Context, Scenario, Shared, State, fresh_scenarios, scenarios};
 use wordperch_conformance::{Descriptor, database, load, repository};
 
@@ -43,6 +44,24 @@ enum Command {
         #[arg(long, default_value_t = 200)]
         passes: usize,
     },
+    LargeKavita {
+        #[arg(long, default_value_t = 20_000)]
+        books: usize,
+        #[arg(long, default_value_t = 77)]
+        seed: u64,
+    },
+    LargeLibrary {
+        #[arg(long)]
+        origin: String,
+        #[arg(long)]
+        cookie: String,
+        #[arg(long, value_enum)]
+        path: Option<large::Path>,
+        #[arg(long, default_value_t = 10)]
+        passes: usize,
+        #[arg(long)]
+        sizes: bool,
+    },
 }
 
 fn main() -> ExitCode {
@@ -63,12 +82,32 @@ fn main() -> ExitCode {
 
 fn run() -> anyhow::Result<bool> {
     let cli = Cli::parse();
-    let descriptor = Descriptor::load(&cli.descriptor)?;
+    if let Command::LargeKavita { books, seed } = cli.command {
+        large::stand_in(books, seed, |started| writeln!(std::io::stdout(), "{started}"))?;
+        return Ok(true);
+    }
     let contract = Arc::new(Contract::load(
         &cli.contract
             .unwrap_or_else(|| repository().join("contracts/v2/setup.openapi.json")),
     )?);
+    if let Command::LargeLibrary {
+        origin,
+        cookie,
+        path,
+        passes,
+        sizes,
+    } = &cli.command
+    {
+        let visit = Visit {
+            origin,
+            cookie,
+            contract: &contract,
+        };
+        return large_library(&visit, *path, *passes, *sizes);
+    }
+    let descriptor = Descriptor::load(&cli.descriptor)?;
     match cli.command {
+        Command::LargeKavita { .. } | Command::LargeLibrary { .. } => Ok(true),
         Command::Run { server } => {
             let server = descriptor.server(server.as_deref())?;
             let client = Client::new(&server.origin, Arc::clone(&contract))?;
@@ -119,6 +158,21 @@ fn run() -> anyhow::Result<bool> {
             Ok(true)
         }
     }
+}
+
+fn large_library(visit: &Visit<'_>, path: Option<large::Path>, passes: usize, sizes: bool) -> anyhow::Result<bool> {
+    if sizes {
+        writeln!(std::io::stdout(), "{}", serde_json::to_string(&visit.sizes()?)?)?;
+        return Ok(true);
+    }
+    if let Some(path) = path {
+        let requests = visit.replay(path, passes)?;
+        writeln!(std::io::stdout(), "{}", serde_json::json!({ "requests": requests }))?;
+        return Ok(true);
+    }
+    let measured = visit.measure(passes)?;
+    writeln!(std::io::stdout(), "{}", serde_json::to_string(&measured)?)?;
+    Ok(measured.values().all(large::Measured::within_budget))
 }
 
 fn compare(

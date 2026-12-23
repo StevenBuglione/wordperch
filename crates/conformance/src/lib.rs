@@ -7,6 +7,7 @@ pub mod contract;
 pub mod database;
 pub mod golden;
 pub mod json;
+pub mod large;
 pub mod load;
 pub mod receivers;
 pub mod suite;

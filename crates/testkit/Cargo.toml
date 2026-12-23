@@ -32,7 +32,7 @@ wordperch-library-provider-api = { path = "../library-provider-api" }
 # The AI provider contract kits (#269), only for the crates that run them: `features = ["provider-contract"]`.
 regex = { version = "1", optional = true }
 tracing = { version = "0.1", optional = true }
-wordperch-core = { path = "../core", optional = true }
+wordperch-core = { path = "../core" }
 wordperch-intelligence-api = { path = "../intelligence-api", optional = true }
 wordperch-net = { path = "../net" }
 # The reading aloud contract's stand-in speech service (#309).
@@ -44,7 +44,7 @@ wordperch-harness-api = { path = "../harness-api" }
 wordperch-voice-api = { path = "../voice-api", features = ["contract"] }
 
 [features]
-provider-contract = ["dep:regex", "dep:tracing", "dep:wordperch-core", "dep:wordperch-intelligence-api", "tokio/macros", "tokio/time"]
+provider-contract = ["dep:regex", "dep:tracing", "dep:wordperch-intelligence-api", "tokio/macros", "tokio/time"]
 
 [dev-dependencies]
 # The fake engine is checked with the client the agent runtime uses.
