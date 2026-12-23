@@ -164,7 +164,7 @@ fn own_files(cx: &Context<'_>) -> anyhow::Result<()> {
     let folder = listener.with_files()?;
     let shown = listener.client.get(As::Cookie(&listener.owner), ADMIN)?.expect(200)?;
     let shown = shown.json()?.at("folders").at(0).clone();
-    ensure!(shown.at("unplayable") == 1 && shown.at("skipped") == 1, "{shown}");
+    ensure!(shown.at("unplayable") == 2 && shown.at("skipped") == 1, "{shown}");
     listed(&listener)?;
     streamed(&listener)?;
     listener.may("server", &[])?;

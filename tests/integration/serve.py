@@ -551,14 +551,19 @@ def metadata_rows(db, reader, edition, href, now):
 
 
 def music_folder(tmp: Path):
-    """The owner's music: generated tones in every format, a playlist that also names a file outside its folder, a file
-    that isn't music, and links out of the folder. `Private` is there to be left alone."""
+    """The owner's music: generated tones in every format, hard-linked as download programs keep them, a playlist that
+    also names a file outside its folder, a damaged file, a hard link to a letter, and symbolic links out of the folder.
+    `Private` is there to be left alone."""
     fixtures = Path(__file__).resolve().parents[1] / "fixtures/music"
-    sound, private = tmp / "music/Sound", tmp / "music/Private"
+    sound, private, downloads = tmp / "music/Sound", tmp / "music/Private", tmp / "downloads"
     sound.mkdir(parents=True)
     private.mkdir()
+    downloads.mkdir()
     for tone in fixtures.glob("tide.*"):
-        shutil.copy(tone, sound)
+        (sound / tone.name).hardlink_to(shutil.copy(tone, downloads))
+    letter = downloads / "letter.txt"
+    letter.write_text("Dear reader, this isn't music.")
+    (sound / "letter.mp3").hardlink_to(letter)
     shutil.copy(fixtures / "tide.wav", private / "secret.wav")
     (sound / "Evening.m3u").write_text("#EXTM3U\ntide.flac\n../Private/secret.wav\ntide.mp3\n")
     (sound / "damaged.mp3").write_bytes(b"not music" * 100)
