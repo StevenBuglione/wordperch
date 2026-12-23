@@ -560,7 +560,9 @@ class StudioLibrary {
       if (tv || _signedOut || state == 'restricted') {
         return http.Response('{}', 403);
       }
-      return jsonReply(<Json>[]);
+      return jsonReply(
+        state == 'activity' ? SampleActivity.receipts : <Json>[],
+      );
     }
     if (path == 'me/intelligence') {
       if (state == 'restricted' || _signedOut) return http.Response('{}', 403);

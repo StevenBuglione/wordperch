@@ -13,7 +13,7 @@ import '../components.dart';
 import '../connections/activity.dart' show ago;
 import '../i18n/language.dart';
 import '../library_session.dart';
-import '../market/parts.dart' show MarketCapsule;
+import '../market/parts.dart' show MarketCapsule, largeText;
 import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
 import 'accounts.dart';
@@ -98,26 +98,29 @@ class _PhoneActivityPageState extends State<PhoneActivityPage> {
     final live = job.status == 'running' || job.status == 'queued';
     final action = job.action(false);
     final thread = job.thread;
+    final large = largeText(context);
+    final act = asks
+        ? MarketCapsule(
+            words.aiReview,
+            () => unawaited(fix(job)),
+            about: job.title,
+          )
+        : live && action != null
+        ? MarketCapsule(
+            stopping == job.id ? words.aiStopping : action.label,
+            stopping == null ? () => unawaited(stop(job)) : null,
+            about: job.title,
+          )
+        : null;
     return PhoneRow(
       job.title,
       key: ValueKey(job.id),
-      leading: _Mark(job),
+      leading: large ? null : _Mark(job),
       subtitle: job.status == 'done'
           ? job.ended(ago(job.finished! ~/ 1000))
           : job.detail(now),
-      trailing: asks
-          ? MarketCapsule(
-              words.aiReview,
-              () => unawaited(fix(job)),
-              about: job.title,
-            )
-          : live && action != null
-          ? MarketCapsule(
-              stopping == job.id ? words.aiStopping : action.label,
-              stopping == null ? () => unawaited(stop(job)) : null,
-              about: job.title,
-            )
-          : null,
+      trailing: large ? null : act,
+      below: large ? act : null,
       disclosure: !asks && !live,
       onTap: thread == null
           ? asks
@@ -137,7 +140,7 @@ class _PhoneActivityPageState extends State<PhoneActivityPage> {
         PhoneGroup(
           [for (final job in jobs) row(job, now, asks: asks)],
           title: title,
-          indent: 58,
+          indent: largeText(context) ? 20 : 58,
         );
     final settled = list?.settled ?? const <ActivityJob>[];
     return PhoneSettingsPage(words.phoneAiActivity, [

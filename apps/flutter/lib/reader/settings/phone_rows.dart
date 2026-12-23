@@ -140,6 +140,7 @@ class PhoneRow extends StatelessWidget {
     this.onTap,
     this.leading,
     this.trailing,
+    this.below,
     this.disclosure = true,
     this.emphasis = false,
     this.inset = true,
@@ -150,7 +151,7 @@ class PhoneRow extends StatelessWidget {
   });
   final String title;
   final String? value, subtitle;
-  final Widget? leading, trailing;
+  final Widget? leading, trailing, below;
   final VoidCallback? onTap;
   final bool disclosure, emphasis, inset;
   final bool? selected;
@@ -201,6 +202,8 @@ class PhoneRow extends StatelessWidget {
               tracking: -.1,
             ),
           ),
+        if (below case final under?)
+          Padding(padding: const EdgeInsets.only(top: 6), child: under),
       ],
     );
     return Semantics(

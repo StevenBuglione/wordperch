@@ -4471,6 +4471,14 @@
     "en": "Cost, last 30 days",
     "es": "Coste, últimos 30 días"
   },
+  "phoneRequestUncertain": {
+    "en": "We couldn’t confirm whether this was charged.",
+    "es": "No pudimos confirmar si se cobró."
+  },
+  "phoneRequestsNote": {
+    "en": "The last 20 requests from the past 30 days. Book text and answers aren’t kept here.",
+    "es": "Las últimas 20 solicitudes de los últimos 30 días. Aquí no se guardan el texto de los libros ni las respuestas."
+  },
   "phoneUsageNote": {
     "en": "Requests you sent to a model. Requests and costs has the details of each one.",
     "es": "Solicitudes que enviaste a un modelo. En Solicitudes y costes están los detalles de cada una."

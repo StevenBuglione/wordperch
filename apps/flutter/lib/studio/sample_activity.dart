@@ -73,6 +73,50 @@ class SampleActivity {
     };
   }
 
+  static List<Json> get receipts {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return [
+      {
+        'id': 'recap',
+        'task': 'recap',
+        'model': 'Sample Sonnet',
+        'destination': 'remote',
+        'provider': 'claude',
+        'state': 'completed',
+        'time': now - 7800,
+        'charge': 'allowance',
+        'inputTokens': 5210,
+        'outputTokens': 340,
+      },
+      {
+        'id': 'explain',
+        'task': 'explain',
+        'model': 'Sample Router',
+        'destination': 'remote',
+        'provider': 'openrouter',
+        'state': 'completed',
+        'time': now - 90000,
+        'charge': 'confirmed',
+        'cost': 21000,
+        'currency': 'USD',
+        'inputTokens': 1880,
+        'outputTokens': 212,
+      },
+      {
+        'id': 'uncertain',
+        'task': 'ask',
+        'model': 'Sample Router',
+        'destination': 'remote',
+        'provider': 'openrouter',
+        'state': 'unknown',
+        'time': now - 190000,
+        'charge': 'estimate',
+        'cost': 4000,
+        'currency': 'USD',
+      },
+    ];
+  }
+
   Json stop(String id) {
     _stopped.add(id);
     return items(list, 'recent').firstWhere((job) => job['id'] == id);
