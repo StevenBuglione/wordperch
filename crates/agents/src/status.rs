@@ -12,6 +12,8 @@ use crate::images::{ImageReport, PROGRAM_LABEL, ProgramImages, VERSION_LABEL};
 use crate::progress::{self, Phase};
 use crate::recipes::document::AMD64;
 use crate::runs::AgentRuns;
+use crate::runtime::Installation;
+use crate::runtime::claims::names_of;
 use crate::service::Engines;
 use crate::supervisor::{EgressState, EgressStatus};
 use crate::updates::{Outcome, UpdateRecord};
@@ -75,12 +77,16 @@ fn needing(harnesses: &[Harness], reason: &str) -> RuntimeReport {
     }
 }
 
-pub async fn report(status: &EngineStatus, harnesses: &[Harness]) -> RuntimeReport {
+pub async fn report(
+    status: &EngineStatus,
+    harnesses: &[Harness],
+    installation: Option<&Installation>,
+) -> RuntimeReport {
     let (facts, engine) = match status {
         EngineStatus::Ready { facts, engine } => (facts, engine),
         EngineStatus::Unavailable(reason) => return needing(harnesses, reason),
     };
-    let Ok(found) = installed(engine, harnesses).await else {
+    let Ok(found) = installed(engine, harnesses, installation).await else {
         return needing(harnesses, "The container engine did not answer");
     };
     let statuses = harnesses
@@ -110,6 +116,7 @@ pub async fn report(status: &EngineStatus, harnesses: &[Harness]) -> RuntimeRepo
 async fn installed(
     engine: &crate::engine::Engine,
     harnesses: &[Harness],
+    installation: Option<&Installation>,
 ) -> Result<BTreeMap<String, BTreeSet<String>>, crate::Error> {
     let programs: BTreeSet<&str> = harnesses
         .iter()
@@ -128,6 +135,9 @@ async fn installed(
     let images = images.as_array().ok_or_else(|| crate::Error::engine("not a list"))?;
     let mut found: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for image in images {
+        if installation.is_some_and(|installation| installation.only_others_claim(&names_of(image))) {
+            continue;
+        }
         let Some(labels) = image.get("Labels").and_then(Value::as_object) else {
             continue;
         };
@@ -150,6 +160,7 @@ pub type HarnessesFn = Arc<dyn Fn(&str) -> Vec<Harness> + Send + Sync>;
 pub struct Probe {
     engines: Engines,
     harnesses: HarnessesFn,
+    installation: Option<Installation>,
     cached: tokio::sync::Mutex<Option<(Instant, u64, RuntimeReport)>>,
 }
 
@@ -164,8 +175,15 @@ impl Probe {
         Self {
             engines,
             harnesses,
+            installation: None,
             cached: tokio::sync::Mutex::new(None),
         }
+    }
+
+    #[must_use]
+    pub fn on_behalf_of(mut self, installation: &Installation) -> Self {
+        self.installation = Some(installation.clone());
+        self
     }
 
     pub async fn report(&self, finished: u64) -> RuntimeReport {
@@ -181,7 +199,7 @@ impl Probe {
             EngineStatus::Ready { facts, .. } => format!("linux/{}", facts.architecture),
             EngineStatus::Unavailable(_) => AMD64.to_owned(),
         };
-        let fresh = report(&status, &(self.harnesses)(&platform)).await;
+        let fresh = report(&status, &(self.harnesses)(&platform), self.installation.as_ref()).await;
         *cached = Some((Instant::now(), finished, fresh.clone()));
         fresh
     }

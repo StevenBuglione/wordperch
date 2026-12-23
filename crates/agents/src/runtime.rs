@@ -9,14 +9,18 @@ use crate::discovery::{EngineFacts, EngineStatus};
 use crate::engine::{Engine, encode};
 use crate::process::ContainerProcess;
 use crate::recipes::document::Limits;
-use crate::sandbox::{self, LABEL, PREFIX, Role, Run};
+use crate::sandbox::{self, LABEL, OWNER, PREFIX, Role, Run};
 use crate::{Error, Refused, matches, pattern};
 
+pub(crate) mod claims;
 mod images;
+mod installation;
 mod volumes;
 
+pub use claims::{CLAIMED, Released};
 pub use images::ImageBuild;
-pub use volumes::{UNPACK, VOLUME_KEY, volume_key, volume_name};
+pub use installation::{Earlier, INSTALLATION, Installation};
+pub use volumes::{UNPACK, VOLUME_KEY, Volumes, volume_key, volume_name};
 
 static CONTAINER: LazyLock<Option<Regex>> = LazyLock::new(|| pattern("^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$"));
 static PROVIDER: LazyLock<Option<Regex>> = LazyLock::new(|| pattern("^[a-z][a-z0-9]{0,23}$"));
@@ -86,6 +90,7 @@ pub type LimitsFn = Arc<dyn Fn(&str) -> Option<Limits> + Send + Sync>;
 pub struct AgentRuntime {
     status: EngineStatus,
     key: Vec<u8>,
+    installation: Installation,
     limits: Option<LimitsFn>,
 }
 
@@ -96,13 +101,14 @@ impl std::fmt::Debug for AgentRuntime {
 }
 
 impl AgentRuntime {
-    pub fn new(status: EngineStatus, volume_key: &[u8]) -> Result<Self, Refused> {
+    pub fn new(status: EngineStatus, volume_key: &[u8], installation: &Installation) -> Result<Self, Refused> {
         if volume_key.len() < 16 {
             return Err(Refused::new("the volume key needs at least 16 bytes"));
         }
         Ok(Self {
             status,
             key: volume_key.to_vec(),
+            installation: installation.clone(),
             limits: None,
         })
     }
@@ -180,7 +186,8 @@ impl AgentRuntime {
 
     async fn network(&self, provider: &str, internal: bool) -> Result<String, Error> {
         check_provider(provider)?;
-        let name = format!("{PREFIX}{provider}-{}", if internal { "int" } else { "out" });
+        let owner = self.installation.id();
+        let name = format!("{PREFIX}{provider}-{owner}-{}", if internal { "int" } else { "out" });
         let api = self.api()?;
         let existing = api.call("GET", &format!("/networks/{name}"), None, &[200, 404]).await?;
         if existing.status == 200 {
@@ -197,7 +204,7 @@ impl AgentRuntime {
             return Ok(name);
         }
         let body = json!({"Name": name, "Driver": "bridge", "Internal": internal, "CheckDuplicate": true,
-            "Labels": {LABEL: "network", format!("{LABEL}.provider"): provider}});
+            "Labels": {LABEL: "network", format!("{LABEL}.provider"): provider, OWNER: owner}});
         api.call("POST", "/networks/create", Some(&body), &[200, 201]).await?;
         Ok(name)
     }
@@ -252,7 +259,7 @@ impl AgentRuntime {
 
     pub async fn create(&self, run: &Run) -> Result<String, Error> {
         check_provider(&run.provider)?;
-        let spec = sandbox::spec(&self.within(run));
+        let spec = sandbox::owned(sandbox::spec(&self.within(run)), self.installation.id());
         sandbox::check(&spec, run.role)?;
         let name = format!("{PREFIX}{}-{}-{}", run.provider, run.role.name(), suffix());
         let api = self.api()?;
@@ -299,7 +306,8 @@ impl AgentRuntime {
         check_provider(provider)?;
         let name = role.name();
         let filter = encode(&format!(
-            "{{\"label\":[\"{LABEL}={name}\",\"{LABEL}.provider={provider}\"]}}"
+            "{{\"label\":[\"{LABEL}={name}\",\"{LABEL}.provider={provider}\",\"{OWNER}={}\"]}}",
+            self.installation.id()
         ));
         let found = self
             .api()?
@@ -313,31 +321,8 @@ impl AgentRuntime {
                 let labels = labels_of(c.get("Labels"));
                 labels.get(LABEL).map(String::as_str) == Some(name)
                     && labels.get(&format!("{LABEL}.provider")).map(String::as_str) == Some(provider)
+                    && self.installation.owns(&labels) == Some(true)
             })
             .count())
-    }
-
-    pub async fn sweep(&self) -> Result<usize, Error> {
-        let filter = encode(&format!("{{\"label\":[\"{LABEL}\"]}}"));
-        let found = self
-            .api()?
-            .json("GET", &format!("/containers/json?all=1&filters={filter}"), None)
-            .await?;
-        let mut removed = 0;
-        for container in found.as_array().into_iter().flatten() {
-            if !container
-                .get("Labels")
-                .and_then(Value::as_object)
-                .is_some_and(|l| l.contains_key(LABEL))
-            {
-                continue;
-            }
-            let Some(id) = container.get("Id").and_then(Value::as_str) else {
-                continue;
-            };
-            self.discard(id).await;
-            removed += 1;
-        }
-        Ok(removed)
     }
 }

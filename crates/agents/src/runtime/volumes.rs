@@ -1,18 +1,25 @@
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::time::Duration;
 
 use hmac::{KeyInit as _, Mac as _};
 use serde_json::json;
 
-use super::{AgentRuntime, check_provider};
+use super::{AgentRuntime, check_provider, labels_of};
 use crate::engine::encode;
-use crate::sandbox::{LABEL, PREFIX, PROFILE, Role, Run};
+use crate::sandbox::{LABEL, OWNER, PREFIX, PROFILE, Role, Run};
 use crate::tar::{self, TarEntry};
 use crate::{Error, Refused};
 
 pub const VOLUME_KEY: &str = "agent-volume.key";
 pub const UNPACK: &str = "/bin/tar";
 const UNPACK_ARGUMENTS: [&str; 5] = ["-x", "-f", "-", "-C", PROFILE];
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Volumes {
+    pub own: Vec<String>,
+    pub unclear: Vec<String>,
+}
 
 pub fn volume_key(state: &Path) -> Result<Vec<u8>, Error> {
     use std::os::unix::fs::OpenOptionsExt as _;
@@ -67,7 +74,8 @@ impl AgentRuntime {
         {
             return Ok(name);
         }
-        let body = json!({"Name": name, "Labels": {LABEL: "volume", format!("{LABEL}.provider"): provider}});
+        let body = json!({"Name": name, "Labels": {LABEL: "volume", format!("{LABEL}.provider"): provider,
+            OWNER: self.installation.id()}});
         api.call("POST", "/volumes/create", Some(&body), &[200, 201]).await?;
         let mut run = Run::new(Role::Prepare, image, &[], provider);
         run.volume = Some(name.clone());
@@ -86,49 +94,70 @@ impl AgentRuntime {
         prepared
     }
 
-    async fn volumes_of(&self, provider: &str) -> Result<Vec<String>, Error> {
-        check_provider(provider)?;
-        let labels = format!("{{\"label\":[\"{LABEL}=volume\",\"{LABEL}.provider={provider}\"]}}");
+    pub(super) fn names_of(&self, provider: &str, readers: &[String]) -> BTreeSet<String> {
+        readers
+            .iter()
+            .filter_map(|reader| self.volume_name(provider, reader).ok())
+            .collect()
+    }
+
+    async fn volumes(&self, filter: &str) -> Result<Vec<(String, BTreeMap<String, String>)>, Error> {
         let found = self
             .api()?
-            .json("GET", &format!("/volumes?filters={}", encode(&labels)), None)
+            .json("GET", &format!("/volumes?filters={}", encode(filter)), None)
             .await?;
-        let prefix = format!("{PREFIX}{provider}-");
         Ok(found
             .get("Volumes")
             .and_then(serde_json::Value::as_array)
             .into_iter()
             .flatten()
-            .filter_map(|volume| volume.get("Name")?.as_str())
-            .filter(|name| name.starts_with(&prefix))
-            .map(str::to_owned)
+            .filter_map(|volume| {
+                Some((
+                    volume.get("Name")?.as_str()?.to_owned(),
+                    labels_of(volume.get("Labels")),
+                ))
+            })
             .collect())
     }
 
-    pub async fn has_volumes_of(&self, provider: &str) -> Result<bool, Error> {
-        Ok(!self.volumes_of(provider).await?.is_empty())
+    pub async fn volumes_of(&self, provider: &str, readers: &[String]) -> Result<Volumes, Error> {
+        check_provider(provider)?;
+        let filter = format!("{{\"label\":[\"{LABEL}=volume\",\"{LABEL}.provider={provider}\"]}}");
+        let (named, prefix) = (self.names_of(provider, readers), format!("{PREFIX}{provider}-"));
+        let mut volumes = Volumes::default();
+        for (name, labels) in self.volumes(&filter).await? {
+            if !name.starts_with(&prefix) {
+                continue;
+            }
+            match self.installation.owns(&labels) {
+                Some(true) => volumes.own.push(name),
+                None if named.contains(&name) => volumes.own.push(name),
+                None => volumes.unclear.push(name),
+                Some(false) => {}
+            }
+        }
+        Ok(volumes)
     }
 
-    pub async fn remove_volumes_of(&self, provider: &str) -> Result<usize, Error> {
-        let names = self.volumes_of(provider).await?;
-        for name in &names {
+    pub async fn has_volumes_of(&self, provider: &str, readers: &[String]) -> Result<bool, Error> {
+        Ok(!self.volumes_of(provider, readers).await?.own.is_empty())
+    }
+
+    pub async fn remove_volumes_of(&self, provider: &str, readers: &[String]) -> Result<Volumes, Error> {
+        let volumes = self.volumes_of(provider, readers).await?;
+        for name in &volumes.own {
             self.api()?
                 .call("DELETE", &format!("/volumes/{name}"), None, &[204, 404])
                 .await?;
         }
-        Ok(names.len())
+        Ok(volumes)
     }
 
     pub async fn has_volumes(&self) -> Result<bool, Error> {
-        let filter = encode(&format!("{{\"label\":[\"{LABEL}=volume\"]}}"));
-        let found = self
-            .api()?
-            .json("GET", &format!("/volumes?filters={filter}"), None)
-            .await?;
-        Ok(found
-            .get("Volumes")
-            .and_then(serde_json::Value::as_array)
-            .is_some_and(|volumes| !volumes.is_empty()))
+        let volumes = self.volumes(&format!("{{\"label\":[\"{LABEL}=volume\"]}}")).await?;
+        Ok(volumes
+            .iter()
+            .any(|(_, labels)| self.installation.owns(labels) != Some(false)))
     }
 
     pub async fn has_volume(&self, provider: &str, reader: &str) -> Result<bool, Error> {

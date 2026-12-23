@@ -24,7 +24,7 @@ use wordperch_agents::discovery::{EngineSocket, EngineStatus};
 use wordperch_agents::host::{Env, waiting};
 use wordperch_agents::images::{ImageFacts, ProgramSource};
 use wordperch_agents::runs::AgentRuns;
-use wordperch_agents::runtime::AgentRuntime;
+use wordperch_agents::runtime::{AgentRuntime, Installation};
 use wordperch_agents::service::Engines;
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_agents::tar::{self, TarEntry};
@@ -63,7 +63,7 @@ async fn world() -> World {
     let engine = FakeEngine::start(dir.path()).unwrap();
     let status = Engines::at(vec![EngineSocket::private(engine.socket())]).detect().await;
     assert!(matches!(status, EngineStatus::Ready { .. }), "{status:?}");
-    let runtime = AgentRuntime::new(status, &[7u8; 32]).unwrap();
+    let runtime = AgentRuntime::new(status, &[7u8; 32], &Installation::named("test").unwrap()).unwrap();
     engine.image(OPENCODE, json!({"dev.wordperch.harness": "opencode"}));
     engine.image(RELAY, json!({}));
     let runs = Arc::new(AgentRuns::default());

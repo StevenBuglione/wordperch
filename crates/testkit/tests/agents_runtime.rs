@@ -12,7 +12,7 @@ use wordperch_agents::host::{AgentHost, SIGN_IN_AGAIN};
 use wordperch_agents::images::{ImageLayout, ImageUpdate, MemoryLedger, ProgramSource, RecipeImages};
 use wordperch_agents::recipes::ImageRecipe;
 use wordperch_agents::recipes::book::Recipes;
-use wordperch_agents::runtime::AgentRuntime;
+use wordperch_agents::runtime::{AgentRuntime, Installation, Released};
 use wordperch_agents::sandbox::{self, Network, Role, Run};
 use wordperch_agents::service::Engines;
 use wordperch_agents::supervisor::{EgressStatus, EgressSupervisor};
@@ -37,7 +37,7 @@ async fn on_fake() -> (tempfile::TempDir, FakeEngine, AgentRuntime) {
     let engine = FakeEngine::start(dir.path()).unwrap();
     let status = engines(engine.socket()).detect().await;
     assert!(matches!(status, EngineStatus::Ready { .. }), "{status:?}");
-    let runtime = AgentRuntime::new(status, &[7u8; 32]).unwrap();
+    let runtime = AgentRuntime::new(status, &[7u8; 32], &Installation::named("test").unwrap()).unwrap();
     (dir, engine, runtime)
 }
 
@@ -70,7 +70,8 @@ async fn an_agent_runs_from_its_transcript_and_is_removed() {
     assert_eq!(process.wait().await, 3);
     assert!(stdout.contains("Mara left the key by the river."), "{stdout}");
     assert_eq!(stderr, "synthetic warning\n");
-    assert_eq!(engine.created()[0].to_string(), vector("agent, no network").to_string());
+    let owned = sandbox::owned(vector("agent, no network"), "test");
+    assert_eq!(engine.created()[0].to_string(), owned.to_string());
     let lines: Vec<String> = engine
         .requests()
         .iter()
@@ -108,7 +109,7 @@ async fn a_readers_volume_is_prepared_once_and_its_name_reveals_nothing() {
     assert_eq!(runtime.volume("claude", "alice", &image()).await.unwrap(), volume);
     let created = engine.created();
     assert_eq!(created.len(), 1, "prepared once");
-    let mut expected = vector("prepare");
+    let mut expected = sandbox::owned(vector("prepare"), "test");
     expected["HostConfig"]["Mounts"][0]["Source"] = json!(volume);
     expected["HostConfig"]["Memory"] = json!(64 << 20);
     expected["HostConfig"]["MemorySwap"] = json!(64 << 20);
@@ -388,7 +389,7 @@ async fn an_image_that_went_missing_is_rebuilt_at_once() {
     updates.mend().await;
     assert_eq!(images.current("stub").await, None, "nothing is installed unasked");
     let first = updates.check_now("stub").await.unwrap().image.unwrap();
-    runtime.remove_image(&first).await.unwrap();
+    assert_eq!(runtime.release(&first).await.unwrap(), Released::Removed);
     assert!(images.lost("stub").await);
     updates.mend().await;
     assert!(images.current("stub").await.is_some());
@@ -427,7 +428,7 @@ async fn the_egress_proxy_joins_both_networks_and_its_log_is_counted() {
         body["Cmd"],
         json!(["-listen", ":3128", "-allow", "anthropic.com,*.anthropic.com"])
     );
-    assert_eq!(body["HostConfig"]["NetworkMode"], "wp-agent-claude-out");
+    assert_eq!(body["HostConfig"]["NetworkMode"], "wp-agent-claude-test-out");
     sandbox::check(&body, Role::Proxy).unwrap();
     let mut states = Vec::new();
     for _ in 0..100 {
@@ -453,11 +454,20 @@ async fn the_egress_proxy_joins_both_networks_and_its_log_is_counted() {
 #[tokio::test]
 async fn networks_keep_their_isolation_and_the_count_reads_labels() {
     let (_dir, engine, runtime) = on_fake().await;
-    assert_eq!(runtime.internal_network("codex").await.unwrap(), "wp-agent-codex-int");
-    assert_eq!(runtime.internal_network("codex").await.unwrap(), "wp-agent-codex-int");
-    assert_eq!(runtime.egress_network("codex").await.unwrap(), "wp-agent-codex-out");
+    assert_eq!(
+        runtime.internal_network("codex").await.unwrap(),
+        "wp-agent-codex-test-int"
+    );
+    assert_eq!(
+        runtime.internal_network("codex").await.unwrap(),
+        "wp-agent-codex-test-int"
+    );
+    assert_eq!(
+        runtime.egress_network("codex").await.unwrap(),
+        "wp-agent-codex-test-out"
+    );
     let mut run = Run::new(Role::Agent, &image(), &["x"], "codex");
-    run.network = Network::internal("wp-agent-codex-int", "http://10.89.0.2:3128", vec![]).unwrap();
+    run.network = Network::internal("wp-agent-codex-test-int", "http://10.89.0.2:3128", vec![]).unwrap();
     let held = Transcript::new(0).held();
     engine.script(&image(), held);
     let process = runtime.start(&run).await.unwrap();
@@ -466,7 +476,7 @@ async fn networks_keep_their_isolation_and_the_count_reads_labels() {
     let addresses = runtime.addresses(&process.container).await.unwrap();
     assert_eq!(
         addresses,
-        BTreeMap::from([("wp-agent-codex-int".into(), "10.89.0.2".into())])
+        BTreeMap::from([("wp-agent-codex-test-int".into(), "10.89.0.2".into())])
     );
     process.destroy().await;
     assert_eq!(runtime.count("codex", Role::Agent).await.unwrap(), 0);
@@ -535,14 +545,16 @@ fn waiting() -> wordperch_agents::host::PlanSource {
 
 #[tokio::test]
 async fn the_front_doors_start_removes_what_the_last_start_left() {
-    let (_dir, engine, runtime) = on_fake().await;
+    let dir = tempfile::tempdir().unwrap();
+    let engine = FakeEngine::start(dir.path()).unwrap();
     engine.script(&image(), Transcript::new(0).held());
-    let left = runtime
+    let state = tempfile::tempdir().unwrap();
+    let last = open(engine.socket(), state.path()).await.runtime.unwrap();
+    let left = last
         .start(&Run::new(Role::Agent, &image(), &["x"], "claude"))
         .await
         .unwrap();
     assert_eq!(engine.containers(), 1);
-    let state = tempfile::tempdir().unwrap();
     let elsewhere = tempfile::tempdir().unwrap();
     let asked = engine.requests().len();
     let none = open(&elsewhere.path().join("podman.sock"), state.path()).await;
@@ -557,7 +569,7 @@ async fn the_front_doors_start_removes_what_the_last_start_left() {
 
 #[tokio::test]
 async fn an_owner_who_ran_ai_programs_in_docker_is_told_that_readers_sign_in_again() {
-    let (_dir, engine, runtime) = on_fake().await;
+    let (_dir, engine, _) = on_fake().await;
     let warning = async |host: &AgentHost| host.view().await.warning;
     let fresh = tempfile::tempdir().unwrap();
     assert_eq!(warning(&open(engine.socket(), fresh.path()).await).await, None);
@@ -573,6 +585,7 @@ async fn an_owner_who_ran_ai_programs_in_docker_is_told_that_readers_sign_in_aga
     );
 
     engine.script(&image(), Transcript::new(0));
+    let runtime = host.runtime.clone().unwrap();
     runtime.volume("claude", "alice", &image()).await.unwrap();
     assert_eq!(warning(&host).await, None, "someone signed in again");
     runtime.remove_volume("claude", "alice").await.unwrap();

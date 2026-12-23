@@ -35,6 +35,18 @@ pub(crate) fn replace(file: &Path, bytes: &[u8]) -> Result<(), Error> {
     written.map_err(refused)
 }
 
+pub(crate) fn create(file: &Path, bytes: &[u8]) -> Result<(), Error> {
+    let folder = file.parent().unwrap_or(Path::new("."));
+    let whole = folder.join(random_name(".agents"));
+    replace(&whole, bytes)?;
+    let placed = std::fs::hard_link(&whole, file);
+    drop(std::fs::remove_file(&whole));
+    match placed {
+        Err(error) if error.kind() != std::io::ErrorKind::AlreadyExists => Err(Error::refused(error.to_string())),
+        _ => Ok(()),
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Stamp {
     device: u64,

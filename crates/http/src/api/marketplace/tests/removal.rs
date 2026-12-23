@@ -73,3 +73,14 @@ async fn sign_ins_are_never_said_to_be_deleted_when_they_cannot_be() {
     let (_, plugins) = send(&server, "GET", "admin/plugins", &world.home.owner, Value::Null).await;
     assert!(plugins.to_string().contains(CLAUDE), "it stays installed");
 }
+
+#[tokio::test]
+async fn deleting_sign_ins_keeps_those_of_another_server_on_the_same_podman() {
+    let world = installed().await;
+    signed_in(&world).await;
+    let other = format!("wp-agent-claude-{}", "0f".repeat(16));
+    world.engine.keep_volume(&other);
+    let path = "admin/marketplace/wordperch-claude?signIns=delete";
+    world.ok("DELETE", path, Value::Null).await;
+    assert_eq!(world.engine.volumes(), [other]);
+}

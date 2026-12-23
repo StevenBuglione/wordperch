@@ -7,7 +7,7 @@ use wordperch_agents::discovery::EngineStatus;
 use wordperch_agents::host::{self, Egress, Env, Hosting, Images, PlanSource};
 use wordperch_agents::recipes::book::Recipes;
 use wordperch_agents::recipes::{self, EgressPlans};
-use wordperch_agents::runtime::AgentRuntime;
+use wordperch_agents::runtime::{AgentRuntime, Installation};
 use wordperch_agents::service::{Engines, EnginesFn};
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_agents::updates::Outcome;
@@ -128,7 +128,7 @@ impl Check {
         facts.insert("engine".into(), Value::String(format!("podman {}", engine.version)));
         log("Starting the egress proxy");
         let open_web = recipes::open_web((self.env)("WORDPERCH_AGENT_OPEN_WEB").as_deref())?;
-        let runtime = AgentRuntime::new(status.clone(), &random_key()).map_err(|e| e.0)?;
+        let runtime = AgentRuntime::new(status.clone(), &random_key(), &checking()?).map_err(|e| e.0)?;
         let image = (self.egress_image)(&runtime);
         let egress = Egress::supervised(
             runtime,
@@ -160,8 +160,9 @@ impl Check {
             }
         }
         facts.insert("proxy".into(), Value::String("started".into()));
+        let checking = checking()?;
         let ledger = temporary_folder()?;
-        let checked = match AgentRuntime::new(status.clone(), &random_key()) {
+        let checked = match AgentRuntime::new(status.clone(), &random_key(), &checking) {
             Ok(runtime) => {
                 let hosting = Hosting {
                     prepare: (self.prepare_image)(&runtime),
@@ -283,6 +284,10 @@ fn waiting(program: &str) -> String {
 
 fn program(provider: &str) -> &str {
     if provider == "openrouter" { "opencode" } else { provider }
+}
+
+fn checking() -> Result<Installation, String> {
+    Installation::named("check").map_err(|refused| refused.0)
 }
 
 fn random_key() -> [u8; 32] {

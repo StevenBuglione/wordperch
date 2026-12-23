@@ -19,7 +19,7 @@ use wordperch_agents::recipes::bundled;
 use wordperch_agents::recipes::document::{AMD64, ARM64, MEDIA_TYPE};
 use wordperch_agents::recipes::fetch::Refreshed;
 use wordperch_agents::recipes::supply::Build;
-use wordperch_agents::runtime::AgentRuntime;
+use wordperch_agents::runtime::{AgentRuntime, Installation};
 use wordperch_agents::service::Engines;
 use wordperch_agents::sha256;
 use wordperch_contract::types as t;
@@ -41,7 +41,7 @@ fn build(recipes: &Recipes) -> Build {
 async fn images(state: &Path) -> (FakeEngine, RecipeImages) {
     let engine = FakeEngine::start(state).unwrap();
     let status = Engines::at(vec![EngineSocket::private(engine.socket())]).detect().await;
-    let runtime = AgentRuntime::new(status, &[7u8; 32]).unwrap();
+    let runtime = AgentRuntime::new(status, &[7u8; 32], &Installation::named("test").unwrap()).unwrap();
     let images =
         RecipeImages::new(runtime, Arc::new(MemoryLedger::default()), BTreeSet::new()).trusting(Arc::new(|_| true));
     (engine, images)
