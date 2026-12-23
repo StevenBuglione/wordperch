@@ -107,6 +107,13 @@ async fn every_action_is_a_tool_with_checked_arguments() {
         let typed = None;
         assert_eq!(app.taken(), [Call { command, plays, typed }], "{tool}");
     }
+}
+
+#[tokio::test]
+async fn wrong_arguments_never_reach_the_readers_app() {
+    let world = World::new();
+    let (app, _seat) = App::open(&world);
+    let token = acting(&world, None, true, PLENTY);
     for (tool, arguments) in [
         ("go_back", json!({"passages": 0})),
         ("go_back", json!({"passages": 51})),
@@ -133,7 +140,7 @@ async fn every_action_is_a_tool_with_checked_arguments() {
         world.refused(&token, "bookmark_passage", other).await,
         "book_not_in_turn"
     );
-    assert!(app.taken().is_empty(), "nothing refused ever reaches the reader's app");
+    assert_eq!(app.taken(), [], "nothing refused ever reaches the reader's app");
 }
 
 #[tokio::test]
@@ -174,7 +181,7 @@ async fn a_typed_request_carries_only_the_readers_newest_own_words() {
         world.refused(&token, "bookmark_passage", json!({})).await,
         "voice_reader_not_here"
     );
-    assert!(app.taken().is_empty());
+    assert_eq!(app.taken(), []);
 }
 
 #[tokio::test]
@@ -214,5 +221,5 @@ async fn a_plain_turn_a_private_book_or_a_spent_turn_moves_nothing() {
         world.refused(&token, "go_back", json!({})).await,
         "book_private_from_ai"
     );
-    assert!(app.taken().is_empty());
+    assert_eq!(app.taken(), []);
 }
