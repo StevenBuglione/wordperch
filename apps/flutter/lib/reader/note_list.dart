@@ -11,6 +11,7 @@ import 'device_style.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'notebook_index.dart';
+import 'page_top.dart';
 import 'phone_chrome.dart';
 
 class NoteList extends StatelessWidget {
@@ -46,99 +47,119 @@ class NoteList extends StatelessWidget {
             )?.settings.chrome.enabled('compactNotes', fallback: false) ==
             true;
     final clearance = PhoneChrome.clearanceOf(context);
-    return ListView.builder(
-      padding: clearance > 0 ? EdgeInsets.only(bottom: clearance) : null,
-      key: PageStorageKey((
-        'notes',
-        compact,
-        index.source,
-        index.filter,
-        index.search,
-      )),
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      itemCount: list.length + (leading == null ? 1 : 2),
-      itemBuilder: (c, row) {
-        if (leading != null && row == 0) return leading;
-        final i = leading == null ? row : row - 1;
-        if (i == list.length) {
-          if (index.loading) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: CircularProgressIndicator.adaptive(),
-              ),
-            );
-          }
-          if (index.error != null) {
-            return Notice(humanError(index.error!), retry: index.load);
-          }
-          if (index.more) {
-            return action(
-              context.words.clientLoadMore,
-              Icons.expand_more,
-              index.load,
-              tv: tv,
-            );
-          }
-          return list.isEmpty
-              ? Notice(
-                  index.filtering
-                      ? context.words.clientNoMatchingNotes
-                      : context.words.clientSelectAPassageWhileReadingToKeep,
-                )
-              : gap(32);
-        }
-        final n = list[i];
-        final note = index.catalog.byId[n['id']]!;
-        final same = i > 0 && list[i - 1]['bookId'] == n['bookId'];
-        final active = selected?['id'] == note.id;
-        final allowed = selectable(note);
-        if (recent && chosen != null && !allowed && session != null) {
-          return Semantics(
-            enabled: false,
-            child: _RecentNote(
-              session!,
-              note,
-              compact: dense,
-              pinned: index.pins.ids.contains(note.id),
+    final place = PageStorageKey((
+      'notes',
+      compact,
+      index.source,
+      index.filter,
+      index.search,
+    ));
+    final count = list.length + (leading == null ? 1 : 2);
+    Widget? item(BuildContext c, int row) {
+      if (leading != null && row == 0) return leading;
+      final i = leading == null ? row : row - 1;
+      if (i == list.length) {
+        if (index.loading) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: CircularProgressIndicator.adaptive(),
             ),
           );
         }
-        return Focus(
-          key: ValueKey(note.id),
-          canRequestFocus: false,
-          onFocusChange: (focus) {
-            if (focus) onHover?.call(n);
-          },
-          child: Semantics(
-            selected: chosen == null ? active : null,
-            checked: chosen?.contains(note.id),
-            child: Press(
-              '${note.title} ${note.book}',
-              () => open(n),
-              recent && session != null
-                  ? _RecentNote(
-                      session!,
-                      note,
-                      compact: dense && displayOf(c).mobile,
-                      checked: chosen?.contains(note.id),
-                      pinned: index.pins.ids.contains(note.id),
-                    )
-                  : _NoteRow(
-                      note,
-                      session,
-                      dense: dense,
-                      same: same,
-                      active: active,
-                      checked: chosen?.contains(note.id),
-                      pinned: index.pins.ids.contains(note.id),
-                    ),
-              onLongPress: select == null || !allowed ? null : () => select!(n),
-              radius: tv ? 24 : 18,
-            ),
+        if (index.error != null) {
+          return Notice(humanError(index.error!), retry: index.load);
+        }
+        if (index.more) {
+          return action(
+            context.words.clientLoadMore,
+            Icons.expand_more,
+            index.load,
+            tv: tv,
+          );
+        }
+        return list.isEmpty
+            ? Notice(
+                index.filtering
+                    ? context.words.clientNoMatchingNotes
+                    : context.words.clientSelectAPassageWhileReadingToKeep,
+              )
+            : gap(32);
+      }
+      final n = list[i];
+      final note = index.catalog.byId[n['id']]!;
+      final same = i > 0 && list[i - 1]['bookId'] == n['bookId'];
+      final active = selected?['id'] == note.id;
+      final allowed = selectable(note);
+      if (recent && chosen != null && !allowed && session != null) {
+        return Semantics(
+          enabled: false,
+          child: _RecentNote(
+            session!,
+            note,
+            compact: dense,
+            pinned: index.pins.ids.contains(note.id),
           ),
         );
-      },
+      }
+      return Focus(
+        key: ValueKey(note.id),
+        canRequestFocus: false,
+        onFocusChange: (focus) {
+          if (focus) onHover?.call(n);
+        },
+        child: Semantics(
+          selected: chosen == null ? active : null,
+          checked: chosen?.contains(note.id),
+          child: Press(
+            '${note.title} ${note.book}',
+            () => open(n),
+            recent && session != null
+                ? _RecentNote(
+                    session!,
+                    note,
+                    compact: dense && displayOf(c).mobile,
+                    checked: chosen?.contains(note.id),
+                    pinned: index.pins.ids.contains(note.id),
+                  )
+                : _NoteRow(
+                    note,
+                    session,
+                    dense: dense,
+                    same: same,
+                    active: active,
+                    checked: chosen?.contains(note.id),
+                    pinned: index.pins.ids.contains(note.id),
+                  ),
+            onLongPress: select == null || !allowed ? null : () => select!(n),
+            radius: tv ? 24 : 18,
+          ),
+        ),
+      );
+    }
+
+    if (PageTop.of(context) case final top?) {
+      return ReachTop(
+        (context, status) => CustomScrollView(
+          key: place,
+          clipBehavior: Clip.none,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            ...top.slivers(status),
+            SliverPadding(
+              padding: EdgeInsets.only(bottom: clearance),
+              sliver: SliverList.builder(itemCount: count, itemBuilder: item),
+            ),
+          ],
+        ),
+      );
+    }
+    return ListView.builder(
+      padding: clearance > 0 ? EdgeInsets.only(bottom: clearance) : null,
+      key: place,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      itemCount: count,
+      itemBuilder: item,
     );
   }
 }

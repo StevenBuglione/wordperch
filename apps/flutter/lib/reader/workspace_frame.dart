@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
-import '../ui/scroll_edge.dart';
 import '../ui/scroll_value.dart';
 import 'artwork.dart';
 import 'components.dart';
@@ -179,6 +178,7 @@ class WorkspaceFrame extends StatelessWidget {
                     button: d.mobile ? account : null,
                     homeActions: d.mobile ? actions : null,
                     clearance: underBar ? bottom + underlap : 0,
+                    status: statusHeight,
                     backgroundInsets: d.mobile && selected == Destination.ask
                         ? EdgeInsets.only(
                             top: statusHeight,
@@ -193,8 +193,6 @@ class WorkspaceFrame extends StatelessWidget {
                   ),
                 ),
               ),
-              if (portrait && selected == Destination.home)
-                StatusEdge(homeScroll),
               if (chatBar case final bar?)
                 Positioned.fill(
                   child: bar(

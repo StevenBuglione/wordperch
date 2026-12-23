@@ -51,7 +51,7 @@ class AccountList extends ListView {
   @override
   List<Widget> buildSlivers(BuildContext context) => [
     if (refresh != null) ...[
-      settingsScrollEdge(context),
+      const SliverToBoxAdapter(child: HeadingRoom()),
       CupertinoSliverRefreshControl(onRefresh: refresh),
     ],
     ...super.buildSlivers(context),

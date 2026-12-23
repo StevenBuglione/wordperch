@@ -20,6 +20,7 @@ import '../chats/dock_line.dart';
 import '../chats/words.dart' show chatDay;
 import '../components.dart';
 import '../i18n/language.dart';
+import '../page_top.dart';
 import 'chips.dart';
 import 'desk.dart';
 import 'sources.dart';
@@ -156,24 +157,28 @@ class _TurnsState extends State<Turns> {
         ),
     ];
     return Stack(
+      clipBehavior: Clip.none,
       children: [
         NotificationListener<ScrollNotification>(
           onNotification: moved,
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ListView.builder(
-              controller: scroll,
-              reverse: true,
-              shrinkWrap: true,
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: EdgeInsets.fromLTRB(
-                20,
-                widget.top,
-                20,
-                widget.bottom + 20,
+          child: ReachTop(
+            (context, status) => Align(
+              alignment: Alignment.topCenter,
+              child: ListView.builder(
+                controller: scroll,
+                reverse: true,
+                shrinkWrap: true,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  widget.top + status,
+                  20,
+                  widget.bottom + 20,
+                ),
+                itemCount: rows.length,
+                itemBuilder: (_, i) => rows[i],
               ),
-              itemCount: rows.length,
-              itemBuilder: (_, i) => rows[i],
             ),
           ),
         ),

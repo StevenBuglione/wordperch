@@ -3,12 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
 import 'artwork.dart';
-import 'book_scroll_edge.dart';
 import 'library_session.dart';
 
 class PhoneCollectionLight extends StatelessWidget {
   const PhoneCollectionLight({
-    required this.inset,
     required this.session,
     required this.focus,
     required this.series,
@@ -17,7 +15,6 @@ class PhoneCollectionLight extends StatelessWidget {
     super.key,
   });
 
-  final double inset;
   final LibrarySession session;
   final CatalogBook? focus;
   final bool series;
@@ -54,13 +51,6 @@ class PhoneCollectionLight extends StatelessWidget {
               ),
             ),
           SafeArea(top: false, bottom: false, child: child),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 102 + inset,
-            child: BookScrollEdge.behindToolbar(scroll, inset: inset),
-          ),
         ],
       ),
     );

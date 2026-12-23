@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
+import '../ui/riding_title.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'collection_chrome.dart';
@@ -412,7 +413,6 @@ class _CollectionPage extends State<CollectionPage> {
       );
       if (portrait) {
         return PhoneCollectionLight(
-          inset: MediaQuery.paddingOf(context).top,
           session: widget.session,
           focus: focus,
           series: series,
@@ -432,75 +432,67 @@ class _CollectionPage extends State<CollectionPage> {
       );
     }, retry: refresh);
     if (!touch) return Subpage(title, page);
-    return Scaffold(
-      backgroundColor: portrait ? Tones.of(context).canvas : null,
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        leadingWidth: 76,
-        leading: Navigator.canPop(context)
-            ? Center(
-                child: circle(
-                  context.words.commonBack,
-                  Icons.arrow_back_ios_new,
-                  () => Navigator.maybePop(context),
-                ),
-              )
-            : null,
-        centerTitle: true,
-        actions: portrait
-            ? [
-                FutureBuilder(
+    return RidingTitles(
+      child: Scaffold(
+        backgroundColor: portrait ? Tones.of(context).canvas : null,
+        extendBodyBehindAppBar: true,
+        appBar: AppBar(
+          leadingWidth: 76,
+          leading: Navigator.canPop(context)
+              ? Center(
+                  child: GlassSurface(
+                    overArtwork: true,
+                    child: circle(
+                      context.words.commonBack,
+                      Icons.arrow_back_ios_new,
+                      () => Navigator.maybePop(context),
+                      flat: true,
+                    ),
+                  ),
+                )
+              : null,
+          centerTitle: true,
+          actions: portrait
+              ? [
+                  FutureBuilder(
+                    future: request,
+                    builder: (context, snapshot) {
+                      final count = snapshot.data?.books.length ?? 0;
+                      if (count <= 12) return const SizedBox.shrink();
+                      return ReturnToFilter(scroll, filterFocus);
+                    },
+                  ),
+                ]
+              : null,
+          scrolledUnderElevation: 0,
+          backgroundColor: Colors.transparent,
+          title: portrait
+              ? FutureBuilder(
                   future: request,
                   builder: (context, snapshot) {
-                    final count = snapshot.data?.books.length ?? 0;
-                    if (count <= 12) return const SizedBox.shrink();
-                    return ReturnToFilter(scroll, filterFocus);
+                    final group = snapshot.data;
+                    if (group == null ||
+                        series ||
+                        !compactByline(context, group)) {
+                      return const SizedBox.shrink();
+                    }
+                    return RidingTitle(
+                      text(
+                        group.name,
+                        22,
+                        book: true,
+                        weight: FontWeight.w700,
+                        lines: 1,
+                      ),
+                    );
                   },
+                )
+              : RidingTitle(
+                  text(title, 17, bold: true, tracking: -.25, lines: 1),
                 ),
-              ]
-            : null,
-        scrolledUnderElevation: 0,
-        backgroundColor: portrait
-            ? Colors.transparent
-            : WidgetStateColor.resolveWith(
-                (states) => states.contains(WidgetState.scrolledUnder)
-                    ? Tones.of(context).canvas
-                    : Colors.transparent,
-              ),
-        title: portrait
-            ? FutureBuilder(
-                future: request,
-                builder: (context, snapshot) {
-                  final group = snapshot.data;
-                  if (group == null) return const SizedBox.shrink();
-                  final fixed = !series && compactByline(context, group);
-                  return ListenableBuilder(
-                    listenable: scroll,
-                    child: text(
-                      group.name,
-                      series ? 18 : 22,
-                      book: true,
-                      weight: FontWeight.w700,
-                      lines: 1,
-                    ),
-                    builder: (context, child) {
-                      final offset = scroll.hasClients ? scroll.offset : 0.0;
-                      final threshold = series
-                          ? phoneStackHeight(d.w) + 52
-                          : 48.0;
-                      final visible = offset >= threshold || fixed;
-                      return AnimatedOpacity(
-                        duration: motion(context, 160),
-                        opacity: visible ? 1 : 0,
-                        child: child,
-                      );
-                    },
-                  );
-                },
-              )
-            : text(title, 17, bold: true, tracking: -.25, lines: 1),
+        ),
+        body: page,
       ),
-      body: page,
     );
   }
 }

@@ -14,6 +14,7 @@ import '../cover_grid.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../settings/heading.dart';
 import '../shelves.dart';
 import 'arrange.dart';
 import 'shelf_editor.dart';
@@ -158,6 +159,7 @@ class _ShelfPageView extends State<ShelfPageView> {
       (info?[widget.list ? 'title' : 'name'] as String?) ?? widget.title,
       CustomScrollView(
         slivers: [
+          const SliverToBoxAdapter(child: HeadingRoom()),
           if (info != null)
             SliverPadding(
               padding: EdgeInsets.symmetric(horizontal: d.inset, vertical: 16),

@@ -6,12 +6,10 @@ import '../../domain/chat_attachment.dart';
 import '../../domain/chat_memory.dart';
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
-import '../../ui/scroll_value.dart';
 import '../../ui/wp_glyph.dart';
-import '../composer/header_fade.dart';
 import '../composer/panels.dart' show pickHighlight;
 import '../i18n/language.dart';
-import '../phone_chrome.dart';
+import '../page_top.dart';
 import 'actions.dart';
 import 'cards.dart';
 import 'cover.dart';
@@ -120,7 +118,6 @@ class RoomPageState extends State<RoomPage> {
     listenable: Listenable.merge([rooms, rooms.desk]),
     builder: (context, _) {
       final session = rooms.desk.session;
-      final edge = PhoneChrome.backgroundOf(context);
       final now = DateTime.now();
       final chats = this.chats;
       final known = this.known;
@@ -134,54 +131,42 @@ class RoomPageState extends State<RoomPage> {
               opened.value = null;
               return false;
             },
-            child: CustomScrollView(
-              controller: scroll,
-              clipBehavior: Clip.none,
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              slivers: [
-                SliverToBoxAdapter(child: _subject(context)),
-                if (widget.room is BookRoom)
-                  SliverToBoxAdapter(child: _tools(context)),
-                if (known.isNotEmpty)
-                  SliverToBoxAdapter(
-                    child: KnownPassage(known, showWhatIsKnown),
-                  ),
-                if (!ai)
-                  const SliverToBoxAdapter()
-                else if (chats.isEmpty && rooms.chats != null)
-                  SliverToBoxAdapter(child: _none(context))
-                else
-                  ..._list(context, chats, now),
-                if (space case final found? when found.kept.isNotEmpty)
-                  SliverToBoxAdapter(child: _marks(context, found)),
-                SliverToBoxAdapter(
-                  child: DockRoom(
-                    (_, top) => SizedBox(height: top + DockRoom.rest),
-                  ),
+            child: ReachTop(
+              (context, status) => CustomScrollView(
+                controller: scroll,
+                clipBehavior: Clip.none,
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
                 ),
-              ],
-            ),
-          ),
-          Positioned(
-            top: -edge.top,
-            left: 0,
-            right: 0,
-            height: edge.top + 84,
-            child: ScrollValue<double>(
-              source: scroll,
-              read: () => scroll.positions.length == 1
-                  ? (scroll.offset / 44).clamp(0.0, 1.0)
-                  : 0,
-              builder: (context, strength, _) => Opacity(
-                opacity: strength,
-                child: HeaderFade(Tones.of(context).navigationCanvas),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  SliverToBoxAdapter(child: SizedBox(height: status)),
+                  SliverToBoxAdapter(child: _subject(context)),
+                  if (widget.room is BookRoom)
+                    SliverToBoxAdapter(child: _tools(context)),
+                  if (known.isNotEmpty)
+                    SliverToBoxAdapter(
+                      child: KnownPassage(known, showWhatIsKnown),
+                    ),
+                  if (!ai)
+                    const SliverToBoxAdapter()
+                  else if (chats.isEmpty && rooms.chats != null)
+                    SliverToBoxAdapter(child: _none(context))
+                  else
+                    ..._list(context, chats, now),
+                  if (space case final found? when found.kept.isNotEmpty)
+                    SliverToBoxAdapter(child: _marks(context, found)),
+                  SliverToBoxAdapter(
+                    child: DockRoom(
+                      (_, top) => SizedBox(height: top + DockRoom.rest),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-          Positioned(top: 6, left: 20, right: 20, child: _bar(context)),
+          PositionedDirectional(top: 6, start: 20, child: _back(context)),
           UndoBar(rooms),
         ],
       );
@@ -207,46 +192,13 @@ class RoomPageState extends State<RoomPage> {
     if (found != null) widget.open(found);
   }
 
-  Widget _bar(BuildContext context) => SizedBox(
-    height: 48,
-    child: Row(
-      children: [
-        GlassSurface(
-          child: circle(
-            context.words.appTabChats,
-            Icons.arrow_back_ios_new,
-            widget.back,
-            flat: true,
-            size: 46,
-          ),
-        ),
-        Expanded(
-          child: ScrollValue<bool>(
-            source: scroll,
-            read: () => scroll.positions.length == 1 && scroll.offset > 218,
-            builder: (context, past, _) => ExcludeSemantics(
-              child: AnimatedOpacity(
-                opacity: past ? 1 : 0,
-                duration: motion(context, 200),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: BarTitle(
-                    text(
-                      name,
-                      17,
-                      weight: FontWeight.w600,
-                      tracking: -.3,
-                      lines: 1,
-                      align: TextAlign.center,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 46),
-      ],
+  Widget _back(BuildContext context) => GlassSurface(
+    child: circle(
+      context.words.appTabChats,
+      Icons.arrow_back_ios_new,
+      widget.back,
+      flat: true,
+      size: 46,
     ),
   );
 

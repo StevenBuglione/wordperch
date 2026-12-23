@@ -509,6 +509,8 @@ class NotebookPageState extends State<NotebookPage> {
           hideList: collapsible && hideList,
           split: split && !recent,
           single: single,
+          held: !recent || chosen != null,
+          inset: searching ? 6 : 18,
           toolbar: NotesToolbar(
             index,
             recent: recent && chosen == null,

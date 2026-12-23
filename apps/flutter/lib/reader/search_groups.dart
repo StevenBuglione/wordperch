@@ -7,6 +7,7 @@ import 'collection_page.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'settings/heading.dart';
 import 'shelves.dart';
 
 class GroupRow extends StatelessWidget {
@@ -90,33 +91,35 @@ class _GroupIndex extends State<GroupIndex> {
             final visible = list
                 .where((v) => v.name.toLowerCase().contains(query))
                 .toList();
-            return Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: TextField(
-                    decoration: InputDecoration(
-                      prefixIcon: const WpGlyph(Icons.search),
-                      hintText: context.words.clientFindByName,
+            return CustomScrollView(
+              slivers: [
+                const SliverToBoxAdapter(child: HeadingRoom()),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: TextField(
+                      decoration: InputDecoration(
+                        prefixIcon: const WpGlyph(Icons.search),
+                        hintText: context.words.clientFindByName,
+                      ),
+                      onChanged: (v) =>
+                          setState(() => query = v.trim().toLowerCase()),
                     ),
-                    onChanged: (v) =>
-                        setState(() => query = v.trim().toLowerCase()),
                   ),
                 ),
-                Expanded(
-                  child: visible.isEmpty
-                      ? Notice(context.words.clientNoMatches)
-                      : ListView.builder(
-                          itemCount: visible.length + (widget.tab ? 0 : 1),
-                          itemBuilder: (c, i) => i == visible.length
-                              ? const CollectionClearance()
-                              : GroupRow(
-                                  widget.session,
-                                  widget.open,
-                                  visible[i],
-                                ),
-                        ),
-                ),
+                if (visible.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Notice(context.words.clientNoMatches),
+                  )
+                else
+                  SliverList.builder(
+                    itemCount: visible.length,
+                    itemBuilder: (_, i) =>
+                        GroupRow(widget.session, widget.open, visible[i]),
+                  ),
+                if (!widget.tab)
+                  const SliverToBoxAdapter(child: CollectionClearance()),
               ],
             );
           },

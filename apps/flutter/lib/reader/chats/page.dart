@@ -5,10 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
 import '../../ui/pane_stack.dart';
-import '../../ui/scroll_value.dart';
-import '../composer/header_fade.dart';
+import '../../ui/riding_title.dart';
 import '../i18n/language.dart';
-import '../phone_chrome.dart';
+import '../page_top.dart';
 import 'dock_line.dart';
 import 'first_chat.dart';
 import 'group.dart';
@@ -72,101 +71,95 @@ class ChatsPageState extends State<ChatsPage> {
           : chatGroupsByBook(chats);
       final session = rooms.desk.session;
       final empty = chats != null && chats.isEmpty;
-      final edge = PhoneChrome.backgroundOf(context);
-      return Stack(
-        fit: StackFit.expand,
-        clipBehavior: Clip.none,
-        children: [
-          RoomLight(session, groups.firstOrNull?.books.firstOrNull?.id),
-          if (empty)
-            FirstChat(rooms, scroll, ask: widget.ask)
-          else
-            NotificationListener<ScrollStartNotification>(
-              onNotification: (_) {
-                opened.value = null;
-                return false;
-              },
-              child: RefreshIndicator.adaptive(
-                edgeOffset: 60,
-                onRefresh: rooms.load,
-                child: CustomScrollView(
-                  controller: scroll,
-                  clipBehavior: Clip.none,
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  physics: const AlwaysScrollableScrollPhysics(
-                    parent: BouncingScrollPhysics(),
-                  ),
-                  slivers: [
-                    const SliverToBoxAdapter(child: SizedBox(height: 76)),
-                    if (chats == null)
-                      rooms.problem == null
-                          ? const WaitingChats()
-                          : _problem(context)
-                    else if (search.open && search.words.isNotEmpty)
-                      FoundChats(
-                        rooms,
-                        search,
-                        now: now,
-                        opened: opened,
-                        open: widget.open,
-                      )
-                    else ...[
-                      if (rooms.offline) _offline(context),
-                      ..._shelves(context, groups, now),
-                    ],
-                    SliverToBoxAdapter(
-                      child: DockRoom(
-                        (_, top) => SizedBox(height: top + DockRoom.rest),
+      return RidingTitles(
+        child: Stack(
+          fit: StackFit.expand,
+          clipBehavior: Clip.none,
+          children: [
+            RoomLight(session, groups.firstOrNull?.books.firstOrNull?.id),
+            if (empty)
+              FirstChat(rooms, scroll, ask: widget.ask)
+            else
+              NotificationListener<ScrollStartNotification>(
+                onNotification: (_) {
+                  opened.value = null;
+                  return false;
+                },
+                child: ReachTop(
+                  (context, status) => RefreshIndicator.adaptive(
+                    edgeOffset: 60 + status,
+                    onRefresh: rooms.load,
+                    child: CustomScrollView(
+                      controller: scroll,
+                      clipBehavior: Clip.none,
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
                       ),
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: SizedBox(height: 76 + status),
+                        ),
+                        if (chats == null)
+                          rooms.problem == null
+                              ? const WaitingChats()
+                              : _problem(context)
+                        else if (search.open && search.words.isNotEmpty)
+                          FoundChats(
+                            rooms,
+                            search,
+                            now: now,
+                            opened: opened,
+                            open: widget.open,
+                          )
+                        else ...[
+                          if (rooms.offline) _offline(context),
+                          ..._shelves(context, groups, now),
+                        ],
+                        SliverToBoxAdapter(
+                          child: DockRoom(
+                            (_, top) => SizedBox(height: top + DockRoom.rest),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          Positioned(
-            top: -edge.top,
-            left: 0,
-            right: 0,
-            height: edge.top + 84,
-            child: ScrollValue<double>(
-              source: scroll,
-              read: () => scroll.positions.length == 1
-                  ? (scroll.offset / 44).clamp(0.0, 1.0)
-                  : 0,
-              builder: (context, strength, _) => Opacity(
-                opacity: strength,
-                child: HeaderFade(Tones.of(context).navigationCanvas),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 6,
-            left: 20,
-            right: 20,
-            child: ChatSearchBar(
-              search,
-              enabled: !empty,
-              title: SharedPiece(
-                'chats',
-                size: 36,
-                flight: (context, t, _, _) => FittedBox(
-                  alignment: AlignmentDirectional.centerStart,
-                  fit: BoxFit.scaleDown,
-                  child: Opacity(
-                    opacity: (1 - t * 1.5).clamp(0.0, 1.0),
+            Positioned(
+              top: 6,
+              left: 20,
+              right: 20,
+              child: ChatSearchBar(
+                search,
+                enabled: !empty,
+                title: RidingTitle(
+                  SharedPiece(
+                    'chats',
+                    size: 36,
+                    flight: (context, t, _, _) => FittedBox(
+                      alignment: AlignmentDirectional.centerStart,
+                      fit: BoxFit.scaleDown,
+                      child: Opacity(
+                        opacity: (1 - t * 1.5).clamp(0.0, 1.0),
+                        child: PhoneTitle(
+                          context.words.appTabChats,
+                          landscape: false,
+                        ),
+                      ),
+                    ),
                     child: PhoneTitle(
                       context.words.appTabChats,
                       landscape: false,
                     ),
                   ),
                 ),
-                child: PhoneTitle(context.words.appTabChats, landscape: false),
               ),
             ),
-          ),
-          UndoBar(rooms),
-        ],
+            UndoBar(rooms),
+          ],
+        ),
       );
     },
   );

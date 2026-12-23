@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
-import '../../ui/scroll_edge.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import '../page_top.dart';
 import '../phone_chrome.dart';
 
 class PhoneSearchView extends StatefulWidget {
@@ -222,69 +222,49 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
                 ),
               ),
             );
-            return CustomScrollView(
-              clipBehavior: short ? Clip.hardEdge : Clip.none,
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              slivers: [
-                if (short) ...[
-                  SliverToBoxAdapter(child: ClipRect(child: heading)),
-                  SliverToBoxAdapter(child: query),
-                ] else ...[
-                  SliverLayoutBuilder(
-                    builder: (context, constraints) {
-                      final visibility = (1 - constraints.scrollOffset / 44)
-                          .clamp(0.0, 1.0);
-                      return SliverToBoxAdapter(
-                        child: ExcludeFocus(
-                          excluding: visibility == 0 || editing,
-                          child: IgnorePointer(
-                            ignoring: visibility == 0 || editing,
-                            child: Opacity(opacity: visibility, child: heading),
+            return ReachTop(
+              (context, status) => CustomScrollView(
+                clipBehavior: short ? Clip.hardEdge : Clip.none,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  if (status > 0) StatusRoom(status),
+                  if (short) ...[
+                    SliverToBoxAdapter(child: ClipRect(child: heading)),
+                    SliverToBoxAdapter(child: query),
+                  ] else ...[
+                    SliverLayoutBuilder(
+                      builder: (context, constraints) {
+                        final visibility = (1 - constraints.scrollOffset / 44)
+                            .clamp(0.0, 1.0);
+                        return SliverToBoxAdapter(
+                          child: ExcludeFocus(
+                            excluding: visibility == 0 || editing,
+                            child: IgnorePointer(
+                              ignoring: visibility == 0 || editing,
+                              child: Opacity(
+                                opacity: visibility,
+                                child: heading,
+                              ),
+                            ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
+                    PinnedHeaderSliver(child: query),
+                  ],
+                  widget.results,
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: PhoneChrome.clearanceOf(context) + 20,
+                    ),
                   ),
-                  _PinnedQuery(child: query),
                 ],
-                widget.results,
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: PhoneChrome.clearanceOf(context) + 20,
-                  ),
-                ),
-              ],
+              ),
             );
           },
         );
       },
-    );
-  }
-}
-
-class _PinnedQuery extends StatelessWidget {
-  const _PinnedQuery({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final status = MediaQuery.paddingOf(Navigator.of(context).context).top;
-    return SliverLayoutBuilder(
-      builder: (context, constraints) => PinnedHeaderSliver(
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fill(
-              top: -status,
-              child: ScrollEdge(
-                shade: .52,
-                strength: (constraints.scrollOffset / 32).clamp(0.0, 1.0),
-              ),
-            ),
-            child,
-          ],
-        ),
-      ),
     );
   }
 }

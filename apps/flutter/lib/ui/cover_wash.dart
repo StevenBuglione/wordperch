@@ -92,7 +92,7 @@ class _CoverWash extends State<CoverWash> with SingleTickerProviderStateMixin {
               .withSaturation(anchor.saturation * .62)
               .toColor();
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final wash = RepaintBoundary(
+    Widget wash(double reach) => RepaintBoundary(
       child: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
@@ -104,13 +104,17 @@ class _CoverWash extends State<CoverWash> with SingleTickerProviderStateMixin {
               paper.withValues(alpha: .4),
               paper,
             ],
-            stops: const [.34, .5, .69],
+            stops: [.34 / reach, .5 / reach, .69 / reach],
           ),
         ),
-        child: light,
+        child: FractionallySizedBox(
+          alignment: Alignment.topCenter,
+          heightFactor: 1 / reach,
+          child: light,
+        ),
       ),
     );
-    if (scroll == null) return wash;
+    if (scroll == null) return wash(1);
     return ColoredBox(
       color: paper,
       child: LayoutBuilder(
@@ -122,7 +126,12 @@ class _CoverWash extends State<CoverWash> with SingleTickerProviderStateMixin {
                   bounds.maxHeight,
                 )
               : 0,
-          child: wash,
+          child: OverflowBox(
+            alignment: Alignment.topCenter,
+            minHeight: bounds.maxHeight * 2.2,
+            maxHeight: bounds.maxHeight * 2.2,
+            child: wash(2.2),
+          ),
           builder: (_, y, child) =>
               Transform.translate(offset: Offset(0, -y), child: child),
         ),

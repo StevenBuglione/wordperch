@@ -27,15 +27,17 @@ Pin the SDK and package lock for review. Use [flutter_lints](https://pub.dev/pac
 
 Install a candidate when a feature exercises it. Record the tested version, platform, remaining risks and fallback with that feature. A package listing or a successful build is insufficient for native qualification.
 
-## Nothing behind the bottom bar
+## Nothing behind the bars
 
-On a phone, a page's content scrolls to the bottom edge of the screen, under the tab bar, the book player, the write button and the message box. Only those glass pills float over it. Never put a fade, gradient, scrim, solid band, blurred strip or safe-area gap between a page and the bar.
+On a phone, a page's content scrolls from the top edge of the screen to the bottom edge. It passes under the clock and the controls at the top, and under the tab bar, the book player, the write button and the message box at the bottom. Only glass controls float over it. Never put a fade, gradient, scrim, solid band, blurred strip or safe-area gap between a page and its bars.
 
 - End a scrolling page with empty space, so its last item stops above the bar: `CollectionClearance` on pushed pages, `PhoneChrome.clearanceOf` on tab pages and `DockRoom` on Chats. Don't end it with a bottom `SafeArea`, which cuts the page off above the home bar. `Subpage` needs `flows: true` for the same reason.
 - If words behind a pill make it hard to read, change the glass in `lib/ui/phone_glass.dart` or `lib/ui/glass_surface.dart`, so every page changes together. High contrast and reduced transparency make the pills solid.
-- `ScrollEdge` belongs at the top of a page only.
+- A title has no glass, so it leaves with the page. Put it in the scrolling content, or wrap it in `RidingTitle` inside `RidingTitles` when it shares a row with buttons that stay. A title that has to stay goes in a `GlassSurface`, like the one in a chat.
+- A list on a tab page starts at the top of the screen, not below the clock. Otherwise its rows vanish when they reach the clock. Build it in `ReachTop` and begin it with `StatusRoom`, or with the slivers of `PageTop` in Notebook. On pushed and settings pages, `UnderHeading` does this and the list begins with `HeadingRoom`.
+- Controls that stay while a list scrolls, such as a search field, go in a `PinnedHeaderSliver` with their own glass.
 
-`test/bottom_bar_background_test.dart` opens the phone pages in every appearance and fails if anything is painted there, or if a page stops short of the screen edge. Add a new phone page to it.
+`test/bar_background_test.dart` opens the phone pages in every appearance, at rest and scrolled. It fails if anything is painted there, or if a page stops short of either edge of the screen. Add a new phone page to it.
 
 ## Reproduce
 

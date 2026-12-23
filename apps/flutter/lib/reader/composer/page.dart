@@ -16,7 +16,6 @@ import '../i18n/language.dart';
 import '../phone_chrome.dart';
 import 'book_tint.dart';
 import 'desk.dart';
-import 'header_fade.dart';
 import 'panels.dart';
 import 'turns.dart';
 
@@ -112,14 +111,6 @@ class ChatPage extends StatelessWidget {
                 },
               ),
             ),
-            if (!desk.empty)
-              Positioned(
-                top: -edge.top,
-                left: 0,
-                right: 0,
-                height: edge.top + header + 22,
-                child: HeaderFade(tone.navigationCanvas),
-              ),
             Positioned(
               top: 6,
               left: 20,
@@ -195,53 +186,56 @@ class _Header extends StatelessWidget {
             child: desk.unconnected
                 ? const SizedBox.shrink()
                 : Center(
-                    child: Press(
-                      '${context.words.composerPickModel}, $name',
-                      models,
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: BarTitle(
-                          Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (talking)
-                                ChatTitle(
-                                  arriving?.id ??
-                                      desk.chat.thread!['id'] as String,
-                                  title,
-                                  size: 16,
-                                  lands: true,
-                                ),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Flexible(
-                                    child: text(
-                                      name,
-                                      talking ? 13.5 : 17,
-                                      weight: talking
-                                          ? FontWeight.w500
-                                          : FontWeight.w600,
-                                      tracking: talking ? -.05 : -.3,
-                                      color: talking ? muted : white,
-                                      height: 1.2,
-                                      lines: 1,
+                    child: _Capsule(
+                      desk.empty && arriving == null,
+                      Press(
+                        '${context.words.composerPickModel}, $name',
+                        models,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: BarTitle(
+                            Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (talking)
+                                  ChatTitle(
+                                    arriving?.id ??
+                                        desk.chat.thread!['id'] as String,
+                                    title,
+                                    size: 16,
+                                    lands: true,
+                                  ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Flexible(
+                                      child: text(
+                                        name,
+                                        talking ? 13.5 : 17,
+                                        weight: talking
+                                            ? FontWeight.w500
+                                            : FontWeight.w600,
+                                        tracking: talking ? -.05 : -.3,
+                                        color: talking ? muted : white,
+                                        height: 1.2,
+                                        lines: 1,
+                                      ),
                                     ),
-                                  ),
-                                  gap(4),
-                                  WpGlyph(
-                                    Icons.expand_more,
-                                    size: talking ? 12 : 15,
-                                    color: tone.secondary,
-                                  ),
-                                ],
-                              ),
-                            ],
+                                    gap(4),
+                                    WpGlyph(
+                                      Icons.expand_more,
+                                      size: talking ? 12 : 15,
+                                      color: tone.secondary,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
+                        grow: false,
+                        radius: 23,
                       ),
-                      grow: false,
-                      radius: 18,
                     ),
                   ),
           ),
@@ -264,6 +258,20 @@ class _Header extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Capsule extends StatelessWidget {
+  const _Capsule(this.bare, this.child);
+  final bool bare;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    child: bare
+        ? child
+        : GlassSurface(child: SizedBox(height: 46, child: child)),
+  );
 }
 
 class _Empty extends StatelessWidget {
