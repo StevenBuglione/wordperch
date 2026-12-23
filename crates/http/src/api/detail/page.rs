@@ -4,6 +4,7 @@ mod notes;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use std::time::Duration;
 use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::{
     catalog::query::QueryCalls as _, catalog::states::States as _, catalog::text::Text as _, loans::Loans as _,
@@ -34,6 +35,8 @@ use super::super::catalog::Reader;
 use super::super::prepare;
 use crate::Services;
 use notes::{note_card, study_notes};
+
+const PATIENCE: Duration = Duration::from_secs(3);
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -312,7 +315,7 @@ pub(in crate::api) async fn book_detail<S: Services>(
         })
         .await?;
     if !prepared && opened.can_read {
-        drop(prepare::prepare(api, reader, id, true).await);
+        prepare::prepare_within(api, reader, id, PATIENCE).await;
     }
     let series = facts.filter(|f| f.shelf.len() > 1).map(|f| BookSeries {
         id: f.book.upstream_series,

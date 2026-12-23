@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../data/api.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
@@ -63,9 +66,48 @@ class _BookDetails extends State<BookDetails> {
   int menuRevision = 0, tab = 0;
   final scroll = ScrollController();
   final jacketKey = GlobalKey();
+  static const _chapterWaits = [3, 5, 10, 20, 40, 60];
+  Timer? chapterTimer;
+  int chapterTries = 0;
   late Future<Details> view = load();
-  Future<Details> load() async =>
-      Details.fromJson(await widget.session.catalog.details(widget.book.id));
+  Future<Details> load() async {
+    final details = Details.fromJson(
+      await widget.session.catalog.details(widget.book.id),
+    );
+    awaitChapters(details);
+    return details;
+  }
+
+  bool preparing(Details details) =>
+      details.canRead &&
+      details.sections.isEmpty &&
+      !widget.session.offline &&
+      chapterTries < _chapterWaits.length;
+
+  void awaitChapters(Details details) {
+    chapterTimer?.cancel();
+    if (!mounted || !preparing(details)) return;
+    chapterTimer = Timer(
+      Duration(seconds: _chapterWaits[chapterTries]),
+      () => unawaited(lookForChapters(details)),
+    );
+  }
+
+  Future<void> lookForChapters(Details shown) async {
+    chapterTries++;
+    try {
+      final details = await load();
+      if (mounted) {
+        setState(() {
+          view = Future.value(details);
+        });
+      }
+    } on ApiFailure catch (_) {
+      awaitChapters(shown);
+      if (mounted) setState(() {});
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -77,6 +119,7 @@ class _BookDetails extends State<BookDetails> {
   });
   @override
   void dispose() {
+    chapterTimer?.cancel();
     widget.session.removeListener(refresh);
     scroll.dispose();
     super.dispose();
@@ -492,6 +535,7 @@ class _BookDetails extends State<BookDetails> {
               v,
               inset,
               (href) => widget.read(v.book, href),
+              preparing: preparing(v),
               heading: BookTabs(v, selected, select, 0),
             )
           else

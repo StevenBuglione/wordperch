@@ -2,8 +2,9 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -33,6 +34,7 @@ impl Lists {
 pub struct FakeKavita {
     address: SocketAddr,
     stopped: Arc<AtomicBool>,
+    download_wait: Arc<AtomicU64>,
 }
 
 impl FakeKavita {
@@ -46,8 +48,19 @@ impl FakeKavita {
             next: 2000,
         }));
         let flag = Arc::clone(&stopped);
-        std::thread::spawn(move || accept(&listener, &flag, &lists));
-        Ok(Self { address, stopped })
+        let download_wait = Arc::new(AtomicU64::new(0));
+        let wait = Arc::clone(&download_wait);
+        std::thread::spawn(move || accept(&listener, &flag, &lists, &wait));
+        Ok(Self {
+            address,
+            stopped,
+            download_wait,
+        })
+    }
+
+    pub fn delay_downloads(&self, wait: Duration) {
+        let millis = u64::try_from(wait.as_millis()).unwrap_or(u64::MAX);
+        self.download_wait.store(millis, Ordering::SeqCst);
     }
 
     #[must_use]
@@ -63,14 +76,14 @@ impl Drop for FakeKavita {
     }
 }
 
-fn accept(listener: &TcpListener, stopped: &AtomicBool, lists: &Arc<Mutex<Lists>>) {
+fn accept(listener: &TcpListener, stopped: &AtomicBool, lists: &Arc<Mutex<Lists>>, wait: &Arc<AtomicU64>) {
     for stream in listener.incoming() {
         if stopped.load(Ordering::SeqCst) {
             break;
         }
         let Ok(stream) = stream else { continue };
-        let lists = Arc::clone(lists);
-        std::thread::spawn(move || serve(stream, &lists));
+        let (lists, wait) = (Arc::clone(lists), Arc::clone(wait));
+        std::thread::spawn(move || serve(stream, &lists, &wait));
     }
 }
 
@@ -99,10 +112,17 @@ impl Request {
     }
 }
 
-fn serve(stream: TcpStream, lists: &Mutex<Lists>) {
+#[expect(
+    clippy::disallowed_methods,
+    reason = "each request has its own thread, and a slow download is what the test asks for"
+)]
+fn serve(stream: TcpStream, lists: &Mutex<Lists>, wait: &AtomicU64) {
     let Ok(clone) = stream.try_clone() else { return };
     let mut reader = BufReader::new(clone);
     let Some(request) = read(&mut reader) else { return };
+    if request.route == "Download/chapter" {
+        std::thread::sleep(Duration::from_millis(wait.load(Ordering::SeqCst)));
+    }
     let answer =
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handle(&request, lists))).unwrap_or_else(|_| failed());
     respond(stream, answer);

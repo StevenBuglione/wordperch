@@ -44,6 +44,7 @@ use super::catalog::Reader;
 use super::{Api, diagnostics};
 use crate::Services;
 use access::Readable;
+pub(super) use copies::prepare_within;
 use copies::{offline_copy, prefetch};
 use eviction::evict;
 use format::Unread;
