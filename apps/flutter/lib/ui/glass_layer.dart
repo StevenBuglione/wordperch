@@ -12,6 +12,14 @@ class GlassShape {
   final Rect box;
   final double radius, presence;
 
+  (double, double) get corner {
+    if (radius <= 0) return (0, 2);
+    final reach = math.min(radius * 1.5, box.shortestSide / 2);
+    if (reach <= radius) return (radius, 2);
+    final cut = (1 - math.sqrt1_2) * radius / reach;
+    return (reach, -math.ln2 / math.log(1 - cut));
+  }
+
   RSuperellipse outline(Offset at, {double by = 0}) =>
       RSuperellipse.fromRectAndRadius(
         box.shift(at).deflate(by),
@@ -66,26 +74,53 @@ class BentGlassLayer extends ContainerLayer {
   @override
   bool get alwaysNeedsAddToScene => true;
 
-  Matrix4 _toScreen() {
+  static Rect? _window(ContainerLayer layer) => switch (layer) {
+    ClipRectLayer(:final clipRect) => clipRect,
+    ClipRRectLayer(:final clipRRect) => clipRRect?.outerRect,
+    ClipRSuperellipseLayer(:final clipRSuperellipse) =>
+      clipRSuperellipse?.outerRect,
+    ClipPathLayer(:final clipPath) => clipPath?.getBounds(),
+    _ => null,
+  };
+
+  static bool _separate(ContainerLayer layer) => switch (layer) {
+    OpacityLayer(:final alpha) => alpha != null && alpha > 0 && alpha < 255,
+    ColorFilterLayer() || ImageFilterLayer() || ShaderMaskLayer() => true,
+    _ => false,
+  };
+
+  (Matrix4, Offset) _toCanvas() {
     final chain = <ContainerLayer>[this];
     for (var at = parent; at != null; at = at.parent) {
       chain.add(at);
     }
     final matrix = Matrix4.identity();
+    Rect? seen;
+    var corner = Offset.zero;
     for (var i = chain.length - 1; i > 0; i--) {
+      if (_window(chain[i]) case final window?) {
+        final box = MatrixUtils.transformRect(matrix, window);
+        seen = seen?.intersect(box) ?? box;
+      }
+      if (seen != null && _separate(chain[i])) {
+        corner = Offset(
+          math.max(0, seen.left.floorToDouble()),
+          math.max(0, seen.top.floorToDouble()),
+        );
+      }
       chain[i].applyTransform(chain[i - 1], matrix);
     }
-    return matrix;
+    return (matrix, corner);
   }
 
   @override
   void addToScene(ui.SceneBuilder builder) {
-    final screen = _toScreen();
+    final (screen, corner) = _toCanvas();
     final values = screen.storage;
     final scale = math.sqrt(values[0] * values[0] + values[1] * values[1]);
     if (scale <= 0 || !scale.isFinite) return;
     Offset place(Offset point) =>
-        MatrixUtils.transformPoint(screen, point + origin) / scale;
+        (MatrixUtils.transformPoint(screen, point + origin) - corner) / scale;
     var at = 2;
     void put(double a, double b, double c, double d) {
       for (final value in [a, b, c, d]) {
@@ -112,7 +147,8 @@ class BentGlassLayer extends ContainerLayer {
     }
     for (var i = 0; i < GlassBend.most; i++) {
       final shape = i < shapes.length ? shapes[i] : null;
-      put(shape?.radius ?? 0, shape?.presence ?? 0, 0, 0);
+      final (reach, curve) = shape?.corner ?? (0.0, 2.0);
+      put(shape?.radius ?? 0, shape?.presence ?? 0, reach, curve);
     }
     _filter
       ..backdropKey = backdrop

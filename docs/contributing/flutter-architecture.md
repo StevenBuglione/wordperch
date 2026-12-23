@@ -24,6 +24,7 @@ Pin the SDK and package lock for review. Use [flutter_lints](https://pub.dev/pac
 | --- | --- |
 | Navigation | Keep review host events separate from app navigation. Compare the SDK Navigator and [go_router](https://pub.dev/packages/go_router) stateful shell for independent branch history, deep links, redirect after authentication, browser back, remote Back and a complete reset at logout. A URL may never grant a role. |
 | Reader icons | `lib/ui/wp_symbol.dart` keeps the original 24-unit stroke paths and filled play control. `WpGlyph` uses `path_parsing` 1.1.0 from the lockfile and caches each vector. Keep the Lucide license. Use Flutter's platform glyph only when the original kit has no matching symbol. `flutter_svg` still renders bundled provider marks. Check icons in `test/visual_tokens_test.dart` and `flutter_home.py --reader`. |
+| Glass | One surface of our own, `GlassSurface` in the Flutter kit, drawn by `shaders/glass.frag`. No glass package. See [the glass](#the-glass) for what was compared and why. |
 | Type | Use the bundled Inter and Newsreader files. Match the source weight axis, default tracking and optical size. Apply title tracking per screen. Reader preferences and accessible text still take precedence. |
 | Editor | Use [AppFlowy Editor](https://pub.dev/packages/appflowy_editor) for block editing, selection, IME and undo. WordPerch owns the versioned Paper adapter, structured study blocks and plain-text fallback. Require multiline IME, paste, keyboard, accessible selection, undo, table edits, anchored passages, export round trips and reviewed changes across platforms. Keep the server schema independent of the editor. |
 | Data | Evaluate [http](https://pub.dev/packages/http) with injected transports and cancellation. Keep cookies same-origin on web and native secrets behind [secure storage](https://pub.dev/packages/flutter_secure_storage). Test [Drift](https://pub.dev/packages/drift) for per-profile durable queues, schema upgrades, browser worker availability, crash replay, conflicts and account isolation with disposable data. |
@@ -64,6 +65,30 @@ An upright tablet, a phone on its side and a wide browser still use the older sh
 Set `PAGE_PICTURES` to a folder to save each page at rest, scrolled and at its end, and run the `_light_test.dart` file for the light appearance.
 
 A cover that is loading or missing shows the book's title on a plain cover. On a phone those words are part of the picture, so they keep their size at large text. The title beside the cover grows instead.
+
+## The glass
+
+Everything that floats over a page on the phone is the same material: the bar, the player, the round buttons at the top, menus and the message box. Pages use `GlassSurface`. `tool/glass.dart`, part of `tools/dev/flutter-review check`, fails when a file outside the kit blurs or bends what is behind it, so a second recipe can't appear.
+
+- `lib/ui/glass_look.dart` holds the numbers: how dark or light the body is, how much of the colour behind comes through, how far the edge bends it, the rim and the shadow. The bend, the edge and the shadow follow pictures of the native bar over the same covers. The body is calmer than the native one on purpose. Apple's bar shows as much artwork, and it keeps its labels readable by darkening the page behind the bar, which we don't do. Over the sample covers, plain greys and strong colours, every label on our bar has a contrast of at least 4.5 to 1 in both appearances. Change the numbers there and every page follows.
+- `lib/ui/glass_pane.dart` draws it. With Impeller, on iPhone and on Android devices that use it, a fragment shader reads what is behind the control, softens it, bends it near the edge and lights the rim with the colour it finds there. The browser and older Android devices can't run a shader over live content (`ImageFilter.isShaderFilterSupported` is false), so they get a blur with the same colour rules and a drawn rim, in the same shape and size.
+- `GlassGroup` draws neighbouring pieces in one pass. Pieces in a group run together as they meet, which is how the Search circle becomes the message box. Put buttons that share a row in one group. Fade a piece inside a group with `GlassFade`. An `Opacity` around it fades only its contents, because the group draws the glass.
+- Cards and lists carry no glass. A `GlassSurface` inside something that scrolls, or on another piece of glass, draws a plain fill on the phone. A control that stays in place while the page scrolls, such as a pinned toolbar, is wrapped in `FloatingControls` and keeps its glass.
+- With Reduce Transparency or Increase Contrast the surface is a solid colour with a clear outline and nothing is read from behind it. With Reduce Motion the light under a finger appears without following it.
+- `PageBlur` softens a whole page behind a lifted row. It is the only other blur of live content.
+- A tablet, a wide browser and TV keep the look they had.
+
+**Why not a package.** On December 23, 2026 we compared the packages again. We need one surface in one shape family, not a widget set.
+
+| Package | Licence | What we found |
+| --- | --- | --- |
+| [liquid_glass_widgets 1.32.1](https://pub.dev/packages/liquid_glass_widgets) | MIT | 214 releases in a year, about 112,000 lines and a native iOS plugin, for some 60 widgets we would not use. Its folding bar lost our player and Search in the [earlier trial](flutter-design.md#first-material-trial--289). |
+| [liquid_glass_shader 0.4.1](https://pub.dev/packages/liquid_glass_shader) | MIT | Six versions and few users. Closest in size to what we need, but no merging of neighbours. |
+| [liquid_glass_renderer 1.0.0-dev.3](https://pub.dev/packages/liquid_glass_renderer) | Apache 2.0 | A pre-release that depends on the preview Flutter GPU path. |
+
+Our shader is under 130 lines and has no dependency to keep up with. `flutter test --enable-impeller` draws it on Linux.
+
+A layer that is clipped and then faded has its own origin, and a shader sees positions from that origin. `BentGlassLayer` works the origin out from the clips above it. Without this the glass vanishes while a page fades in.
 
 ## The phone's bottom bar
 

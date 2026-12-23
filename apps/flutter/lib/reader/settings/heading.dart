@@ -306,34 +306,36 @@ class SettingsHeading extends StatelessWidget {
     final w = context.words;
     return SizedBox(
       height: height(context),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(
-          children: [
-            if (inSheet)
-              const SizedBox(width: 44)
-            else
-              leading ?? _back(context, w.commonBack),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: RidingTitle(_label(context)),
-              ),
-            ),
-            if (inSheet)
-              GlassSurface(
-                child: circle(
-                  w.commonClose,
-                  Icons.close_rounded,
-                  () => Navigator.maybePop(context),
-                  flat: true,
+      child: GlassGroup(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              if (inSheet)
+                const SizedBox(width: 44)
+              else
+                leading ?? _back(context, w.commonBack),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: RidingTitle(_label(context)),
                 ),
-              )
-            else if (actions.isNotEmpty)
-              ...actions
-            else
-              const SizedBox(width: 44),
-          ],
+              ),
+              if (inSheet)
+                GlassSurface(
+                  child: circle(
+                    w.commonClose,
+                    Icons.close_rounded,
+                    () => Navigator.maybePop(context),
+                    flat: true,
+                  ),
+                )
+              else if (actions.isNotEmpty)
+                ...actions
+              else
+                const SizedBox(width: 44),
+            ],
+          ),
         ),
       ),
     );

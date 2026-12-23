@@ -14,7 +14,7 @@ uniform sampler2D uBehind;
 
 out vec4 fragColor;
 
-const int taps = 20;
+const int taps = 32;
 const float golden = 2.39996323;
 const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
 
@@ -26,9 +26,13 @@ vec4 behind(vec2 point) {
     return texture(uBehind, uv);
 }
 
-float box(vec2 point, vec4 place, float radius) {
-    vec2 q = abs(point - place.xy) - place.zw + radius;
-    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+float box(vec2 point, vec4 place, vec4 corner) {
+    vec2 q = abs(point - place.xy) - place.zw + corner.z;
+    vec2 far = max(q, 0.0);
+    float along = corner.w > 2.001 && min(far.x, far.y) > 0.0
+        ? pow(pow(far.x, corner.w) + pow(far.y, corner.w), 1.0 / corner.w)
+        : length(far);
+    return along + min(max(q.x, q.y), 0.0) - corner.z;
 }
 
 float edge(vec2 point) {
@@ -36,7 +40,7 @@ float edge(vec2 point) {
     float melt = uPlace.z;
     for (int i = 0; i < 5; i++) {
         if (float(i) >= uPlace.y) break;
-        float next = box(point, uBoxes[i], uCorners[i].x);
+        float next = box(point, uBoxes[i], uCorners[i]);
         float close = max(melt - abs(nearest - next), 0.0) / max(melt, 0.001);
         nearest = min(nearest, next) - close * close * melt * 0.25;
     }
@@ -48,7 +52,7 @@ vec2 nearest(vec2 point) {
     vec2 found = vec2(31.0, 1.0);
     for (int i = 0; i < 5; i++) {
         if (float(i) >= uPlace.y) break;
-        float next = box(point, uBoxes[i], uCorners[i].x);
+        float next = box(point, uBoxes[i], uCorners[i]);
         if (next < least) {
             least = next;
             found = vec2(min(uBoxes[i].z, uBoxes[i].w), uCorners[i].y);

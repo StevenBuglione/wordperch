@@ -1,14 +1,12 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransition;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/adaptive.dart';
-import '../ui/glass_flight.dart';
+import '../ui/page_blur.dart';
 import 'landscape_dock.dart';
 import 'player_motion.dart';
 import 'portrait_dock.dart';
@@ -286,19 +284,15 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
                   .transform(rising && lifted != null ? expansionInset : t);
     final frost = phone ? 1 - const Interval(.72, .99).transform(t) : 1.0;
     final color = Tones.of(context).raised;
-    final ios = phone && !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
     final sheet = ClipRRect(
       clipper: PlayerBounds(rect, radius),
       child: Stack(
         fit: StackFit.expand,
         children: [
           if (t > 0 && content < 1 && frost > 0)
-            if (transparent && !ios)
-              BackdropFilter(
-                filter: ui.ImageFilter.blur(
-                  sigmaX: 17 * frost,
-                  sigmaY: 17 * frost,
-                ),
+            if (transparent && !phone)
+              PageBlur(
+                17 * frost,
                 child: ColoredBox(color: color.withValues(alpha: .43 * frost)),
               )
             else
@@ -310,10 +304,7 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
           Transform.translate(
             key: const ValueKey('listening-surface'),
             offset: Offset(0, rect.top),
-            child: Opacity(
-              opacity: content,
-              child: ios ? GlassFlight(moving: raw > 0, child: child) : child,
-            ),
+            child: Opacity(opacity: content, child: child),
           ),
         ],
       ),

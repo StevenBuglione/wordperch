@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../ui/glass_surface.dart';
 import 'phone_chrome.dart';
 
 class ReachTop extends StatelessWidget {
@@ -45,8 +46,9 @@ class PageTop extends InheritedWidget {
 
   List<Widget> slivers(double status) => [
     StatusRoom(status),
-    SliverToBoxAdapter(child: heading),
-    if (held case final controls?) PinnedHeaderSliver(child: controls),
+    SliverToBoxAdapter(child: FloatingControls(child: heading)),
+    if (held case final controls?)
+      PinnedHeaderSliver(child: FloatingControls(child: controls)),
   ];
 
   @override

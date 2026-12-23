@@ -1,11 +1,10 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'access_scope.dart';
 import 'glass_menu.dart';
 import 'motion.dart';
+import 'page_blur.dart';
 import 'tones.dart';
 
 Future<T?> showLiftedMenu<T>(
@@ -82,7 +81,6 @@ class _Lifted<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
     final rest = _rest(context);
-    final solid = AccessScope.opaque(context);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -96,15 +94,13 @@ class _Lifted<T> extends StatelessWidget {
             animation: animation,
             builder: (_, _) {
               final t = Curves.easeOut.transform(animation.value);
-              final dim = ColoredBox(
-                color: Colors.black.withValues(
-                  alpha: t * (tone == Tones.paper ? .15 : .5),
+              return PageBlur(
+                9 * t,
+                child: ColoredBox(
+                  color: Colors.black.withValues(
+                    alpha: t * (tone == Tones.paper ? .15 : .5),
+                  ),
                 ),
-              );
-              if (solid || t == 0) return dim;
-              return BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: 9 * t, sigmaY: 9 * t),
-                child: dim,
               );
             },
           ),

@@ -5,9 +5,10 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
-import '../../ui/glass_pane.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/navigation_mark.dart';
 import '../dock_scroll.dart';
+import '../landscape_dock.dart';
 import '../live/talk.dart';
 import '../phone_bar.dart';
 import '../portrait_dock.dart';
@@ -147,8 +148,12 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
       TextFieldTapRegion(child: LayoutBuilder(builder: _measure));
 
   Widget _measure(BuildContext context, BoxConstraints box) {
+    final short = displayOf(context).short;
     final edge = PortraitDock.edge(box.maxWidth);
-    final width = math.min(PortraitDock.limit, box.maxWidth - 2 * edge);
+    final width = math.min(
+      short ? LandscapeDock.limit : PortraitDock.limit,
+      box.maxWidth - 2 * edge,
+    );
     final side = (box.maxWidth - width) / 2;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final dock = keyboard && goal == 0 ? null : widget.dock?.call(desk.fold);

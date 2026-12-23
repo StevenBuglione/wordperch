@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'access_scope.dart';
 import 'adaptive.dart';
 import 'glass_pane.dart';
 import 'phone_tabs.dart';
 import 'tones.dart';
+
+export 'glass_pane.dart' show GlassGroup;
 
 class GlassSurface extends StatefulWidget {
   const GlassSurface({
@@ -51,11 +54,20 @@ class _GlassSurfaceState extends State<GlassSurface> {
     final phone = displayOf(context).mobile;
     final radius = widget.radius;
     final corners = BorderRadius.circular(radius);
-    if (phone && _OnGlass.of(context)) {
+    if (phone && (_OnGlass.of(context) || FloatingControls._absent(context))) {
       return DecoratedBox(
         decoration: ShapeDecoration(
-          shape: RoundedSuperellipseBorder(borderRadius: corners),
-          color: tabFill(tone),
+          shape: RoundedSuperellipseBorder(
+            borderRadius: corners,
+            side: tone == Tones.contrast
+                ? BorderSide(color: tone.ink.withValues(alpha: .7))
+                : BorderSide.none,
+          ),
+          color: widget.overArtwork && !_OnGlass.of(context)
+              ? tone.raised.withValues(
+                  alpha: AccessScope.opaque(context) ? 1 : .86,
+                )
+              : tabFill(tone),
         ),
         child: ClipRSuperellipse(borderRadius: corners, child: widget.child),
       );
@@ -103,6 +115,22 @@ class GlassFade extends InheritedWidget {
 
   @override
   bool updateShouldNotify(GlassFade old) => old.amount != amount;
+}
+
+class FloatingControls extends InheritedWidget {
+  const FloatingControls({required super.child, super.key});
+
+  static bool _absent(BuildContext context) {
+    if (context.getInheritedWidgetOfExactType<FloatingControls>() != null) {
+      return false;
+    }
+    final page = Scrollable.maybeOf(context, axis: Axis.vertical);
+    return page != null &&
+        Navigator.maybeOf(page.context) == Navigator.maybeOf(context);
+  }
+
+  @override
+  bool updateShouldNotify(FloatingControls old) => false;
 }
 
 class _OnGlass extends InheritedWidget {

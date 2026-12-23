@@ -250,33 +250,35 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
       ),
       child: SizedBox(
         height: 44,
-        child: NavigationToolbar(
-          middleSpacing: 10,
-          leading: GlassSurface(
-            child: pageButton(
-              words.clientCloseBook,
-              PageIcon.chevronLeft,
-              widget.back,
-              tint: ink,
+        child: GlassGroup(
+          child: NavigationToolbar(
+            middleSpacing: 10,
+            leading: GlassSurface(
+              child: pageButton(
+                words.clientCloseBook,
+                PageIcon.chevronLeft,
+                widget.back,
+                tint: ink,
+              ),
             ),
-          ),
-          middle: PhoneQuestionSlot.of(context) ?? _title(),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              GlassSurface(child: widget.bookmark),
-              gap(8),
-              Builder(
-                builder: (anchor) => GlassSurface(
-                  child: pageButton(
-                    words.readerChromeMore,
-                    PageIcon.ellipsis,
-                    () => widget.more(anchor),
-                    tint: ink,
+            middle: PhoneQuestionSlot.of(context) ?? _title(),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GlassSurface(child: widget.bookmark),
+                gap(8),
+                Builder(
+                  builder: (anchor) => GlassSurface(
+                    child: pageButton(
+                      words.readerChromeMore,
+                      PageIcon.ellipsis,
+                      () => widget.more(anchor),
+                      tint: ink,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
