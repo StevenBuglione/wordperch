@@ -25,6 +25,9 @@ def verify(engine, width, height):
                     # the request's other fields too, empty.
                     if path.endswith("/study") and (request.post_data_json or {}).get("mode") == "progress":
                         return
+                    # The app sends its own start and frame times to the reader's server.
+                    if path.endswith("/me/diagnostics/reports"):
+                        return
                     writes.append(path)
 
             page.on("request", record)
