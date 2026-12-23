@@ -645,11 +645,13 @@ tools/dev/lock mac -- tools/dev/remote run mac --role ios -- tools/dev/flutter-n
 tools/dev/lock mac -- tools/dev/remote run mac --role ios -- python3 tests/integration/flutter_apple.py
 ```
 
+The first build on a Mac takes about a minute and a half. Later ones reuse what hasn't changed, in every worktree: see [Fast iPhone builds](ios-builds.md). The simulator build contains only this Mac's processor type.
+
 The iPhone build uses no distribution signature. The simulator test creates temporary devices, seeds only synthetic stored preferences and checks requests against a loopback fixture before and after restart. After restore it removes and reinstalls the app on that temporary simulator and checks for any contact with the old fixture over six seconds. Vision checks the visible book title and the fresh server entry screen. It removes the devices on exit. The test also seeds a saved book with a pending position in Application Support and verifies that a newer, further server position replaces it without losing text. The packaged server is exercised separately.
 
 ### Local Apple archive rehearsal
 
-The release archive must contain `WordPerch.app/WordPerch` under `Products/Applications`. The regular local Flutter build keeps `Runner.app`. Both paths use the same production entry point, locked dependencies and Swift sources. The staging script excludes sample jackets, local signing files and build output.
+The release archive must contain `WordPerch.app/WordPerch` under `Products/Applications`. The regular local Flutter build keeps `Runner.app`. Both paths use the same production entry point, locked dependencies and Swift sources. The staging script excludes sample jackets, local signing files and build output. An archive reuses only downloaded packages and compiled Swift and Objective-C code, and [never anything from a development build](ios-builds.md#releases-stay-separate).
 
 On a development Mac, run this from a trusted checkout with Xcode, CocoaPods and Flutter on PATH. When using a configured remote Mac, send the command with `tools/dev/lock mac -- tools/dev/remote run mac --role ios --` as above. Supply a new empty folder. The rehearsal creates an unsigned device archive and verifies its identity, version, executable, platform and Flutter frameworks. It does not install or upload an app.
 

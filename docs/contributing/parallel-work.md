@@ -81,12 +81,14 @@ The file names hosts and accounts, so it stays private. Never copy it, its hostn
 ```bash
 tools/dev/remote list
 tools/dev/remote run mac --role ios -- xcodebuild -version
+tools/dev/remote run mac --role ios -- tools/dev/flutter-native iphone
 tools/dev/remote run builder -- tools/dev/flutter-review check
 ```
 
 - **How `run` works.** It copies the worktree's tracked and untracked files (not ignored ones) to the machine with rsync, then runs the command over key-only SSH. With `--back` it copies results home.
 - **Who accepts work.** A machine needs the `build` role, or the role named with `--role`, and it must not be marked `no-dev`.
 - **Single-slot machines** are locked per job.
+- **iPhone builds** on the Mac reuse each other's work across worktrees, and a new worktree starts from the last build. See [Fast iPhone builds](ios-builds.md), which also covers clearing old folders there.
 - **Credentials stay at home.** Don't put Kavita keys, provider credentials or household files on a builder.
 - **Room to build.** `run` refuses a machine whose home has less than `min_free_gb` free (25 GB by default). A build keeps several gigabytes of Rust, Flutter and Gradle caches, and a full disk breaks whatever else the machine runs.
 
