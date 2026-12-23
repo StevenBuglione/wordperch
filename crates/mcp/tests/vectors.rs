@@ -82,6 +82,7 @@ fn served(name: &str, request: &Value) -> (u16, String) {
         Some("Bearer <changes token>") => Caller::Agent { allow_changes: true },
         Some("Bearer <turn token>") => Caller::Turn {
             book: true,
+            passage: false,
             acts: false,
         },
         _ => return (401, rpc::UNAUTHORIZED.into()),
@@ -128,6 +129,8 @@ fn the_tool_list_is_valid_mcp() {
 
 #[test]
 fn a_turns_tools_are_named_and_titled_without_cards() {
+    assert!(!tools::turn_names(true, true).contains(&tools::PASSAGE_TOOL));
+    assert_eq!(tools::turn_title(tools::PASSAGE_TOOL), "Read the passage");
     assert_eq!(tools::turn_names(true, false).len(), 12);
     assert!(
         tools::turn_tools(true, false)
@@ -161,7 +164,18 @@ fn an_agent_is_offered_actions_only_while_the_reader_can_be_moved() {
         assert_eq!(tool.schema["additionalProperties"], false, "{}", tool.name);
     }
     let call = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"go_back","arguments":{}}}"#;
-    let ask = |acts| rpc::handle(None, false, &parse(call.as_bytes()), Caller::Turn { book: true, acts });
+    let ask = |acts| {
+        rpc::handle(
+            None,
+            false,
+            &parse(call.as_bytes()),
+            Caller::Turn {
+                book: true,
+                passage: false,
+                acts,
+            },
+        )
+    };
     assert!(matches!(ask(true), Outcome::Call(_)));
     assert!(matches!(ask(false), Outcome::Reply(Reply { body: Some(body), .. }) if body.contains("Unknown tool")));
     for allow_changes in [true, false] {

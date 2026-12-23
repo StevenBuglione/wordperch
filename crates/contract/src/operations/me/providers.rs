@@ -327,6 +327,78 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         ],
     },
     PathItem {
+        path: "/api/v2/me/ai/{provider}/agreement",
+        parameters: &[Parameter {
+            name: "provider",
+            location: Location::Path,
+            required: Some(true),
+            description: None,
+            deprecated: false,
+            schema: Schema::Json(r#"{"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}"#),
+        }],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "agreeToAiDisclosure",
+            summary: None,
+            description: Some(
+                "Records that this reader read the provider's disclosure and agreed to it, and confirmed being 18 or older if it asks. A sign-in and every task are refused with agreement_required until then, and again when the disclosure changes. Disconnecting forgets it.",
+            ),
+            public: false,
+            parameters: &[],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::AiAgreement>(),
+                }],
+            }),
+            responses: &[
+                reply("204", "Agreed", &[]),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("409"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
+        path: "/api/v2/me/ai/{provider}/answer",
+        parameters: &[Parameter {
+            name: "provider",
+            location: Location::Path,
+            required: Some(true),
+            description: None,
+            deprecated: false,
+            schema: Schema::Json(r#"{"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}"#),
+        }],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "answerAiQuestion",
+            summary: None,
+            description: Some(
+                "Keeps this reader's own answer to what the program's maker asks (#320), which WordPerch passes on when they first talk with it. Refused with agreement_changed for another version, or once the program took the answer or the reader's account already holds one. Only for the reader who may use the program's voice. Disconnecting forgets it.",
+            ),
+            public: false,
+            parameters: &[],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::AiAnswer>(),
+                }],
+            }),
+            responses: &[
+                reply("204", "Kept", &[]),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("409"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/me/ai/{provider}/handoff",
         parameters: &[Parameter {
             name: "provider",

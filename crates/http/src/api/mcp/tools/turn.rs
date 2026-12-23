@@ -17,7 +17,7 @@ use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_intelligence_api::tasks::model::Message;
 use wordperch_mcp_api::json::Json;
 use wordperch_mcp_api::rpc::{Arguments, Bad, Call};
-use wordperch_mcp_api::tools::{CARDS, CHAPTER_CHARS, MAX_CARD, MESSAGE_CHARS};
+use wordperch_mcp_api::tools::{CARDS, CHAPTER_CHARS, MAX_CARD, MESSAGE_CHARS, PASSAGE_TOOL};
 use wordperch_mcp_api::turn::{ToolEvent, TurnGrant};
 use wordperch_store::Error;
 
@@ -125,6 +125,16 @@ async fn run<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> 
                 json: books_json(&books),
                 count: Some(count),
                 summary: many(count, "book", "books"),
+                card: None,
+            })
+        }
+        PASSAGE_TOOL => {
+            admitted(api, grant).await?;
+            let passage = grant.passage.as_deref().ok_or_else(|| failure("no_passage_in_turn"))?;
+            Ok(Answer {
+                json: json!({ "text": passage, "untrusted": UNTRUSTED }).to_string(),
+                count: None,
+                summary: "The passage on screen".to_owned(),
                 card: None,
             })
         }

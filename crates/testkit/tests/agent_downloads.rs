@@ -228,7 +228,7 @@ async fn a_wrong_missing_or_oversized_download_keeps_the_running_image() {
     let wrong = reasons(update(&images, &next).await);
     assert_eq!(
         wrong,
-        ["The program could not be fetched: The download doesn't match the recipe's SHA-256, so it was thrown away"]
+        ["The program could not be fetched: The download doesn't match the recipe's checksum, so it was thrown away"]
     );
     vendor.registry.set_file("/vendor/claude", &vec![b'x'; 70_000]);
     let small = open(state.path()).downloading_at_most_for_tests(60_000);
@@ -360,7 +360,7 @@ async fn withdrawing_the_approval_stops_the_download_and_a_failure_says_why() {
     let failed = until(&host, |seen| seen.installing.is_none()).await;
     let check = failed.last_check.unwrap();
     assert_eq!(check.outcome, t::HarnessCheckOutcome::Failed);
-    assert!(check.reasons.unwrap()[0].contains("SHA-256"));
+    assert!(check.reasons.unwrap()[0].contains("checksum"));
     host.close().await;
 }
 

@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use wordperch_contract::types::{
-    MarketplaceCategory, MarketplaceItem, MarketplaceState, PluginInfo, PluginStatus, PluginUpdate, PluginUpdateKind,
+    MarketplaceCategory, MarketplaceItem, MarketplaceProgram, MarketplaceState, PluginInfo, PluginStatus, PluginUpdate,
+    PluginUpdateKind,
 };
 use wordperch_plugins_api::market::{Decision, Offer, Offers};
 
@@ -54,6 +55,21 @@ fn size(bytes: usize) -> i64 {
     i64::try_from(bytes).unwrap_or(i64::MAX)
 }
 
+fn brings(manifest: &Manifest) -> Option<MarketplaceProgram> {
+    let harness = manifest.harness.as_ref()?;
+    let supply = harness.supply.as_ref()?;
+    Some(MarketplaceProgram {
+        id: harness.program.clone(),
+        name: supply.name.clone(),
+        vendor: supply.vendor.clone(),
+        terms: supply.terms.clone(),
+        accepted: false,
+        provider: harness.program.clone(),
+        version: supply.version.clone(),
+        installed: None,
+    })
+}
+
 fn shelf_item(shelved: &Shelved) -> MarketplaceItem {
     let (entry, manifest) = (&shelved.entry, &shelved.manifest);
     MarketplaceItem {
@@ -77,7 +93,7 @@ fn shelf_item(shelved: &Shelved) -> MarketplaceItem {
         permissions: manifest.permissions.clone(),
         reviewed: true,
         registry: None,
-        program: None,
+        program: brings(manifest),
         state: MarketplaceState::Get,
         problem: None,
         asks: Vec::new(),
@@ -193,16 +209,15 @@ impl Market {
         for shelved in &stock {
             let mut item = shelf_item(shelved);
             let blocked = blocked(&blocks, shelved);
+            let mut program = shelved.connects().map(str::to_owned);
             if let Some((info, _)) = installed.remove(&item.id) {
                 let newer = Some(shelved).filter(|shelved| blocked.is_none() && newer(shelved, &info));
                 self.overlay(&mut item, &info, newer)?;
+                program = program.or_else(|| self.host.program_of(&item.id));
             } else if let Some(why) = blocked {
                 (item.state, item.problem) = (MarketplaceState::Blocked, Some(why));
             }
-            offers.push(Offer {
-                program: shelved.connects().map(str::to_owned),
-                item,
-            });
+            offers.push(Offer { program, item });
         }
         let known: Vec<String> = offers.iter().map(|offer| offer.item.id.clone()).collect();
         let all = self.registries.offered(&self.host).await?;

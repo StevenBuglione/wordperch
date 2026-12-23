@@ -80,6 +80,20 @@ fn listed(cx: &Context<'_>) -> anyhow::Result<()> {
             "ai_provider_not_found",
         )?;
     }
+    let agreed = json!({"version": "synthetic"});
+    refused(
+        &cx.client
+            .post(cx.reader(), &format!("{BASE}/nobody/agreement"), &agreed)?,
+        404,
+        "ai_provider_not_found",
+    )?;
+    let agreement = format!("{BASE}/openrouter/agreement");
+    signed_out(cx, &Method::POST, &agreement, Some(&agreed))?;
+    ensure!(
+        *first.at("disclosure") == Value::Null,
+        "nothing to agree to here: {first}"
+    );
+    cx.client.post(cx.reader(), &agreement, &agreed)?.expect(204)?;
     Ok(())
 }
 

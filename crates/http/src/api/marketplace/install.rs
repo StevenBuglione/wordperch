@@ -2,7 +2,9 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use wordperch_agents::updates::Outcome;
-use wordperch_contract::types::{AgentDownloadApproval, MarketplaceGet, MarketplaceItem, PluginChangeHow};
+use wordperch_contract::types::{
+    AgentDownloadApproval, MarketplaceGet, MarketplaceItem, MarketplaceProgram, PluginChangeHow,
+};
 use wordperch_intelligence_api::settings::{Change, OpenCodeChange, SettingsCalls as _};
 use wordperch_plugins_api::market::{Market as _, Setup, SetupState};
 use wordperch_store::now;
@@ -31,6 +33,8 @@ pub(super) async fn get<S: Services>(
     let programs = Programs::read(api).await;
     if let Some(program) = &offer.program {
         possible(&programs, program, wanted)?;
+    } else if let Some(brought) = &offer.item.program {
+        brings(&programs, brought, wanted)?;
     }
     plugins
         .market
@@ -85,6 +89,20 @@ pub(in crate::api) async fn connect<S: Services>(
     switch_on(api, provider, reader.as_deref()).await
 }
 
+fn brings(programs: &Programs, brought: &MarketplaceProgram, wanted: &MarketplaceGet) -> Result<(), Stop> {
+    if !programs.sandboxed() {
+        return Err(conflict("sandbox_unavailable", NO_SANDBOX));
+    }
+    if wanted.terms.as_deref() == Some(brought.terms.as_str()) {
+        return Ok(());
+    }
+    Err(unread(&brought.vendor))
+}
+
+fn unread(vendor: &str) -> Stop {
+    conflict("terms_needed", &format!("Read and accept {vendor}'s terms first."))
+}
+
 fn possible(programs: &Programs, program: &str, wanted: &MarketplaceGet) -> Result<(), Stop> {
     let known = programs.known(program).ok_or_else(not_found)?;
     if !programs.sandboxed() {
@@ -104,10 +122,7 @@ pub(super) fn agreed(programs: &Programs, known: &Known<'_>, terms: Option<&str>
     if terms.is_none() && programs.placed_by_owner(&recipe.id) {
         return Ok(());
     }
-    Err(conflict(
-        "terms_needed",
-        &format!("Read and accept {}'s terms first.", recipe.vendor),
-    ))
+    Err(unread(&recipe.vendor))
 }
 
 pub(super) async fn request(programs: &Programs, program: &str, terms: Option<&str>) -> Result<(), Stop> {

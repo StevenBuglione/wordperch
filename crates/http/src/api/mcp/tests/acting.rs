@@ -40,6 +40,7 @@ fn acting(world: &World, thread: Option<&str>, spoken: bool, budget: TurnBudget)
         book: Some(LANTERN.into()),
         thread: thread.map(str::to_owned),
         turn: "acting".into(),
+        passage: None,
         spoken,
         acts: true,
     };

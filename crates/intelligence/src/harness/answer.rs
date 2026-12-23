@@ -1,7 +1,9 @@
 use std::time::Duration;
 
 use tokio::time::Instant;
-use wordperch_harness_api::{AccountState, Failure, Input, Loaded, Operation, Outcome, Output, Problem, Task, Usage};
+use wordperch_harness_api::{
+    AccountState, Failure, Input, Loaded, Model, Operation, Outcome, Output, Problem, Task, Usage,
+};
 
 use super::{Program, Running};
 
@@ -27,6 +29,7 @@ pub struct Answer {
     pub usage: Usage,
     pub reference: Option<String>,
     pub account: Option<AccountState>,
+    pub models: Vec<Model>,
 }
 
 pub async fn answer(
@@ -43,6 +46,12 @@ pub async fn account(loaded: &Loaded, program: Program, limit: Duration) -> Resu
     let told = run(loaded, program, Operation::Account, limit, &Quiet).await?;
     let silent = || Failure::new(Problem::Account, "did not say which account is signed in");
     told.account.ok_or_else(silent)
+}
+
+pub async fn listed(loaded: &Loaded, program: Program, limit: Duration) -> Result<Vec<Model>, Failure> {
+    run(loaded, program, Operation::Models(None), limit, &Quiet)
+        .await
+        .map(|told| told.models)
 }
 
 async fn run(
@@ -79,6 +88,7 @@ async fn run(
                 Output::Reference(id) => answer.reference = Some(id),
                 Output::Usage(counted) => answer.usage = counted,
                 Output::Account(state) => answer.account = Some(state),
+                Output::Models(models) => answer.models = models,
                 Output::UsedTool(name) if !allowed.iter().flatten().any(|known| *known == name) => {
                     return Err(Failure::new(Problem::NotAllowed, "used a tool that isn't WordPerch's"));
                 }
@@ -90,7 +100,7 @@ async fn run(
                 | Output::Heard { .. }
                 | Output::Audio { .. }
                 | Output::Proposed { .. }
-                | Output::Models(_) => {}
+                | Output::Question(_) => {}
             }
         }
         let input = next(&mut running, until, listener).await?;

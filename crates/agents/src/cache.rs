@@ -4,6 +4,7 @@ use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use wordperch_artifacts::checksum;
 use wordperch_artifacts::download::{Downloader, Received};
 
 use crate::files::{Digests, random_name};
@@ -104,7 +105,7 @@ impl ProgramCache {
 
     pub fn read(&self, sha256: &str) -> Result<Vec<u8>, String> {
         let bytes = std::fs::read(self.folder.join(sha256)).map_err(|e| e.to_string())?;
-        if crate::sha256(&bytes) == sha256 {
+        if checksum::matches(&bytes, sha256) {
             Ok(bytes)
         } else {
             Err("A downloaded file changed on this server".to_owned())
@@ -114,7 +115,7 @@ impl ProgramCache {
     pub async fn get(&self, pin: &Pin, received: Received<'_>) -> Result<PathBuf, String> {
         let _turn = self.turn.lock().await;
         let path = self.folder.join(&pin.sha256);
-        if self.digests.of(&path).is_ok_and(|digest| digest == pin.sha256) {
+        if self.digests.matches(&path, &pin.sha256) {
             return Ok(path);
         }
         self.prepare()?;

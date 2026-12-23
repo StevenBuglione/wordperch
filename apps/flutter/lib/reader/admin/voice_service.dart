@@ -4,6 +4,7 @@ import '../../data/api/models.g.dart';
 import '../i18n/language.dart';
 import '../settings/phone_choice.dart';
 import 'common.dart';
+import 'owner_voices.dart';
 
 String voiceRefusal(ReaderStrings w, ApiFailure failure) =>
     switch (failure.code) {
@@ -207,6 +208,8 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
               ]),
             ]),
             if (service.agents.length > 1) first(c, service, page),
+            if (service.ownerVoices case final voices? when voices.isNotEmpty)
+              OwnerVoices(voices, page),
           ],
         );
       }),

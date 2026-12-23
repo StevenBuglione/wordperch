@@ -19,6 +19,9 @@ String? signInProblem(ReaderStrings words, String? code) {
     _ when about('handoff_other_reader') => words.optionsAiProblemOtherReader,
     _ when about('sign_in_failed') => words.optionsAiProblemCodeFailed,
     _ when about('sign_in_setting') => words.optionsAiProblemSetting,
+    _ when about('agreement_changed') || about('agreement_required') =>
+      words.connectTermsChanged,
+    _ when about('adults_only') => words.connectTermsAdults,
     _ when about('operator_only') => words.optionsAiProblemOperatorOnly,
     _ when code.startsWith('credential_') => words.optionsAiKeyFailed,
     _ => null,

@@ -214,7 +214,12 @@ mod tests {
 
     #[test]
     fn everything_on_the_shelf_is_reviewed_and_says_who_it_is() {
-        let shelf = Shelf::new(Some(repository()), &[]);
+        let trial = "wordperch-antigravity";
+        assert!(
+            Shelf::new(Some(repository()), &[]).package(trial).is_err(),
+            "off by default"
+        );
+        let shelf = Shelf::new(Some(repository()), &[trial.to_owned()]);
         let packages = shelf.packages().unwrap();
         let written = catalogued(&repository())["items"].as_array().unwrap().len();
         assert_eq!(packages.len(), written);
@@ -224,7 +229,11 @@ mod tests {
             assert_ne!(shelved.entry.sees.len(), 0, "{}", shelved.entry.id);
         }
         let programs: Vec<&str> = packages.iter().filter_map(Shelved::connects).collect();
-        assert_eq!(programs, ["codex", "claude", "opencode"]);
+        assert_eq!(
+            programs,
+            ["codex", "claude", "opencode"],
+            "one with its own program has no recipe here"
+        );
         assert!(shelf.blocked().is_some_and(|blocked| blocked.build));
     }
 

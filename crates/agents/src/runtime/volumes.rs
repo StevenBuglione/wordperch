@@ -8,7 +8,7 @@ use serde_json::json;
 use super::{AgentRuntime, check_provider, labels_of};
 use crate::engine::encode;
 use crate::sandbox::{LABEL, OWNER, PREFIX, PROFILE, Role, Run};
-use crate::tar;
+use crate::tar::{self, TarEntry};
 use crate::{Error, Refused};
 
 pub const VOLUME_KEY: &str = "agent-volume.key";
@@ -185,6 +185,26 @@ impl AgentRuntime {
             drop(self.remove_volume(provider, reader).await);
         }
         filled.map(|()| name)
+    }
+
+    pub async fn place_files(
+        &self,
+        provider: &str,
+        reader: &str,
+        image: &str,
+        files: &[(String, Vec<u8>)],
+    ) -> Result<(), Error> {
+        let volume = self.volume_name(provider, reader)?;
+        let folders: BTreeSet<&str> = files
+            .iter()
+            .flat_map(|(path, _)| path.match_indices('/').filter_map(|(end, _)| path.get(..end)))
+            .collect();
+        let folders = folders.into_iter().map(|path| TarEntry::new(path, None, 0o700));
+        let written = files
+            .iter()
+            .map(|(path, bytes)| TarEntry::new(path, Some(bytes.clone()), 0o600));
+        let entries: Vec<TarEntry> = folders.chain(written).collect::<Result<_, _>>()?;
+        self.fill(provider, image, &volume, &tar::write(&entries)).await
     }
 
     async fn fill(&self, provider: &str, image: &str, volume: &str, archive: &[u8]) -> Result<(), Error> {

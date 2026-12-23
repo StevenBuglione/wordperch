@@ -16,13 +16,12 @@ pub struct Bench<T> {
 impl<T: Translator> Bench<T> {
     pub fn open(spec: &HarnessSpec, operation: Operation) -> Self {
         let (launch, prompt) = match &operation {
-            Operation::Task(task) => (&spec.task, task.prompt.clone()),
-            Operation::Conversation(_) => (&spec.conversation, String::new()),
-            Operation::Account | Operation::Models(_) => (&spec.account, String::new()),
+            Operation::Task(task) => (spec.task.as_ref(), task.prompt.clone()),
+            Operation::Conversation(_) => (spec.conversation.as_ref(), String::new()),
+            Operation::Account => (spec.account.as_ref(), String::new()),
+            Operation::Models(_) => (spec.listing(), String::new()),
         };
-        let protocol = launch
-            .as_ref()
-            .map_or(Protocol::Nothing, |launch| launch.protocol.clone());
+        let protocol = launch.map_or(Protocol::Nothing, |launch| launch.protocol.clone());
         Self::with(protocol, prompt, operation)
     }
 

@@ -54,8 +54,75 @@ handle: func(input: input) -> list<output>;
     are the only parts that may vary, and `?` marks a field that may be left out. Sandbox, tool and MCP fields are
     fixed values here.
 - **`supply`** is for a program WordPerch doesn't ship a recipe for: its name, vendor and terms, the vendor's https
-  download and SHA-256 for each processor, the hosts it may reach, its limits, the tasks it offers and how readers sign
-  in. WordPerch's own three programs have no `supply`. Their [recipes](agent-recipes.md) are signed separately.
+  download and SHA-256 or SHA-512 for each processor, the hosts it may reach, its limits, the tasks it offers and how
+  readers sign in. Claude, Codex and OpenCode have no `supply`. Their [recipes](agent-recipes.md) are signed separately.
+  Since plugin API 2.2 (`"apiMinor": 2`) it may also have:
+  - `files`: JSON files WordPerch writes into the reader's volume before each sign-in, model list and answer, such as the
+    program's settings. The program can't keep a change to them between runs.
+  - `disclosure`: what the reader must read and agree to before connecting, whether they must be 18 or older, and where
+    they remove the program's access. See [agreements](#agreements).
+- **`models`**, also since 2.2, starts the program to list the models the signed-in reader may choose, with their real
+  names. The list is kept for 12 hours per reader and forgotten at sign-out. Without it, readers can't choose a model for
+  a `supply` program.
+
+### A program that talks only in its terminal
+
+Some programs offer live voice only inside their own terminal screen, on the sound device of the machine they run on. A
+harness with a `terminal` part and a `supply` runs its `conversation` under WordPerch's
+[terminal helper](../../../tools/dev/opencode/terminal). The helper is the container's first process. It gives the
+unmodified program a terminal and a sound device, and exchanges JSON lines with the translator.
+
+| Field | Meaning |
+| --- | --- |
+| `keys` | The only text that can be typed, by name. `start` and `stop` are required. No message can carry other text. |
+| `status` | The command the program runs when its state changes, and where that JSON has the state, version, permission question and transcript path. Nothing else in it leaves the container. |
+| `phrases` | Exact words on the screen, only for what the status doesn't say: voice started, stopped or refused |
+| `pages` | Screens the program may show before it's ready, such as a welcome page, with their exact words and the one key that ends each. At most one has a `box`, which belongs to [`supply.question`](#a-question-the-vendor-asks). |
+| `record`, `play` | The sound tools the program starts. The helper answers to those names, takes any rate and resamples to 24 kHz. |
+| `patienceSeconds` | How long to wait for the program before giving up with a plain message |
+| `environment`, `files`, `rules` | What a conversation adds to the program's surroundings. The files get `$toolsUrl` and `$toolsToken`, and are put back when the conversation ends. |
+
+The version in the status must be the one in `supply`. Another version ends the conversation. While the program speaks,
+its microphone is silent. The reader interrupts by tapping. A program that asks for a permission is stopped, because
+nobody can answer it.
+
+The SDK's `Call<T: Talker>` is the translator for this format. A plugin adds only what the program's states and
+transcript lines mean.
+
+`ownerOnly` limits a program's voice to one account. It has a `reason`, shown beside the switch, and one to eight
+`points` to agree to. The server refuses everyone except the reader who turned it on with
+`PUT /api/v2/admin/voice/owner/{agent}`, records which points were agreed to and turns the voice off if they change.
+
+### Agreements
+
+A disclosure is enforced by the server, not the screen. Until the reader agrees, the account shows as signed out, and a
+sign-in and every task are refused with `<provider>_agreement_required`. `POST /api/v2/me/ai/{provider}/agreement` takes
+the `version` the reader was shown, which is the SHA-256 of the program's name, vendor and disclosure, and `adult`. An
+older version is refused with `agreement_changed`, and a missing `adult` with `adults_only` where it is needed. The answer
+is kept in `reader_ai_agreement`. A changed disclosure asks again, and a confirmed sign-out deletes the answer. A TV can't
+agree for a reader.
+
+### A question the vendor asks
+
+Some programs ask something on their own first screen, such as whether the vendor may use the conversations. The answer
+is the reader's. `supply.question` holds what the page says, its links, and the choice with a sentence about where it
+applies. WordPerch shows it after the sign-in with the choice off. `POST /api/v2/me/ai/{provider}/answer` keeps the
+answer in `reader_ai_answer`, and voice is refused with `voice_question_waiting` until there is one.
+
+The helper then answers the program's page with exactly that answer. It checks the page's words, makes the box match,
+checks that nothing else changed and that the button has the focus, and reads the box again right before it presses the
+button. If any of this can't be confirmed, or a screen isn't in `pages`, the start ends within seconds. The reader gets a
+plain message, and the server's log gets the page's name and the check that failed, never what the screen showed.
+
+| State | Meaning |
+| --- | --- |
+| `waiting` | Not answered in WordPerch |
+| `given` | Answered. It is passed on at the first conversation and can still be changed. |
+| `passed` | The program took it. WordPerch can't change it any more. |
+| `elsewhere` | The program became ready without asking, because the account already holds an answer. WordPerch shows no choice of its own. |
+
+Signing out deletes the answer. So does restoring a backup, because an older answer could be a yes that was taken back.
+A changed page or question asks again.
 
 ### WordPerch's tools and the conversation
 

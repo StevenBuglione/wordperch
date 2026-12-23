@@ -35,6 +35,9 @@ program and that following the terms is their responsibility.
    print JSON lines. Turn off its own tools, its saved history and its own updates.
 2. **If it speaks the Agent Client Protocol**, delete the translator and use the SDK's:
    `wordperch_harness::translator!(wordperch_harness::acp::Acp);`
+   `Acp` expects the model and instructions in the program's own settings. For a program that takes them in the protocol,
+   wrap `Acp::over_the_protocol` instead: it sends the instructions first, picks and confirms the model, lists models and
+   refuses to start in a mode you don't name. `plugins/harnesses/antigravity` does this.
 3. **Fill in `harness.task`**: `arguments` starts the program. `$model`, `$instructions` and `$schema` are filled in. Put
    an argument that may be missing in a list of its own, such as `["--model", "$model"]`.
    **Connect WordPerch's tools.** Every task must get them, or the plugin is refused. Put `$toolsUrl` and `$toolsToken`
@@ -46,7 +49,7 @@ program and that following the terms is their responsibility.
    Send `task.prompt` whole. WordPerch keeps the conversation, and the prompt holds it, so a reader can change models
    between two messages and the next one carries on. Never resume a session the program saved itself.
 5. **Fill in `harness.supply`**:
-   - `downloads`: the vendor's own https address and the file's SHA-256, for `linux/amd64`, `linux/arm64` or both. The
+   - `downloads`: the vendor's own https address and the file's SHA-256 (or `sha512`, if the vendor publishes only that), for `linux/amd64`, `linux/arm64` or both. The
      sandbox image holds nothing else, so a program that isn't static also needs `libraries`.
    - `archiveMember`: the program's file name, if the download is a `.tar.gz`.
    - `hosts`: every host the program needs, and no other. It can't reach anything else.
@@ -55,6 +58,12 @@ program and that following the terms is their responsibility.
    - `signIn`: `NONE`, `PASTE_CODE` (the program prints an address, and the reader pastes a code back) or `DEVICE_CODE`
      (the program prints an address and a short code). Both name the `arguments` and the `host` of the sign-in page. Add
      `signOut`, and `harness.account` with a command that says who is signed in.
+   - `files`: JSON files WordPerch writes into the reader's folder before each start, such as the program's own settings.
+     Use them to turn off the program's tools and extra spending.
+   - `disclosure`: what a reader must read and agree to before connecting, and whether they must be an adult. WordPerch
+     shows it, keeps the agreement and asks again when the text changes.
+   To let readers choose a model, add `harness.models`, which starts the program and lists them. `sha512`, `files`,
+   `disclosure` and `models` need `"apiMinor": 2`.
 6. **Fill in `data`**: what is sent, to whom, what is kept, and who pays.
 7. Build, pack and check as below.
 
@@ -70,6 +79,7 @@ program and that following the terms is their responsibility.
 - A program that ends early, or prints something unreadable, is a failure and never an answer.
 - Stopping ends the session as cancelled.
 - The account check, if there is one, says who is signed in.
+- The model list, if there is one, has a name for each model.
 
 ## Build, pack and check
 

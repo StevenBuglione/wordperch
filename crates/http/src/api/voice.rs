@@ -1,6 +1,7 @@
 mod actions;
 mod agents;
 mod owner;
+mod private;
 mod sample;
 mod socket;
 
@@ -53,6 +54,7 @@ pub(super) enum Route {
     Connect,
     Disconnect,
     First,
+    Owner(String),
     Test,
 }
 
@@ -71,6 +73,9 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::POST, _) => {
             let agent = local.strip_prefix("me/voice/agents/")?.strip_suffix("/sample")?;
             super::segment(agent).map(Route::Sample)
+        }
+        (&Method::PUT, _) if local.starts_with("admin/voice/owner/") => {
+            super::segment(local.strip_prefix("admin/voice/owner/")?).map(Route::Owner)
         }
         (&Method::PUT, _) => super::segment(local.strip_prefix("me/voice/agents/")?).map(Route::Change),
         _ => None,
@@ -92,6 +97,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Connect => owner::connect(api, &mut call).await,
         Route::Disconnect => owner::disconnect(api, &call.parts).await,
         Route::First => owner::first(api, &mut call).await,
+        Route::Owner(agent) => private::change(api, &mut call, agent).await,
         Route::Test => owner::test(api, &call.parts).await,
     };
     Ok(finish(Private::After, result))

@@ -1624,6 +1624,46 @@ final class AiAction {
   };
 }
 
+final class AiAgreement {
+  const AiAgreement({
+    required this.version,
+    this.adult,
+  });
+
+  factory AiAgreement.fromJson(Json json) => AiAgreement(
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    adult: switch (json['adult']) { null => null, final v => v as bool },
+  );
+
+  final String version;
+  final bool? adult;
+
+  Json toJson() => {
+    'version': version,
+    if (adult != null) 'adult': adult!,
+  };
+}
+
+final class AiAnswer {
+  const AiAnswer({
+    required this.version,
+    required this.choice,
+  });
+
+  factory AiAnswer.fromJson(Json json) => AiAnswer(
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    choice: switch (json['choice']) { final v? => v as bool, _ => throw const FormatException('choice') },
+  );
+
+  final String version;
+  final bool choice;
+
+  Json toJson() => {
+    'version': version,
+    'choice': choice,
+  };
+}
+
 final class AiBookSpace {
   const AiBookSpace({
     required this.book,
@@ -1758,6 +1798,8 @@ final class AiConnection {
     this.reason,
     this.harness,
     this.monogram,
+    this.disclosure,
+    this.question,
   });
 
   factory AiConnection.fromJson(Json json) => AiConnection(
@@ -1774,6 +1816,8 @@ final class AiConnection {
     reason: switch (json['reason']) { null => null, final v => v as String },
     harness: switch (json['harness']) { null => null, final v => v as String },
     monogram: switch (json['monogram']) { null => null, final v => v as String },
+    disclosure: switch (json['disclosure']) { null => null, final v => AiDisclosure.fromJson(v as Json) },
+    question: switch (json['question']) { null => null, final v => AiQuestion.fromJson(v as Json) },
   );
 
   final String provider;
@@ -1789,6 +1833,8 @@ final class AiConnection {
   final String? reason;
   final String? harness;
   final String? monogram;
+  final AiDisclosure? disclosure;
+  final AiQuestion? question;
 
   Json toJson() => {
     'provider': provider,
@@ -1804,6 +1850,8 @@ final class AiConnection {
     if (reason != null) 'reason': reason!,
     if (harness != null) 'harness': harness!,
     if (monogram != null) 'monogram': monogram!,
+    if (disclosure != null) 'disclosure': disclosure!.toJson(),
+    if (question != null) 'question': question!.toJson(),
   };
 }
 
@@ -1860,6 +1908,38 @@ final class AiContext {
     if (upToChapter != null) 'upToChapter': upToChapter!,
     if (quote != null) 'quote': quote!,
     if (locator != null) 'locator': locator!,
+  };
+}
+
+final class AiDisclosure {
+  const AiDisclosure({
+    required this.version,
+    required this.adultsOnly,
+    required this.points,
+    this.manage,
+    required this.agreed,
+  });
+
+  factory AiDisclosure.fromJson(Json json) => AiDisclosure(
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    adultsOnly: switch (json['adultsOnly']) { final v? => v as bool, _ => throw const FormatException('adultsOnly') },
+    points: switch (json['points']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('points') },
+    manage: switch (json['manage']) { null => null, final v => v as String },
+    agreed: switch (json['agreed']) { final v? => v as bool, _ => throw const FormatException('agreed') },
+  );
+
+  final String version;
+  final bool adultsOnly;
+  final List<String> points;
+  final String? manage;
+  final bool agreed;
+
+  Json toJson() => {
+    'version': version,
+    'adultsOnly': adultsOnly,
+    'points': points,
+    if (manage != null) 'manage': manage!,
+    'agreed': agreed,
   };
 }
 
@@ -2426,6 +2506,91 @@ final class AiPart {
     if (code != null) 'code': code!,
     if (message != null) 'message': message!,
     if (retryable != null) 'retryable': retryable!,
+  };
+}
+
+enum AiQuestionState {
+  waiting('waiting'),
+  given('given'),
+  passed('passed'),
+  elsewhere('elsewhere');
+
+  const AiQuestionState(this.wire);
+  final String wire;
+
+  static AiQuestionState fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown AiQuestionState: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class AiQuestion {
+  const AiQuestion({
+    required this.version,
+    required this.vendor,
+    required this.points,
+    required this.links,
+    required this.label,
+    required this.about,
+    required this.reach,
+    required this.state,
+    this.choice,
+  });
+
+  factory AiQuestion.fromJson(Json json) => AiQuestion(
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    vendor: switch (json['vendor']) { final v? => v as String, _ => throw const FormatException('vendor') },
+    points: switch (json['points']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('points') },
+    links: switch (json['links']) { final v? => [for (final e in v as List) AiQuestionLink.fromJson(e as Json)], _ => throw const FormatException('links') },
+    label: switch (json['label']) { final v? => v as String, _ => throw const FormatException('label') },
+    about: switch (json['about']) { final v? => v as String, _ => throw const FormatException('about') },
+    reach: switch (json['reach']) { final v? => v as String, _ => throw const FormatException('reach') },
+    state: switch (json['state']) { final v? => AiQuestionState.fromJson(v), _ => throw const FormatException('state') },
+    choice: switch (json['choice']) { null => null, final v => v as bool },
+  );
+
+  final String version;
+  final String vendor;
+  final List<String> points;
+  final List<AiQuestionLink> links;
+  final String label;
+  final String about;
+  final String reach;
+  final AiQuestionState state;
+  final bool? choice;
+
+  Json toJson() => {
+    'version': version,
+    'vendor': vendor,
+    'points': points,
+    'links': [for (final e in links) e.toJson()],
+    'label': label,
+    'about': about,
+    'reach': reach,
+    'state': state.toJson(),
+    if (choice != null) 'choice': choice!,
+  };
+}
+
+final class AiQuestionLink {
+  const AiQuestionLink({
+    required this.label,
+    required this.address,
+  });
+
+  factory AiQuestionLink.fromJson(Json json) => AiQuestionLink(
+    label: switch (json['label']) { final v? => v as String, _ => throw const FormatException('label') },
+    address: switch (json['address']) { final v? => v as String, _ => throw const FormatException('address') },
+  );
+
+  final String label;
+  final String address;
+
+  Json toJson() => {
+    'label': label,
+    'address': address,
   };
 }
 
@@ -10220,6 +10385,70 @@ final class Owner {
   };
 }
 
+final class OwnerVoice {
+  const OwnerVoice({
+    required this.id,
+    required this.name_,
+    required this.provider,
+    required this.reason,
+    required this.points,
+    required this.version,
+    required this.on,
+    required this.yours,
+  });
+
+  factory OwnerVoice.fromJson(Json json) => OwnerVoice(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    provider: switch (json['provider']) { final v? => v as String, _ => throw const FormatException('provider') },
+    reason: switch (json['reason']) { final v? => v as String, _ => throw const FormatException('reason') },
+    points: switch (json['points']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('points') },
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
+    yours: switch (json['yours']) { final v? => v as bool, _ => throw const FormatException('yours') },
+  );
+
+  final String id;
+  final String name_;
+  final String provider;
+  final String reason;
+  final List<String> points;
+  final String version;
+  final bool on;
+  final bool yours;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+    'provider': provider,
+    'reason': reason,
+    'points': points,
+    'version': version,
+    'on': on,
+    'yours': yours,
+  };
+}
+
+final class OwnerVoiceChange {
+  const OwnerVoiceChange({
+    required this.on,
+    this.agreed,
+  });
+
+  factory OwnerVoiceChange.fromJson(Json json) => OwnerVoiceChange(
+    on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
+    agreed: switch (json['agreed']) { null => null, final v => v as String },
+  );
+
+  final bool on;
+  final String? agreed;
+
+  Json toJson() => {
+    'on': on,
+    if (agreed != null) 'agreed': agreed!,
+  };
+}
+
 final class Passage {
   const Passage({
     required this.text,
@@ -16932,6 +17161,8 @@ enum VoiceAvailabilityCode {
   codexVoiceOff('codex_voice_off'),
   codexVoiceUnavailable('codex_voice_unavailable'),
   voiceUnavailable('voice_unavailable'),
+  voiceProgramOff('voice_program_off'),
+  voiceOwnerOnly('voice_owner_only'),
   voiceConsentRequired('voice_consent_required'),
   signedOut('signed_out'),
   voiceOff('voice_off');
@@ -17559,6 +17790,7 @@ final class VoiceService {
     required this.voices,
     this.agent,
     required this.agents,
+    this.ownerVoices,
   });
 
   factory VoiceService.fromJson(Json json) => VoiceService(
@@ -17569,6 +17801,7 @@ final class VoiceService {
     voices: switch (json['voices']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('voices') },
     agent: switch (json['agent']) { null => null, final v => v as String },
     agents: switch (json['agents']) { final v? => [for (final e in v as List) VoiceAgentName.fromJson(e as Json)], _ => throw const FormatException('agents') },
+    ownerVoices: switch (json['ownerVoices']) { null => null, final v => [for (final e in v as List) OwnerVoice.fromJson(e as Json)] },
   );
 
   final String address;
@@ -17578,6 +17811,7 @@ final class VoiceService {
   final List<String> voices;
   final String? agent;
   final List<VoiceAgentName> agents;
+  final List<OwnerVoice>? ownerVoices;
 
   Json toJson() => {
     'address': address,
@@ -17587,6 +17821,7 @@ final class VoiceService {
     'voices': voices,
     if (agent != null) 'agent': agent!,
     'agents': [for (final e in agents) e.toJson()],
+    if (ownerVoices != null) 'ownerVoices': [for (final e in ownerVoices!) e.toJson()],
   };
 }
 

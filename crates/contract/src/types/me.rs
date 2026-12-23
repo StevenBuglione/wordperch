@@ -16,8 +16,9 @@ pub use agent_tokens::{
     AgentActivity, AgentToken, AgentTokenChange, AgentTokenCreated, AgentTokenInput, AgentTokenList,
 };
 pub use ai_connections::{
-    AiAccount, AiAccountState, AiCode, AiConnection, AiConnectionMethod, AiConnectionState, AiConnections,
-    AiDisconnected, AiHandoff, AiHandoffRedeem, AiSignInProgress, AiSignInProgressState, AiSignInStarted,
+    AiAccount, AiAccountState, AiAgreement, AiAnswer, AiCode, AiConnection, AiConnectionMethod, AiConnectionState,
+    AiConnections, AiDisclosure, AiDisconnected, AiHandoff, AiHandoffRedeem, AiQuestion, AiQuestionLink,
+    AiQuestionState, AiSignInProgress, AiSignInProgressState, AiSignInStarted,
 };
 pub use ai_models::{
     AiModel, AiModelAccount, AiModelChoice, AiModelFavorites, AiModels, ConsentChange, ConsentTerms,
@@ -69,6 +70,8 @@ pub use sign_in::{
 pub(super) fn register_ai(registry: &mut crate::wire::Registry) {
     registry.include::<AiAccount>();
     registry.include::<AiAction>();
+    registry.include::<AiAgreement>();
+    registry.include::<AiAnswer>();
     registry.include::<AiBookSpace>();
     registry.include::<AiCode>();
     registry.include::<AiConnection>();

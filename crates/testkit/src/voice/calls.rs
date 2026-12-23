@@ -98,7 +98,8 @@ fn event(output: Output) -> Option<Event> {
         | Output::UsedTool(_)
         | Output::Usage(_)
         | Output::Account(_)
-        | Output::Models(_) => None,
+        | Output::Models(_)
+        | Output::Question(_) => None,
     }
 }
 

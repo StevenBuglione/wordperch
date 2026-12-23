@@ -4,6 +4,7 @@ impl Tools {
     pub fn known(&self, shown: &str) -> Option<&str> {
         let bare = [
             format!("mcp__{}__", self.server),
+            format!("mcp_{}_", self.server),
             format!("{}_", self.server),
             format!("{}.", self.server),
             format!("{}/", self.server),

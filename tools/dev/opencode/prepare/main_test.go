@@ -75,12 +75,30 @@ func TestOnlyFilesAndFoldersInsideTheProfileAreUnpacked(t *testing.T) {
 		"outside":   {Name: "../outside", Typeflag: tar.TypeReg, Mode: 0o600},
 		"absolute":  {Name: "/outside", Typeflag: tar.TypeReg, Mode: 0o600},
 		"link":      {Name: "link", Typeflag: tar.TypeSymlink, Linkname: "/etc/passwd"},
-		"replaced":  {Name: "folder/auth.json", Typeflag: tar.TypeReg, Mode: 0o600},
 		"too large": {Name: "large", Typeflag: tar.TypeReg, Mode: 0o600, Size: unpackLimit + 1},
 	} {
 		if err := unpack(unpackArguments, archiveOf(t, entry), to); err == nil {
 			t.Fatalf("%s was unpacked", name)
 		}
+	}
+	outside := filepath.Join(t.TempDir(), "kept")
+	if err := errors.Join(os.WriteFile(outside, []byte("kept"), 0o600), os.Remove(filepath.Join(to, "folder/auth.json")),
+		os.Symlink(outside, filepath.Join(to, "folder/auth.json"))); err != nil {
+		t.Fatal(err)
+	}
+	again := func() *tar.Header {
+		return &tar.Header{Name: "folder/auth.json", Typeflag: tar.TypeReg, Mode: 0o600, Size: 3}
+	}
+	if err := unpack(unpackArguments, archiveOf(t, *again()), to); err != nil {
+		t.Fatal(err)
+	}
+	info, err = os.Lstat(filepath.Join(to, "folder/auth.json"))
+	kept, _ := os.ReadFile(outside)
+	if err != nil || !info.Mode().IsRegular() || string(kept) != "kept" {
+		t.Fatalf("the earlier file was followed: %v %v %q", info, err, kept)
+	}
+	if err := unpack(unpackArguments, archiveOf(t, *again(), *again()), to); err == nil {
+		t.Fatal("a path was unpacked twice")
 	}
 	for _, args := range [][]string{nil, {"-x"}, {"-c", "-f", "-", "-C", profile}, {"-x", "-f", "-", "-C", "/"}} {
 		if err := unpack(args, archiveOf(t), to); err == nil {

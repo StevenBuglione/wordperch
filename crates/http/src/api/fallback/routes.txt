@@ -30,6 +30,9 @@ health
           (method:DELETE) *
           first
             (method:PUT) *
+          owner
+            {agent}
+              (method:PUT) *
           test
             (method:POST) *
         library
@@ -369,6 +372,10 @@ health
               (method:POST) *
               redeem
                 (method:POST) *
+            agreement
+              (method:POST) *
+            answer
+              (method:POST) *
             (method:DELETE) *
             consent
               (method:GET) *

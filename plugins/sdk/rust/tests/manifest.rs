@@ -41,7 +41,7 @@ fn every_rule_has_its_words() {
             "id must be lowercase words separated by dots or dashes",
             "name must be 1 to 60 characters",
             "version must be semantic, such as 1.2.0",
-            "built for plugin API 2.3; this server provides 2.1",
+            "built for plugin API 2.3; this server provides 2.2",
             "description is limited to 400 characters",
             "unknown permission 'network:localhost'",
             "unknown permission 'events:book.read'",
@@ -212,6 +212,12 @@ fn a_harness_names_its_program_and_messages_and_asks_for_nothing_else() {
         problems(&json.to_string())
     };
     assert_eq!(manifest(|_| {}), Vec::<String>::new());
+    assert_eq!(
+        manifest(|m| m["harness"]["models"] = m["harness"]["task"].clone()),
+        [
+            "harness.models, terminal and ownerOnly, and sha512, files and disclosure in harness.supply, need \"apiMinor\": 2"
+        ]
+    );
     assert_eq!(
         manifest(|m| m["permissions"] = serde_json::json!(["storage"])),
         ["a harness plugin asks for no permissions or service and provides nothing else"]

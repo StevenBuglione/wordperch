@@ -58,7 +58,7 @@ pub(super) async fn round<S: Services>(api: &Arc<Api<S>>, at: i64, failed: &mut 
     if !plugins.market.automatic().unwrap_or(false) || !quiet(api, at).await {
         return false;
     }
-    if updates::automatic(api, &plugins, failed).await.is_err() {
+    if Box::pin(updates::automatic(api, &plugins, failed)).await.is_err() {
         tracing::warn!("the overnight updates stopped early");
     }
     true

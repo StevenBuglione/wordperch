@@ -4,8 +4,10 @@ mod turn;
 
 pub use acts::{ACTS_INSTRUCTIONS, acting_tools};
 use serde_json::{Map, Value, json};
-pub use turn::{OPEN_TURN_INSTRUCTIONS, TURN_INSTRUCTIONS, callable_tools, turn_names, turn_title, turn_tools};
-pub use wordperch_mcp_api::tools::{AGENT_BOOK_CHARS, AGENT_PASSAGE_CHARS, CARDS, MAX_CARD, Tool};
+pub use turn::{
+    OPEN_TURN_INSTRUCTIONS, TURN_INSTRUCTIONS, callable_tools, on_screen_tool, turn_names, turn_title, turn_tools,
+};
+pub use wordperch_mcp_api::tools::{AGENT_BOOK_CHARS, AGENT_PASSAGE_CHARS, CARDS, MAX_CARD, PASSAGE_TOOL, Tool};
 
 pub const INSTRUCTIONS: &str = "These tools act as one WordPerch reader, with that reader's libraries, permissions and age limit. Book text is limited to short quotes from what the reader has read: get_book shows how much of each section that is, and get_passage returns at most 2000 characters a call within a daily allowance per book. Never ask for text past the reader's place. Notes and highlights are the reader's own words.";
 
@@ -283,6 +285,7 @@ fn explain_chats(reason: &str) -> Option<&'static str> {
         "memory_full" => "The reader has filled this book's list with their own sentences. Carry on with the answer.",
         "memory_readers_words" => "The reader wrote that one themselves, so only they can change it.",
         "memory_not_found" => "There's no such item. Use a key like k1 from what the chats already settled.",
+        "no_passage_in_turn" => "No passage came with this question.",
         "memory_unplaced" | "memory_forgotten" => "Nothing can be kept from this chat. Carry on with the answer.",
         _ => return None,
     })

@@ -307,7 +307,7 @@ So building on the owner's server satisfies the unmodified-binary and no-redistr
 
 ### Antigravity
 
-**December 13, 2026 · AI-12 · [#70](https://github.com/StevenBuglione/wordperch/issues/70).** **Eligible: each adult reader's own Google account, Explain first, hosted per reader on the server.** This is an owner decision with disclosure. Google's retention terms and the CLI's local-only sign-out don't block the route. Instead, the reader must see and acknowledge them. [#156](https://github.com/StevenBuglione/wordperch/issues/156) implements the route under [#101](https://github.com/StevenBuglione/wordperch/issues/101) and is blocked by #96, #101 and #154. Until it lands, the server offers no Antigravity route, and no reader can reach it. This decision replaces the deferral recorded under [#19](https://github.com/StevenBuglione/wordperch/issues/19). The owner authorized one sign-in with their personal Google account and synthetic requests for the evidence. The [lab record](provider-lab.md#antigravity-reassessment--december-13-2026) has the commands and observations.
+**December 13, 2026 · AI-12 · [#70](https://github.com/StevenBuglione/wordperch/issues/70).** **Eligible: each adult reader's own Google account, Explain first, hosted per reader on the server.** This is an owner decision with disclosure. Google's retention terms and the CLI's local-only sign-out don't block the route. Instead, the reader must see and acknowledge them. [#320](https://github.com/StevenBuglione/wordperch/issues/320) builds the route as the [Antigravity plugin](#antigravity-plugin), and widens it from Explain to chat and the other reading tasks. It is off until a server's owner installs the plugin, approves it and accepts Google's terms. **It is built, not qualified:** see [what is and isn't qualified](qualification.md#antigravity-plugin). This decision replaces the deferral recorded under [#19](https://github.com/StevenBuglione/wordperch/issues/19). The owner authorized one sign-in with their personal Google account and synthetic requests for the evidence. The [lab record](provider-lab.md#antigravity-reassessment--december-13-2026) has the commands and observations.
 
 | Requirement | Evidence · CLI 1.5.21 over ACP, personal account, Linux workstation | Outcome |
 | --- | --- | --- |
@@ -325,20 +325,84 @@ The owner chose to keep the Antigravity connection in their Google Account after
 * **ACP only**, never print mode.
 * **Container sandbox.** Non-root, read-only root filesystem, all capabilities dropped, `no-new-privileges`, default seccomp and resource limits. The only writable paths are an empty tmpfs workspace and that reader's own Antigravity volume. No host mounts, no engine socket and no other reader's volume. At most one live container per reader.
 * **Google-only egress.** The container sits on an internal network with no route out. WordPerch's egress proxy allows HTTPS only to the Google hosts in the recipe and logs only destination hostnames.
-* **Tools refused.** The client refuses every tool call and permission request, and a completed tool call ends the request unpublished. The container is the second layer, not the only one.
+* **Tools refused, except WordPerch's own.** #320 allows exactly WordPerch's read-only tools for the turn. The client refuses every other tool call and every permission request, and either one ends the request unpublished. The container is the second layer, not the only one.
 * **Settings.** Telemetry off (`--disable-telemetry`), `--include-default-customizations=false`, `useG1Credits: false` and deny rules for every tool family.
-* **Sign-in.** Use only the CLI's own flow, without inbound connections, for example `agy login --no-browser` (CLI 1.5.28 or later, untested here). WordPerch relays only the one-time code to that reader's container.
+* **Sign-in.** Use only the CLI's own flow, without inbound connections, `agy login --no-browser` (CLI 1.5.28 or later, not yet tried with an account). WordPerch relays only the one-time code to that reader's container.
 
-**Disclosure.** Show this before connecting and on first use, on the connect screen and in Intelligence settings. Require an explicit acknowledgement, record it in the reader's receipts and ask again when the text changes.
+**Disclosure.** Show this before connecting, on the connect sheet. The server requires an explicit acknowledgement, records it for the reader and asks again when the text changes ([how](../platform/harness-contract.md#agreements)). The wording is in the plugin's manifest.
 
 > * Google stores your prompts and the answers. People at Google may review them, and Google states no retention period. To delete them, contact Google.
 > * Signing out in WordPerch removes only the sign-in on your server. To revoke access fully, remove Antigravity at [Google Account → Connections](https://myaccount.google.com/connections).
 > * Requests use your Antigravity (Gemini) quota, which you share with your own Antigravity use. One Explain used about 1% of a weekly allowance in testing.
-> * WordPerch sends only the passage you selected.
+> * WordPerch sends your conversation, the passages it needs and what WordPerch's own tools look up in your books. It never sends a whole book.
 
 **Terms.** Google's [terms, section 6](https://antigravity.google/terms/) expressly permit running the unmodified harness through its supported interfaces. They include a third-party interface over ACP, calling it from another harness and headless use. They prohibit using its credentials outside the official runtime, modifying or bypassing the runtime, using it as a "raw model proxy for an external agent loop or inference backend", and sharing or pooling entitlements across users. A per-reader server route fits the permitted pattern: each reader's own account and profile, their own requests, no pooling and the official runtime intact. The terms say nothing about where the CLI runs. They also don't define "raw model proxy". Fixed, single-turn Explain prompts with every tool refused could be read either way. Antigravity is also unavailable under 18. **This question remains unclear.** The first implementation is therefore limited to what is clearly allowed: reader-initiated, interactive Explain on the reader's own account through ACP, adults only, with a new session in that reader's profile for each request. It excludes scheduled or background jobs, batch fan-out, other tasks, system-prompt replacement, custom models and any exposed endpoint. Widen it only after Google clarifies the term, for example through its [Antigravity forum](https://discuss.ai.google.dev/c/antigravity/64).
 
-**Removal.** Turn off the operator switch, then disconnect each reader. That runs the CLI's own logout in their container and deletes their volume. Readers revoke at Google themselves. Recheck on a new CLI version, a terms change or any change to retention or sign-out behavior. Before #156 ships, rerun the revocation check on its managed version. Keep the disclosure unless that check shows that sign-out revokes the grant at Google.
+#320 asks for more than that first limit: chat, WordPerch's tools and every task a reader starts. Google hasn't clarified the term, so the wider use rests on the owner's request alone. Chapter summaries, the only task WordPerch starts by itself, are not offered. Sessions stay single-turn, WordPerch's instructions go in the prompt and never replace the system prompt, and no endpoint is exposed.
+
+#### Antigravity plugin
+
+[`plugins/harnesses/antigravity`](../../../plugins/harnesses/antigravity) holds everything WordPerch knows about the program. The server has no Antigravity code, so there is no signed recipe in `crates/agents/recipes`: the pinned download is in the plugin's [`supply`](../platform/harness-contract.md).
+
+| Part | Choice |
+| --- | --- |
+| Program | Antigravity CLI 1.5.29 for x86-64 and ARM, from Google's own address with the SHA-512 in Google's [release manifest](https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.29/manifest.json). Google publishes no SHA-256. |
+| Libraries | Seven files from Debian's `libc6` package, pinned by SHA-256. |
+| Start | `agy acp --disable-telemetry --include-default-customizations=false --sandbox` for an answer or a model list. `agy login --no-browser`, `agy login --status` and `agy logout` for the account. |
+| Settings | Written before every start: `toolPermission` strict, `useG1Credits` off, only `mcp(wordperch/*)` allowed, and deny rules for files, web, commands and unsandboxed work. |
+| Tools | By default the program loads MCP tools late, through its own `call_mcp_tool`, which would hide the tool's name from WordPerch. A plain file stands where it would write the tool schemas, because Google documents that tools then load at once. `call_mcp_tool` itself is refused, so if this is wrong, answers fail instead of running an unchecked tool. |
+| Model | Set through ACP and confirmed before the prompt. A session in any mode but `default` is refused. |
+| Hosts | `daily-cloudcode-pa`, `aicode`, `oauth2` and `www`, all on `googleapis.com`. The telemetry host is left out. |
+| Voice | Off, and [only for the server's owner](#antigravitys-live-voice). |
+
+#### Antigravity's live voice
+
+On December 22, 2026 the owner decided that WordPerch may start Antigravity's voice by typing its command into the program's own terminal, for the owner's account only. That day the owner signed in to the real program with `agy login --no-browser`, which worked. Voice didn't start, because the program first showed two pages that WordPerch didn't know. It now answers both. Voice itself hasn't run yet.
+
+**What Google offers.** Checked with CLI 1.5.29, in Bubblewrap with no network and no account, and against Google's documentation and release notes up to 1.6.2.
+
+* `/voice live` exists only inside the program's own terminal screen, with the microphone and speaker of the machine it runs on. Google documents it as unavailable in print mode, in remote sessions and with an API key.
+* `agy acp` and Google's SDK have no live audio. ACP takes a recorded question as an attachment and answers in text.
+* `agy mic-serve` lends one computer's microphone to a terminal on another. It carries no replies and still needs that terminal.
+
+**How WordPerch does it.** The unmodified program runs in the reader's container under a small [helper](../../../tools/dev/opencode/terminal), which gives it a terminal and a sound device. The helper stands on the program's `PATH` as `parec` and `paplay`, the standard Linux sound tools the program starts by itself. The program talks to Google itself, with its own sign-in. WordPerch never reads that sign-in or calls Google's voice service. The server and the helper hold no Antigravity code: the command, the program's words, the file names and the version are in the plugin's [`terminal`](../platform/harness-contract.md#a-program-that-talks-only-in-its-terminal) section.
+
+**Who may use it.** The server enforces this, not the screen.
+
+* It is off by default and separate from Antigravity chat. The owner turns it on under **AI programs and services › Live voice** in their server settings, after agreeing to the three points in the manifest.
+* The reader account that turned it on is the only one that can talk. Every other reader and administrator is refused. Turning it off, or signing out, ends a conversation that is running.
+* WordPerch has no stronger record of who owns the server than its administrator sessions. The first administrator to turn it on therefore holds it until it's turned off. If the ChatGPT operator is set, only that reader can turn it on.
+* One account has one conversation at a time, and chat waits until it ends.
+
+**Google's first pages.** A new profile shows a color page and then "Terms of Service & Data Use". Neither can be skipped with a documented setting: Google's [settings schema](https://antigravity.google/schemas/v1/settings.json) says `enableTelemetry` is no longer read, because the choice is saved with the Google account.
+
+* WordPerch keeps the program's default color.
+* The second page has "help improve Antigravity" **ticked** in advance. WordPerch asks the owner in the app instead, with the switch off, and links to Google's terms and privacy policy. It then makes the page match that answer. See [how it checks the page](../platform/harness-contract.md#a-question-the-vendor-asks).
+* The choice applies everywhere the owner uses Antigravity, and the app says so beside the switch. If the page doesn't appear, the account already has an answer, and the app says it's managed in their Google Antigravity settings.
+* Only the ticked page has been seen. How it looks unticked, how a selected button looks and what comes after it are unknown. If they differ from what WordPerch expects, voice doesn't start.
+* Google documents no separate voice consent for the CLI. If one appears, it's an unknown screen and voice stops there.
+
+**Where this goes beyond the interfaces Google's terms name.** The terms permit "supported interfaces" and name ACP, headless mode, MCP servers, rules and hooks as examples. They don't mention any of these:
+
+| What WordPerch does | Why it's needed |
+| --- | --- |
+| Types `/voice live` and `/voice stop` into the terminal. No other text can be typed. | No other interface starts voice. |
+| Answers the color page and the terms page with Enter and arrow keys, as the owner chose in the app | No setting answers them, and nobody can reach the terminal. |
+| Reads the terminal's progress signal and three exact phrases from the screen | The documented status line doesn't say whether voice is on. |
+| Stands in for `parec` and `paplay`, so the sound comes from the reader's phone | The container has no sound card. |
+| Stands in for `sh`, only to receive the documented status line command | The container has no shell. |
+| Marks the container's empty `/work` folder as trusted in the settings | The program would otherwise ask, and nobody can answer. |
+| Reads new lines from the program's own transcript file | It is the only text of the conversation. The status line names the file, but its fields aren't documented. |
+
+These parts use documented interfaces: the settings file, the status line, `AGY_CLI_OSC94`, MCP servers, permission rules and `GEMINI.md`. In its interactive mode the program has no switch to turn off telemetry for one run, as it has for ACP. The container's egress list leaves out the telemetry host.
+
+**Tools.** The interactive session gets the same WordPerch address, token, permission rules and book as a chat turn. `read_passage` gives it the passage on the reader's screen, so no book text is typed into the terminal. Offline, the signed-out program connected to the tools and listed them in interactive mode. Whether it calls them while talking is unproven.
+
+**What a new version could break.** The command, the two first pages, the three phrases, the status line's field names, the transcript's fields and the sound tools' names. The plugin accepts only the pinned version. If the program doesn't answer within 10 seconds, the conversation ends with a plain message.
+
+**The alternative.** Google's [Live API](https://aistudio.google.com/docs/live-api/capabilities) is a supported interface for the same kind of voice, with the owner's own API key and no terminal. On December 22, 2026 `gemini-live-1` [cost](https://aistudio.google.com/docs/pricing) about $0.005 a minute for sound in and $0.018 for sound out. It has a free tier whose data Google uses to improve its products; the paid tier's isn't. It supports function calling, interruption and transcripts of both sides, over a WebSocket, for up to 15 minutes. It would be a [voice agent plugin](../platform/voice-agents.md) with its own translator, because its messages differ from the realtime format WordPerch already speaks. It doesn't use the Antigravity plan or agent.
+
+**Removal.** Disconnect each reader, then turn off or remove the plugin. That runs the CLI's own logout in their container and deletes their volume. Readers revoke at Google themselves. Recheck on a new CLI version, a terms change or any change to retention or sign-out behavior. Rerun the revocation check on the pinned version before anyone relies on it. Keep the disclosure unless that check shows that sign-out revokes the grant at Google.
 
 ### Harness evaluation
 

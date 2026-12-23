@@ -148,15 +148,20 @@ impl World {
     }
 
     fn mint(&self, book: Option<&str>, thread: Option<&str>, turn: &str, budget: TurnBudget) -> String {
-        let events = Arc::clone(&self.events);
         let asked = TurnFor {
             reader: "r1".into(),
             book: book.map(str::to_owned),
             thread: thread.map(str::to_owned),
             turn: turn.into(),
+            passage: None,
             spoken: false,
             acts: false,
         };
+        self.minted(asked, budget)
+    }
+
+    fn minted(&self, asked: TurnFor, budget: TurnBudget) -> String {
+        let events = Arc::clone(&self.events);
         let listener = Box::new(move |event| events.lock().unwrap().push(event));
         self.api.turns.mint(asked, budget, listener).unwrap()
     }
@@ -354,6 +359,42 @@ async fn a_turn_stops_at_its_budget_and_when_ai_loses_the_book() {
     for tool in ["list_chapters", "search_library", "read_conversation"] {
         assert_eq!(world.refused(&token, tool, json!({})).await, "permission_denied");
     }
+}
+
+#[tokio::test]
+async fn a_conversation_reads_the_passage_it_began_on() {
+    let world = World::new();
+    let chat = world.mint(Some(LANTERN), Some("t1"), "a", PLENTY);
+    assert_eq!(
+        world.refused(&chat, "read_passage", json!({})).await,
+        "no_passage_in_turn"
+    );
+    let asked = TurnFor {
+        reader: "r1".into(),
+        book: Some(LANTERN.into()),
+        thread: None,
+        turn: "talk".into(),
+        passage: Some("The key hung by the river.".into()),
+        spoken: true,
+        acts: false,
+    };
+    let talk = world.minted(asked, PLENTY);
+    let list = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"});
+    let named = |body: &Value| {
+        let tools = body["result"]["tools"].as_array().unwrap().iter();
+        tools.filter(|tool| tool["name"] == "read_passage").count()
+    };
+    assert_eq!(named(&world.rpc(&talk, &list).await.1), 1);
+    assert_eq!(named(&world.rpc(&chat, &list).await.1), 0);
+    let told = world.told(&talk, "read_passage", json!({})).await;
+    assert_eq!(told["text"], "The key hung by the river.");
+    assert!(told["untrusted"].is_string());
+    let private = "INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES('r1',?,1,1)";
+    world.db.execute(private, [LANTERN]).unwrap();
+    assert_eq!(
+        world.refused(&talk, "read_passage", json!({})).await,
+        "book_private_from_ai"
+    );
 }
 
 #[tokio::test]

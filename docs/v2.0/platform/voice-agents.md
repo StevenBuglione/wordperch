@@ -7,16 +7,17 @@ Talk is a live voice conversation about the passage on the reader's screen. A **
 with. WordPerch has one contract for all of them, so the screens, consent, limits and receipts don't depend on which one
 answers.
 
-## Three ways to add one
+## Four ways to add one
 
 | Way | Who supplies it | What it needs |
 | --- | --- | --- |
 | **A harness with its own voice**, such as Codex | A [harness plugin](harness-contract.md) whose program can hold a conversation | The reader's sign-in to that program |
+| **A program that talks only in its own terminal**, such as Antigravity | A harness plugin with a [`terminal`](harness-contract.md#a-program-that-talks-only-in-its-terminal) part. It may be limited to the owner's account. | The reader's sign-in to that program |
 | **The owner's voice service** | The owner enters an address, an optional key, a model and voices under Admin › AI and X-Ray › Live voice | A service that speaks the common realtime events over a WebSocket, whether at home or online |
 | **A voice agent plugin** | A plugin that translates another format | The owner approves it and enters its service's address |
 
 A plugin is only needed when the service's format isn't supported already. The built-in realtime format is itself an
-included plugin, [`plugins/voice-agents/realtime`](../../../plugins/voice-agents/realtime), so the second and third ways
+included plugin, [`plugins/voice-agents/realtime`](../../../plugins/voice-agents/realtime), so the last two ways
 are the same code path.
 
 ## The contract
@@ -305,6 +306,7 @@ Changes only add. Apps that don't ask for numbers get the same messages as befor
 | `GET /api/v2/me/voice` | Kept for older apps. It still uses the published `codex_voice_…` codes. |
 | `GET`, `PUT`, `DELETE /api/v2/admin/voice` | The owner's service |
 | `PUT /api/v2/admin/voice/first` | The agent for readers who haven't picked one |
+| `PUT /api/v2/admin/voice/owner/{agent}` | Turns an [owner-only voice](harness-contract.md#a-program-that-talks-only-in-its-terminal) on for the administrator's own reader account, or off for everyone |
 | `POST /api/v2/admin/voice/test` | One typed question about a made-up sentence. It uses no microphone and no book. |
 
 ## Limits

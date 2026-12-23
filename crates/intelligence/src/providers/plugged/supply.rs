@@ -14,7 +14,7 @@ fn download(source: &Source) -> Download {
     };
     Download {
         source: source.source.clone(),
-        sha256: source.sha256.clone(),
+        sha256: source.checksum().to_owned(),
         libraries: source.libraries.iter().map(library).collect(),
         companions: Vec::new(),
     }

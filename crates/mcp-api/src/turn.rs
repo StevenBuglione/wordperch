@@ -50,6 +50,7 @@ pub struct TurnFor {
     pub book: Option<String>,
     pub thread: Option<String>,
     pub turn: String,
+    pub passage: Option<String>,
     pub spoken: bool,
     pub acts: bool,
 }
@@ -59,6 +60,7 @@ pub struct TurnGrant {
     pub book: Option<String>,
     pub thread: Option<String>,
     pub turn: String,
+    pub passage: Option<String>,
     pub spoken: bool,
     pub acts: bool,
     pub budget: TurnBudget,
@@ -138,6 +140,7 @@ impl TurnTokens {
             book,
             thread,
             turn,
+            passage,
             spoken,
             acts,
         } = turn;
@@ -148,6 +151,7 @@ impl TurnTokens {
             book,
             thread,
             turn,
+            passage,
             spoken,
             acts,
             budget,

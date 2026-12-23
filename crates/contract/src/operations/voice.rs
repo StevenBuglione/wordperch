@@ -106,6 +106,43 @@ pub(super) const PATHS: &[PathItem] = &[
         }],
     },
     PathItem {
+        path: "/api/v2/admin/voice/owner/{agent}",
+        parameters: &[Parameter {
+            name: "agent",
+            location: Location::Path,
+            required: Some(true),
+            description: None,
+            deprecated: false,
+            schema: Schema::Json(r#"{"type": "string", "maxLength": 64}"#),
+        }],
+        operations: &[Operation {
+            method: Method::Put,
+            id: "setAdminOwnerVoice",
+            summary: None,
+            description: Some(
+                "Turns on a voice that only the server's owner may use, for the reader signed in here, once they agree to its points. It stays theirs until it is turned off. Turning it off ends a running conversation and forgets the agreement.",
+            ),
+            public: false,
+            parameters: &[],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::OwnerVoiceChange>(),
+                }],
+            }),
+            responses: &[
+                SERVICE,
+                error("400"),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("409"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/admin/voice/test",
         parameters: &[],
         operations: &[Operation {

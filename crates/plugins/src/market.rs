@@ -130,7 +130,7 @@ impl Market {
             self.host.approve(id, &manifest.permissions).await
         } else {
             let bytes = Arc::clone(&shelved.bytes);
-            self.host.replace(bytes, &manifest.permissions, true, how).await
+            Box::pin(self.host.replace(bytes, &manifest.permissions, true, how)).await
         }
         .map_err(failure)?;
         self.registries.uninstalled(id, false)?;

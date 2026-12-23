@@ -4,7 +4,7 @@ use wordperch_intelligence_api::providers::BoxFuture;
 use wordperch_intelligence_api::providers::turns::{Opened, ToolFn, Turn, Turns};
 use wordperch_intelligence_api::tasks::model::{ToolCall, ToolState};
 use wordperch_mcp_api::json::Json;
-use wordperch_mcp_api::tools::Tools as _;
+use wordperch_mcp_api::tools::{PASSAGE_TOOL, Tools as _};
 use wordperch_mcp_api::turn::{ToolEvent, TurnBudget, TurnFor};
 
 use super::Api;
@@ -66,13 +66,15 @@ impl<S: Services> Turns for Desk<S> {
             .book
             .as_deref()
             .is_some_and(|book| api.floor.reaches(&turn.reader, book));
-        let names = S::McpTools::turn_names(turn.book.is_some(), acts);
+        let mut names = S::McpTools::turn_names(turn.book.is_some(), acts);
+        names.extend(turn.passage.as_ref().map(|_| PASSAGE_TOOL));
         let budget = if turn.spoken { SPOKEN } else { BUDGET };
         let asked = TurnFor {
             reader: turn.reader,
             book: turn.book,
             thread: turn.thread,
             turn: turn.id,
+            passage: turn.passage,
             spoken: turn.spoken,
             acts,
         };

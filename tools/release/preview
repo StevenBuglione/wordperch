@@ -207,7 +207,23 @@ def check_badging(info, number):
 FRONT_DOOR = """#!/bin/sh
 # The Rust server. Written by tools/release/preview.
 release="$(cd "$(dirname "$0")/../.." && pwd -P)"
+# AI programs run only in the Preview's own Podman store. A household on a version without installation ids removes every
+# WordPerch container in the user's shared store when it starts. Without the script beside this one there is no AI.
+session="/run/user/$(id -u)"
+if [ -d "$session" ] && [ -x "$release/server/bin/podman" ]; then
+  export XDG_RUNTIME_DIR="$session" WORDPERCH_PODMAN="$release/server/bin/podman"
+else
+  unset XDG_RUNTIME_DIR
+fi
+export WORDPERCH_SHELF_ENABLED=wordperch-antigravity
 exec "$release/rust/bin/wordperch" "$@"
+"""
+
+PODMAN = """#!/bin/sh
+# Podman with the Preview's own images, containers, networks and volumes. Written by tools/release/preview.
+preview="$(cd "$(dirname "$0")/../../../.." && pwd -P)"
+session="/run/user/$(id -u)/wordperch-preview-podman"
+exec /run/current-system/sw/bin/podman --root "$preview/podman" --runroot "$session/run" --tmpdir "$session/tmp" "$@"
 """
 
 
@@ -234,6 +250,9 @@ def package_server(dest, mode, previous):
     script = dest / "server/bin/wordperch"
     script.write_text(FRONT_DOOR)
     script.chmod(0o700)
+    podman = dest / "server/bin/podman"
+    podman.write_text(PODMAN)
+    podman.chmod(0o700)
     origin = "reused from build " + previous.name if mode == "keep" else "built"
     return f"Rust server {os.readlink(dest / 'rust')} ({origin})"
 

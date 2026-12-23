@@ -97,6 +97,12 @@ macro_rules! plan_words {
                 $name,
                 " sign-in code. Copy the whole code and try again."
             ),
+            "agreement_required" | "agreement_changed" => concat!(
+                "Before ",
+                $name,
+                " can answer, read what it keeps and agree to it in Settings, under Intelligence. Nothing was sent."
+            ),
+            "adults_only" => concat!($name, " is only for people who are 18 or older. Choose another model."),
             "handoff_other_reader" => "This sign-in belongs to another reader. Start your own in Settings.",
             "sign_in_failed" | "sign_in_invalid" | "handoff_invalid" => concat!(
                 "Signing in to ",
@@ -290,6 +296,9 @@ mod tests {
                 "handoff_invalid",
                 "handoff_other_reader",
                 "operator_only",
+                "agreement_required",
+                "agreement_changed",
+                "adults_only",
             ] {
                 let code = codes::code(provider, ending);
                 assert_ne!(words(code), VAGUE, "{code}");

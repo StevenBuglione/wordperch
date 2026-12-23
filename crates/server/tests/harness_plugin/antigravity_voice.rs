@@ -1,0 +1,419 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use wordperch_agents::sha256;
+use wordperch_harness_api::{Conversation, Input, Outcome, Output, Problem};
+use wordperch_intelligence::gate::{self, Receipt};
+use wordperch_intelligence::providers::accounts::{Accounts, Wiring};
+use wordperch_intelligence::providers::plugged::voice::{OFF, OWNER_ONLY};
+use wordperch_intelligence::providers::questions::Asked;
+use wordperch_intelligence::providers::{AccountProvider as _, Disconnection};
+use wordperch_intelligence::tasks::model::TaskKind;
+use wordperch_intelligence::tasks::store::{Handle, Start, Tasks};
+use wordperch_store::{Error, Store};
+use wordperch_testkit::engine::{Program, Reaction, Transcript};
+use wordperch_testkit::turns::{ADDRESS, OneTurn, TOKEN};
+use wordperch_voice_api::{Talking, VoiceAgent};
+
+use super::antigravity::{Antigravity, First, antigravity};
+use super::common::{ANN, BOB};
+use super::{PASSAGE, command, question};
+
+struct Plain(Arc<Handle>);
+
+impl Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for Plain {
+    fn sending(&self) -> std::pin::Pin<Box<dyn Future<Output = wordperch_store::Result<()>> + Send + '_>> {
+        Box::pin(async { Ok(()) })
+    }
+    fn ceiling(&self) -> Option<i64> {
+        None
+    }
+    fn reference(&self, _id: &str) {}
+    fn settle(&self, _outcome: gate::Outcome) {}
+    fn task(&self) -> &Arc<Handle> {
+        &self.0
+    }
+}
+
+pub(super) const BOOK: &str = "b1";
+const QUESTION: &str = "Where is the key?";
+const ANSWER: &str = "By the river.";
+
+fn event(value: &Value) -> String {
+    format!("{value}\n")
+}
+
+#[expect(clippy::indexing_slicing, reason = "a missing field fails the test")]
+pub(super) fn started(description: &str, first: First) -> Transcript {
+    let told: Value = serde_json::from_str(description).unwrap();
+    assert_eq!(told["version"], "1.5.29");
+    assert_eq!(told["keys"], json!({"start": "/voice live\r", "stop": "/voice stop\r"}));
+    assert_eq!(told["pages"][1]["name"], "terms");
+    assert!(told["answer"].is_boolean(), "only a reader's own answer starts it");
+    let failed = |why: &str, line: &str| json!({"event": "failed", "why": why, "line": line, "on": false});
+    let ready = json!({"event": "state", "state": "idle", "version": "1.5.29", "on": false});
+    let events = match first {
+        First::Asks => vec![json!({"event": "answered", "line": "terms", "on": false}), ready],
+        First::Settled => vec![ready],
+        First::Changed => vec![failed("changed_page", "terms: mark")],
+        First::Unknown => vec![failed("unknown_page", "colors")],
+    };
+    let said = events.iter().map(event).collect::<String>();
+    (0..64)
+        .fold(Transcript::new(0).stdout(&said), |held, _| held.input())
+        .held()
+}
+
+#[expect(clippy::indexing_slicing, reason = "a missing field fails the test")]
+pub(super) fn heard(line: &str) -> Reaction {
+    let Ok(order) = serde_json::from_str::<Value>(line) else {
+        assert_eq!(line, "", "only whole orders arrive");
+        return Reaction::default();
+    };
+    let wrote = |kind: &str, text: &str| {
+        let step = json!({"type": kind, "text": text}).to_string();
+        json!({"event": "transcript", "line": step, "on": false})
+    };
+    let events = match order["do"].as_str().unwrap() {
+        "press" => vec![json!({"event": "voice", "on": true})],
+        "hush" => vec![json!({"event": "hushed", "on": false})],
+        "sound" => vec![
+            wrote("USER_INPUT", QUESTION),
+            json!({"event": "speaking", "on": true}),
+            json!({"event": "sound", "pcm": "AQIDBA==", "on": false}),
+            wrote("PLANNER_RESPONSE", ANSWER),
+            json!({"event": "speaking", "on": false}),
+        ],
+        other => panic!("{other}"),
+    };
+    let events = events.iter();
+    events.fold(Reaction::default(), |all, one| all.stdout(&event(one)))
+}
+
+struct UnpacksLines;
+
+impl Program for UnpacksLines {
+    fn start(&self, spec: &Value) -> Option<Transcript> {
+        let unpacks = command(spec).first().is_some_and(|word| word == "-x");
+        unpacks.then(|| (0..32).fold(Transcript::new(0), |unpacked, _| unpacked.input()))
+    }
+}
+
+pub(super) struct Booth {
+    pub(super) agy: Antigravity,
+    pub(super) accounts: Accounts,
+    turns: Arc<OneTurn>,
+    store: Arc<Store>,
+    pub(super) id: String,
+}
+
+pub(super) fn talk() -> Conversation {
+    Conversation {
+        instructions: "Answer briefly.".into(),
+        context: PASSAGE.into(),
+        language: "en-GB".into(),
+        model: None,
+        voice: None,
+        offer: None,
+        actions: Vec::new(),
+    }
+}
+
+pub(super) fn code(refused: Result<(), Error>) -> &'static str {
+    let refused = refused.unwrap_err();
+    let Error::Failure(code) = refused else {
+        panic!("{refused:?}")
+    };
+    code
+}
+
+pub(super) async fn booth() -> Booth {
+    let agy = antigravity().await;
+    agy.sign_in(ANN).await;
+    agy.sign_in(BOB).await;
+    let store = Arc::clone(&agy.world.lab.store);
+    let seeded = format!(
+        "INSERT INTO library_connection(id, generation, base_url) VALUES('c1', 1, 'http://kavita.test');
+         INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext, active)
+         VALUES('{ANN}','c1',1,'Ann',x'01',1), ('{BOB}','c1',2,'Bob',x'01',1);"
+    );
+    store
+        .write(|db| db.execute_batch(&seeded).map_err(Error::from))
+        .unwrap();
+    let turns = Arc::new(OneTurn::default());
+    let hosting = agy.world.hosting(Arc::<OneTurn>::clone(&turns)).await;
+    let wiring = Wiring {
+        store: Arc::clone(&store),
+        aead: Arc::new(|| None),
+        hosting,
+        openrouter_api: String::new(),
+        relay: Arc::new(|| Box::pin(async { Err(wordperch_agents::Error::refused("no relay")) })),
+        keys: wordperch_intelligence::providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
+    };
+    let id = agy.world.supplied().id.clone();
+    Booth {
+        accounts: Accounts::new(&|_| None, wiring),
+        agy,
+        turns,
+        store,
+        id,
+    }
+}
+
+impl Booth {
+    pub(super) async fn voice(&self) -> Arc<dyn VoiceAgent> {
+        let [voice] = self.accounts.voices().await.try_into().unwrap();
+        assert_eq!(voice.about().id, self.id);
+        voice
+    }
+
+    fn version(&self) -> String {
+        let [shown] = self.accounts.owner_voices().unwrap().try_into().unwrap();
+        shown.version
+    }
+
+    pub(super) fn allow(&self) {
+        self.accounts.allow_owner_voice(&self.id, ANN, &self.version()).unwrap();
+    }
+
+    pub(super) fn asked(&self) -> Asked {
+        self.accounts.question(&self.id, ANN, true).unwrap().unwrap()
+    }
+
+    pub(super) fn answer(&self, choice: bool) -> Result<(), Error> {
+        let version = self.asked().version;
+        self.accounts.answer_question(&self.id, ANN, true, &version, choice)
+    }
+
+    pub(super) fn agree(&self) {
+        let connections = Arc::clone(&self.accounts.get(&self.id).unwrap().connections);
+        let agreed = connections.disclosure().unwrap().version.clone();
+        connections.agree(ANN, &agreed, true).unwrap();
+    }
+
+    pub(super) async fn on(&self) -> Arc<dyn VoiceAgent> {
+        self.allow();
+        self.agree();
+        self.answer(false).unwrap();
+        self.voice().await
+    }
+
+    pub(super) async fn refused(&self, reader: &str) -> Option<&'static str> {
+        let refusal = self.voice().await.refusal(reader).await;
+        refusal.map(|refusal| refusal.code)
+    }
+
+    pub(super) fn calls(&self) -> Vec<Value> {
+        let created = self.agy.world.engine.created().into_iter();
+        created
+            .filter(|spec| spec["Entrypoint"] == json!(["/opt/agent/terminal"]))
+            .collect()
+    }
+}
+
+pub(super) async fn problem(voice: &Arc<dyn VoiceAgent>, reader: &str) -> Problem {
+    voice.open_in(reader, BOOK, talk()).await.unwrap_err().problem
+}
+
+async fn ended(live: &mut Box<dyn Talking>) -> Problem {
+    let waiting = async {
+        loop {
+            match live.heard().await {
+                Some(Output::Ended(Outcome::Failed(failure))) => return failure.problem,
+                Some(_) => {}
+                None => panic!("the conversation closed without a reason"),
+            }
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), waiting).await.unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn voice_is_off_until_the_owner_agrees_and_then_theirs_alone() {
+    let booth = booth().await;
+    assert_eq!(booth.refused(ANN).await, Some(OFF));
+    assert_eq!(booth.refused(BOB).await, Some(OFF));
+    let voice = booth.voice().await;
+    assert_eq!(problem(&voice, ANN).await, Problem::NotAllowed);
+
+    let [shown] = booth.accounts.owner_voices().unwrap().try_into().unwrap();
+    assert_eq!((shown.reader, shown.points.len()), (None, 3));
+    let allow = |reader: &str, version: &str| booth.accounts.allow_owner_voice(&booth.id, reader, version);
+    assert_eq!(code(allow(ANN, "")), "voice_agreement_changed");
+    assert_eq!(
+        code(booth.accounts.allow_owner_voice("p1", ANN, "")),
+        "voice_agent_not_found"
+    );
+    allow(ANN, &shown.version).unwrap();
+    booth.agree();
+    booth.answer(false).unwrap();
+    assert_eq!(booth.refused(ANN).await, None);
+
+    assert_eq!(booth.refused(BOB).await, Some(OWNER_ONLY));
+    assert_eq!(problem(&voice, BOB).await, Problem::NotAllowed);
+    assert_eq!(code(allow(BOB, &shown.version)), OWNER_ONLY, "another admin");
+    assert_eq!(booth.calls(), Vec::<Value>::new());
+
+    booth.accounts.end_owner_voice(&booth.id).unwrap();
+    assert_eq!(booth.refused(ANN).await, Some(OFF));
+    let operator = format!("INSERT INTO server_setting(name, value) VALUES('ai.codex_operator', '{ANN}');");
+    booth
+        .store
+        .write(|db| db.execute_batch(&operator).map_err(Error::from))
+        .unwrap();
+    assert_eq!(
+        code(allow(BOB, &shown.version)),
+        OWNER_ONLY,
+        "the server knows its owner"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_conversation_has_the_chats_tools_and_book_and_types_only_the_voice_command() {
+    let booth = booth().await;
+    let unpacker = format!("sha256:{}", sha256(b"prepare"));
+    booth.agy.world.engine.program(&unpacker, Arc::new(UnpacksLines));
+    let voice = booth.on().await;
+    let mut live = voice.open_in(ANN, BOOK, talk()).await.unwrap();
+    assert_eq!(
+        problem(&voice, ANN).await,
+        Problem::Unavailable,
+        "one conversation at a time"
+    );
+
+    live.say(Input::Audio(vec![0; 960])).await;
+    let mut said = Vec::new();
+    while said.len() < 4 {
+        said.push(live.heard().await.unwrap());
+    }
+    assert!(
+        matches!(&said[0], Output::Heard { text, last: true, .. } if text == QUESTION),
+        "{said:?}"
+    );
+    assert!(
+        matches!(&said[1], Output::Audio { answer: 1, pcm } if pcm == &[1, 2, 3, 4]),
+        "{said:?}"
+    );
+    assert!(
+        matches!(&said[3], Output::Answer { text, last: true, .. } if text == ANSWER),
+        "{said:?}"
+    );
+    live.close().await;
+
+    let [turn] = booth.turns.opened().try_into().unwrap();
+    assert_eq!((turn.reader.as_str(), turn.book.as_deref()), (ANN, Some(BOOK)));
+    assert_eq!(turn.passage.as_deref(), Some(PASSAGE));
+    assert_eq!(booth.turns.closed(), [TOKEN]);
+
+    let [spec] = booth.calls().try_into().unwrap();
+    assert_eq!(command(&spec)[1..], ["/opt/agent/program", "--sandbox"]);
+    assert!(!spec.to_string().contains(TOKEN) && !spec.to_string().contains(PASSAGE));
+    assert_eq!(spec["HostConfig"]["ReadonlyRootfs"], true);
+
+    let inputs = booth.agy.world.engine.inputs();
+    let orders = inputs
+        .iter()
+        .filter(|one| one.command.last().is_some_and(|word| word == "--sandbox"));
+    let orders: Vec<Value> = orders
+        .filter_map(|one| serde_json::from_slice(&one.bytes).ok())
+        .filter(|order: &Value| order["do"] == "press")
+        .collect();
+    assert_eq!(orders, [json!({"do": "press", "key": "start"})]);
+
+    let pieces = inputs
+        .iter()
+        .filter(|one| one.command.first().is_some_and(|word| word == "-x"));
+    let mut archives = vec![Vec::new()];
+    for piece in pieces {
+        if piece.bytes.is_empty() {
+            archives.push(Vec::new());
+        } else {
+            archives.last_mut().unwrap().extend(&piece.bytes);
+        }
+    }
+    archives.retain(|archive| !archive.is_empty());
+    let placed: Vec<_> = archives
+        .iter()
+        .map(|archive| wordperch_agents::tar::read(archive, 1 << 20).unwrap())
+        .collect();
+    let [.., talking, resting] = placed.as_slice() else {
+        panic!("{}", placed.len())
+    };
+    let text = |files: &[wordperch_agents::tar::TarFile], path: &str| {
+        let file = files.iter().find(|file| file.path == path).unwrap();
+        String::from_utf8(file.bytes.clone()).unwrap()
+    };
+    let tools: Value = serde_json::from_str(&text(talking, ".gemini/config/mcp_config.json")).unwrap();
+    let server = &tools["mcpServers"]["wordperch"];
+    assert!(server["serverUrl"].as_str().unwrap().contains(ADDRESS));
+    assert_eq!(server["headers"]["Authorization"], format!("Bearer {TOKEN}"));
+    let settings: Value = serde_json::from_str(&text(talking, ".gemini/antigravity-cli/settings.json")).unwrap();
+    assert_eq!(settings["permissions"]["allow"], json!(["mcp(wordperch/*)"]));
+    assert_eq!(settings["toolPermission"], "strict");
+    let rules = text(talking, ".gemini/GEMINI.md");
+    assert!(rules.contains("read_passage") && rules.contains("en-GB") && !rules.contains(PASSAGE));
+    assert_eq!(text(resting, ".gemini/config/mcp_config.json"), "{}");
+    assert_eq!(text(resting, ".gemini/GEMINI.md"), "");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn turning_voice_off_ends_the_conversation_that_is_running() {
+    let booth = booth().await;
+    let voice = booth.on().await;
+    let before = booth.agy.world.engine.containers();
+    let mut live = voice.open_in(ANN, BOOK, talk()).await.unwrap();
+    booth.accounts.end_owner_voice(&booth.id).unwrap();
+    assert_eq!(ended(&mut live).await, Problem::NotAllowed);
+    assert!(live.heard().await.is_none());
+    live.close().await;
+    assert_eq!(booth.agy.world.engine.containers(), before);
+    assert_eq!(problem(&voice, ANN).await, Problem::NotAllowed);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_program_that_stops_answering_or_an_unknown_image_starts_nothing() {
+    let booth = booth().await;
+    let voice = booth.on().await;
+    booth.agy.program.account().signed_in.clear();
+    assert_eq!(booth.refused(ANN).await, Some("signed_out"));
+
+    let world = &booth.agy.world;
+    let labels =
+        json!({"dev.wordperch.agent.program": booth.id, "dev.wordperch.agent.sha256": sha256(super::VENDORS_FILE)});
+    world.engine.image(&world.plan().recipe.tag(), labels);
+    assert_eq!(
+        problem(&voice, ANN).await,
+        Problem::Unavailable,
+        "an image without the terminal"
+    );
+    assert_eq!(booth.calls(), Vec::<Value>::new());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_chat_waits_its_turn_and_signing_out_ends_the_conversation() {
+    let booth = booth().await;
+    let voice = booth.on().await;
+    let connections = Arc::clone(&booth.accounts.get(&booth.id).unwrap().connections);
+    let tasks = Tasks::new(Arc::clone(&booth.store));
+    let start = Start::new(Some(ANN.into()), "task", TaskKind::Ask, "Chat");
+    let plain = Plain(tasks.start(start).unwrap());
+    let asked = || {
+        let mut asked = question();
+        asked.reader = ANN.into();
+        connections.run(ANN, asked, &plain)
+    };
+    asked().await.unwrap();
+    let mut live = voice.open_in(ANN, BOOK, talk()).await.unwrap();
+    assert!(asked().await.is_err(), "the account is in a conversation");
+    let leaves = Arc::clone(&connections);
+    let leaving = tokio::spawn(async move { leaves.disconnect(ANN).await });
+    assert_eq!(ended(&mut live).await, Problem::NotAllowed);
+    live.close().await;
+    leaving.await.unwrap().unwrap();
+    assert_eq!(booth.refused(ANN).await, Some("signed_out"));
+    assert_eq!(
+        booth.agy.provider.disconnect(ANN).await.unwrap(),
+        Disconnection::Removed
+    );
+}

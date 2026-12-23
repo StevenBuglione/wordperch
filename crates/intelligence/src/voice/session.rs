@@ -8,7 +8,7 @@ use wordperch_store::Error;
 use wordperch_voice_api::{About, Payer, Talking};
 
 use acting::Acting;
-use answers::Answers;
+use answers::{Answers, Questions};
 use calls::Asked;
 use microphone::Microphone;
 
@@ -84,7 +84,7 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
     let seat = talk.reading.tracked.then(|| talk.floor.take(&talk.reader, hands));
     let opened = talk
         .agent
-        .open(&talk.reader, conversation(&talk, actions.clone()))
+        .open_in(&talk.reader, &talk.book, conversation(&talk, actions.clone()))
         .await;
     let mut talking = match opened {
         Ok(opened) => opened,
@@ -102,6 +102,7 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
         task: Arc::clone(&handle),
         actions: Acting::new::<C>(&talk, handle.id(), actions),
         microphone: Microphone::new(talk.live, talk.agent.abilities().interrupts),
+        questions: Questions::default(),
         answers: Answers::default(),
         numbered: talk.numbered,
         spoken: talk.spoken,
@@ -177,8 +178,17 @@ async fn refused(talk: &Talk, socket: &impl Wire, receipt: &str, failure: &Failu
     }));
     match sign_in {
         Some(words) => deny(socket, "signed_out", words).await,
-        None => deny(socket, about.codes.unavailable, &about.not_started()).await,
+        None => deny(socket, about.codes.unavailable, &unstarted(about, failure)).await,
     }
+}
+
+fn unstarted(about: &About, failure: &Failure) -> String {
+    let said = failure
+        .detail
+        .as_deref()
+        .filter(|_| failure.problem == Problem::Unsupported);
+    let said = said.and_then(|detail| detail.split(" (").next());
+    said.map_or_else(|| about.not_started(), |said| format!("{} {said}.", about.name))
 }
 
 fn settle(talk: &Talk, receipt: &str) {
@@ -225,6 +235,7 @@ struct Live<'a> {
     task: Arc<Handle>,
     actions: Acting<'a>,
     microphone: Microphone,
+    questions: Questions,
     answers: Answers,
     numbered: bool,
     spoken: bool,
@@ -396,7 +407,7 @@ impl Live<'_> {
             Output::Heard { turn, text, last } => {
                 let answered = self.actions.heard::<C>(turn, &text, last);
                 self.task.step(StepKind::Listening, "Listening", None);
-                if last {
+                if last && self.questions.ends(turn) {
                     self.microphone.finish();
                 }
                 self.heard(socket, turn, &text, last).await;
@@ -441,7 +452,8 @@ impl Live<'_> {
             | Output::UsedTool(_)
             | Output::Usage(_)
             | Output::Account(_)
-            | Output::Models(_) => {}
+            | Output::Models(_)
+            | Output::Question(_) => {}
         }
         None
     }

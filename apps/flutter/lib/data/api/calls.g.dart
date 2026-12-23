@@ -380,6 +380,14 @@ final class ApiCalls {
     await api.call(Operation.cancelAiSignIn, path: {'provider': provider, 'flow': flow}, reader: reader);
   }
 
+  Future<void> agreeToAiDisclosure({required String provider, required AiAgreement body, String? reader}) async {
+    await api.call(Operation.agreeToAiDisclosure, path: {'provider': provider}, body: body.toJson(), reader: reader);
+  }
+
+  Future<void> answerAiQuestion({required String provider, required AiAnswer body, String? reader}) async {
+    await api.call(Operation.answerAiQuestion, path: {'provider': provider}, body: body.toJson(), reader: reader);
+  }
+
   Future<AiHandoff> startAiHandoff({required String provider, String? reader}) async {
     final reply = await api.call(Operation.startAiHandoff, path: {'provider': provider}, reader: reader);
     return _decode(() => AiHandoff.fromJson(_json(reply) as Json));
@@ -2146,6 +2154,11 @@ final class ApiCalls {
     return _decode(() => VoiceService.fromJson(_json(reply) as Json));
   }
 
+  Future<VoiceService> setAdminOwnerVoice({required String agent, required OwnerVoiceChange body, String? reader}) async {
+    final reply = await api.call(Operation.setAdminOwnerVoice, path: {'agent': agent}, body: body.toJson(), reader: reader);
+    return _decode(() => VoiceService.fromJson(_json(reply) as Json));
+  }
+
   Future<VoiceTest> testAdminVoice({String? reader}) async {
     final reply = await api.call(Operation.testAdminVoice, reader: reader);
     return _decode(() => VoiceTest.fromJson(_json(reply) as Json));
@@ -2688,6 +2701,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.getAdminVoice, 200) => VoiceService.fromJson(json as Json),
     (Operation.setAdminVoice, 200) => VoiceService.fromJson(json as Json),
     (Operation.setAdminVoiceFirst, 200) => VoiceService.fromJson(json as Json),
+    (Operation.setAdminOwnerVoice, 200) => VoiceService.fromJson(json as Json),
     (Operation.testAdminVoice, 200) => VoiceTest.fromJson(json as Json),
     (Operation.getMeVoiceAgents, 200) => VoiceAgents.fromJson(json as Json),
     (Operation.setMeVoiceAgent, 200) => VoiceAgents.fromJson(json as Json),

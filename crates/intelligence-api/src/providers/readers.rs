@@ -35,8 +35,26 @@ impl std::fmt::Debug for QrReference {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Disclosure {
+    pub version: String,
+    pub adults_only: bool,
+    pub points: Vec<String>,
+    pub manage: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Agreement {
+    NotGiven,
+    Outdated,
+    Given,
+}
+
 pub trait ReaderProviders<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
     fn declaration(&self) -> &Declaration;
+    fn disclosure(&self) -> Option<&Disclosure>;
+    fn agreement(&self, reader: &str) -> Result<Agreement, D::Failure>;
+    fn agree(&self, reader: &str, version: &str, adult: bool) -> Result<(), D::Failure>;
     fn status(&self, reader: &str) -> impl Future<Output = Result<AccountStatus, D::Failure>> + Send;
     fn handoff(&self, reader: &str, surface: Surface) -> Result<QrReference, D::Failure>;
     fn redeem(

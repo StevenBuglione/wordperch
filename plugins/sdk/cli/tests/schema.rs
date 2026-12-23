@@ -64,9 +64,11 @@ fn a_harness_section_has_the_fields_the_sdk_reads() {
     let harness = &schema["properties"]["harness"];
     let sample = include_str!("../../../samples/hello-agent/plugin.json");
     let mut manifest: Value = serde_json::from_str(sample).expect("the sample");
+    manifest["apiMinor"] = json!(2);
     let given = &mut manifest["harness"];
     given["conversation"] = given["task"].clone();
     given["account"] = given["task"].clone();
+    given["models"] = given["task"].clone();
     given["conversation"]["arguments"] = json!(["talk", ["--voice", "$voice"]]);
     given["voices"] = json!([{"id": "calm", "name": "Calm", "description": "Steady and warm"}]);
     let supply = &mut given["supply"];
@@ -75,9 +77,40 @@ fn a_harness_section_has_the_fields_the_sdk_reads() {
     supply["environment"] = json!({"AGENT_QUIET": "1"});
     supply["signIn"] = json!({"kind": "DEVICE_CODE", "arguments": ["login"], "host": "auth.example.com"});
     supply["signOut"] = json!(["logout"]);
+    supply["files"] = json!({".agent/settings.json": {"quiet": true}});
+    supply["disclosure"] = json!({"adultsOnly": true, "points": ["Example keeps what you send."],
+        "manage": "https://example.com/apps"});
+    let given = &mut manifest["harness"];
+    given["supply"]["question"] = json!({"points": ["Example warns that programs make mistakes."],
+        "links": [{"label": "Terms", "address": "https://example.com/terms"}],
+        "choice": {"label": "Share", "about": "Example keeps what you say.", "reach": "It applies everywhere."}});
+    given["terminal"] = json!({
+        "keys": {"start": "/talk\r", "stop": "/quiet\r"},
+        "status": {"command": "agent-status", "state": "/state", "version": "/version", "asking": "/asking",
+            "transcript": "/transcript"},
+        "phrases": {"started": ["Listening now"], "stopped": ["Voice is off"], "refused": ["Voice isn't here"]},
+        "pages": [{"name": "terms", "shows": ["Terms"], "press": "enter", "box": {"text": "I agree", "ticked": "[x]",
+            "hint": "enter Toggle", "toggle": "enter", "focus": ">", "moves": ["down"], "button": "[Done]",
+            "others": ["[Back]"]}}],
+        "record": ["parec"], "play": ["paplay"], "patienceSeconds": 8, "environment": {"AGENT_VOICE": "1"},
+        "files": {".agent/tools.json": {"url": "$toolsUrl", "token": "$toolsToken"}},
+        "rules": ".agent/RULES.md"});
+    given["ownerOnly"] = json!({"reason": "Its terms don't cover this.", "points": ["Example may end your access."]});
     assert_eq!(manifest::check(&manifest.to_string()).1.problems, Vec::<String>::new());
     let kept = serde_json::to_value(Manifest::parse(&manifest.to_string()).expect("a manifest")).expect("JSON");
-    for part in ["", "/supply", "/supply/limits", "/task"] {
+    for part in [
+        "",
+        "/supply",
+        "/supply/limits",
+        "/supply/disclosure",
+        "/supply/question",
+        "/supply/question/choice",
+        "/task",
+        "/terminal",
+        "/terminal/status",
+        "/terminal/phrases",
+        "/ownerOnly",
+    ] {
         let section = part
             .split('/')
             .skip(1)

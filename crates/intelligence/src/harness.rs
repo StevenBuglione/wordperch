@@ -15,7 +15,7 @@ use wordperch_voice_api::Line;
 use zeroize::Zeroizing;
 
 use crate::providers::lines::{Lines, Stop};
-pub use answer::{Answer, Listener, Quiet, account, answer};
+pub use answer::{Answer, Listener, Quiet, account, answer, listed};
 pub use talk::Talk;
 
 pub const MOST_LINE: usize = 1 << 20;
@@ -131,9 +131,10 @@ impl Running {
         operation: Operation,
     ) -> Result<(Self, Vec<Output>), Failure> {
         let (launch, prompt) = match &operation {
-            Operation::Task(task) => (&loaded.spec.task, task.prompt.clone()),
-            Operation::Conversation(_) => (&loaded.spec.conversation, String::new()),
-            Operation::Account | Operation::Models(_) => (&loaded.spec.account, String::new()),
+            Operation::Task(task) => (loaded.spec.task.as_ref(), task.prompt.clone()),
+            Operation::Conversation(_) => (loaded.spec.conversation.as_ref(), String::new()),
+            Operation::Account => (loaded.spec.account.as_ref(), String::new()),
+            Operation::Models(_) => (loaded.spec.listing(), String::new()),
         };
         let Some(Launch { protocol, .. }) = launch else {
             return Err(Failure::new(Problem::Unsupported, "has no command for this"));
@@ -260,7 +261,8 @@ impl Running {
                 | Output::UsedTool(_)
                 | Output::Usage(_)
                 | Output::Account(_)
-                | Output::Models(_) => kept.push(output),
+                | Output::Models(_)
+                | Output::Question(_) => kept.push(output),
             }
         }
         kept

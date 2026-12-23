@@ -101,6 +101,7 @@ impl TaskRequest {
             book: self.book.clone(),
             thread: self.thread.clone(),
             id: self.turn.clone(),
+            passage: None,
             spoken: false,
         }
     }

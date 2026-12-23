@@ -4,7 +4,7 @@ use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
-use sha2::Digest as _;
+use wordperch_artifacts::checksum::Hasher;
 
 use crate::Error;
 
@@ -57,25 +57,25 @@ struct Stamp {
 }
 
 #[derive(Debug, Default)]
-pub(crate) struct Digests(Mutex<HashMap<PathBuf, (Stamp, String)>>);
+pub(crate) struct Digests(Mutex<HashMap<(PathBuf, usize), (Stamp, String)>>);
 
 impl Digests {
-    pub(crate) fn of(&self, path: &Path) -> std::io::Result<String> {
+    pub(crate) fn matches(&self, path: &Path, published: &str) -> bool {
+        self.of(path, published).is_ok_and(|digest| digest == published)
+    }
+
+    pub(crate) fn of(&self, path: &Path, published: &str) -> std::io::Result<String> {
         let real = std::fs::canonicalize(path)?;
         let mut file = std::fs::File::open(&real)?;
         let stamp = stamp(&file)?;
-        let known = self
-            .0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(&real)
-            .cloned();
+        let key = (real, published.len());
+        let known = self.0.lock().unwrap_or_else(PoisonError::into_inner).get(&key).cloned();
         if let Some((seen, digest)) = known
             && seen == stamp
         {
             return Ok(digest);
         }
-        let mut hash = sha2::Sha256::new();
+        let mut hash = Hasher::like(published);
         let mut buffer = vec![0u8; 1 << 20];
         loop {
             let count = file.read(&mut buffer)?;
@@ -84,11 +84,11 @@ impl Digests {
             }
             hash.update(buffer.get(..count).unwrap_or_default());
         }
-        let digest = crate::hex(&hash.finalize());
+        let digest = hash.finish();
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .insert(real, (stamp, digest.clone()));
+            .insert(key, (stamp, digest.clone()));
         Ok(digest)
     }
 }

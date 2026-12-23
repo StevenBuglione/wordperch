@@ -18,6 +18,7 @@ const CODEX_OPERATOR: &str = "ai.codex_operator";
 const READER_OPENCODE: &str = "ai.reader_opencode";
 const FREE_MODEL: &str = "ai.reader_opencode.free_model";
 const CODEX_VOICE: &str = "ai.codex_voice";
+const PROGRAM_VOICE: &str = "ai.program_voice";
 const REFUSED: &str = "ai.refused";
 
 pub const DEFAULT_SERVER_NAME: &str = "Home Library";
@@ -59,6 +60,19 @@ pub fn set_refused(db: &Connection, provider: &str, reader: &str, refused: bool)
     let name = refusal(provider, reader);
     if refused {
         return put(db, &name, "true");
+    }
+    db.execute("DELETE FROM server_setting WHERE name=?", [name])?;
+    Ok(())
+}
+
+pub fn program_voice(db: &Connection, program: &str) -> Result<Option<String>> {
+    value(db, &format!("{PROGRAM_VOICE}.{program}"))
+}
+
+pub fn set_program_voice(db: &Connection, program: &str, reader: Option<&str>) -> Result<()> {
+    let name = format!("{PROGRAM_VOICE}.{program}");
+    if let Some(reader) = reader {
+        return put(db, &name, reader);
     }
     db.execute("DELETE FROM server_setting WHERE name=?", [name])?;
     Ok(())

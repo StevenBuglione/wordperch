@@ -121,4 +121,8 @@ pub trait VoiceAgent: std::fmt::Debug + Send + Sync {
     fn abilities(&self) -> &Abilities;
     fn refusal<'a>(&'a self, reader: &'a str) -> Pending<'a, Option<Refusal>>;
     fn open<'a>(&'a self, reader: &'a str, talk: Conversation) -> Pending<'a, Opened>;
+
+    fn open_in<'a>(&'a self, reader: &'a str, _book: &'a str, talk: Conversation) -> Pending<'a, Opened> {
+        self.open(reader, talk)
+    }
 }

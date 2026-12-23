@@ -134,12 +134,13 @@ fn dispatch(caller: Caller, method: &str, params: &Json) -> Result<Dispatch, (i3
             let version = asked.filter(|v| versions(caller).contains(v)).unwrap_or(VERSIONS[0]);
             let instructions = match caller {
                 Caller::Agent { .. } => tools::INSTRUCTIONS.to_owned(),
-                Caller::Turn { book: true, acts: true } => {
-                    [tools::TURN_INSTRUCTIONS, tools::ACTS_INSTRUCTIONS].concat()
-                }
+                Caller::Turn {
+                    book: true, acts: true, ..
+                } => [tools::TURN_INSTRUCTIONS, tools::ACTS_INSTRUCTIONS].concat(),
                 Caller::Turn {
                     book: true,
                     acts: false,
+                    ..
                 } => tools::TURN_INSTRUCTIONS.to_owned(),
                 Caller::Turn { book: false, .. } => tools::OPEN_TURN_INSTRUCTIONS.to_owned(),
             };
@@ -175,7 +176,11 @@ fn dispatch(caller: Caller, method: &str, params: &Json) -> Result<Dispatch, (i3
 fn offered(caller: Caller) -> Vec<Tool> {
     match caller {
         Caller::Agent { allow_changes } => tools::agent_tools(allow_changes),
-        Caller::Turn { book, acts } => tools::turn_tools(book, acts),
+        Caller::Turn { book, passage, acts } => {
+            let mut offered = tools::turn_tools(book, acts);
+            offered.extend(passage.then(tools::on_screen_tool));
+            offered
+        }
     }
 }
 

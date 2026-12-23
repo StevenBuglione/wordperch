@@ -1569,6 +1569,56 @@
         }
       }
     },
+    "/api/v2/me/ai/{provider}/agreement": {
+      "parameters": [
+        {
+          "name": "provider",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}
+        }
+      ],
+      "post": {
+        "operationId": "agreeToAiDisclosure",
+        "description": "Records that this reader read the provider's disclosure and agreed to it, and confirmed being 18 or older if it asks. A sign-in and every task are refused with agreement_required until then, and again when the disclosure changes. Disconnecting forgets it.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiAgreement"}}}
+        },
+        "responses": {
+          "204": {"description": "Agreed"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/ai/{provider}/answer": {
+      "parameters": [
+        {
+          "name": "provider",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}
+        }
+      ],
+      "post": {
+        "operationId": "answerAiQuestion",
+        "description": "Keeps this reader's own answer to what the program's maker asks (#320), which WordPerch passes on when they first talk with it. Refused with agreement_changed for another version, or once the program took the answer or the reader's account already holds one. Only for the reader who may use the program's voice. Disconnecting forgets it.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiAnswer"}}}
+        },
+        "responses": {
+          "204": {"description": "Kept"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/me/ai/{provider}/handoff": {
       "parameters": [
         {
@@ -8954,6 +9004,28 @@
         }
       }
     },
+    "/api/v2/admin/voice/owner/{agent}": {
+      "parameters": [{"name": "agent", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "put": {
+        "operationId": "setAdminOwnerVoice",
+        "description": "Turns on a voice that only the server's owner may use, for the reader signed in here, once they agree to its points. It stays theirs until it is turned off. Turning it off ends a running conversation and forgets the agreement.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OwnerVoiceChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The connected live voice service",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceService"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/voice/test": {
       "post": {
         "operationId": "testAdminVoice",
@@ -10269,7 +10341,10 @@
             "description": "The program version. Null for an image built before WordPerch recorded it."
           },
           "revision": {"type": ["string", "null"], "description": "The recipe revision"},
-          "programSha256": {"type": ["string", "null"], "description": "The SHA-256 of the unmodified program"},
+          "programSha256": {
+            "type": ["string", "null"],
+            "description": "The checksum the vendor publishes for the unmodified program: its SHA-256, or its SHA-512"
+          },
           "verified": {"type": "boolean"}
         }
       },
@@ -10509,6 +10584,30 @@
           "result": {"type": ["string", "null"]}
         }
       },
+      "AiAgreement": {
+        "type": "object",
+        "required": ["version"],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The version of the disclosure the reader was shown.",
+            "maxLength": 128
+          },
+          "adult": {"type": "boolean", "description": "The reader confirmed being 18 or older."}
+        }
+      },
+      "AiAnswer": {
+        "type": "object",
+        "required": ["version", "choice"],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The version of the question the reader was shown.",
+            "maxLength": 128
+          },
+          "choice": {"type": "boolean", "description": "Whether the reader allows what the question names."}
+        }
+      },
       "AiBookSpace": {
         "type": "object",
         "description": "Everything the reader has around one book, as of their current place (#323). Chats, items and notes past it are left out and only counted.",
@@ -10601,6 +10700,14 @@
           "monogram": {
             "type": ["string", "null"],
             "description": "The provider's declared badge letters (#202), such as OR: the chat's account picker draws them (#211)."
+          },
+          "disclosure": {
+            "oneOf": [{"$ref": "#/components/schemas/AiDisclosure"}, {"type": "null"}],
+            "description": "What this reader must read and agree to before connecting. Null when there is nothing to agree to."
+          },
+          "question": {
+            "oneOf": [{"$ref": "#/components/schemas/AiQuestion"}, {"type": "null"}],
+            "description": "What the program's maker asks this reader the first time they talk with it (#320). Only for the reader who may use its voice. Null when it asks nothing."
           }
         }
       },
@@ -10626,6 +10733,26 @@
           "upToChapter": {"type": ["integer", "null"]},
           "quote": {"type": ["string", "null"]},
           "locator": {"type": ["string", "null"]}
+        }
+      },
+      "AiDisclosure": {
+        "type": "object",
+        "required": ["version", "adultsOnly", "points", "agreed"],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "Names this text. It changes with the text, and the reader is asked again."
+          },
+          "adultsOnly": {"type": "boolean", "description": "The reader must also confirm being 18 or older."},
+          "points": {"type": "array", "items": {"type": "string"}, "description": "Plain sentences, one point each."},
+          "manage": {
+            "type": ["string", "null"],
+            "description": "Where the reader removes the program's access to their account."
+          },
+          "agreed": {
+            "type": "boolean",
+            "description": "Whether this reader has agreed to this text. Until then the state is signed_out, or needs_sign_in when they agreed to an earlier one."
+          }
         }
       },
       "AiDisconnected": {
@@ -10817,6 +10944,40 @@
           "message": {"type": "string"},
           "retryable": {"type": "boolean"}
         }
+      },
+      "AiQuestion": {
+        "type": "object",
+        "required": ["version", "vendor", "points", "links", "label", "about", "reach", "state"],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "Names this text. It changes with the text, and the reader is asked again."
+          },
+          "vendor": {"type": "string", "description": "Who asks."},
+          "points": {"type": "array", "items": {"type": "string"}, "description": "Plain sentences, one point each."},
+          "links": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AiQuestionLink"},
+            "description": "The maker's own pages the reader agrees to."
+          },
+          "label": {"type": "string", "description": "What the reader may allow. It starts off."},
+          "about": {"type": "string", "description": "What it allows."},
+          "reach": {
+            "type": "string",
+            "description": "Where the choice applies, such as everywhere the reader uses the program."
+          },
+          "state": {
+            "type": "string",
+            "enum": ["waiting", "given", "passed", "elsewhere"],
+            "description": "waiting: not answered. given: answered, and passed on when the reader first talks. passed: the program took the answer. elsewhere: the program didn't ask, because the reader's account already holds an answer."
+          },
+          "choice": {"type": ["boolean", "null"], "description": "The reader's own choice, when given or passed."}
+        }
+      },
+      "AiQuestionLink": {
+        "type": "object",
+        "required": ["label", "address"],
+        "properties": {"label": {"type": "string"}, "address": {"type": "string"}}
       },
       "AiQueue": {
         "type": "object",
@@ -13675,6 +13836,40 @@
         "required": ["name", "role"],
         "properties": {"name": {"type": "string"}, "role": {"type": "string", "const": "instance_administrator"}}
       },
+      "OwnerVoice": {
+        "type": "object",
+        "required": ["id", "name", "provider", "reason", "points", "version", "on", "yours"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "provider": {"type": "string", "description": "Who provides it"},
+          "reason": {"type": "string", "description": "Why nobody else can use it, in words to show"},
+          "points": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "What to read and agree to before it is turned on, one sentence each"
+          },
+          "version": {
+            "type": "string",
+            "description": "Names these points. It changes when they do, and the voice is then off until agreed again."
+          },
+          "on": {"type": "boolean"},
+          "yours": {"type": "boolean", "description": "Whether it is on for the reader signed in here"}
+        }
+      },
+      "OwnerVoiceChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Turns an owner-only voice on for the reader signed in here, or off. Off ends a conversation that is running.",
+        "required": ["on"],
+        "properties": {
+          "on": {"type": "boolean"},
+          "agreed": {
+            "type": "string",
+            "description": "The version of the points that were read and agreed to. Needed to turn it on."
+          }
+        }
+      },
       "Passage": {
         "type": "object",
         "required": ["text"],
@@ -16260,6 +16455,8 @@
               "codex_voice_off",
               "codex_voice_unavailable",
               "voice_unavailable",
+              "voice_program_off",
+              "voice_owner_only",
               "voice_consent_required",
               "signed_out",
               "voice_off",
@@ -16602,7 +16799,12 @@
             "type": "string",
             "description": "The agent readers start with; absent when the server picks the first one that works"
           },
-          "agents": {"type": "array", "items": {"$ref": "#/components/schemas/VoiceAgentName"}}
+          "agents": {"type": "array", "items": {"$ref": "#/components/schemas/VoiceAgentName"}},
+          "ownerVoices": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/OwnerVoice"},
+            "description": "Voices that only the person who runs this server may use, with their own account. Each is off until they read its points and agree."
+          }
         }
       },
       "VoiceServiceChange": {

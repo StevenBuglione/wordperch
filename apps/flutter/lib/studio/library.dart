@@ -66,6 +66,7 @@ class StudioLibrary {
     if (state == 'edition') 'test': {'href': 'b', 'offset': 0, 'revision': 1},
   };
   final _talk = SampleTalk();
+  final _agreement = SampleAgreement();
   late final _organize = SampleBookLists(books, _places);
   var _failed = false;
   late String _libraryLink = state == 'reconnect'
@@ -429,7 +430,17 @@ class StudioLibrary {
     }
     if (path == 'me/ai') {
       if (state == 'restricted') return http.Response('{}', 403);
-      return jsonReply({'signInHere': !tv, 'connections': sampleAccounts});
+      return jsonReply({'signInHere': !tv, 'connections': _agreement.accounts});
+    }
+    if (path == 'me/ai/sample-antigravity/agreement' && !tv) {
+      return _agreement.agree();
+    }
+    if (path == 'me/ai/sample-antigravity/answer' && !tv) {
+      final choice = (jsonDecode(r.body) as Json)['choice'] == true;
+      return _agreement.answer(choice: choice);
+    }
+    if (!tv) {
+      if (_agreement.signIn(r.method, path) case final reply?) return reply;
     }
     if (path.startsWith('me/ai/') && path.contains('/sign-in') && !tv) {
       return sampleSignIn(r.method, path);

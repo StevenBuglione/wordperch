@@ -60,7 +60,8 @@ async fn answered(talking: &mut dyn Talking, found: &mut Trial) -> Result<(), Fa
                 | Output::UsedTool(_)
                 | Output::Usage(_)
                 | Output::Account(_)
-                | Output::Models(_),
+                | Output::Models(_)
+                | Output::Question(_),
             ) => {}
         }
     }

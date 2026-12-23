@@ -292,7 +292,7 @@ fn size(output: &Output) -> usize {
             Output::Usage(usage) => usage.model.as_ref().map_or(0, String::len),
             Output::Models(models) => models.iter().map(model_size).sum(),
             Output::Ended(Outcome::Failed(failure)) => failure.detail.as_ref().map_or(0, String::len),
-            Output::CloseInput | Output::Account(_) => 0,
+            Output::CloseInput | Output::Account(_) | Output::Question(_) => 0,
         }
 }
 

@@ -6,6 +6,7 @@ import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no key
 import os
 from pathlib import Path
 import runpy
+import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
@@ -45,6 +46,26 @@ class PreviewServer(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "pass --server rust"):
                 package(self.root / "releases/5", "keep", self.release(4, server=False))
             self.assertEqual(1, kept.call_count)
+
+    def test_ai_programs_get_the_previews_own_podman_or_none(self):
+        package = self.preview["package_server"]
+        (self.store / "bin").mkdir()
+        server = self.store / "bin/wordperch"
+        server.write_text('#!/bin/sh\necho "$WORDPERCH_PODMAN|$XDG_RUNTIME_DIR|$WORDPERCH_SHELF_ENABLED"\n')
+        server.chmod(0o700)
+        with patch.dict(package.__globals__, keep_store_path=lambda link, target: link.symlink_to(target)):
+            dest = self.root / "releases/3"
+            dest.mkdir(parents=True)
+            package(dest, "keep", self.release(2))
+        started = lambda: subprocess.run([str(dest / "server/bin/wordperch")], env={"PATH": os.environ["PATH"],
+                                         "XDG_RUNTIME_DIR": "/run/user/1"}, capture_output=True, text=True, check=True)
+        podman = dest / "server/bin/podman"
+        session = Path(f"/run/user/{os.getuid()}")
+        own = f"{podman.resolve()}|{session}" if session.is_dir() else "|"
+        self.assertEqual(f"{own}|wordperch-antigravity", started().stdout.strip())
+        self.assertIn('--root "$preview/podman"', podman.read_text())
+        podman.unlink()
+        self.assertEqual("||wordperch-antigravity", started().stdout.strip(), "never the shared store")
 
     def test_rollback_selects_only_an_earlier_build_with_a_server(self):
         rollback = self.preview["rollback"]
