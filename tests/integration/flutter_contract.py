@@ -68,8 +68,9 @@ def run():
         log = Path(tmp) / "wire.ndjson"
         env = {**os.environ, "WORDPERCH_WIRE_LOG": str(log)}
         with reading_server() as (wp, book):
-            subprocess.run(["dart", "run", "tool/contract_probe.dart", wp.origin, book], cwd=root / "apps/flutter",
-                           check=True, timeout=90, env=env)
+            # Flutter's own test runner: the reader's data code uses Flutter, which plain Dart can't load.
+            subprocess.run(["flutter", "test", "--no-pub", "tool/contract_probe.dart"], cwd=root / "apps/flutter", check=True,
+                           timeout=240, env={**env, "WORDPERCH_PROBE_SERVER": wp.origin, "WORDPERCH_PROBE_BOOK": book})
         subprocess.run(["dart", "run", "tool/wire_check.dart", str(log)], cwd=root / "apps/flutter", check=True,
                        timeout=120)
 

@@ -67,7 +67,8 @@ Use [Conventional Commits and the beta release workflow](releases.md). GitHub Ac
 | Reader and UI | `tools/dev/flutter-review check` |
 | Browser bundle | `tools/dev/flutter-reader` |
 | Server, contract and Dart client | `tools/dev/rust-gate check` |
-| Reading fixtures and repository checks | `python3 -m unittest discover -s tests/integration` |
+| Repository checks in Python, Node and Go | `tools/dev/test-files run`, and `tools/dev/test-files run --clone` for those that need Git history |
+| Checks of a built server and web reader | `tools/dev/rust-gate conformance-build`, `tools/dev/flutter-reader`, then `tools/dev/rust-gate server-run` |
 | End-to-end household and browser | `./tools/verify household` after the sample build, with Docker, Python Playwright and Chromium available |
 | Backup and restore | Run `python3 -I tests/integration/database_backup.py` after building the server. See [recovery procedures](../v2.0/WP-10-OPERATIONS.md). |
 

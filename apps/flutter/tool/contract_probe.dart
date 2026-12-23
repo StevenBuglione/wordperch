@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter_test/flutter_test.dart' show Timeout, test;
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 import 'package:wordperch_playground/data/access.dart';
@@ -38,12 +39,20 @@ void check(bool matches, String stage) {
   if (!matches) throw StateError('Fixture mismatch in $stage');
 }
 
-Future<void> main(List<String> args) async {
-  final server = Uri.parse(args.first);
+void main() => test(
+  'the reader works against a real server',
+  () => _probe(
+    Uri.parse(Platform.environment['WORDPERCH_PROBE_SERVER'] ?? ''),
+    Platform.environment['WORDPERCH_PROBE_BOOK'] ?? '',
+  ),
+  timeout: const Timeout(Duration(seconds: 90)),
+);
+
+Future<void> _probe(Uri server, String id) async {
   if (server.host != '127.0.0.1' ||
       server.scheme != 'http' ||
       !server.hasPort ||
-      args.length != 2) {
+      id.isEmpty) {
     throw ArgumentError('Use the disposable test launcher');
   }
   final vault = _Memory();
@@ -63,7 +72,6 @@ Future<void> main(List<String> args) async {
     stage = 'catalog';
     final catalog = Catalog(api);
     final shelf = await catalog.page();
-    final id = args.last;
     check(shelf.books.any((b) => b.id == id), 'shelf');
     check((await catalog.book(id)).id == id, 'book');
     stage = 'discovery';

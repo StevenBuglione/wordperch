@@ -44,6 +44,13 @@ set -eu
 echo "rust${1:+-$1}" >>../steps
 if [[ ${SIMULATE:-} == rust${1:+-$1} ]]; then exit 1; fi
 """)
+        # The tests outside Cargo and Flutter: on the builder, and in the gate's own clone.
+        self.write("tools/dev/test-files", """#!/usr/bin/env bash
+set -eu
+name=files${2:-}
+echo "$name" >>../steps
+if [[ ${SIMULATE:-} == "$name" ]]; then exit 1; fi
+""")
         for stage, output in (("review", ""), ("reader", "reader/main.dart.js"), ("native", "native/android/reader.apk")):
             self.write("tools/dev/flutter-" + stage, f"""#!/usr/bin/env bash
 set -eu
@@ -92,7 +99,7 @@ fi
         # flutter-gate runs its checks as parallel lanes, so each run's steps come in any order.
         steps = (self.home / "steps").read_text().splitlines()
         run = sorted(["rust-conformance-build", "rust-check", "rust-ship", "review", "native", "reader",
-                      "rust-conformance-run", "rust-perf-run"])
+                      "rust-conformance-run", "rust-perf-run", "rust-server-run", "files", "files--clone"])
         self.assertEqual([sorted(steps[:len(run)]), sorted(steps[len(run):])], [run, run])
 
     def test_a_commit_without_the_flutter_checks_stops_the_gate(self):
@@ -105,13 +112,22 @@ fi
         self.assertFalse((self.home / "commands").exists())
 
     def test_failed_or_missing_client_checks_fail_the_commit(self):
-        for failure in ("truncated", "rust-check", "rust-conformance-run", "review", "reader", "native",
+        for failure in ("truncated", "rust-check", "rust-conformance-run", "rust-server-run", "files",
+                        "files--clone", "review", "reader", "native",
                         "missing-reader", "missing-native"):
             with self.subTest(failure=failure):
                 self.verify(failure, "FAIL")
         # The log names the lane that failed.
         self.verify("review", "FAIL")
         self.assertTrue((self.home / "main-gate.log").read_text().splitlines()[-1].endswith("| flutter"))
+        self.verify("files--clone", "FAIL")
+        self.assertTrue((self.home / "main-gate.log").read_text().splitlines()[-1].endswith("| clone"))
+
+    def test_a_commit_from_before_the_test_files_check_still_passes_its_own_gate(self):
+        (self.source / "tools/dev/test-files").unlink()
+        gate = self.source / "tools/dev/flutter-gate"
+        gate.write_text(gate.read_text().replace('lane files "tools/dev/test-files run"', "lane files true"))
+        self.verify()
 
     def test_a_previous_build_cannot_supply_the_artifacts(self):
         self.verify()

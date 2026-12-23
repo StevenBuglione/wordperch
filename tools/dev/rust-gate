@@ -9,6 +9,7 @@
 #   tools/dev/rust-gate conformance   # the conformance suite on two Rust servers, compared (after the reader is built)
 #   tools/dev/rust-gate conformance-build   # only build what the conformance suite runs
 #   tools/dev/rust-gate conformance-run     # only run it, on binaries conformance-build made
+#   tools/dev/rust-gate server-run          # the other checks of a built server and web reader (tests/gate.toml)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # Builders whose Nix daemon can't download use the rustup install from `tools/dev/builder-setup --rust`.
@@ -97,6 +98,10 @@ if [[ ${1:-} == perf-run ]]; then
   step perf
   WORDPERCH_CONFORMANCE=$CARGO_TARGET_DIR/gate/wordperch-conformance WORDPERCH_RUST_SERVER=$CARGO_TARGET_DIR/gate/wordperch \
     exec tools/dev/perf-compare
+fi
+if [[ ${1:-} == server-run ]]; then
+  step server-run
+  WORDPERCH_RUST_SERVER=$CARGO_TARGET_DIR/gate/wordperch exec tools/dev/test-files run --server
 fi
 if [[ ${1:-} == conformance || ${1:-} == conformance-run ]]; then
   # The suite and comparison runner, built with the shipping toolchain, against disposable servers: two Rust servers on
