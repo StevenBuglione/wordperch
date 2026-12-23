@@ -13,6 +13,8 @@ pub(super) const MAX_CURSOR: usize = 1024;
 
 pub(super) const MAX_ID: usize = 256 + 19;
 
+const MAX_PAGE: i64 = 1_000_000;
+
 pub(super) const CURSOR_SECONDS: i64 = 15 * 60;
 
 #[derive(Debug, Clone)]
@@ -79,7 +81,7 @@ pub(super) fn decode<S: Services>(api: &Api<S>, reader: &Reader, scope: &str, va
     }
     let body: Value = serde_json::from_str(body).map_err(|_| invalid())?;
     let page = body.get("p").and_then(Value::as_i64).ok_or_else(invalid)?;
-    if !(2..=1000).contains(&page) {
+    if !(2..=MAX_PAGE).contains(&page) {
         return Err(invalid());
     }
     let total = body.get("t").and_then(Value::as_i64).ok_or_else(invalid)?;

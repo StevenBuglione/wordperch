@@ -1,0 +1,152 @@
+use rusqlite::types::{Value, ValueRef};
+use wordperch_library_api::catalog::query::Key;
+
+pub(super) const COPY: &str = "b.copy_id";
+const PLACE: &str = "b.position";
+const NOW_AT: &str = "COALESCE((SELECT l.position FROM catalog_book l WHERE l.copy_id=? AND l.connection_id=b.connection_id AND l.upstream_series=b.upstream_series), ?-1)";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Direction {
+    Up,
+    Down,
+}
+
+fn key_value(this: &Key) -> Value {
+    match this {
+        Key::Int(n) => Value::Integer(*n),
+        Key::Real(n) => Value::Real(*n),
+        Key::Text(t) => Value::Text(t.clone()),
+    }
+}
+
+pub(super) fn key_read(value: ValueRef<'_>) -> rusqlite::Result<Key> {
+    Ok(match value {
+        ValueRef::Integer(n) => Key::Int(n),
+        ValueRef::Real(n) => Key::Real(n),
+        ValueRef::Text(t) => Key::Text(String::from_utf8_lossy(t).into_owned()),
+        ValueRef::Null | ValueRef::Blob(_) => {
+            return Err(rusqlite::Error::InvalidColumnType(
+                0,
+                "an order key".into(),
+                value.data_type(),
+            ));
+        }
+    })
+}
+
+#[derive(Debug, Default, Clone)]
+pub(super) struct Sql {
+    pub(super) text: String,
+    pub(super) args: Vec<Value>,
+}
+
+impl Sql {
+    pub(super) fn add(&mut self, sql: &str, values: impl IntoIterator<Item = Key>) -> &mut Self {
+        self.text.push_str(sql);
+        self.args.extend(values.into_iter().map(|k| key_value(&k)));
+        self
+    }
+
+    pub(super) fn text(&mut self, sql: &str) -> &mut Self {
+        self.add(sql, [])
+    }
+
+    pub(super) fn part(&mut self, p: &Part) -> &mut Self {
+        self.add(&p.sql, p.args.iter().cloned())
+    }
+
+    pub(super) fn after(&mut self, parts: &[Part], after: &[Key]) {
+        let last = after.get(parts.len());
+        self.text(" AND (");
+        for (i, p) in parts.iter().enumerate() {
+            if i > 0 {
+                self.text(" OR ");
+            }
+            self.text("(");
+            for (j, prior) in parts.iter().enumerate().take(i) {
+                self.part(prior).text(" IS ").key(prior, after.get(j), last);
+                self.text(" AND ");
+            }
+            self.part(p)
+                .text(if p.direction == Direction::Down { " < " } else { " > " })
+                .key(p, after.get(i), last);
+            self.text(")");
+        }
+        self.text(")");
+    }
+
+    fn key(&mut self, part: &Part, key: Option<&Key>, last: Option<&Key>) -> &mut Self {
+        match last.filter(|_| part.sql == PLACE) {
+            Some(copy) => self.add(NOW_AT, [copy.clone()].into_iter().chain(key.cloned())),
+            None => self.add("?", key.cloned()),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(super) struct Part {
+    pub(super) sql: String,
+    pub(super) direction: Direction,
+    pub(super) args: Vec<Key>,
+}
+
+fn part(sql: &str) -> Part {
+    Part {
+        sql: sql.to_owned(),
+        direction: Direction::Up,
+        args: Vec::new(),
+    }
+}
+
+fn down(sql: &str) -> Part {
+    Part {
+        direction: Direction::Down,
+        ..part(sql)
+    }
+}
+
+pub(super) fn order_of(sort: &str, rank: Option<Part>, collection: Option<&str>) -> Vec<Part> {
+    let place = || {
+        vec![
+            part("length(b.upstream_series)"),
+            part("b.upstream_series"),
+            part(PLACE),
+            part("b.connection_id"),
+        ]
+    };
+    let parts = match sort {
+        "title" => [vec![part("b.sort_title")], place()].concat(),
+        "author" => [
+            vec![
+                part("(b.author_key IS NULL)"),
+                part("COALESCE(b.author_key, '')"),
+                part("b.sort_title"),
+            ],
+            place(),
+        ]
+        .concat(),
+        "series" => vec![
+            part(PLACE),
+            part("COALESCE(b.number, 0)"),
+            part("b.connection_id"),
+            part("b.upstream_series"),
+        ],
+        "shelf" => vec![
+            Part {
+                sql: "COALESCE((SELECT k.position FROM reader_shelf_book k WHERE k.shelf_id=? AND k.book_id=b.book_id), 2147483647)".into(),
+                direction: Direction::Up,
+                args: vec![Key::Text(collection.unwrap_or_default().to_owned())],
+            },
+            part("b.book_id"),
+            part("b.connection_id"),
+        ],
+        _ => vec![
+            down("s.added_at"),
+            down("length(b.upstream_series)"),
+            down("b.upstream_series"),
+            part(PLACE),
+            part("b.connection_id"),
+        ],
+    };
+    rank.into_iter().chain(parts).collect()
+}
