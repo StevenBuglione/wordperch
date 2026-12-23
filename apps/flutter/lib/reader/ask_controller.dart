@@ -392,7 +392,6 @@ class AskController extends ChangeNotifier {
         includeBook ? book?.id : null,
         model,
         mode: mode,
-        title: includeBook ? book?.title : null,
       );
       _catalog?.use(model.id);
       if (_closed) return;
