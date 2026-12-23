@@ -12,7 +12,7 @@ use wordperch_accounts_api::upstream::{KeyFailure, Linked};
 use wordperch_jobs_api::{Queue as _, Run, Share};
 use wordperch_kavita_api::Failure;
 use wordperch_kavita_api::client::Client;
-use wordperch_library_provider_api::SeriesListing;
+use wordperch_library_provider_api::{BookListing, SeriesListing};
 use wordperch_store::{Error, now};
 use zeroize::Zeroizing;
 
@@ -22,6 +22,7 @@ use crate::Services;
 const KIND: &str = "catalog_sync";
 const LANES: usize = 8;
 const LISTED_AT_ONCE: usize = 1_000;
+const STORED_AT_ONCE: usize = 8;
 const POLL: Duration = Duration::from_secs(1);
 const STOPPED_BY_OWNER: &str = "cancelled";
 const KEY_REJECTED: &str = "upstream_key_rejected";
@@ -469,21 +470,36 @@ async fn read_again<S: Services, K: Client>(
                 Ok(found) => books.push(Some(found)),
             }
         }
-        for (id, found) in chunk.iter().zip(books) {
-            let Some(found) = found else { continue };
-            let Some(series) = listed.iter().rev().find(|s| s.id == *id).cloned() else {
-                continue;
-            };
-            let (c, p) = (connection.to_owned(), principal.to_owned());
-            write(api, move |tx| {
-                S::LibraryCatalogSync::store_books(tx, &p, &c, &series, &found, now())
-            })
-            .await?;
-        }
+        let read = chunk
+            .iter()
+            .zip(books)
+            .filter_map(|(id, found)| Some((listed.iter().rev().find(|s| s.id == *id).cloned()?, found?)))
+            .collect();
+        store_read(api, syncing, read).await?;
         done += chunk.len();
         let (c, p) = (connection.to_owned(), principal.to_owned());
         write(api, move |tx| Ok(S::LibraryCatalogSync::done(tx, &p, &c, done)?)).await?;
         progress(api, run, done, listed.len()).await?;
+    }
+    Ok(())
+}
+
+async fn store_read<S: Services, K: Client>(
+    api: &Arc<Api<S>>,
+    syncing: Syncing<'_, K>,
+    mut read: Vec<(SeriesListing, Vec<BookListing>)>,
+) -> Result<(), SyncStop> {
+    while !read.is_empty() {
+        let rest = read.split_off(read.len().min(STORED_AT_ONCE));
+        let part = std::mem::replace(&mut read, rest);
+        let (c, p) = (syncing.connection.to_owned(), syncing.principal.to_owned());
+        write(api, move |tx| {
+            for (series, found) in &part {
+                S::LibraryCatalogSync::store_books(tx, &p, &c, series, found, now())?;
+            }
+            Ok(())
+        })
+        .await?;
     }
     Ok(())
 }
