@@ -23,7 +23,7 @@ ebab429336503f12d14892c0ad3e2bbbaaf999b9feb8c52a6e70716a74fde53a  ../samples/hel
 1b97f8b690187cb6b2c0f88f96ada3b5f6070e90cdd981fc8ae2644fe6f0868a  ../samples/hello-talk/hello-talk.wasm
 2ba3b7b54c1cd62f579fbaab034c94c813de843e1ee1affdae16dc8aae4fe614  ../samples/hello-voice/hello-voice.wasm
 733ba5a7e7c3c4770b15d3f865616f8eb2b2a6d10bb7a31f345b28ef4d91dcf6  ../stump/wordperch-stump.wasm
-3552f432aba31ff4e46455bf97aa3ca3cbb645a62edcc27e4bdfd6131d982dc2  ../s3-storage/s3-storage.wasm
+b02b52ae86a1b0429bba26ebe1bdcd38878e8dde8a35e4dab4dbb482e299ed85  ../s3-storage/s3-storage.wasm
 4fec7656eaf3a07721008a94786d8b2e084710defcf575f9ae6ebfb812bcbd97  ../kavita/wordperch-kavita.wasm
 08741879dc673a2e292a2050ae34ac830aa49bf121465c82449a99300e5bb7fe  ../harnesses/opencode/wordperch-opencode.wasm
 a7444ea36dde6eea7b578215deb6345a51dd0992f8af3e1886644a59600d8bca  ../harnesses/codex/wordperch-codex.wasm
