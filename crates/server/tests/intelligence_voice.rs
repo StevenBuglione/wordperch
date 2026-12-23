@@ -23,8 +23,12 @@ mod hello_talk;
 mod helped;
 #[path = "intelligence_voice/keeping.rs"]
 mod keeping;
+#[path = "intelligence_voice/large_book.rs"]
+mod large_book;
 #[path = "intelligence_voice/live.rs"]
 mod live;
+#[path = "intelligence_voice/real_containers.rs"]
+mod real_containers;
 #[path = "intelligence_voice/samples.rs"]
 mod samples;
 #[path = "intelligence_voice/sessions.rs"]

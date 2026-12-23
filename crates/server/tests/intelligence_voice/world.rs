@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use sha2::Digest as _;
 use tokio::sync::mpsc;
 use wordperch_agents::discovery::{EngineSocket, EngineStatus};
+use wordperch_agents::host::ProxyFn;
 use wordperch_agents::images::ImageFacts;
 use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::{AgentRuntime, Installation};
@@ -114,6 +115,13 @@ fn migrated(path: &std::path::Path) {
     db.close().unwrap();
 }
 
+pub(crate) struct Machine {
+    pub(crate) runtime: AgentRuntime,
+    pub(crate) image: String,
+    pub(crate) prepare: String,
+    pub(crate) proxy: ProxyFn,
+}
+
 pub(crate) async fn world() -> World {
     let dir = tempfile::tempdir().unwrap();
     let engine = FakeEngine::start(dir.path()).unwrap();
@@ -122,7 +130,22 @@ pub(crate) async fn world() -> World {
     let runtime = AgentRuntime::new(status, &[7u8; 32], &Installation::named("test").unwrap()).unwrap();
     engine.image("wp/codex:test", json!({"dev.wordperch.harness": "codex"}));
     engine.image("wp/prepare:test", json!({}));
-    let (image, prepare) = (id("wp/codex:test"), id("wp/prepare:test"));
+    let machine = Machine {
+        runtime,
+        image: id("wp/codex:test"),
+        prepare: id("wp/prepare:test"),
+        proxy: Arc::new(|_| Box::pin(async { Ok("http://10.89.0.2:3128".to_owned()) })),
+    };
+    world_on(machine, dir, engine)
+}
+
+pub(crate) fn world_on(machine: Machine, dir: tempfile::TempDir, engine: FakeEngine) -> World {
+    let Machine {
+        runtime,
+        image,
+        prepare,
+        proxy,
+    } = machine;
     let store = database(dir.path());
     let aead = Arc::new(wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap());
     let vault = Vault::new(
@@ -149,7 +172,7 @@ pub(crate) async fn world() -> World {
             let facts = facts.clone();
             Box::pin(async move { Ok(facts) })
         }),
-        proxy: Arc::new(|_| Box::pin(async { Ok("http://10.89.0.2:3128".to_owned()) })),
+        proxy,
         prepare: Arc::new(move || {
             let prepare = prepare.clone();
             Box::pin(async move { Ok(prepare) })
