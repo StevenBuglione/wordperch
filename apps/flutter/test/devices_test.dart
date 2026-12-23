@@ -326,6 +326,26 @@ void main() {
       expect(sent.single, {'password': ' with spaces ', 'deviceSecret': true});
     });
 
+    test('only a trusted phone asks whether another one is waiting', () async {
+      final asked = <String>[];
+      var trusted = false;
+      final door = AdminDoor(
+        serve((_, path, _) {
+          asked.add(path);
+          return path.endsWith('requests')
+              ? {'requests': <Json>[]}
+              : {..._trusted.toJson(), 'trusted': trusted};
+        }),
+        biometrics: _Phone(),
+      );
+      expect(await door.requests(), isNull);
+      expect(asked.length, 1);
+      trusted = true;
+      expect(await door.requests(), isEmpty);
+      expect(await door.requests(), isEmpty);
+      expect(asked.length, 4);
+    });
+
     test('someone who is not signed in has no access to ask about', () async {
       var signedOut = false;
       final api = serve((_, _, _) => (401, 'sign_in_required'))
