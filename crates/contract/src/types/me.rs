@@ -15,8 +15,9 @@ pub use agent_tokens::{
     AgentActivity, AgentToken, AgentTokenChange, AgentTokenCreated, AgentTokenInput, AgentTokenList,
 };
 pub use ai_connections::{
-    AiAccount, AiAccountState, AiAgreement, AiCode, AiConnection, AiConnectionMethod, AiConnectionState, AiConnections,
-    AiDisclosure, AiDisconnected, AiHandoff, AiHandoffRedeem, AiSignInProgress, AiSignInProgressState, AiSignInStarted,
+    AiAccount, AiAccountState, AiAgreement, AiAnswer, AiCode, AiConnection, AiConnectionMethod, AiConnectionState,
+    AiConnections, AiDisclosure, AiDisconnected, AiHandoff, AiHandoffRedeem, AiQuestion, AiQuestionLink,
+    AiQuestionState, AiSignInProgress, AiSignInProgressState, AiSignInStarted,
 };
 pub use ai_models::{
     AiModel, AiModelAccount, AiModelChoice, AiModelFavorites, AiModels, ConsentChange, ConsentTerms,

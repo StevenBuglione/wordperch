@@ -7,6 +7,7 @@ use wordperch_harness_api::{Conversation, Input, Outcome, Output, Problem};
 use wordperch_intelligence::gate::{self, Receipt};
 use wordperch_intelligence::providers::accounts::{Accounts, Wiring};
 use wordperch_intelligence::providers::plugged::voice::{OFF, OWNER_ONLY};
+use wordperch_intelligence::providers::questions::Asked;
 use wordperch_intelligence::providers::{AccountProvider as _, Disconnection};
 use wordperch_intelligence::tasks::model::TaskKind;
 use wordperch_intelligence::tasks::store::{Handle, Start, Tasks};
@@ -15,7 +16,7 @@ use wordperch_testkit::engine::{Program, Reaction, Transcript};
 use wordperch_testkit::turns::{ADDRESS, OneTurn, TOKEN};
 use wordperch_voice_api::{Talking, VoiceAgent};
 
-use super::antigravity::{Antigravity, antigravity};
+use super::antigravity::{Antigravity, First, antigravity};
 use super::common::{ANN, BOB};
 use super::{PASSAGE, command, question};
 
@@ -35,7 +36,7 @@ impl Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for 
     }
 }
 
-const BOOK: &str = "b1";
+pub(super) const BOOK: &str = "b1";
 const QUESTION: &str = "Where is the key?";
 const ANSWER: &str = "By the river.";
 
@@ -44,13 +45,23 @@ fn event(value: &Value) -> String {
 }
 
 #[expect(clippy::indexing_slicing, reason = "a missing field fails the test")]
-pub(super) fn started(description: &str) -> Transcript {
+pub(super) fn started(description: &str, first: First) -> Transcript {
     let told: Value = serde_json::from_str(description).unwrap();
     assert_eq!(told["version"], "1.5.29");
     assert_eq!(told["keys"], json!({"start": "/voice live\r", "stop": "/voice stop\r"}));
-    let ready = event(&json!({"event": "state", "state": "idle", "version": "1.5.29", "on": false}));
+    assert_eq!(told["pages"][1]["name"], "terms");
+    assert!(told["answer"].is_boolean(), "only a reader's own answer starts it");
+    let failed = |why: &str, line: &str| json!({"event": "failed", "why": why, "line": line, "on": false});
+    let ready = json!({"event": "state", "state": "idle", "version": "1.5.29", "on": false});
+    let events = match first {
+        First::Asks => vec![json!({"event": "answered", "line": "terms", "on": false}), ready],
+        First::Settled => vec![ready],
+        First::Changed => vec![failed("changed_page", "terms: mark")],
+        First::Unknown => vec![failed("unknown_page", "colors")],
+    };
+    let said = events.iter().map(event).collect::<String>();
     (0..64)
-        .fold(Transcript::new(0).stdout(&ready), |held, _| held.input())
+        .fold(Transcript::new(0).stdout(&said), |held, _| held.input())
         .held()
 }
 
@@ -89,15 +100,15 @@ impl Program for UnpacksLines {
     }
 }
 
-struct Booth {
-    agy: Antigravity,
-    accounts: Accounts,
+pub(super) struct Booth {
+    pub(super) agy: Antigravity,
+    pub(super) accounts: Accounts,
     turns: Arc<OneTurn>,
     store: Arc<Store>,
-    id: String,
+    pub(super) id: String,
 }
 
-fn talk() -> Conversation {
+pub(super) fn talk() -> Conversation {
     Conversation {
         instructions: "Answer briefly.".into(),
         context: PASSAGE.into(),
@@ -109,7 +120,7 @@ fn talk() -> Conversation {
     }
 }
 
-fn code(refused: Result<(), Error>) -> &'static str {
+pub(super) fn code(refused: Result<(), Error>) -> &'static str {
     let refused = refused.unwrap_err();
     let Error::Failure(code) = refused else {
         panic!("{refused:?}")
@@ -117,7 +128,7 @@ fn code(refused: Result<(), Error>) -> &'static str {
     code
 }
 
-async fn booth() -> Booth {
+pub(super) async fn booth() -> Booth {
     let agy = antigravity().await;
     agy.sign_in(ANN).await;
     agy.sign_in(BOB).await;
@@ -151,7 +162,7 @@ async fn booth() -> Booth {
 }
 
 impl Booth {
-    async fn voice(&self) -> Arc<dyn VoiceAgent> {
+    pub(super) async fn voice(&self) -> Arc<dyn VoiceAgent> {
         let [voice] = self.accounts.voices().await.try_into().unwrap();
         assert_eq!(voice.about().id, self.id);
         voice
@@ -162,17 +173,38 @@ impl Booth {
         shown.version
     }
 
-    async fn on(&self) -> Arc<dyn VoiceAgent> {
+    pub(super) fn allow(&self) {
         self.accounts.allow_owner_voice(&self.id, ANN, &self.version()).unwrap();
+    }
+
+    pub(super) fn asked(&self) -> Asked {
+        self.accounts.question(&self.id, ANN, true).unwrap().unwrap()
+    }
+
+    pub(super) fn answer(&self, choice: bool) -> Result<(), Error> {
+        let version = self.asked().version;
+        self.accounts.answer_question(&self.id, ANN, true, &version, choice)
+    }
+
+    pub(super) fn agree(&self) {
+        let connections = Arc::clone(&self.accounts.get(&self.id).unwrap().connections);
+        let agreed = connections.disclosure().unwrap().version.clone();
+        connections.agree(ANN, &agreed, true).unwrap();
+    }
+
+    pub(super) async fn on(&self) -> Arc<dyn VoiceAgent> {
+        self.allow();
+        self.agree();
+        self.answer(false).unwrap();
         self.voice().await
     }
 
-    async fn refused(&self, reader: &str) -> Option<&'static str> {
+    pub(super) async fn refused(&self, reader: &str) -> Option<&'static str> {
         let refusal = self.voice().await.refusal(reader).await;
         refusal.map(|refusal| refusal.code)
     }
 
-    fn calls(&self) -> Vec<Value> {
+    pub(super) fn calls(&self) -> Vec<Value> {
         let created = self.agy.world.engine.created().into_iter();
         created
             .filter(|spec| spec["Entrypoint"] == json!(["/opt/agent/terminal"]))
@@ -180,7 +212,7 @@ impl Booth {
     }
 }
 
-async fn problem(voice: &Arc<dyn VoiceAgent>, reader: &str) -> Problem {
+pub(super) async fn problem(voice: &Arc<dyn VoiceAgent>, reader: &str) -> Problem {
     voice.open_in(reader, BOOK, talk()).await.unwrap_err().problem
 }
 
@@ -214,6 +246,8 @@ async fn voice_is_off_until_the_owner_agrees_and_then_theirs_alone() {
         "voice_agent_not_found"
     );
     allow(ANN, &shown.version).unwrap();
+    booth.agree();
+    booth.answer(false).unwrap();
     assert_eq!(booth.refused(ANN).await, None);
 
     assert_eq!(booth.refused(BOB).await, Some(OWNER_ONLY));
@@ -361,8 +395,6 @@ async fn a_chat_waits_its_turn_and_signing_out_ends_the_conversation() {
     let booth = booth().await;
     let voice = booth.on().await;
     let connections = Arc::clone(&booth.accounts.get(&booth.id).unwrap().connections);
-    let agreed = connections.disclosure().unwrap().version.clone();
-    connections.agree(ANN, &agreed, true).unwrap();
     let tasks = Tasks::new(Arc::clone(&booth.store));
     let start = Start::new(Some(ANN.into()), "task", TaskKind::Ask, "Chat");
     let plain = Plain(tasks.start(start).unwrap());

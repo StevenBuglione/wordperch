@@ -12,6 +12,7 @@ pub mod opencode;
 mod pattern;
 pub mod plans;
 pub mod plugged;
+pub mod questions;
 pub mod readers;
 pub mod router;
 pub mod routes;

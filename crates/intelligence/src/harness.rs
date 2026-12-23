@@ -261,7 +261,8 @@ impl Running {
                 | Output::UsedTool(_)
                 | Output::Usage(_)
                 | Output::Account(_)
-                | Output::Models(_) => kept.push(output),
+                | Output::Models(_)
+                | Output::Question(_) => kept.push(output),
             }
         }
         kept

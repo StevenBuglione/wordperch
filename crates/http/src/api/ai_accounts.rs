@@ -3,7 +3,8 @@ use std::sync::{Arc, Weak};
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::vault::Vault as _;
 use wordperch_agents::host::AgentHost;
-use wordperch_intelligence_api::providers::accounts::Accounts as _;
+use wordperch_contract::types::{AiAnswer, AiQuestion, AiQuestionLink, AiQuestionState};
+use wordperch_intelligence_api::providers::accounts::{Accounts as _, Answer, Asked};
 use wordperch_intelligence_api::providers::readers::{Agreement, ReaderProviders as _};
 
 use axum::http::request::Parts;
@@ -31,6 +32,7 @@ const OPENROUTER_API: &str = "https://openrouter.ai/api/v1";
 pub(super) enum Route {
     List,
     Agree(String),
+    Answer(String),
     Begin(String),
     Complete(String, String),
     Progress(String, String),
@@ -51,6 +53,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     Some(match (method, after) {
         (&Method::DELETE, []) => Route::Disconnect(provider),
         (&Method::POST, ["agreement"]) => Route::Agree(provider),
+        (&Method::POST, ["answer"]) => Route::Answer(provider),
         (&Method::POST, ["sign-in"]) => Route::Begin(provider),
         (&Method::POST, ["handoff"]) => Route::Handoff(provider),
         (&Method::POST, ["handoff", "redeem"]) => Route::Redeem(provider),
@@ -126,6 +129,7 @@ pub(super) async fn serve<S: Services>(
     let result = match route {
         Route::List => list(api, &call.parts).await,
         Route::Agree(provider) => agree(api, &mut call, &provider).await,
+        Route::Answer(provider) => answer(api, &mut call, &provider).await,
         Route::Begin(provider) => begin(api, &call.parts, &provider).await,
         Route::Complete(provider, flow) => complete(api, &mut call, &provider, &flow).await,
         Route::Progress(provider, flow) => progress(api, &call.parts, &provider, &flow).await,
@@ -198,6 +202,7 @@ struct Connection {
     harness: Option<String>,
     monogram: Option<String>,
     disclosure: Option<Disclosed>,
+    question: Option<AiQuestion>,
 }
 
 #[derive(Serialize)]
@@ -213,10 +218,12 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
         return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));
     }
     let reader = reader(api, parts, !mine).await?;
-    if mine && owner(api, parts).await.is_ok() {
+    let owns = mine && owner(api, parts).await.is_ok();
+    if owns {
         super::marketplace::claim(api, &reader).await?;
     }
     let accounts = accounts(api).await?;
+    let asking = Arc::clone(&accounts);
     let entries = api.db(move |_| accounts.entries()).await?;
     let held = if entries.iter().any(|e| e.slot.is_some()) {
         let who = reader.clone();
@@ -243,6 +250,7 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
                 .await
                 .map_or_else(|_| "unavailable".to_owned(), |s| s.wire().to_owned()),
         };
+        let question = asking.question(&entry.id, &reader, owns)?.map(question);
         let declared = entry.connections.declaration();
         let disclosure = entry.connections.disclosure().map(|shown| Disclosed {
             version: shown.version.clone(),
@@ -275,6 +283,7 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
             harness: entry.harness.as_ref().map(ToString::to_string),
             monogram: declared.monogram.as_ref().map(ToString::to_string),
             disclosure,
+            question,
         });
     }
     Ok(ok(&Connections {
@@ -329,6 +338,44 @@ async fn agree<S: Services>(api: &Arc<Api<S>>, call: &mut Call, provider: &str) 
     let input: Agreed = call.json(512, code(&entry.id, "agreement_changed")).await?;
     let connections = Arc::clone(&entry.connections);
     api.db(move |_| connections.agree(&reader, &input.version, input.adult))
+        .await?;
+    Ok(no_content())
+}
+
+fn question(asked: Asked) -> AiQuestion {
+    let (state, choice) = match asked.answer {
+        Answer::Waiting => (AiQuestionState::Waiting, None),
+        Answer::Given(choice) => (AiQuestionState::Given, Some(choice)),
+        Answer::Passed(choice) => (AiQuestionState::Passed, Some(choice)),
+        Answer::Elsewhere => (AiQuestionState::Elsewhere, None),
+    };
+    let links = asked.links.into_iter();
+    AiQuestion {
+        version: asked.version,
+        vendor: asked.vendor,
+        points: asked.points,
+        links: links
+            .map(|(label, address)| AiQuestionLink { label, address })
+            .collect(),
+        label: asked.label,
+        about: asked.about,
+        reach: asked.reach,
+        state,
+        choice,
+    }
+}
+
+async fn answer<S: Services>(api: &Arc<Api<S>>, call: &mut Call, provider: &str) -> Result<Response, Stop> {
+    guarded(trusted(api, &call.parts))?;
+    let (reader, surface) = signer(api, &call.parts).await?;
+    let entry = entry(api, provider).await?;
+    if surface == Surface::Tv {
+        return Err(Error::Failure(code(&entry.id, "sign_in_on_tv")).into());
+    }
+    let input: AiAnswer = call.json(512, code(&entry.id, "agreement_changed")).await?;
+    let owns = owner(api, &call.parts).await.is_ok();
+    let accounts = accounts(api).await?;
+    api.db(move |_| accounts.answer_question(&entry.id, &reader, owns, &input.version, input.choice))
         .await?;
     Ok(no_content())
 }

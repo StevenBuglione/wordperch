@@ -7,6 +7,7 @@ use std::time::Duration;
 use wordperch_store::{Error, Result, Store};
 
 use super::agreements::{self, Agreement, Agreements, Disclosure};
+use super::questions;
 use super::task::{self, TaskRequest, TaskResult};
 use super::turn_taking::{Running, TurnTaking};
 use super::{AccountProvider, AccountStatus, Declaration, Disconnection, Failure, Problem, SignIn, Surface};
@@ -415,6 +416,9 @@ impl ReaderProviders {
         self.cancel(reader);
         self.accepted(reader);
         let removed = self.guarded(self.provider.disconnect(reader).await)? == Disconnection::Removed;
+        if let Some(store) = self.store.as_ref().filter(|_| removed) {
+            store.write(|db| questions::forget(db, reader, self.id()))?;
+        }
         if let Some(Agreements { store, .. }) = self.agreements.as_ref().filter(|_| removed) {
             store.write(|db| agreements::forget(db, reader, self.id()))?;
         }

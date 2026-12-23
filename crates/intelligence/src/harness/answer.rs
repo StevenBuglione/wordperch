@@ -99,7 +99,8 @@ async fn run(
                 | Output::Started(_)
                 | Output::Heard { .. }
                 | Output::Audio { .. }
-                | Output::Proposed { .. } => {}
+                | Output::Proposed { .. }
+                | Output::Question(_) => {}
             }
         }
         let input = next(&mut running, until, listener).await?;

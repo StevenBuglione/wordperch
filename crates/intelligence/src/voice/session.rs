@@ -178,8 +178,17 @@ async fn refused(talk: &Talk, socket: &impl Wire, receipt: &str, failure: &Failu
     }));
     match sign_in {
         Some(words) => deny(socket, "signed_out", words).await,
-        None => deny(socket, about.codes.unavailable, &about.not_started()).await,
+        None => deny(socket, about.codes.unavailable, &unstarted(about, failure)).await,
     }
+}
+
+fn unstarted(about: &About, failure: &Failure) -> String {
+    let said = failure
+        .detail
+        .as_deref()
+        .filter(|_| failure.problem == Problem::Unsupported);
+    let said = said.and_then(|detail| detail.split(" (").next());
+    said.map_or_else(|| about.not_started(), |said| format!("{} {said}.", about.name))
 }
 
 fn settle(talk: &Talk, receipt: &str) {
@@ -443,7 +452,8 @@ impl Live<'_> {
             | Output::UsedTool(_)
             | Output::Usage(_)
             | Output::Account(_)
-            | Output::Models(_) => {}
+            | Output::Models(_)
+            | Output::Question(_) => {}
         }
         None
     }

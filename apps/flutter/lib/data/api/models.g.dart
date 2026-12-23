@@ -1644,6 +1644,26 @@ final class AiAgreement {
   };
 }
 
+final class AiAnswer {
+  const AiAnswer({
+    required this.version,
+    required this.choice,
+  });
+
+  factory AiAnswer.fromJson(Json json) => AiAnswer(
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    choice: switch (json['choice']) { final v? => v as bool, _ => throw const FormatException('choice') },
+  );
+
+  final String version;
+  final bool choice;
+
+  Json toJson() => {
+    'version': version,
+    'choice': choice,
+  };
+}
+
 final class AiCode {
   const AiCode({
     required this.code,
@@ -1711,6 +1731,7 @@ final class AiConnection {
     this.harness,
     this.monogram,
     this.disclosure,
+    this.question,
   });
 
   factory AiConnection.fromJson(Json json) => AiConnection(
@@ -1728,6 +1749,7 @@ final class AiConnection {
     harness: switch (json['harness']) { null => null, final v => v as String },
     monogram: switch (json['monogram']) { null => null, final v => v as String },
     disclosure: switch (json['disclosure']) { null => null, final v => AiDisclosure.fromJson(v as Json) },
+    question: switch (json['question']) { null => null, final v => AiQuestion.fromJson(v as Json) },
   );
 
   final String provider;
@@ -1744,6 +1766,7 @@ final class AiConnection {
   final String? harness;
   final String? monogram;
   final AiDisclosure? disclosure;
+  final AiQuestion? question;
 
   Json toJson() => {
     'provider': provider,
@@ -1760,6 +1783,7 @@ final class AiConnection {
     if (harness != null) 'harness': harness!,
     if (monogram != null) 'monogram': monogram!,
     if (disclosure != null) 'disclosure': disclosure!.toJson(),
+    if (question != null) 'question': question!.toJson(),
   };
 }
 
@@ -2322,6 +2346,91 @@ final class AiPart {
     if (code != null) 'code': code!,
     if (message != null) 'message': message!,
     if (retryable != null) 'retryable': retryable!,
+  };
+}
+
+enum AiQuestionState {
+  waiting('waiting'),
+  given('given'),
+  passed('passed'),
+  elsewhere('elsewhere');
+
+  const AiQuestionState(this.wire);
+  final String wire;
+
+  static AiQuestionState fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown AiQuestionState: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class AiQuestion {
+  const AiQuestion({
+    required this.version,
+    required this.vendor,
+    required this.points,
+    required this.links,
+    required this.label,
+    required this.about,
+    required this.reach,
+    required this.state,
+    this.choice,
+  });
+
+  factory AiQuestion.fromJson(Json json) => AiQuestion(
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    vendor: switch (json['vendor']) { final v? => v as String, _ => throw const FormatException('vendor') },
+    points: switch (json['points']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('points') },
+    links: switch (json['links']) { final v? => [for (final e in v as List) AiQuestionLink.fromJson(e as Json)], _ => throw const FormatException('links') },
+    label: switch (json['label']) { final v? => v as String, _ => throw const FormatException('label') },
+    about: switch (json['about']) { final v? => v as String, _ => throw const FormatException('about') },
+    reach: switch (json['reach']) { final v? => v as String, _ => throw const FormatException('reach') },
+    state: switch (json['state']) { final v? => AiQuestionState.fromJson(v), _ => throw const FormatException('state') },
+    choice: switch (json['choice']) { null => null, final v => v as bool },
+  );
+
+  final String version;
+  final String vendor;
+  final List<String> points;
+  final List<AiQuestionLink> links;
+  final String label;
+  final String about;
+  final String reach;
+  final AiQuestionState state;
+  final bool? choice;
+
+  Json toJson() => {
+    'version': version,
+    'vendor': vendor,
+    'points': points,
+    'links': [for (final e in links) e.toJson()],
+    'label': label,
+    'about': about,
+    'reach': reach,
+    'state': state.toJson(),
+    if (choice != null) 'choice': choice!,
+  };
+}
+
+final class AiQuestionLink {
+  const AiQuestionLink({
+    required this.label,
+    required this.address,
+  });
+
+  factory AiQuestionLink.fromJson(Json json) => AiQuestionLink(
+    label: switch (json['label']) { final v? => v as String, _ => throw const FormatException('label') },
+    address: switch (json['address']) { final v? => v as String, _ => throw const FormatException('address') },
+  );
+
+  final String label;
+  final String address;
+
+  Json toJson() => {
+    'label': label,
+    'address': address,
   };
 }
 

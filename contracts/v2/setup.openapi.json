@@ -1503,6 +1503,31 @@
         }
       }
     },
+    "/api/v2/me/ai/{provider}/answer": {
+      "parameters": [
+        {
+          "name": "provider",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}
+        }
+      ],
+      "post": {
+        "operationId": "answerAiQuestion",
+        "description": "Keeps this reader's own answer to what the program's maker asks (#320), which WordPerch passes on when they first talk with it. Refused with agreement_changed for another version, or once the program took the answer or the reader's account already holds one. Only for the reader who may use the program's voice. Disconnecting forgets it.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiAnswer"}}}
+        },
+        "responses": {
+          "204": {"description": "Kept"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/me/ai/{provider}/handoff": {
       "parameters": [
         {
@@ -10480,6 +10505,18 @@
           "adult": {"type": "boolean", "description": "The reader confirmed being 18 or older."}
         }
       },
+      "AiAnswer": {
+        "type": "object",
+        "required": ["version", "choice"],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The version of the question the reader was shown.",
+            "maxLength": 128
+          },
+          "choice": {"type": "boolean", "description": "Whether the reader allows what the question names."}
+        }
+      },
       "AiCode": {"type": "object", "required": ["code"], "properties": {"code": {"type": "string", "maxLength": 2048}}},
       "AiConnection": {
         "type": "object",
@@ -10526,6 +10563,10 @@
           "disclosure": {
             "oneOf": [{"$ref": "#/components/schemas/AiDisclosure"}, {"type": "null"}],
             "description": "What this reader must read and agree to before connecting. Null when there is nothing to agree to."
+          },
+          "question": {
+            "oneOf": [{"$ref": "#/components/schemas/AiQuestion"}, {"type": "null"}],
+            "description": "What the program's maker asks this reader the first time they talk with it (#320). Only for the reader who may use its voice. Null when it asks nothing."
           }
         }
       },
@@ -10719,6 +10760,40 @@
           "message": {"type": "string"},
           "retryable": {"type": "boolean"}
         }
+      },
+      "AiQuestion": {
+        "type": "object",
+        "required": ["version", "vendor", "points", "links", "label", "about", "reach", "state"],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "Names this text. It changes with the text, and the reader is asked again."
+          },
+          "vendor": {"type": "string", "description": "Who asks."},
+          "points": {"type": "array", "items": {"type": "string"}, "description": "Plain sentences, one point each."},
+          "links": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AiQuestionLink"},
+            "description": "The maker's own pages the reader agrees to."
+          },
+          "label": {"type": "string", "description": "What the reader may allow. It starts off."},
+          "about": {"type": "string", "description": "What it allows."},
+          "reach": {
+            "type": "string",
+            "description": "Where the choice applies, such as everywhere the reader uses the program."
+          },
+          "state": {
+            "type": "string",
+            "enum": ["waiting", "given", "passed", "elsewhere"],
+            "description": "waiting: not answered. given: answered, and passed on when the reader first talks. passed: the program took the answer. elsewhere: the program didn't ask, because the reader's account already holds an answer."
+          },
+          "choice": {"type": ["boolean", "null"], "description": "The reader's own choice, when given or passed."}
+        }
+      },
+      "AiQuestionLink": {
+        "type": "object",
+        "required": ["label", "address"],
+        "properties": {"label": {"type": "string"}, "address": {"type": "string"}}
       },
       "AiQueue": {
         "type": "object",

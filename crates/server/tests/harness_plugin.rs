@@ -2,6 +2,8 @@
 
 #[path = "harness_plugin/antigravity.rs"]
 mod antigravity;
+#[path = "harness_plugin/antigravity_question.rs"]
+mod antigravity_question;
 #[path = "harness_plugin/antigravity_voice.rs"]
 mod antigravity_voice;
 #[path = "../../plugins/tests/common/mod.rs"]

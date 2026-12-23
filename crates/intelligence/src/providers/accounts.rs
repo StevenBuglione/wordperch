@@ -18,6 +18,7 @@ use super::routes::{self, AccountRoute};
 use super::{Failure, Problem, Text};
 use crate::settings::{self, ReaderOpenCode};
 
+mod questions;
 mod voices;
 
 pub const CODEX_NOT_FOR_YOU: &str = "Not available for your account yet. Only the person who runs this server can use \

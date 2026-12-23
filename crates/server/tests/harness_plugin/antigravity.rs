@@ -22,12 +22,22 @@ const CODE: &str = "4/0synthetic-code";
 const PAGE: &str = "https://accounts.google.com/o/oauth2/auth?client_id=synthetic";
 const SETTINGS: &str = ".gemini/antigravity-cli/settings.json";
 
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum First {
+    #[default]
+    Asks,
+    Settled,
+    Changed,
+    Unknown,
+}
+
 #[derive(Default)]
 pub(super) struct Account {
     pub(super) signed_in: Vec<String>,
     revoked: bool,
     drops: bool,
     tool: Option<String>,
+    pub(super) first: First,
     running: BTreeMap<String, Agy>,
 }
 
@@ -71,7 +81,7 @@ impl Program for FakeAgy {
             }
             [description, program, "--sandbox"] => {
                 assert_eq!(*program, "/opt/agent/program");
-                super::antigravity_voice::started(description)
+                super::antigravity_voice::started(description, account.first)
             }
             other => panic!("the program was started with {other:?}"),
         })

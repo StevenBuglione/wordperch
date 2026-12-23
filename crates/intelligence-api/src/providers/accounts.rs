@@ -9,6 +9,15 @@ pub trait Accounts<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 
     fn owner_voices(&self) -> Result<Vec<OwnerVoice>, D::Failure>;
     fn allow_owner_voice(&self, id: &str, reader: &str, agreed: &str) -> Result<(), D::Failure>;
     fn end_owner_voice(&self, id: &str) -> Result<(), D::Failure>;
+    fn question(&self, id: &str, reader: &str, owner: bool) -> Result<Option<Asked>, D::Failure>;
+    fn answer_question(
+        &self,
+        id: &str,
+        reader: &str,
+        owner: bool,
+        version: &str,
+        choice: bool,
+    ) -> Result<(), D::Failure>;
     fn entries(&self) -> Result<Vec<Entry<D, I>>, D::Failure>;
     fn routes(&self) -> Result<Vec<Arc<I::AccountRoute>>, D::Failure>;
     fn get(&self, id: &str) -> Result<Entry<D, I>, D::Failure>;
@@ -23,6 +32,26 @@ pub struct OwnerVoice {
     pub points: Vec<String>,
     pub version: String,
     pub reader: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Answer {
+    Waiting,
+    Given(bool),
+    Passed(bool),
+    Elsewhere,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Asked {
+    pub version: String,
+    pub vendor: String,
+    pub points: Vec<String>,
+    pub links: Vec<(String, String)>,
+    pub label: String,
+    pub about: String,
+    pub reach: String,
+    pub answer: Answer,
 }
 
 pub type NotForFn = Arc<dyn Fn(&str) -> Option<&'static str> + Send + Sync>;

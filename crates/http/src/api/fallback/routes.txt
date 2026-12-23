@@ -364,6 +364,8 @@ health
                 (method:POST) *
             agreement
               (method:POST) *
+            answer
+              (method:POST) *
             (method:DELETE) *
             consent
               (method:GET) *

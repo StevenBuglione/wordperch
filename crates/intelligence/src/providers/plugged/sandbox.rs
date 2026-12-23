@@ -57,8 +57,14 @@ pub(super) fn run(supply: &Supply, image: &str, arguments: &[String], provider: 
     run
 }
 
-fn talking(supply: &Supply, terminal: &Terminal, image: &str, arguments: &[String], provider: &str) -> Run {
-    let within = [terminal.description(&supply.version), BINARY.to_owned()];
+fn talking(
+    supply: &Supply,
+    (terminal, answer): (&Terminal, Option<bool>),
+    image: &str,
+    arguments: &[String],
+    provider: &str,
+) -> Run {
+    let within = [terminal.description(&supply.version, answer), BINARY.to_owned()];
     let arguments: Vec<String> = within.into_iter().chain(arguments.iter().cloned()).collect();
     let mut run = run(supply, image, &arguments, provider);
     run.entrypoint = Some(vec![TERMINAL.to_owned()]);
@@ -157,7 +163,11 @@ impl Sandbox {
         })
     }
 
-    async fn launch(&self, arguments: &[String], within: Option<&Terminal>) -> Result<ContainerProcess, Error> {
+    async fn launch(
+        &self,
+        arguments: &[String],
+        within: Option<(&Terminal, Option<bool>)>,
+    ) -> Result<ContainerProcess, Error> {
         let id = self.supplied.id.as_str();
         let labels = self.runtime.labels(&self.image).await?;
         let labelled = |label: &str| labels.get(label).map(String::as_str);
@@ -182,8 +192,12 @@ impl Sandbox {
         self.started(kind, self.launch(arguments, None).await)
     }
 
-    pub(super) async fn converse(&self, arguments: &[String]) -> Result<Started, Failure> {
-        self.started("voice", self.launch(arguments, self.terminal()).await)
+    pub(super) async fn converse(&self, arguments: &[String], answer: Option<bool>) -> Result<Started, Failure> {
+        self.started(
+            "voice",
+            self.launch(arguments, self.terminal().map(|terminal| (terminal, answer)))
+                .await,
+        )
     }
 
     fn started(&self, kind: &str, launched: Result<ContainerProcess, Error>) -> Result<Started, Failure> {
