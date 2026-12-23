@@ -30,6 +30,7 @@ A password is the last resort, and it is labelled as one in Settings.
 
 - **A database backup holds only ciphertext.** `backupDatabase` copies the SQLite file and nothing else. The wrapped data keys and sealed secrets in it can't be opened without the key file, which is kept apart, as it already is for Kavita keys.
 - **A restore opens with the same key file.** With another key, every secret reads as missing (`credential_required`) and each reader links again. Nothing is half-readable.
+- **A server never replaces a lost key by itself.** It [makes its first key](household-setup.md#the-encryption-key) only when the database holds nothing sealed.
 - **Deleting a profile deletes the reader's data key and secrets.** The audit stays. Copies of their ciphertext in later backups can no longer be opened, even with the installation key. Backups taken before the deletion still hold the old wrapped key; the operations guide covers retention.
 - **Rotating the installation key** is future work. Only the per-reader data keys need rewrapping, not every secret.
 
