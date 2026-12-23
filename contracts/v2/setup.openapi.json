@@ -5748,6 +5748,351 @@
         }
       }
     },
+    "/api/v2/auth/session": {
+      "get": {
+        "operationId": "sessionState",
+        "summary": "Whether this sign-in is still active, and if not whether it was ended from another device",
+        "responses": {
+          "200": {
+            "description": "The sign-in",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SessionState"}}}
+          },
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/devices": {
+      "get": {
+        "operationId": "listMyDevices",
+        "summary": "Every phone, tablet, browser and TV signed in to this account",
+        "responses": {
+          "200": {
+            "description": "The devices",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SignedInDevices"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/devices/sign-out-others": {
+      "post": {
+        "operationId": "signOutMyOtherDevices",
+        "summary": "End every other sign-in of this account, TVs included",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SignOutOthers"}}}
+        },
+        "responses": {
+          "204": {"description": "Signed out"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/devices/{id}": {
+      "put": {
+        "operationId": "renameMyDevice",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DeviceName"}}}
+        },
+        "responses": {
+          "204": {"description": "Renamed"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "signOutMyDevice",
+        "summary": "End one sign-in with its notifications and its access to administration",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "204": {"description": "Signed out"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/devices/{id}/test": {
+      "post": {
+        "operationId": "testMyDevice",
+        "summary": "Send a test notification to one device",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "The outcome",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PushTestResult"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/readers/{id}/devices": {
+      "get": {
+        "operationId": "adminReaderDevices",
+        "summary": "Someone's devices: name, type and last activity only",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "The devices",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HouseholdDevices"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/readers/{id}/devices/{device}": {
+      "delete": {
+        "operationId": "adminSignOutReaderDevice",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "device", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "204": {"description": "Signed out"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/admin": {
+      "get": {
+        "operationId": "adminAccess",
+        "summary": "Whether this account and device may open administration",
+        "responses": {
+          "200": {
+            "description": "The access",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminAccess"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/admin/open": {
+      "post": {
+        "operationId": "openAdmin",
+        "summary": "Confirm it is the admin on a trusted device and open administration for an hour",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminOpenRequest"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Open, with a session cookie",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDeviceSecret"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/admin/passkey/challenge": {
+      "post": {
+        "operationId": "adminPasskeyChallenge",
+        "responses": {
+          "200": {
+            "description": "A challenge bound to this sign-in",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PasskeyChallenge"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/admin/passkey/open": {
+      "post": {
+        "operationId": "openAdminWithPasskey",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PasskeyFinish"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Open, with a session cookie",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDeviceSecret"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/admin/request": {
+      "post": {
+        "operationId": "askForAdmin",
+        "summary": "Ask a trusted device to approve this one",
+        "responses": {
+          "200": {
+            "description": "The request",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminApproval"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/admin/request/finish": {
+      "post": {
+        "operationId": "finishAdminRequest",
+        "summary": "Take the approval once and become trusted",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminApprovalFinish"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Trusted",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDeviceSecret"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/admin/requests": {
+      "get": {
+        "operationId": "adminRequests",
+        "summary": "The devices asking to be trusted, for a trusted device to answer",
+        "responses": {
+          "200": {
+            "description": "The requests",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminApprovalRequests"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/admin/requests/{id}": {
+      "post": {
+        "operationId": "answerAdminRequest",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDecision"}}}
+        },
+        "responses": {
+          "204": {"description": "Answered"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/link": {
+      "post": {
+        "operationId": "linkAdminAccount",
+        "summary": "Link the reading account signed in here as the admin and trust this device",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminTrustRequest"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Linked",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDeviceSecret"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "unlinkAdminAccount",
+        "summary": "Remove the linked account and every trusted device",
+        "responses": {
+          "204": {"description": "Unlinked"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/trusted-devices": {
+      "get": {
+        "operationId": "adminTrustedDevices",
+        "summary": "The devices that may open administration",
+        "responses": {
+          "200": {
+            "description": "The devices",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TrustedAdminDevices"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/trusted-devices/{id}": {
+      "delete": {
+        "operationId": "adminDistrustDevice",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "204": {"description": "Removed"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/reader/capabilities": {
       "get": {
         "operationId": "readerCapabilities",
@@ -6504,7 +6849,7 @@
       },
       "post": {
         "operationId": "changeSetup",
-        "description": "Skip a step, mark Preview done, take a skipped step back up, or say setup is finished.",
+        "description": "Skip a step, mark Preview done, take a skipped step back up, or say setup is finished. Connecting an AI can be skipped too.",
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SetupChange"}}}
@@ -6657,6 +7002,116 @@
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/backups": {
+      "get": {
+        "operationId": "serverBackups",
+        "description": "The backups in the server's backup directory, whether one is running, and how the last restore went. An app polls this while the server restores and restarts.",
+        "responses": {
+          "200": {
+            "description": "The backups",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerBackups"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/backups/{name}": {
+      "parameters": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "description": "A backup from the list, by its exact name",
+          "schema": {"type": "string"}
+        }
+      ],
+      "delete": {
+        "operationId": "deleteServerBackup",
+        "description": "Deletes one backup for good. It needs the owner's signed-in session; an API key isn't enough. The backup being restored can't be deleted.",
+        "responses": {
+          "200": {
+            "description": "The backups that are left",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerBackups"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/backups/{name}/restore": {
+      "parameters": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "description": "A backup from the list, by its exact name",
+          "schema": {"type": "string"}
+        }
+      ],
+      "post": {
+        "operationId": "restoreServerBackup",
+        "description": "Puts the server back to a backup. It first backs up what is there now, prepares the chosen backup while still serving, then restarts. Everyone stays signed in. If any step fails, the server keeps what it had. It needs the owner's signed-in session; an API key isn't enough.",
+        "responses": {
+          "202": {
+            "description": "The restore has started; poll the backups until it is done or failed",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerBackups"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/alerts": {
+      "get": {
+        "operationId": "serverAlerts",
+        "description": "What needs the owner: backups that fail, a nearly full disk, a library that doesn't answer, a plugin waiting for approval or a newer server version.",
+        "responses": {
+          "200": {
+            "description": "The alerts",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerAlerts"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/alerts/{id}/snooze": {
+      "parameters": [
+        {"name": "id", "in": "path", "required": true, "description": "The alert's id", "schema": {"type": "string"}}
+      ],
+      "post": {
+        "operationId": "snoozeServerAlert",
+        "description": "Puts one alert off for three days. A problem that ends and begins again is told anew.",
+        "responses": {
+          "200": {
+            "description": "The alerts that are left",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerAlerts"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/server-update": {
+      "get": {
+        "operationId": "serverUpdate",
+        "description": "The version this server runs and the newest one published, as the server last found out.",
+        "responses": {
+          "200": {
+            "description": "The versions",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerUpdate"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
         }
       }
     },
@@ -7944,6 +8399,230 @@
         }
       }
     },
+    "/api/v2/admin/marketplace": {
+      "get": {
+        "operationId": "getMarketplace",
+        "description": "Every plugin the owner can install, with nothing to add first: what ships beside the server, then each added registry. Installed ones carry their state, and an AI plugin its program's.",
+        "responses": {
+          "200": {
+            "description": "The marketplace",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Marketplace"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/marketplace/{id}": {
+      "delete": {
+        "operationId": "removeMarketplaceItem",
+        "description": "Removes an installed plugin. For an AI, signIns says whether readers' sign-ins to it stay on the server for a later install or are deleted.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "signIns",
+            "in": "query",
+            "required": false,
+            "description": "Needed for an AI plugin",
+            "schema": {"type": "string", "enum": ["keep", "delete"]}
+          }
+        ],
+        "responses": {
+          "204": {"description": "Removed"},
+          "422": {
+            "description": "Refused, with the reason in plain words",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginProblem"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/marketplace/{id}/get": {
+      "post": {
+        "operationId": "getMarketplaceItem",
+        "description": "Installs or updates one item, or starts a stopped install again. An AI plugin then downloads its vendor's program, prepares its sandbox and checks it; the item's progress has each step.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MarketplaceGet"}}}
+        },
+        "responses": {
+          "202": {
+            "description": "Installed, or on its way",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MarketplaceItem"}}}
+          },
+          "409": {
+            "description": "It changed since the owner saw it, is blocked, or needs the owner to allow more",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginProblem"}}}
+          },
+          "422": {
+            "description": "Refused, with the reason in plain words",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginProblem"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/marketplace/{id}/cancel": {
+      "post": {
+        "operationId": "cancelMarketplaceItem",
+        "description": "Stops an install that is under way. What was already working keeps working.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "The item",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MarketplaceItem"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/plugin-updates": {
+      "get": {
+        "operationId": "getPluginUpdates",
+        "description": "Updates for installed plugins and AI programs, and the latest changes",
+        "responses": {
+          "200": {
+            "description": "The updates",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginUpdates"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "put": {
+        "operationId": "setPluginUpdates",
+        "description": "Lets reviewed plugins and AI programs update themselves while nobody reads or chats, or stops that",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginUpdatesChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The updates",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginUpdates"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "updateAllPlugins",
+        "description": "Installs every update that asks for nothing new. The others wait for the owner.",
+        "responses": {
+          "202": {
+            "description": "Updated, or on its way",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginUpdatesStarted"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/plugin-updates/{kind}/{id}/update": {
+      "post": {
+        "operationId": "updatePlugin",
+        "description": "Installs one update. A plugin that fails its check is put back as it was.",
+        "parameters": [
+          {"name": "kind", "in": "path", "required": true, "schema": {"type": "string", "enum": ["plugin", "program"]}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MarketplaceGet"}}}
+        },
+        "responses": {
+          "202": {
+            "description": "The updates",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginUpdates"}}}
+          },
+          "409": {
+            "description": "It changed since the owner saw it, is blocked, or needs the owner to allow more",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginProblem"}}}
+          },
+          "422": {
+            "description": "Refused, with the reason in plain words",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginProblem"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/plugin-updates/{kind}/{id}/later": {
+      "post": {
+        "operationId": "postponePluginUpdate",
+        "description": "Not now: stops asking about this version",
+        "parameters": [
+          {"name": "kind", "in": "path", "required": true, "schema": {"type": "string", "enum": ["plugin", "program"]}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginUpdateLater"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The updates",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginUpdates"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/plugin-updates/{kind}/{id}/back": {
+      "post": {
+        "operationId": "goBackPluginUpdate",
+        "description": "Returns to the version before the last update. The version left behind never installs itself again.",
+        "parameters": [
+          {"name": "kind", "in": "path", "required": true, "schema": {"type": "string", "enum": ["plugin", "program"]}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "The updates",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginUpdates"}}}
+          },
+          "409": {
+            "description": "It changed since the owner saw it, is blocked, or needs the owner to allow more",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginProblem"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/home": {
       "get": {
         "operationId": "readerHome",
@@ -8311,6 +8990,35 @@
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/voice/actions/{id}": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "get": {
+        "operationId": "getMeVoiceAction",
+        "description": "What a voice action saved, for an app that lost the answer. Kept for a day, and only for the reader who asked.",
+        "responses": {
+          "200": {
+            "description": "What the action saved",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceReceipt"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "undoMeVoiceAction",
+        "description": "Undoes one note or bookmark saved by voice in the last hour, and nothing else. A note that was changed since is kept: `voice_action_changed`. Asking again gives the same receipt.",
+        "responses": {
+          "200": {
+            "description": "What the action saved",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceReceipt"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
         }
       }
     },
@@ -9139,6 +9847,27 @@
           }
         }
       },
+      "AdminAccess": {
+        "type": "object",
+        "required": ["linked", "trusted", "open", "canLink", "canAsk", "password", "passkey", "deviceSecret"],
+        "properties": {
+          "linked": {"type": "boolean", "description": "Whether this reading account is the admin"},
+          "trusted": {"type": "boolean", "description": "Whether this device may open administration"},
+          "open": {"type": "boolean", "description": "Whether administration is open on this device now"},
+          "canLink": {
+            "type": "boolean",
+            "description": "Whether the open administration here can link this account and trust this device"
+          },
+          "canAsk": {"type": "boolean", "description": "Whether another trusted device can approve this one"},
+          "password": {"type": "boolean", "description": "Whether the account has a WordPerch password to confirm with"},
+          "passkey": {"type": "boolean", "description": "Whether the account has a passkey to confirm with"},
+          "deviceSecret": {"type": "boolean", "description": "Whether this device was given a secret to confirm with"},
+          "approval": {
+            "oneOf": [{"$ref": "#/components/schemas/AdminApproval"}, {"type": "null"}],
+            "description": "This device's own request to be trusted"
+          }
+        }
+      },
       "AdminAiTasks": {
         "type": "object",
         "properties": {
@@ -9147,6 +9876,40 @@
           "readersRunning": {"type": "integer"}
         }
       },
+      "AdminApproval": {
+        "type": "object",
+        "required": ["id", "state", "requestedAt", "expiresAt"],
+        "properties": {
+          "id": {"type": "string"},
+          "state": {"$ref": "#/components/schemas/AdminApprovalStatus"},
+          "requestedAt": {"type": "integer", "format": "int64"},
+          "expiresAt": {"type": "integer", "format": "int64"}
+        }
+      },
+      "AdminApprovalFinish": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "deviceSecret"],
+        "properties": {"id": {"type": "string"}, "deviceSecret": {"type": "boolean"}}
+      },
+      "AdminApprovalRequest": {
+        "type": "object",
+        "required": ["id", "kind", "account", "requestedAt", "expiresAt"],
+        "properties": {
+          "id": {"type": "string"},
+          "device": {"type": ["string", "null"]},
+          "kind": {"$ref": "#/components/schemas/SignedInDeviceKind"},
+          "account": {"type": "string"},
+          "requestedAt": {"type": "integer", "format": "int64"},
+          "expiresAt": {"type": "integer", "format": "int64"}
+        }
+      },
+      "AdminApprovalRequests": {
+        "type": "object",
+        "required": ["requests"],
+        "properties": {"requests": {"type": "array", "items": {"$ref": "#/components/schemas/AdminApprovalRequest"}}}
+      },
+      "AdminApprovalStatus": {"type": "string", "enum": ["waiting", "approved", "refused"]},
       "AdminCredential": {
         "type": "object",
         "additionalProperties": false,
@@ -9158,11 +9921,40 @@
           "updatedAt": {"type": "integer"}
         }
       },
+      "AdminDecision": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["decision"],
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/AdminDecisionChoice",
+            "description": "sign_out refuses and ends the asking device's sign-in"
+          },
+          "password": {
+            "type": ["string", "null"],
+            "description": "Approving needs exactly one of password and deviceSecret",
+            "format": "password",
+            "maxLength": 1024
+          },
+          "deviceSecret": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9_-]{43}$"}
+        }
+      },
+      "AdminDecisionChoice": {"type": "string", "enum": ["approve", "refuse", "sign_out"]},
       "AdminDevice": {
         "type": "object",
         "additionalProperties": false,
         "required": ["id", "name", "expiresAt"],
         "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "expiresAt": {"type": "integer"}}
+      },
+      "AdminDeviceSecret": {
+        "type": "object",
+        "properties": {
+          "deviceSecret": {
+            "type": ["string", "null"],
+            "description": "Shown once. The server keeps only its verifier.",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          }
+        }
       },
       "AdminHome": {
         "type": "object",
@@ -9340,6 +10132,19 @@
           "failed": {"type": "integer"}
         }
       },
+      "AdminOpenRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Exactly one of password and deviceSecret",
+        "properties": {
+          "password": {"type": ["string", "null"], "format": "password", "maxLength": 1024},
+          "deviceSecret": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9_-]{43}$"},
+          "newDeviceSecret": {
+            "type": "boolean",
+            "description": "With a password, replace this device's secret, for example after its enrolled faces changed"
+          }
+        }
+      },
       "AdminOverview": {
         "type": "object",
         "additionalProperties": false,
@@ -9395,6 +10200,22 @@
         "additionalProperties": false,
         "required": ["readers"],
         "properties": {"readers": {"type": "array", "items": {"$ref": "#/components/schemas/AdminReader"}}}
+      },
+      "AdminTrustRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["password", "deviceSecret"],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "The password of the reading account being linked, entered now",
+            "maxLength": 1024
+          },
+          "deviceSecret": {
+            "type": "boolean",
+            "description": "Ask for a secret to keep in the device's secure storage behind Face ID or a fingerprint."
+          }
+        }
       },
       "AgentActivity": {
         "type": "object",
@@ -11213,6 +12034,12 @@
           "activeJobs": {"type": "array", "items": {"$ref": "#/components/schemas/MetadataJobSummary"}}
         }
       },
+      "DeviceName": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 60}}
+      },
       "DisplayApproval": {
         "type": "object",
         "required": ["code"],
@@ -11978,6 +12805,22 @@
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}}
         }
       },
+      "HouseholdDevice": {
+        "type": "object",
+        "description": "What an admin sees of someone else's device. Never an address, a location or a book.",
+        "required": ["id", "kind"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": ["string", "null"]},
+          "kind": {"$ref": "#/components/schemas/SignedInDeviceKind"},
+          "lastActiveAt": {"type": ["integer", "null"], "format": "int64"}
+        }
+      },
+      "HouseholdDevices": {
+        "type": "object",
+        "required": ["devices"],
+        "properties": {"devices": {"type": "array", "items": {"$ref": "#/components/schemas/HouseholdDevice"}}}
+      },
       "IdentitySetup": {
         "type": "object",
         "additionalProperties": false,
@@ -12044,13 +12887,17 @@
         "required": ["id", "kind", "title", "body", "at", "unread"],
         "properties": {
           "id": {"type": "string"},
-          "kind": {"type": "string", "enum": ["book", "books", "xray", "admin", "reply", "loan", "draft"]},
+          "kind": {"type": "string", "enum": ["book", "books", "xray", "admin", "reply", "loan", "draft", "security"]},
           "title": {"type": "string"},
           "body": {"type": "string"},
           "bookId": {"type": ["string", "null"]},
           "at": {"type": "integer"},
           "unread": {"type": "boolean"},
-          "waitsFor": {"type": ["integer", "null"]}
+          "waitsFor": {"type": ["integer", "null"]},
+          "deviceId": {
+            "type": ["string", "null"],
+            "description": "The device a security notice is about, while it is still signed in. \"It isn't me\" signs it out."
+          }
         }
       },
       "IntelligenceChange": {
@@ -12235,6 +13082,180 @@
         "type": "object",
         "required": ["allowed"],
         "properties": {"allowed": {"type": "boolean"}, "canSchedule": {"type": ["boolean", "null"]}}
+      },
+      "Marketplace": {
+        "type": "object",
+        "required": ["items", "unread"],
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/MarketplaceItem"}},
+          "unread": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/MarketplaceUnread"},
+            "description": "Registries the owner added that couldn't be read just now, and why"
+          }
+        }
+      },
+      "MarketplaceCategory": {"type": "string", "enum": ["AI", "VOICES", "LIBRARIES", "BOOK_DETAILS", "OTHER"]},
+      "MarketplaceGet": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "permissions", "allow"],
+        "properties": {
+          "version": {"type": "string", "description": "The version the owner saw", "maxLength": 60},
+          "permissions": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The permissions the owner saw and allows",
+            "maxItems": 50
+          },
+          "registry": {"type": "string", "description": "The added registry the item came from", "maxLength": 40},
+          "terms": {
+            "type": "string",
+            "description": "The vendor terms the owner accepted. Needed for an AI program, and must be its current ones.",
+            "maxLength": 300
+          },
+          "allow": {"type": "boolean", "description": "The owner saw what this version newly asks for and allows it"}
+        }
+      },
+      "MarketplaceItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "icon",
+          "category",
+          "summary",
+          "maker",
+          "version",
+          "size",
+          "gets",
+          "know",
+          "sees",
+          "permissions",
+          "reviewed",
+          "state",
+          "asks"
+        ],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "icon": {
+            "type": "string",
+            "description": "Names a picture the app carries. An app without it shows the category's."
+          },
+          "category": {"$ref": "#/components/schemas/MarketplaceCategory"},
+          "summary": {"type": "string", "description": "One line"},
+          "maker": {"type": "string", "description": "Who made the plugin"},
+          "version": {"type": "string", "description": "The version Get or Update installs"},
+          "installed": {"type": "string"},
+          "size": {
+            "type": "integer",
+            "description": "The plugin's own size in bytes. The program it downloads is separate.",
+            "format": "int64"
+          },
+          "gets": {"type": "array", "items": {"type": "string"}, "description": "What you get, one line each"},
+          "know": {"type": "array", "items": {"type": "string"}, "description": "Good to know, one line each"},
+          "sees": {"type": "array", "items": {"type": "string"}, "description": "What it can see, one line each"},
+          "data": {
+            "$ref": "#/components/schemas/PluginData",
+            "description": "What leaves the server, who receives it and who pays"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Sent back with Get, as what the owner saw and allows"
+          },
+          "reviewed": {
+            "type": "boolean",
+            "description": "Whether WordPerch reviewed this package. Items from an added registry usually aren't."
+          },
+          "registry": {
+            "type": "string",
+            "description": "The added registry it comes from. Absent for what ships with WordPerch."
+          },
+          "program": {
+            "$ref": "#/components/schemas/MarketplaceProgram",
+            "description": "The vendor's program an AI plugin needs"
+          },
+          "state": {"$ref": "#/components/schemas/MarketplaceState"},
+          "problem": {"type": "string", "description": "Why it is blocked, unavailable or not working, in plain words"},
+          "asks": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "What this version asks for beyond the installed one. The owner has to allow it."
+          },
+          "progress": {
+            "$ref": "#/components/schemas/MarketplaceProgress",
+            "description": "Present while it installs, and after an install that stopped"
+          }
+        }
+      },
+      "MarketplaceProgram": {
+        "type": "object",
+        "required": ["id", "name", "vendor", "terms", "accepted", "provider", "version"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "vendor": {"type": "string"},
+          "terms": {
+            "type": "string",
+            "description": "The vendor's terms. Get sends this address back once the owner accepts them."
+          },
+          "accepted": {"type": "boolean", "description": "Whether the owner already accepted these terms"},
+          "provider": {"type": "string", "description": "The provider to connect once it is ready, as /me/ai names it"},
+          "version": {"type": "string"},
+          "installed": {"type": "string"}
+        }
+      },
+      "MarketplaceProgress": {
+        "type": "object",
+        "required": ["steps"],
+        "properties": {
+          "steps": {"type": "array", "items": {"$ref": "#/components/schemas/MarketplaceStep"}},
+          "received": {
+            "type": "integer",
+            "description": "Bytes downloaded so far, while it downloads",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "description": "Left out until the vendor says how large the download is",
+            "format": "int64"
+          },
+          "problem": {"type": "string", "description": "Why it stopped, in plain words"}
+        }
+      },
+      "MarketplaceState": {
+        "type": "string",
+        "description": "STOPPED: an install that failed or was cancelled, which Get starts again. OFF: installed and turned off.",
+        "enum": [
+          "GET",
+          "INSTALLING",
+          "STOPPED",
+          "INSTALLED",
+          "UPDATE",
+          "NEEDS_APPROVAL",
+          "NEEDS_SETTINGS",
+          "OFF",
+          "FAILED",
+          "BLOCKED",
+          "UNAVAILABLE"
+        ]
+      },
+      "MarketplaceStep": {
+        "type": "object",
+        "required": ["step", "state"],
+        "properties": {
+          "step": {"$ref": "#/components/schemas/MarketplaceStepName"},
+          "state": {"$ref": "#/components/schemas/MarketplaceStepState"}
+        }
+      },
+      "MarketplaceStepName": {"type": "string", "enum": ["PLUGIN", "DOWNLOAD", "PREPARE", "CHECK", "SIGN_IN"]},
+      "MarketplaceStepState": {"type": "string", "enum": ["WAITING", "NOW", "DONE", "STOPPED"]},
+      "MarketplaceUnread": {
+        "type": "object",
+        "required": ["registry", "label", "problem"],
+        "properties": {"registry": {"type": "string"}, "label": {"type": "string"}, "problem": {"type": "string"}}
       },
       "MatchBook": {
         "type": "object",
@@ -12729,6 +13750,22 @@
           "firstChapter": {"type": "integer"}
         }
       },
+      "PluginChange": {
+        "type": "object",
+        "required": ["kind", "id", "name", "icon", "to", "how", "at", "canGoBack"],
+        "properties": {
+          "kind": {"$ref": "#/components/schemas/PluginUpdateKind"},
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "icon": {"type": "string"},
+          "from": {"type": "string"},
+          "to": {"type": "string"},
+          "how": {"$ref": "#/components/schemas/PluginChangeHow"},
+          "at": {"type": "integer", "format": "int64"},
+          "canGoBack": {"type": "boolean", "description": "Whether Go back returns to the version before this one"}
+        }
+      },
+      "PluginChangeHow": {"type": "string", "enum": ["OWNER", "AUTOMATIC", "WENT_BACK"]},
       "PluginContract": {
         "type": "object",
         "required": ["contract", "version"],
@@ -12804,6 +13841,10 @@
           "runs": {
             "$ref": "#/components/schemas/PluginProgram",
             "description": "The vendor's program an AI plugin runs in the sandbox. Shown to the owner before approval."
+          },
+          "blocked": {
+            "type": "string",
+            "description": "Why a signed block list stopped this version. It doesn't run and can't be approved."
           }
         }
       },
@@ -12952,6 +13993,98 @@
       "PluginStatus": {
         "type": "string",
         "enum": ["ACTIVE", "AWAITING_APPROVAL", "NEEDS_SETTINGS", "DISABLED", "FAILED", "INVALID"]
+      },
+      "PluginUpdate": {
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "icon",
+          "from",
+          "to",
+          "permissions",
+          "asks",
+          "automatic",
+          "rejected",
+          "later"
+        ],
+        "properties": {
+          "kind": {"$ref": "#/components/schemas/PluginUpdateKind"},
+          "id": {"type": "string", "description": "The plugin, or the AI program"},
+          "name": {"type": "string"},
+          "icon": {"type": "string"},
+          "from": {"type": "string", "description": "The version in use"},
+          "to": {"type": "string"},
+          "registry": {"type": "string"},
+          "permissions": {"type": "array", "items": {"type": "string"}},
+          "asks": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "What it newly asks for. The version in use keeps working until the owner allows it."
+          },
+          "terms": {"type": "string", "description": "The vendor's new terms, when they changed"},
+          "automatic": {"type": "boolean", "description": "Whether it may install itself when automatic updates are on"},
+          "rejected": {
+            "type": "boolean",
+            "description": "The owner went back from this version, so it never installs itself"
+          },
+          "later": {"type": "boolean", "description": "The owner chose Not now"},
+          "progress": {
+            "$ref": "#/components/schemas/MarketplaceProgress",
+            "description": "Present while it installs, and after a try that failed"
+          }
+        }
+      },
+      "PluginUpdateFailure": {
+        "type": "object",
+        "required": ["id", "name", "problem"],
+        "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "problem": {"type": "string"}}
+      },
+      "PluginUpdateKind": {"type": "string", "enum": ["PLUGIN", "PROGRAM"]},
+      "PluginUpdateLater": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version"],
+        "properties": {"version": {"type": "string", "maxLength": 60}}
+      },
+      "PluginUpdates": {
+        "type": "object",
+        "required": ["automatic", "available", "recent"],
+        "properties": {
+          "automatic": {
+            "type": "boolean",
+            "description": "Whether reviewed plugins and AI programs update themselves while nobody reads or chats"
+          },
+          "available": {"type": "array", "items": {"$ref": "#/components/schemas/PluginUpdate"}},
+          "recent": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/PluginChange"},
+            "description": "Newest first"
+          }
+        }
+      },
+      "PluginUpdatesChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["automatic"],
+        "properties": {"automatic": {"type": "boolean"}}
+      },
+      "PluginUpdatesStarted": {
+        "type": "object",
+        "required": ["started", "failed"],
+        "properties": {
+          "started": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "What was updated or is being updated now"
+          },
+          "failed": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/PluginUpdateFailure"},
+            "description": "What couldn't be updated, and why. The version in use kept working."
+          }
+        }
       },
       "PluginViewOut": {
         "type": "object",
@@ -13686,6 +14819,41 @@
           "updatedAt": {"type": ["integer", "null"]}
         }
       },
+      "RestoreStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["backup", "state", "at"],
+        "properties": {
+          "backup": {"type": "string", "description": "The name of the backup being restored"},
+          "state": {
+            "type": "string",
+            "enum": ["preparing", "restarting", "done", "failed"],
+            "description": "preparing: the server still answers with today's data. restarting: it stops answering for a moment. done: it runs with the backup's data. failed: it kept, or went back to, the data it had."
+          },
+          "at": {"type": "integer", "description": "When it reached this state, in Unix seconds"},
+          "reason": {"type": ["string", "null"], "description": "Why it failed, as a code"},
+          "advice": {"type": ["string", "null"], "description": "What to do about the failure"}
+        }
+      },
+      "SavedBackup": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "origin", "at", "bytes"],
+        "properties": {
+          "name": {"type": "string", "description": "The backup's folder in the server's backup directory"},
+          "origin": {
+            "type": "string",
+            "enum": ["manual", "nightly", "before-restore"],
+            "description": "manual: a person made it, and only a person deletes it. nightly: the server keeps the newest seven and one for each of the four weeks before. before-restore: what a restore replaced; the newest three stay."
+          },
+          "at": {"type": "integer", "description": "When it was made, in Unix seconds"},
+          "bytes": {
+            "type": "integer",
+            "description": "The size of its database and originals. Backups share originals that haven't changed, so several take less than their sum.",
+            "minimum": 0
+          }
+        }
+      },
       "SavedParagraph": {
         "type": "object",
         "additionalProperties": false,
@@ -13769,6 +14937,64 @@
         "additionalProperties": false,
         "required": ["series"],
         "properties": {"series": {"type": "array", "items": {"$ref": "#/components/schemas/SeriesGroup"}}}
+      },
+      "ServerAlert": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "since"],
+        "properties": {
+          "id": {"type": "string", "description": "Names this alert when snoozing it"},
+          "kind": {
+            "type": "string",
+            "description": "backup_failed, backup_missing, disk_full, library_silent, approval_waiting or server_update; more kinds may follow"
+          },
+          "since": {"type": "integer", "description": "When the problem began, in Unix seconds"},
+          "name": {
+            "type": ["string", "null"],
+            "description": "A library's or plugin's name, the newer version, or how full the disk is, such as 93%"
+          },
+          "action": {
+            "type": ["string", "null"],
+            "description": "What fixes it: back_up, open_backups, open_libraries, open_plugins or open_update; more may follow"
+          }
+        }
+      },
+      "ServerAlerts": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["alerts"],
+        "properties": {
+          "alerts": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/ServerAlert"},
+            "description": "What needs the owner now, oldest first, without those put off"
+          }
+        }
+      },
+      "ServerBackups": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["backups", "nightly"],
+        "properties": {
+          "backups": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/SavedBackup"},
+            "description": "Newest first. Reading the list doesn't check the files; restoring does."
+          },
+          "running": {
+            "oneOf": [{"$ref": "#/components/schemas/ServerJob"}, {"type": "null"}],
+            "description": "The backup that is waiting or running now"
+          },
+          "failed": {
+            "oneOf": [{"$ref": "#/components/schemas/ServerJob"}, {"type": "null"}],
+            "description": "The last backup, when it failed"
+          },
+          "nightly": {"type": "boolean", "description": "Whether the server backs itself up every night"},
+          "restore": {
+            "oneOf": [{"$ref": "#/components/schemas/RestoreStatus"}, {"type": "null"}],
+            "description": "The restore that is under way, or the last one"
+          }
+        }
       },
       "ServerHealth": {
         "type": "object",
@@ -13906,6 +15132,35 @@
           }
         }
       },
+      "ServerUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["current", "newer", "checks", "install"],
+        "properties": {
+          "current": {"type": "string", "description": "The version this server runs"},
+          "latest": {"type": ["string", "null"], "description": "The newest published version, once one is known"},
+          "newer": {"type": "boolean", "description": "Whether the newest version is newer than this server's"},
+          "notes": {"type": ["string", "null"], "description": "Where to read what changed"},
+          "checks": {"type": "boolean", "description": "Whether the server looks for new versions once a day"},
+          "checkedAt": {"type": ["integer", "null"], "description": "When it last got an answer, in Unix seconds"},
+          "install": {
+            "type": "string",
+            "enum": ["container", "nix", "other"],
+            "description": "How the server was installed, which decides how it is updated"
+          }
+        }
+      },
+      "SessionState": {
+        "type": "object",
+        "required": ["state"],
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/SessionStatus",
+            "description": "signed_out_remotely means this sign-in was ended from another device, so the app deletes the books it saved here"
+          }
+        }
+      },
+      "SessionStatus": {"type": "string", "enum": ["signed_in", "signed_out", "signed_out_remotely"]},
       "SettingInfo": {
         "type": "object",
         "required": ["spec", "isSet"],
@@ -13936,7 +15191,7 @@
         "type": "object",
         "required": ["action"],
         "properties": {
-          "step": {"enum": ["library", "preview", "invite", "read", null]},
+          "step": {"enum": ["library", "preview", "ai", "invite", "read", null]},
           "action": {"enum": ["skip", "done", "resume", "dismiss"]}
         }
       },
@@ -13955,6 +15210,14 @@
         "properties": {
           "steps": {"type": "array", "items": {"$ref": "#/components/schemas/SetupStep"}},
           "next": {"type": ["string", "null"], "description": "The first step neither done nor skipped."},
+          "ai": {
+            "enum": ["done", "skipped", "todo"],
+            "description": "Connecting an AI, which is optional and never holds up the other steps."
+          },
+          "key": {
+            "enum": ["ready", "unavailable", "lost"],
+            "description": "The server's encryption key: ready, unavailable because it can't be saved or read, or lost while saved sign-ins still need it."
+          },
           "found": {"oneOf": [{"$ref": "#/components/schemas/SetupFound"}, {"type": "null"}]},
           "readers": {"type": "integer"},
           "invitations": {"type": "integer"},
@@ -14197,6 +15460,56 @@
           "username": {"type": ["string", "null"], "maxLength": 128},
           "password": {"type": ["string", "null"], "format": "password", "maxLength": 256},
           "invitation": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9_-]{43}$"}
+        }
+      },
+      "SignOutOthers": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "type": ["string", "null"],
+            "description": "The account password, when passwordToSignOutOthers says it is needed",
+            "maxLength": 1024
+          }
+        }
+      },
+      "SignedInDevice": {
+        "type": "object",
+        "required": ["id", "kind", "current"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {
+            "type": ["string", "null"],
+            "description": "The name its reader chose, or the one the device gave. Null until a sign-in made before devices had names is next used."
+          },
+          "kind": {"$ref": "#/components/schemas/SignedInDeviceKind"},
+          "signedInAt": {"type": ["integer", "null"], "format": "int64"},
+          "lastActiveAt": {
+            "type": ["integer", "null"],
+            "description": "When it last used this server, to within a few minutes",
+            "format": "int64"
+          },
+          "current": {"type": "boolean", "description": "Whether this is the device asking"},
+          "reading": {
+            "type": ["string", "null"],
+            "description": "The book open on a TV now. Only its own reader is told."
+          }
+        }
+      },
+      "SignedInDeviceKind": {"type": "string", "enum": ["unknown", "phone", "tablet", "browser", "tv"]},
+      "SignedInDevices": {
+        "type": "object",
+        "required": ["devices", "passwordToSignOutOthers"],
+        "properties": {
+          "devices": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/SignedInDevice"},
+            "description": "This device first, then the most recently used"
+          },
+          "passwordToSignOutOthers": {
+            "type": "boolean",
+            "description": "Whether signing out all the others takes the account password. A device that may open administration doesn't need it."
+          }
         }
       },
       "SourceReplacementInput": {
@@ -14648,6 +15961,26 @@
         "required": ["id", "label"],
         "properties": {"id": {"type": "string"}, "label": {"type": "string"}}
       },
+      "TrustedAdminDevice": {
+        "type": "object",
+        "required": ["id", "kind", "trustedAt", "current"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": ["string", "null"]},
+          "kind": {"$ref": "#/components/schemas/SignedInDeviceKind"},
+          "trustedAt": {"type": "integer", "format": "int64"},
+          "lastActiveAt": {"type": ["integer", "null"], "format": "int64"},
+          "current": {"type": "boolean"}
+        }
+      },
+      "TrustedAdminDevices": {
+        "type": "object",
+        "required": ["devices"],
+        "properties": {
+          "account": {"type": ["string", "null"], "description": "The reading account linked as the admin"},
+          "devices": {"type": "array", "items": {"$ref": "#/components/schemas/TrustedAdminDevice"}}
+        }
+      },
       "UpNextOrder": {
         "type": "object",
         "required": ["books"],
@@ -14725,11 +16058,26 @@
       "VoiceAction": {
         "type": "object",
         "description": "The reader asked for this action in the turn. The server has checked that it was offered and asked for once; the app carries it out.",
-        "required": ["type", "action", "turn"],
+        "required": ["type", "action"],
         "properties": {
           "type": {"type": "string", "const": "action"},
           "action": {"type": "string"},
-          "turn": {"type": "integer"}
+          "turn": {
+            "type": "integer",
+            "description": "The finished turn that asked. Missing when the reader agreed to a `question` instead."
+          },
+          "id": {
+            "type": "string",
+            "description": "Names this action, when actions are tracked. The app answers with `performed`."
+          },
+          "place": {
+            "$ref": "#/components/schemas/VoicePlace",
+            "description": "Where to go. The server has checked it against its own copy of the book."
+          },
+          "play": {
+            "type": "boolean",
+            "description": "Start reading aloud there. Only when the reader asked for that too."
+          }
         }
       },
       "VoiceAgentChange": {
@@ -14790,7 +16138,7 @@
           "typed": {"type": "boolean", "description": "Whether it answers typed questions"},
           "interrupts": {
             "type": "boolean",
-            "description": "Whether it can be told to stop an answer. WordPerch stops playback either way."
+            "description": "Whether the reader can talk over an answer: it listens while it speaks. WordPerch stops playback either way."
           },
           "actions": {
             "type": "array",
@@ -14835,6 +16183,16 @@
           "answer": {"type": "integer", "description": "The answer's number, when answers are numbered."}
         }
       },
+      "VoiceAt": {
+        "type": "object",
+        "description": "Where the reader is now. Sent when they move during a talk, so the next action starts from there. Used only when actions are tracked.",
+        "required": ["type", "href", "offset"],
+        "properties": {
+          "type": {"type": "string", "const": "place"},
+          "href": {"type": "string"},
+          "offset": {"type": "integer"}
+        }
+      },
       "VoiceAvailability": {
         "type": "object",
         "additionalProperties": false,
@@ -14863,7 +16221,7 @@
       },
       "VoiceCancel": {
         "type": "object",
-        "description": "Closes the listening window and silences the answer under way.",
+        "description": "Silences the answer under way. It also closes the listening window, except in a `live` conversation.",
         "required": ["type"],
         "properties": {"type": {"type": "string", "const": "cancel"}}
       },
@@ -14883,8 +16241,12 @@
           {"$ref": "#/components/schemas/VoiceListen"},
           {"$ref": "#/components/schemas/VoiceText"},
           {"$ref": "#/components/schemas/VoiceCancel"},
+          {"$ref": "#/components/schemas/VoiceMute"},
           {"$ref": "#/components/schemas/VoiceChooseReplies"},
-          {"$ref": "#/components/schemas/VoiceEnd"}
+          {"$ref": "#/components/schemas/VoiceEnd"},
+          {"$ref": "#/components/schemas/VoiceAt"},
+          {"$ref": "#/components/schemas/VoicePerformed"},
+          {"$ref": "#/components/schemas/VoiceConfirm"}
         ],
         "discriminator": {
           "propertyName": "type",
@@ -14893,9 +16255,23 @@
             "listen": "#/components/schemas/VoiceListen",
             "text": "#/components/schemas/VoiceText",
             "cancel": "#/components/schemas/VoiceCancel",
+            "mute": "#/components/schemas/VoiceMute",
             "replies": "#/components/schemas/VoiceChooseReplies",
-            "end": "#/components/schemas/VoiceEnd"
+            "end": "#/components/schemas/VoiceEnd",
+            "place": "#/components/schemas/VoiceAt",
+            "performed": "#/components/schemas/VoicePerformed",
+            "confirm": "#/components/schemas/VoiceConfirm"
           }
+        }
+      },
+      "VoiceConfirm": {
+        "type": "object",
+        "description": "The reader tapped an answer to a `question`. Saying yes or no does the same.",
+        "required": ["type", "id", "yes"],
+        "properties": {
+          "type": {"type": "string", "const": "confirm"},
+          "id": {"type": "string"},
+          "yes": {"type": "boolean"}
         }
       },
       "VoiceConnected": {
@@ -14909,6 +16285,10 @@
             "type": "array",
             "items": {"type": "string"},
             "description": "The actions the reader can ask for in this session."
+          },
+          "live": {
+            "type": "boolean",
+            "description": "Present when the app asked for a continuous conversation and this is one."
           }
         }
       },
@@ -14965,14 +16345,24 @@
         "properties": {
           "type": {"type": "string", "const": "heard"},
           "text": {"type": "string"},
-          "final": {"type": "boolean"}
+          "final": {"type": "boolean"},
+          "turn": {
+            "type": "integer",
+            "description": "The turn these words belong to, in a `live` conversation. The words of one turn can arrive after the reader has started the next."
+          }
         }
       },
       "VoiceListen": {
         "type": "object",
-        "description": "Opens one listening window: only then is the reader's speech passed on. It closes when their words are heard in full, on `cancel`, or after 30 seconds.",
+        "description": "Passes the reader's speech on from now. In a `live` conversation that lasts until `mute`. Otherwise it is one listening window, which closes when their words are heard in full, on `cancel`, or after 30 seconds.",
         "required": ["type"],
         "properties": {"type": {"type": "string", "const": "listen"}}
+      },
+      "VoiceMute": {
+        "type": "object",
+        "description": "Stops passing the reader's speech on in a `live` conversation, until the next `listen`. The answer under way goes on, and what the reader had already said is still answered.",
+        "required": ["type"],
+        "properties": {"type": {"type": "string", "const": "mute"}}
       },
       "VoiceOpen": {
         "type": "object",
@@ -14989,6 +16379,10 @@
             "type": ["integer", "null"],
             "description": "Where in the chapter the reader is. Missing reads as -1."
           },
+          "until": {
+            "type": "integer",
+            "description": "Where the words the reader selected end, when they talk about a selection. A note is linked to exactly those words."
+          },
           "replies": {
             "oneOf": [{"$ref": "#/components/schemas/VoiceReplies"}, {"type": "null"}],
             "description": "Spoken unless `text`."
@@ -15003,13 +16397,90 @@
           "numbered": {
             "type": "boolean",
             "description": "Asks the server to number answers, so the app can drop what is left of one it stopped. Then `connected` says `numbered`, `answer` has its number, `speaking` comes before an answer's sound and `stopped` answers each `cancel`."
+          },
+          "tracked": {
+            "type": "boolean",
+            "description": "Says the app understands `question`, `unclear` and `outcome` and answers each `action` with `performed`. Without it only `bookmark` is offered, and the app saves it."
+          },
+          "live": {
+            "type": "boolean",
+            "description": "Asks for one continuous conversation: the microphone stays open from `listen` until `mute`, and the reader interrupts by talking. Needs `numbered`. A server that can do it says `live` in `connected`."
           }
+        }
+      },
+      "VoiceOutcome": {
+        "type": "object",
+        "description": "What became of an action. `done`: the reader app moved, paused or started. `saved`: stored and read back. `already`: that bookmark was there. `undone`, `dismissed`: nothing is kept. `edge`: already at the `first` or `last` passage or chapter. `failed`: nothing happened, with a safe code as the reason.",
+        "required": ["type", "id", "action", "state"],
+        "properties": {
+          "type": {"type": "string", "const": "outcome"},
+          "id": {"type": "string"},
+          "action": {"type": "string"},
+          "state": {"type": "string"},
+          "reason": {"type": "string"},
+          "place": {"$ref": "#/components/schemas/VoicePlace"},
+          "playing": {"type": "boolean"},
+          "undo": {
+            "type": "boolean",
+            "description": "The reader can take it back: `DELETE /api/v2/me/voice/actions/{id}` for a note or bookmark, or the place they came from after a move."
+          }
+        }
+      },
+      "VoicePerformed": {
+        "type": "object",
+        "description": "What the app did with a numbered `action`: whether it did it, where the reader is now and whether the book is being read aloud. The server answers with `outcome`.",
+        "required": ["type", "id", "done"],
+        "properties": {
+          "type": {"type": "string", "const": "performed"},
+          "id": {"type": "string"},
+          "done": {"type": "boolean"},
+          "href": {"type": "string"},
+          "offset": {"type": "integer"},
+          "playing": {"type": "boolean"}
+        }
+      },
+      "VoicePlace": {
+        "type": "object",
+        "description": "A place in the book.",
+        "required": ["href", "offset"],
+        "properties": {
+          "href": {"type": "string", "description": "The chapter, as the book names it."},
+          "offset": {"type": "integer", "description": "Where in the chapter, in UTF-16 units."}
         }
       },
       "VoiceProblem": {
         "type": "string",
         "description": "Why an agent can't be used now.",
         "enum": ["off", "not_for_you", "signed_out", "unavailable"]
+      },
+      "VoiceQuestion": {
+        "type": "object",
+        "description": "Nothing has happened yet: the reader must agree first. For `note` it shows the words, the passage and the place that would be saved. For anything else, the reader's words didn't name it exactly, or the place is past what they have read. A yes by voice counts only in what they say next.",
+        "required": ["type", "id", "action", "place"],
+        "properties": {
+          "type": {"type": "string", "const": "question"},
+          "id": {"type": "string"},
+          "action": {"type": "string"},
+          "place": {"$ref": "#/components/schemas/VoicePlace"},
+          "ahead": {"type": "boolean", "description": "True when `place` is past what the reader has read."},
+          "words": {"type": "string", "description": "The reader's own words, for a note."},
+          "quote": {"type": "string", "description": "The passage the note would be linked to."}
+        }
+      },
+      "VoiceReceipt": {
+        "type": "object",
+        "description": "What one voice action saved. An app that lost the answer reads this instead of asking for the action again.",
+        "required": ["id", "action", "target", "undone", "undoable"],
+        "properties": {
+          "id": {"type": "string"},
+          "action": {"type": "string", "description": "`note` or `bookmark`."},
+          "target": {"type": "string", "description": "The note's or bookmark's id."},
+          "undone": {"type": "boolean"},
+          "undoable": {
+            "type": "boolean",
+            "description": "False once it is undone, an hour old, or when the bookmark was already there."
+          }
+        }
       },
       "VoiceReplies": {
         "type": "string",
@@ -15035,7 +16506,11 @@
           {"$ref": "#/components/schemas/VoiceAnswer"},
           {"$ref": "#/components/schemas/VoiceSpeaking"},
           {"$ref": "#/components/schemas/VoiceStopped"},
+          {"$ref": "#/components/schemas/VoiceSpeech"},
           {"$ref": "#/components/schemas/VoiceAction"},
+          {"$ref": "#/components/schemas/VoiceQuestion"},
+          {"$ref": "#/components/schemas/VoiceUnclear"},
+          {"$ref": "#/components/schemas/VoiceOutcome"},
           {"$ref": "#/components/schemas/VoiceDropped"},
           {"$ref": "#/components/schemas/VoiceDenied"},
           {"$ref": "#/components/schemas/VoiceEnded"}
@@ -15048,7 +16523,11 @@
             "answer": "#/components/schemas/VoiceAnswer",
             "speaking": "#/components/schemas/VoiceSpeaking",
             "stopped": "#/components/schemas/VoiceStopped",
+            "speech": "#/components/schemas/VoiceSpeech",
             "action": "#/components/schemas/VoiceAction",
+            "question": "#/components/schemas/VoiceQuestion",
+            "unclear": "#/components/schemas/VoiceUnclear",
+            "outcome": "#/components/schemas/VoiceOutcome",
             "dropped": "#/components/schemas/VoiceDropped",
             "denied": "#/components/schemas/VoiceDenied",
             "ended": "#/components/schemas/VoiceEnded"
@@ -15104,6 +16583,16 @@
         "required": ["type", "answer"],
         "properties": {"type": {"type": "string", "const": "speaking"}, "answer": {"type": "integer"}}
       },
+      "VoiceSpeech": {
+        "type": "object",
+        "description": "The reader started to talk. Nothing more comes of `answer` or any before it, so the app silences it at once and drops what it hasn't played. `answer` is 0 before the first one. Sent only in a `live` conversation, once for each turn.",
+        "required": ["type", "turn", "answer"],
+        "properties": {
+          "type": {"type": "string", "const": "speech"},
+          "turn": {"type": "integer"},
+          "answer": {"type": "integer"}
+        }
+      },
       "VoiceStopped": {
         "type": "object",
         "description": "Nothing more comes of this answer or any before it. Answers each `cancel` when answers are numbered.",
@@ -15127,6 +16616,12 @@
         "description": "A typed question, at most 2000 characters. Missing or blank text is ignored.",
         "required": ["type"],
         "properties": {"type": {"type": "string", "const": "text"}, "text": {"type": ["string", "null"]}}
+      },
+      "VoiceUnclear": {
+        "type": "object",
+        "description": "The reader seemed to ask for something, but it isn't clear what, so nothing happened. `reason` is `action`, `back` (a paragraph, or to where they were), `chapter`, `passage` or `words` (an empty note).",
+        "required": ["type", "reason"],
+        "properties": {"type": {"type": "string", "const": "unclear"}, "reason": {"type": "string"}}
       },
       "WordLocation": {
         "type": "object",

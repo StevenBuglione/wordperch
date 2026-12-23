@@ -16,6 +16,7 @@ import '../kit.dart';
 import 'access_page.dart';
 import 'components.dart';
 import 'device_style.dart';
+import 'devices/approval_watch.dart';
 import 'empty_library.dart';
 import 'i18n/language.dart';
 import 'offline_home.dart';
@@ -46,11 +47,12 @@ class ReaderApplication extends StatefulWidget {
     this.history,
     this.style,
     this.signInCode,
+    this.setupCode,
     this.changeServer,
     this.browser = kIsWeb,
   });
   final Api api;
-  final String? invitation, signInCode;
+  final String? invitation, signInCode, setupCode;
   final String? Function()? takePair;
   final SignInLink? Function()? takeHandoff;
   final List<String> startPath;
@@ -80,7 +82,7 @@ class _ReaderApplication extends State<ReaderApplication> {
   int generation = 0;
   late ReaderNavigation routes = ReaderNavigation(widget.history);
   late ReaderLocation link = ReaderLocation(widget.startPath);
-  bool entered = false;
+  bool entered = false, setupLater = false;
   @override
   void initState() {
     super.initState();
@@ -137,6 +139,11 @@ class _ReaderApplication extends State<ReaderApplication> {
           ? _restore()
           : Future.value((reader: identity, entrance: null, offline: null));
     });
+  }
+
+  void postponeSetup() {
+    setupLater = true;
+    reset();
   }
 
   @override
@@ -217,13 +224,16 @@ class _ReaderApplication extends State<ReaderApplication> {
               if (s.offline case final saved?) {
                 return OfflineHome(widget.api.server, saved, reset);
               }
-              if (widget.browser && !widget.api.isDisplay) {
+              if (!widget.api.isDisplay) {
                 final route = generation == 0
                     ? widget.startPath
                     : const <String>[];
                 final ownerPath = route.firstOrNull == 'admin';
                 final setup =
                     route.firstOrNull == 'setup' ||
+                    (s.entrance?.resumeSetup == true &&
+                        !setupLater &&
+                        phoneSetup(context, access)) ||
                     [
                       AccessForm.claim,
                       AccessForm.recover,
@@ -237,6 +247,9 @@ class _ReaderApplication extends State<ReaderApplication> {
                   return SetupPage(
                     access,
                     reading: s.reader != null,
+                    code: generation == 0 ? widget.setupCode : null,
+                    changeServer: widget.changeServer,
+                    later: postponeSetup,
                     done: reset,
                     openAdmin: () => showPage<void>(
                       context,
@@ -272,14 +285,17 @@ class _ReaderApplication extends State<ReaderApplication> {
                   data: MediaQuery.of(
                     context,
                   ).copyWith(viewInsets: phoneInsets),
-                  child: Workspace(
-                    access,
-                    reader,
-                    reset,
-                    safeBottom: safeBottom,
-                    initial: link,
-                    takeHandoff: widget.browser ? widget.takeHandoff : null,
-                    takePair: widget.browser ? widget.takePair : null,
+                  child: ApprovalWatch(
+                    widget.api,
+                    child: Workspace(
+                      access,
+                      reader,
+                      reset,
+                      safeBottom: safeBottom,
+                      initial: link,
+                      takeHandoff: widget.browser ? widget.takeHandoff : null,
+                      takePair: widget.browser ? widget.takePair : null,
+                    ),
                   ),
                 );
               }
@@ -296,6 +312,12 @@ class _ReaderApplication extends State<ReaderApplication> {
                 invitation: generation == 0 ? widget.invitation : null,
                 navigate: widget.navigate,
                 changeServer: widget.changeServer,
+                resumeSetup: s.entrance!.resumeSetup
+                    ? () {
+                        setupLater = false;
+                        reset();
+                      }
+                    : null,
               );
             },
           ),

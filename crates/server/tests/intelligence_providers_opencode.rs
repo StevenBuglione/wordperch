@@ -3,6 +3,7 @@
 mod support {
     pub(crate) mod keys;
     pub(crate) mod router;
+    pub(crate) mod shelf;
     pub(crate) mod store;
 }
 
@@ -87,7 +88,7 @@ async fn world() -> World {
         proxy: Arc::new(|_| Box::pin(async { Ok("http://10.89.0.2:3128".to_owned()) })),
         prepare: Arc::new(|| Box::pin(async { Ok(id("wp/prepare:test")) })),
         runs: Arc::clone(&runs),
-        harnesses: wordperch_plugins::harness::Shipped::shared(),
+        harnesses: support::shelf::harnesses(),
     };
     World {
         dir,

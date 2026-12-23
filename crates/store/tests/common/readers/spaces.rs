@@ -12,6 +12,11 @@ pub(crate) const FACTS: &[Fact] = &[
         sql: Sql::Same("SELECT * FROM ai_memory_source ORDER BY memory_id, message_id"),
     },
     Fact {
+        name: "what a reader forgot",
+        since: 104,
+        sql: Sql::Same("SELECT * FROM ai_forgotten ORDER BY principal_id, subject, subject_id"),
+    },
+    Fact {
         name: "the places chats depend on",
         since: 104,
         sql: Sql::Same("SELECT * FROM ai_place ORDER BY subject, subject_id, edition_id"),

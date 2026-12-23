@@ -1,4 +1,7 @@
+mod notes;
 mod service;
+
+pub use notes::carry_over;
 
 use std::collections::HashMap;
 use wordperch_store::CachedReads as _;
@@ -108,55 +111,6 @@ impl<'a> Others<'a> {
     }
 }
 
-fn utf16_units(text: &str) -> i32 {
-    i32::try_from(text.encode_utf16().count()).unwrap_or(i32::MAX)
-}
-
-pub fn carry_over<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
-    db: &Connection,
-    principal: &str,
-    book: &str,
-    edition: &str,
-    now: i64,
-) -> Result<i32> {
-    let old: Vec<(String, String, i32, String)> = db
-        .prepare_cached(
-            "SELECT id, href, start_offset, quote FROM reader_note
-             WHERE principal_id=? AND book_id=? AND edition_id<>? AND COALESCE(placement,'')<>'left'",
-        )?
-        .query_map(params![principal, book, edition], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
-        })?
-        .collect::<rusqlite::Result<_>>()?;
-    db.execute(
-        "UPDATE reader_note SET placement=NULL WHERE principal_id=? AND book_id=? AND edition_id=? AND placement='review'",
-        params![principal, book, edition],
-    )?;
-    if old.is_empty() {
-        return Ok(0);
-    }
-    let sections = texts(db, edition)?;
-    if sections.is_empty() {
-        return Ok(0);
-    }
-    let texts = Texts::new(sections);
-    let mut moved = 0;
-    for (id, href, start, quote) in old {
-        if let Some((at_href, at)) = edition_map::locate(&texts, &href, start, &quote) {
-            let chapter = L::note_chapter(db, edition, &at_href)?;
-            db.execute(
-                "UPDATE reader_note SET edition_id=?, href=?, start_offset=?, end_offset=?, quote=COALESCE(?, quote), chapter=?, placement=NULL, updated_at=?
-                 WHERE id=?",
-                params![edition, at_href, at, at + utf16_units(&quote), None::<String>, chapter, now, id],
-            )?;
-            moved += 1;
-        } else {
-            db.execute("UPDATE reader_note SET placement='review' WHERE id=?", [&id])?;
-        }
-    }
-    Ok(moved)
-}
-
 struct Last {
     edition: String,
     href: String,
@@ -170,10 +124,12 @@ fn last_place(db: &Connection, principal: &str, book: &str, edition: &str) -> Re
     Ok(db
         .query_row_cached(
             "SELECT c.edition_id, c.href, c.utf16_offset, c.saved_by, c.saved_at,
-                    e.source_sha256 = (SELECT source_sha256 FROM reading_edition WHERE id=?) AND e.text_version LIKE 'wp-pdf-text-%'
+                    e.source_sha256 = (SELECT source_sha256 FROM reading_edition WHERE id=?3) AND e.text_version LIKE 'wp-pdf-text-%'
              FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
-             WHERE c.principal_id=? AND e.series_id=? AND c.edition_id<>? ORDER BY c.saved_at DESC LIMIT 1",
-            params![edition, principal, book, edition],
+             WHERE c.principal_id=?1 AND c.edition_id<>?3
+               AND (e.series_id=?2 OR e.series_id IN (SELECT alias FROM work_alias WHERE work_id=?2))
+             ORDER BY c.section_only, c.saved_at DESC LIMIT 1",
+            params![principal, book, edition],
             |r| {
                 Ok(Last {
                     edition: r.get(0)?,
@@ -201,30 +157,31 @@ pub fn carry_places<L: wordperch_reading_api::library::Library<wordperch_store::
     let texts = Texts::new(sections);
     let mut others = Others::new(db);
     let mut moved = carry_bookmarks::<L>(db, principal, book, edition, &texts, &mut others)?;
-    let own_saved_at: Option<Option<i64>> = db
+    let own: Option<(i64, bool)> = db
         .query_row_cached(
-            "SELECT saved_at FROM reading_checkpoint WHERE principal_id=? AND edition_id=?",
+            "SELECT COALESCE(saved_at, 0), section_only FROM reading_checkpoint WHERE principal_id=? AND edition_id=?",
             params![principal, edition],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()?;
-    let own_saved_at = own_saved_at.map(|s| s.unwrap_or(0));
     moved += carry_confirmed(db, principal, book, edition, &texts, &mut others)?;
     let last = last_place(db, principal, book, edition)?;
-    let mut lost_place = false;
-    if let (Some(own), Some(last)) = (own_saved_at, &last)
+    let mut lost_place = own.is_some_and(|(_, section_only)| section_only);
+    if let (Some((own, _)), Some(last)) = (own, &last)
         && last.same_pdf
         && last.saved_at > own
         && let Some((href, offset)) = others.follow(&last.edition, &texts, &last.href, last.offset)?
     {
         db.execute(
-            "UPDATE reading_checkpoint SET href=?, utf16_offset=?, revision=revision+1, saved_at=CAST(strftime('%s','now') AS INTEGER), saved_by=?
+            "UPDATE reading_checkpoint SET href=?, utf16_offset=?, revision=revision+1, saved_at=CAST(strftime('%s','now') AS INTEGER), saved_by=?,
+                section_only=0
              WHERE principal_id=? AND edition_id=?",
             params![href, offset, last.saved_by, principal, edition],
         )?;
+        lost_place = false;
         moved += 1;
     }
-    if own_saved_at.is_none()
+    if own.is_none()
         && let Some(last) = last
     {
         let found = others.follow(&last.edition, &texts, &last.href, last.offset)?;
@@ -238,9 +195,9 @@ pub fn carry_places<L: wordperch_reading_api::library::Library<wordperch_store::
         lost_place = found.is_none();
         if let Some((href, offset)) = place {
             db.execute(
-                "INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision,saved_at,saved_by)
-                 VALUES(?,?,?,?,1,CAST(strftime('%s','now') AS INTEGER),?)",
-                params![principal, edition, href, offset, last.saved_by],
+                "INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision,saved_at,saved_by,section_only)
+                 VALUES(?,?,?,?,1,CAST(strftime('%s','now') AS INTEGER),?,?)",
+                params![principal, edition, href, offset, last.saved_by, lost_place],
             )?;
         }
         if found.is_some() {
@@ -260,7 +217,8 @@ fn carry_bookmarks<L: wordperch_reading_api::library::Library<wordperch_store::S
 ) -> Result<i32> {
     let marks: Vec<(String, String, String, i32)> = db
         .prepare_cached(
-            "SELECT id, edition_id, href, utf16_offset FROM reader_bookmark WHERE principal_id=? AND book_id=? AND edition_id<>?",
+            "SELECT id, edition_id, href, utf16_offset FROM reader_bookmark WHERE principal_id=?1 AND edition_id<>?3
+               AND (book_id=?2 OR book_id IN (SELECT alias FROM work_alias WHERE work_id=?2))",
         )?
         .query_map(params![principal, book, edition], |r| {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
@@ -273,7 +231,8 @@ fn carry_bookmarks<L: wordperch_reading_api::library::Library<wordperch_store::S
         };
         let taken = db
             .query_row_cached(
-                "SELECT 1 FROM reader_bookmark WHERE principal_id=? AND book_id=? AND href=? AND utf16_offset=? AND id<>?",
+                "SELECT 1 FROM reader_bookmark WHERE principal_id=?1 AND href=?3 AND utf16_offset=?4 AND id<>?5
+                   AND (book_id=?2 OR book_id IN (SELECT alias FROM work_alias WHERE work_id=?2))",
                 params![principal, book, at_href, at, id],
                 |_| Ok(()),
             )
@@ -304,7 +263,9 @@ fn carry_confirmed(
     let ranges: Vec<(String, String, i32, i32)> = db
         .prepare_cached(
             "SELECT c.edition_id, c.href, c.start_utf16, c.end_utf16 FROM confirmed_reading_range c JOIN reading_edition e ON e.id=c.edition_id
-             WHERE c.principal_id=? AND e.series_id=? AND c.edition_id<>? ORDER BY c.edition_id, c.href, c.start_utf16",
+             WHERE c.principal_id=?1 AND c.edition_id<>?3
+               AND (e.series_id=?2 OR e.series_id IN (SELECT alias FROM work_alias WHERE work_id=?2))
+             ORDER BY c.edition_id, c.href, c.start_utf16",
         )?
         .query_map(params![principal, book, edition], |r| {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
@@ -392,7 +353,8 @@ pub fn write_through(db: &Connection, principal: &str, edition: &str) -> Result<
         "INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision,saved_at,saved_by)
          VALUES(?,?,?,?,1,CAST(strftime('%s','now') AS INTEGER),?)
          ON CONFLICT(principal_id,edition_id) DO UPDATE SET href=excluded.href, utf16_offset=excluded.utf16_offset,
-            revision=reading_checkpoint.revision+1, saved_at=excluded.saved_at, saved_by=excluded.saved_by",
+            revision=reading_checkpoint.revision+1, saved_at=excluded.saved_at, saved_by=excluded.saved_by,
+            section_only=0",
         params![principal, older, at_href, at, saved_by],
     )?;
     Ok(())

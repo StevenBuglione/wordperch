@@ -16,7 +16,39 @@ For a snapshot with the original EPUBs already imported by WordPerch (original P
 
 The installed CLI test verified matched database and EPUB bytes, ignored an unreferenced file, and refused an altered or missing original without publishing a destination. Use the SQLite-only format if original books can be recovered from Kavita separately.
 
-The owner can also start the same backup with originals from **Admin → Jobs → Back up now**. It goes to a new folder in `WORDPERCH_BACKUP_DIR`, which defaults to `<state>/backups`. See [server jobs](SERVER_JOBS.md).
+The server also makes this backup with originals by itself every night, and the owner can start one with **Back up now**. They go to `WORDPERCH_BACKUP_DIR`, which defaults to `<state>/backups`. See [server jobs](SERVER_JOBS.md) for when it runs and what it keeps. That folder is on the same disk as the library unless you move it, so keep a copy somewhere else too.
+
+## Restore from the app
+
+On a phone, the owner opens **Jobs → Backups**, picks a backup and chooses **Restore this backup**. Only a signed-in owner can do this. An API key can't.
+
+1. The server backs up what it has now. If that fails, nothing else happens.
+2. It checks the chosen backup and prepares a complete copy of the state beside the live one. Readers carry on meanwhile. What they change after step 1 isn't in the backup made in step 1.
+3. It restarts in place, swaps the prepared copy in and starts from it.
+4. If any step fails, or the restored database can't start, the previous data goes back and the page says so in plain words. A power cut between steps ends the same way: the next start finishes the swap or undoes it.
+
+Unlike `wordperch backup restore`, this keeps everyone signed in, paired TVs paired and alerts arriving. Signed-in devices keep their names, and a device someone signed out stays signed out. The account linked for administration and the devices it trusts stay as they are today, so trust removed since the backup doesn't come back. A device still waiting for approval asks again. A reader who isn't in the backup is signed out, and so is any owner session their device opened. The owner's sign-in stays today's if the backup has no owner. Everything else returns to the backup, including passwords, API keys and app passwords. **One that was changed or revoked after that backup works again**, so revoke it again after restoring. The job queue starts empty.
+
+Use the command line when the live database is too damaged for the server to start or back up.
+
+## What the server tells its owner
+
+The server looks after itself every five minutes and lists what needs the owner under **Needs you**:
+
+| Alert | Raised when |
+| --- | --- |
+| The last backup didn't finish | The newest backup failed and none has worked since |
+| No backup for three days | Nightly backups are on and none has worked for three days |
+| The server is nearly full | The disk with the state is at least 90% full. It clears under 88%. |
+| A library isn't answering | Three checks in a row failed over at least 15 minutes |
+| A plugin is waiting | A plugin or its update needs the owner's approval |
+| A newer WordPerch is available | The daily check found a newer version |
+
+Each new alert also goes once to the inbox of the reading account linked for administration, and to its devices with notifications on. Without a linked account, alerts show only under **Needs you**.
+
+An alert goes away when its cause does. **Not now** hides one for three days.
+
+Once a day the server asks GitHub's public list of WordPerch releases whether a newer version exists. The request carries nothing about the installation, only the generic name `wordperch`. GitHub sees the internet address it comes from, as with any request. `WORDPERCH_UPDATE_CHECK=off` stops it, and `WORDPERCH_UPDATE_URL` points it at a mirror with the same format. The server never updates itself.
 
 Back up the encryption key separately. Keep the original Kavita media and configuration, additional assets and recovery credentials available. A WordPerch snapshot alone cannot rebuild those services. See the [development install](../../deploy/README.md) for volume and transport details.
 
@@ -33,7 +65,7 @@ A whole recovery needs six separate pieces. Each backup format leaves out someth
 | Kavita's config volume, taken while Kavita is stopped | `kavita.db` with accounts, auth keys, libraries, grants, progress and the install ID, plus `appsettings.json` with its token key and port, covers and logs | The book files and the program |
 | Kavita's media and program | The library folders at their original absolute paths, and the pinned image or its `/kavita` program files | Kavita's state |
 
-A restore always drops owner, reader and display sessions, pending pairings, voice bookmark turns, shared-reading receipts and local provider grants. It also pauses metadata schedules and holds queued study and metadata jobs for review. The owner runs `wordperch admin recover`. Readers sign in again with their Kavita keys and need no new invitation. Displays pair again.
+`wordperch backup restore` always drops owner, reader and display sessions, the names of signed-in devices, the account linked for administration and its trusted devices, pending pairings, voice bookmark turns, shared-reading receipts and local provider grants. It also pauses metadata schedules and holds queued study and metadata jobs for review. The owner runs `wordperch admin recover`, then links their reading account again. Readers sign in again with their Kavita keys and need no new invitation. Displays pair again.
 
 [`tests/integration/offhost_restore.py`](../../tests/integration/offhost_restore.py) rehearses all of this with synthetic content:
 
@@ -85,7 +117,7 @@ How an incomplete backup failed:
 | The database is truncated | Both exit 1 with "does not match its checksum manifest", and no destination is created |
 | The manifest is missing | Both exit 1 with "must contain a regular database and manifest", and no destination is created |
 | The Kavita media archive is missing | The recovery-set check refuses it before anything is restored |
-| The installation key is missing | The server starts but reports no library, and readers get `reader_unavailable`. Only the household launcher refuses to start without a key, so check that the key is present before you start. |
+| The installation key is missing | The server starts but reports no library, and readers get `reader_unavailable`. Its log says the key is missing, and it doesn't make a new one because the database holds sealed data. Only the household launcher refuses to start without a key, so check that the key is present before you start. |
 | A different key | Readers sign in and their restored positions are intact, because sign-in seals their Kavita key again. From the code, not tested here: the Web Push signing key cannot be unsealed, and background work for a reader fails until that reader signs in. Restore the matching key. |
 
 **Limits.** The target account had no Docker access, so Kavita ran from the pinned image's program files with its restored config. Only the port and a loopback-only bind changed in `appsettings.json`. The source container mounted the media at the path the target would use, as a Docker recovery mounts it where it was before. Moving the media instead, by changing a library's folder and scanning, kept series IDs in a separate check, but Kavita added a new chapter for the new path and kept the old one. Keep Kavita's media path when you recover. The rehearsal used the portable `create-with-originals` format, not a household snapshot, and synthetic books and accounts only. Browser and device clients were checked through the same HTTP API they use, not with a browser.

@@ -98,12 +98,12 @@ impl SpacesCalls<Sqlite, crate::Intelligence> for crate::Intelligence {
         spaces::correct::<C>(db, reader, item, text, now)
     }
     #[inline]
-    fn forget(db: &Connection, reader: &str, item: &str) -> Result<()> {
-        spaces::forget(db, reader, item)
+    fn forget(db: &Connection, reader: &str, item: &str, now: i64) -> Result<()> {
+        spaces::forget(db, reader, item, now)
     }
     #[inline]
-    fn forget_all(db: &Connection, reader: &str, space: &Space) -> Result<()> {
-        spaces::forget_all(db, reader, space)
+    fn forget_all(db: &Connection, reader: &str, space: &Space, now: i64) -> Result<()> {
+        spaces::forget_all(db, reader, space, now)
     }
     #[inline]
     fn name_sources(db: &Connection, reader: &str, fence: Option<&Fence>, messages: &mut [Message]) -> Result<()> {

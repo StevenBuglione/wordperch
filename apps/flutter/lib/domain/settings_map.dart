@@ -1,0 +1,112 @@
+enum SettingsRow {
+  account,
+  theme,
+  intelligence,
+  devices,
+  notifications,
+  library,
+  server,
+  help;
+
+  static List<SettingsRow> visible({required bool admin}) => [
+    for (final row in values)
+      if (admin || row != server) row,
+  ];
+}
+
+enum PhoneSetting {
+  profile(SettingsRow.account),
+  providerSignIn(SettingsRow.account),
+  passkeys(SettingsRow.account),
+  addSignIn(SettingsRow.account),
+  appLock(SettingsRow.account),
+  exportAndImport(SettingsRow.account),
+  forgetBook(SettingsRow.account),
+  keepAskHistory(SettingsRow.account),
+  clearAskHistory(SettingsRow.account),
+  deleteProfile(SettingsRow.account),
+  automations(SettingsRow.account),
+  scripts(SettingsRow.account),
+  signOut(SettingsRow.account),
+  signOutEverywhere(SettingsRow.account),
+
+  appTheme(SettingsRow.theme),
+  textSize(SettingsRow.theme),
+  font(SettingsRow.theme),
+  ownFonts(SettingsRow.theme),
+  language(SettingsRow.theme),
+  focusTheme(SettingsRow.theme),
+  reduceTransparency(SettingsRow.theme),
+  screenReaderDetail(SettingsRow.theme),
+  boldText(SettingsRow.theme, kept: true),
+  focusRing(SettingsRow.theme, kept: true),
+  reduceMotion(SettingsRow.theme, kept: true),
+  followVoice(SettingsRow.theme, kept: true),
+  usualLayout(SettingsRow.theme, kept: true),
+
+  aiAccounts(SettingsRow.intelligence),
+  model(SettingsRow.intelligence),
+  oneModel(SettingsRow.intelligence, kept: true),
+  voiceAgent(SettingsRow.intelligence),
+  readingAloud(SettingsRow.intelligence),
+  aiReadingLog(SettingsRow.intelligence),
+  aiApps(SettingsRow.intelligence),
+
+  newBooks(SettingsRow.notifications),
+  xrayGuides(SettingsRow.notifications),
+  adminReplies(SettingsRow.notifications),
+  readingReminder(SettingsRow.notifications),
+  deviceAlerts(SettingsRow.notifications),
+  quietHours(SettingsRow.notifications, kept: true),
+
+  serverAddress(SettingsRow.library),
+  libraries(SettingsRow.library),
+  kavitaAccount(SettingsRow.library),
+  missingVolumes(SettingsRow.library),
+  savedBooks(SettingsRow.library),
+  readingApps(SettingsRow.library),
+  plugins(SettingsRow.library),
+  pluginSettings(SettingsRow.library),
+
+  contactAdmin(SettingsRow.help),
+  version(SettingsRow.help),
+  licenses(SettingsRow.help);
+
+  const PhoneSetting(this.row, {this.kept = false});
+  final SettingsRow row;
+  final bool kept;
+}
+
+const settingsLinks = <String, SettingsRow>{
+  'account': SettingsRow.account,
+  'data': SettingsRow.account,
+  'privacy': SettingsRow.account,
+  'notes': SettingsRow.account,
+  'theme': SettingsRow.theme,
+  'reading': SettingsRow.theme,
+  'personalize': SettingsRow.theme,
+  'accessibility': SettingsRow.theme,
+  'home': SettingsRow.theme,
+  'intelligence': SettingsRow.intelligence,
+  'voice': SettingsRow.intelligence,
+  'xray': SettingsRow.intelligence,
+  'devices': SettingsRow.devices,
+  'notifications': SettingsRow.notifications,
+  'library': SettingsRow.library,
+  'connections': SettingsRow.library,
+  'server': SettingsRow.server,
+  'admin': SettingsRow.server,
+  'help': SettingsRow.help,
+  'about': SettingsRow.help,
+};
+
+const dataLinks = {'data', 'privacy', 'notes'};
+
+const usualQuietHours = '22-7';
+
+bool alerts(String? route) => route == 'phone' || route == 'every';
+String alertRoute({required bool on}) => on ? 'phone' : 'inbox';
+bool reminds(String? time) => time != null && time != 'off';
+String reminderTime({required bool on}) => on ? '20:00' : 'off';
+bool keptQuietHours(String? hours) =>
+    hours != null && hours != 'off' && hours != usualQuietHours;

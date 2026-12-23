@@ -292,7 +292,9 @@ class _LibraryInboxState extends State<LibraryInbox> {
       return;
     }
     await _reload();
-    if (mounted && _files != null) _stop ??= watchBooks(_receive, _failed);
+    if (mounted && _files != null && _stop == null) {
+      setState(() => _stop = watchBooks(_receive, _failed));
+    }
   }
 
   Future<void> _file(FolderUpload f) async {
@@ -339,9 +341,11 @@ class _LibraryInboxState extends State<LibraryInbox> {
         ),
     ]),
     if (_files case final files?) ...[
-      if (supportsBookUpload) ...[
-        const Text(
-          'Drop books here or choose files. Review each one before adding it to a library.',
+      if (!displayOf(context).couch) ...[
+        Text(
+          _stop == null
+              ? 'Choose books, then review each one before adding it to a library.'
+              : 'Drop books here or choose files. Review each one before adding it to a library.',
         ),
         TextButton.icon(
           onPressed: () async {

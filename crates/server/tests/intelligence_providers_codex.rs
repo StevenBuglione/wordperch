@@ -1,6 +1,7 @@
 #![expect(clippy::unwrap_used, reason = "tests stop at the first failure")]
 
 mod support {
+    pub(crate) mod shelf;
     pub(crate) mod store;
 }
 
@@ -140,7 +141,7 @@ async fn world() -> World {
             Box::pin(async move { Ok(prepare) })
         }),
         runs: Arc::clone(&runs),
-        harnesses: wordperch_plugins::harness::Shipped::shared(),
+        harnesses: support::shelf::harnesses(),
     };
     World {
         _dir: dir,

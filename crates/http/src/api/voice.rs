@@ -1,3 +1,4 @@
+mod actions;
 mod agents;
 mod owner;
 mod sample;
@@ -7,6 +8,7 @@ use crate::hosts::Talk;
 use std::sync::Arc;
 use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_intelligence_api::tasks::store::Tasks as _;
 use wordperch_intelligence_api::threads::Threads as _;
 use wordperch_intelligence_api::voice::VoiceCalls as _;
 use wordperch_intelligence_api::voice::session::SessionCalls as _;
@@ -45,6 +47,8 @@ pub(super) enum Route {
     Agents,
     Change(String),
     Sample(String),
+    Receipt(String),
+    Undo(String),
     Service,
     Connect,
     Disconnect,
@@ -62,6 +66,8 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::DELETE, "admin/voice") => Some(Route::Disconnect),
         (&Method::PUT, "admin/voice/first") => Some(Route::First),
         (&Method::POST, "admin/voice/test") => Some(Route::Test),
+        (&Method::GET, _) => super::segment(local.strip_prefix("me/voice/actions/")?).map(Route::Receipt),
+        (&Method::DELETE, _) => super::segment(local.strip_prefix("me/voice/actions/")?).map(Route::Undo),
         (&Method::POST, _) => {
             let agent = local.strip_prefix("me/voice/agents/")?.strip_suffix("/sample")?;
             super::segment(agent).map(Route::Sample)
@@ -80,6 +86,8 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Agents => agents::agents(api, &call.parts).await,
         Route::Change(agent) => agents::change(api, &mut call, agent).await,
         Route::Sample(agent) => sample::sample(api, &mut call, agent).await,
+        Route::Receipt(id) => actions::receipt(api, &call.parts, id).await,
+        Route::Undo(id) => actions::undo(api, &call.parts, id).await,
         Route::Service => owner::service(api, &call.parts).await,
         Route::Connect => owner::connect(api, &mut call).await,
         Route::Disconnect => owner::disconnect(api, &call.parts).await,
@@ -173,6 +181,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
     let Some(picked) = chosen(api, &reader, open.agent.as_deref(), socket).await else {
         return;
     };
+    let held = token.clone();
     let (title, passage) = match fence(api, token, &open).await {
         Ok(found) => found,
         Err(Fence::Denied(code)) => {
@@ -180,11 +189,17 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         }
         Err(Fence::Thrown) => return,
     };
+    let tasks = match api.threads() {
+        Ok(threads) => Arc::clone(threads.tasks()),
+        Err(_) => return,
+    };
+    let (store, who) = (Arc::clone(tasks.store()), reader.clone());
+    let signed_in = move || {
+        let grant = S::AccountsReader::signed_in(&store, Some(&held), false, now());
+        grant.is_ok_and(|grant| grant.id == who)
+    };
     let talk = Talk::<S> {
-        tasks: match api.threads() {
-            Ok(threads) => Arc::clone(threads.tasks()),
-            Err(_) => return,
-        },
+        tasks,
         agent: picked.found.agent,
         reader,
         book: open.book,
@@ -194,7 +209,16 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         language: open.language,
         voice: picked.voice,
         actions: open.actions,
+        floor: api.floor.clone(),
         numbered: open.numbered,
+        reading: voice::session::Reading {
+            href: open.href,
+            offset: open.offset,
+            until: open.until,
+            tracked: open.tracked,
+            signed_in: Arc::new(signed_in),
+        },
+        live: open.live,
         limits: voice::session::Limits::default(),
     };
     S::AiVoiceSession::talk::<Ports<S>>(talk, socket).await;

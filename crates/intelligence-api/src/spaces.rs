@@ -323,8 +323,8 @@ pub trait SpacesCalls<D: Db, I: Hosts<D>> {
     fn space_of(db: &D::Conn, reader: &str, item: &str) -> Result<Space, D::Failure>;
     fn correct<C: Config<D>>(db: &D::Conn, reader: &str, item: &str, text: &str, now: i64)
     -> Result<Known, D::Failure>;
-    fn forget(db: &D::Conn, reader: &str, item: &str) -> Result<(), D::Failure>;
-    fn forget_all(db: &D::Conn, reader: &str, space: &Space) -> Result<(), D::Failure>;
+    fn forget(db: &D::Conn, reader: &str, item: &str, now: i64) -> Result<(), D::Failure>;
+    fn forget_all(db: &D::Conn, reader: &str, space: &Space, now: i64) -> Result<(), D::Failure>;
     fn name_sources(
         db: &D::Conn,
         reader: &str,

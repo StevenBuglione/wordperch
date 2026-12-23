@@ -30,3 +30,8 @@ pub enum SetupStatusState {
     #[serde(rename = "owner_ready")]
     OwnerReady,
 }
+
+pub(super) fn register(registry: &mut crate::wire::Registry) {
+    registry.include::<ClaimRequest>();
+    registry.include::<SetupStatus>();
+}

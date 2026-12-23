@@ -268,7 +268,7 @@ pub(super) async fn forget_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, 
     id_in(&id, 1..=64, "ai_known_not_found")?;
     let book = book_of_item(api, &reader, &id).await?;
     let who = reader.clone();
-    api.db(move |store| store.write(|tx| S::AiSpaces::forget(tx, &who, &id)))
+    api.db(move |store| store.write(|tx| S::AiSpaces::forget(tx, &who, &id, now_ms())))
         .await?;
     api.space_changed(&reader, &book);
     Ok(no_content())
@@ -283,7 +283,7 @@ pub(super) async fn forget_all_route<S: Services>(
     let (reader, _) = reader_id(api, parts, false).await?;
     id_in(&book, 1..=128, "book_not_found")?;
     let (who, space) = (reader.clone(), Space::Book(book.clone()));
-    api.db(move |store| store.write(|tx| S::AiSpaces::forget_all(tx, &who, &space)))
+    api.db(move |store| store.write(|tx| S::AiSpaces::forget_all(tx, &who, &space, now_ms())))
         .await?;
     api.space_changed(&reader, &book);
     Ok(no_content())

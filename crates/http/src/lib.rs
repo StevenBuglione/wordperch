@@ -142,6 +142,7 @@ fn json(status: StatusCode, body: String) -> Response {
 pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'static {
     type Jobs: wordperch_jobs_api::Queue<wordperch_store::Sqlite>
         + wordperch_jobs_api::Backup<wordperch_store::Sqlite>
+        + wordperch_jobs_api::alerts::Alerts<wordperch_store::Sqlite>
         + Send
         + Sync
         + 'static;
@@ -155,6 +156,8 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type StudySearch: wordperch_study_api::search::Search<wordperch_store::Sqlite>;
     type StudyReading: wordperch_study_api::reading::Reading<wordperch_store::Sqlite>;
     type Accounts: wordperch_accounts_api::Common<wordperch_store::Sqlite>;
+    type AccountsAdminTrust: wordperch_accounts_api::admin_trust::AdminTrust<wordperch_store::Sqlite>;
+    type AccountsDevices: wordperch_accounts_api::devices::Devices<wordperch_store::Sqlite>;
     type AccountsDisplay: wordperch_accounts_api::display::Display<wordperch_store::Sqlite>;
     type AccountsHousehold: wordperch_accounts_api::household::Household<wordperch_store::Sqlite>;
     type AccountsIdentity: wordperch_accounts_api::identity::Identity<wordperch_store::Sqlite>;
@@ -233,6 +236,11 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type McpTools: wordperch_mcp_api::tools::Tools<wordperch_store::Sqlite>;
     type PluginHost: wordperch_plugins_api::host::Host<wordperch_store::Sqlite> + wordperch_notify_api::hooks::Hooks;
     type PluginRegistries: wordperch_plugins_api::registry::Registries<wordperch_store::Sqlite, Host = Self::PluginHost>;
+    type PluginMarket: wordperch_plugins_api::market::Market<
+            wordperch_store::Sqlite,
+            Host = Self::PluginHost,
+            Registries = Self::PluginRegistries,
+        >;
     type SpeechChoices: wordperch_speech_api::Choices<wordperch_store::Sqlite>;
     type SpeechConnect: wordperch_speech_api::Connect;
     type VoiceChoices: wordperch_voice_api::Choices<wordperch_store::Sqlite>;
@@ -279,6 +287,7 @@ pub struct Ports<S>(std::marker::PhantomData<fn() -> S>);
 
 impl<S: Services> wordperch_intelligence_api::config::Config<wordperch_store::Sqlite> for Ports<S> {
     type Permissions = S::AccountsPermissions;
+    type Bookmarks = S::LibraryBookmarks;
     type Notes = S::LibraryNotes;
     type Loans = S::LibraryLoans;
     type Events = S::LibraryEvents;
@@ -304,6 +313,8 @@ impl Services for Tested {
     type StudySearch = wordperch_study::Study;
     type StudyReading = wordperch_reading::Reading<wordperch_library::Library>;
     type Accounts = wordperch_accounts::Accounts;
+    type AccountsAdminTrust = wordperch_accounts::Accounts;
+    type AccountsDevices = wordperch_accounts::Accounts;
     type AccountsDisplay = wordperch_accounts::Accounts;
     type AccountsHousehold = wordperch_accounts::Accounts;
     type AccountsIdentity = wordperch_accounts::Accounts;
@@ -380,6 +391,7 @@ impl Services for Tested {
     type McpTools = wordperch_mcp::Mcp;
     type PluginHost = wordperch_plugins::Host;
     type PluginRegistries = wordperch_plugins::registry::Registries;
+    type PluginMarket = wordperch_plugins::market::Market;
     type SpeechChoices = wordperch_speech::Speech;
     type SpeechConnect = wordperch_speech::Speech;
     type VoiceChoices = wordperch_intelligence::Intelligence;

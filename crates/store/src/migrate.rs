@@ -465,12 +465,12 @@ fn random_uuid() -> Result<String, MigrateError> {
     Ok(text)
 }
 
-struct SchemaLock {
+pub(crate) struct SchemaLock {
     _held: File,
 }
 
 impl SchemaLock {
-    fn take(state: &Path) -> Result<Self, MigrateError> {
+    pub(crate) fn take(state: &Path) -> Result<Self, MigrateError> {
         let path = state.join(SCHEMA_LOCK);
         let failed = |source| MigrateError::File {
             action: "lock",

@@ -2,9 +2,9 @@ use axum::http::Method;
 
 use super::table::{intelligence, pages, segment};
 use super::{
-    Api, account, agents, ai, ai_accounts, ai_settings, annotations, ask, assistant, automations, books, catalog,
-    covers, detail, home, jobs, library_setup, limit, mcp, metadata, opds, owner, plugins, push, readers, reading,
-    reading_apps, speech, study, study_ops, voice,
+    Api, account, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant, automations,
+    backups, books, catalog, covers, detail, home, jobs, library_setup, limit, marketplace, mcp, metadata, opds, owner,
+    plugins, push, readers, reading, reading_apps, signed_in, speech, study, study_ops, updates, voice,
 };
 use crate::Services;
 
@@ -14,6 +14,8 @@ pub(super) enum Route {
     Devices(Devices),
     Keys(Keys),
     SignIn(SignIn),
+    SignedIn(signed_in::Route),
+    AdminAccess(admin_access::Route),
     Library(Library),
     Linked(Linked),
     Assisted(Assisted),
@@ -96,8 +98,12 @@ pub(super) enum Linked {
     Push(push::Route),
     Automations(automations::Route),
     Plugins(plugins::Route),
+    Marketplace(marketplace::Route),
     Agents(agents::Route),
     Speech(speech::Route),
+    Backups(backups::Route),
+    Alerts(alerts::Route),
+    Update(updates::Route),
 }
 
 #[derive(Debug, Clone)]
@@ -119,6 +125,8 @@ impl Route {
             Self::Setup(_)
             | Self::Keys(_)
             | Self::SignIn(_)
+            | Self::SignedIn(_)
+            | Self::AdminAccess(_)
             | Self::Library(_)
             | Self::Linked(_)
             | Self::Assisted(
@@ -145,6 +153,21 @@ impl Route {
 
     pub(super) const fn kavita_sign_in(&self) -> bool {
         matches!(self, Self::Setup(Setup::KavitaSignIn))
+    }
+
+    pub(super) const fn signs_in(&self) -> bool {
+        matches!(
+            self,
+            Self::Setup(Setup::KavitaSignIn)
+                | Self::SignIn(
+                    SignIn::OidcCallback
+                        | SignIn::Local(
+                            super::local::Route::Login
+                                | super::local::Route::Enroll
+                                | super::local::Route::Passkey(super::local::Passkey::Authenticate)
+                        )
+                )
+        )
     }
 
     const fn opds(&self) -> bool {
@@ -183,6 +206,10 @@ impl<S: Services> Api<S> {
             )
         {
             Some(&self.sign_in)
+        } else if matches!(route, Route::AdminAccess(action) if action.proves())
+            || matches!(route, Route::SignedIn(signed_in::Route::EndOthers))
+        {
+            Some(&self.admin_access)
         } else if route.opds() {
             Some(&self.reading_apps)
         } else if route.mcp() {
@@ -204,8 +231,17 @@ impl<S: Services> Api<S> {
         if let Some(route) = plugins::route(method, local) {
             return Some(Route::Linked(Linked::Plugins(route)));
         }
+        if let Some(route) = marketplace::route(method, local) {
+            return Some(Route::Linked(Linked::Marketplace(route)));
+        }
         if let Some(route) = fixed(method, local) {
             return Some(route);
+        }
+        if let Some(route) = signed_in::route(method, local) {
+            return Some(Route::SignedIn(route));
+        }
+        if let Some(route) = admin_access::route(method, local) {
+            return Some(Route::AdminAccess(route));
         }
         match identified(method, local).or_else(|| administered(method, local)) {
             Found::Route(route) => Some(route),
@@ -339,6 +375,15 @@ fn administered(method: &Method, local: &str) -> Found {
     }
     if local.starts_with("admin/jobs") || local == "jobs" || local == "display/jobs" {
         return Found::of(jobs::route(method, local).map(|route| Route::Library(Library::Jobs(route))));
+    }
+    if local.starts_with("admin/backups") {
+        return Found::of(backups::route(method, local).map(|route| Route::Linked(Linked::Backups(route))));
+    }
+    if local.starts_with("admin/alerts") {
+        return Found::of(alerts::route(method, local).map(|route| Route::Linked(Linked::Alerts(route))));
+    }
+    if local == "admin/server-update" {
+        return Found::of(updates::route(method, local).map(|route| Route::Linked(Linked::Update(route))));
     }
     if local.starts_with("admin/agent-runtime") {
         return Found::of(agents::route(method, local).map(|route| Route::Linked(Linked::Agents(route))));

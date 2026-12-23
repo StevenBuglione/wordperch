@@ -57,18 +57,21 @@ def verify(engine, width, height):
         accessible(page)
         try:
             page.get_by_role("button", name=re.compile("^Notifications( Inbox)?$")).first.click()
-            click(page, "New books Inbox only")
-            click(page, "All devices")
+            phone = page.viewport_size["width"] < 600
+            if not phone:
+                click(page, "New books Inbox only")
+                click(page, "All devices")
             toggle = page.get_by_role("switch", name=re.compile("^Alerts on this")).first
             expect(toggle).to_be_attached()
             assert not calls and not page.evaluate("alertLog.asked")
-            toggle.click()
+            (page.get_by_role("switch", name=re.compile("^New books")).first if phone else toggle).click()
             page.wait_for_function("alertLog.asked === 1")
             expect(toggle).not_to_be_checked()
             assert not calls and not page.evaluate("alertLog.subscriptions")
             toggle.click()
-            expect(button(page, "Send a test alert Checks that news reaches this " +
-                          ("phone" if width < 600 else "computer") + " while WordPerch is closed.")).to_be_attached()
+            device = "phone" if width < 600 else "(tablet|computer)"
+            expect(page.get_by_role("button", name=re.compile(
+                f"^Send a test alert Checks that news reaches this {device} while")).first).to_be_attached()
             assert len(calls) == 1 and calls[0][0] == "PUT"
             payload = calls[0][1]
             assert payload["transport"] == "webpush" and payload["endpoint"] == "https://synthetic.invalid/news"

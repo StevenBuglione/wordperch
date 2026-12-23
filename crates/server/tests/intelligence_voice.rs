@@ -5,18 +5,30 @@
     reason = "tests stop at the first failure, and the delay tests print what they measured"
 )]
 
+#[path = "intelligence_voice/actions.rs"]
+mod actions;
 #[path = "intelligence_voice/agents.rs"]
 mod agents;
 #[path = "../../../plugins/harnesses/codex/src/service.rs"]
 mod app_server;
+#[path = "intelligence_voice/asking.rs"]
+mod asking;
 #[path = "intelligence_voice/delay.rs"]
 mod delay;
 #[path = "../../../plugins/samples/hello-talk/src/service.rs"]
 mod hello_talk;
+#[path = "intelligence_voice/keeping.rs"]
+mod keeping;
+#[path = "intelligence_voice/live.rs"]
+mod live;
 #[path = "intelligence_voice/samples.rs"]
 mod samples;
 #[path = "intelligence_voice/sessions.rs"]
 mod sessions;
+#[path = "support/shelf.rs"]
+mod shelf;
+#[path = "intelligence_voice/together.rs"]
+mod together;
 #[path = "intelligence_voice/world.rs"]
 mod world;
 
@@ -29,7 +41,7 @@ use wordperch_intelligence::voice::{self, Incoming, Outgoing};
 use wordperch_server::Domains;
 use wordperch_voice_api::checks;
 
-use world::{PASSAGE, THREAD, base64, conversation, note, opened, reply, run, world};
+use world::{PASSAGE, THREAD, base64, conversation, line, note, opened, reply, run, world};
 
 #[tokio::test]
 async fn a_spoken_question_is_heard_answered_and_ends_with_a_receipt() {
@@ -188,6 +200,36 @@ async fn a_revoked_sign_in_drops_the_session_and_asks_to_sign_in_again() {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     panic!("the sign-in was never marked");
+}
+
+#[tokio::test]
+async fn a_hand_off_never_runs_a_turn_whose_answer_nobody_hears() {
+    let world = world().await;
+    world.link().await;
+    let started = line(&json!({"method": "turn/started", "params": {"threadId": THREAD, "turn": {"id": "turn-1"}}}));
+    let handed_off = opened("chatgpt")
+        .input()
+        .stdout(&reply(5, &json!({})))
+        .stdout(&started)
+        .input()
+        .stdout(&reply(6, &json!({})))
+        .stdout(&note(
+            "transcript/done",
+            &json!({"threadId": THREAD, "role": "assistant", "text": "Jory keeps the key."}),
+        ))
+        .input()
+        .stdout(&reply(7, &json!({})));
+    world.engine.queue(&world.image, handed_off);
+    let mut device = world.talk("ann", Limits::default()).await;
+    assert_eq!(device.json().await, json!({"type": "connected"}));
+    device.say(json!({"type": "text", "text": "Who keeps the key?"})).await;
+    assert_eq!(device.json().await["text"], "Jory keeps the key.");
+    device.say(json!({"type": "end"})).await;
+    device.ended("ended").await;
+    let sent = world.sent();
+    let stopped: Vec<&Value> = sent.iter().filter(|p| p["method"] == "turn/interrupt").collect();
+    assert_eq!(stopped.len(), 1);
+    assert_eq!(stopped[0]["params"], json!({"threadId": THREAD, "turnId": "turn-1"}));
 }
 
 #[tokio::test]

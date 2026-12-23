@@ -9,9 +9,6 @@ import '../components.dart';
 import '../device_style.dart';
 import '../display_options.dart';
 import '../download_controls.dart';
-import '../focus/appearance.dart';
-import '../focus/pace_ruler.dart';
-import '../focus/profile.dart';
 import '../home_settings.dart';
 import '../hyphenation.dart';
 import '../i18n/language.dart';
@@ -19,17 +16,9 @@ import '../spacing_options.dart';
 import '../typefaces.dart';
 import 'heading.dart';
 import 'options.dart';
-import 'phone_rows.dart';
-import 'spacing_row.dart';
 
 class ReadingSettingsPage extends StatelessWidget {
-  const ReadingSettingsPage({
-    this.fonts,
-    this.downloads,
-    this.focusProfile,
-    super.key,
-  });
-  final FocusProfile? focusProfile;
+  const ReadingSettingsPage({this.fonts, this.downloads, super.key});
   final ReaderFonts? fonts;
   final Downloads? downloads;
 
@@ -55,16 +44,14 @@ class ReadingSettingsPage extends StatelessWidget {
     void setProgress(bool v) =>
         style.change((s) => s.setChrome(s.chrome.change('playerProgress', v)));
     final rows = <Widget>[
-      OptionGroup(title: d.mobile ? w.settingsPreview : null, [
+      OptionGroup([
         Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (!d.mobile) ...[
-                text(w.settingsPreview, d.couch ? 21 : 12, color: muted),
-                gap(5),
-              ],
+              text(w.settingsPreview, d.couch ? 21 : 12, color: muted),
+              gap(5),
               text(
                 w.settingsPreviewText,
                 (d.couch ? 27 : 17) * look.scale,
@@ -104,14 +91,13 @@ class ReadingSettingsPage extends StatelessWidget {
           (v) => style.change((s) => s.setPace(v)),
           hint: w.settingsReadingSpeedNote,
         ),
-        if (!d.mobile)
-          Option(
-            w.settingsPlayerProgress,
-            hint: d.couch
-                ? w.settingsPlayerProgressNoteTv
-                : w.settingsPlayerProgressNote,
-            trailing: Switch(value: progress, onChanged: setProgress),
-          ),
+        Option(
+          w.settingsPlayerProgress,
+          hint: d.couch
+              ? w.settingsPlayerProgressNoteTv
+              : w.settingsPlayerProgressNote,
+          trailing: Switch(value: progress, onChanged: setProgress),
+        ),
         if (!d.couch)
           Option(
             w.settingsReadingWay,
@@ -127,17 +113,6 @@ class ReadingSettingsPage extends StatelessWidget {
             ),
           ),
       ]),
-      if (d.mobile)
-        PhoneGroup([
-          PhoneToggle(w.clientPageProgress, progress, setProgress),
-          PhoneToggle(
-            w.clientFocusProgress,
-            look.chrome.enabled('focusProgress'),
-            (v) => style.change(
-              (s) => s.setChrome(s.chrome.change('focusProgress', v)),
-            ),
-          ),
-        ], footer: w.settingsPlayerProgressNote),
       OptionGroup(title: w.settingsThePage, [
         Option(
           w.settingsPage,
@@ -172,13 +147,10 @@ class ReadingSettingsPage extends StatelessWidget {
           ),
         ),
         for (final e in spacingChoices(look, w).entries)
-          if (d.mobile)
-            SpacingRow(look, e.key, e.value, adjust)
-          else
-            Option(
-              e.value.$1,
-              child: Options(e.value.$3, e.value.$2, (v) => adjust(e.key, v)),
-            ),
+          Option(
+            e.value.$1,
+            child: Options(e.value.$3, e.value.$2, (v) => adjust(e.key, v)),
+          ),
         Option(
           w.settingsAlignment,
           child: Options(
@@ -188,21 +160,14 @@ class ReadingSettingsPage extends StatelessWidget {
           ),
         ),
         if (androidHyphenation)
-          if (d.mobile)
-            PhoneToggle(
-              w.settingsHyphenation,
-              look.hyphens,
-              (v) => adjust('hyphens', v ? 'on' : 'off'),
-            )
-          else
-            Option(
-              w.settingsHyphenation,
-              hint: w.settingsHyphenationNote,
-              trailing: Switch(
-                value: look.hyphens,
-                onChanged: (v) => adjust('hyphens', v ? 'on' : 'off'),
-              ),
+          Option(
+            w.settingsHyphenation,
+            hint: w.settingsHyphenationNote,
+            trailing: Switch(
+              value: look.hyphens,
+              onChanged: (v) => adjust('hyphens', v ? 'on' : 'off'),
             ),
+          ),
       ]),
       if (fonts case final readerFonts?)
         OptionGroup(title: w.settingsFonts, note: w.settingsFontsNote, [
@@ -228,63 +193,28 @@ class ReadingSettingsPage extends StatelessWidget {
           ),
         ),
       ]),
-      OptionGroup(
-        title: w.settingsFocus,
-        note: d.mobile
-            ? [w.settingsFocusNote, w.settingsFocusPauseNote].join(' ')
-            : w.settingsFocusNote,
-        [
-          if (d.mobile && focusProfile != null)
-            Option(
-              w.rsvpAppearance,
-              onTap: () => showFocusAppearance(context, focusProfile!, look),
-            ),
-          if (d.mobile)
-            Builder(
-              builder: (anchor) => PhoneRow(
-                w.settingsPace,
-                value: w.settingsWordsAMinute(look.phoneSpeed),
-                onTap: () => showPaceRuler(
-                  anchor,
-                  PaceRuler(
-                    look.phoneSpeed,
-                    look.phoneTop,
-                    (v) => adjust('focusWpm', v.toString()),
-                  ),
-                  inPlace: false,
-                ),
-              ),
-            )
-          else
-            OptionPicker(
-              w.settingsPace,
-              {for (final n in look.speeds) n: w.settingsWordsAMinute(n)},
-              look.speed,
-              (v) => adjust('focusWpm', v.toString()),
-            ),
-          Option(
-            w.settingsWordsAtATime,
-            child: Options(
-              const {1: '1', 2: '2', 3: '3'},
-              look.words,
-              (v) => adjust('focusWords', v.toString()),
-            ),
+      OptionGroup(title: w.settingsFocus, note: w.settingsFocusNote, [
+        OptionPicker(
+          w.settingsPace,
+          {for (final n in look.speeds) n: w.settingsWordsAMinute(n)},
+          look.speed,
+          (v) => adjust('focusWpm', v.toString()),
+        ),
+        Option(
+          w.settingsWordsAtATime,
+          child: Options(
+            const {1: '1', 2: '2', 3: '3'},
+            look.words,
+            (v) => adjust('focusWords', v.toString()),
           ),
-          if (d.mobile)
-            PhoneToggle(
-              w.settingsFocusPause,
-              look.linger,
-              (v) => adjust('focusPause', v ? 'on' : 'off'),
-            )
-          else
-            SwitchListTile(
-              title: Text(w.settingsFocusPause),
-              subtitle: Text(w.settingsFocusPauseNote),
-              value: look.linger,
-              onChanged: (v) => adjust('focusPause', v ? 'on' : 'off'),
-            ),
-        ],
-      ),
+        ),
+        SwitchListTile(
+          title: Text(w.settingsFocusPause),
+          subtitle: Text(w.settingsFocusPauseNote),
+          value: look.linger,
+          onChanged: (v) => adjust('focusPause', v ? 'on' : 'off'),
+        ),
+      ]),
       if (downloads case final saved?)
         OptionGroup([
           Option(
@@ -293,11 +223,9 @@ class ReadingSettingsPage extends StatelessWidget {
           ),
         ]),
     ];
-    return d.mobile
-        ? PhoneSettingsPage(w.settingsSectionReading, rows)
-        : PreferencePage(
-            w.settingsSectionReading,
-            ListView(padding: EdgeInsets.zero, children: rows),
-          );
+    return PreferencePage(
+      w.settingsSectionReading,
+      ListView(padding: EdgeInsets.zero, children: rows),
+    );
   }
 }

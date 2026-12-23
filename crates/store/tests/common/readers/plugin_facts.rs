@@ -1,0 +1,29 @@
+use super::{Fact, Sql};
+
+pub(crate) const PLUGIN_FACTS: &[Fact] = &[
+    Fact {
+        name: "the version Go back returns to",
+        since: 97,
+        sql: Sql::Same("SELECT * FROM plugin_previous ORDER BY plugin_id"),
+    },
+    Fact {
+        name: "versions the owner turned down",
+        since: 97,
+        sql: Sql::Same("SELECT * FROM plugin_version_choice ORDER BY 1, 2, 3"),
+    },
+    Fact {
+        name: "recent plugin updates",
+        since: 97,
+        sql: Sql::Same("SELECT * FROM plugin_change ORDER BY id"),
+    },
+    Fact {
+        name: "AI installs under way",
+        since: 97,
+        sql: Sql::Same("SELECT * FROM plugin_setup ORDER BY plugin_id"),
+    },
+    Fact {
+        name: "block lists already seen",
+        since: 98,
+        sql: Sql::Same("SELECT * FROM plugin_block_list ORDER BY source"),
+    },
+];

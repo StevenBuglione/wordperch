@@ -18,6 +18,7 @@ import 'reading_actions.dart';
 import 'sample_accounts.dart';
 import 'sample_books.dart';
 import 'sample_chapter.dart';
+import 'sample_devices.dart';
 import 'sample_talk.dart';
 import 'study.dart';
 
@@ -42,10 +43,14 @@ class StudioLibrary {
   final printed = PrintedSamples();
   final String state;
   final covers = Covers();
-  late final notes = SampleNotebook(state == 'empty' || state == 'unshared');
+  late final notes = SampleNotebook(
+    state == 'empty' || state == 'unshared',
+    carried: state == 'edition',
+  );
   final chats = SampleChats();
   final _reading = SampleReadingActions();
   final _owner = SampleOwner();
+  late final _devices = SampleDevices(state);
   final study = SampleStudy();
   bool _signedOut;
   late bool _administers = state == 'owner';
@@ -57,7 +62,9 @@ class StudioLibrary {
       ? {}
       : {'minutesPerDay': 15, 'booksPerYear': 12, 'revision': 1};
 
-  final _places = <String, Json>{};
+  late final _places = <String, Json>{
+    if (state == 'edition') 'test': {'href': 'b', 'offset': 0, 'revision': 1},
+  };
   final _talk = SampleTalk();
   late final _organize = SampleBookLists(books, _places);
   var _failed = false;
@@ -131,12 +138,14 @@ class StudioLibrary {
     };
   }
 
-  Api open({required bool tv}) => fixture(
-    tv: tv,
-    strict: false,
-    intercept: handle,
-    ask: state != 'restricted',
-  );
+  Api open({required bool tv, http.Client Function(http.Client)? wrap}) =>
+      fixture(
+        wrap: wrap,
+        tv: tv,
+        strict: false,
+        intercept: handle,
+        ask: state != 'restricted',
+      );
 
   Future<http.Response?> handle(http.Request r) async {
     final path = r.url.path
@@ -229,6 +238,7 @@ class StudioLibrary {
         return http.Response('{"code":"claim_invalid_or_expired"}', 401);
       }
       _administers = true;
+      _devices.open = true;
       return http.Response('{"state":"owner_ready"}', 201);
     }
     if (path == 'setup/status') return jsonReply({'state': 'owner_ready'});
@@ -245,6 +255,47 @@ class StudioLibrary {
         if (state == 'owner') 'wordPerch': true,
       });
     }
+    if (path == 'auth/session') {
+      return jsonReply({'state': _signedOut ? 'signed_out' : 'signed_in'});
+    }
+    if (!tv && !_signedOut && path == 'me/devices' && r.method == 'GET') {
+      return jsonReply({
+        'devices': _devices.list(
+          paired: _display.paired,
+          reading: sampleBooks.first.title,
+        ),
+        'passwordToSignOutOthers': !_devices.trusted,
+      });
+    }
+    if (!tv && !_signedOut && path == 'me/devices/sample-tv') {
+      return _display.reply(r.method, 'devices/sample-tv', const {}) == true
+          ? http.Response('', 204)
+          : http.Response('{}', 404);
+    }
+    if (!tv &&
+        !_signedOut &&
+        (path.startsWith('me/devices/') ||
+            path.startsWith('me/admin') ||
+            _administers &&
+                (path == 'admin/link' ||
+                    path.startsWith('admin/trusted-devices') ||
+                    RegExp(r'^admin/readers/[^/]+/devices$').hasMatch(path)))) {
+      final result = _devices.reply(
+        r.method,
+        path,
+        r.body.isEmpty ? <String, dynamic>{} : jsonDecode(r.body) as Json,
+      );
+      if (result == null) {
+        return http.Response(
+          path == 'me/admin/open'
+              ? '{"code":"admin_proof_rejected"}'
+              : '{"code":"admin_device_not_trusted"}',
+          403,
+        );
+      }
+      if (path == 'me/admin/open') _administers = true;
+      return result == true ? http.Response('', 204) : jsonReply(result);
+    }
     if (path.startsWith('admin/') || path.startsWith('metadata/')) {
       if (!_administers || tv || _signedOut) {
         return http.Response('{"code":"owner_required"}', 403);
@@ -255,7 +306,12 @@ class StudioLibrary {
             : http.Response('{"code":"invalid_plugin"}', 422);
       }
       if (path == 'admin/libraries/inbox' && r.method == 'POST') {
-        return jsonReply(_owner.folders.upload(r.bodyBytes.length));
+        return jsonReply(
+          _owner.folders.upload(
+            r.url.queryParameters['name'] ?? 'Sample.epub',
+            r.bodyBytes.length,
+          ),
+        );
       }
       final result = _owner.reply(
         r.method,
@@ -281,6 +337,7 @@ class StudioLibrary {
     }
     if (path == 'me/inbox' && !tv && !_signedOut && r.method == 'GET') {
       final items = [
+        if (state == 'trustedPhone') SampleDevices.notice,
         if (books.isNotEmpty) ...[
           {
             'id': 'library',
@@ -373,7 +430,9 @@ class StudioLibrary {
       final values = (jsonDecode(r.body) as Json)['values'] as Json;
       _talk.off = (values['voice.talk'] ?? _talk.switched) == 'off';
     }
-    if (path.startsWith('me/voice/agents') && !tv) {
+    if ((path.startsWith('me/voice/agents') ||
+            path.startsWith('me/voice/actions')) &&
+        !tv) {
       return _talk.reply(path, r.method, r.body, state);
     }
     if (path == 'me/voice') {
@@ -449,7 +508,19 @@ class StudioLibrary {
         },
         'settings': _preferences,
         'revision': _revision,
-        'models': <Json>[],
+        'models': <Json>[
+          if (state == 'owner')
+            for (final name in ['Claude Opus', 'Claude Haiku'])
+              {
+                'id': 'account:sample-${name.split(' ').last.toLowerCase()}',
+                'label': name,
+                'service': 'Claude',
+                'destination': 'anthropic',
+                'billing': 'claude-plan',
+                'status': 'ready',
+                'tasks': ['explain', 'ask', 'recap', 'quiz', 'xray', 'word'],
+              },
+        ],
       });
     }
     if (path.startsWith('me/ai/')) {
@@ -738,7 +809,12 @@ class StudioLibrary {
       'sourceSha256': 'sample-$i',
       'textVersion': '1',
     };
-    if (path.endsWith('/prepare')) return jsonReply(copy);
+    if (path.endsWith('/prepare')) {
+      return jsonReply({
+        ...copy,
+        if (state.startsWith('edition')) 'placeNotice': 'another_edition',
+      });
+    }
     if (path.endsWith('/markup')) {
       final href = request.url.queryParameters['href'];
       final section = href?.length == 1 ? 'abc'.indexOf(href!) : -1;

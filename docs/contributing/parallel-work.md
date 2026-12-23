@@ -81,12 +81,14 @@ The file names hosts and accounts, so it stays private. Never copy it, its hostn
 ```bash
 tools/dev/remote list
 tools/dev/remote run mac --role ios -- xcodebuild -version
+tools/dev/remote run mac --role ios -- tools/dev/flutter-native iphone
 tools/dev/remote run builder -- tools/dev/flutter-review check
 ```
 
 - **How `run` works.** It copies the worktree's tracked and untracked files (not ignored ones) to the machine with rsync, then runs the command over key-only SSH. With `--back` it copies results home.
 - **Who accepts work.** A machine needs the `build` role, or the role named with `--role`, and it must not be marked `no-dev`.
 - **Single-slot machines** are locked per job.
+- **iPhone builds** on the Mac reuse each other's work across worktrees, and a new worktree starts from the last build. See [Fast iPhone builds](ios-builds.md), which also covers clearing old folders there.
 - **Credentials stay at home.** Don't put Kavita keys, provider credentials or household files on a builder.
 - **Room to build.** `run` refuses a machine whose home has less than `min_free_gb` free (25 GB by default). A build keeps several gigabytes of Rust, Flutter and Gradle caches, and a full disk breaks whatever else the machine runs.
 
@@ -100,7 +102,7 @@ tools/dev/remote run builder -- tools/dev/flutter-review check
    ```
 
    It installs Temurin JDK 17 and the Android SDK packages `tools/android/sdk.nix` pins, checking each download against its published checksum. It then writes `env.sh`, which `remote` sources before every command. The Android build uses that JDK and SDK.
-3. Install the Rust and Flutter toolchains there with `tools/dev/remote run builder --role "" -- python3 tools/dev/builder-setup --rust` and `--flutter`, run a small build such as `tools/dev/rust-gate check`, then add the `build` role.
+3. Install the Rust and Flutter toolchains there with `tools/dev/remote run builder --role "" -- python3 tools/dev/builder-setup --rust` and `--flutter`. `--rust` also installs PDFium and the time zones that the tests load. On a builder set up earlier, `--libraries` adds only those. Then run a small build such as `tools/dev/rust-gate check`, then add the `build` role.
 
 **Machines without internet.** Mark a machine `relay = true` when its network can't reach the internet. For the length of each job, its HTTPS downloads then go through your computer:
 - A relay on your computer accepts only HTTPS tunnels.

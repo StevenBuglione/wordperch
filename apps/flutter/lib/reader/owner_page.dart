@@ -2,30 +2,40 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';
 import '../data/setup.dart';
+import '../domain/marketplace.dart' show storeBuild;
 import '../ui/glass_menu.dart';
 import '../ui/menu_button.dart';
 import '../ui/wp_glyph.dart';
+import 'admin/advanced.dart';
+import 'admin/backups.dart';
 import 'admin/common.dart';
+import 'admin/details.dart';
 import 'admin/feedback.dart';
 import 'admin/home.dart';
 import 'admin/identity.dart';
 import 'admin/intelligence.dart';
 import 'admin/jobs.dart';
 import 'admin/keys.dart';
+import 'admin/lending.dart';
 import 'admin/libraries.dart';
+import 'admin/metadata.dart';
 import 'admin/overview.dart';
-import 'admin/owner_sign_in.dart';
 import 'admin/phone_overview.dart';
 import 'admin/phone_style.dart';
 import 'admin/place.dart';
 import 'admin/plugins.dart';
 import 'admin/readers.dart';
+import 'admin/server_home.dart';
 import 'admin/settings.dart';
+import 'admin/slots.dart';
+import 'admin/trusted_devices.dart';
 import 'i18n/language.dart';
+import 'market/custom_plugins_page.dart';
+import 'market/plugins_page.dart';
 import 'session_host.dart';
 import 'settings/heading.dart';
+import 'settings/phone_rows.dart';
 import 'settings/route.dart';
-import 'setup_page.dart';
 
 class OwnerPage extends StatefulWidget {
   const OwnerPage(this.access, {super.key, this.reader = false, this.initial});
@@ -42,12 +52,7 @@ class _OwnerPage extends State<OwnerPage> {
   Future<void> continueSetup() async {
     await showPage<void>(
       context,
-      SetupPage(
-        widget.access,
-        reading: widget.reader,
-        done: (reader) => SessionHost.finish(context, reader),
-        openAdmin: () => Navigator.pop(context),
-      ),
+      setupWizardPage(context, widget.access, reading: widget.reader),
       location: ReaderLocation.setup,
     );
     if (mounted) move(OwnerPlace.overview);
@@ -61,18 +66,21 @@ class _OwnerPage extends State<OwnerPage> {
     setState(() {
       place = next;
       revision++;
-      ReaderNavigation.of(context)?.current(next.location(context.words));
+      ReaderNavigation.of(context)?.current(
+        next.location(context.words, phone: displayOf(context).mobile),
+      );
     });
   }
 
   Future<void> openPhone(OwnerPlace next) async {
     final w = context.words;
+    final phone = displayOf(context).mobile;
     await Navigator.of(context).push<void>(
       SettingsDetail<void>(
-        title: next.title(w),
+        title: next.title(w, phone: phone),
         sheet: false,
         reduced: MediaQuery.disableAnimationsOf(context),
-        settings: RouteSettings(arguments: next.location(w)),
+        settings: RouteSettings(arguments: next.location(w, phone: phone)),
         builder: (_) =>
             OwnerPage(widget.access, reader: widget.reader, initial: next.path),
       ),
@@ -99,7 +107,19 @@ class _OwnerPage extends State<OwnerPage> {
   );
   Widget content({Json? phoneOverview}) {
     final api = widget.access.api;
+    final phone = displayOf(context).mobile;
     return switch (place) {
+      OwnerPlace.overview when phone && phoneOverview != null =>
+        AdminDevicesCard(
+          api,
+          list: false,
+          child: ServerHome(
+            api,
+            phoneOverview,
+            open: openPhone,
+            setUp: continueSetup,
+          ),
+        ),
       OwnerPlace.overview => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -121,34 +141,67 @@ class _OwnerPage extends State<OwnerPage> {
                   onPressed: continueSetup,
                   child: Text(context.words.setupContinueSetup),
                 ),
-                if (MediaQuery.sizeOf(c).width >= 600)
-                  TextButton(
-                    onPressed: () => p.send(
-                      Operation.changeSetup,
-                      body: {'action': 'dismiss'},
-                    ),
-                    child: Text(context.words.clientIMDone),
+                TextButton(
+                  onPressed: () => p.send(
+                    Operation.changeSetup,
+                    body: {'action': 'dismiss'},
                   ),
+                  child: Text(context.words.clientIMDone),
+                ),
               ]),
             ]);
           }),
           if (phoneOverview != null)
-            PhoneOwnerOverview(phoneOverview, openPhone)
+            AdminDevicesCard(
+              api,
+              child: PhoneOwnerOverview(phoneOverview, openPhone),
+            )
           else
             OwnerOverview(api, () => move(OwnerPlace.libraries)),
         ],
       ),
+      OwnerPlace.libraries when phone => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [OwnerLibraries(api), LendingSwitch(api)],
+      ),
       OwnerPlace.libraries => OwnerLibraries(api),
+      OwnerPlace.readers when phone => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PhoneGroup([
+            for (final next in OwnerPlace.inPeople) PlaceRow(next, openPhone),
+          ], indent: 62),
+          AdminDevicesCard(api, child: OwnerReaders(api)),
+        ],
+      ),
       OwnerPlace.readers => OwnerReaders(api),
       OwnerPlace.identity => OwnerIdentity(api, edits: edits),
       OwnerPlace.home => OwnerHome(api),
       OwnerPlace.intelligence => OwnerIntelligence(api),
-      OwnerPlace.plugins => OwnerPlugins(api),
+      OwnerPlace.plugins when phone => _PhonePlugins(api),
+      OwnerPlace.plugins =>
+        displayOf(context).readerChrome
+            ? PluginsBody(api)
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [PluginsBody(api, custom: false), OwnerPlugins(api)],
+              ),
       OwnerPlace.jobs => OwnerJobs(api),
       OwnerPlace.keys => OwnerKeys(api),
+      OwnerPlace.settings when phone => OwnerDetails(api),
       OwnerPlace.settings => OwnerSettings(api),
       OwnerPlace.feedback => OwnerFeedback(api),
+      OwnerPlace.backups => BackupsPage(api, framed: false),
+      OwnerPlace.advanced => OwnerAdvanced(api, openPhone),
+      OwnerPlace.automations => MetadataJobs(api),
+      OwnerPlace.customPlugins => CustomPluginsBody(api),
     };
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (displayOf(context).mobile) place = place.onPhone;
   }
 
   @override
@@ -171,11 +224,12 @@ class _OwnerPage extends State<OwnerPage> {
   }
 
   Widget signIn() => widget.access.holdsOwner
-      ? OwnerSignIn(widget.access, entered: recheck)
+      ? adminSignInPage(widget.access, entered: recheck)
       : Notice(context.words.clientSignInAsTheOwnerToManage);
 
   Widget phonePage(BuildContext context) {
     final w = context.words;
+    final phone = displayOf(context).mobile;
     final home = place == OwnerPlace.overview;
     void reload() async {
       if (place == OwnerPlace.identity && !await edits.canLeave()) return;
@@ -197,7 +251,11 @@ class _OwnerPage extends State<OwnerPage> {
               status.data == null;
           return PhoneSettingsPage(
             home || guest
-                ? w.clientAdministration
+                ? phone
+                      ? w.phoneYourServer
+                      : w.clientAdministration
+                : phone
+                ? place.title(w, phone: true)
                 : place == OwnerPlace.settings
                 ? w.adminServerSettings
                 : place.title(w),
@@ -271,7 +329,7 @@ class _OwnerPage extends State<OwnerPage> {
                         clipBehavior: Clip.antiAlias,
                         child: ListView(
                           padding: const EdgeInsets.fromLTRB(9, 12, 9, 20),
-                          children: [for (final p in OwnerPlace.values) tab(p)],
+                          children: [for (final p in OwnerPlace.wide) tab(p)],
                         ),
                       ),
                     ),
@@ -302,7 +360,7 @@ class _OwnerPage extends State<OwnerPage> {
                                           width: 550,
                                           choose: move,
                                           items: [
-                                            for (final p in OwnerPlace.values)
+                                            for (final p in OwnerPlace.wide)
                                               GlassMenuItem(
                                                 p,
                                                 p.title(context.words),
@@ -363,4 +421,26 @@ class _OwnerPage extends State<OwnerPage> {
       ],
     );
   }
+}
+
+class _PhonePlugins extends StatelessWidget {
+  const _PhonePlugins(this.api);
+  final Api api;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      PluginsBody(api, custom: false),
+      if (!storeBuild)
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 18, 24),
+          child: text(
+            context.words.serverPluginsNote,
+            PhoneType.note,
+            color: muted,
+          ),
+        ),
+    ],
+  );
 }

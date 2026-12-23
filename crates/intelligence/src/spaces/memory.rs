@@ -166,8 +166,7 @@ struct New<'a> {
     now: i64,
 }
 
-fn insert(db: &Connection, new: &New<'_>) -> Result<String> {
-    let id = wordperch_store::uuid()?;
+fn insert(db: &Connection, id: String, new: &New<'_>) -> Result<String> {
     db.execute(
         "INSERT INTO ai_memory(id,principal_id,space,space_id,kind,text,learned,created_at,updated_at)
             VALUES(?1,?2,?3,?4,?5,?6,?6,?7,?7)",
@@ -186,8 +185,16 @@ fn insert(db: &Connection, new: &New<'_>) -> Result<String> {
     Ok(id)
 }
 
-fn remove(db: &Connection, item: &str) -> Result<()> {
+fn reword(db: &Connection, item: &str, new: &New<'_>) -> Result<String> {
     db.execute("DELETE FROM ai_memory WHERE id=?", [item])?;
+    insert(db, item.to_owned(), new)
+}
+
+fn drop_for_good(db: &Connection, reader: &str, item: &str, now: i64) -> Result<()> {
+    db.execute(
+        "INSERT OR REPLACE INTO ai_forgotten(principal_id,subject,subject_id,forgotten_at) VALUES(?,'item',?,?)",
+        params![reader, item, now],
+    )?;
     Ok(())
 }
 
@@ -215,8 +222,7 @@ fn absorbed(db: &Connection, new: &New<'_>, held: &[Held], in_sight: &dyn Fn(&st
                 return Ok(Some(item.id.clone()));
             }
             Likeness::Reworded if in_sight(&item.id) => {
-                remove(db, &item.id)?;
-                return insert(db, new).map(Some);
+                return reword(db, &item.id, new).map(Some);
             }
             Likeness::Reworded | Likeness::Different => {}
         }
@@ -260,6 +266,7 @@ pub fn remember<C: crate::Config>(
         now,
     };
     let mut held = held(db, &reader, space)?;
+    let mut replaced = None;
     if let Some(key) = said.replaces {
         let old = ledger.known(key).ok_or(Error::Failure("memory_not_found"))?.to_owned();
         let old = held
@@ -270,16 +277,21 @@ pub fn remember<C: crate::Config>(
         if old.by_reader {
             return Err(Error::Failure("memory_readers_words"));
         }
-        remove(db, &old.id)?;
+        replaced = Some(old.id);
     }
     let kept = if let Some(id) = absorbed(db, &new, &held, &in_sight)? {
+        if let Some(old) = &replaced {
+            drop_for_good(db, &reader, old, now)?;
+        }
         id
+    } else if let Some(old) = &replaced {
+        reword(db, old, &new)?
     } else {
         if held.len() >= ITEMS_PER_BOOK {
             let oldest = held.first().filter(|item| !item.by_reader);
-            remove(db, &oldest.ok_or(Error::Failure("memory_full"))?.id)?;
+            drop_for_good(db, &reader, &oldest.ok_or(Error::Failure("memory_full"))?.id, now)?;
         }
-        insert(db, &new)?
+        insert(db, wordperch_store::uuid()?, &new)?
     };
     let gone: Vec<String> = ledger.items.clone();
     ledger.items.clear();
@@ -347,32 +359,37 @@ fn restated(db: &Connection, reader: &str, space: &Space, item: &str) -> Result<
     Ok(found)
 }
 
-pub fn forget(db: &Connection, reader: &str, item: &str) -> Result<()> {
+pub fn forget(db: &Connection, reader: &str, item: &str, now: i64) -> Result<()> {
     let space = space_of(db, reader, item)?;
+    let mut statement = db.prepare_cached(
+        "INSERT OR REPLACE INTO ai_forgotten(principal_id,subject,subject_id,forgotten_at) VALUES(?,'message',?,?)",
+    )?;
     for message in restated(db, reader, &space, item)? {
-        db.execute("UPDATE ai_message SET kept_out=1 WHERE id=?", [message])?;
+        statement.execute(params![reader, message, now])?;
     }
     db.execute(
-        "UPDATE ai_message SET kept_out=1 WHERE id IN (
-            SELECT m.id FROM ai_memory_source s JOIN ai_message q ON q.id=s.message_id
+        "INSERT OR REPLACE INTO ai_forgotten(principal_id,subject,subject_id,forgotten_at)
+            SELECT m.principal_id, 'message', m.id, ?2 FROM ai_memory_source s JOIN ai_message q ON q.id=s.message_id
             JOIN ai_message m ON m.thread_id=q.thread_id AND m.seq>=q.seq AND m.seq<coalesce(
                 (SELECT min(n.seq) FROM ai_message n WHERE n.thread_id=q.thread_id AND n.seq>q.seq AND n.role='reader'),
                 q.seq+1000000)
-            WHERE s.memory_id=?)",
-        [item],
+            WHERE s.memory_id=?1",
+        params![item, now],
     )?;
-    remove(db, item)
+    drop_for_good(db, reader, item, now)
 }
 
-pub fn forget_all(db: &Connection, reader: &str, space: &Space) -> Result<()> {
-    db.execute(
-        "DELETE FROM ai_memory WHERE principal_id=? AND space=? AND space_id=?",
-        [reader, space.kind(), space.id()],
+pub fn forget_all(db: &Connection, reader: &str, space: &Space, now: i64) -> Result<()> {
+    let latest: i64 = db.query_row_cached(
+        "SELECT max(?3, coalesce((SELECT max(m.created_at) FROM ai_message m JOIN ai_thread t ON t.id=m.thread_id
+                WHERE t.principal_id=?1 AND t.book_id=?2),0),
+            coalesce((SELECT max(created_at) FROM ai_memory WHERE principal_id=?1 AND space='book' AND space_id=?2),0))",
+        params![reader, book_of(space), now],
+        |r| r.get(0),
     )?;
     db.execute(
-        "UPDATE ai_message SET kept_out=1 WHERE thread_id IN (
-            SELECT id FROM ai_thread WHERE principal_id=? AND book_id=?)",
-        [reader, book_of(space)],
+        "INSERT OR REPLACE INTO ai_forgotten(principal_id,subject,subject_id,forgotten_at) VALUES(?,'book',?,?)",
+        params![reader, book_of(space), latest],
     )?;
     Ok(())
 }

@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
@@ -6,13 +7,14 @@ use axum::http::{Method, Request, header};
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 use wordperch_intelligence_api::spaces::Ledgers;
+use wordperch_plugins_api::market::ShelfSource;
 use wordperch_testkit::library::FakeKavita;
 use wordperch_testkit::library::data::{OWNER, READER};
 
 use super::super::super::super::Api;
 use super::super::super::super::ai_accounts::Held;
 use super::super::super::super::ai_turns::Desk;
-use super::super::super::super::served::tests::{api, migrated};
+use super::super::super::super::served::tests::api;
 use super::super::super::{route, serve};
 use super::script::{Script, Step, entry};
 use crate::{Services as _, Tested};
@@ -53,8 +55,7 @@ pub(super) fn first_text() -> [(&'static str, String); 3] {
 
 fn seed(db: &Connection, base: &str, keys: [(&str, i64, &[u8]); 2]) {
     db.execute_batch(&format!(
-        "INSERT INTO installation(singleton,id) VALUES (1,'test-installation');
-         INSERT INTO library_connection(id,generation,base_url) VALUES('c1',1,'{base}');
+        "INSERT INTO library_connection(id,generation,base_url) VALUES('c1',1,'{base}');
          INSERT INTO library_active_source VALUES(1,'c1');
          INSERT INTO library_series(id) VALUES('{BOOK}'),('{OTHER_BOOK}');
          INSERT INTO library_copy VALUES('{BOOK}','{BOOK}','c1','10','101','origin',0,NULL);
@@ -78,7 +79,8 @@ fn seed(db: &Connection, base: &str, keys: [(&str, i64, &[u8]); 2]) {
 impl World {
     pub(super) fn new() -> Self {
         let state = tempfile::tempdir().unwrap();
-        let db = migrated(state.path());
+        wordperch_store::migrate(state.path(), &state.path().join("assets")).unwrap();
+        let db = Connection::open(state.path().join(wordperch_store::DATABASE_FILE)).unwrap();
         let kavita = FakeKavita::start().unwrap();
         let keyset = wordperch_crypto::tink::Keyset::generate().unwrap();
         let sealed = |reader: &str, id: i64, secret: &str| {
@@ -93,6 +95,12 @@ impl World {
         let mut server = api(state.path(), true, None);
         server.config.identity.allow_http = true;
         server.config.intelligence.ai_providers = true;
+        server.config.ai.providers.claude = true;
+        server.config.plugins.folder = state.path().join("plugins");
+        server.config.plugins.shelf = ShelfSource {
+            folder: Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/shelf")),
+            ..ShelfSource::default()
+        };
         server.config.origins = vec![ORIGIN.to_owned()];
         let script = Arc::<Script>::default();
         let api = Arc::new_cyclic(|weak: &Weak<Api<Tested>>| {

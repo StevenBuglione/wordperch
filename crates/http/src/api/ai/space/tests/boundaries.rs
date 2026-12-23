@@ -26,6 +26,7 @@ async fn taught(world: &World) -> (String, String) {
 async fn called(world: &World, tool: &str, arguments: Value) -> Value {
     let desk = Desk(std::sync::Arc::downgrade(&world.api));
     let turn = Turn {
+        spoken: false,
         reader: ANN.into(),
         book: Some(BOOK.into()),
         thread: Some("elsewhere".into()),
@@ -169,6 +170,7 @@ async fn a_tool_only_works_inside_an_answer_the_reader_asked_for() {
     taught(&world).await;
     let desk = Desk(std::sync::Arc::downgrade(&world.api));
     let turn = Turn {
+        spoken: false,
         reader: ANN.into(),
         book: Some(BOOK.into()),
         thread: None,

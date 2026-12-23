@@ -318,7 +318,7 @@ async fn place_note<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String)
     let token = token(api, &call.parts, false).await?;
     let (reader, note) = act(api, token, false, Gate::default(), true, move |db, g, now| {
         let book = S::LibraryNotes::book_of(db, &id)?;
-        let edition = S::LibraryNotes::newest_edition(db, &book, &g.id)?.ok_or(Error::Failure("note_not_found"))?;
+        let edition = S::LibraryNotes::edition_for(db, &g.id, &book)?.ok_or(Error::Failure("note_not_found"))?;
         let note = S::LibraryNotes::place(db, &g.id, &id, &edition, &place, now)?;
         Ok((g.id.clone(), note))
     })

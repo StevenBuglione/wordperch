@@ -40,6 +40,11 @@ impl wordperch_accounts_api::vault::Vault<Sqlite> for crate::Accounts {
     }
 
     #[inline]
+    fn providers(db: &Connection, kind: &str) -> Result<Vec<String>> {
+        super::providers(db, kind)
+    }
+
+    #[inline]
     fn slot_of(db: &Connection, principal: &str, handle: &str) -> Result<Option<(String, String)>> {
         super::slot_of(db, principal, handle)
     }
@@ -47,6 +52,11 @@ impl wordperch_accounts_api::vault::Vault<Sqlite> for crate::Accounts {
     #[inline]
     fn remove(tx: &Transaction<'_>, principal: &str, handle: &str, now: i64) -> Result<()> {
         super::remove(tx, principal, handle, now)
+    }
+
+    #[inline]
+    fn remove_every(tx: &Transaction<'_>, kind: &str, provider: &str, now: i64) -> Result<usize> {
+        super::remove_every(tx, kind, provider, now)
     }
 
     #[inline]

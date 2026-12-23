@@ -155,11 +155,10 @@ class SavedBooks {
         copy.place!.revision > value.revision) {
       return false;
     }
-    final source = jsonEncode({
-      ...copy.data,
-      'place': encodePlace(value),
-      'placeUnsent': waiting,
-    });
+    final source = jsonEncode(
+      {...copy.data, 'place': encodePlace(value), 'placeUnsent': waiting}
+        ..remove('placeNotice'),
+    );
     entries[index] = SavedEntry({
       ...entries[index].data,
       'placeUnsent': waiting,
@@ -237,5 +236,15 @@ class SavedBooks {
       await _removePages(e.id, e.pages);
     }
     return targets.length - removable.length;
+  });
+
+  Future<void> erase() => _run((entries) async {
+    final gone = List.of(entries);
+    entries.clear();
+    await _publish(entries);
+    for (final entry in gone) {
+      await files.remove('book-${entry.id}');
+      await _removePages(entry.id, entry.pages);
+    }
   });
 }

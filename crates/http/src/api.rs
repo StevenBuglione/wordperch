@@ -4,16 +4,19 @@
 )]
 
 mod account;
+mod admin_access;
 mod admission;
 mod agents;
 mod ai;
 mod ai_accounts;
 mod ai_settings;
 mod ai_turns;
+mod alerts;
 mod annotations;
 mod ask;
 mod assistant;
 mod automations;
+mod backups;
 mod book;
 mod books;
 mod browse;
@@ -27,6 +30,7 @@ mod export;
 mod failure;
 mod fallback;
 mod home;
+mod installation_key;
 mod jobs;
 mod keys;
 mod library_setup;
@@ -35,6 +39,7 @@ mod limit;
 mod local;
 pub(crate) use fallback::{Respelled, decoded as decoded_segment};
 mod lists;
+mod marketplace;
 mod mcp;
 mod metadata;
 mod oidc;
@@ -58,12 +63,16 @@ mod sessions;
 mod setup;
 mod shared;
 mod sign_in;
+mod signed_in;
 mod speech;
 mod study;
 mod study_ops;
 pub(crate) mod support;
 mod table;
 mod tv;
+mod updates;
+mod upkeep;
+pub use upkeep::{Restart, Upkeep};
 mod voice;
 mod writer;
 
@@ -97,12 +106,14 @@ pub struct ApiConfig {
     pub ai: wordperch_intelligence_api::settings::AiOptions,
     pub intelligence: Intelligence,
     pub plugins: Plugins,
+    pub upkeep: Upkeep,
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct Plugins {
     pub folder: PathBuf,
     pub native_kavita: bool,
+    pub shelf: wordperch_plugins_api::market::ShelfSource,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -118,6 +129,7 @@ pub struct Startup {
 
 impl Startup {
     pub fn before_serving<S: Services>(config: &ApiConfig) -> Self {
+        installation_key::before_serving(config);
         library_start::before_serving::<S>(config);
         let ai_swept = ai::sweep_before_start::<S>(&config.state);
         Self { ai_swept }
@@ -132,6 +144,8 @@ pub struct Api<S: Services> {
     store: OnceLock<Arc<Store>>,
     pairing: limit::Bucket,
     sign_in: limit::Bucket,
+    admin_access: limit::Bucket,
+    devices_seen: signed_in::Seen,
     passkeys: S::AccountPasskeys,
     password_slots: Arc<tokio::sync::Semaphore>,
     kavita: std::sync::Mutex<Option<(String, S::KavitaClient)>>,
@@ -139,6 +153,7 @@ pub struct Api<S: Services> {
     reading_apps: limit::Bucket,
     agents: limit::Bucket,
     turns: wordperch_mcp_api::turn::TurnTokens,
+    floor: wordperch_intelligence_api::voice::acts::Floor,
     identity: sign_in::Identity<S::AccountsOidc>,
     served: AtomicBool,
     exports: export::Tickets,
@@ -156,9 +171,12 @@ pub struct Api<S: Services> {
     open_router: ai::OpenRouterModels<S>,
     study: study_ops::State<S>,
     plugins: plugins::Held<S>,
+    updating: marketplace::Updating,
     speech: speech::Held,
     voice: voice::Held,
     queue: jobs::Queue,
+    backups: backups::State,
+    alerts: alerts::State,
     home: home::State,
     started: std::time::Instant,
     services: std::marker::PhantomData<fn() -> S>,
@@ -176,6 +194,8 @@ impl<S: Services> Api<S> {
             served: AtomicBool::new(false),
             pairing: limit::Bucket::new(180, 60),
             sign_in: limit::Bucket::new(15, 60),
+            admin_access: limit::Bucket::new(30, 60),
+            devices_seen: signed_in::Seen::default(),
             passkeys: S::AccountPasskeys::default(),
             password_slots: Arc::new(tokio::sync::Semaphore::new(2)),
             kavita: std::sync::Mutex::new(None),
@@ -183,6 +203,7 @@ impl<S: Services> Api<S> {
             reading_apps: limit::Bucket::new(600, 60),
             agents: limit::Bucket::new(300, 60),
             turns: wordperch_mcp_api::turn::TurnTokens::default(),
+            floor: wordperch_intelligence_api::voice::acts::Floor::default(),
             identity: sign_in::Identity::default(),
             speech: speech::Held::default(),
             voice: voice::Held::default(),
@@ -201,7 +222,10 @@ impl<S: Services> Api<S> {
             open_router: ai::OpenRouterModels::default(),
             study: study_ops::State::default(),
             plugins: plugins::Held::default(),
+            updating: marketplace::Updating::default(),
             queue: jobs::Queue::default(),
+            backups: backups::State::default(),
+            alerts: alerts::State::default(),
             home: home::State::default(),
             started: std::time::Instant::now(),
             services: std::marker::PhantomData,
@@ -235,11 +259,14 @@ impl<S: Services> Api<S> {
         catalog_sync::spawn(self);
         prepare::start(self);
         jobs::spawn(self);
+        alerts::spawn(self);
+        updates::spawn(self);
         study::spawn_sweep(self);
         push::spawn(self);
         automations::spawn(self);
         agents::start(self);
         plugins::start(self);
+        marketplace::start(self);
         home::spawn(self);
         catalog::native::start(self);
     }

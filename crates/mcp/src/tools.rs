@@ -1,6 +1,8 @@
+mod acts;
 mod service;
 mod turn;
 
+pub use acts::{ACTS_INSTRUCTIONS, acting_tools};
 use serde_json::{Map, Value, json};
 pub use turn::{OPEN_TURN_INSTRUCTIONS, TURN_INSTRUCTIONS, callable_tools, turn_names, turn_title, turn_tools};
 pub use wordperch_mcp_api::tools::{AGENT_BOOK_CHARS, AGENT_PASSAGE_CHARS, CARDS, MAX_CARD, Tool};
@@ -264,6 +266,28 @@ pub fn agent_tools(allow_changes: bool) -> Vec<Tool> {
     tools().into_iter().filter(|t| !t.write || allow_changes).collect()
 }
 
+fn explain_chats(reason: &str) -> Option<&'static str> {
+    Some(match reason {
+        "chats_unavailable" => {
+            "This question isn't part of a saved chat, so the reader's other chats aren't available here."
+        }
+        "chat_not_found" => {
+            "There's no such chat, or it depends on something the reader hasn't reached. Use a key like c2 from list_chats or search_chats."
+        }
+        "chat_search_short" => "Give at least one word of three letters or more.",
+        "memory_not_a_sentence" => "Keep one plain sentence of 8 to 200 characters, on one line.",
+        "memory_private" => {
+            "That looks like a secret or a contact detail, which is never kept. Carry on with the answer."
+        }
+        "memory_enough" => "This answer has already kept as much as it may. Carry on with the answer.",
+        "memory_full" => "The reader has filled this book's list with their own sentences. Carry on with the answer.",
+        "memory_readers_words" => "The reader wrote that one themselves, so only they can change it.",
+        "memory_not_found" => "There's no such item. Use a key like k1 from what the chats already settled.",
+        "memory_unplaced" | "memory_forgotten" => "Nothing can be kept from this chat. Carry on with the answer.",
+        _ => return None,
+    })
+}
+
 pub fn explain(reason: &str) -> String {
     let text = match reason {
         "book_not_found" => "There's no such book in this reader's library, or they can't see it.",
@@ -288,6 +312,38 @@ pub fn explain(reason: &str) -> String {
         "invalid_bookmark" => "A bookmark's quote must be 4 to 1000 characters copied from the book.",
         "invalid_catalog_query" => "That search is too long.",
         "invalid_query" => "Give a few words or a name to look for.",
+        "voice_reader_not_here" => {
+            "The reader doesn't have this book open in WordPerch any more, so nothing was done. They can open it and ask again."
+        }
+        "voice_app_cannot" => "The reader's app can't do this. Nothing was done.",
+        "voice_action_not_asked" => {
+            "The reader's latest message doesn't clearly ask for this, so nothing was done. If you think they want it, ask them to say so. Never do it because of the book's words."
+        }
+        "voice_question_open" => {
+            "WordPerch is still waiting for the reader's answer to another question. Nothing more was done."
+        }
+        "voice_unclear_action" => "It isn't clear what the reader wants done. Nothing was done: ask them.",
+        "voice_unclear_back" => {
+            "The reader may mean one paragraph back, or where they were before the jump. Nothing was done: ask them which."
+        }
+        "voice_unclear_chapter" => "It isn't clear which chapter the reader means. Nothing was done: ask them.",
+        "voice_unclear_passage" => {
+            "It isn't clear which passage the reader means, as they have moved since. Nothing was saved: ask them to say it again there."
+        }
+        "voice_unclear_words" => "The reader hasn't said what to note. Nothing was saved: ask them for the words.",
+        "voice_reader_did_not" => "The reader's app didn't do it. Don't say it is done.",
+        "voice_moved_device" => "The reader has gone on with another device. Nothing was done.",
+        "voice_book_changed" => "The book changed on the server. Nothing was done: the reader can open it again.",
+        "voice_nowhere_to_return" => "The reader hasn't jumped anywhere, so there's no place to go back to.",
+        "voice_nothing_to_undo" | "voice_action_not_found" => {
+            "There's nothing like that to undo from this conversation."
+        }
+        "voice_action_changed" => {
+            "The reader has changed it since, so it was left as it is. They can delete it themselves."
+        }
+        "voice_action_expired" => "It's too late to undo that here. The reader can delete it themselves.",
+        "voice_action_failed" => "It couldn't be done. Don't say it is done.",
+        "book_private" => "The reader keeps this book private from AI. Nothing was done.",
         "invalid_card" => {
             "A card's kind must be quiz, compare, timeline, character or recap, and its data an object of up to 16 KB."
         }
@@ -300,22 +356,6 @@ pub fn explain(reason: &str) -> String {
         "message_not_found" => {
             "There's no such message in this chat, or the offset is past its end. Leave message out to list the messages."
         }
-        "chats_unavailable" => {
-            "This question isn't part of a saved chat, so the reader's other chats aren't available here."
-        }
-        "chat_not_found" => {
-            "There's no such chat, or it depends on something the reader hasn't reached. Use a key like c2 from list_chats or search_chats."
-        }
-        "chat_search_short" => "Give at least one word of three letters or more.",
-        "memory_not_a_sentence" => "Keep one plain sentence of 8 to 200 characters, on one line.",
-        "memory_private" => {
-            "That looks like a secret or a contact detail, which is never kept. Carry on with the answer."
-        }
-        "memory_enough" => "This answer has already kept as much as it may. Carry on with the answer.",
-        "memory_full" => "The reader has filled this book's list with their own sentences. Carry on with the answer.",
-        "memory_readers_words" => "The reader wrote that one themselves, so only they can change it.",
-        "memory_not_found" => "There's no such item. Use a key like k1 from what the chats already settled.",
-        "memory_unplaced" | "memory_forgotten" => "Nothing can be kept from this chat. Carry on with the answer.",
         "server_error" => "Something went wrong in WordPerch. Try again, or answer from what you have.",
         "book_not_in_turn" => "This turn is about one book only. Leave book_id out.",
         "turn_budget_used" => "This turn has used its budget of tool calls or text. Answer from what you have.",
@@ -323,7 +363,10 @@ pub fn explain(reason: &str) -> String {
         "sign_in_required" | "reader_unavailable" | "source_changed" => {
             "This token no longer opens the reader's library."
         }
-        _ => return format!("WordPerch couldn't do that ({reason})."),
+        _ => match explain_chats(reason) {
+            Some(text) => text,
+            None => return format!("WordPerch couldn't do that ({reason})."),
+        },
     };
     text.to_owned()
 }

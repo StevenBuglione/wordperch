@@ -19,6 +19,17 @@ The web reader (`apps/flutter/web_reader`, served by the reader's server at `/re
 setup happens there. Admin, where plugin installation, registries and the developer plugins setting live, is shown only
 to the server's owner.
 
+## The store build
+
+A build for a store is made with `--dart-define=WORDPERCH_STORE_BUILD=true`. That is the only setting, read by one constant (`storeBuild` in [`marketplace.dart`](../../../apps/flutter/lib/domain/marketplace.dart)). In such a build:
+
+- Plugins lists what is installed, and an admin can still turn one off or remove it;
+- there is no list of plugins to install, no Get, Update, Go back or upload, no developer switch and no registries, and Settings → Intelligence offers no AI to install;
+- **Open in browser** opens the Plugins page of the owner's own server. It names no plugin and no price;
+- the code that asks the server to install or update refuses before sending anything.
+
+Every other build, such as one the owner installs on their own phone, has all of it. `WORDPERCH_STORE_BUILD=true tools/dev/flutter-native android` (or `iphone`) passes the setting. Nothing sets it by default, because no store build has been made. **Whoever makes one must set it.**
+
 ## The rules
 
 | # | Rule | How the code meets it | Store guideline |
@@ -26,7 +37,7 @@ to the server's owner.
 | 1 | **Plugins run only on the server.** No plugin code, Wasm, JavaScript or native library is downloaded to or run on a device. | Plugins load into the server's WebAssembly host (`crates/plugins`). No store build depends on `plugins/*`, `crates/*`, a Wasm runtime, a JavaScript engine or a web view. | Apple 2.5.2; Google Play Device and Network Abuse |
 | 2 | **Plugin UI is data.** A plugin describes UI with the closed catalog of [Plugin UI as data](plugin-ui.md), and the apps render it with their own widgets. No web views, no markup, no expressions. | A view node (`apps/flutter/lib/reader/plugins/node.dart`) holds only text, numbers, switches, lists and https links that open in the browser. A part the app doesn't know is skipped. | Apple 2.5.2 and 4.7; Google Play Device and Network Abuse |
 | 3 | **Actions are requests to the reader's server.** A button, switch or choice posts to `/api/v2/plugin-views/…/actions`; the plugin runs there and answers with data. | [Plugin UI as data, Actions](plugin-ui.md#actions). | Apple 2.5.2 |
-| 4 | **No plugin store in the store apps.** The apps never browse, rank, recommend, price or install plugins. Registries, installs and the owner's approval of each version's permissions happen in the server's web admin ([registry](plugin-registry.md), #95). | Admin is offered only to the server's owner. A reader's Settings → Plugins lists only plugins the owner already installed, to turn on or off for themselves. | Apple 3.2.2(i) and 4.7.4 |
+| 4 | **No plugin store in the store apps.** The apps never browse, rank, recommend, price or install plugins. Registries, installs and the owner's approval of each version's permissions happen in the server's web admin ([marketplace](plugin-marketplace.md), #316). | [The store build](#the-store-build) leaves them out, and `store_build_test.dart` proves it. Admin is offered only to the server's owner. A reader's Settings → Plugins lists only plugins the owner already installed, to turn on or off for themselves. | Apple 3.2.2(i) and 4.7.4 |
 | 5 | **Nothing is sold in the apps.** WordPerch sells nothing. AI accounts (#101) are the reader's own, created and paid for on the provider's site; the apps sign in to them or hold a key, and the server keeps the secrets ([credential vault](credential-vault.md)). Plugins can't take payments or unlock app features. | No purchase, plan or checkout surface exists in `apps/flutter/lib`. Links to providers go to sign-in, key or usage settings, never to pricing, plans or checkout. | Apple 3.1.1 and 3.1.3; Google Play Payments |
 | 6 | **Your own content.** Listings and onboarding describe connecting to your own server and library. WordPerch supplies no books and promotes no source of them. | Setup asks for the address of the reader's own server. | Apple 5.2; Google Play Intellectual Property |
 | 7 | **The owner answers for what they install.** Plugins come from WordPerch, or from anyone else once the owner turns on [developer plugins](wasm-runtime.md#developer-plugins) in the server's web admin. The store apps don't show that switch. Readers see each contribution under its plugin's name. | `PluginViewOut.pluginName` heads every card and sheet. | Apple 4.7 |
@@ -47,7 +58,8 @@ to the server's owner.
   Details and the reader's More menu; the reader's own Settings → Plugins list with each plugin's name, publisher,
   description, permissions and an on or off switch; a plugin's name on its cards.
 - **May not:** a catalog of plugins that aren't installed, an install or update button, prices, ratings,
-  recommendations, links to a registry or a plugin's sales page, or any web view of plugin content.
+  recommendations, links to a registry or a plugin's sales page, or any web view of plugin content. The one link is to the
+  owner's own server in the browser.
 - **Developer plugins:** a plugin the owner uploaded directly serves every reader, once the owner allows plugins
   WordPerch hasn't reviewed. Its contributions show under its name, like any other. It does not appear in the reader's
   Plugins list, which holds registry plugins only.
@@ -75,7 +87,7 @@ to that agent.
 
 ## The check
 
-No automated test checks the store builds yet. Before a store submission, check that a store build:
+[`store_build_test.dart`](../../../apps/flutter/test/store_build_test.dart) checks that a store build has no browsing, install, update, upload or developer switch, on its screens and in its requests. Run it with and without the setting. Nothing checks a finished store package yet. Before a store submission, check that a store build:
 
 - doesn't depend on a plugin, the plugin host or the server's crates;
 - declares no Wasm runtime, JavaScript engine, web view, script host or compiler;

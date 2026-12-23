@@ -1,0 +1,193 @@
+import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/admin_door.dart';
+import '../../data/api.dart' show ApiFailure;
+import '../../kit.dart';
+import '../../ui/haptics.dart';
+import '../../ui/wp_glyph.dart';
+import '../admin/owner_form.dart';
+import '../components.dart';
+import '../i18n/language.dart';
+import '../phone_sign_in.dart';
+import '../settings/form_sheet.dart';
+import '../settings/item.dart';
+import '../settings/phone_rows.dart';
+import 'words.dart';
+
+Future<String?> adminPassword(
+  BuildContext context, {
+  String? title,
+  String? detail,
+  String? ok,
+}) async {
+  final w = context.words;
+  final form = await ownerForm(
+    context,
+    title ?? w.adminDoorPasswordTitle,
+    [OwnerField('password', w.settingsPassword, secret: true, exact: true)],
+    detail: detail,
+    ok: ok ?? w.adminDoorContinue,
+  );
+  return form?['password'];
+}
+
+Future<void> askIsThisYou(
+  BuildContext context,
+  AdminDoor door,
+  AdminApprovalRequest asking,
+) => showPhoneForm(context, IsThisYou(door, asking));
+
+class IsThisYou extends StatefulWidget {
+  const IsThisYou(this.door, this.asking, {super.key});
+  final AdminDoor door;
+  final AdminApprovalRequest asking;
+  @override
+  State<IsThisYou> createState() => _IsThisYou();
+}
+
+class _IsThisYou extends State<IsThisYou> {
+  bool busy = false;
+  String? problem;
+
+  Future<void> run(Future<String?> Function() work) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      problem = null;
+    });
+    String? failure;
+    try {
+      failure = await work();
+    } on Object catch (e) {
+      failure = mounted
+          ? e is ApiFailure && {404, 409}.contains(e.status)
+                ? context.words.adminApprovalOver
+                : humanError(e)
+          : null;
+    }
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      problem = failure;
+    });
+  }
+
+  void close(String message) {
+    Haptics.commit();
+    final outside = Navigator.of(context).context;
+    Navigator.pop(context);
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (outside.mounted) toast(outside, message);
+    });
+  }
+
+  Future<void> approve() => run(() async {
+    final w = context.words;
+    final id = widget.asking.id;
+    var result = await widget.door.approveHere(id, w.adminApprovalReason);
+    if (result == DoorResult.needsPassword) {
+      if (!mounted) return null;
+      final password = await adminPassword(context);
+      if (password == null) return null;
+      result = await widget.door.approveWithPassword(id, password);
+    }
+    if (result == DoorResult.opened) {
+      if (mounted) close(w.adminApprovalDone);
+      return null;
+    }
+    return doorProblem(w, result);
+  });
+
+  Future<void> refuse() => run(() async {
+    final w = context.words;
+    await widget.door.signOutAsker(widget.asking.id);
+    if (mounted) close(w.devicesSignedOut);
+    return null;
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    final tones = Tones.of(context);
+    final asking = widget.asking;
+    final at = TimeOfDay.fromDateTime(
+      DateTime.fromMillisecondsSinceEpoch(asking.requestedAt * 1000),
+    );
+    return PopScope(
+      canPop: !busy,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 26, 16, 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            WpGlyph(deviceIcon(asking.kind), size: 46, color: tones.accent),
+            gap(14),
+            Semantics(
+              header: true,
+              child: text(
+                w.adminApprovalTitle,
+                26,
+                bold: true,
+                align: TextAlign.center,
+              ),
+            ),
+            gap(8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: text(
+                w.adminApprovalBody,
+                PhoneType.row,
+                height: 1.3,
+                color: muted,
+                align: TextAlign.center,
+              ),
+            ),
+            gap(22),
+            PhoneGroup([
+              PhoneRow(
+                w.devicesDevice,
+                value: deviceTitle(w, asking.device, asking.kind),
+              ),
+              PhoneRow(w.adminApprovalAccount, value: asking.account),
+              PhoneRow(
+                w.adminApprovalTime,
+                value: MaterialLocalizations.of(context).formatTimeOfDay(at),
+              ),
+            ], elevated: true),
+            if (problem case final message?)
+              Semantics(
+                liveRegion: true,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                  child: text(message, 15, color: tones.notice),
+                ),
+              ),
+            PhoneSignInButton(
+              busy: busy,
+              submit: approve,
+              label: w.adminApprovalYes,
+            ),
+            gap(12),
+            PhoneGroup([
+              SettingsItem(
+                w.adminApprovalNo,
+                action: SettingAction.destructive,
+                onTap: busy ? null : refuse,
+              ),
+            ], elevated: true),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String? doorProblem(ReaderStrings w, DoorResult result) => switch (result) {
+  DoorResult.opened => null,
+  DoorResult.needsPassword => w.adminDoorNeedsPassword,
+  DoorResult.wrongPassword => w.adminDoorWrongPassword,
+  DoorResult.locked => w.adminDoorLocked,
+  DoorResult.notTrusted => w.adminDoorNotTrusted,
+};

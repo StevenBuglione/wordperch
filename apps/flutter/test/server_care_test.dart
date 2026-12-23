@@ -1,0 +1,147 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/domain/server_backups.dart';
+import 'package:wordperch_playground/domain/server_care.dart';
+import 'package:wordperch_playground/domain/wire_values.dart';
+
+const name = 'wordperch-20261221-030000-nightly';
+Json restore(String state) => {
+  'backup': name,
+  'state': state,
+  'at': 5,
+  'advice': 'Choose another one.',
+};
+
+void main() {
+  final start = DateTime(2026, 12, 22, 9);
+
+  test('the last backup leaves out those made before a restore', () {
+    final backups = ServerBackups.from({
+      'backups': [
+        {'name': 'a', 'origin': 'before-restore', 'at': 9, 'bytes': 1},
+        {'name': 'b', 'origin': 'nightly', 'at': 8, 'bytes': 1},
+        {'name': 'c', 'origin': 'manual', 'at': 7, 'bytes': 1},
+      ],
+      'running': {'state': 'running', 'done': 1, 'total': 4},
+      'nightly': true,
+    });
+    expect(backups.last?.name, 'b');
+    expect(backups.share, .25);
+    expect(backups.restoring, isFalse);
+    expect(backups.saved.map((b) => b.origin), BackupOrigin.values.reversed);
+    final fresh = ServerBackups.from({'backups': <Json>[], 'nightly': false});
+    expect((fresh.last, fresh.share, fresh.running), (null, null, null));
+  });
+
+  test('a failed restore is mentioned for a day', () {
+    ServerBackups found(String state) => ServerBackups.from({
+      'backups': <Json>[],
+      'nightly': true,
+      'restore': {'backup': name, 'state': state, 'at': 100000},
+    });
+    DateTime at(int seconds) =>
+        DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+    expect(found('failed').unrestored(at(100060)), isNotNull);
+    expect(found('failed').unrestored(at(186500)), isNull);
+    expect(found('done').unrestored(at(100060)), isNull);
+  });
+
+  test('sizes are short and round the way people read them', () {
+    expect(
+      [
+        900,
+        1500000,
+        12400000,
+        999700000,
+        1240000000,
+        5e15.toInt(),
+      ].map(fileSize),
+      ['1 KB', '1.5 MB', '12 MB', '1.0 GB', '1.2 GB', '5000 TB'],
+    );
+  });
+
+  test('a restore is followed through the restart until it is done', () {
+    final watch = RestoreWatch(name, start);
+    watch.heard(restore('preparing'));
+    expect(watch.stage, RestoreStage.preparing);
+    expect(watch.missed(Exception('refused'), start), isTrue);
+    expect(watch.stage, RestoreStage.restarting);
+    expect(watch.missed(const ApiFailure(502, 'x'), start), isTrue);
+    watch.heard(restore('restarting'));
+    expect((watch.stage, watch.ended), (RestoreStage.restarting, false));
+    watch.heard(restore('done'));
+    expect((watch.stage, watch.ended), (RestoreStage.done, true));
+    watch.missed(Exception('later'), start);
+    expect(watch.stage, RestoreStage.done);
+  });
+
+  test('a failed restore keeps the advice', () {
+    final watch = RestoreWatch(name, start)..heard(restore('failed'));
+    expect(
+      (watch.stage, watch.advice),
+      (RestoreStage.failed, 'Choose another one.'),
+    );
+  });
+
+  test('an answer about another restore is not this one', () {
+    final watch = RestoreWatch('another', start)..heard(restore('done'));
+    expect(watch.stage, RestoreStage.preparing);
+  });
+
+  test('a server that stays away for minutes is called slow', () {
+    final watch = RestoreWatch(name, start);
+    final lost = Exception('refused');
+    watch.missed(lost, start.add(const Duration(minutes: 3)));
+    watch.missed(lost, start.add(const Duration(minutes: 7)));
+    expect(watch.stage, RestoreStage.restarting);
+    watch.missed(lost, start.add(const Duration(minutes: 8)));
+    expect(watch.stage, RestoreStage.slow);
+    watch.heard(restore('done'));
+    expect(watch.stage, RestoreStage.done);
+  });
+
+  test('a refusal is not mistaken for a restart', () {
+    final watch = RestoreWatch(name, start);
+    expect(watch.missed(const ApiFailure(401, 'signed_out'), start), isFalse);
+    expect(watch.stage, RestoreStage.preparing);
+  });
+
+  test('alerts this app cannot explain are left out', () {
+    final alerts = ServerAlert.all({
+      'alerts': [
+        {'id': 'disk_full', 'kind': 'disk_full', 'since': 1, 'name': '93%'},
+        {'id': 'x', 'kind': 'something_new', 'since': 1},
+        {
+          'id': 'backup_failed',
+          'kind': 'backup_failed',
+          'since': 1,
+          'action': 'back_up',
+        },
+      ],
+    });
+    expect(alerts.map((a) => (a.name, a.fix)), [
+      ('93%', null),
+      ('', ServerFix.backUp),
+    ]);
+  });
+
+  test('only a newer version is shown, with a safe link', () {
+    final same = ServerUpdate.from({
+      'current': '1.0.0',
+      'latest': '1.0.0',
+      'newer': false,
+      'checks': true,
+      'install': 'nix',
+    });
+    expect((same.latest, same.install), (null, ServerInstall.nix));
+    final newer = ServerUpdate.from({
+      'current': '1.0.0',
+      'latest': '1.1.0',
+      'newer': true,
+      'checks': true,
+      'notes': 'javascript:alert(1)',
+      'install': 'boat',
+    });
+    expect((newer.latest, newer.notes), ('1.1.0', null));
+    expect(newer.install, ServerInstall.other);
+  });
+}

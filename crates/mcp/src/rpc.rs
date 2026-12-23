@@ -133,9 +133,15 @@ fn dispatch(caller: Caller, method: &str, params: &Json) -> Result<Dispatch, (i3
             let asked = params.get("protocolVersion").and_then(Json::content);
             let version = asked.filter(|v| versions(caller).contains(v)).unwrap_or(VERSIONS[0]);
             let instructions = match caller {
-                Caller::Agent { .. } => tools::INSTRUCTIONS,
-                Caller::Turn { book: true } => tools::TURN_INSTRUCTIONS,
-                Caller::Turn { book: false } => tools::OPEN_TURN_INSTRUCTIONS,
+                Caller::Agent { .. } => tools::INSTRUCTIONS.to_owned(),
+                Caller::Turn { book: true, acts: true } => {
+                    [tools::TURN_INSTRUCTIONS, tools::ACTS_INSTRUCTIONS].concat()
+                }
+                Caller::Turn {
+                    book: true,
+                    acts: false,
+                } => tools::TURN_INSTRUCTIONS.to_owned(),
+                Caller::Turn { book: false, .. } => tools::OPEN_TURN_INSTRUCTIONS.to_owned(),
             };
             let result = json!({
                 "protocolVersion": version,
@@ -169,14 +175,14 @@ fn dispatch(caller: Caller, method: &str, params: &Json) -> Result<Dispatch, (i3
 fn offered(caller: Caller) -> Vec<Tool> {
     match caller {
         Caller::Agent { allow_changes } => tools::agent_tools(allow_changes),
-        Caller::Turn { book } => tools::turn_tools(book),
+        Caller::Turn { book, acts } => tools::turn_tools(book, acts),
     }
 }
 
 fn callable(caller: Caller) -> Vec<Tool> {
     match caller {
         Caller::Agent { .. } => offered(caller),
-        Caller::Turn { .. } => tools::callable_tools(),
+        Caller::Turn { acts, .. } => tools::callable_tools(acts),
     }
 }
 

@@ -129,7 +129,7 @@ class ModelOverview extends StatelessWidget {
               subtitle: Text(context.words.settingsAlwaysAvailable),
             ),
           ),
-        ] else ...[
+        ] else if (!displayOf(context).mobile) ...[
           SettingsList([
             if ({'restricted', 'offline'}.contains(state.localState))
               SettingsItem(

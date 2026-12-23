@@ -140,9 +140,11 @@ pub(in crate::api) async fn prepare<S: Services>(
     book: &str,
     next: bool,
 ) -> Result<ReadingCopy, Stop> {
-    let (staged, selected, source) = match stage(api, reader, book).await {
+    let (staged, selected, source) = match Box::pin(stage(api, reader, book)).await {
         Err(Stop::Library(code)) if offline::DOWN.contains(&code) => {
-            return offline_copy(api, reader, book).await?.ok_or(Stop::Library(code));
+            return Box::pin(offline_copy(api, reader, book))
+                .await?
+                .ok_or(Stop::Library(code));
         }
         other => other?,
     };
@@ -165,7 +167,7 @@ pub(in crate::api) async fn prepare<S: Services>(
         text_version,
         existing,
     };
-    let copy = store(api, reader, book, input).await?;
+    let copy = Box::pin(store(api, reader, book, input)).await?;
     if format_reusable(&copy.text_version)
         && let Some(revision) = &revision
         && !reused
@@ -206,8 +208,8 @@ struct StoreInput {
 }
 
 async fn stage<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Result<(Staged, String, Reader), Stop> {
-    let mut readable = access::open(api, reader, book).await?;
-    let result = fetch(api, reader, book, &mut readable).await;
+    let mut readable = Box::pin(access::open(api, reader, book)).await?;
+    let result = Box::pin(fetch(api, reader, book, &mut readable)).await;
     let staged = access::close(api, reader, book, &readable, result).await?;
     Ok((staged, readable.copy, readable.upstream.source))
 }
@@ -526,7 +528,7 @@ async fn store<S: Services>(
                         source_sha256: input.digest.clone(),
                         text_version: input.text_version.clone(),
                         layout,
-                        place_notice: carried.lost_place.then(|| "another_edition".to_owned()),
+                        place_notice: carried.place_notice(),
                     },
                     original != book,
                 ))

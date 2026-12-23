@@ -140,4 +140,8 @@ impl wordperch_intelligence_api::tasks::store::StoreCalls<wordperch_store::Sqlit
     fn sweep(db: &Connection, now: i64) -> Result<usize> {
         crate::tasks::store::sweep(db, now)
     }
+    #[inline]
+    fn active_since(db: &Connection, millis: i64) -> Result<bool> {
+        crate::tasks::store::active_since(db, millis)
+    }
 }

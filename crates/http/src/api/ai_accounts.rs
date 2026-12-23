@@ -17,7 +17,7 @@ use wordperch_intelligence_api::providers::code;
 use wordperch_store::{Error, now};
 
 use super::Api;
-use super::account::{Call, Private, Stop, finish, id_in, no_content, ok, token, trusted, untrusted};
+use super::account::{Call, Private, Stop, finish, id_in, no_content, ok, owner, token, trusted, untrusted};
 use super::agents::HostStart;
 use super::support::{cookie, error};
 use crate::Services;
@@ -206,6 +206,9 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
         return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));
     }
     let reader = reader(api, parts, !mine).await?;
+    if mine && owner(api, parts).await.is_ok() {
+        super::marketplace::claim(api, &reader).await?;
+    }
     let accounts = accounts(api).await?;
     let entries = api.db(move |_| accounts.entries()).await?;
     let held = if entries.iter().any(|e| e.slot.is_some()) {
@@ -294,6 +297,9 @@ struct Account {
 async fn begin<S: Services>(api: &Arc<Api<S>>, parts: &Parts, provider: &str) -> Result<Response, Stop> {
     guarded(trusted(api, parts))?;
     let (reader, surface) = signer(api, parts).await?;
+    if owner(api, parts).await.is_ok() {
+        super::marketplace::claim(api, &reader).await?;
+    }
     let entry = entry(api, provider).await?;
     let pending = entry.connections.begin(&reader, surface).await?;
     Ok(ok(&Started::from(pending)))

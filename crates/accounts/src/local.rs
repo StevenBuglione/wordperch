@@ -8,7 +8,7 @@ use wordperch_store::CachedReads as _;
 use wordperch_store::Store;
 
 use crate::reader::{self, Grant};
-use crate::{Error, Result, owner, secret_token, token_shaped};
+use crate::{Error, Result, devices, owner, secret_token, token_shaped};
 
 const INVALID: &str = "invalid_account_credentials";
 const INVALID_INVITE: &str = "invitation_invalid_or_expired";
@@ -208,6 +208,7 @@ pub fn revoke(tx: &Transaction<'_>, token: &str, now: i64) -> Result<String> {
         return Err(Error::Failure("sign_in_required"));
     }
     let grant = profile(tx, Some(token), now)?;
+    devices::end_others(tx, &grant.id, &grant.digest, now)?;
     terminate(tx, &grant.id)?;
     Ok(grant.id)
 }

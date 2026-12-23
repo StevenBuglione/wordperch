@@ -159,14 +159,6 @@
     "en": "Chapter %1$d% · %2$s left",
     "es": "Capítulo %1$d % · Quedan %2$s"
   },
-  "clientFocusProgress": {
-    "en": "Chapter progress in Focus",
-    "es": "Progreso del capítulo en Enfoque"
-  },
-  "clientPageProgress": {
-    "en": "Chapter progress in Page",
-    "es": "Progreso del capítulo en Página"
-  },
   "clientChapterProgress": {
     "en": "Chapter progress",
     "es": "Progreso del capítulo"
@@ -326,10 +318,6 @@
   "clientDeleteThisSmartShelf": {
     "en": "Delete this smart shelf?",
     "es": "¿Eliminar esta estantería inteligente?"
-  },
-  "clientDeliveryNote": {
-    "en": "“Inbox only” keeps updates here without an alert. Choose Off to stop receiving them.",
-    "es": "«Solo bandeja de entrada» guarda las novedades aquí sin avisarte. Elige Desactivado para dejar de recibirlas."
   },
   "clientDiscardThisDraft": {
     "en": "Discard this draft?",
@@ -1071,14 +1059,6 @@
     "en": "Sign in as the owner to manage this server.",
     "es": "Inicia sesión como propietario para administrar este servidor."
   },
-  "clientSilenceReading": {
-    "en": "Silence while reading",
-    "es": "Silenciar al leer"
-  },
-  "clientSilenceReadingNote": {
-    "en": "Pause alerts on all devices until you stop reading.",
-    "es": "Pausa los avisos en todos tus dispositivos hasta que dejes de leer."
-  },
   "clientSlower": {
     "en": "Slower",
     "es": "Más despacio"
@@ -1451,6 +1431,22 @@
     "en": "Tap the mic to speak.\nEnding clears this chat.",
     "es": "Toca el micrófono para hablar.\nAl terminar, el chat se borra."
   },
+  "voiceLivePrivacy": {
+    "en": "The mic stays on until you mute or end.\nEnding clears this chat.",
+    "es": "El micrófono sigue activo hasta que lo silencies o termines.\nAl terminar, el chat se borra."
+  },
+  "voiceAnsweringLive": {
+    "en": "Answering. Talk to interrupt.",
+    "es": "Respondiendo. Habla para interrumpir."
+  },
+  "voiceMuted": {
+    "en": "You're muted. Unmute to talk.",
+    "es": "Tu micrófono está silenciado. Actívalo para hablar."
+  },
+  "voiceUnmute": {
+    "en": "Unmute",
+    "es": "Activar micrófono"
+  },
   "phoneVoiceType": {
     "en": "Type a question",
     "es": "Escribe una pregunta"
@@ -1490,10 +1486,6 @@
   "accessRejected": {
     "en": "Check your details and try again.",
     "es": "Revisa tus datos e inténtalo de nuevo."
-  },
-  "rsvpAppearance": {
-    "en": "Focus Appearance",
-    "es": "Apariencia de Enfoque"
   },
   "rsvpThemes": {
     "en": "Themes & Settings",
@@ -2111,6 +2103,190 @@
     "en": "It can add a bookmark here when you ask.",
     "es": "Puede añadir un marcador aquí si se lo pides."
   },
+  "voiceActions": {
+    "en": "When you ask, it can pause or continue, move around the book, add a bookmark, write a note and undo.",
+    "es": "Si se lo pides, puede pausar o continuar, moverse por el libro, añadir un marcador, escribir una nota y deshacer."
+  },
+  "voiceBackHere": {
+    "en": "Back to where you were",
+    "es": "Volver a donde estabas"
+  },
+  "voiceMoved": {
+    "en": "Moved in the book.",
+    "es": "Has cambiado de lugar en el libro."
+  },
+  "voiceMovedTo": {
+    "en": "You’re in chapter %1$d.",
+    "es": "Estás en el capítulo %1$d."
+  },
+  "voiceReturned": {
+    "en": "You’re back where you were.",
+    "es": "Has vuelto a donde estabas."
+  },
+  "voiceMovedFirst": {
+    "en": "That’s the start of the book.",
+    "es": "Es el principio del libro."
+  },
+  "voiceMovedLast": {
+    "en": "That’s the end of the book.",
+    "es": "Es el final del libro."
+  },
+  "voicePausedReading": {
+    "en": "Reading paused.",
+    "es": "Lectura en pausa."
+  },
+  "voiceReadingOn": {
+    "en": "Reading on.",
+    "es": "Sigue la lectura."
+  },
+  "voiceNoteAsk": {
+    "en": "Save this note?",
+    "es": "¿Guardar esta nota?"
+  },
+  "voiceNoteSaved": {
+    "en": "Note saved.",
+    "es": "Nota guardada."
+  },
+  "voiceNoteFailed": {
+    "en": "The note couldn’t be saved.",
+    "es": "No se pudo guardar la nota."
+  },
+  "voiceNoteUndone": {
+    "en": "Note removed.",
+    "es": "Nota eliminada."
+  },
+  "voiceBookmarkUndone": {
+    "en": "Bookmark removed.",
+    "es": "Marcador eliminado."
+  },
+  "voiceBookmarkAlready": {
+    "en": "This place already has a bookmark.",
+    "es": "Este lugar ya tiene un marcador."
+  },
+  "voiceSavingNow": {
+    "en": "One moment…",
+    "es": "Un momento…"
+  },
+  "voiceUndo": {
+    "en": "Undo",
+    "es": "Deshacer"
+  },
+  "voiceChapterAsk": {
+    "en": "Go to chapter %1$d?",
+    "es": "¿Ir al capítulo %1$d?"
+  },
+  "voiceMoveAsk": {
+    "en": "Go there?",
+    "es": "¿Ir allí?"
+  },
+  "voiceBackAsk": {
+    "en": "Go back?",
+    "es": "¿Volver atrás?"
+  },
+  "voiceForwardAsk": {
+    "en": "Go forward?",
+    "es": "¿Avanzar?"
+  },
+  "voiceReturnAsk": {
+    "en": "Go back to where you were?",
+    "es": "¿Volver a donde estabas?"
+  },
+  "voiceBookmarkAsk": {
+    "en": "Bookmark this place?",
+    "es": "¿Añadir un marcador aquí?"
+  },
+  "voicePauseAsk": {
+    "en": "Pause reading?",
+    "es": "¿Pausar la lectura?"
+  },
+  "voiceReadAsk": {
+    "en": "Read aloud from here?",
+    "es": "¿Leer en voz alta desde aquí?"
+  },
+  "voiceUndoAsk": {
+    "en": "Undo the last one?",
+    "es": "¿Deshacer lo último?"
+  },
+  "commonYes": {
+    "en": "Yes",
+    "es": "Sí"
+  },
+  "commonNo": {
+    "en": "No",
+    "es": "No"
+  },
+  "voiceAheadAsk": {
+    "en": "That’s past where you’ve read. Go there anyway?",
+    "es": "Está más adelante de lo que has leído. ¿Ir de todos modos?"
+  },
+  "voiceAheadGo": {
+    "en": "Go there",
+    "es": "Ir allí"
+  },
+  "voiceAheadStay": {
+    "en": "Stay here",
+    "es": "Quedarse aquí"
+  },
+  "voiceUnclearAction": {
+    "en": "I’m not sure what to do. Try “go back two paragraphs” or “bookmark this”.",
+    "es": "No está claro qué hacer. Prueba con «retrocede dos párrafos» o «marca esto»."
+  },
+  "voiceUnclearBack": {
+    "en": "Back a paragraph, or back to where you were? Say which one.",
+    "es": "¿Un párrafo atrás o a donde estabas? Di cuál."
+  },
+  "voiceUnclearChapter": {
+    "en": "Which chapter? Say its number, or “next chapter”.",
+    "es": "¿Qué capítulo? Di su número o «siguiente capítulo»."
+  },
+  "voiceUnclearPassage": {
+    "en": "It isn’t clear which passage you mean, so nothing was saved. Try again.",
+    "es": "No está claro a qué pasaje te refieres, así que no se guardó nada. Inténtalo de nuevo."
+  },
+  "voiceUnclearWords": {
+    "en": "What should the note say? Start with “note that”.",
+    "es": "¿Qué debe decir la nota? Empieza con «anota que»."
+  },
+  "voiceActFailed": {
+    "en": "That didn’t work.",
+    "es": "No funcionó."
+  },
+  "voiceActMovedDevice": {
+    "en": "You’re talking on another device now, so nothing was changed here.",
+    "es": "Ahora hablas desde otro dispositivo, así que aquí no se cambió nada."
+  },
+  "voiceActBookChanged": {
+    "en": "This book was updated. Open it again first.",
+    "es": "Este libro se actualizó. Vuelve a abrirlo primero."
+  },
+  "voiceActSignIn": {
+    "en": "Sign in again to do that.",
+    "es": "Vuelve a iniciar sesión para hacerlo."
+  },
+  "voiceActNowhere": {
+    "en": "There’s no earlier place to go back to.",
+    "es": "No hay un lugar anterior al que volver."
+  },
+  "voiceActNothing": {
+    "en": "There’s nothing to undo.",
+    "es": "No hay nada que deshacer."
+  },
+  "voiceUndoChanged": {
+    "en": "It was changed since, so it was kept.",
+    "es": "Se modificó después, así que se conservó."
+  },
+  "voiceUndoExpired": {
+    "en": "It’s too late to undo this here. You can remove it yourself in this book’s notes and bookmarks.",
+    "es": "Ya es tarde para deshacerlo aquí. Puedes quitarlo en las notas y los marcadores de este libro."
+  },
+  "voiceNotSure": {
+    "en": "The connection dropped, so we can’t tell yet if it was saved.",
+    "es": "Se perdió la conexión y aún no sabemos si se guardó."
+  },
+  "voiceCheck": {
+    "en": "Check",
+    "es": "Comprobar"
+  },
   "voiceBookmarked": {
     "en": "Bookmark added.",
     "es": "Marcador añadido."
@@ -2320,8 +2496,8 @@
     "es": "Última comprobación"
   },
   "adminProgramKeeps": {
-    "en": "Your server keeps it up to date until you turn that off.",
-    "es": "Tu servidor lo mantiene actualizado hasta que lo desactives."
+    "en": "New versions wait under Updates in Plugins.",
+    "es": "Las versiones nuevas esperan en Actualizaciones, dentro de Complementos."
   },
   "adminProgramOff": {
     "en": "Off",
@@ -2582,5 +2758,1625 @@
   "readerChatCountToPlace": {
     "en": "I’ve read up to my place",
     "es": "He leído hasta mi posición"
+  },
+  "composerAdd": {
+    "en": "Add to your question",
+    "es": "Añadir a tu pregunta"
+  },
+  "composerCloseAdd": {
+    "en": "Close",
+    "es": "Cerrar"
+  },
+  "composerDictate": {
+    "en": "Dictate",
+    "es": "Dictar"
+  },
+  "composerTalk": {
+    "en": "Talk",
+    "es": "Hablar"
+  },
+  "composerSend": {
+    "en": "Send",
+    "es": "Enviar"
+  },
+  "composerStop": {
+    "en": "Stop answering",
+    "es": "Detener la respuesta"
+  },
+  "composerShowTabs": {
+    "en": "Show tabs",
+    "es": "Mostrar pestañas"
+  },
+  "composerWrite": {
+    "en": "Write a question",
+    "es": "Escribir una pregunta"
+  },
+  "composerAskAnything": {
+    "en": "Ask anything",
+    "es": "Pregunta lo que quieras"
+  },
+  "composerFollowUp": {
+    "en": "Ask a follow-up",
+    "es": "Sigue preguntando"
+  },
+  "composerAnswering": {
+    "en": "Write the next question",
+    "es": "Escribe la siguiente pregunta"
+  },
+  "composerOffline": {
+    "en": "You’re offline",
+    "es": "Sin conexión"
+  },
+  "composerConnect": {
+    "en": "Connect an AI account",
+    "es": "Conectar una cuenta de IA"
+  },
+  "composerPasted": {
+    "en": "Pasted text",
+    "es": "Texto pegado"
+  },
+  "composerNext": {
+    "en": "Up next",
+    "es": "A continuación"
+  },
+  "composerCancel": {
+    "en": "Cancel",
+    "es": "Cancelar"
+  },
+  "composerDone": {
+    "en": "Done",
+    "es": "Listo"
+  },
+  "composerListening": {
+    "en": "Listening",
+    "es": "Escuchando"
+  },
+  "composerHistory": {
+    "en": "Chats",
+    "es": "Chats"
+  },
+  "composerFresh": {
+    "en": "New chat",
+    "es": "Nuevo chat"
+  },
+  "composerPickModel": {
+    "en": "Choose a model",
+    "es": "Elegir un modelo"
+  },
+  "composerTryAgain": {
+    "en": "Try again",
+    "es": "Reintentar"
+  },
+  "composerEdit": {
+    "en": "Edit",
+    "es": "Editar"
+  },
+  "composerChooseBook": {
+    "en": "Choose a book",
+    "es": "Elegir un libro"
+  },
+  "composerCatchUp": {
+    "en": "Catch me up",
+    "es": "Ponme al día"
+  },
+  "composerPeople": {
+    "en": "Who’s who so far",
+    "es": "Quién es quién hasta ahora"
+  },
+  "composerQuiz": {
+    "en": "Quiz me",
+    "es": "Ponme a prueba"
+  },
+  "composerWhatAbout": {
+    "en": "What is it about?",
+    "es": "¿De qué trata?"
+  },
+  "composerIsItForMe": {
+    "en": "Will I like it?",
+    "es": "¿Me gustará?"
+  },
+  "composerNextRead": {
+    "en": "What should I read next?",
+    "es": "¿Qué debería leer después?"
+  },
+  "composerStarting": {
+    "en": "Opening the book",
+    "es": "Abriendo el libro"
+  },
+  "composerCopyAnswer": {
+    "en": "Copy",
+    "es": "Copiar"
+  },
+  "composerAskAgain": {
+    "en": "Ask again",
+    "es": "Preguntar otra vez"
+  },
+  "composerCopied": {
+    "en": "Copied",
+    "es": "Copiado"
+  },
+  "composerQuoteAnswer": {
+    "en": "Ask about this",
+    "es": "Preguntar sobre esto"
+  },
+  "composerPassage": {
+    "en": "A passage",
+    "es": "Un pasaje"
+  },
+  "composerPassageHint": {
+    "en": "From the page you’re on",
+    "es": "De la página en la que estás"
+  },
+  "composerHighlights": {
+    "en": "Highlights and notes",
+    "es": "Subrayados y notas"
+  },
+  "composerAnotherBook": {
+    "en": "Another book",
+    "es": "Otro libro"
+  },
+  "composerPhoto": {
+    "en": "Photo",
+    "es": "Foto"
+  },
+  "composerFile": {
+    "en": "File",
+    "es": "Archivo"
+  },
+  "composerRecap": {
+    "en": "Recap",
+    "es": "Resumen"
+  },
+  "composerRecapHint": {
+    "en": "The story up to your place",
+    "es": "La historia hasta donde vas"
+  },
+  "composerQuizHint": {
+    "en": "One question at a time",
+    "es": "Una pregunta cada vez"
+  },
+  "composerXray": {
+    "en": "X-Ray",
+    "es": "X-Ray"
+  },
+  "composerXrayHint": {
+    "en": "The people you’ve met",
+    "es": "Las personas que has conocido"
+  },
+  "composerExplain": {
+    "en": "Explain",
+    "es": "Explicar"
+  },
+  "composerExplainHint": {
+    "en": "In plain words",
+    "es": "Con palabras sencillas"
+  },
+  "composerFaster": {
+    "en": "Faster",
+    "es": "Más rápido"
+  },
+  "composerBalanced": {
+    "en": "Balanced",
+    "es": "Equilibrado"
+  },
+  "composerDeeper": {
+    "en": "Deeper",
+    "es": "Más a fondo"
+  },
+  "composerThinkingLevel": {
+    "en": "How long to think",
+    "es": "Cuánto tiempo pensar"
+  },
+  "composerSignIn": {
+    "en": "Sign in",
+    "es": "Iniciar sesión"
+  },
+  "composerAddAccount": {
+    "en": "Add an account",
+    "es": "Añadir una cuenta"
+  },
+  "composerFindModel": {
+    "en": "Find a model",
+    "es": "Buscar un modelo"
+  },
+  "composerNoModel": {
+    "en": "No model matches that",
+    "es": "Ningún modelo coincide"
+  },
+  "composerBackToBook": {
+    "en": "Back to the book",
+    "es": "Volver al libro"
+  },
+  "composerPauseReading": {
+    "en": "Pause reading aloud",
+    "es": "Pausar la lectura en voz alta"
+  },
+  "composerPlayReading": {
+    "en": "Continue reading aloud",
+    "es": "Seguir leyendo en voz alta"
+  },
+  "composerBack": {
+    "en": "Back",
+    "es": "Atrás"
+  },
+  "composerLatest": {
+    "en": "Latest",
+    "es": "Lo último"
+  },
+  "composerConnecting": {
+    "en": "Connecting",
+    "es": "Conectando"
+  },
+  "composerLiveListening": {
+    "en": "Listening",
+    "es": "Escuchando"
+  },
+  "composerThinking": {
+    "en": "Thinking",
+    "es": "Pensando"
+  },
+  "composerSpeaking": {
+    "en": "Speaking",
+    "es": "Hablando"
+  },
+  "composerGoAhead": {
+    "en": "Go ahead",
+    "es": "Te escucho"
+  },
+  "composerMicOff": {
+    "en": "Muted",
+    "es": "Silenciado"
+  },
+  "composerReconnecting": {
+    "en": "Reconnecting",
+    "es": "Reconectando"
+  },
+  "composerEnded": {
+    "en": "Ended",
+    "es": "Finalizado"
+  },
+  "composerMicDenied": {
+    "en": "The microphone is off. You can type instead.",
+    "es": "El micrófono está desactivado. Puedes escribir."
+  },
+  "composerLost": {
+    "en": "The connection dropped",
+    "es": "Se perdió la conexión"
+  },
+  "composerMute": {
+    "en": "Mute",
+    "es": "Silenciar"
+  },
+  "composerUnmute": {
+    "en": "Unmute",
+    "es": "Activar"
+  },
+  "composerCaptions": {
+    "en": "Captions",
+    "es": "Subtítulos"
+  },
+  "composerType": {
+    "en": "Type",
+    "es": "Escribir"
+  },
+  "composerTypeInstead": {
+    "en": "Type instead",
+    "es": "Escribe tu pregunta"
+  },
+  "composerEnd": {
+    "en": "End",
+    "es": "Terminar"
+  },
+  "composerEndTalk": {
+    "en": "End the conversation",
+    "es": "Terminar la conversación"
+  },
+  "composerStartTalking": {
+    "en": "Start talking",
+    "es": "Empezar a hablar"
+  },
+  "composerVoiceOff": {
+    "en": "Not available right now",
+    "es": "No disponible por ahora"
+  },
+  "composerWaitTurn": {
+    "en": "It can’t hear you until the answer ends. Tap the book to stop it.",
+    "es": "No puede oírte hasta que termine la respuesta. Toca el libro para detenerla."
+  },
+  "composerKeepReading": {
+    "en": "Keep reading",
+    "es": "Seguir leyendo"
+  },
+  "composerInterrupt": {
+    "en": "Interrupt",
+    "es": "Interrumpir"
+  },
+  "composerExpand": {
+    "en": "Open the conversation",
+    "es": "Abrir la conversación"
+  },
+  "composerYourVoice": {
+    "en": "Voice",
+    "es": "Voz"
+  },
+  "composerAskAbout": {
+    "en": "Ask about %1$s",
+    "es": "Pregunta sobre %1$s"
+  },
+  "composerUpTo": {
+    "en": "To chapter %1$s",
+    "es": "Hasta el capítulo %1$s"
+  },
+  "composerRemove": {
+    "en": "Remove %1$s",
+    "es": "Quitar %1$s"
+  },
+  "composerPastedWords": {
+    "en": "%1$s words",
+    "es": "%1$s palabras"
+  },
+  "composerQuizChapter": {
+    "en": "Quiz me on chapter %1$s",
+    "es": "Pregúntame sobre el capítulo %1$s"
+  },
+  "composerChapterName": {
+    "en": "Chapter %1$s",
+    "es": "Capítulo %1$s"
+  },
+  "composerCantSee": {
+    "en": "%1$s can’t read these",
+    "es": "%1$s no puede leerlos"
+  },
+  "composerAllFrom": {
+    "en": "All %2$s from %1$s",
+    "es": "Los %1$s de %2$s"
+  },
+  "composerGoesTo": {
+    "en": "Your voice and this passage go to %1$s",
+    "es": "Tu voz y este pasaje se envían a %1$s"
+  },
+  "composerNothingMarked": {
+    "en": "Nothing marked in this book yet",
+    "es": "Aún no hay nada marcado en este libro"
+  },
+  "composerHereNow": {
+    "en": "Where you are",
+    "es": "Donde estás"
+  },
+  "composerAnyBook": {
+    "en": "Ask about any book,\nor all of them",
+    "es": "Pregunta sobre un libro\no sobre todos"
+  },
+  "composerOfflineKept": {
+    "en": "Saved until you’re online",
+    "es": "Se guarda hasta que haya conexión"
+  },
+  "composerSayRecap": {
+    "en": "Catch me up on the story so far.",
+    "es": "Ponme al día con la historia hasta ahora."
+  },
+  "composerSayQuiz": {
+    "en": "Quiz me on what I’ve read, one question at a time.",
+    "es": "Pregúntame sobre lo que he leído, una pregunta cada vez."
+  },
+  "composerSayPeople": {
+    "en": "Who’s who so far? Just the people I’ve met.",
+    "es": "¿Quién es quién hasta ahora? Solo las personas que he conocido."
+  },
+  "composerSayExplain": {
+    "en": "Explain this in plain words.",
+    "es": "Explícalo con palabras sencillas."
+  },
+  "lockTitle": {
+    "en": "App lock",
+    "es": "Bloqueo de la app"
+  },
+  "lockOn": {
+    "en": "On",
+    "es": "Activado"
+  },
+  "lockOff": {
+    "en": "Off",
+    "es": "Desactivado"
+  },
+  "lockIntro": {
+    "en": "Ask for a password when WordPerch opens on this phone. It’s separate from your account’s password.",
+    "es": "Pide una contraseña al abrir WordPerch en este teléfono. Es distinta de la contraseña de tu cuenta."
+  },
+  "lockAlways": {
+    "en": "Always ask",
+    "es": "Pedir siempre"
+  },
+  "lockAlwaysOn": {
+    "en": "WordPerch locks every time you leave it.",
+    "es": "WordPerch se bloquea cada vez que sales."
+  },
+  "lockAlwaysOff": {
+    "en": "WordPerch locks after five minutes away.",
+    "es": "WordPerch se bloquea tras cinco minutos fuera."
+  },
+  "lockChange": {
+    "en": "Change password",
+    "es": "Cambiar contraseña"
+  },
+  "lockChangeNote": {
+    "en": "The password stays on this phone. If you forget it, you can sign in to your account again.",
+    "es": "La contraseña se queda en este teléfono. Si la olvidas, puedes volver a iniciar sesión en tu cuenta."
+  },
+  "lockWithFaceId": {
+    "en": "Unlock with Face ID",
+    "es": "Desbloquear con Face ID"
+  },
+  "lockWithTouchId": {
+    "en": "Unlock with Touch ID",
+    "es": "Desbloquear con Touch ID"
+  },
+  "lockWithFingerprint": {
+    "en": "Unlock with fingerprint",
+    "es": "Desbloquear con huella"
+  },
+  "lockWithFace": {
+    "en": "Unlock with your face",
+    "es": "Desbloquear con tu cara"
+  },
+  "lockBiometricsChanged": {
+    "en": "The faces or fingerprints on this phone changed. Turn this on again to use it.",
+    "es": "Las caras o huellas de este teléfono han cambiado. Vuelve a activarlo para usarlo."
+  },
+  "lockBiometricsChangedPrompt": {
+    "en": "The faces or fingerprints on this phone changed. Enter your password.",
+    "es": "Las caras o huellas de este teléfono han cambiado. Escribe tu contraseña."
+  },
+  "lockOpenReason": {
+    "en": "Open WordPerch",
+    "es": "Abrir WordPerch"
+  },
+  "lockConfirmReason": {
+    "en": "Confirm it’s you",
+    "es": "Confirma que eres tú"
+  },
+  "lockLocked": {
+    "en": "WordPerch is locked",
+    "es": "WordPerch está bloqueado"
+  },
+  "lockEnter": {
+    "en": "Enter your password",
+    "es": "Escribe tu contraseña"
+  },
+  "lockUsePassword": {
+    "en": "Use password",
+    "es": "Usar contraseña"
+  },
+  "lockPassword": {
+    "en": "Password",
+    "es": "Contraseña"
+  },
+  "lockOpen": {
+    "en": "Open",
+    "es": "Abrir"
+  },
+  "lockForgot": {
+    "en": "Forgot password?",
+    "es": "¿Has olvidado la contraseña?"
+  },
+  "lockWrong": {
+    "en": "That password isn’t right.",
+    "es": "Esa contraseña no es correcta."
+  },
+  "lockFailed": {
+    "en": "Couldn’t check that password. Try again.",
+    "es": "No se pudo comprobar la contraseña. Inténtalo de nuevo."
+  },
+  "lockWaitSecond": {
+    "en": "Try again in 1 second",
+    "es": "Inténtalo de nuevo en 1 segundo"
+  },
+  "lockWaitSeconds": {
+    "en": "Try again in %1$d seconds",
+    "es": "Inténtalo de nuevo en %1$d segundos"
+  },
+  "lockWaitMinute": {
+    "en": "Try again in 1 minute",
+    "es": "Inténtalo de nuevo en 1 minuto"
+  },
+  "lockWaitMinutes": {
+    "en": "Try again in %1$d minutes",
+    "es": "Inténtalo de nuevo en %1$d minutos"
+  },
+  "lockDigits": {
+    "en": "%1$d of 6 digits entered",
+    "es": "%1$d de 6 dígitos introducidos"
+  },
+  "lockDeleteDigit": {
+    "en": "Delete",
+    "es": "Borrar"
+  },
+  "lockChoose": {
+    "en": "Choose a password",
+    "es": "Elige una contraseña"
+  },
+  "lockChooseCode": {
+    "en": "6 digits to open WordPerch",
+    "es": "6 dígitos para abrir WordPerch"
+  },
+  "lockChooseLonger": {
+    "en": "At least 6 characters",
+    "es": "Al menos 6 caracteres"
+  },
+  "lockUseLonger": {
+    "en": "Use a longer password",
+    "es": "Usar una contraseña más larga"
+  },
+  "lockUseCode": {
+    "en": "Use 6 digits",
+    "es": "Usar 6 dígitos"
+  },
+  "lockRepeat": {
+    "en": "Type it again",
+    "es": "Escríbela otra vez"
+  },
+  "lockDifferent": {
+    "en": "Those didn’t match. Start again.",
+    "es": "No coinciden. Empieza de nuevo."
+  },
+  "lockShort": {
+    "en": "Use at least 6 characters.",
+    "es": "Usa al menos 6 caracteres."
+  },
+  "lockContinue": {
+    "en": "Continue",
+    "es": "Continuar"
+  },
+  "lockSaveFailed": {
+    "en": "Couldn’t save this on your phone. Try again.",
+    "es": "No se pudo guardar en tu teléfono. Inténtalo de nuevo."
+  },
+  "lockUnreadable": {
+    "en": "This phone’s app lock can’t be read right now.",
+    "es": "Ahora no se puede leer el bloqueo de la app en este teléfono."
+  },
+  "lockDamaged": {
+    "en": "This phone’s app lock is damaged. Sign in to your account again to continue.",
+    "es": "El bloqueo de la app de este teléfono está dañado. Vuelve a iniciar sesión en tu cuenta para continuar."
+  },
+  "lockSignInAgain": {
+    "en": "Sign in again",
+    "es": "Volver a iniciar sesión"
+  },
+  "lockForgotTitle": {
+    "en": "Sign out on this phone?",
+    "es": "¿Cerrar sesión en este teléfono?"
+  },
+  "lockForgotBody": {
+    "en": "This removes the app lock, saved books and reading settings from this phone. Nothing on your server is deleted.",
+    "es": "Se quitarán de este teléfono el bloqueo de la app, los libros guardados y los ajustes de lectura. No se borra nada de tu servidor."
+  },
+  "lockForgotUnsent": {
+    "en": "Not sent to your server yet, and lost if you continue: %1$s.",
+    "es": "Aún no se ha enviado a tu servidor y se perderá si continúas: %1$s."
+  },
+  "lockForgotUnknown": {
+    "en": "WordPerch couldn’t check for changes waiting to reach your server. Any that are waiting will be lost.",
+    "es": "WordPerch no pudo comprobar si hay cambios pendientes de enviar a tu servidor. Si los hay, se perderán."
+  },
+  "lockUnsentNotes": {
+    "en": "%1$d changes to your notes",
+    "es": "%1$d cambios en tus notas"
+  },
+  "lockUnsentNote": {
+    "en": "1 change to your notes",
+    "es": "1 cambio en tus notas"
+  },
+  "lockUnsentCards": {
+    "en": "%1$d card reviews",
+    "es": "%1$d repasos de tarjetas"
+  },
+  "lockUnsentCard": {
+    "en": "1 card review",
+    "es": "1 repaso de tarjetas"
+  },
+  "lockUnsentPlaces": {
+    "en": "your place in %1$d books",
+    "es": "tu posición en %1$d libros"
+  },
+  "lockUnsentPlace": {
+    "en": "your place in 1 book",
+    "es": "tu posición en 1 libro"
+  },
+  "lockSignOut": {
+    "en": "Sign out",
+    "es": "Cerrar sesión"
+  },
+  "lockSignOutFailed": {
+    "en": "Couldn’t remove everything from this phone. Try again.",
+    "es": "No se pudo quitar todo de este teléfono. Inténtalo de nuevo."
+  },
+  "lockSigningOut": {
+    "en": "Signing out",
+    "es": "Cerrando sesión"
+  },
+  "marketTitle": {
+    "en": "Plugins",
+    "es": "Complementos"
+  },
+  "marketAi": {
+    "en": "AI",
+    "es": "IA"
+  },
+  "marketVoices": {
+    "en": "Voices",
+    "es": "Voces"
+  },
+  "marketLibraries": {
+    "en": "Libraries",
+    "es": "Bibliotecas"
+  },
+  "marketBookDetails": {
+    "en": "Book details",
+    "es": "Detalles de los libros"
+  },
+  "marketOther": {
+    "en": "More",
+    "es": "Más"
+  },
+  "marketInstalled": {
+    "en": "Installed",
+    "es": "Instalado"
+  },
+  "marketInstalledTitle": {
+    "en": "Installed",
+    "es": "Instalados"
+  },
+  "marketGet": {
+    "en": "Get",
+    "es": "Obtener"
+  },
+  "marketInstall": {
+    "en": "Install",
+    "es": "Instalar"
+  },
+  "marketUpdate": {
+    "en": "Update",
+    "es": "Actualizar"
+  },
+  "marketRetry": {
+    "en": "Try again",
+    "es": "Reintentar"
+  },
+  "marketAllow": {
+    "en": "Allow",
+    "es": "Permitir"
+  },
+  "marketInstalling": {
+    "en": "Installing",
+    "es": "Instalando"
+  },
+  "marketStopped": {
+    "en": "Stopped",
+    "es": "Detenido"
+  },
+  "marketUpdateReady": {
+    "en": "Update available",
+    "es": "Actualización disponible"
+  },
+  "marketNeedsYou": {
+    "en": "Needs your OK",
+    "es": "Necesita tu permiso"
+  },
+  "marketNeedsSetup": {
+    "en": "Needs setting up",
+    "es": "Falta configurarlo"
+  },
+  "marketOff": {
+    "en": "Off",
+    "es": "Desactivado"
+  },
+  "marketFailed": {
+    "en": "Not working",
+    "es": "No funciona"
+  },
+  "marketBlocked": {
+    "en": "Stopped for safety",
+    "es": "Detenido por seguridad"
+  },
+  "marketUnavailable": {
+    "en": "Not available",
+    "es": "No disponible"
+  },
+  "marketMakers": {
+    "en": "Program by %1$s, plugin by %2$s",
+    "es": "Programa de %1$s, complemento de %2$s"
+  },
+  "marketMaker": {
+    "en": "Plugin by %1$s",
+    "es": "Complemento de %1$s"
+  },
+  "marketSize": {
+    "en": "The plugin is %1$s MB. You’ll see the size of %2$s’s program when its download starts.",
+    "es": "El complemento ocupa %1$s MB. Verás el tamaño del programa de %2$s cuando empiece la descarga."
+  },
+  "marketPluginSize": {
+    "en": "%1$s MB",
+    "es": "%1$s MB"
+  },
+  "marketTerms": {
+    "en": "Installing it means you accept %1$s’s terms.",
+    "es": "Al instalarlo aceptas las condiciones de %1$s."
+  },
+  "marketReadTerms": {
+    "en": "Read the terms",
+    "es": "Leer las condiciones"
+  },
+  "marketYouGet": {
+    "en": "What you get",
+    "es": "Qué obtienes"
+  },
+  "marketKnow": {
+    "en": "Good to know",
+    "es": "Conviene saber"
+  },
+  "marketSees": {
+    "en": "What it can see",
+    "es": "Qué puede ver"
+  },
+  "marketData": {
+    "en": "Where your data goes",
+    "es": "Adónde van tus datos"
+  },
+  "marketDataTo": {
+    "en": "Goes to",
+    "es": "Se envía a"
+  },
+  "marketDataKept": {
+    "en": "What happens to it",
+    "es": "Qué ocurre con ellos"
+  },
+  "marketDataPays": {
+    "en": "Who pays",
+    "es": "Quién paga"
+  },
+  "marketPaysNobody": {
+    "en": "It’s free",
+    "es": "Es gratis"
+  },
+  "marketPaysOwner": {
+    "en": "You, for everyone on your server",
+    "es": "Tú, por todas las personas de tu servidor"
+  },
+  "marketPaysReader": {
+    "en": "Each reader, with their own account",
+    "es": "Cada lector, con su propia cuenta"
+  },
+  "marketMayDo": {
+    "en": "What it may do",
+    "es": "Qué puede hacer"
+  },
+  "marketAsksNew": {
+    "en": "New in this version",
+    "es": "Novedades de esta versión"
+  },
+  "marketNotReviewed": {
+    "en": "WordPerch hasn’t reviewed this plugin. It comes from %1$s.",
+    "es": "WordPerch no ha revisado este complemento. Procede de %1$s."
+  },
+  "marketNotReviewedFile": {
+    "en": "WordPerch hasn’t reviewed this plugin.",
+    "es": "WordPerch no ha revisado este complemento."
+  },
+  "marketVersion": {
+    "en": "Version",
+    "es": "Versión"
+  },
+  "marketDownloadingOf": {
+    "en": "Downloading: %1$s of %2$s MB",
+    "es": "Descargando: %1$s de %2$s MB"
+  },
+  "marketDownloading": {
+    "en": "Downloading: %1$s MB",
+    "es": "Descargando: %1$s MB"
+  },
+  "marketDownloadStarting": {
+    "en": "Starting the download",
+    "es": "Iniciando la descarga"
+  },
+  "marketStepPlugin": {
+    "en": "Add the plugin",
+    "es": "Añadir el complemento"
+  },
+  "marketStepDownload": {
+    "en": "Download the program",
+    "es": "Descargar el programa"
+  },
+  "marketStepPrepare": {
+    "en": "Prepare it for your server",
+    "es": "Prepararlo para tu servidor"
+  },
+  "marketStepCheck": {
+    "en": "Check that it works",
+    "es": "Comprobar que funciona"
+  },
+  "marketStepSignIn": {
+    "en": "Sign in",
+    "es": "Iniciar sesión"
+  },
+  "marketStepDone": {
+    "en": "Done",
+    "es": "Hecho"
+  },
+  "marketStepNow": {
+    "en": "In progress",
+    "es": "En curso"
+  },
+  "marketStepWaiting": {
+    "en": "Not started",
+    "es": "Sin empezar"
+  },
+  "marketLeave": {
+    "en": "You can leave this page. We’ll let you know when it’s time to sign in.",
+    "es": "Puedes salir de esta página. Te avisaremos cuando toque iniciar sesión."
+  },
+  "marketInstallStopped": {
+    "en": "It isn’t installed yet",
+    "es": "Aún no está instalado"
+  },
+  "marketReady": {
+    "en": "%1$s is installed. Sign in to start using it.",
+    "es": "%1$s está instalado. Inicia sesión para empezar a usarlo."
+  },
+  "marketConnected": {
+    "en": "You’re signed in",
+    "es": "Has iniciado sesión"
+  },
+  "marketSignIn": {
+    "en": "Sign in",
+    "es": "Iniciar sesión"
+  },
+  "marketSignInLater": {
+    "en": "To sign in, open Settings, then Intelligence, with your own reading account.",
+    "es": "Para iniciar sesión, abre Ajustes y luego Inteligencia con tu propia cuenta de lectura."
+  },
+  "marketRemoveTitle": {
+    "en": "Remove %1$s?",
+    "es": "¿Quitar %1$s?"
+  },
+  "marketRemoveAi": {
+    "en": "Nobody on your server can use it after this. Keep the sign-ins if you might install it again.",
+    "es": "Nadie en tu servidor podrá usarlo después. Conserva las sesiones si quizá vuelvas a instalarlo."
+  },
+  "marketRemoveKeep": {
+    "en": "Remove and keep sign-ins",
+    "es": "Quitar y conservar las sesiones"
+  },
+  "marketRemoveDelete": {
+    "en": "Remove and delete sign-ins",
+    "es": "Quitar y eliminar las sesiones"
+  },
+  "marketRemovePlain": {
+    "en": "Keep its saved data if you might install it again.",
+    "es": "Conserva sus datos guardados si quizá vuelvas a instalarlo."
+  },
+  "marketRemoveKeepData": {
+    "en": "Remove and keep its data",
+    "es": "Quitar y conservar sus datos"
+  },
+  "marketRemoveDeleteData": {
+    "en": "Remove and delete its data",
+    "es": "Quitar y eliminar sus datos"
+  },
+  "marketRemoved": {
+    "en": "%1$s was removed",
+    "es": "%1$s se ha quitado"
+  },
+  "marketUpdates": {
+    "en": "Plugin updates",
+    "es": "Actualizaciones de complementos"
+  },
+  "marketUpdatesReady": {
+    "en": "%1$s available",
+    "es": "%1$s disponibles"
+  },
+  "marketAuto": {
+    "en": "Update automatically",
+    "es": "Actualizar automáticamente"
+  },
+  "marketAutoHelp": {
+    "en": "At night, when nobody is reading or chatting. Only what WordPerch has reviewed, and never something that asks for more.",
+    "es": "Por la noche, cuando nadie lee ni conversa. Solo lo que WordPerch ha revisado, y nunca algo que pida más permisos."
+  },
+  "marketKept": {
+    "en": "Kept up to date for you",
+    "es": "Se mantiene al día por ti"
+  },
+  "marketUpToDate": {
+    "en": "Everything is up to date",
+    "es": "Todo está al día"
+  },
+  "marketAvailable": {
+    "en": "Available",
+    "es": "Disponibles"
+  },
+  "marketUpdateAll": {
+    "en": "Update all",
+    "es": "Actualizar todo"
+  },
+  "marketUpdating": {
+    "en": "Updating",
+    "es": "Actualizando"
+  },
+  "marketFromTo": {
+    "en": "%1$s to %2$s",
+    "es": "De %1$s a %2$s"
+  },
+  "marketWants": {
+    "en": "Version %1$s wants to:",
+    "es": "La versión %1$s quiere:"
+  },
+  "marketKeepsWorking": {
+    "en": "Your current version keeps working until you decide.",
+    "es": "Tu versión actual sigue funcionando hasta que decidas."
+  },
+  "marketNotNow": {
+    "en": "Not now",
+    "es": "Ahora no"
+  },
+  "marketPutOff": {
+    "en": "Put off",
+    "es": "Aplazadas"
+  },
+  "marketRejected": {
+    "en": "You went back from this version",
+    "es": "Volviste a la versión anterior a esta"
+  },
+  "marketRecent": {
+    "en": "Recent updates",
+    "es": "Actualizaciones recientes"
+  },
+  "marketGoBack": {
+    "en": "Go back",
+    "es": "Volver"
+  },
+  "marketGoBackTitle": {
+    "en": "Go back to %1$s %2$s?",
+    "es": "¿Volver a %1$s %2$s?"
+  },
+  "marketGoBackHelp": {
+    "en": "Version %1$s won’t be installed again unless you ask for it.",
+    "es": "La versión %1$s no se volverá a instalar salvo que lo pidas."
+  },
+  "marketWentBack": {
+    "en": "Went back to %1$s",
+    "es": "Se volvió a %1$s"
+  },
+  "marketUpdatedBySelf": {
+    "en": "Updated overnight",
+    "es": "Actualizado por la noche"
+  },
+  "marketCustom": {
+    "en": "Custom plugins",
+    "es": "Complementos propios"
+  },
+  "marketCustomHelp": {
+    "en": "Add one from a file or another source",
+    "es": "Añade uno desde un archivo u otra fuente"
+  },
+  "marketCustomNever": {
+    "en": "Custom plugins never update themselves.",
+    "es": "Los complementos propios nunca se actualizan solos."
+  },
+  "marketNone": {
+    "en": "No plugins are installed.",
+    "es": "No hay complementos instalados."
+  },
+  "marketStore": {
+    "en": "You add plugins on your server’s web page.",
+    "es": "Los complementos se añaden en la página web de tu servidor."
+  },
+  "marketStoreOpen": {
+    "en": "Open in browser",
+    "es": "Abrir en el navegador"
+  },
+  "marketUnread": {
+    "en": "Couldn’t read %1$s just now.",
+    "es": "No se pudo leer %1$s ahora mismo."
+  },
+  "marketAskAdmin": {
+    "en": "No AI is set up on this server yet. Ask the person who runs it to add one.",
+    "es": "Este servidor aún no tiene ninguna IA. Pide a quien lo administra que añada una."
+  },
+  "adminOpenRouterSwitch": {
+    "en": "Let readers use OpenRouter",
+    "es": "Permitir que los lectores usen OpenRouter"
+  },
+  "adminOpenRouterNote": {
+    "en": "Each reader adds their own key. Private books are never sent.",
+    "es": "Cada lector añade su propia clave. Los libros privados nunca se envían."
+  },
+  "marketAddAi": {
+    "en": "Add an AI",
+    "es": "Añadir una IA"
+  },
+  "marketTurnOn": {
+    "en": "Turn on",
+    "es": "Activar"
+  },
+  "marketTurnOff": {
+    "en": "Turn off",
+    "es": "Desactivar"
+  },
+  "marketManageAi": {
+    "en": "Add or remove an AI",
+    "es": "Añadir o quitar una IA"
+  },
+  "marketManageAiHelp": {
+    "en": "ChatGPT, Claude and others, under Plugins",
+    "es": "ChatGPT, Claude y otras, en Complementos"
+  },
+  "devicesPhone": {
+    "en": "Phone",
+    "es": "Teléfono"
+  },
+  "devicesTablet": {
+    "en": "Tablet",
+    "es": "Tableta"
+  },
+  "devicesBrowser": {
+    "en": "Browser",
+    "es": "Navegador"
+  },
+  "devicesTv": {
+    "en": "TV",
+    "es": "TV"
+  },
+  "devicesUnknown": {
+    "en": "Unknown device",
+    "es": "Dispositivo desconocido"
+  },
+  "devicesNotUsedYet": {
+    "en": "Not used recently",
+    "es": "Sin uso reciente"
+  },
+  "devicesActiveNow": {
+    "en": "Active now",
+    "es": "Activo ahora"
+  },
+  "devicesConnect": {
+    "en": "Connect",
+    "es": "Conectar"
+  },
+  "devicesConnectNamed": {
+    "en": "Connect %1$s?",
+    "es": "¿Conectar %1$s?"
+  },
+  "devicesConnectTvNote": {
+    "en": "Open WordPerch on your TV to see its code.",
+    "es": "Abre WordPerch en tu TV para ver su código."
+  },
+  "devicesThisDevice": {
+    "en": "This device",
+    "es": "Este dispositivo"
+  },
+  "devicesHandhelds": {
+    "en": "Phones and tablets",
+    "es": "Teléfonos y tabletas"
+  },
+  "devicesTvs": {
+    "en": "TVs",
+    "es": "Televisores"
+  },
+  "devicesBrowsers": {
+    "en": "Browsers",
+    "es": "Navegadores"
+  },
+  "devicesOther": {
+    "en": "Other devices",
+    "es": "Otros dispositivos"
+  },
+  "devicesReading": {
+    "en": "Reading %1$s",
+    "es": "Leyendo %1$s"
+  },
+  "devicesReadingNow": {
+    "en": "Reading",
+    "es": "Leyendo"
+  },
+  "devicesSignOutOthers": {
+    "en": "Sign out all other devices",
+    "es": "Cerrar sesión en los demás dispositivos"
+  },
+  "devicesSignOutOthersAsk": {
+    "en": "Sign out all other devices?",
+    "es": "¿Cerrar sesión en los demás dispositivos?"
+  },
+  "devicesSignOutOthersNote": {
+    "en": "Only this device stays signed in. The others delete their saved books the next time they connect.",
+    "es": "Solo este dispositivo seguirá con la sesión iniciada. Los demás eliminarán sus libros guardados la próxima vez que se conecten."
+  },
+  "devicesSignOutOthersDo": {
+    "en": "Sign out",
+    "es": "Cerrar sesión"
+  },
+  "devicesSignedOutOthers": {
+    "en": "Your other devices are signed out",
+    "es": "Se cerró la sesión en tus otros dispositivos"
+  },
+  "devicesNeedsUpdate": {
+    "en": "Update your server to see your devices here.",
+    "es": "Actualiza tu servidor para ver aquí tus dispositivos."
+  },
+  "devicesNotificationsOff": {
+    "en": "Notifications are off on that device",
+    "es": "Las notificaciones están desactivadas en ese dispositivo"
+  },
+  "devicesGone": {
+    "en": "That device is already signed out",
+    "es": "Ese dispositivo ya cerró la sesión"
+  },
+  "devicesRename": {
+    "en": "Rename device",
+    "es": "Cambiar nombre"
+  },
+  "devicesNameTooLong": {
+    "en": "Use up to 60 characters",
+    "es": "Usa 60 caracteres como máximo"
+  },
+  "devicesTest": {
+    "en": "Send a test notification",
+    "es": "Enviar una notificación de prueba"
+  },
+  "devicesTestSent": {
+    "en": "Test sent",
+    "es": "Prueba enviada"
+  },
+  "devicesTestFailed": {
+    "en": "The test couldn’t be delivered",
+    "es": "No se pudo entregar la prueba"
+  },
+  "devicesSignOutNamed": {
+    "en": "Sign out %1$s?",
+    "es": "¿Cerrar sesión en %1$s?"
+  },
+  "devicesSignOutNote": {
+    "en": "Its notifications stop now. It deletes its saved books the next time it connects.",
+    "es": "Sus notificaciones se detienen ahora. Eliminará sus libros guardados la próxima vez que se conecte."
+  },
+  "devicesType": {
+    "en": "Type",
+    "es": "Tipo"
+  },
+  "devicesLastActive": {
+    "en": "Last active",
+    "es": "Última actividad"
+  },
+  "devicesDevice": {
+    "en": "Device",
+    "es": "Dispositivo"
+  },
+  "devicesNotMe": {
+    "en": "It isn’t me",
+    "es": "No soy yo"
+  },
+  "devicesItWasMe": {
+    "en": "It was me",
+    "es": "Fui yo"
+  },
+  "devicesSignedOut": {
+    "en": "Signed out",
+    "es": "Sesión cerrada"
+  },
+  "devicesOf": {
+    "en": "%1$s’s devices",
+    "es": "Dispositivos de %1$s"
+  },
+  "devicesNone": {
+    "en": "No devices signed in",
+    "es": "Ningún dispositivo con sesión iniciada"
+  },
+  "devicesSignOutTheirs": {
+    "en": "%1$s will need to sign in again on this device. Saved books are deleted the next time it connects.",
+    "es": "%1$s tendrá que volver a iniciar sesión en este dispositivo. Los libros guardados se eliminarán la próxima vez que se conecte."
+  },
+  "devicesHouseholdNote": {
+    "en": "You see a name, a type and when it was last used. Never where it is or what is being read.",
+    "es": "Ves un nombre, un tipo y cuándo se usó por última vez. Nunca dónde está ni qué se está leyendo."
+  },
+  "adminDoorFace": {
+    "en": "your face",
+    "es": "tu rostro"
+  },
+  "adminDoorFingerprint": {
+    "en": "your fingerprint",
+    "es": "tu huella digital"
+  },
+  "adminDoorPassword": {
+    "en": "your password",
+    "es": "tu contraseña"
+  },
+  "adminDoorTitle": {
+    "en": "Your server",
+    "es": "Tu servidor"
+  },
+  "adminDoorNote": {
+    "en": "Confirm it’s you to manage your server.",
+    "es": "Confirma que eres tú para administrar tu servidor."
+  },
+  "adminDoorReason": {
+    "en": "Open Your server",
+    "es": "Abrir Tu servidor"
+  },
+  "adminDoorOpenWith": {
+    "en": "Open with %1$s",
+    "es": "Abrir con %1$s"
+  },
+  "adminDoorUsePassword": {
+    "en": "Use your password",
+    "es": "Usar tu contraseña"
+  },
+  "adminDoorUseCode": {
+    "en": "Use a server code",
+    "es": "Usar un código del servidor"
+  },
+  "adminDoorPasswordTitle": {
+    "en": "Your WordPerch password",
+    "es": "Tu contraseña de WordPerch"
+  },
+  "adminDoorContinue": {
+    "en": "Continue",
+    "es": "Continuar"
+  },
+  "adminDoorNeedsPassword": {
+    "en": "This phone can’t confirm it’s you right now. Try again, or use a server code.",
+    "es": "Este teléfono no puede confirmar que eres tú en este momento. Inténtalo de nuevo o usa un código del servidor."
+  },
+  "adminDoorWrongPassword": {
+    "en": "That password isn’t right.",
+    "es": "Esa contraseña no es correcta."
+  },
+  "adminDoorLocked": {
+    "en": "Too many tries. Wait 15 minutes and try again.",
+    "es": "Demasiados intentos. Espera 15 minutos e inténtalo de nuevo."
+  },
+  "adminDoorNotTrusted": {
+    "en": "This phone can’t open Your server any more.",
+    "es": "Este teléfono ya no puede abrir Tu servidor."
+  },
+  "adminDoorAskTitle": {
+    "en": "Approve this phone",
+    "es": "Aprueba este teléfono"
+  },
+  "adminDoorAskNote": {
+    "en": "A device that already opens Your server can approve this one.",
+    "es": "Un dispositivo que ya abre Tu servidor puede aprobar este."
+  },
+  "adminDoorAsk": {
+    "en": "Ask my other device",
+    "es": "Preguntar a mi otro dispositivo"
+  },
+  "adminDoorWaiting": {
+    "en": "Waiting for approval",
+    "es": "Esperando aprobación"
+  },
+  "adminDoorWaitingNote": {
+    "en": "Open WordPerch on your other phone and answer “Is this you?” within five minutes.",
+    "es": "Abre WordPerch en tu otro teléfono y responde «¿Eres tú?» antes de cinco minutos."
+  },
+  "adminApprovalTitle": {
+    "en": "Is this you?",
+    "es": "¿Eres tú?"
+  },
+  "adminApprovalBody": {
+    "en": "Someone signed in to your account wants to open Your server on another device.",
+    "es": "Alguien con la sesión de tu cuenta iniciada quiere abrir Tu servidor en otro dispositivo."
+  },
+  "adminApprovalAccount": {
+    "en": "Account",
+    "es": "Cuenta"
+  },
+  "adminApprovalTime": {
+    "en": "Asked at",
+    "es": "Hora"
+  },
+  "adminApprovalYes": {
+    "en": "Yes, it’s me",
+    "es": "Sí, soy yo"
+  },
+  "adminApprovalNo": {
+    "en": "It isn’t me. Sign it out",
+    "es": "No soy yo. Cerrar esa sesión"
+  },
+  "adminApprovalReason": {
+    "en": "Approve your other device",
+    "es": "Aprobar tu otro dispositivo"
+  },
+  "adminApprovalDone": {
+    "en": "Approved",
+    "es": "Aprobado"
+  },
+  "adminApprovalOver": {
+    "en": "That request has ended. Ask again.",
+    "es": "Esa solicitud terminó. Vuelve a pedirlo."
+  },
+  "adminApprovalRefused": {
+    "en": "Your other device said no.",
+    "es": "Tu otro dispositivo dijo que no."
+  },
+  "adminLinkOffer": {
+    "en": "Next time, open with %1$s",
+    "es": "La próxima vez, abrir con %1$s"
+  },
+  "adminLinkNote": {
+    "en": "Makes the account you read with the admin, so you won’t need a server code on this device.",
+    "es": "Convierte la cuenta con la que lees en administradora, así no necesitarás un código del servidor en este dispositivo."
+  },
+  "adminLinkDone": {
+    "en": "You won’t need a server code here",
+    "es": "Aquí no necesitarás un código del servidor"
+  },
+  "adminLinkPasswordOnly": {
+    "en": "Linked. You’ll open it with your password",
+    "es": "Vinculada. La abrirás con tu contraseña"
+  },
+  "adminLinkNeedsPassword": {
+    "en": "Add a WordPerch password to your account first",
+    "es": "Primero añade una contraseña de WordPerch a tu cuenta"
+  },
+  "adminLinkElsewhere": {
+    "en": "Another account is already the admin",
+    "es": "Otra cuenta ya es la administradora"
+  },
+  "adminTrustedDevices": {
+    "en": "Devices that open Your server",
+    "es": "Dispositivos que abren Tu servidor"
+  },
+  "adminTrustedNone": {
+    "en": "No devices yet",
+    "es": "Aún no hay dispositivos"
+  },
+  "adminTrustedNoneNote": {
+    "en": "No reading account is linked, so opening Your server takes a server code.",
+    "es": "No hay ninguna cuenta de lectura vinculada, así que abrir Tu servidor requiere un código."
+  },
+  "adminTrustedNote": {
+    "en": "Signed in as %1$s. Each one still asks for Face ID, a fingerprint or the password.",
+    "es": "Con la sesión de %1$s. Cada uno sigue pidiendo Face ID, una huella o la contraseña."
+  },
+  "adminTrustedRemove": {
+    "en": "Remove %1$s?",
+    "es": "¿Quitar %1$s?"
+  },
+  "adminTrustedRemoveNote": {
+    "en": "It stays signed in for reading but can’t open Your server.",
+    "es": "Mantiene la sesión para leer, pero no podrá abrir Tu servidor."
+  },
+  "adminUnlinkAccount": {
+    "en": "Unlink account",
+    "es": "Desvincular cuenta"
+  },
+  "adminUnlinkAsk": {
+    "en": "Unlink %1$s?",
+    "es": "¿Desvincular %1$s?"
+  },
+  "adminUnlinkNote": {
+    "en": "Every device will need a server code to open Your server again.",
+    "es": "Todos los dispositivos necesitarán un código para volver a abrir Tu servidor."
+  },
+  "phoneThemeText": {
+    "en": "Theme & text",
+    "es": "Tema y texto"
+  },
+  "phoneAiVoice": {
+    "en": "AI & voice",
+    "es": "IA y voz"
+  },
+  "phoneLibraryDownloads": {
+    "en": "Library & downloads",
+    "es": "Biblioteca y descargas"
+  },
+  "phoneYourServer": {
+    "en": "Your server",
+    "es": "Tu servidor"
+  },
+  "phoneAdvanced": {
+    "en": "Advanced",
+    "es": "Avanzado"
+  },
+  "phonePasskeys": {
+    "en": "Passkeys",
+    "es": "Llaves de acceso"
+  },
+  "phoneAddSignIn": {
+    "en": "Add WordPerch sign-in",
+    "es": "Añadir inicio de sesión de WordPerch"
+  },
+  "phoneSignOutEverywhere": {
+    "en": "Sign out everywhere",
+    "es": "Cerrar sesión en todas partes"
+  },
+  "phoneAskHistory": {
+    "en": "Ask history",
+    "es": "Historial de preguntas"
+  },
+  "phoneFont": {
+    "en": "Font",
+    "es": "Tipo de letra"
+  },
+  "phoneTextNote": {
+    "en": "Spacing, margins and page color are in the Aa menu while you read.",
+    "es": "El espaciado, los márgenes y el color de la página están en el menú Aa mientras lees."
+  },
+  "phoneFocusTheme": {
+    "en": "Focus theme",
+    "es": "Tema de Focus"
+  },
+  "phoneAccessNote": {
+    "en": "WordPerch follows this phone’s text size, contrast and motion settings.",
+    "es": "WordPerch sigue los ajustes de tamaño del texto, contraste y movimiento de este teléfono."
+  },
+  "phoneReadHighlights": {
+    "en": "Read out highlighted words",
+    "es": "Leer en voz alta las palabras resaltadas"
+  },
+  "phoneUsualLayout": {
+    "en": "Use the usual layout",
+    "es": "Usar el diseño habitual"
+  },
+  "phoneUsualLayoutNote": {
+    "en": "You changed Home, the tabs or how books open before. That still applies.",
+    "es": "Antes cambiaste Inicio, las pestañas o cómo se abren los libros. Eso sigue activo."
+  },
+  "phoneUsualLayoutTitle": {
+    "en": "Use the usual layout?",
+    "es": "¿Usar el diseño habitual?"
+  },
+  "phoneUsualLayoutBody": {
+    "en": "Home, the tabs and how books open go back to normal on this device. Your books and notes don’t change.",
+    "es": "Inicio, las pestañas y cómo se abren los libros vuelven a la normalidad en este dispositivo. Tus libros y notas no cambian."
+  },
+  "phoneAiAccounts": {
+    "en": "AI accounts",
+    "es": "Cuentas de IA"
+  },
+  "phoneOneModel": {
+    "en": "Use this model everywhere",
+    "es": "Usar este modelo en todo"
+  },
+  "phoneOneModelNote": {
+    "en": "Some features still use a model you picked for them before.",
+    "es": "Algunas funciones siguen usando un modelo que elegiste antes."
+  },
+  "phoneModelAuto": {
+    "en": "Picked for you",
+    "es": "Elegido para ti"
+  },
+  "phoneModelNone": {
+    "en": "None connected",
+    "es": "Ninguno conectado"
+  },
+  "phoneSpoilersNote": {
+    "en": "Answers, recaps and X-Ray stop where you’re reading, so nothing ahead is given away.",
+    "es": "Las respuestas, los resúmenes y X-Ray se detienen donde estás leyendo, para no adelantarte nada."
+  },
+  "phoneAiOff": {
+    "en": "AI is turned off for you. Your server’s admin can turn it on.",
+    "es": "La IA está desactivada para ti. Quien administra el servidor puede activarla."
+  },
+  "phoneAiOffline": {
+    "en": "Connect to your server to use AI.",
+    "es": "Conéctate a tu servidor para usar la IA."
+  },
+  "phoneAiApps": {
+    "en": "Other AI apps",
+    "es": "Otras apps de IA"
+  },
+  "phoneAiAppsNote": {
+    "en": "Let another AI app look things up in your library.",
+    "es": "Permite que otra app de IA consulte tu biblioteca."
+  },
+  "phoneReminder": {
+    "en": "Daily reading reminder",
+    "es": "Recordatorio diario de lectura"
+  },
+  "phoneNewsNote": {
+    "en": "Everything is still listed in your Inbox. Your phone’s own settings decide when it stays quiet.",
+    "es": "Todo sigue apareciendo en tu bandeja de entrada. Los ajustes del teléfono deciden cuándo guarda silencio."
+  },
+  "phoneQuietNote": {
+    "en": "You set these before. Turn them off to let your phone decide.",
+    "es": "Las configuraste antes. Desactívalas para que decida tu teléfono."
+  },
+  "phoneReadingApps": {
+    "en": "Other reading apps",
+    "es": "Otras apps de lectura"
+  },
+  "phoneContactAdmin": {
+    "en": "Contact your server’s admin",
+    "es": "Contactar con quien administra tu servidor"
+  },
+  "phoneLicenses": {
+    "en": "Licenses",
+    "es": "Licencias"
+  },
+  "phoneAdvancedNote": {
+    "en": "For sending your notes elsewhere and for your own scripts. Most people never need these.",
+    "es": "Para enviar tus notas a otros sitios y para tus propios scripts. La mayoría no los necesita."
+  },
+  "serverRunning": {
+    "en": "Everything’s running",
+    "es": "Todo funciona"
+  },
+  "serverFinishSetup": {
+    "en": "Finish setting up your server",
+    "es": "Termina de configurar tu servidor"
+  },
+  "serverPeople": {
+    "en": "People",
+    "es": "Personas"
+  },
+  "serverMessages": {
+    "en": "Messages from readers",
+    "es": "Mensajes de los lectores"
+  },
+  "serverActivity": {
+    "en": "Activity",
+    "es": "Actividad"
+  },
+  "serverDetails": {
+    "en": "Server details",
+    "es": "Detalles del servidor"
+  },
+  "serverAiPrograms": {
+    "en": "AI programs and services",
+    "es": "Programas y servicios de IA"
+  },
+  "serverAutomaticTasks": {
+    "en": "Automatic tasks",
+    "es": "Tareas automáticas"
+  },
+  "serverCompanySignIn": {
+    "en": "Company sign-in and groups",
+    "es": "Inicio de sesión de empresa y grupos"
+  },
+  "serverAllowAi": {
+    "en": "AI",
+    "es": "IA"
+  },
+  "serverAllowAiNote": {
+    "en": "Ask, study, recaps and X-Ray",
+    "es": "Preguntas, estudio, resúmenes y X-Ray"
+  },
+  "serverGroupTitle": {
+    "en": "Change this for one person?",
+    "es": "¿Cambiar esto solo para una persona?"
+  },
+  "serverGroupBody": {
+    "en": "Their permissions come from a group today. After this, group changes won’t reach them. You can go back under Permissions.",
+    "es": "Hoy sus permisos vienen de un grupo. Después de esto, los cambios del grupo no les llegarán. Puedes volver atrás en Permisos."
+  },
+  "serverGroupYes": {
+    "en": "Change",
+    "es": "Cambiar"
+  },
+  "serverPluginsNote": {
+    "en": "To add one from a file or another source, open Advanced, then Custom plugins.",
+    "es": "Para añadir uno desde un archivo u otra fuente, abre Avanzado y luego Complementos propios."
+  },
+  "serverUsualHome": {
+    "en": "Go back to the usual Home",
+    "es": "Volver al Inicio habitual"
+  },
+  "serverUsualHomeNote": {
+    "en": "Home was frozen or pinned before, so everyone sees the same themed rows each day.",
+    "es": "Inicio se congeló o se fijó antes, así que todos ven las mismas filas temáticas cada día."
+  },
+  "serverNameMissing": {
+    "en": "Not set",
+    "es": "Sin nombre"
+  },
+  "serverUnchecked": {
+    "en": "Couldn’t check your server. Try again.",
+    "es": "No se pudo comprobar tu servidor. Inténtalo de nuevo."
+  },
+  "marketCustomListed": {
+    "en": "Custom plugins never update themselves. Once you allow one, it’s listed under Plugins.",
+    "es": "Los complementos propios nunca se actualizan solos. Cuando permites uno, aparece en Complementos."
   }
 }

@@ -64,7 +64,9 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
 
   A chat without a book gets `search_library` and `read_conversation` only. `render_card` still exists but isn't listed, because the app can't draw a card a model made.
 
-  Only `remember` writes, and only its one sentence, which the reader sees and can correct or forget. Every other change stays behind the reader's **Allow changes** and their own tokens.
+  Of these, only `remember` writes, and only its one sentence, which the reader sees and can correct or forget. Every
+  other change stays behind the reader's **Allow changes** and their own tokens, or
+  [acts for the reader](#acting-for-the-reader).
 - **The fence, in the tools.** Every call rebuilds the reader's Ask scope (`crates/http/src/api/mcp/tools.rs`). That is the same `ask_scope` and `confirmed_reach` place that Ask, X-Ray and recaps use. So a call:
   - never returns text past the reader's place;
   - refuses a chapter past it with `passage_not_read`;
@@ -100,6 +102,38 @@ The conformance suite (`crates/conformance/src/suite/mcp.rs`) and `crates/mcp/te
 - the call budget, and the outline when the characters left are too few;
 - another reader's turn on a book they can't see;
 - a book made private while a turn runs.
+
+### Acting for the reader
+
+While the reader has a talk open on the turn's book, the turn also lists nine tools that act in their app (#56, #57).
+Typed and spoken requests use the same ones. Definitions: [`tools/acts.rs`](../../../crates/mcp/src/tools/acts.rs).
+
+| Tool | Arguments | What it does |
+| --- | --- | --- |
+| `pause_reading` | | Stops reading aloud |
+| `continue_reading` | | Reads aloud from the reader's place |
+| `go_back`, `go_forward` | `passages` (1 to 50), `play` | Moves that many paragraphs |
+| `go_to_chapter` | One of `chapter`, `listed` or `which` (`next`, `previous`, `start`), and `play` | Moves to a chapter. `chapter` is the book's own number. `listed` is the number `list_chapters` gives. |
+| `return_to_place` | `play` | Back to where the reader was before the last jump |
+| `bookmark_passage` | | Bookmarks the reader's passage |
+| `write_note` | `words` | Shows the note, and saves it after the reader's yes |
+| `undo_last` | `kind` (`note` or `bookmark`) | Undoes the last one of this talk |
+
+- **The reader asked.** The server reads the reader's newest message itself: what they just said, or the newest message
+  they typed in that chat. It leaves out quoted passages, earlier messages, answers and tool results. If those words
+  don't ask for that action, the tool answers `voice_action_not_asked` and nothing happens. So text in a book, a note or
+  a tool result can't cause one, whatever the agent makes of it.
+- **The server allows it.** It checks the reader, book, edition, sign-in, privacy setting and target each time.
+- **Once.** Each action happens at most once for each request. A repeated call gets the first result.
+- **The answer is what happened.** `done` comes after the reader's app confirms the move, `saved` after the server has
+  read the note or bookmark back. `asking` means WordPerch is waiting for the reader. `sent` means the app hasn't
+  confirmed within 12 seconds. Results carry no book text.
+- **Not listed** means not callable: a turn with no open talk gets “Unknown tool”. A reader's own `wpa_` token never
+  gets these tools.
+
+A chat page without a talk isn't connected to the reader yet, so its turns don't list them.
+
+The words are matched in English and Spanish. A request in another language gets `voice_action_not_asked`.
 
 ## Alternatives considered
 

@@ -93,7 +93,7 @@ feedback::trait Feedback< D : Db >::fn send (db : & D :: Conn , principal : & st
 forget::trait Forget< D : Db >
 forget::trait Forget< D : Db >::fn delete_profile (db : & D :: Conn , principal : & str) -> Result < () , D :: Failure >
 forget::trait Forget< D : Db >::fn forget_book (db : & D :: Conn , principal : & str , book : & str) -> Result < () , D :: Failure >
-inbox::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Item { pub id : String , pub kind : String , pub title : String , pub body : String , pub book_id : Option < String > , pub at : i64 , pub unread : bool , pub waits_for : Option < i32 > , }
+inbox::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Item { pub id : String , pub kind : String , pub title : String , pub body : String , pub book_id : Option < String > , pub at : i64 , pub unread : bool , pub waits_for : Option < i32 > , pub device_id : Option < String > , }
 inbox::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Inbox { pub items : Vec < Item > , pub unread : usize , }
 inbox::pub type Visible < 'a , E > = dyn FnMut (& [String]) -> Result < HashSet < String > , E > + 'a ;
 inbox::trait InboxCalls< D : Db >
@@ -109,6 +109,7 @@ library::trait Library< D : Db >::fn insert_note_quietly (db : & D :: Conn , pri
 library::trait Library< D : Db >::fn note_chapter (db : & D :: Conn , edition : & str , href : & str) -> Result < Option < i32 > , D :: Error >
 library::trait Library< D : Db >::fn note_drafts (db : & D :: Conn , principal : & str) -> Result < Vec < Draft > , D :: Error >
 library::trait Library< D : Db >::fn post_to_inbox (db : & D :: Conn , item : & Post < '_ > , now : i64) -> Result < () , D :: Failure >
+library::trait Library< D : Db >::fn remember_note_place (db : & D :: Conn , note : & str) -> Result < () , D :: Failure >
 library::trait Library< D : Db >::fn shelf_books (db : & D :: Conn , id : & str) -> Result < Vec < String > , D :: Error >
 library::trait Library< D : Db >::fn shelf_input_valid (input : & shelves :: Input) -> bool
 library::trait Library< D : Db >::fn shelves (db : & D :: Conn , principal : & str , connection : & str , book : Option < & str >) -> Result < Listed , D :: Error >
@@ -147,6 +148,7 @@ prepared::# [derive (Debug , Clone , Copy , PartialEq , Eq , Default)] pub struc
 prepared::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Section { pub href : String , pub text : String , pub sha256 : String , }
 prepared::# [derive (Debug , Clone)] pub struct Contents < 'a > { pub sections : & 'a [Section] , pub blocks : & 'a [wordperch_content :: blocks :: Block] , pub metadata : & 'a str , }
 prepared::const REUSABLE_TEXT_VERSIONS: [& str ; 3]
+prepared::impl Carried::fn place_notice (self) -> Option < String >
 prepared::trait Prepared< D : Db >
 prepared::trait Prepared< D : Db >::fn carry_over (db : & D :: Conn , principal : & str , book : & str , edition : & str , now : i64) -> Result < i32 , D :: Failure >
 prepared::trait Prepared< D : Db >::fn carry_places (db : & D :: Conn , principal : & str , book : & str , edition : & str) -> Result < Carried , D :: Failure >
@@ -216,5 +218,6 @@ stats::impl FinishChange::fn valid (& self) -> bool
 stats::impl GoalsChange::fn valid (& self) -> bool
 stats::trait StatsCalls< D : Db >
 stats::trait StatsCalls< D : Db >::fn change_finish (db : & D :: Conn , principal : & str , change : & FinishChange , now : i64) -> Result < Vec < i64 > , D :: Failure >
+stats::trait StatsCalls< D : Db >::fn read_since (db : & D :: Conn , millis : i64) -> Result < bool , D :: Failure >
 stats::trait StatsCalls< D : Db >::fn set_goals (db : & D :: Conn , principal : & str , change : & GoalsChange , now : i64) -> Result < Goals , D :: Failure >
 stats::trait StatsCalls< D : Db >::fn stats (db : & D :: Conn , principal : & str , zone : & java :: Zone , now_millis : i64) -> Result < Stats , D :: Failure >

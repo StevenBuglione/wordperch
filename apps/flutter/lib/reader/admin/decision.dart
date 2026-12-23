@@ -10,9 +10,10 @@ Future<bool?> ownerDecision(
   String body,
   String confirm, {
   String? alternative,
+  String? dismiss,
   required bool destructive,
 }) {
-  final cancel = context.words.commonCancel;
+  final cancel = dismiss ?? context.words.commonCancel;
   if (displayOf(context).readerChrome) {
     return showCupertinoDialog<bool>(
       context: context,

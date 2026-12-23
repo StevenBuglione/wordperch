@@ -19,7 +19,7 @@ A **space** is the reader and one book. Projects across books ([#324](https://gi
 - **Links that are checked.** Each chat and message a turn shows gets a short key, `c1`, `c2` and so on. The model cites `[c1]`. The server keeps the list of keys it really gave out and turns those into numbered `citation` parts with `origin: "chat"`, `thread` and `messageId`. Any other key is dropped. The label and quote are read when the thread is opened, so a renamed chat shows its new name, a deleted one says so, and one past the reader's place has a neutral label.
 - **No raw keys, anywhere.** The server removes them from streamed pieces too. It holds back a trailing `[`, `[c` or `[c1` until it knows what it is.
 
-A chat without a book gets none of this. Neither do Words, Talk, X-Ray, recaps or study runs.
+A chat without a book gets none of this. Neither do Words, Talk, X-Ray, recaps or study runs. A spoken turn's tool list names the four tools, but they answer that they aren't available there, because it has no saved question to learn from.
 
 ## What is kept
 
@@ -33,6 +33,13 @@ A chat without a book gets none of this. Neither do Words, Talk, X-Ray, recaps o
 The reader can **correct** an item. Their words are kept as they are: no model can replace them, and hearing the old version again doesn't bring it back.
 
 The reader can **forget** an item. It is deleted, and so is its use: the question and answer it came from, and any other message in this book's chats that restates it, are never shown to another chat again. A chat something was forgotten from isn't learned from again. The reader still sees the whole chat. **Forgetting everything** for a book does the same to every message so far; the chats stay, and new ones are learned from as before.
+
+A **restore** doesn't bring back what the reader forgot since the backup. `ai_forgotten` keeps the ids of forgotten items and of the messages kept out with them, and when a whole book was forgotten. It never holds their words. An item a model withdrew or that made room for another is listed there too. A restore on the same server carries today's list into the restored database, which forgets them again, even in a chat that was deleted in between. Everything else is as it was in the backup, so:
+
+- a chat deleted since the backup comes back with what it taught, unless that was forgotten before;
+- an item corrected since the backup has its earlier wording again.
+
+A backup restored on a new server, or with the `restore` command into an empty folder, has only its own list. The server can't tell what was forgotten after that backup was made, so those items come back and the reader has to forget them again.
 
 **Archived chats** still inform other chats. Archiving tidies a list; it doesn't say "forget this". The page counts them and doesn't list them. There are no temporary chats yet. One must neither read this block nor have a ledger, which is what the tools need to work.
 
@@ -71,7 +78,7 @@ Only the reader whose chats they are. The owner's session gets nothing. With AI 
 A paired TV has none of these.
 
 - `GET /api/v2/me/ai/threads?q=` searches every message through a trigram index, `ai_message_search`, and obeys the reader's place. `AiThread.match` is the line where the words were found, up to 200 characters. It is absent when only the title matched and never sent for a `later` chat.
-- The task stream sends `{"type": "space", "book": "…"}` to that reader when an item is kept, corrected or forgotten, or when a chat is deleted, a note changes or a card is graded. It carries nothing else. Installed apps skip event types they don't know.
+- The task stream sends `{"type": "space", "book": "…"}` to that reader when an item is kept, corrected or forgotten, or when a chat is deleted, a note changes, a card is graded or an agent saves or undoes a note for the reader. It carries nothing else. Installed apps skip event types they don't know.
 - `hasRecap` means the reader saved a recap as a note, which ends in `#recap`. `hasQuiz` means a quiz is open or has been answered. `cardsDue` counts cards on notes up to the reader's place.
 
 ## Where it lives
@@ -81,7 +88,7 @@ A paired TV has none of these.
 - **HTTP:** `crates/http/src/api/ai/space.rs` and `crates/http/src/api/mcp/tools/turn/chats.rs`.
 - **Tests:** `crates/http/src/api/ai/space/tests/` runs real sends against a scripted provider and a fake library, one file for each group of rules on this page.
 
-`ai_message_search` points at `ai_message` by its row number. Backups copy pages, so the numbers stay. Anything that rebuilds that table or runs `VACUUM` must also run `INSERT INTO ai_message_search(ai_message_search) VALUES ('rebuild')`.
+`ai_message_search` points at `ai_message` by its row number. Backups and restores copy pages, so the numbers stay, and tests check the index after both a restore and the upgrade of an older database. Anything that rebuilds that table or runs `VACUUM` must also run `INSERT INTO ai_message_search(ai_message_search) VALUES ('rebuild')`.
 
 ## What projects need (#324)
 

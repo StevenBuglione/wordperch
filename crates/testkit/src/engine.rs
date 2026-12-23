@@ -138,6 +138,11 @@ impl FakeEngine {
         lock(&self.state).volumes.contains_key(name)
     }
 
+    pub fn keep_volume(&self, name: &str) {
+        let volume = serde_json::json!({"Name": name, "Driver": "local", "Labels": {}});
+        lock(&self.state).volumes.insert(name.to_owned(), volume);
+    }
+
     pub fn volumes(&self) -> Vec<String> {
         lock(&self.state).volumes.keys().cloned().collect()
     }

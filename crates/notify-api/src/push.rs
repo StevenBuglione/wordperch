@@ -104,6 +104,8 @@ pub trait Push<D: Db> {
     fn remove_all(db: &D::Conn, principal: &str) -> Result<(), D::Error>;
     fn principals(db: &D::Conn, now: i64) -> Result<Vec<String>, D::Error>;
     fn for_principal(db: &D::Conn, principal: &str) -> Result<Vec<Device>, D::Error>;
+    fn elsewhere(db: &D::Conn, principal: &str, session: &[u8; 32]) -> Result<Vec<Device>, D::Error>;
+    fn on_session(db: &D::Conn, session: &[u8; 32]) -> Result<Vec<Device>, D::Error>;
     fn device(db: &D::Conn, principal: &str, id: &str) -> Result<Option<Device>, D::Error>;
     fn delivered(db: &D::Conn, device: &Device, through: i64, now: i64) -> Result<(), D::Error>;
     fn failed(db: &D::Conn, device: &Device, error: &str) -> Result<(), D::Error>;

@@ -12,10 +12,10 @@ use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot};
 use wordperch_harness_api::{Failure, Outcome, Output, Problem};
 
-use super::state::{Answers, Turns, nested_str, take_utf16, to_i16};
+use super::state::{Answers, Turns, catch_up, nested_str, take_utf16, to_i16};
 use super::{
-    CHANNEL_LABEL, Command, FIRST_CHUNK_BYTES, FLUSH_IDLE, FRAME_SAMPLES, MAX_DECODE_SAMPLES, MAX_MIC_SAMPLES,
-    MAX_TEXT, MAX_UDP, READY_GRACE, RTP_FRAME_STEP, SILENCE_PEAK, STREAM_CHUNK_BYTES,
+    CHANNEL_LABEL, Command, FIRST_CHUNK_BYTES, FLUSH_IDLE, FRAME_SAMPLES, MAX_DECODE_SAMPLES, MAX_TEXT, MAX_UDP,
+    READY_GRACE, RTP_FRAME_STEP, SILENCE_PEAK, STREAM_CHUNK_BYTES,
 };
 
 enum DrainStep {
@@ -114,7 +114,6 @@ impl Driver {
         match cmd {
             Some(Command::Audio(pcm)) => {
                 self.queue_mic(&pcm);
-                self.answers.speaks();
                 true
             }
             Some(Command::Ask) => {
@@ -124,9 +123,7 @@ impl Driver {
             }
             Some(Command::Interrupt) => {
                 self.answers.interrupt();
-                self.out_pcm.clear();
-                self.out_answer = None;
-                self.last_audio_at = None;
+                self.forget_audio();
                 true
             }
             Some(Command::Stop) | None => {
@@ -339,9 +336,13 @@ impl Driver {
     }
 
     async fn emit_heard(&mut self, text: &str, last: bool) {
+        if self.turns.begins() {
+            self.answers.talked_over(Instant::now());
+            self.forget_audio();
+        }
         let turn = self.turns.heard(last);
         if last {
-            self.answers.ask();
+            self.answers.turn_ended();
         }
         let text = take_utf16(text, MAX_TEXT).to_owned();
         drop(self.out.send(Output::Heard { turn, text, last }).await);
@@ -395,6 +396,12 @@ impl Driver {
         }
     }
 
+    fn forget_audio(&mut self) {
+        self.out_pcm.clear();
+        self.out_answer = None;
+        self.last_audio_at = None;
+    }
+
     async fn flush_audio(&mut self) {
         if self.out_pcm.is_empty() {
             return;
@@ -410,12 +417,10 @@ impl Driver {
 
     fn queue_mic(&mut self, pcm: &[u8]) {
         for &[lo, hi] in pcm.as_chunks::<2>().0 {
-            if self.mic.len() >= MAX_MIC_SAMPLES {
-                self.mic.pop_front();
-            }
             let sample = i16::from_le_bytes([lo, hi]);
             self.mic.push_back(f32::from(sample) / 32_768.0);
         }
+        catch_up(&mut self.mic);
     }
 
     fn send_opus_frame(&mut self, now: Instant) {

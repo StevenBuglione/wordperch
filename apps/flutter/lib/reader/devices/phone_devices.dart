@@ -1,0 +1,178 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/api.dart';
+import '../../data/devices.dart';
+import '../../domain/device_groups.dart';
+import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
+import '../admin/decision.dart';
+import '../components.dart';
+import '../i18n/language.dart';
+import '../library_session.dart';
+import '../settings/heading.dart';
+import '../settings/item.dart';
+import '../settings/phone_rows.dart';
+import 'approval_prompt.dart';
+import 'connect_tv.dart';
+import 'phone_device.dart';
+import 'words.dart';
+
+class PhoneDevices extends StatefulWidget {
+  const PhoneDevices(this.session, {this.initialCode, super.key});
+  final LibrarySession session;
+  final String? initialCode;
+  @override
+  State<PhoneDevices> createState() => _PhoneDevices();
+}
+
+class _PhoneDevices extends State<PhoneDevices> {
+  late final service = Devices(widget.session.api);
+  late Future<SignedInDevices> devices = service.mine();
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialCode case final code?) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(connect(code));
+      });
+    }
+  }
+
+  void refresh() {
+    if (!mounted) return;
+    setState(() {
+      devices = service.mine();
+    });
+  }
+
+  Future<void> connect([String? code]) async {
+    final connected = await openPreference<bool>(
+      context,
+      ConnectTvPage(widget.session.api, code: code),
+    );
+    if (connected == true) refresh();
+  }
+
+  Future<void> open(SignedInDevice device) async {
+    await openPreference<void>(context, PhoneDevice(widget.session, device));
+    refresh();
+  }
+
+  Future<void> signOutOthers({required bool withPassword}) async {
+    if (busy) return;
+    final w = context.words;
+    String? password;
+    if (withPassword) {
+      password = await adminPassword(
+        context,
+        title: w.devicesSignOutOthersAsk,
+        detail: w.devicesSignOutOthersNote,
+        ok: w.devicesSignOutOthersDo,
+      );
+      if (password == null) return;
+    } else {
+      final agreed = await ownerDecision(
+        context,
+        w.devicesSignOutOthersAsk,
+        w.devicesSignOutOthersNote,
+        w.devicesSignOutOthersDo,
+        destructive: true,
+      );
+      if (agreed != true) return;
+    }
+    if (!mounted) return;
+    setState(() => busy = true);
+    try {
+      await service.signOutOthers(password: password);
+      if (mounted) toast(context, w.devicesSignedOutOthers);
+    } on Object catch (e) {
+      if (mounted) {
+        toast(context, switch (e) {
+          ApiFailure(code: 'admin_proof_rejected') => w.adminDoorWrongPassword,
+          _ => humanError(e),
+        });
+      }
+    }
+    if (!mounted) return;
+    busy = false;
+    refresh();
+  }
+
+  Widget row(SignedInDevice device) {
+    final w = context.words;
+    final activity = deviceActivity(context, device.lastActiveAt);
+    return PhoneRow(
+      deviceTitle(w, device.name_, device.kind),
+      subtitle: switch (device.reading) {
+        final book? => w.devicesReading(book),
+        null => activity,
+      },
+      leading: WpGlyph(deviceIcon(device.kind), size: 26),
+      onTap: busy ? null : () => open(device),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    final tones = Tones.of(context);
+    Widget group(String title, List<SignedInDevice> items) => items.isEmpty
+        ? const SizedBox.shrink()
+        : PhoneGroup([for (final d in items) row(d)], title: title, indent: 60);
+    return PhoneSettingsPage(w.settingsSectionDevices, [
+      Pending(
+        devices,
+        (all) {
+          final found = DeviceGroups(all.devices);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (found.here case final here?)
+                group(w.devicesThisDevice, [here]),
+              group(w.devicesHandhelds, found.handhelds),
+              PhoneGroup(
+                [
+                  for (final tv in found.tvs) row(tv),
+                  PhoneRow(
+                    w.clientConnectTV,
+                    leading: WpGlyph(Icons.add, size: 26, color: tones.accent),
+                    tint: tones.accent,
+                    disclosure: false,
+                    onTap: busy ? null : connect,
+                  ),
+                ],
+                title: w.devicesTvs,
+                indent: 60,
+              ),
+              group(w.devicesBrowsers, found.browsers),
+              group(w.devicesOther, found.unknown),
+              if (!found.alone)
+                PhoneGroup([
+                  SettingsItem(
+                    w.devicesSignOutOthers,
+                    action: SettingAction.destructive,
+                    onTap: busy
+                        ? null
+                        : () => signOutOthers(
+                            withPassword: all.passwordToSignOutOthers,
+                          ),
+                  ),
+                ], footer: w.devicesSignOutOthersNote),
+            ],
+          );
+        },
+        retry: refresh,
+        failure: (e) => Notice(
+          e is ApiFailure && e.status == 404
+              ? w.devicesNeedsUpdate
+              : humanError(e),
+          retry: refresh,
+        ),
+      ),
+    ]);
+  }
+}

@@ -126,7 +126,7 @@ void main() {
   testWidgets(
     'Synthetic conversation supplies both halves without audio permission',
     (t) async {
-      final talk = sampleConversation(voiceNamed('Sample'));
+      final talk = sampleConversation(voiceNamed('Sample'), null);
       await talk.start((bookId: 'test', href: 'a', offset: 0));
       await t.pump(const Duration(milliseconds: 300));
       expect(talk.phase, TalkPhase.ready);

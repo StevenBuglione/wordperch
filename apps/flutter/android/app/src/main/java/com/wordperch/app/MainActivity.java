@@ -22,6 +22,8 @@ public class MainActivity extends FlutterActivity {
         if (dictation != null && dictation.handle(request, result, data)) return;
         super.onActivityResult(request, result, data);
     }
+    private BiometricsBridge biometrics;
+    private LockBridge lock;
     private VoiceBridge voice;
     private AlertBridge alerts;
     private MethodChannel inbox;
@@ -50,7 +52,18 @@ public class MainActivity extends FlutterActivity {
     @Override
     protected void onStop() {
         if (voice != null) voice.stop();
+        if (lock != null) lock.stopped();
         super.onStop();
+    }
+
+    private boolean prompting() {
+        return biometrics != null && biometrics.getPrompting();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (lock != null) lock.focusChanged(focused, prompting());
     }
 
     @Override
@@ -63,6 +76,10 @@ public class MainActivity extends FlutterActivity {
         audio = null;
         if (paragraphs != null) paragraphs.dispose();
         paragraphs = null;
+        if (lock != null) lock.dispose();
+        lock = null;
+        if (biometrics != null) biometrics.dispose();
+        biometrics = null;
         if (voice != null) voice.dispose();
         voice = null;
         if (alerts != null) alerts.dispose();
@@ -92,6 +109,8 @@ public class MainActivity extends FlutterActivity {
             if (requested) intent.removeExtra("wp.open");
             result.success(requested);
         });
+        biometrics = new BiometricsBridge(this, engine.getDartExecutor().getBinaryMessenger());
+        lock = new LockBridge(this, engine.getDartExecutor().getBinaryMessenger());
         voice = new VoiceBridge(this, engine.getDartExecutor().getBinaryMessenger());
         paragraphs = new ParagraphBridge(getAssets(), engine.getDartExecutor().getBinaryMessenger());
         speech = new SpeechBridge(this, engine.getDartExecutor().getBinaryMessenger());

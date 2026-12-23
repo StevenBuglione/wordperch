@@ -33,6 +33,7 @@ class WorkspaceFrame extends StatelessWidget {
     required this.sidebar,
     required this.toggleSidebar,
     this.player,
+    this.chatBar,
   });
   final LibrarySession session;
   final ScrollController homeScroll;
@@ -41,6 +42,7 @@ class WorkspaceFrame extends StatelessWidget {
   final bool expandedNote, searching, sidebar;
   final Widget nav, body, account, activity;
   final Widget Function(double)? player;
+  final Widget Function(Widget? Function(double fade) dock)? chatBar;
   final VoidCallback search, back, leaveSearch, toggleSidebar;
   @override
   Widget build(BuildContext context) {
@@ -62,7 +64,11 @@ class WorkspaceFrame extends StatelessWidget {
     final browse =
         selected == Destination.home || selected == Destination.library;
     final underBar =
-        d.mobile && visible && (browse || selected == Destination.notebook);
+        d.mobile &&
+        visible &&
+        (browse ||
+            selected == Destination.notebook ||
+            chatBar != null && selected == Destination.ask);
     final underlap = underBar ? safeBottom : 0.0;
     final bottom = keyboard || !visible
         ? 0.0
@@ -173,7 +179,11 @@ class WorkspaceFrame extends StatelessWidget {
                     backgroundInsets: portrait && selected == Destination.ask
                         ? EdgeInsets.only(
                             top: statusHeight,
-                            bottom: bottom + safeBottom,
+                            bottom: chatBar == null
+                                ? bottom + safeBottom
+                                : visible
+                                ? 0
+                                : safeBottom,
                           )
                         : EdgeInsets.zero,
                     child: body,
@@ -194,7 +204,27 @@ class WorkspaceFrame extends StatelessWidget {
                 ),
               if (portrait && selected == Destination.home)
                 StatusEdge(homeScroll),
-              if (visible && !keyboard && (d.mobile || playing != null))
+              if (chatBar case final bar?)
+                Positioned.fill(
+                  child: bar(
+                    (fade) => !visible || keyboard
+                        ? null
+                        : ScrollingPhoneBar(
+                            nav: nav,
+                            dest: selected,
+                            searching: searching,
+                            search: search,
+                            back: leaveSearch,
+                            player: playing == null || fade <= 0
+                                ? null
+                                : (collapse) => Opacity(
+                                    opacity: fade,
+                                    child: playing(collapse),
+                                  ),
+                          ),
+                  ),
+                )
+              else if (visible && !keyboard && (d.mobile || playing != null))
                 Positioned(
                   key: const ValueKey('workspace-dock'),
                   bottom: inset,

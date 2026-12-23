@@ -173,6 +173,9 @@ async fn serve_space<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Spa
 }
 
 pub(super) async fn accounts_possible<S: Services>(api: &Arc<Api<S>>) -> bool {
+    if let Some(market) = api.plugin_market().await {
+        return super::marketplace::connected_programs::<S>(&market).is_none_or(|programs| !programs.is_empty());
+    }
     if api.config.intelligence.ai_providers {
         return true;
     }

@@ -46,6 +46,28 @@ END;
 
 -- A message something was forgotten from: no other chat reads it, and its chat isn't learned from again.
 ALTER TABLE ai_message ADD COLUMN kept_out INTEGER NOT NULL DEFAULT 0;
+
+-- What the reader forgot, by id and never by its words, so restoring an older backup forgets it again: an 'item', a
+-- 'message' kept out, or everything a 'book' had taught by then. Adding a row does the forgetting.
+CREATE TABLE ai_forgotten (
+    principal_id TEXT NOT NULL REFERENCES library_reader(id) ON DELETE CASCADE,
+    subject TEXT NOT NULL CHECK (subject IN ('item','message','book')),
+    subject_id TEXT NOT NULL,
+    forgotten_at INTEGER NOT NULL,
+    PRIMARY KEY (principal_id, subject, subject_id)
+) WITHOUT ROWID;
+CREATE TRIGGER ai_forgotten_item AFTER INSERT ON ai_forgotten WHEN new.subject = 'item' BEGIN
+    DELETE FROM ai_memory WHERE id = new.subject_id AND principal_id = new.principal_id;
+END;
+CREATE TRIGGER ai_forgotten_message AFTER INSERT ON ai_forgotten WHEN new.subject = 'message' BEGIN
+    UPDATE ai_message SET kept_out = 1 WHERE id = new.subject_id AND principal_id = new.principal_id;
+END;
+CREATE TRIGGER ai_forgotten_book AFTER INSERT ON ai_forgotten WHEN new.subject = 'book' BEGIN
+    DELETE FROM ai_memory WHERE principal_id = new.principal_id AND space = 'book' AND space_id = new.subject_id
+        AND created_at <= new.forgotten_at;
+    UPDATE ai_message SET kept_out = 1 WHERE created_at <= new.forgotten_at AND thread_id IN (
+        SELECT id FROM ai_thread WHERE principal_id = new.principal_id AND book_id = new.subject_id);
+END;
 CREATE INDEX ai_thread_book ON ai_thread(principal_id, book_id, updated_at);
 
 -- Search in what was said: any three letters or more in a row, as the earlier search by LIKE found them.

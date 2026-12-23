@@ -165,7 +165,7 @@ async fn reviews<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) ->
     let reader = signed_in(api, parts, false).await?;
     with_book(api, &reader, &book).await?;
     let found = in_book(api, &reader, false, move |db, g, _| {
-        Ok(match S::LibraryNotes::newest_edition(db, &book, &g.id)? {
+        Ok(match S::LibraryNotes::edition_for(db, &g.id, &book)? {
             None => Vec::new(),
             Some(edition) => S::LibraryNotes::reviews(db, &g.id, &book, &edition)?,
         })

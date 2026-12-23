@@ -1,7 +1,11 @@
+#[path = "readers/editions.rs"]
+mod editions;
 #[path = "readers/facts.rs"]
 mod facts;
 #[path = "readers/history.rs"]
 mod history;
+#[path = "readers/plugin_facts.rs"]
+mod plugin_facts;
 #[path = "readers/spaces.rs"]
 mod spaces;
 
@@ -14,7 +18,11 @@ use rusqlite::types::Value;
 pub(crate) use history::HISTORY;
 
 pub(crate) fn facts() -> impl Iterator<Item = &'static Fact> {
-    facts::FACTS.iter().chain(spaces::FACTS)
+    facts::FACTS
+        .iter()
+        .chain(plugin_facts::PLUGIN_FACTS)
+        .chain(editions::EDITION_FACTS)
+        .chain(spaces::FACTS)
 }
 
 pub(crate) struct Fact {

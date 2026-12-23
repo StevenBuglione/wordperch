@@ -191,6 +191,18 @@ pub fn for_principal(db: &Connection, principal: &str) -> rusqlite::Result<Vec<D
         .collect()
 }
 
+pub fn elsewhere(db: &Connection, principal: &str, session: &[u8; 32]) -> rusqlite::Result<Vec<Device>> {
+    db.prepare(&format!("{COLUMNS} WHERE principal_id=? AND session_verifier<>?"))?
+        .query_map(params![principal, session.as_slice()], row)?
+        .collect()
+}
+
+pub fn on_session(db: &Connection, session: &[u8; 32]) -> rusqlite::Result<Vec<Device>> {
+    db.prepare(&format!("{COLUMNS} WHERE session_verifier=?"))?
+        .query_map([session.as_slice()], row)?
+        .collect()
+}
+
 pub fn device(db: &Connection, principal: &str, id: &str) -> rusqlite::Result<Option<Device>> {
     db.query_row(
         &format!("{COLUMNS} WHERE principal_id=? AND device_id=?"),
@@ -344,6 +356,7 @@ mod tests {
             at,
             unread: true,
             waits_for: None,
+            device_id: None,
         }
     }
 

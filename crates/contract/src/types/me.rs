@@ -65,3 +65,48 @@ pub use sign_in::{
     LibraryAccounts, ReaderSignIn, ReaderSignInLinked, ReadingAppCreated, ReadingAppDownload, ReadingAppInput,
     ReadingAppList, ReadingAppPassword,
 };
+
+pub(super) fn register_ai(registry: &mut crate::wire::Registry) {
+    registry.include::<AiAccount>();
+    registry.include::<AiAction>();
+    registry.include::<AiBookSpace>();
+    registry.include::<AiCode>();
+    registry.include::<AiConnection>();
+    registry.include::<AiConnections>();
+    registry.include::<AiContext>();
+    registry.include::<AiDisconnected>();
+    registry.include::<AiHandoff>();
+    registry.include::<AiHandoffRedeem>();
+    registry.include::<AiKnown>();
+    registry.include::<AiKnownChange>();
+    registry.include::<AiKnownSource>();
+    registry.include::<AiMessage>();
+    registry.include::<AiModel>();
+    registry.include::<AiModelAccount>();
+    registry.include::<AiModelChoice>();
+    registry.include::<AiModelFavorites>();
+    registry.include::<AiModels>();
+    registry.include::<AiPart>();
+    registry.include::<AiQueue>();
+    registry.include::<AiReadEntry>();
+    registry.include::<AiReadLog>();
+    registry.include::<AiRefusal>();
+    registry.include::<AiScope>();
+    registry.include::<AiSend>();
+    registry.include::<AiSendResult>();
+    registry.include::<AiSent>();
+    registry.include::<AiSignInProgress>();
+    registry.include::<AiSignInStarted>();
+    registry.include::<AiSpaceNote>();
+    registry.include::<AiSpaceNotes>();
+    registry.include::<AiStep>();
+    registry.include::<AiTask>();
+    registry.include::<AiTaskError>();
+    registry.include::<AiTaskEvent>();
+    registry.include::<AiTaskProvider>();
+    registry.include::<AiTasks>();
+    registry.include::<AiThread>();
+    registry.include::<AiThreadChange>();
+    registry.include::<AiThreadPage>();
+    registry.include::<AiThreads>();
+}

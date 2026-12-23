@@ -1,8 +1,8 @@
 use std::fmt;
 use std::fs;
-use std::io::{Read, Write};
+use std::io::{self, Read, Write};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use prost::Message;
 use zeroize::Zeroizing;
@@ -169,11 +169,7 @@ impl Keyset {
     }
 
     pub fn write_new(&self, path: &Path) -> Result<(), Error> {
-        let mut file = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(path)?;
+        let mut file = private_file(path)?;
         file.write_all(&self.to_bytes())?;
         file.sync_all()?;
         Ok(())
@@ -211,6 +207,70 @@ impl Keyset {
 
 pub fn read_key(path: &Path) -> Result<Aead, Error> {
     Keyset::read(path)?.aead()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FirstKey {
+    Made,
+    AlreadyThere,
+}
+
+pub fn make_first_key(path: &Path) -> Result<FirstKey, Error> {
+    place_first_key(path, |draft, path| fs::hard_link(draft, path))
+}
+
+fn place_first_key(path: &Path, link: impl Fn(&Path, &Path) -> io::Result<()>) -> Result<FirstKey, Error> {
+    match fs::symlink_metadata(path) {
+        Ok(_) => return Ok(FirstKey::AlreadyThere),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
+    let folder = match path.parent() {
+        Some(folder) if !folder.as_os_str().is_empty() => folder,
+        _ => Path::new("."),
+    };
+    let keyset = Keyset::generate()?;
+    let mut suffix = [0; 8];
+    crate::random(&mut suffix)?;
+    let draft = Draft(folder.join(format!(".wordperch-key-{}", crate::tokens::to_hex(&suffix))));
+    keyset.write_new(&draft.0)?;
+    Keyset::read(&draft.0)?;
+    let placed = match link(&draft.0, path) {
+        Ok(()) => FirstKey::Made,
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => FirstKey::AlreadyThere,
+        Err(_) => write_in_place(&keyset, path)?,
+    };
+    drop(fs::File::open(folder).and_then(|folder| folder.sync_all()));
+    Ok(placed)
+}
+
+fn write_in_place(keyset: &Keyset, path: &Path) -> Result<FirstKey, Error> {
+    let mut file = match private_file(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => return Ok(FirstKey::AlreadyThere),
+        Err(error) => return Err(error.into()),
+    };
+    if let Err(error) = file.write_all(&keyset.to_bytes()).and_then(|()| file.sync_all()) {
+        drop(fs::remove_file(path));
+        return Err(error.into());
+    }
+    Ok(FirstKey::Made)
+}
+
+fn private_file(path: &Path) -> io::Result<fs::File> {
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path)
+}
+
+struct Draft(PathBuf);
+
+impl Drop for Draft {
+    fn drop(&mut self) {
+        drop(fs::remove_file(&self.0));
+    }
 }
 
 pub fn initialize_key(path: &Path) -> Result<(), Error> {
@@ -310,4 +370,49 @@ impl Aead {
 
 fn open_first<'a>(mut entries: impl Iterator<Item = &'a Entry>, body: &[u8], aad: &[u8]) -> Option<Vec<u8>> {
     entries.find_map(|entry| entry.open(body, aad).ok())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn unsupported(_: &Path, _: &Path) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    fn names(folder: &Path) -> Vec<std::ffi::OsString> {
+        fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect()
+    }
+
+    #[test]
+    fn a_first_key_is_made_even_where_files_cannot_be_linked() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("key");
+        assert_eq!(place_first_key(&path, unsupported).unwrap(), FirstKey::Made);
+        let made = fs::read(&path).unwrap();
+        read_key(&path).unwrap();
+        assert_eq!(names(dir.path()), ["key"]);
+        assert_eq!(place_first_key(&path, unsupported).unwrap(), FirstKey::AlreadyThere);
+        assert_eq!(fs::read(&path).unwrap(), made);
+    }
+
+    #[test]
+    fn a_key_that_appears_meanwhile_wins() {
+        type Link = fn(&Path, &Path) -> io::Result<()>;
+        let links: [Link; 2] = [|draft, path| fs::hard_link(draft, path), unsupported];
+        for link in links {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("key");
+            let placed = place_first_key(&path, |draft, path| {
+                fs::write(path, b"another server's key").unwrap();
+                link(draft, path)
+            });
+            assert_eq!(placed.unwrap(), FirstKey::AlreadyThere);
+            assert_eq!(fs::read(&path).unwrap(), b"another server's key");
+            assert_eq!(names(dir.path()), ["key"]);
+        }
+    }
 }

@@ -36,10 +36,14 @@ class SystemShelf {
 
   Future<void> clear() => _tell('clear');
 
-  Future<void> listen(ValueChanged<String> open) async {
+  Future<void> listen(
+    ValueChanged<String> open, {
+    Future<void> Function()? ready,
+  }) async {
     if (!supported) return;
     Future<void> take() async {
       try {
+        await ready?.call();
         final book = await channel.invokeMethod<String>('take');
         if (book != null) open(book);
       } on PlatformException catch (_) {
