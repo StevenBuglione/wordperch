@@ -518,6 +518,7 @@ spaces::# [derive (Debug , Clone , Copy)] pub struct Reading < 'a > { pub chat :
 spaces::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ledger { pub reader : String , pub thread : String , pub question : String , pub cites : Vec < Cite > , pub items : Vec < String > , pub kept : usize , pub used : Vec < Used > , }
 spaces::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Shelf { pub known : Vec < Known > , pub later : i64 , pub archived_chats : i64 , }
 spaces::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Space { Book (String) , }
+spaces::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Asked { pub message : String , pub thread : String , pub text : String , pub chapter : Option < i64 > , pub created_at : i64 , }
 spaces::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Cite { pub thread : String , pub message : String , }
 spaces::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Fence { pub book : String , pub edition : String , pub section : i32 , pub offset : i32 , }
 spaces::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Known { pub id : String , pub text : String , pub kind : String , pub by_reader : bool , pub created_at : i64 , pub updated_at : i64 , pub sources : Vec < Source > , }
@@ -551,8 +552,10 @@ spaces::impl Space::fn id (& self) -> & str
 spaces::impl Subject::const fn as_str (self) -> & 'static str
 spaces::pub type SharedLedger = Arc < Mutex < Ledger > > ;
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >
+spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn asked (db : & D :: Conn , reader : & str , book : & str , fence : Option < & Fence >) -> Result < Vec < Asked > , D :: Failure >
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn book_of_chat (db : & D :: Conn , reader : & str , thread : & str) -> Result < Option < String > , D :: Failure >
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn brief (db : & D :: Conn , space : & Space , fence : Option < & Fence > , ledger : & mut Ledger , now : i64 ,) -> Result < Option < String > , D :: Failure >
+spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn carried < C : Config < D > > (db : & D :: Conn , from : & Fence , edition : & str) -> Result < Option < (i32 , i32) > , D :: Failure >
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn chat_books (db : & D :: Conn , reader : & str) -> Result < Vec < String > , D :: Failure >
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn correct < C : Config < D > > (db : & D :: Conn , reader : & str , item : & str , text : & str , now : i64) -> Result < Known , D :: Failure >
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn fence < C : Config < D > > (db : & D :: Conn , reader : & str , book : & str) -> Result < Option < Fence > , D :: Failure >
@@ -706,7 +709,7 @@ tasks::model::thread::# [derive (Debug , Clone , Default , PartialEq , Eq , Dese
 tasks::model::thread::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Threads { pub threads : Vec < Thread > , }
 tasks::model::thread::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Context { pub kind : String , pub label : String , # [serde (default)] pub book : Option < String > , # [serde (default)] pub up_to_chapter : Option < i32 > , # [serde (default)] pub quote : Option < String > , # [serde (default)] pub locator : Option < String > , }
 tasks::model::thread::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Thread { pub id : String , pub title : String , pub mode : String , pub book : Option < String > , pub book_title : Option < String > , pub pinned : bool , pub archived : bool , pub choice : Option < ModelChoice > , pub created_at : i64 , pub updated_at : i64 , pub preview : Option < String > , pub live_task : Option < String > , pub messages : i32 , pub later : bool , pub found : Option < String > , }
-tasks::model::thread::# [derive (Debug , Clone , PartialEq)] pub enum Event { Snapshot (Vec < Task >) , Changed (Box < Task >) , Step { id : String , step : Step , } , Text { id : String , delta : String , } , Reasoning { id : String , delta : String , source : ReasoningSource , } , Tool { id : String , call : ToolCall , } , Ping , Thread (Box < Thread >) , Message (Box < Message >) , Space (String) , }
+tasks::model::thread::# [derive (Debug , Clone , PartialEq)] pub enum Event { Snapshot (Vec < Task >) , Changed (Box < Task >) , Step { id : String , step : Step , } , Text { id : String , delta : String , } , Reasoning { id : String , delta : String , source : ReasoningSource , } , Tool { id : String , call : ToolCall , } , Ping , Thread (Box < Thread >) , Message (Box < Message >) , Space (String) , Notebook { page : String , revision : i64 , change : String , } , }
 tasks::model::thread::# [derive (Debug , Clone , PartialEq)] pub struct SendResult { pub message : Message , pub thread : Thread , pub task : String , }
 tasks::model::thread::# [derive (Debug , Clone , PartialEq)] pub struct ThreadPage { pub thread : Thread , pub messages : Vec < Message > , }
 tasks::model::thread::impl Context : Wire

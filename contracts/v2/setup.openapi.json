@@ -10550,6 +10550,286 @@
         }
       }
     },
+    "/api/v2/me/notebook": {
+      "get": {
+        "operationId": "readerNotebookHome",
+        "summary": "What the Notes tab shows: recent pages, a journal for each book and one thing worth knowing.",
+        "responses": {
+          "200": {
+            "description": "The notebook",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotebookHome"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/notebook/pages": {
+      "get": {
+        "operationId": "readerNotePages",
+        "summary": "Finds pages, the most recently changed first, 60 at a time.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Words to look for in titles and blocks.",
+            "schema": {"type": "string", "maxLength": 200}
+          },
+          {
+            "name": "book",
+            "in": "query",
+            "required": false,
+            "description": "Only pages of this book.",
+            "schema": {"type": "string", "maxLength": 64}
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "description": "Only pages of this kind.",
+            "schema": {"type": "string", "maxLength": 32}
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The next of the answer before this one.",
+            "schema": {"type": "string", "maxLength": 100}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pages",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotePages"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "createNotePage",
+        "summary": "Makes a page, in a book or on its own.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotePageInput"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "The new page and the change that made it",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotePageChanged"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/notebook/pages/{page}": {
+      "get": {
+        "operationId": "readerNotePage",
+        "summary": "One page with its blocks, what it links to and what links to it.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page's id.",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotePage"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "deleteNotePage",
+        "summary": "Deletes a page. Undoing the change brings it back for 30 days; then its words are removed for good.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page's id.",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page as it was and the change that deleted it",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotePageChanged"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/notebook/pages/{page}/changes": {
+      "get": {
+        "operationId": "notePageHistory",
+        "summary": "What was changed on a page, newest first, 50 at a time.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page's id.",
+            "schema": {"type": "string", "maxLength": 64}
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The next of the answer before this one.",
+            "schema": {"type": "integer", "minimum": 1}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Changes",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotePageHistory"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "changeNotePage",
+        "summary": "Applies small operations to a page, all or none. Blocks nobody else touched are changed even when the page moved on.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page's id.",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotePageEdit"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The new revision and the change",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotePageChanged"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {
+            "description": "Something the operations touch has changed, or the operation id was used for something else, which has only a code",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotePageConflict"}}}
+          },
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/notebook/pages/{page}/markdown": {
+      "get": {
+        "operationId": "notePageMarkdown",
+        "summary": "One page as Markdown. Links to other pages are written [[Title]].",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page's id.",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
+        "responses": {
+          "200": {"description": "Markdown", "content": {"text/markdown": {"schema": {"type": "string"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/notebook/changes/{change}/undo": {
+      "post": {
+        "operationId": "undoNotePageChange",
+        "summary": "Undoes one change on every page it touched. What was changed again afterwards stays, and is named. Undoing twice changes nothing more.",
+        "parameters": [
+          {
+            "name": "change",
+            "in": "path",
+            "required": true,
+            "description": "The change's id.",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What was put back and what was left alone",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotePageUndone"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/notebook/books/{book}": {
+      "get": {
+        "operationId": "readerBookJournal",
+        "summary": "A book's journal: its pages, open questions, and highlights, notes and questions no page has used yet.",
+        "parameters": [
+          {
+            "name": "book",
+            "in": "path",
+            "required": true,
+            "description": "The book's id.",
+            "schema": {"type": "string", "maxLength": 64}
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The next of the answer before this one.",
+            "schema": {"type": "string", "maxLength": 100}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The journal",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookJournal"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/plugin-views": {
       "get": {
         "operationId": "pluginViews",
@@ -12120,7 +12400,19 @@
         "properties": {
           "type": {
             "type": "string",
-            "enum": ["snapshot", "task", "step", "text", "reasoning", "tool", "ping", "thread", "message", "space"]
+            "enum": [
+              "snapshot",
+              "task",
+              "step",
+              "text",
+              "reasoning",
+              "tool",
+              "ping",
+              "thread",
+              "message",
+              "space",
+              "notebook"
+            ]
           },
           "tasks": {"type": "array", "items": {"$ref": "#/components/schemas/AiTask"}},
           "task": {"$ref": "#/components/schemas/AiTask"},
@@ -12131,7 +12423,13 @@
           "call": {"$ref": "#/components/schemas/AiToolCall"},
           "thread": {"$ref": "#/components/schemas/AiThread"},
           "message": {"$ref": "#/components/schemas/AiMessage"},
-          "book": {"type": "string"}
+          "book": {"type": "string"},
+          "page": {"type": "string", "description": "With notebook: the page that changed."},
+          "revision": {
+            "type": "integer",
+            "description": "With notebook: the page's new revision. Read the page again unless you have it. A deleted page is gone."
+          },
+          "change": {"type": "string", "description": "With notebook: the change that was made or undone."}
         }
       },
       "AiTaskProvider": {
@@ -12910,6 +13208,35 @@
           "lastRead": {"type": ["integer", "null"]},
           "startedDay": {"type": ["integer", "null"]},
           "finishDays": {"type": "array", "items": {"type": "integer"}}
+        }
+      },
+      "BookJournal": {
+        "type": "object",
+        "required": ["book", "title", "pages", "pageCount", "questions", "scraps", "scrapCount"],
+        "properties": {
+          "book": {"type": "string"},
+          "title": {"type": "string"},
+          "pages": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NotePageCard"},
+            "description": "Up to 60, the most recently changed first. List the rest with book."
+          },
+          "pageCount": {"type": "integer"},
+          "questions": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NoteQuestion"},
+            "description": "Up to 60 prompt blocks without an answer."
+          },
+          "scraps": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NoteScrap"},
+            "description": "Up to 60 highlights, notes and questions no page has used yet, newest first."
+          },
+          "scrapCount": {"type": "integer"},
+          "next": {
+            "type": "string",
+            "description": "Send it back as before for older scraps; absent when these are the last."
+          }
         }
       },
       "BookLoans": {
@@ -14352,6 +14679,7 @@
           "goals": {"type": "integer"},
           "shelves": {"type": "integer", "description": "Collections and smart shelves put back."},
           "music": {"type": "integer", "description": "Books and chapters whose chosen music was put back."},
+          "pages": {"type": "integer", "description": "Notebook pages that were put back."},
           "alreadyHere": {"type": "integer"},
           "missingBooks": {"type": "array", "items": {"type": "string"}},
           "unplaced": {"type": "array", "items": {"type": "string"}}
@@ -15233,6 +15561,71 @@
           }
         }
       },
+      "NoteAuthor": {"type": "string", "enum": ["reader", "agent"]},
+      "NoteBlock": {
+        "type": "object",
+        "description": "One block of a page. kind is paragraph, heading, list, ordered, checklist, callout, divider, passage, link, character, table, research, prompt or picture. Show the text of a kind you don't know and keep the block as it is.",
+        "required": ["id", "kind", "text", "author", "revision"],
+        "properties": {
+          "id": {"type": "string"},
+          "kind": {"type": "string"},
+          "text": {"type": "string", "description": "Every block has its words here, whatever its kind."},
+          "depth": {
+            "type": "integer",
+            "description": "How far it is nested under the blocks before it, from 1; absent at the outer level."
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "heading: level. checklist: checked. passage: chapter. link and character: id, the page linked to. table: cells, rows of text. prompt: answer. picture: what draws it."
+          },
+          "spans": {"type": "array", "items": {"$ref": "#/components/schemas/NoteSpan"}},
+          "sources": {"type": "array", "items": {"$ref": "#/components/schemas/NoteSource"}},
+          "author": {
+            "$ref": "#/components/schemas/NoteAuthor",
+            "description": "reader once the reader has written or changed it. Tidying never touches those."
+          },
+          "revision": {"type": "integer", "description": "The page's revision when it last changed."}
+        }
+      },
+      "NoteBlockInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Chosen by the app so it can refer to the block at once. The server makes one when it is absent.",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "kind": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$"},
+          "text": {"type": "string", "maxLength": 20000, "default": ""},
+          "depth": {"type": "integer", "minimum": 0, "maximum": 8},
+          "fields": {"type": "object", "additionalProperties": {}},
+          "spans": {"type": "array", "items": {"$ref": "#/components/schemas/NoteSpan"}},
+          "sources": {"type": "array", "items": {"$ref": "#/components/schemas/NoteSource"}}
+        }
+      },
+      "NoteChangeBlock": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Changes only what is sent. New text without spans clears them, because they count from its start.",
+        "required": ["type", "block"],
+        "properties": {
+          "type": {"type": "string", "pattern": "^change$"},
+          "block": {"type": "string", "maxLength": 64},
+          "kind": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$"},
+          "text": {"type": "string", "maxLength": 20000},
+          "depth": {"type": "integer", "minimum": 0, "maximum": 8},
+          "fields": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "All of them; an empty object clears them."
+          },
+          "spans": {"type": "array", "items": {"$ref": "#/components/schemas/NoteSpan"}},
+          "sources": {"type": "array", "items": {"$ref": "#/components/schemas/NoteSource"}}
+        }
+      },
       "NoteDraft": {
         "type": "object",
         "required": ["id", "bookId", "href", "start", "end", "quote", "body", "createdAt"],
@@ -15254,10 +15647,331 @@
         "required": ["drafts"],
         "properties": {"drafts": {"type": "array", "items": {"$ref": "#/components/schemas/NoteDraft"}}}
       },
+      "NoteInsertBlock": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Adds a block after or before another one, or at the end when neither is given.",
+        "required": ["type", "block"],
+        "properties": {
+          "type": {"type": "string", "pattern": "^insert$"},
+          "block": {"$ref": "#/components/schemas/NoteBlockInput"},
+          "after": {"type": "string", "maxLength": 64},
+          "before": {"type": "string", "maxLength": 64}
+        }
+      },
+      "NoteMoveBlock": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Moves a block after or before another one, or to the end when neither is given.",
+        "required": ["type", "block"],
+        "properties": {
+          "type": {"type": "string", "pattern": "^move$"},
+          "block": {"type": "string", "maxLength": 64},
+          "after": {"type": "string", "maxLength": 64},
+          "before": {"type": "string", "maxLength": 64}
+        }
+      },
+      "NoteOperation": {
+        "description": "One small edit of a page, told apart by type.",
+        "oneOf": [
+          {"$ref": "#/components/schemas/NoteInsertBlock"},
+          {"$ref": "#/components/schemas/NoteChangeBlock"},
+          {"$ref": "#/components/schemas/NoteMoveBlock"},
+          {"$ref": "#/components/schemas/NoteRemoveBlock"},
+          {"$ref": "#/components/schemas/NoteSetTitle"},
+          {"$ref": "#/components/schemas/NoteSetLayout"}
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "insert": "#/components/schemas/NoteInsertBlock",
+            "change": "#/components/schemas/NoteChangeBlock",
+            "move": "#/components/schemas/NoteMoveBlock",
+            "remove": "#/components/schemas/NoteRemoveBlock",
+            "title": "#/components/schemas/NoteSetTitle",
+            "layout": "#/components/schemas/NoteSetLayout"
+          }
+        }
+      },
+      "NotePage": {
+        "type": "object",
+        "required": ["page", "blocks", "links", "linkedFrom"],
+        "properties": {
+          "page": {"$ref": "#/components/schemas/NotePageCard"},
+          "blocks": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NoteBlock"},
+            "description": "In the order they are read."
+          },
+          "links": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NotePageLink"},
+            "description": "The pages this one links to, with their titles as they are now."
+          },
+          "linkedFrom": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NotePageLink"},
+            "description": "The blocks of other pages that link here, up to 100, the most recently changed page first."
+          }
+        }
+      },
+      "NotePageCard": {
+        "type": "object",
+        "description": "A page of the reader's notebook without its blocks. Times are in milliseconds.",
+        "required": ["id", "title", "kind", "layout", "author", "revision", "preview", "createdAt", "updatedAt"],
+        "properties": {
+          "id": {"type": "string"},
+          "title": {"type": "string"},
+          "kind": {
+            "type": "string",
+            "description": "page, idea, person, question, story or book. Show a kind you don't know as a page."
+          },
+          "book": {"type": "string", "description": "The book it belongs to; absent for a page of its own."},
+          "chapter": {
+            "type": "integer",
+            "description": "The earliest chapter its blocks were made from, numbered as in NoteScrap. Absent when no block has one."
+          },
+          "layout": {
+            "type": "string",
+            "description": "How the app lays the page out: plain unless the reader or the agent chose another."
+          },
+          "author": {"$ref": "#/components/schemas/NoteAuthor", "description": "Who made the page."},
+          "revision": {
+            "type": "integer",
+            "description": "Goes up with every change. Send it with the operations made from this copy."
+          },
+          "preview": {"type": "string", "description": "Its first words, up to 200 characters."},
+          "found": {
+            "type": "string",
+            "description": "The line the searched words were found in; absent when only the title matched."
+          },
+          "createdAt": {"type": "integer", "format": "int64"},
+          "updatedAt": {"type": "integer", "format": "int64"}
+        }
+      },
+      "NotePageChange": {
+        "type": "object",
+        "description": "One change, which can be undone as a whole, and what it did across every page it touched.",
+        "required": [
+          "id",
+          "origin",
+          "added",
+          "changed",
+          "moved",
+          "removed",
+          "pagesAdded",
+          "pagesRemoved",
+          "restyled",
+          "pages",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {"type": "string"},
+          "origin": {"$ref": "#/components/schemas/NotePageChangeOrigin"},
+          "summary": {
+            "type": "string",
+            "description": "One line from whoever made it. Absent for the reader's own: say it from the counts."
+          },
+          "added": {"type": "integer"},
+          "changed": {"type": "integer"},
+          "moved": {"type": "integer"},
+          "removed": {"type": "integer"},
+          "pagesAdded": {"type": "integer"},
+          "pagesRemoved": {"type": "integer"},
+          "restyled": {"type": "boolean", "description": "It renamed a page or changed its layout."},
+          "pages": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NotePageTouched"},
+            "description": "Up to 20, the page asked about first."
+          },
+          "createdAt": {"type": "integer", "format": "int64"},
+          "undoneAt": {"type": "integer", "format": "int64"}
+        }
+      },
+      "NotePageChangeOrigin": {
+        "type": "string",
+        "description": "reader by hand, talk aloud, chat when asked in one, tidy by itself.",
+        "enum": ["reader", "talk", "chat", "tidy"]
+      },
+      "NotePageChanged": {
+        "type": "object",
+        "required": ["page", "change", "blocks"],
+        "properties": {
+          "page": {
+            "$ref": "#/components/schemas/NotePageCard",
+            "description": "The page as it is now, with its new revision."
+          },
+          "change": {"$ref": "#/components/schemas/NotePageChange"},
+          "blocks": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NoteBlock"},
+            "description": "The blocks this change added, changed or moved, as they are now, in the page's order."
+          }
+        }
+      },
+      "NotePageConflict": {
+        "type": "object",
+        "description": "Nothing was applied, because something these operations touch has changed since their revision.",
+        "required": ["code", "page", "blocks", "gone"],
+        "properties": {
+          "code": {"type": "string", "description": "notebook_changed"},
+          "page": {"$ref": "#/components/schemas/NotePageCard"},
+          "blocks": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NoteBlock"},
+            "description": "The blocks that changed, as they are now."
+          },
+          "gone": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Blocks the operations name that are no longer on the page."
+          }
+        }
+      },
+      "NotePageEdit": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Operations are applied in order, all or none.",
+        "required": ["operationId", "revision", "operations"],
+        "properties": {
+          "operationId": {
+            "type": "string",
+            "description": "Sending the same one again changes nothing and answers as before.",
+            "pattern": "^[A-Za-z0-9_-]{8,64}$"
+          },
+          "revision": {
+            "type": "integer",
+            "description": "The revision of the page these operations were made from.",
+            "minimum": 1
+          },
+          "operations": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NoteOperation"},
+            "description": "From 1 to 200."
+          }
+        }
+      },
+      "NotePageHistory": {
+        "type": "object",
+        "required": ["changes"],
+        "properties": {
+          "changes": {"type": "array", "items": {"$ref": "#/components/schemas/NotePageChange"}},
+          "next": {
+            "type": "integer",
+            "description": "Send it back as before for older ones; absent on the last page.",
+            "format": "int64"
+          }
+        }
+      },
+      "NotePageInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operationId", "title"],
+        "properties": {
+          "operationId": {
+            "type": "string",
+            "description": "Sending the same one again answers with the page already made.",
+            "pattern": "^[A-Za-z0-9_-]{8,64}$"
+          },
+          "id": {
+            "type": "string",
+            "description": "The new page's id, when the app chooses it.",
+            "pattern": "^[A-Za-z0-9_-]{8,64}$"
+          },
+          "title": {"type": "string", "maxLength": 200},
+          "kind": {"type": "string", "default": "page"},
+          "book": {"type": "string", "maxLength": 64},
+          "layout": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$", "default": "plain"},
+          "blocks": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NoteBlockInput"},
+            "description": "Up to 500 to start with."
+          }
+        }
+      },
+      "NotePageKept": {
+        "type": "object",
+        "description": "Something an undo left alone, because it was changed again afterwards.",
+        "required": ["page", "title", "what", "text"],
+        "properties": {
+          "page": {"type": "string"},
+          "title": {"type": "string"},
+          "what": {"type": "string", "description": "block, title, layout or page."},
+          "block": {"type": "string"},
+          "text": {"type": "string", "description": "Its words now, up to 200 characters; empty when it is gone."}
+        }
+      },
+      "NotePageLink": {
+        "type": "object",
+        "required": ["page", "title", "kind", "block", "text"],
+        "properties": {
+          "page": {"type": "string"},
+          "title": {"type": "string"},
+          "kind": {"type": "string"},
+          "book": {"type": "string"},
+          "block": {"type": "string", "description": "The block that holds the link."},
+          "text": {"type": "string", "description": "That block's words, up to 200 characters."}
+        }
+      },
+      "NotePageTouched": {
+        "type": "object",
+        "required": ["page", "title", "revision"],
+        "properties": {
+          "page": {"type": "string"},
+          "title": {"type": "string"},
+          "revision": {"type": "integer", "description": "The page's revision right after the change."}
+        }
+      },
+      "NotePageUndone": {
+        "type": "object",
+        "required": ["change", "pages", "removed", "kept"],
+        "properties": {
+          "change": {"$ref": "#/components/schemas/NotePageChange"},
+          "pages": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NotePageCard"},
+            "description": "The pages it put back, as they are now."
+          },
+          "removed": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Pages that are gone again because the change had made them."
+          },
+          "kept": {"type": "array", "items": {"$ref": "#/components/schemas/NotePageKept"}}
+        }
+      },
+      "NotePages": {
+        "type": "object",
+        "required": ["pages"],
+        "properties": {
+          "pages": {"type": "array", "items": {"$ref": "#/components/schemas/NotePageCard"}},
+          "next": {"type": "string", "description": "Send it back as before for older pages; absent on the last one."}
+        }
+      },
       "NotePlace": {
         "type": "object",
         "required": ["href", "start", "end"],
         "properties": {"href": {"type": "string"}, "start": {"type": "integer"}, "end": {"type": "integer"}}
+      },
+      "NoteQuestion": {
+        "type": "object",
+        "required": ["page", "title", "block", "text"],
+        "properties": {
+          "page": {"type": "string"},
+          "title": {"type": "string"},
+          "block": {"type": "string"},
+          "text": {"type": "string"},
+          "chapter": {
+            "type": "integer",
+            "description": "The earliest chapter the question was made from, otherwise its page's. Absent when neither has one."
+          }
+        }
+      },
+      "NoteRemoveBlock": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "block"],
+        "properties": {"type": {"type": "string", "pattern": "^remove$"}, "block": {"type": "string", "maxLength": 64}}
       },
       "NoteRestore": {
         "type": "object",
@@ -15296,6 +16010,22 @@
         "required": ["revisions"],
         "properties": {"revisions": {"type": "array", "items": {"$ref": "#/components/schemas/NoteRevision"}}}
       },
+      "NoteScrap": {
+        "type": "object",
+        "required": ["id", "kind", "quote", "text", "createdAt"],
+        "properties": {
+          "id": {"type": "string", "description": "The highlight's or note's id, or the message's for a question."},
+          "kind": {"type": "string", "description": "highlight, note or question."},
+          "quote": {"type": "string", "description": "The words of the book; empty for a question."},
+          "text": {"type": "string", "description": "What the reader wrote or asked; empty for a highlight."},
+          "chapter": {"type": "integer", "description": "The chapter's number, counted from the start of the book."},
+          "href": {"type": "string"},
+          "start": {"type": "integer"},
+          "end": {"type": "integer"},
+          "thread": {"type": "string", "description": "With question: the chat it was asked in."},
+          "createdAt": {"type": "integer", "description": "In milliseconds.", "format": "int64"}
+        }
+      },
       "NoteSearchHit": {
         "type": "object",
         "required": ["noteId", "editionId", "href", "question", "quote", "reflection", "revision"],
@@ -15307,6 +16037,56 @@
           "quote": {"type": "string"},
           "reflection": {"type": "string"},
           "revision": {"type": "integer"}
+        }
+      },
+      "NoteSetLayout": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "layout"],
+        "properties": {
+          "type": {"type": "string", "pattern": "^layout$"},
+          "layout": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}
+        }
+      },
+      "NoteSetTitle": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "title"],
+        "properties": {"type": {"type": "string", "pattern": "^title$"}, "title": {"type": "string", "maxLength": 200}}
+      },
+      "NoteSource": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "What a block was made from: a highlight or note, a question asked in a chat, or a passage.",
+        "required": ["kind"],
+        "properties": {
+          "kind": {"type": "string", "description": "note, message or passage."},
+          "id": {"type": "string", "description": "The highlight, note or message.", "maxLength": 64},
+          "thread": {"type": "string", "description": "With message: its chat.", "maxLength": 64},
+          "book": {"type": "string", "maxLength": 64},
+          "edition": {"type": "string", "maxLength": 64},
+          "href": {"type": "string", "maxLength": 2048},
+          "start": {"type": "integer", "minimum": 0},
+          "end": {"type": "integer", "minimum": 0},
+          "chapter": {
+            "type": "integer",
+            "description": "The chapter's number, counted from the start of the book.",
+            "minimum": 0
+          }
+        }
+      },
+      "NoteSpan": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Words up to end, counted in UTF-16 units from the start of the text, and how they look.",
+        "required": ["end"],
+        "properties": {
+          "end": {"type": "integer", "minimum": 0},
+          "marks": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "bold, italic, underline, strikethrough and code are true; href is a web address, or wordperch:page/ and a page's id."
+          }
         }
       },
       "NoteSpot": {
@@ -15338,6 +16118,45 @@
         "type": "object",
         "required": ["suggestions"],
         "properties": {"suggestions": {"type": "array", "items": {"$ref": "#/components/schemas/NoteSuggestion"}}}
+      },
+      "NotebookBook": {
+        "type": "object",
+        "required": ["book", "title", "pages", "notes", "updatedAt"],
+        "properties": {
+          "book": {"type": "string"},
+          "title": {"type": "string"},
+          "pages": {"type": "integer"},
+          "notes": {"type": "integer", "description": "Highlights and notes, filed or not."},
+          "updatedAt": {"type": "integer", "format": "int64"}
+        }
+      },
+      "NotebookHome": {
+        "type": "object",
+        "description": "What the Notes tab opens with.",
+        "required": ["recent", "books"],
+        "properties": {
+          "recent": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NotePageCard"},
+            "description": "Up to 12 pages, the most recently changed first."
+          },
+          "books": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NotebookBook"},
+            "description": "A journal for each book with a page, highlight or note, newest first, up to 100."
+          },
+          "worthKnowing": {"$ref": "#/components/schemas/NotebookInsight"}
+        }
+      },
+      "NotebookInsight": {
+        "type": "object",
+        "description": "One thing worth knowing, found the last time the notes were tidied. Undoing that takes it away.",
+        "required": ["text", "change", "page"],
+        "properties": {
+          "text": {"type": "string"},
+          "change": {"type": "string"},
+          "page": {"type": "string", "description": "The page it is about."}
+        }
       },
       "NotebookPage": {
         "type": "object",

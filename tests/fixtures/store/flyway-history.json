@@ -106,6 +106,7 @@
     {"installed_rank": 104, "version": "115", "description": "note author", "type": "SQL", "script": "V115__note_author.sql", "checksum": 1459208050, "success": true},
     {"installed_rank": 105, "version": "116", "description": "listing age limit", "type": "SQL", "script": "V116__listing_age_limit.sql", "checksum": -878593632, "success": true},
     {"installed_rank": 106, "version": "117", "description": "telemetry", "type": "SQL", "script": "V117__telemetry.sql", "checksum": -709589635, "success": true},
-    {"installed_rank": 107, "version": "118", "description": "backup storage", "type": "SQL", "script": "V118__backup_storage.sql", "checksum": 282098849, "success": true}
+    {"installed_rank": 107, "version": "118", "description": "backup storage", "type": "SQL", "script": "V118__backup_storage.sql", "checksum": 282098849, "success": true},
+    {"installed_rank": 108, "version": "122", "description": "notebook pages", "type": "SQL", "script": "V122__notebook_pages.sql", "checksum": 1032827593, "success": true}
   ]
 }

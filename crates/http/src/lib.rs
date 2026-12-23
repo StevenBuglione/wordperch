@@ -5,6 +5,7 @@ pub mod hosts;
 
 pub mod api;
 mod mimes;
+mod notebook;
 mod opds;
 mod query;
 mod reader;
@@ -258,6 +259,7 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type Music: wordperch_music_api::Folders<wordperch_store::Sqlite>
         + wordperch_music_api::Access<wordperch_store::Sqlite>
         + wordperch_music_api::Places<wordperch_store::Sqlite>;
+    type Notebook: wordperch_notebook_api::Notebook<wordperch_store::Sqlite>;
     type SpeechChoices: wordperch_speech_api::Choices<wordperch_store::Sqlite>;
     type SpeechConnect: wordperch_speech_api::Connect;
     type VoiceChoices: wordperch_voice_api::Choices<wordperch_store::Sqlite>;
@@ -416,6 +418,7 @@ impl Services for Tested {
     type PluginRegistries = wordperch_plugins::registry::Registries;
     type PluginMarket = wordperch_plugins::market::Market;
     type Music = wordperch_music::Music;
+    type Notebook = wordperch_notebook::Notebook;
     type SpeechChoices = wordperch_speech::Speech;
     type SpeechConnect = wordperch_speech::Speech;
     type VoiceChoices = wordperch_intelligence::Intelligence;

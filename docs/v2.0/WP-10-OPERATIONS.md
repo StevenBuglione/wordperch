@@ -186,7 +186,7 @@ Prefer a forward fix: build and promote a higher build number. Readers keep ever
    ```
 
    Its summary counts what it applied, what it kept because the restored server had a newer value, what it removed and what it skipped. For each thing a reader changed on both servers, the version saved later wins. A place compares save time then revision, a note compares its update time then revision, and study state and flashcard reviews compare their revision. A removal applies only where the row is still exactly as it was in the snapshot. Rows for a reader, book or edition the restored server does not know are skipped and named. Connect or rescan the library, then run the import again. It is safe to repeat. It refuses a file from another installation.
-5. **Check before readers resume.** Confirm readiness, then check each reader's places, notes and bookmarks. Readers sign in again, and TVs pair again. Re-link vault entries changed since the snapshot, and redo preferences, inbox replies and Intelligence history from that time, because the file does not carry them.
+5. **Check before readers resume.** Confirm readiness, then check each reader's places, notes and bookmarks. Readers sign in again, and TVs pair again. Re-link vault entries changed since the snapshot, and redo preferences, inbox replies, notebook pages and Intelligence history from that time, because the file does not carry them.
 
 `import-writes` needs a build that has the command. Builds made before December 14, 2026 do not. To roll back to one of those, restore with it and run the import with a newer build that knows the restored schema.
 

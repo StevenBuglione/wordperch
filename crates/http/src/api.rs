@@ -47,6 +47,7 @@ mod marketplace;
 mod mcp;
 mod metadata;
 mod music;
+mod note_pages;
 mod oidc;
 mod opds;
 mod owner;
@@ -346,6 +347,22 @@ impl<S: Services> Api<S> {
         use wordperch_intelligence_api::threads::Threads as _;
         if let Some(threads) = self.threads.get() {
             let changed = wordperch_intelligence_api::tasks::model::Event::Space(book.to_owned());
+            threads.tasks().announce(reader, changed);
+        }
+    }
+
+    fn pages_changed(&self, reader: &str, change: &str, pages: Vec<(String, i64)>) {
+        use wordperch_intelligence_api::tasks::store::Tasks as _;
+        use wordperch_intelligence_api::threads::Threads as _;
+        let Some(threads) = self.threads.get() else {
+            return;
+        };
+        for (page, revision) in pages {
+            let changed = wordperch_intelligence_api::tasks::model::Event::Notebook {
+                page,
+                revision,
+                change: change.to_owned(),
+            };
             threads.tasks().announce(reader, changed);
         }
     }

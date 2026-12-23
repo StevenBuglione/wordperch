@@ -3335,7 +3335,8 @@ enum AiTaskEventType {
   ping('ping'),
   thread('thread'),
   message('message'),
-  space('space');
+  space('space'),
+  notebook('notebook');
 
   const AiTaskEventType(this.wire);
   final String wire;
@@ -3376,6 +3377,9 @@ final class AiTaskEvent {
     this.thread,
     this.message,
     this.book,
+    this.page,
+    this.revision,
+    this.change,
   });
 
   factory AiTaskEvent.fromJson(Json json) => AiTaskEvent(
@@ -3390,6 +3394,9 @@ final class AiTaskEvent {
     thread: switch (json['thread']) { null => null, final v => AiThread.fromJson(v as Json) },
     message: switch (json['message']) { null => null, final v => AiMessage.fromJson(v as Json) },
     book: switch (json['book']) { null => null, final v => v as String },
+    page: switch (json['page']) { null => null, final v => v as String },
+    revision: switch (json['revision']) { null => null, final v => (v as num).toInt() },
+    change: switch (json['change']) { null => null, final v => v as String },
   );
 
   final AiTaskEventType type;
@@ -3403,6 +3410,9 @@ final class AiTaskEvent {
   final AiThread? thread;
   final AiMessage? message;
   final String? book;
+  final String? page;
+  final int? revision;
+  final String? change;
 
   Json toJson() => {
     'type': type.toJson(),
@@ -3416,6 +3426,9 @@ final class AiTaskEvent {
     if (thread != null) 'thread': thread!.toJson(),
     if (message != null) 'message': message!.toJson(),
     if (book != null) 'book': book!,
+    if (page != null) 'page': page!,
+    if (revision != null) 'revision': revision!,
+    if (change != null) 'change': change!,
   };
 }
 
@@ -5362,6 +5375,50 @@ final class BookHistory {
     if (lastRead != null) 'lastRead': lastRead!,
     if (startedDay != null) 'startedDay': startedDay!,
     if (finishDays != null) 'finishDays': finishDays!,
+  };
+}
+
+final class BookJournal {
+  const BookJournal({
+    required this.book,
+    required this.title,
+    required this.pages,
+    required this.pageCount,
+    required this.questions,
+    required this.scraps,
+    required this.scrapCount,
+    this.next,
+  });
+
+  factory BookJournal.fromJson(Json json) => BookJournal(
+    book: switch (json['book']) { final v? => v as String, _ => throw const FormatException('book') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    pages: switch (json['pages']) { final v? => [for (final e in v as List) NotePageCard.fromJson(e as Json)], _ => throw const FormatException('pages') },
+    pageCount: switch (json['pageCount']) { final v? => (v as num).toInt(), _ => throw const FormatException('pageCount') },
+    questions: switch (json['questions']) { final v? => [for (final e in v as List) NoteQuestion.fromJson(e as Json)], _ => throw const FormatException('questions') },
+    scraps: switch (json['scraps']) { final v? => [for (final e in v as List) NoteScrap.fromJson(e as Json)], _ => throw const FormatException('scraps') },
+    scrapCount: switch (json['scrapCount']) { final v? => (v as num).toInt(), _ => throw const FormatException('scrapCount') },
+    next: switch (json['next']) { null => null, final v => v as String },
+  );
+
+  final String book;
+  final String title;
+  final List<NotePageCard> pages;
+  final int pageCount;
+  final List<NoteQuestion> questions;
+  final List<NoteScrap> scraps;
+  final int scrapCount;
+  final String? next;
+
+  Json toJson() => {
+    'book': book,
+    'title': title,
+    'pages': [for (final e in pages) e.toJson()],
+    'pageCount': pageCount,
+    'questions': [for (final e in questions) e.toJson()],
+    'scraps': [for (final e in scraps) e.toJson()],
+    'scrapCount': scrapCount,
+    if (next != null) 'next': next!,
   };
 }
 
@@ -9228,6 +9285,7 @@ final class ImportReport {
     this.goals,
     this.shelves,
     this.music,
+    this.pages,
     this.alreadyHere,
     this.missingBooks,
     this.unplaced,
@@ -9245,6 +9303,7 @@ final class ImportReport {
     goals: switch (json['goals']) { null => null, final v => (v as num).toInt() },
     shelves: switch (json['shelves']) { null => null, final v => (v as num).toInt() },
     music: switch (json['music']) { null => null, final v => (v as num).toInt() },
+    pages: switch (json['pages']) { null => null, final v => (v as num).toInt() },
     alreadyHere: switch (json['alreadyHere']) { null => null, final v => (v as num).toInt() },
     missingBooks: switch (json['missingBooks']) { null => null, final v => [for (final e in v as List) e as String] },
     unplaced: switch (json['unplaced']) { null => null, final v => [for (final e in v as List) e as String] },
@@ -9261,6 +9320,7 @@ final class ImportReport {
   final int? goals;
   final int? shelves;
   final int? music;
+  final int? pages;
   final int? alreadyHere;
   final List<String>? missingBooks;
   final List<String>? unplaced;
@@ -9277,6 +9337,7 @@ final class ImportReport {
     if (goals != null) 'goals': goals!,
     if (shelves != null) 'shelves': shelves!,
     if (music != null) 'music': music!,
+    if (pages != null) 'pages': pages!,
     if (alreadyHere != null) 'alreadyHere': alreadyHere!,
     if (missingBooks != null) 'missingBooks': missingBooks!,
     if (unplaced != null) 'unplaced': unplaced!,
@@ -11335,6 +11396,153 @@ final class NextIssue {
   };
 }
 
+enum NoteAuthor {
+  reader('reader'),
+  agent('agent');
+
+  const NoteAuthor(this.wire);
+  final String wire;
+
+  static NoteAuthor fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown NoteAuthor: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class NoteBlock {
+  const NoteBlock({
+    required this.id,
+    required this.kind,
+    required this.text,
+    this.depth,
+    this.fields,
+    this.spans,
+    this.sources,
+    required this.author,
+    required this.revision,
+  });
+
+  factory NoteBlock.fromJson(Json json) => NoteBlock(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+    depth: switch (json['depth']) { null => null, final v => (v as num).toInt() },
+    fields: switch (json['fields']) { null => null, final v => {for (final e in (v as Map).entries) e.key as String: e.value as Object} },
+    spans: switch (json['spans']) { null => null, final v => [for (final e in v as List) NoteSpan.fromJson(e as Json)] },
+    sources: switch (json['sources']) { null => null, final v => [for (final e in v as List) NoteSource.fromJson(e as Json)] },
+    author: switch (json['author']) { final v? => NoteAuthor.fromJson(v), _ => throw const FormatException('author') },
+    revision: switch (json['revision']) { final v? => (v as num).toInt(), _ => throw const FormatException('revision') },
+  );
+
+  final String id;
+  final String kind;
+  final String text;
+  final int? depth;
+  final Map<String, Object>? fields;
+  final List<NoteSpan>? spans;
+  final List<NoteSource>? sources;
+  final NoteAuthor author;
+  final int revision;
+
+  Json toJson() => {
+    'id': id,
+    'kind': kind,
+    'text': text,
+    if (depth != null) 'depth': depth!,
+    if (fields != null) 'fields': fields!,
+    if (spans != null) 'spans': [for (final e in spans!) e.toJson()],
+    if (sources != null) 'sources': [for (final e in sources!) e.toJson()],
+    'author': author.toJson(),
+    'revision': revision,
+  };
+}
+
+final class NoteBlockInput {
+  const NoteBlockInput({
+    this.id,
+    required this.kind,
+    this.text = '',
+    this.depth,
+    this.fields,
+    this.spans,
+    this.sources,
+  });
+
+  factory NoteBlockInput.fromJson(Json json) => NoteBlockInput(
+    id: switch (json['id']) { null => null, final v => v as String },
+    kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
+    text: switch (json['text']) { null => '', final v => v as String },
+    depth: switch (json['depth']) { null => null, final v => (v as num).toInt() },
+    fields: switch (json['fields']) { null => null, final v => {for (final e in (v as Map).entries) e.key as String: e.value as Object} },
+    spans: switch (json['spans']) { null => null, final v => [for (final e in v as List) NoteSpan.fromJson(e as Json)] },
+    sources: switch (json['sources']) { null => null, final v => [for (final e in v as List) NoteSource.fromJson(e as Json)] },
+  );
+
+  final String? id;
+  final String kind;
+  final String text;
+  final int? depth;
+  final Map<String, Object>? fields;
+  final List<NoteSpan>? spans;
+  final List<NoteSource>? sources;
+
+  Json toJson() => {
+    if (id != null) 'id': id!,
+    'kind': kind,
+    'text': text,
+    if (depth != null) 'depth': depth!,
+    if (fields != null) 'fields': fields!,
+    if (spans != null) 'spans': [for (final e in spans!) e.toJson()],
+    if (sources != null) 'sources': [for (final e in sources!) e.toJson()],
+  };
+}
+
+final class NoteChangeBlock extends NoteOperation {
+  const NoteChangeBlock({
+    required this.block,
+    this.kind,
+    this.text,
+    this.depth,
+    this.fields,
+    this.spans,
+    this.sources,
+  });
+
+  factory NoteChangeBlock.fromJson(Json json) => json['type'] != 'change'
+      ? throw const FormatException('type')
+      : NoteChangeBlock(
+    block: switch (json['block']) { final v? => v as String, _ => throw const FormatException('block') },
+    kind: switch (json['kind']) { null => null, final v => v as String },
+    text: switch (json['text']) { null => null, final v => v as String },
+    depth: switch (json['depth']) { null => null, final v => (v as num).toInt() },
+    fields: switch (json['fields']) { null => null, final v => {for (final e in (v as Map).entries) e.key as String: e.value as Object} },
+    spans: switch (json['spans']) { null => null, final v => [for (final e in v as List) NoteSpan.fromJson(e as Json)] },
+    sources: switch (json['sources']) { null => null, final v => [for (final e in v as List) NoteSource.fromJson(e as Json)] },
+  );
+
+  final String block;
+  final String? kind;
+  final String? text;
+  final int? depth;
+  final Map<String, Object>? fields;
+  final List<NoteSpan>? spans;
+  final List<NoteSource>? sources;
+
+  @override
+  Json toJson() => {
+    'type': 'change',
+    'block': block,
+    if (kind != null) 'kind': kind!,
+    if (text != null) 'text': text!,
+    if (depth != null) 'depth': depth!,
+    if (fields != null) 'fields': fields!,
+    if (spans != null) 'spans': [for (final e in spans!) e.toJson()],
+    if (sources != null) 'sources': [for (final e in sources!) e.toJson()],
+  };
+}
+
 final class NoteDraft {
   const NoteDraft({
     required this.id,
@@ -11403,6 +11611,523 @@ final class NoteDrafts {
   };
 }
 
+final class NoteInsertBlock extends NoteOperation {
+  const NoteInsertBlock({
+    required this.block,
+    this.after,
+    this.before,
+  });
+
+  factory NoteInsertBlock.fromJson(Json json) => json['type'] != 'insert'
+      ? throw const FormatException('type')
+      : NoteInsertBlock(
+    block: switch (json['block']) { final v? => NoteBlockInput.fromJson(v as Json), _ => throw const FormatException('block') },
+    after: switch (json['after']) { null => null, final v => v as String },
+    before: switch (json['before']) { null => null, final v => v as String },
+  );
+
+  final NoteBlockInput block;
+  final String? after;
+  final String? before;
+
+  @override
+  Json toJson() => {
+    'type': 'insert',
+    'block': block.toJson(),
+    if (after != null) 'after': after!,
+    if (before != null) 'before': before!,
+  };
+}
+
+final class NoteMoveBlock extends NoteOperation {
+  const NoteMoveBlock({
+    required this.block,
+    this.after,
+    this.before,
+  });
+
+  factory NoteMoveBlock.fromJson(Json json) => json['type'] != 'move'
+      ? throw const FormatException('type')
+      : NoteMoveBlock(
+    block: switch (json['block']) { final v? => v as String, _ => throw const FormatException('block') },
+    after: switch (json['after']) { null => null, final v => v as String },
+    before: switch (json['before']) { null => null, final v => v as String },
+  );
+
+  final String block;
+  final String? after;
+  final String? before;
+
+  @override
+  Json toJson() => {
+    'type': 'move',
+    'block': block,
+    if (after != null) 'after': after!,
+    if (before != null) 'before': before!,
+  };
+}
+
+sealed class NoteOperation {
+  const NoteOperation();
+
+  factory NoteOperation.fromJson(Json json) => switch (json['type']) {
+    'insert' => NoteInsertBlock.fromJson(json),
+    'change' => NoteChangeBlock.fromJson(json),
+    'move' => NoteMoveBlock.fromJson(json),
+    'remove' => NoteRemoveBlock.fromJson(json),
+    'title' => NoteSetTitle.fromJson(json),
+    'layout' => NoteSetLayout.fromJson(json),
+    final v => throw FormatException('Unknown NoteOperation: $v'),
+  };
+
+  Json toJson();
+}
+
+final class NotePage {
+  const NotePage({
+    required this.page,
+    required this.blocks,
+    required this.links,
+    required this.linkedFrom,
+  });
+
+  factory NotePage.fromJson(Json json) => NotePage(
+    page: switch (json['page']) { final v? => NotePageCard.fromJson(v as Json), _ => throw const FormatException('page') },
+    blocks: switch (json['blocks']) { final v? => [for (final e in v as List) NoteBlock.fromJson(e as Json)], _ => throw const FormatException('blocks') },
+    links: switch (json['links']) { final v? => [for (final e in v as List) NotePageLink.fromJson(e as Json)], _ => throw const FormatException('links') },
+    linkedFrom: switch (json['linkedFrom']) { final v? => [for (final e in v as List) NotePageLink.fromJson(e as Json)], _ => throw const FormatException('linkedFrom') },
+  );
+
+  final NotePageCard page;
+  final List<NoteBlock> blocks;
+  final List<NotePageLink> links;
+  final List<NotePageLink> linkedFrom;
+
+  Json toJson() => {
+    'page': page.toJson(),
+    'blocks': [for (final e in blocks) e.toJson()],
+    'links': [for (final e in links) e.toJson()],
+    'linkedFrom': [for (final e in linkedFrom) e.toJson()],
+  };
+}
+
+final class NotePageCard {
+  const NotePageCard({
+    required this.id,
+    required this.title,
+    required this.kind,
+    this.book,
+    this.chapter,
+    required this.layout,
+    required this.author,
+    required this.revision,
+    required this.preview,
+    this.found,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory NotePageCard.fromJson(Json json) => NotePageCard(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
+    book: switch (json['book']) { null => null, final v => v as String },
+    chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
+    layout: switch (json['layout']) { final v? => v as String, _ => throw const FormatException('layout') },
+    author: switch (json['author']) { final v? => NoteAuthor.fromJson(v), _ => throw const FormatException('author') },
+    revision: switch (json['revision']) { final v? => (v as num).toInt(), _ => throw const FormatException('revision') },
+    preview: switch (json['preview']) { final v? => v as String, _ => throw const FormatException('preview') },
+    found: switch (json['found']) { null => null, final v => v as String },
+    createdAt: switch (json['createdAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('createdAt') },
+    updatedAt: switch (json['updatedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('updatedAt') },
+  );
+
+  final String id;
+  final String title;
+  final String kind;
+  final String? book;
+  final int? chapter;
+  final String layout;
+  final NoteAuthor author;
+  final int revision;
+  final String preview;
+  final String? found;
+  final int createdAt;
+  final int updatedAt;
+
+  Json toJson() => {
+    'id': id,
+    'title': title,
+    'kind': kind,
+    if (book != null) 'book': book!,
+    if (chapter != null) 'chapter': chapter!,
+    'layout': layout,
+    'author': author.toJson(),
+    'revision': revision,
+    'preview': preview,
+    if (found != null) 'found': found!,
+    'createdAt': createdAt,
+    'updatedAt': updatedAt,
+  };
+}
+
+final class NotePageChange {
+  const NotePageChange({
+    required this.id,
+    required this.origin,
+    this.summary,
+    required this.added,
+    required this.changed,
+    required this.moved,
+    required this.removed,
+    required this.pagesAdded,
+    required this.pagesRemoved,
+    required this.restyled,
+    required this.pages,
+    required this.createdAt,
+    this.undoneAt,
+  });
+
+  factory NotePageChange.fromJson(Json json) => NotePageChange(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    origin: switch (json['origin']) { final v? => NotePageChangeOrigin.fromJson(v), _ => throw const FormatException('origin') },
+    summary: switch (json['summary']) { null => null, final v => v as String },
+    added: switch (json['added']) { final v? => (v as num).toInt(), _ => throw const FormatException('added') },
+    changed: switch (json['changed']) { final v? => (v as num).toInt(), _ => throw const FormatException('changed') },
+    moved: switch (json['moved']) { final v? => (v as num).toInt(), _ => throw const FormatException('moved') },
+    removed: switch (json['removed']) { final v? => (v as num).toInt(), _ => throw const FormatException('removed') },
+    pagesAdded: switch (json['pagesAdded']) { final v? => (v as num).toInt(), _ => throw const FormatException('pagesAdded') },
+    pagesRemoved: switch (json['pagesRemoved']) { final v? => (v as num).toInt(), _ => throw const FormatException('pagesRemoved') },
+    restyled: switch (json['restyled']) { final v? => v as bool, _ => throw const FormatException('restyled') },
+    pages: switch (json['pages']) { final v? => [for (final e in v as List) NotePageTouched.fromJson(e as Json)], _ => throw const FormatException('pages') },
+    createdAt: switch (json['createdAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('createdAt') },
+    undoneAt: switch (json['undoneAt']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String id;
+  final NotePageChangeOrigin origin;
+  final String? summary;
+  final int added;
+  final int changed;
+  final int moved;
+  final int removed;
+  final int pagesAdded;
+  final int pagesRemoved;
+  final bool restyled;
+  final List<NotePageTouched> pages;
+  final int createdAt;
+  final int? undoneAt;
+
+  Json toJson() => {
+    'id': id,
+    'origin': origin.toJson(),
+    if (summary != null) 'summary': summary!,
+    'added': added,
+    'changed': changed,
+    'moved': moved,
+    'removed': removed,
+    'pagesAdded': pagesAdded,
+    'pagesRemoved': pagesRemoved,
+    'restyled': restyled,
+    'pages': [for (final e in pages) e.toJson()],
+    'createdAt': createdAt,
+    if (undoneAt != null) 'undoneAt': undoneAt!,
+  };
+}
+
+enum NotePageChangeOrigin {
+  reader('reader'),
+  talk('talk'),
+  chat('chat'),
+  tidy('tidy');
+
+  const NotePageChangeOrigin(this.wire);
+  final String wire;
+
+  static NotePageChangeOrigin fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown NotePageChangeOrigin: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class NotePageChanged {
+  const NotePageChanged({
+    required this.page,
+    required this.change,
+    required this.blocks,
+  });
+
+  factory NotePageChanged.fromJson(Json json) => NotePageChanged(
+    page: switch (json['page']) { final v? => NotePageCard.fromJson(v as Json), _ => throw const FormatException('page') },
+    change: switch (json['change']) { final v? => NotePageChange.fromJson(v as Json), _ => throw const FormatException('change') },
+    blocks: switch (json['blocks']) { final v? => [for (final e in v as List) NoteBlock.fromJson(e as Json)], _ => throw const FormatException('blocks') },
+  );
+
+  final NotePageCard page;
+  final NotePageChange change;
+  final List<NoteBlock> blocks;
+
+  Json toJson() => {
+    'page': page.toJson(),
+    'change': change.toJson(),
+    'blocks': [for (final e in blocks) e.toJson()],
+  };
+}
+
+final class NotePageConflict {
+  const NotePageConflict({
+    required this.code,
+    required this.page,
+    required this.blocks,
+    required this.gone,
+  });
+
+  factory NotePageConflict.fromJson(Json json) => NotePageConflict(
+    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
+    page: switch (json['page']) { final v? => NotePageCard.fromJson(v as Json), _ => throw const FormatException('page') },
+    blocks: switch (json['blocks']) { final v? => [for (final e in v as List) NoteBlock.fromJson(e as Json)], _ => throw const FormatException('blocks') },
+    gone: switch (json['gone']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('gone') },
+  );
+
+  final String code;
+  final NotePageCard page;
+  final List<NoteBlock> blocks;
+  final List<String> gone;
+
+  Json toJson() => {
+    'code': code,
+    'page': page.toJson(),
+    'blocks': [for (final e in blocks) e.toJson()],
+    'gone': gone,
+  };
+}
+
+final class NotePageEdit {
+  const NotePageEdit({
+    required this.operationId,
+    required this.revision,
+    required this.operations,
+  });
+
+  factory NotePageEdit.fromJson(Json json) => NotePageEdit(
+    operationId: switch (json['operationId']) { final v? => v as String, _ => throw const FormatException('operationId') },
+    revision: switch (json['revision']) { final v? => (v as num).toInt(), _ => throw const FormatException('revision') },
+    operations: switch (json['operations']) { final v? => [for (final e in v as List) NoteOperation.fromJson(e as Json)], _ => throw const FormatException('operations') },
+  );
+
+  final String operationId;
+  final int revision;
+  final List<NoteOperation> operations;
+
+  Json toJson() => {
+    'operationId': operationId,
+    'revision': revision,
+    'operations': [for (final e in operations) e.toJson()],
+  };
+}
+
+final class NotePageHistory {
+  const NotePageHistory({
+    required this.changes,
+    this.next,
+  });
+
+  factory NotePageHistory.fromJson(Json json) => NotePageHistory(
+    changes: switch (json['changes']) { final v? => [for (final e in v as List) NotePageChange.fromJson(e as Json)], _ => throw const FormatException('changes') },
+    next: switch (json['next']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final List<NotePageChange> changes;
+  final int? next;
+
+  Json toJson() => {
+    'changes': [for (final e in changes) e.toJson()],
+    if (next != null) 'next': next!,
+  };
+}
+
+final class NotePageInput {
+  const NotePageInput({
+    required this.operationId,
+    this.id,
+    required this.title,
+    this.kind = 'page',
+    this.book,
+    this.layout = 'plain',
+    this.blocks,
+  });
+
+  factory NotePageInput.fromJson(Json json) => NotePageInput(
+    operationId: switch (json['operationId']) { final v? => v as String, _ => throw const FormatException('operationId') },
+    id: switch (json['id']) { null => null, final v => v as String },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    kind: switch (json['kind']) { null => 'page', final v => v as String },
+    book: switch (json['book']) { null => null, final v => v as String },
+    layout: switch (json['layout']) { null => 'plain', final v => v as String },
+    blocks: switch (json['blocks']) { null => null, final v => [for (final e in v as List) NoteBlockInput.fromJson(e as Json)] },
+  );
+
+  final String operationId;
+  final String? id;
+  final String title;
+  final String kind;
+  final String? book;
+  final String layout;
+  final List<NoteBlockInput>? blocks;
+
+  Json toJson() => {
+    'operationId': operationId,
+    if (id != null) 'id': id!,
+    'title': title,
+    'kind': kind,
+    if (book != null) 'book': book!,
+    'layout': layout,
+    if (blocks != null) 'blocks': [for (final e in blocks!) e.toJson()],
+  };
+}
+
+final class NotePageKept {
+  const NotePageKept({
+    required this.page,
+    required this.title,
+    required this.what,
+    this.block,
+    required this.text,
+  });
+
+  factory NotePageKept.fromJson(Json json) => NotePageKept(
+    page: switch (json['page']) { final v? => v as String, _ => throw const FormatException('page') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    what: switch (json['what']) { final v? => v as String, _ => throw const FormatException('what') },
+    block: switch (json['block']) { null => null, final v => v as String },
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+  );
+
+  final String page;
+  final String title;
+  final String what;
+  final String? block;
+  final String text;
+
+  Json toJson() => {
+    'page': page,
+    'title': title,
+    'what': what,
+    if (block != null) 'block': block!,
+    'text': text,
+  };
+}
+
+final class NotePageLink {
+  const NotePageLink({
+    required this.page,
+    required this.title,
+    required this.kind,
+    this.book,
+    required this.block,
+    required this.text,
+  });
+
+  factory NotePageLink.fromJson(Json json) => NotePageLink(
+    page: switch (json['page']) { final v? => v as String, _ => throw const FormatException('page') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
+    book: switch (json['book']) { null => null, final v => v as String },
+    block: switch (json['block']) { final v? => v as String, _ => throw const FormatException('block') },
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+  );
+
+  final String page;
+  final String title;
+  final String kind;
+  final String? book;
+  final String block;
+  final String text;
+
+  Json toJson() => {
+    'page': page,
+    'title': title,
+    'kind': kind,
+    if (book != null) 'book': book!,
+    'block': block,
+    'text': text,
+  };
+}
+
+final class NotePageTouched {
+  const NotePageTouched({
+    required this.page,
+    required this.title,
+    required this.revision,
+  });
+
+  factory NotePageTouched.fromJson(Json json) => NotePageTouched(
+    page: switch (json['page']) { final v? => v as String, _ => throw const FormatException('page') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    revision: switch (json['revision']) { final v? => (v as num).toInt(), _ => throw const FormatException('revision') },
+  );
+
+  final String page;
+  final String title;
+  final int revision;
+
+  Json toJson() => {
+    'page': page,
+    'title': title,
+    'revision': revision,
+  };
+}
+
+final class NotePageUndone {
+  const NotePageUndone({
+    required this.change,
+    required this.pages,
+    required this.removed,
+    required this.kept,
+  });
+
+  factory NotePageUndone.fromJson(Json json) => NotePageUndone(
+    change: switch (json['change']) { final v? => NotePageChange.fromJson(v as Json), _ => throw const FormatException('change') },
+    pages: switch (json['pages']) { final v? => [for (final e in v as List) NotePageCard.fromJson(e as Json)], _ => throw const FormatException('pages') },
+    removed: switch (json['removed']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('removed') },
+    kept: switch (json['kept']) { final v? => [for (final e in v as List) NotePageKept.fromJson(e as Json)], _ => throw const FormatException('kept') },
+  );
+
+  final NotePageChange change;
+  final List<NotePageCard> pages;
+  final List<String> removed;
+  final List<NotePageKept> kept;
+
+  Json toJson() => {
+    'change': change.toJson(),
+    'pages': [for (final e in pages) e.toJson()],
+    'removed': removed,
+    'kept': [for (final e in kept) e.toJson()],
+  };
+}
+
+final class NotePages {
+  const NotePages({
+    required this.pages,
+    this.next,
+  });
+
+  factory NotePages.fromJson(Json json) => NotePages(
+    pages: switch (json['pages']) { final v? => [for (final e in v as List) NotePageCard.fromJson(e as Json)], _ => throw const FormatException('pages') },
+    next: switch (json['next']) { null => null, final v => v as String },
+  );
+
+  final List<NotePageCard> pages;
+  final String? next;
+
+  Json toJson() => {
+    'pages': [for (final e in pages) e.toJson()],
+    if (next != null) 'next': next!,
+  };
+}
+
 final class NotePlace {
   const NotePlace({
     required this.href,
@@ -11424,6 +12149,58 @@ final class NotePlace {
     'href': href,
     'start': start,
     'end': end,
+  };
+}
+
+final class NoteQuestion {
+  const NoteQuestion({
+    required this.page,
+    required this.title,
+    required this.block,
+    required this.text,
+    this.chapter,
+  });
+
+  factory NoteQuestion.fromJson(Json json) => NoteQuestion(
+    page: switch (json['page']) { final v? => v as String, _ => throw const FormatException('page') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    block: switch (json['block']) { final v? => v as String, _ => throw const FormatException('block') },
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+    chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String page;
+  final String title;
+  final String block;
+  final String text;
+  final int? chapter;
+
+  Json toJson() => {
+    'page': page,
+    'title': title,
+    'block': block,
+    'text': text,
+    if (chapter != null) 'chapter': chapter!,
+  };
+}
+
+final class NoteRemoveBlock extends NoteOperation {
+  const NoteRemoveBlock({
+    required this.block,
+  });
+
+  factory NoteRemoveBlock.fromJson(Json json) => json['type'] != 'remove'
+      ? throw const FormatException('type')
+      : NoteRemoveBlock(
+    block: switch (json['block']) { final v? => v as String, _ => throw const FormatException('block') },
+  );
+
+  final String block;
+
+  @override
+  Json toJson() => {
+    'type': 'remove',
+    'block': block,
   };
 }
 
@@ -11543,6 +12320,58 @@ final class NoteRevisions {
   };
 }
 
+final class NoteScrap {
+  const NoteScrap({
+    required this.id,
+    required this.kind,
+    required this.quote,
+    required this.text,
+    this.chapter,
+    this.href,
+    this.start,
+    this.end,
+    this.thread,
+    required this.createdAt,
+  });
+
+  factory NoteScrap.fromJson(Json json) => NoteScrap(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
+    quote: switch (json['quote']) { final v? => v as String, _ => throw const FormatException('quote') },
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+    chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
+    href: switch (json['href']) { null => null, final v => v as String },
+    start: switch (json['start']) { null => null, final v => (v as num).toInt() },
+    end: switch (json['end']) { null => null, final v => (v as num).toInt() },
+    thread: switch (json['thread']) { null => null, final v => v as String },
+    createdAt: switch (json['createdAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('createdAt') },
+  );
+
+  final String id;
+  final String kind;
+  final String quote;
+  final String text;
+  final int? chapter;
+  final String? href;
+  final int? start;
+  final int? end;
+  final String? thread;
+  final int createdAt;
+
+  Json toJson() => {
+    'id': id,
+    'kind': kind,
+    'quote': quote,
+    'text': text,
+    if (chapter != null) 'chapter': chapter!,
+    if (href != null) 'href': href!,
+    if (start != null) 'start': start!,
+    if (end != null) 'end': end!,
+    if (thread != null) 'thread': thread!,
+    'createdAt': createdAt,
+  };
+}
+
 final class NoteSearchHit {
   const NoteSearchHit({
     required this.noteId,
@@ -11580,6 +12409,114 @@ final class NoteSearchHit {
     'quote': quote,
     'reflection': reflection,
     'revision': revision,
+  };
+}
+
+final class NoteSetLayout extends NoteOperation {
+  const NoteSetLayout({
+    required this.layout,
+  });
+
+  factory NoteSetLayout.fromJson(Json json) => json['type'] != 'layout'
+      ? throw const FormatException('type')
+      : NoteSetLayout(
+    layout: switch (json['layout']) { final v? => v as String, _ => throw const FormatException('layout') },
+  );
+
+  final String layout;
+
+  @override
+  Json toJson() => {
+    'type': 'layout',
+    'layout': layout,
+  };
+}
+
+final class NoteSetTitle extends NoteOperation {
+  const NoteSetTitle({
+    required this.title,
+  });
+
+  factory NoteSetTitle.fromJson(Json json) => json['type'] != 'title'
+      ? throw const FormatException('type')
+      : NoteSetTitle(
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+  );
+
+  final String title;
+
+  @override
+  Json toJson() => {
+    'type': 'title',
+    'title': title,
+  };
+}
+
+final class NoteSource {
+  const NoteSource({
+    required this.kind,
+    this.id,
+    this.thread,
+    this.book,
+    this.edition,
+    this.href,
+    this.start,
+    this.end,
+    this.chapter,
+  });
+
+  factory NoteSource.fromJson(Json json) => NoteSource(
+    kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
+    id: switch (json['id']) { null => null, final v => v as String },
+    thread: switch (json['thread']) { null => null, final v => v as String },
+    book: switch (json['book']) { null => null, final v => v as String },
+    edition: switch (json['edition']) { null => null, final v => v as String },
+    href: switch (json['href']) { null => null, final v => v as String },
+    start: switch (json['start']) { null => null, final v => (v as num).toInt() },
+    end: switch (json['end']) { null => null, final v => (v as num).toInt() },
+    chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String kind;
+  final String? id;
+  final String? thread;
+  final String? book;
+  final String? edition;
+  final String? href;
+  final int? start;
+  final int? end;
+  final int? chapter;
+
+  Json toJson() => {
+    'kind': kind,
+    if (id != null) 'id': id!,
+    if (thread != null) 'thread': thread!,
+    if (book != null) 'book': book!,
+    if (edition != null) 'edition': edition!,
+    if (href != null) 'href': href!,
+    if (start != null) 'start': start!,
+    if (end != null) 'end': end!,
+    if (chapter != null) 'chapter': chapter!,
+  };
+}
+
+final class NoteSpan {
+  const NoteSpan({
+    required this.end,
+    this.marks,
+  });
+
+  factory NoteSpan.fromJson(Json json) => NoteSpan(
+    end: switch (json['end']) { final v? => (v as num).toInt(), _ => throw const FormatException('end') },
+    marks: switch (json['marks']) { null => null, final v => {for (final e in (v as Map).entries) e.key as String: e.value as Object} },
+  );
+
+  final int end;
+  final Map<String, Object>? marks;
+
+  Json toJson() => {
+    'end': end,
+    if (marks != null) 'marks': marks!,
   };
 }
 
@@ -11672,6 +12609,86 @@ final class NoteSuggestions {
 
   Json toJson() => {
     'suggestions': [for (final e in suggestions) e.toJson()],
+  };
+}
+
+final class NotebookBook {
+  const NotebookBook({
+    required this.book,
+    required this.title,
+    required this.pages,
+    required this.notes,
+    required this.updatedAt,
+  });
+
+  factory NotebookBook.fromJson(Json json) => NotebookBook(
+    book: switch (json['book']) { final v? => v as String, _ => throw const FormatException('book') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    pages: switch (json['pages']) { final v? => (v as num).toInt(), _ => throw const FormatException('pages') },
+    notes: switch (json['notes']) { final v? => (v as num).toInt(), _ => throw const FormatException('notes') },
+    updatedAt: switch (json['updatedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('updatedAt') },
+  );
+
+  final String book;
+  final String title;
+  final int pages;
+  final int notes;
+  final int updatedAt;
+
+  Json toJson() => {
+    'book': book,
+    'title': title,
+    'pages': pages,
+    'notes': notes,
+    'updatedAt': updatedAt,
+  };
+}
+
+final class NotebookHome {
+  const NotebookHome({
+    required this.recent,
+    required this.books,
+    this.worthKnowing,
+  });
+
+  factory NotebookHome.fromJson(Json json) => NotebookHome(
+    recent: switch (json['recent']) { final v? => [for (final e in v as List) NotePageCard.fromJson(e as Json)], _ => throw const FormatException('recent') },
+    books: switch (json['books']) { final v? => [for (final e in v as List) NotebookBook.fromJson(e as Json)], _ => throw const FormatException('books') },
+    worthKnowing: switch (json['worthKnowing']) { null => null, final v => NotebookInsight.fromJson(v as Json) },
+  );
+
+  final List<NotePageCard> recent;
+  final List<NotebookBook> books;
+  final NotebookInsight? worthKnowing;
+
+  Json toJson() => {
+    'recent': [for (final e in recent) e.toJson()],
+    'books': [for (final e in books) e.toJson()],
+    if (worthKnowing != null) 'worthKnowing': worthKnowing!.toJson(),
+  };
+}
+
+final class NotebookInsight {
+  const NotebookInsight({
+    required this.text,
+    required this.change,
+    required this.page,
+  });
+
+  factory NotebookInsight.fromJson(Json json) => NotebookInsight(
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+    change: switch (json['change']) { final v? => v as String, _ => throw const FormatException('change') },
+    page: switch (json['page']) { final v? => v as String, _ => throw const FormatException('page') },
+  );
+
+  final String text;
+  final String change;
+  final String page;
+
+  Json toJson() => {
+    'text': text,
+    'change': change,
+    'page': page,
   };
 }
 

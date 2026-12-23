@@ -1,0 +1,25 @@
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    reason = "a failed step fails the test"
+)]
+
+#[path = "notebook/archives.rs"]
+mod archives;
+#[path = "notebook/bench.rs"]
+mod bench;
+#[path = "notebook/changes.rs"]
+mod changes;
+#[path = "notebook/journals.rs"]
+mod journals;
+#[path = "notebook/markdown.rs"]
+mod markdown;
+#[path = "notebook/places.rs"]
+mod places;
+#[path = "notebook/random.rs"]
+mod random;
+#[path = "notebook/reading.rs"]
+mod reading;
+#[path = "notebook/undoing.rs"]
+mod undoing;

@@ -23,6 +23,7 @@ mod me;
 mod metadata;
 mod music;
 mod note_drafts;
+mod note_pages;
 mod notebook;
 mod notes;
 mod pairings;
@@ -115,6 +116,7 @@ pub fn paths() -> Vec<&'static PathItem> {
         intelligence::PATHS,
         assistant::PATHS,
         note_drafts::PATHS,
+        note_pages::PATHS,
         plugin_views::PATHS,
         plugins::PATHS,
     ]

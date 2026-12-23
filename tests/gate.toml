@@ -106,6 +106,7 @@ files = [
   "tests/integration/flutter_model_menu.py",
   "tests/integration/flutter_motion.py",
   "tests/integration/flutter_notebook.py",
+  "tests/integration/flutter_notes_tab.py",
   "tests/integration/flutter_owner.py",
   "tests/integration/flutter_pages.py",
   "tests/integration/flutter_pair.py",

@@ -164,6 +164,9 @@ def web(engines):
                     p.touchscreen.tap(box["x"] + 25, box["y"] + box["height"] / 2)
                     p.wait_for_timeout(900)
                 go("Notebook")
+                if device.get("is_mobile"):
+                    p.get_by_role("button", name=re.compile("^All highlights and notes")).first.click()
+                    p.wait_for_timeout(600)
                 p.get_by_role("button", name=re.compile(r"^Highlights(?: Highlights)?$")).click()
                 button("Notes").wait_for()
                 go("Home")
