@@ -2,6 +2,12 @@ use super::common::fixture;
 
 use super::*;
 
+async fn shown(market: &Market, id: &str) -> MarketplaceGet {
+    let item = item(market, id).await;
+    let permissions: Vec<&str> = item.permissions.iter().map(String::as_str).collect();
+    asked(&item.version, &permissions)
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_part_of_the_server_in_use_becomes_a_plugin_once_and_one_not_in_use_is_only_offered() {
     let shop = Shop::new();
@@ -43,13 +49,8 @@ async fn a_part_of_the_server_in_use_becomes_a_plugin_once_and_one_not_in_use_is
 async fn a_restored_backup_gets_back_the_plugins_it_ran_and_none_that_were_removed() {
     let shop = Shop::new();
     let market = shop.shipping();
-    let kept: [(&str, &[&str]); 3] = [
-        (KAVITA, &["library:provide", "library:write"]),
-        (S3_STORAGE, &["network:service"]),
-        (VOICE_SERVICE, &["network:service", "text:read"]),
-    ];
-    for (id, permissions) in kept {
-        market.get(id, &asked("1.0.0", permissions), OWNER).await.unwrap();
+    for id in [KAVITA, S3_STORAGE, VOICE_SERVICE] {
+        market.get(id, &shown(&market, id).await, OWNER).await.unwrap();
     }
     shop.lab.host.uninstall(S3_STORAGE, true).await.unwrap();
     for id in [KAVITA, VOICE_SERVICE] {
@@ -70,7 +71,7 @@ async fn a_restored_backup_gets_back_the_plugins_it_ran_and_none_that_were_remov
 async fn a_voice_service_set_under_live_voice_needs_nothing_from_its_plugins_page() {
     let shop = Shop::new();
     let market = shop.shipping();
-    let request = asked("1.0.0", &["network:service", "text:read"]);
+    let request = shown(&market, VOICE_SERVICE).await;
     assert!(shop.lab.host.voice_format(VOICE_SERVICE).is_none());
     let info = market.get(VOICE_SERVICE, &request, OWNER).await.unwrap();
     assert_eq!(
