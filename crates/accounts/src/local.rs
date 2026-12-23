@@ -119,6 +119,43 @@ pub fn recover(store: &Store, username: &str, code: &str, password: &str, now: i
     })
 }
 
+pub fn resettable(db: &Connection, username: Option<&str>) -> Result<Option<String>> {
+    if let Some(username) = username {
+        return Ok(db
+            .query_row_cached(
+                "SELECT username FROM reader_account WHERE username=?",
+                [username.trim()],
+                |r| r.get(0),
+            )
+            .optional()?);
+    }
+    Ok(db
+        .query_row_cached(
+            "SELECT username FROM reader_account
+             WHERE principal_id IN (SELECT principal_id FROM admin_account)
+                OR (NOT EXISTS(SELECT 1 FROM admin_account) AND (SELECT COUNT(*) FROM reader_account)=1)",
+            [],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
+pub fn replace_password(store: &Store, username: &str, password: &str, now: i64) -> Result<String> {
+    let encoded = encode(username, password)?;
+    let replacement = secret_token()?;
+    store.write(|tx| {
+        let changed = tx.execute(
+            "UPDATE reader_account SET password_hash=?,recovery_verifier=?,changed_at=? WHERE username=?",
+            params![encoded, verifier(&replacement).as_slice(), now, username],
+        )?;
+        if changed != 1 {
+            return Err(Error::Failure(INVALID));
+        }
+        owner::audit(tx, "account-password-replaced", now)?;
+        Ok(replacement)
+    })
+}
+
 fn terminate(tx: &Transaction<'_>, id: &str) -> Result<()> {
     tx.execute("DELETE FROM reader_session WHERE reader_id=?", [id])?;
     tx.execute("DELETE FROM display_pairing WHERE principal_id=?", [id])?;

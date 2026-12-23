@@ -1,6 +1,7 @@
 #![expect(clippy::unwrap_used, reason = "a failed step fails the test")]
 
 use std::fs;
+use std::io::{Seek as _, Write as _};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -32,6 +33,10 @@ impl Install {
     }
 
     fn run(&self, args: &[&str], key: Option<&Path>) -> Ran {
+        self.run_typing(args, key, "")
+    }
+
+    fn run_typing(&self, args: &[&str], key: Option<&Path>, typed: &str) -> Ran {
         let mut command = Command::new(env!("CARGO_BIN_EXE_wordperch"));
         command
             .args(args)
@@ -43,7 +48,10 @@ impl Install {
         if let Some(key) = key {
             command.env("WORDPERCH_KEY_FILE", key);
         }
-        let output = command.output().unwrap();
+        let mut typed_in = tempfile::tempfile().unwrap();
+        typed_in.write_all(typed.as_bytes()).unwrap();
+        typed_in.rewind().unwrap();
+        let output = command.stdin(typed_in).output().unwrap();
         let err = String::from_utf8(output.stderr).unwrap();
         Ran {
             code: output.status.code().unwrap(),
@@ -68,7 +76,7 @@ impl Install {
 #[test]
 fn an_unknown_command_line_is_refused_and_touches_nothing() {
     let install = Install::new();
-    let usage = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin init-key|agents check|backup create \
+    let usage = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin password [<username>]|admin init-key|agents check|backup create \
                  <directory>|backup create-with-originals <directory>|backup verify <directory>|backup restore \
                  <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|backup import-writes \
                  <writes.json>]";
@@ -283,5 +291,70 @@ fn writes_since_a_snapshot_run_here() {
     assert_eq!(
         imported,
         "{\"applied\":{},\"keptNewer\":{},\"removed\":{},\"skipped\":{}}\n"
+    );
+}
+
+#[test]
+fn password_changes_the_admins_password_and_keeps_every_device() {
+    let install = Install::new();
+    let password = &["admin", "password"];
+    install.refused(password, "No single account to change. Run admin password <username>.");
+    let db = Connection::open(install.state().join("wordperch.sqlite3")).unwrap();
+    db.execute_batch(
+        "INSERT INTO library_reader(id,name,key_ciphertext,active,key_in_vault) VALUES('r1','Ada',x'01',1,1),('r2','Bo',x'01',1,1);
+         INSERT INTO reader_account(principal_id,username,password_hash,recovery_verifier,changed_at,legacy_sign_in)
+         VALUES('r1','ada','old-a',randomblob(32),1,0),('r2','bo','old-b',randomblob(32),1,0);
+         INSERT INTO admin_account(singleton,principal_id,linked_at) VALUES(1,'r1',1);
+         INSERT INTO reader_session VALUES(zeroblob(32),'r1',99999999999);
+         INSERT INTO admin_trusted_device(verifier,secret_verifier,trusted_at) VALUES(zeroblob(32),randomblob(32),1);",
+    )
+    .unwrap();
+    let hash = |id: &str| -> String {
+        db.query_row(
+            "SELECT password_hash FROM reader_account WHERE principal_id=?",
+            [id],
+            |r| r.get(0),
+        )
+        .unwrap()
+    };
+    let short = install.run_typing(password, None, "too short\n");
+    assert_eq!(
+        (short.code, short.err),
+        (
+            1,
+            format!("{FAILED}Choose a different password of at least 15 characters. Nothing changed.")
+        )
+    );
+    assert_eq!(hash("r1"), "old-a");
+
+    let phrase = "A lantern on the harbour wall";
+    let ran = install.run_typing(password, None, &format!("{phrase}\n"));
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(ran.out.contains("ada has a new password.") && !ran.out.contains(phrase));
+    assert!(wordperch_crypto::password::matches(phrase, Some(&hash("r1"))));
+    assert_eq!(hash("r2"), "old-b", "nobody else changes");
+    let code = ran.out.lines().map(str::trim).find(|l| l.len() == 43).unwrap();
+    let kept: Vec<u8> = db
+        .query_row(
+            "SELECT recovery_verifier FROM reader_account WHERE principal_id='r1'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(kept, wordperch_crypto::tokens::verifier(code));
+    let trusted: i64 = db
+        .query_row(
+            "SELECT count(*) FROM admin_trusted_device t JOIN reader_session s ON s.verifier=t.verifier",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(trusted, 1, "the device stays signed in and trusted");
+
+    let other = install.run_typing(&["admin", "password", "bo"], None, "Another lantern entirely\n");
+    assert_eq!(other.code, 0, "{}", other.err);
+    install.refused(
+        &["admin", "password", "nobody"],
+        "No WordPerch account is called nobody.",
     );
 }

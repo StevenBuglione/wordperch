@@ -73,7 +73,7 @@ regex = { version = "1" }
 regex-automata = { version = "0.4" }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "query", "rustls-no-provider", "stream"] }
 rusqlite = { version = "0.44", features = ["backup", "bundled", "functions"] }
-rustix = { version = "1", features = ["fs", "process"] }
+rustix = { version = "1", features = ["fs", "process", "termios"] }
 semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
 serde_core = { version = "1", features = ["alloc", "rc"] }
@@ -156,7 +156,7 @@ regex = { version = "1" }
 regex-automata = { version = "0.4" }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "query", "rustls-no-provider", "stream"] }
 rusqlite = { version = "0.44", features = ["backup", "bundled", "functions"] }
-rustix = { version = "1", features = ["fs", "process"] }
+rustix = { version = "1", features = ["fs", "process", "termios"] }
 semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
 serde_core = { version = "1", features = ["alloc", "rc"] }

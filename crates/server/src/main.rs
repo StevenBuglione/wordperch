@@ -5,6 +5,7 @@ use workspace_hack as _;
 mod appoint;
 mod commands;
 mod listening;
+mod password;
 mod relay;
 
 use std::ffi::OsString;

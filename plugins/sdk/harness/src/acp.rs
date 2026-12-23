@@ -1,7 +1,7 @@
 use serde_json::{Map, Value, json};
 
 use crate::{
-    Failure, Input, Model, Operation, OperationKind, Output, Problem, Replies, Support, Task, Tools, Translator,
+    Failure, Input, Model, Operation, OperationKind, Output, Problem, Replies, Support, Task, Tools, Translator, form,
 };
 
 const TASKS: [&str; 6] = ["explain", "ask", "quiz", "recap", "xray", "word"];
@@ -414,5 +414,5 @@ fn refuse(method: &str, id: &Value, message: &Map<String, Value>, replies: &mut 
         fields.insert(field.to_owned(), body);
     }
     replies.send(&reply);
-    replies.fail(Problem::NotAllowed.because("asked for a tool or a file"));
+    replies.fail(Problem::NotAllowed.because(format!("asked for a tool or a file: {}", form(&[method]))));
 }

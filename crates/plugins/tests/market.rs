@@ -171,7 +171,7 @@ async fn the_marketplace_works_with_nothing_to_paste_and_nothing_installed() {
 async fn getting_an_ai_connector_installs_and_approves_it_as_reviewed() {
     let shop = Shop::new();
     let market = shop.shipping();
-    let info = market.get(CLAUDE, &asked("1.1.0", &[]), OWNER).await.unwrap();
+    let info = market.get(CLAUDE, &asked("1.1.1", &[]), OWNER).await.unwrap();
     assert_eq!((info.status, info.reviewed), (PluginStatus::Active, Some(true)));
     let connectors = market.connectors();
     assert_eq!(
@@ -182,7 +182,7 @@ async fn getting_an_ai_connector_installs_and_approves_it_as_reviewed() {
     assert!(harnesses.find("claude").await.is_ok());
     assert!(harnesses.find("codex").await.is_err());
     assert_eq!(item(&market, CLAUDE).await.state, MarketplaceState::Installed);
-    market.get(CLAUDE, &asked("1.1.0", &[]), OWNER).await.unwrap();
+    market.get(CLAUDE, &asked("1.1.1", &[]), OWNER).await.unwrap();
     assert_eq!(code(market.go_back(CLAUDE).await), "invalid_plugin_request");
 }
 
