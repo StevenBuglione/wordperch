@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
 import '../domain/glass_tone.dart';
+import 'backdrop_strip.dart';
 import 'glass_look.dart';
 
 class GlassShape {
@@ -29,12 +30,16 @@ class GlassShape {
 }
 
 class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
-  ShaderSource(this.asset) : super(null);
+  ShaderSource(this.asset, {this.strips = false}) : super(null);
   final String asset;
+  final bool strips;
   bool _asked = false;
 
+  bool get supported =>
+      ui.ImageFilter.isShaderFilterSupported || strips && StripLayer.used;
+
   void prepare() {
-    if (_asked || !ui.ImageFilter.isShaderFilterSupported) return;
+    if (_asked || !supported) return;
     _asked = true;
     unawaited(_load());
   }
@@ -50,7 +55,8 @@ class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
 
 abstract final class GlassBend {
   static const most = 5;
-  static final ready = ShaderSource('shaders/glass.frag');
+  static final ready = ShaderSource('shaders/glass.frag', strips: true);
+  static bool get supported => ready.supported;
   static void prepare() => ready.prepare();
 }
 
@@ -70,7 +76,7 @@ class ScreenPlace {
       (MatrixUtils.transformPoint(_screen, point) - _corner) / scale;
 }
 
-abstract class BackdropShaderLayer extends ContainerLayer {
+abstract class BackdropShaderLayer extends StripLayer {
   BackdropShaderLayer(this.program) {
     append(_filter);
   }
@@ -82,6 +88,8 @@ abstract class BackdropShaderLayer extends ContainerLayer {
 
   Rect? get window => null;
   double get softens => 0;
+  StripLayer? get beside => null;
+  List<Object?> get described => [Object()];
   void write(ui.FragmentShader shader, ScreenPlace screen);
 
   @override
@@ -151,6 +159,7 @@ abstract class BackdropShaderLayer extends ContainerLayer {
     final values = screen.storage;
     final scale = math.sqrt(values[0] * values[0] + values[1] * values[1]);
     if (scale <= 0 || !scale.isFinite) return;
+    if (StripLayer.used) return _addStrip(builder, screen, scale);
     if (corner != null) _pin(builder, screen, corner);
     write(_shader, ScreenPlace(screen, corner ?? Offset.zero, scale));
     final drawn = ui.ImageFilter.shader(
@@ -171,9 +180,43 @@ abstract class BackdropShaderLayer extends ContainerLayer {
               ),
             );
     final cut = window;
-    if (cut != null) builder.pushClipRect(cut);
+    if (cut != null) builder.pushClipRect(cut, clipBehavior: Clip.hardEdge);
     addChildrenToScene(builder);
     if (cut != null) builder.pop();
+  }
+
+  void _addStrip(ui.SceneBuilder builder, Matrix4 screen, double scale) {
+    final above = <ContainerLayer>[];
+    for (var at = parent; at != null; at = at.parent) {
+      above.insert(0, at);
+    }
+    final matrix = Matrix4.identity();
+    Rect? seen;
+    for (var i = 0; i < above.length; i++) {
+      if (_window(above[i]) case final cut?) {
+        final box = MatrixUtils.transformRect(matrix, cut);
+        seen = seen?.intersect(box) ?? box;
+      }
+      above[i].applyTransform(
+        i + 1 < above.length ? above[i + 1] : this,
+        matrix,
+      );
+    }
+    final cut = window;
+    if (cut == null) return;
+    final box = MatrixUtils.transformRect(screen, cut);
+    addStrip(
+      builder,
+      above: above,
+      screen: screen,
+      within: seen ?? box,
+      area: box,
+      beside: beside,
+      softens: softens * scale,
+      shader: _shader,
+      described: described,
+      write: (corner) => write(_shader, ScreenPlace(screen, corner, scale)),
+    );
   }
 
   @override
@@ -191,6 +234,8 @@ class BentGlassLayer extends BackdropShaderLayer {
   final GlassPass pass;
   late GlassLook look;
   late List<GlassShape> shapes;
+  @override
+  BentGlassLayer? beside;
   Offset origin = Offset.zero;
   double melt = 0;
   GlassTouch? touch;
@@ -217,6 +262,17 @@ class BentGlassLayer extends BackdropShaderLayer {
     }
     return most;
   }
+
+  @override
+  List<Object?> get described => [
+    pass,
+    look,
+    shapes,
+    origin,
+    melt,
+    touch,
+    mark,
+  ];
 
   @override
   void write(ui.FragmentShader shader, ScreenPlace screen) {

@@ -10,6 +10,7 @@ const recipes = <String, List<String>>{
   'GlassPane(': [pane, 'lib/ui/growing_glass.dart', 'lib/ui/phone_tabs.dart'],
   'ImageFilter.blur': [
     pane,
+    'lib/ui/backdrop_strip.dart',
     'lib/ui/page_blur.dart',
     'lib/ui/cover_light.dart',
     'lib/ui/cards/page.dart',

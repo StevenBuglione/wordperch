@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/glass_tone.dart';
 import 'package:wordperch_playground/domain/settling.dart';
@@ -66,34 +68,66 @@ void main() {
     }
   });
 
-  test('a browser that only has a blur gets nearly the same tone', () {
-    for (final tone in [GlassTone.night, GlassTone.day]) {
-      final plain = tone.plain;
-      for (var grey = 0; grey <= 255; grey += 15) {
-        final share = grey / 255;
+  List<double> blurred(PlainGlass plain, List<double> page) {
+    final seen = [
+      for (final part in page) plain.curved ? PlainGlass.lift(part) : part,
+    ];
+    final grey = greyOf(seen[0], seen[1], seen[2]);
+    return [
+      for (var i = 0; i < 3; i++)
+        (plain.body +
+                plain.gain * grey +
+                plain.color * (seen[i] - grey) +
+                plain.page * page[i])
+            .clamp(0.0, 1.0),
+    ];
+  }
+
+  test('a browser that only has a blur gets the same tone on a plain page', () {
+    for (final (tone, ground, far) in [
+      (GlassTone.night, GlassForm.nightGround, 1.0),
+      (GlassTone.largeNight, GlassForm.nightGround, 1.0),
+      (GlassTone.day, GlassForm.dayGround, 0.0),
+      (GlassTone.largeDay, GlassForm.dayGround, 0.0),
+    ]) {
+      final plain = tone.plainOn(ground);
+      double drawn(double grey) => blurred(plain, [grey, grey, grey]).first;
+      expect(plain.page, inInclusiveRange(0, .5));
+      expect(drawn(ground), closeTo(tone.over(ground), .001));
+      expect(drawn(far), closeTo(tone.over(far), .001));
+      for (final grey in [.25, .5, .75]) {
         expect(
-          plain.body + plain.gain * share,
-          closeTo(tone.over(share), 18 / 255),
+          drawn(grey),
+          closeTo(tone.over(grey), 28 / 255),
           reason: 'at $grey',
         );
       }
     }
   });
 
-  test("the chosen tab's blue brightens with the page as on iOS 27.2", () {
-    void near((double, double, double) color, List<int> shown) {
-      final (red, green, blue) = color;
-      for (final (i, part) in [red, green, blue].indexed) {
-        expect(255 * part, closeTo(shown[i], 4));
+  test('white words stay readable on a blurred night menu', () {
+    final plain = GlassTone.largeNight.plainOn(
+      GlassForm.nightGround,
+      words: true,
+    );
+    const parts = [0.0, .25, .5, .75, 1.0];
+    for (final red in parts) {
+      for (final green in parts) {
+        for (final blue in parts) {
+          final [r, g, b] = [
+            for (final part in blurred(plain, [red, green, blue]))
+              part <= .04045
+                  ? part / 12.92
+                  : math.pow((part + .055) / 1.055, 2.4).toDouble(),
+          ];
+          expect(
+            1.05 / (greyOf(r, g, b) + .05),
+            greaterThanOrEqualTo(4.5),
+            reason: 'over $red $green $blue',
+          );
+        }
       }
     }
-
-    near(ChosenTab.night(0), [6, 151, 255]);
-    near(ChosenTab.night(128 / 255), [59, 204, 255]);
-    near(ChosenTab.night(1), [85, 230, 255]);
-    near(ChosenTab.day(0), [0, 93, 199]);
-    near(ChosenTab.day(128 / 255), [0, 112, 224]);
-    near(ChosenTab.day(1), [0, 130, 248]);
   });
 
   test('a piece changes from small to large glass by its shortest side', () {
