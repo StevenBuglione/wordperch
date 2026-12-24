@@ -1,4 +1,7 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, Scope, error,
+    reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -18,7 +21,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readEvidence",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[Parameter {
                     name: "href",
                     location: Location::Query,
@@ -54,7 +57,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "acknowledgeReading",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -101,7 +104,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "startReadingWriter",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -147,7 +150,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "releaseReadingWriter",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "epoch",
                 location: Location::Path,
@@ -188,7 +191,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "getCheckpoint",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Scoped(Permission::ReadOwn, Scope::ProgressRead),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -214,7 +217,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "saveCheckpoint",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[
                     Parameter {
                         name: "Idempotency-Key",

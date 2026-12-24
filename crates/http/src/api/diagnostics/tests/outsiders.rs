@@ -1,9 +1,7 @@
 use serde_json::Value;
-use wordperch_accounts_api::keys::Keys as _;
 
 use super::PHONE;
 use crate::api::signed_in::tests::House;
-use crate::{Services, Tested};
 
 fn routes() -> Vec<(String, String)> {
     let items = wordperch_contract::operations::paths().into_iter();
@@ -11,6 +9,7 @@ fn routes() -> Vec<(String, String)> {
     let routes: Vec<_> = ours
         .flat_map(|item| item.operations.iter().map(|one| (one, item.path)))
         .map(|(one, path)| {
+            assert_eq!(one.needs.scope(), None, "{path} is open to a key");
             (
                 one.method.key().to_ascii_uppercase(),
                 path.trim_start_matches("/api/v2/").replace("{problem}", "1"),
@@ -28,8 +27,6 @@ async fn no_api_key_reaches_any_diagnostics_route() {
     let ada = house.enroll("ada", PHONE).await;
     let key = house.owner_key().await;
     for (method, path) in routes() {
-        let whole = format!("/api/v2/{path}");
-        assert_eq!(<Tested as Services>::AccountsKeys::scope_for(&method, &whole), None);
         for cookie in ["", &ada, &house.owner] {
             let status = house.with_key(&key, &method, &path, cookie).await;
             assert!(

@@ -1,4 +1,7 @@
-use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use super::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, Scope, error,
+    reply,
+};
 use crate::types as t;
 
 pub(super) const PATHS: &[PathItem] = &[
@@ -12,7 +15,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "Record a due flashcard once. The same operation returns the latest schedule. No answer text or model request.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "X-WordPerch-Reader",
                 location: Location::Header,
@@ -58,7 +61,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "readerNotebook",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Scoped(Permission::ReadOwn, Scope::NotesRead),
             parameters: &[
                 Parameter {
                     name: "before",

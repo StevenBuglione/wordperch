@@ -161,7 +161,7 @@ class _AgentsState extends State<AgentChoices> {
         w,
         widget.desk,
         voice,
-        () async => mounted ? adminPassword(context) : null,
+        (check) async => mounted && await adminPassword(context, check),
       );
       on = done.on;
       message = done.problem;

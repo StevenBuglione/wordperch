@@ -1,0 +1,21 @@
+[package]
+name = "wordperch-permissions-api"
+description = "What a person may do: roles, switches, how they signed in, and the question every request asks."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "api"
+
+[lints]
+workspace = true
+
+[features]
+contract = []
+
+[dependencies]
+wordperch-core = { path = "../core" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

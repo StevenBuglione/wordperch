@@ -1,4 +1,6 @@
-use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use super::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 macro_rules! json {
@@ -129,7 +131,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "getAdminMusic",
             summary: None,
             description: Some("The plugins that play music, who may listen to each, and the folders they read."),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: None,
             responses: &[
@@ -148,7 +150,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "setAdminMusicReaders",
             summary: None,
             description: Some("Says who may use a source. A reader who no longer may is stopped at once."),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: body!(t::MusicReaders),
             responses: &[
@@ -171,7 +173,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "The music this reader may play, and what each source can do. Nothing a source leaves out is offered or answered.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[reply("200", "The sources", json!(t::MusicSources)), error("401")],
@@ -186,7 +188,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "getMeMusicItems",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[VIEW, QUERY, INSIDE, CURSOR, LIMIT],
             body: None,
             responses: &[
@@ -210,7 +212,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "getMeMusicItem",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -233,7 +235,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "getMeMusicArtwork",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[SIZE],
             body: None,
             responses: &[
@@ -267,7 +269,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "The track as it is stored, never converted. The Content-Type says what it is, so an app can tell the reader when the device has no decoder for it.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[RANGE],
             body: None,
             responses: &[
@@ -309,7 +311,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 description: Some(
                     "What a controlled player is playing for this reader. If the place they chose is gone, the answer is music_destination_gone and nothing plays until they ask again.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -330,7 +332,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Tells a controlled player what to do, at the place this reader chose and nowhere else.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
                 body: body!(t::MusicCommand),
                 responses: &[
@@ -357,7 +359,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "getMeMusicDestinations",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -378,7 +380,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Chooses where this reader hears the source. The place they used before is paused, and nothing starts by itself.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
                 body: body!(t::MusicDestinationChoice),
                 responses: &[
@@ -399,7 +401,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "leaveMeMusicDestination",
                 summary: None,
                 description: Some("Pauses the music and lets the place go."),
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -425,7 +427,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "getMeBookMusic",
                 summary: None,
                 description: Some("The music this reader chose for a book and its chapters."),
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[EDITION],
                 body: None,
                 responses: &[
@@ -442,7 +444,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Chooses music for the book or for chapters, chooses silence, takes a choice back, or switches music on or off.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
                 body: body!(t::BookMusicChange),
                 responses: &[
@@ -471,7 +473,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "Says the reader moved to another chapter. If they switched music on for the book and the chapter has other music, a controlled player changes to it. The same music is never restarted, and nothing starts at a place that was lost.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: body!(t::MusicChapterChange),
             responses: &[

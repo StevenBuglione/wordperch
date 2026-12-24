@@ -14,19 +14,17 @@ pub fn record(
         identity,
         role,
         principal,
-        reader_token,
-        owner_token,
+        token,
         sealed,
     }: SignIn<'_>,
     now: i64,
     confirmed_seconds: i64,
 ) -> Result<()> {
-    let reader = reader_token.map(verifier);
-    let owner = owner_token.map(verifier);
+    let session = verifier(token);
     db.execute(
-        "INSERT INTO oidc_sign_in(id,issuer,subject,sid,principal_id,role,reader_session,reader_expires_at,owner_session,owner_expires_at,
+        "INSERT INTO oidc_sign_in(id,issuer,subject,sid,principal_id,role,reader_session,reader_expires_at,
              refresh_ciphertext,signed_in_at,checked_at)
-         VALUES(?,?,?,?,?,?,?,(SELECT expiry FROM reader_session WHERE verifier=?),?,(SELECT expiry FROM admin_session WHERE verifier=?),?,?,?)",
+         VALUES(?,?,?,?,?,?,?,(SELECT expiry FROM reader_session WHERE verifier=?),?,?,?)",
         params![
             id,
             identity.issuer,
@@ -34,10 +32,8 @@ pub fn record(
             identity.sid,
             principal,
             role,
-            reader.as_ref().map(<[u8; 32]>::as_slice),
-            reader.as_ref().map(<[u8; 32]>::as_slice),
-            owner.as_ref().map(<[u8; 32]>::as_slice),
-            owner.as_ref().map(<[u8; 32]>::as_slice),
+            session.as_slice(),
+            session.as_slice(),
             sealed,
             now,
             now
@@ -62,6 +58,22 @@ pub fn logout(db: &Transaction<'_>, logout: &Logout, now: i64) -> Result<usize> 
     )?;
     end(db, &ids)?;
     Ok(ids.len())
+}
+
+pub(crate) fn let_go(db: &Transaction<'_>, principal: &str) -> Result<()> {
+    db.execute(
+        "DELETE FROM reader_oidc_identity WHERE principal_id=? AND NOT EXISTS (
+             SELECT 1 FROM oidc_sign_in s JOIN account_session a ON a.verifier=s.reader_session
+             WHERE s.issuer=reader_oidc_identity.issuer AND s.subject=reader_oidc_identity.subject)",
+        [principal],
+    )?;
+    db.execute(
+        "UPDATE display_device SET expires_at=(SELECT x.expires_at FROM oidc_sign_in_display x WHERE x.device_id=display_device.id)
+         WHERE principal_id=? AND id IN (SELECT device_id FROM oidc_sign_in_display WHERE expires_at IS NOT NULL)",
+        [principal],
+    )?;
+    db.execute("DELETE FROM oidc_sign_in WHERE principal_id=?", [principal])?;
+    Ok(())
 }
 
 pub fn due(db: &Transaction<'_>, now: i64, check_seconds: i64, confirmed_seconds: i64, limit: i64) -> Result<Vec<Due>> {
@@ -105,16 +117,6 @@ pub fn confirmed(
     now: i64,
     confirmed_seconds: i64,
 ) -> Result<()> {
-    if role != "administrator" {
-        db.execute(
-            "DELETE FROM admin_session WHERE verifier=(SELECT owner_session FROM oidc_sign_in WHERE id=?)",
-            [id],
-        )?;
-        db.execute(
-            "UPDATE oidc_sign_in SET owner_session=NULL,owner_expires_at=NULL WHERE id=?",
-            [id],
-        )?;
-    }
     db.execute(
         "UPDATE oidc_sign_in SET checked_at=?,role=?,refresh_ciphertext=COALESCE(?,refresh_ciphertext) WHERE id=?",
         params![now, role, sealed, id],
@@ -130,11 +132,6 @@ fn apply_window(db: &Connection, window: i64) -> Result<()> {
     db.execute(
         "UPDATE reader_session SET expiry=(SELECT MIN(s.reader_expires_at,s.checked_at+?) FROM oidc_sign_in s WHERE s.reader_session=reader_session.verifier)
          WHERE verifier IN (SELECT reader_session FROM oidc_sign_in WHERE reader_session IS NOT NULL AND reader_expires_at IS NOT NULL)",
-        [window],
-    )?;
-    db.execute(
-        "UPDATE admin_session SET expiry=(SELECT MIN(s.owner_expires_at,s.checked_at+?) FROM oidc_sign_in s WHERE s.owner_session=admin_session.verifier)
-         WHERE verifier IN (SELECT owner_session FROM oidc_sign_in WHERE owner_session IS NOT NULL AND owner_expires_at IS NOT NULL)",
         [window],
     )?;
     db.execute(
@@ -156,7 +153,6 @@ fn forget_signed_out(db: &Connection, now: i64) -> Result<()> {
     db.execute(
         "DELETE FROM oidc_sign_in WHERE
              NOT EXISTS (SELECT 1 FROM reader_session r WHERE r.verifier=oidc_sign_in.reader_session AND r.expiry>?1)
-             AND NOT EXISTS (SELECT 1 FROM admin_session a WHERE a.verifier=oidc_sign_in.owner_session AND a.expiry>?1)
              AND NOT EXISTS (SELECT 1 FROM oidc_sign_in_display x WHERE x.sign_in=oidc_sign_in.id AND (
                  EXISTS (SELECT 1 FROM display_device d WHERE d.id=x.device_id AND d.expires_at>?1)
                  OR EXISTS (SELECT 1 FROM display_pairing p WHERE p.id=x.device_id AND p.expires_at>?1)))",
@@ -175,7 +171,6 @@ pub fn end(db: &Connection, ids: &[String]) -> Result<()> {
     for id in ids {
         for sql in [
             "DELETE FROM reader_session WHERE verifier=(SELECT reader_session FROM oidc_sign_in WHERE id=?)",
-            "DELETE FROM admin_session WHERE verifier=(SELECT owner_session FROM oidc_sign_in WHERE id=?)",
             "DELETE FROM display_device WHERE id IN (SELECT device_id FROM oidc_sign_in_display WHERE sign_in=?)",
             "DELETE FROM display_pairing WHERE id IN (SELECT device_id FROM oidc_sign_in_display WHERE sign_in=?)",
             "DELETE FROM oidc_sign_in WHERE id=?",

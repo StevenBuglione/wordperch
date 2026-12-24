@@ -137,7 +137,7 @@ Added December 13, 2026 by [#69](https://github.com/StevenBuglione/wordperch/iss
 | Revoke path | Administrators revoke household model grants. There is no personal session to revoke. |
 | Route | **Denied:** server-held or browser-held plan tokens, and plan requests from the household server. **Deferred:** the tab as a requester to the reader's own desktop ([#51](https://github.com/StevenBuglione/wordperch/issues/51)). |
 | Default-off controls | No switch exists. The loopback trial switches were removed in #260. `WORDPERCH_VOICE_TRIAL` is refused with a public origin, path prefix or non-loopback bind. |
-| Private book | **Keep this book private** limits a reader to household models or sources. |
+| Private book | **Keep this book private** limits a reader to sources. No model sees the book, wherever it runs. |
 | Support wording | “The website can't use your ChatGPT plan.” |
 | Rollback | Nothing to roll back. Reading and source-only study are unaffected. |
 

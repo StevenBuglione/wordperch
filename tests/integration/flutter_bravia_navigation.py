@@ -118,7 +118,7 @@ def exercise(adb, app, wp, book, allow_wake):
         wait("local server field", re.escape(wp.origin))
         key("ENTER")
         code = wait("pairing code", r"[A-Z0-9]{8}")
-        _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+        _, reader = wp.sign_in()
         approve(code, reader)
         wait("Start reading")
         print("Disposable TV pairing verified", flush=True)

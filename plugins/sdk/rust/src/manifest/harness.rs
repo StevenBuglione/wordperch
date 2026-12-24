@@ -14,6 +14,7 @@ pub(super) const TOOLS_URL: &str = "$toolsUrl";
 pub(super) const TOOLS_TOKEN: &str = "$toolsToken";
 const MOST_ARGUMENTS: usize = 80;
 const LONGEST_ARGUMENT: usize = 4096;
+const RESULT_BYTES: std::ops::RangeInclusive<u32> = 4_096..=1_000_000;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -33,6 +34,8 @@ pub struct HarnessSpec {
     pub terminal: Option<Terminal>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner_only: Option<OwnerOnly>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_result_bytes: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub supply: Option<Supply>,
 }
@@ -295,6 +298,9 @@ impl HarnessSpec {
                  arguments or in a protocol.lines message"
             ));
         }
+        if self.tool_result_bytes.is_some_and(|most| !RESULT_BYTES.contains(&most)) {
+            out.push("harness.toolResultBytes must be from 4096 to 1000000".into());
+        }
         self.speaks(&mut out);
         self.talks_in_a_terminal(&mut out);
         if let Some(supply) = &self.supply {
@@ -396,6 +402,7 @@ mod tests {
             voices: vec![voice("calm"), voice("bright")],
             terminal: None,
             owner_only: None,
+            tool_result_bytes: None,
             supply: None,
         };
         assert_eq!(spec.problems(), Vec::<String>::new());
@@ -424,6 +431,7 @@ mod tests {
             voices: Vec::new(),
             terminal: None,
             owner_only: None,
+            tool_result_bytes: None,
             supply: None,
         };
         assert_eq!(spec.problems(), Vec::<String>::new());

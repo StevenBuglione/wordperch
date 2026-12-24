@@ -174,7 +174,7 @@ class _Head extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final w = context.words;
+    final w = context.words, large = MenuLook.of(context).large;
     return ListenableBuilder(
       listenable: facts.changes ?? kAlwaysDismissedAnimation,
       builder: (context, _) {
@@ -205,14 +205,14 @@ class _Head extends StatelessWidget {
                         weight: FontWeight.w600,
                         height: 1.2,
                         tracking: -.32,
-                        lines: 2,
+                        lines: large ? 4 : 2,
                       ),
                       text(
                         detail,
                         15,
                         height: 1.25,
                         tracking: -.2,
-                        lines: 2,
+                        lines: large ? 4 : 2,
                         color: GlassSurface.quiet(
                           context,
                           Tones.of(context).coverCaption,
@@ -223,7 +223,7 @@ class _Head extends StatelessWidget {
                 ),
                 WpGlyph(
                   Icons.keyboard_arrow_up,
-                  size: 24,
+                  size: 24 * MenuLook.of(context).marks,
                   color: GlassSurface.quiet(
                     context,
                     Tones.of(context).coverCaption,
@@ -239,6 +239,16 @@ class _Head extends StatelessWidget {
     );
   }
 }
+
+Decoration? _chosen(BuildContext context, {required bool chosen}) =>
+    chosen && Tones.of(context) == Tones.contrast
+    ? ShapeDecoration(
+        shape: RoundedSuperellipseBorder(
+          side: const BorderSide(color: Colors.white, width: 1.5),
+          borderRadius: BorderRadius.circular(MenuLook.round),
+        ),
+      )
+    : null;
 
 class _Way extends StatelessWidget {
   const _Way(this.move, {required this.chosen, required this.run});
@@ -256,8 +266,9 @@ class _Way extends StatelessWidget {
       child: MenuChoice(
         _named(context.words, move),
         run,
-        child: SizedBox(
+        child: Container(
           height: 64,
+          decoration: _chosen(context, chosen: chosen),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: 5,
@@ -295,12 +306,13 @@ class _Row extends StatelessWidget {
       child: Container(
         constraints: const BoxConstraints(minHeight: 46),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: _chosen(context, chosen: chosen),
         child: Row(
           spacing: 14,
           children: [
             WpGlyph(
               _mark(move),
-              size: MenuLook.mark,
+              size: MenuLook.mark * MenuLook.of(context).marks,
               color: chosen ? GlassSurface.selection(context) : null,
             ),
             Expanded(

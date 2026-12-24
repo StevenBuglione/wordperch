@@ -14,7 +14,6 @@ use serde_json::{Map, Value, json};
 use std::sync::Arc;
 use wordperch_core::utf16;
 use wordperch_library_api::catalog::states::States as _;
-use wordperch_library_api::events::Events as _;
 use wordperch_mcp_api::rpc::Rpc as _;
 use wordperch_reading_api::evidence::Evidence as _;
 use wordperch_reading_api::position::Position as _;
@@ -30,9 +29,10 @@ use super::super::Api;
 use super::super::account::Stop;
 use super::super::book::{in_edition, with_book_titled};
 use super::super::browse::{self, ShelfBook};
-use super::super::catalog::{Reader, scheduled};
+use super::super::catalog::{Reader, for_agent};
 use super::super::detail::book_detail;
 use crate::Services;
+use crate::api::access::private_to_ai;
 use marks::{bookmark, create_note};
 use notebook::{distinct, note, notes_of, titles, visible};
 use quote::{Quoted, find_read, is_high_surrogate, quote, unit};
@@ -79,14 +79,14 @@ fn told<S: Services>(answer: Result<String, Fail>) -> Result<String, Stop> {
 const NO_SUCH_BOOK: &str = "book_not_found";
 
 fn open_to_ai<S: Services>(db: &Connection, principal: &str, book: &str) -> wordperch_store::Result<()> {
-    if S::LibraryEvents::private_book(db, principal, book)? {
+    if private_to_ai::<S>(db, principal, &[book])?.contains(&true) {
         return Err(Error::Failure(NO_SUCH_BOOK));
     }
     Ok(())
 }
 
 fn book_ai_knows<S: Services>(db: &Connection, principal: &str, book: String) -> wordperch_store::Result<String> {
-    if S::LibraryEvents::private_book(db, principal, &book)? {
+    if private_to_ai::<S>(db, principal, &[&book])?.contains(&true) {
         return uuid();
     }
     Ok(book)
@@ -216,7 +216,7 @@ async fn agent_book<S: Services>(
     args: &Arguments<'_>,
 ) -> Result<AgentBook, Fail> {
     let id = args.required("book_id", 200)?;
-    let reader = scheduled(api, &access.principal).await?;
+    let reader = for_agent(api, &access.principal).await?;
     let detail = book_detail(api, &reader, &id, false).await?;
     let (p, c, b, edition) = (
         access.principal.clone(),
@@ -288,7 +288,7 @@ async fn search<S: Services>(api: &Arc<Api<S>>, principal: &str, args: &Argument
     {
         return Err(Bad::Arguments(format!("Unknown status: {status}")).into());
     }
-    let reader = scheduled(api, principal).await?;
+    let reader = for_agent(api, principal).await?;
     let books = if query.is_empty() {
         Box::pin(shelf(api, &reader, status.as_deref().unwrap_or("all"))).await?
     } else {
@@ -324,11 +324,10 @@ async fn without_private<S: Services>(
     let principal = principal.to_owned();
     let kept = api.db(move |store| {
         store.read(|db| {
-            let checked = books.into_iter().map(|book| {
-                let private = S::LibraryEvents::private_book(db, &principal, &book.id)?;
-                Ok::<_, Error>((!private).then_some(book))
-            });
-            checked.filter_map(Result::transpose).collect::<Result<Vec<_>, _>>()
+            let ids: Vec<&str> = books.iter().map(|book| book.id.as_str()).collect();
+            let private = private_to_ai::<S>(db, &principal, &ids)?;
+            let open = books.into_iter().zip(private).filter(|(_, private)| !private);
+            Ok::<_, Error>(open.map(|(book, _)| book).collect())
         })
     });
     Ok(kept.await?)
@@ -337,7 +336,7 @@ async fn without_private<S: Services>(
 async fn cards<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
     let due = args.flag("due_only")?.unwrap_or(false);
     let limit = args.int("limit", 1, 100)?.unwrap_or(30);
-    let reader = scheduled(api, &access.principal).await?;
+    let reader = for_agent(api, &access.principal).await?;
     let now = now();
     let p = access.principal.clone();
     let rows = api
@@ -383,7 +382,7 @@ async fn passage<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Ar
         .ok_or_else(|| Bad::Arguments("section is required.".into()))?;
     let offset = args.int("offset", 0, 10_000_000)?.unwrap_or(0);
     let length = args.int("length", 1, AGENT_PASSAGE_CHARS)?.unwrap_or(1000);
-    let reader = scheduled(api, &access.principal).await?;
+    let reader = for_agent(api, &access.principal).await?;
     let title = with_book_titled(api, &reader, &book).await?;
     let access = access.clone();
     let ask = Ask {

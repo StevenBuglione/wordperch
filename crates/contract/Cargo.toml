@@ -16,5 +16,6 @@ workspace = true
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+wordperch-core = { path = "../core" }
 wordperch-wire-derive = { path = "../wire-derive" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

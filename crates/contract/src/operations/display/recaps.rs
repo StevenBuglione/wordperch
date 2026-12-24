@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -10,7 +12,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayRecapScopes",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -46,7 +48,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayStudyPrepare",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -93,7 +95,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displaySaveParagraph",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -138,7 +140,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayStudyRestore",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -183,7 +185,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayStudyRun",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -228,7 +230,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayStudyStatus",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -266,7 +268,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayStudyCancel",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,

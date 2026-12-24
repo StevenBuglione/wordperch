@@ -177,7 +177,7 @@ The kit's numbers live in `lib/ui/tokens.dart`. Colors live in `lib/ui/tones.dar
 
 - `SpringCurve` turns a spring into a curve with its own length, for a route or an animation that takes a curve.
 - On a phone a menu opens through `openMenu` and `GrowingMenu` (`lib/ui/growing_menu.dart`). It swells out of its button as a drop of glass and draws back into it. `MenuDrop` (`lib/domain/menu_drop.dart`) holds the drop frame by frame: the body, the tip still on the button, how far the two melt together, and how blurred the glass, the choices and the button's icon are. The numbers come from recordings of a native menu of 250 by 188 points on iOS 27.2. Menus of other sizes follow the same rule without a recording of their own. Opening takes 480 ms and closing 500.
-- `GrowingGlass` draws the glass. The choices and the icon are pictures while they move, so `shaders/drop.frag` can bend them at the edge (`lib/ui/glass_ink.dart`). A menu at rest is ordinary widgets again. The icon's picture is taken in the first frame and the choices' one frame before they start to show (`MenuDrop.writes`). The rows themselves are built in the second frame, or in the first when a screen reader or switch control is on. The accessibility tree hears about them two frames later, because telling it costs as much as building them. The simulator always keeps that tree on; an iPhone does so only for VoiceOver, Switch Control or Speak Screen, so compare menu timings with that in mind. In the first the glass is still exactly the button, so nothing is missing, and building everything at once made that frame late in the simulator. The first glass button on screen loads that shader and draws it once out of sight (`ShaderSource.rehearse`), because a phone compiles a shader the first time it is drawn, and that held the first menu up for a fifth of a second in the simulator.
+- `GrowingGlass` draws the glass. The choices and the icon are pictures while they move, so `shaders/drop.frag` can bend them at the edge (`lib/ui/glass_ink.dart`). A menu at rest is ordinary widgets again. The icon's picture is taken in the first frame and the choices' one frame before they start to show (`MenuDrop.writes`). The rows themselves are built in the third frame, after a light one, or in the first when a screen reader or switch control is on. The accessibility tree hears about them once the menu rests, because telling it costs as much as building them. The simulator always keeps that tree on; an iPhone does so only for VoiceOver, Switch Control or Speak Screen, so compare menu timings with that in mind. In the first the glass is still exactly the button, so nothing is missing, and building everything at once made that frame late in the simulator. The first glass button on screen loads that shader and draws it once out of sight (`ShaderSource.rehearse`), because a phone compiles a shader the first time it is drawn, and that held the first menu up for a fifth of a second in the simulator.
 - A round or joined glass button turns into the menu: the menu lies over the button and the button is gone until the drop is back (`MenuSource`). This holds for glass up to 132 points wide. A menu from a row, or from a button without glass, opens beside it without a tip. The model list on Chats opens this way too. The page isn't dimmed, because iOS 27.2 doesn't dim it. With Reduce Transparency it still is, and the drop has no tip. Tablets and TV keep the earlier reveal.
 - `settingsBounds` starts a full sheet, such as Settings, at the bottom of the clock area: 62 points on a 402 by 874 iPhone. Its title and close button are centered 38 points below that. Both follow a native sheet on iOS 27.2, and `test/settings_sheet_test.dart` keeps them. `FullSheet` also tells `ClearTop` that the page starts there on purpose, so the fade reads nothing from above or beside the sheet (`test/sheet_fade_test.dart`).
 - With Reduce Motion, menus fade in place and sheets appear at once. An iPhone reports that setting as `MediaQueryData.reduceMotion`, not `disableAnimations`. `AccessibleInterface` joins the two, so read `MediaQuery.disableAnimationsOf` as before.
@@ -187,6 +187,46 @@ The kit's numbers live in `lib/ui/tokens.dart`. Colors live in `lib/ui/tones.dar
 - Corners that belong to the glass, menus and sheets are superellipses, like Apple's.
 
 `test/domain/menu_drop_test.dart` compares the drop with Apple's recorded frames. `test/menu_growth_test.dart` checks that a menu starts at its button, fits its choices, taps once and only fades with Reduce Motion. `test/dock_squeeze_test.dart` covers the bar shrinking before it folds.
+
+## The Perch sign-in page
+
+On a phone, connecting to a server and signing in are one page in `lib/reader/perch`. Tablets, the TV and wide browser windows keep `ServerStep` and the two-column `AccessPage`.
+
+- `PerchDirector` holds the clock, the step and the bird's reactions. `NativeReader` or `ReaderApplication` owns it for as long as nobody is signed in, so the picture carries on when the step changes.
+- `Stage` paints everything the openings share: the glow, rays, book, idle letters and bird. An opening is one file in `perch/openings` that overrides the hooks in `opening.dart`, plus one entry in `openings.dart`. It must match the common page from `openingEnd` on. `perch_scene_test.dart` compares the pixels in light and dark.
+- `OpeningOrder` in `lib/domain` decides which opening is next. The first on a device is always the first in the list. The rest are shuffled and none repeats until all have been seen. The device keeps only that order, under `signIn.openings`. A new saved key must also be added to the allow lists in `MainActivity.java` and `AppDelegate.swift`, or the apps can't read any of their settings.
+- Drawing stops in the background and behind another page, and drops to about 30 frames a second once the opening is over. Reduce Motion shows the finished page and doesn't use up an opening.
+- Signing in never waits for the picture. `PerchFarewell` draws the letters over Home without taking touches.
+- **Scan QR code** reads the links WordPerch already makes: the reader's address, `/reader/#/setup?code=…` and `/reader/#/join?invite=…`. `scannedCode` in `lib/native/installation.dart` accepts those and nothing else, over https only. The app then asks that server for its state, so a code never carries it. A new server gets its own step before anything is remembered or created.
+- The iPhone camera is `CodeScanner.swift`, which uses AVFoundation and looks for QR codes only. It runs from the tap on the button until a code is found, the page closes or the app leaves the screen. Other devices report no scanner and hide the button. The iPhone simulator has no camera: start the app with `WORDPERCH_SCAN` set to a link, and the scanner finds that link after two seconds. Device builds leave this out.
+
+## The reading controls on a phone
+
+Focus, Listen and Page share four glass circles on an upright phone: Close, Bookmark, the view button and More. Tablets, wide browser windows, the TV and a phone held sideways keep their own bars.
+
+- `CornersHost` (`lib/reader/corners/host.dart`) sits above the view in `ReadingPage`. It keeps the same widget tree in all three views, so the view button's motion carries on while the page behind it changes. Don't wrap it differently for one view.
+- `CornerRoom` (`corners/room.dart`) is the only place that knows where the circles are. The text's top and bottom room, the scrubber and the first-time line all read it.
+- `ViewButton` splits into two more circles. `DropSplit` in `lib/domain` holds the shapes, and one `GlassPane` draws them all so that they join and part as one piece of glass. The names come out only after the circles have parted. The owner approved this timing and order on 2026-12-24, so change them only to fix a fault.
+- The corners take their light or dark glass from the page's theme, and in Focus from the same colours as the canvas.
+- In Focus, tapping plays and pauses, a sideways swipe moves by a sentence, dragging up or down changes the speed, and holding pauses until the finger lifts. Screen readers get the same actions by name.
+- `Reach` blocks touches on hidden circles but leaves them to screen readers and switch control.
+
+`test/view_split_test.dart` and `test/reading_controls_test.dart` cover these.
+
+## The book page on a phone
+
+The Page view is measured from Apple Books on iOS 27.2 at 402 by 874 points. Tablet, desktop web and TV keep their own page.
+
+- `PageShape` (`lib/reader/page_shape.dart`) turns the marks in `TextBlocks` into spacing, indents and hyphens. The page numbers, the place in the book and the drawn text all come from the same `PageLayout`. A heading shrinks until its longest word fits the column, and a long word in the text breaks with a hyphen, even with hyphenation off.
+- `BookPages` (`lib/reader/book_pages.dart`) counts every chapter's pages in short slices while nothing moves. Until it has counted them all, the total is an estimate and says "about". The counts are kept per book and text size under `reader.pages`. `pageOf` returns null rather than an estimate.
+- `BookTurner` (`lib/reader/book_turner.dart`) decides which page comes next, across chapters too. `PagesBeside` keeps the neighbouring chapters laid out, and `ReadingSession.load` takes such a layout as `ready`, so the page that arrives is the one that was already on screen.
+- `PageTurner` (`lib/reader/page_turner.dart`) moves the pages. One number says where the turn is: 0 at rest, up to 1 toward the next page and down to -1 toward the one before. The reading place changes as soon as the finger lets go, and the number is shifted by one page while the spring finishes. A touch can therefore catch any turn, and a second flick turns one page more. `TurnMotion` holds the rule for letting go.
+- Curl is `shaders/curl.frag`, drawn on a picture of the page that is taken once per turn. `CurlShape` works out the fold so that the paper's edge stays under the finger. The shader is drawn once out of sight before it is needed, as the menus' shader is. Its speed on an iPhone hasn't been measured yet.
+- With Reduce Motion every turn is a fade.
+- `WritingDirection` reads the direction from the text, because an edition doesn't record it. A book in Hebrew or Arabic turns the other way, by finger and by tapping an edge.
+- Turning past the end of a chapter asks the server to count it as read, as Focus and Listen do. The server checks the reading record, so a jump or a quick flick through doesn't count.
+
+`test/page_turn_test.dart`, `test/page_selection_test.dart`, `test/page_whole_lines_test.dart`, `test/page_shape_test.dart` and `test/book_pages_test.dart` cover these.
 
 ## Screen readers behind a sheet
 
@@ -203,5 +243,7 @@ Run `tools/dev/flutter-review check` for a locked package restore, format check,
 ## Notebook package boundary
 
 Flutter 3.47.4 requires TextInputClient.onFocusReceived. The published package lacked this callback when the review pinned it. The review pins [unmodified upstream source](https://github.com/AppFlowy-IO/appflowy-editor/tree/81427fbf5bb9a744bf59d5559a1dd57c8902ecc6). Keep the lock and pin in sync. Replace the Git dependency with a tagged release once the selected SDK, browser input, keyboard and plugin tests pass. Distribution uses the [MPL 2.0](https://www.mozilla.org/en-US/MPL/2.0/) option. About → Open source licenses identifies the exact source. Retain upstream notices, make the covered source for the shipped version available, and include any changes to covered files.
+
+The phone's notebook pages don't use this editor. [Why, and how they save](../v2.0/intelligence/notebook.md#on-the-phone).
 
 The adapter in `apps/flutter/lib/ui/editor` translates a portable Paper to and from editor nodes. A Manuscript owns selection and transactions per opened note. Only the visible route may mount its editor. The archived experiments inject ReadingBlockBuilder through the optional block registry. Preserve a useful text fallback, reference identifiers and structured metadata in both directions. Test each component in a mixed document with navigation, edits and undo. Review clipboard and keyboard support on each target before enabling it for real notes. This editor dependency does not require AppFlowy Cloud, an account or a new storage service.

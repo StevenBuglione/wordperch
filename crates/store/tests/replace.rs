@@ -17,6 +17,8 @@ use wordperch_store::{DATABASE_FILE, Store, UPGRADE_COPY, migrate, snapshot};
 mod narrowed;
 #[path = "replace/passkeys.rs"]
 mod passkeys;
+#[path = "replace/roles.rs"]
+mod roles;
 #[path = "replace/withdrawn.rs"]
 mod withdrawn;
 
@@ -64,7 +66,7 @@ impl Install {
                created_at,updated_at) VALUES('ann','old',x'0a','Old phone','relay','old',0,1,1);
              INSERT INTO admin_session(verifier,expiry) VALUES(x'0b',10);
              UPDATE session_device SET reported_name='Old phone';
-             INSERT INTO admin_account(singleton,principal_id,linked_at) VALUES(1,'ann',1);
+             INSERT INTO admin_account(principal_id,linked_at) VALUES('ann',1);
              INSERT INTO admin_trusted_device(verifier,secret_verifier,trusted_at) VALUES(x'0a',x'aa',1);
              INSERT INTO admin_session_device(verifier,device) VALUES(x'0b',x'0a');
              INSERT INTO admin_approval(id,verifier,state,requested_at,expires_at) VALUES('old',x'0a','approved',1,10);
@@ -316,7 +318,7 @@ fn trust_removed_since_the_backup_stays_removed() {
 
 fn trusts(install: &Install, reader: &str, session: &str) {
     install.sql(&format!(
-        "INSERT INTO admin_account(singleton,principal_id,linked_at) VALUES(1,'{reader}',3);
+        "INSERT INTO admin_account(principal_id,linked_at) VALUES('{reader}',3);
          INSERT INTO admin_trusted_device(verifier,secret_verifier,trusted_at,failures) VALUES(x'{session}',x'bb',3,2);
          INSERT INTO admin_session(verifier,expiry) VALUES(x'2c',20);
          INSERT INTO admin_session_device(verifier,device) VALUES(x'2c',x'{session}');
@@ -368,12 +370,9 @@ fn an_owner_session_ends_when_the_device_that_opened_it_is_not_in_the_backup() {
     install.has_restored();
 }
 
-#[test]
-fn a_backup_from_before_the_owner_keeps_todays_owner() {
-    let install = Install::new();
+fn in_the_backup(install: &Install, sql: &str) {
     let db = Connection::open(install.backup().join(DATABASE_FILE)).unwrap();
-    db.execute_batch("PRAGMA journal_mode=DELETE; UPDATE installation SET owner=NULL;")
-        .unwrap();
+    db.execute_batch(&format!("PRAGMA journal_mode=DELETE; {sql}")).unwrap();
     drop(db);
     let manifest = snapshot::read_manifest(&install.backup()).unwrap();
     let file = install.backup().join(DATABASE_FILE);
@@ -383,6 +382,12 @@ fn a_backup_from_before_the_owner_keeps_todays_owner() {
         ..manifest
     };
     fs::write(install.backup().join("manifest.json"), changed.to_text()).unwrap();
+}
+
+#[test]
+fn a_backup_from_before_the_owner_keeps_todays_owner() {
+    let install = Install::new();
+    in_the_backup(&install, "UPDATE installation SET owner=NULL;");
     install.stage();
     assert_eq!(install.open(), Outcome::Restored);
     assert_eq!(install.list("SELECT owner FROM installation"), ["Owner"]);

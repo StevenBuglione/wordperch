@@ -11,21 +11,16 @@ use wordperch_plugins_api::host::{Host as _, HostError, InvalidPlugin};
 use wordperch_plugins_api::registry::Registries as _;
 use wordperch_store::Error;
 
-use super::{Plugins, owner_only, source_owner, source_request};
+use super::{Plugins, source_request};
 use crate::Services;
 use crate::api::Api;
-use crate::api::account::{Call, Stop};
+use crate::api::account::{Call, Stop, sent_from_here};
 use crate::api::support::{error, failure, internal, private, private_json, query};
 
 const MAX_UPLOAD: usize = 64 * 1024 * 1024;
 pub(super) const JAVA: &str = "Java plugins no longer run here. Install this plugin's WebAssembly version.";
 
-pub(super) async fn list<S: Services>(
-    api: &Arc<Api<S>>,
-    plugins: &Plugins<S>,
-    parts: &Parts,
-) -> Result<Response, Stop> {
-    owner_only(api, parts).await?;
+pub(super) async fn list<S: Services>(plugins: &Plugins<S>) -> Result<Response, Stop> {
     listed(plugins).await
 }
 
@@ -50,7 +45,7 @@ pub(super) async fn developer<S: Services>(
     plugins: &Plugins<S>,
     call: &mut Call,
 ) -> Result<Response, Stop> {
-    source_owner(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     let change: PluginDeveloperChange = source_request(call, "invalid_plugin_request", 256).await?;
     plugins.host.set_developer(change.on).await.map_err(host_failure)?;
     listed(plugins).await
@@ -71,7 +66,7 @@ pub(super) async fn install<S: Services>(
     plugins: &Plugins<S>,
     call: &mut Call,
 ) -> Result<Response, Stop> {
-    source_owner(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     let Some(java) = package_type(&call.parts) else {
         return Err(Stop::Reply(error(
             StatusCode::UNSUPPORTED_MEDIA_TYPE,
@@ -114,7 +109,7 @@ pub(super) async fn approve<S: Services>(
     call: &mut Call,
     id: String,
 ) -> Result<Response, Stop> {
-    source_owner(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     let approval: Approval = source_request(call, "invalid_plugin_request", 2048).await?;
     admin(plugins.host.approve(&id, &approval.permissions).await)
 }
@@ -126,7 +121,7 @@ pub(super) async fn enable<S: Services>(
     id: String,
     on: bool,
 ) -> Result<Response, Stop> {
-    source_owner(api, parts).await?;
+    sent_from_here(api, parts)?;
     admin(plugins.host.set_enabled(&id, on).await)
 }
 
@@ -142,7 +137,7 @@ pub(super) async fn settings<S: Services>(
     call: &mut Call,
     id: String,
 ) -> Result<Response, Stop> {
-    source_owner(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     let change: SettingsChange = source_request(call, "invalid_plugin_request", 32_768).await?;
     let values = change
         .values
@@ -163,7 +158,7 @@ pub(super) async fn uninstall<S: Services>(
     parts: &Parts,
     id: String,
 ) -> Result<Response, Stop> {
-    source_owner(api, parts).await?;
+    sent_from_here(api, parts)?;
     let delete = query(&parts.uri, "deleteData").is_some_and(|value| value == "true");
     let removed = plugins.host.uninstall(&id, !delete).await.map_err(host_failure)?;
     let mut reply = if removed {

@@ -84,7 +84,7 @@ impl Program for FakeAgy {
                 account.running.insert(whose, agy);
                 (0..64).fold(Transcript::new(0), |held, _| held.input()).held()
             }
-            [description, program, "--sandbox"] => {
+            [description, program, "--sandbox", "--effort", "low"] => {
                 assert_eq!(*program, "/opt/agent/program");
                 super::antigravity_voice::started(description, account.first)
             }
@@ -103,7 +103,7 @@ impl Program for FakeAgy {
             account.signed_in.push(whose);
             return Reaction::default().exit(0);
         }
-        if words.last().is_some_and(|word| word == "--sandbox") && words.len() == 3 {
+        if words.get(1).is_some_and(|word| word == "/opt/agent/program") {
             return super::antigravity_voice::heard(&line);
         }
         if account.drops && line.contains("session/prompt") {

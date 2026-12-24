@@ -2,8 +2,8 @@ use rusqlite::{Connection, OptionalExtension as _, Row, Transaction, params};
 use wordperch_store::{CachedReads as _, Store};
 
 use super::{
-    APPROVAL_SECONDS, Approval, ApprovalState, Decision, REFUSED_SECONDS, Waiting, admin, is_trusted, others_trusted,
-    proof, trust, trusted_admin,
+    APPROVAL_SECONDS, Approval, ApprovalState, Decision, Ended, REFUSED_SECONDS, Waiting, admin, is_trusted,
+    others_trusted, proof, trust, trusted_admin,
 };
 use crate::devices::{self, Kind};
 use crate::{Error, Result, owner};
@@ -76,20 +76,22 @@ pub fn ask(tx: &Transaction<'_>, token: Option<&str>, now: i64) -> Result<Approv
 }
 
 pub fn waiting(db: &Connection, token: Option<&str>, now: i64) -> Result<Vec<Waiting>> {
-    let person = trusted_admin(db, token, now)?;
+    trusted_admin(db, token, now)?;
     let mut query = db.prepare_cached(
-        "SELECT a.id,COALESCE(d.chosen_name,d.reported_name),d.kind,a.requested_at,a.expires_at
+        "SELECT a.id,COALESCE(d.chosen_name,d.reported_name),d.kind,a.requested_at,a.expires_at,r.name
          FROM admin_approval a JOIN session_device d ON d.verifier=a.verifier
          JOIN reader_session s ON s.verifier=a.verifier
-         WHERE a.state='waiting' AND a.expires_at>?1 AND s.expiry>?1 AND s.reader_id=?2
+         JOIN library_reader r ON r.id=s.reader_id
+         WHERE a.state='waiting' AND a.expires_at>?1 AND s.expiry>?1
+         AND s.reader_id IN (SELECT principal_id FROM admin_account)
          ORDER BY a.requested_at,a.id",
     )?;
-    let rows = query.query_map(params![now, person.principal], |row| {
+    let rows = query.query_map([now], |row| {
         Ok(Waiting {
             id: row.get(0)?,
             device: row.get(1)?,
             kind: Kind::of(&row.get::<_, String>(2)?),
-            account: person.name.clone(),
+            account: row.get(5)?,
             requested_at: row.get(3)?,
             expires_at: row.get(4)?,
         })
@@ -106,30 +108,31 @@ pub fn approvers(db: &Connection, now: i64) -> Result<Vec<(String, [u8; 32])>> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-fn settle(tx: &Transaction<'_>, id: &str, principal: &str, state: &str, until: i64, now: i64) -> Result<[u8; 32]> {
-    tx.query_row_cached(
-        "UPDATE admin_approval SET state=?1,expires_at=?2 WHERE id=?3 AND state='waiting' AND expires_at>?4
-         AND EXISTS(SELECT 1 FROM reader_session s WHERE s.verifier=admin_approval.verifier AND s.reader_id=?5
-                    AND s.expiry>?4)
+fn settle(tx: &Transaction<'_>, id: &str, state: &str, until: i64, now: i64) -> Result<Ended> {
+    let session: [u8; 32] = tx
+        .query_row_cached(
+            "UPDATE admin_approval SET state=?1,expires_at=?2 WHERE id=?3 AND state='waiting' AND expires_at>?4
+         AND EXISTS(SELECT 1 FROM reader_session s WHERE s.verifier=admin_approval.verifier AND s.expiry>?4
+                    AND s.reader_id IN (SELECT principal_id FROM admin_account))
          RETURNING verifier",
-        params![state, until, id, now, principal],
+            params![state, until, id, now],
+            |row| row.get(0),
+        )
+        .optional()?
+        .ok_or(GONE)?;
+    let principal = tx.query_row_cached(
+        "SELECT reader_id FROM reader_session WHERE verifier=?",
+        [session.as_slice()],
         |row| row.get(0),
-    )
-    .optional()?
-    .ok_or(GONE)
+    )?;
+    Ok(Ended { principal, session })
 }
 
-pub fn decide(
-    store: &Store,
-    token: Option<&str>,
-    id: &str,
-    decision: Decision<'_>,
-    now: i64,
-) -> Result<Option<[u8; 32]>> {
+pub fn decide(store: &Store, token: Option<&str>, id: &str, decision: Decision<'_>, now: i64) -> Result<Option<Ended>> {
     let sign_out = match decision {
         Decision::Approve(shown) => {
-            return proof::checked(store, token, shown, now, |tx, person| {
-                settle(tx, id, &person.principal, "approved", now + APPROVAL_SECONDS, now)?;
+            return proof::checked(store, token, shown, now, |tx, _| {
+                settle(tx, id, "approved", now + APPROVAL_SECONDS, now)?;
                 owner::audit(tx, "admin-device-approved", now)?;
                 Ok(None)
             });
@@ -138,13 +141,13 @@ pub fn decide(
         Decision::SignOut => true,
     };
     store.write(|tx| {
-        let person = trusted_admin(tx, token, now)?;
-        let session = settle(tx, id, &person.principal, "refused", now + REFUSED_SECONDS, now)?;
+        trusted_admin(tx, token, now)?;
+        let asked = settle(tx, id, "refused", now + REFUSED_SECONDS, now)?;
         owner::audit(tx, "admin-device-refused", now)?;
         if sign_out {
-            devices::sign_out_remotely(tx, &session, now)?;
+            devices::sign_out_remotely(tx, &asked.session, now)?;
         }
-        Ok(sign_out.then_some(session))
+        Ok(sign_out.then_some(asked))
     })
 }
 

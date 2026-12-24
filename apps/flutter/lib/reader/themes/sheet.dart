@@ -20,6 +20,7 @@ import 'controls.dart';
 import 'customize.dart';
 import 'dress.dart';
 import 'editor.dart';
+import 'pages.dart';
 import 'tiles.dart';
 
 Future<void> showThemes(
@@ -142,7 +143,10 @@ class _ThemesSheetState extends State<ThemesSheet> {
           child: SizeChangedLayoutNotifier(
             child: KeyedSubtree(
               key: _panel,
-              child: Builder(builder: _body),
+              child: SheetPages(
+                deeper: customizing,
+                child: _Page(this, customize: customizing),
+              ),
             ),
           ),
         ),
@@ -150,7 +154,7 @@ class _ThemesSheetState extends State<ThemesSheet> {
     ),
   );
 
-  Widget _body(BuildContext context) {
+  Widget _body(BuildContext context, {required bool customize}) {
     final height = MediaQuery.sizeOf(context).height;
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -158,19 +162,18 @@ class _ThemesSheetState extends State<ThemesSheet> {
             height *
             (displayOf(context).short
                 ? 1
-                : customizing && !_largeText(context)
+                : customize && !_largeText(context)
                 ? .57
                 : .62),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _heading(context),
+          _heading(context, customize: customize),
           Flexible(
             child: SingleChildScrollView(
-              key: ValueKey(customizing),
-              padding: EdgeInsets.fromLTRB(18, 0, 18, customizing ? 4 : 22),
-              child: customizing ? ThemeCustomize(edit) : _choices(context),
+              padding: EdgeInsets.fromLTRB(18, 0, 18, customize ? 4 : 22),
+              child: customize ? ThemeCustomize(edit) : _choices(context),
             ),
           ),
         ],
@@ -181,14 +184,14 @@ class _ThemesSheetState extends State<ThemesSheet> {
   bool _largeText(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(17) > 24;
 
-  Widget _heading(BuildContext context) {
+  Widget _heading(BuildContext context, {required bool customize}) {
     final w = context.words;
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
       child: Row(
         spacing: 10,
         children: [
-          if (customizing)
+          if (customize)
             RoundTool(
               w.commonBack,
               Icons.chevron_left,
@@ -202,7 +205,7 @@ class _ThemesSheetState extends State<ThemesSheet> {
               child: MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.35,
                 child: text(
-                  customizing ? w.rsvpCustomize : w.readerThemesSettings,
+                  customize ? w.rsvpCustomize : w.readerThemesSettings,
                   20,
                   bold: true,
                   tracking: -.45,
@@ -271,7 +274,10 @@ class _ThemesSheetState extends State<ThemesSheet> {
           color: themeFill(context),
           shape: const StadiumBorder(),
         ),
-        child: text(w.rsvpCustomize, 17, bold: true, tracking: -.3),
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.5,
+          child: text(w.rsvpCustomize, 17, bold: true, tracking: -.3),
+        ),
       ),
       feel: true,
       grow: false,
@@ -346,4 +352,14 @@ class _ThemesSheetState extends State<ThemesSheet> {
       },
     );
   }
+}
+
+class _Page extends StatelessWidget {
+  const _Page(this.sheet, {required this.customize});
+  final _ThemesSheetState sheet;
+  final bool customize;
+
+  @override
+  Widget build(BuildContext context) =>
+      sheet._body(context, customize: customize);
 }

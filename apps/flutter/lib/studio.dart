@@ -50,7 +50,9 @@ Future<void> main() => runZoned(
       'newOwner',
       'appointed',
     }.contains(Uri.base.queryParameters['state']))
-      Biometrics: SampleFace(),
+      Biometrics: SampleFace()
+    else if (Uri.base.queryParameters['state'] == 'facePhone')
+      Biometrics: SampleFace(known: 'k' * 43),
   },
 );
 
@@ -147,7 +149,7 @@ Future<void> _start() async {
                 phoneScreen: display.mobile,
                 tabletScreen: display.tabletTools,
                 child: display.mobile && query['clock'] == 'on'
-                    ? _WithClock(app!)
+                    ? _WithClock(app!, paper: query['theme'] == 'paper')
                     : app!,
               ),
             ),
@@ -186,8 +188,9 @@ Future<void> _start() async {
 }
 
 class _WithClock extends StatefulWidget {
-  const _WithClock(this.app);
+  const _WithClock(this.app, {required this.paper});
   final Widget app;
+  final bool paper;
 
   @override
   State<_WithClock> createState() => _WithClockState();
@@ -209,7 +212,7 @@ class _WithClockState extends State<_WithClock> {
       fit: StackFit.expand,
       children: [
         ClockInk(
-          resting: Brightness.light,
+          resting: widget.paper ? Brightness.dark : Brightness.light,
           show: (next) => ink.value = next,
           child: widget.app,
         ),

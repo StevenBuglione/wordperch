@@ -3,10 +3,10 @@ use reqwest::{Method, Url};
 use serde_json::json;
 
 use super::{
-    BINDING, Cookie, Provider, READER_EMAIL, READER_GROUP, START, callback, logout, logout_post, no_store, pending,
-    reader_cookie, reader_id, result, sign_in, start,
+    BINDING, Cookie, Provider, READER_EMAIL, READER_GROUP, START, callback, link, logout, logout_post, no_store,
+    pending, reader_cookie, reader_id, result, sign_in, start,
 };
-use crate::client::{As, Reply};
+use crate::client::As;
 use crate::json::Lookup as _;
 use crate::suite::{Context, coded};
 
@@ -145,15 +145,6 @@ pub(super) fn linking(cx: &Context<'_>) -> anyhow::Result<()> {
         "an unlinked account's sign-in ended with {outcome}"
     );
 
-    let cleared = cx
-        .client
-        .put(
-            As::Cookie(&cx.owner_cookie()),
-            &format!("/api/v2/admin/readers/{reader}/sign-in"),
-            &json!({"email": null}),
-        )?
-        .expect(200)?;
-    ensure!(cleared.json()?.at("signInEmail").is_null() && cleared.json()?.at("oidcLinked") == false);
     cx.client
         .put(
             As::Cookie(&cx.owner_cookie()),
@@ -166,30 +157,26 @@ pub(super) fn linking(cx: &Context<'_>) -> anyhow::Result<()> {
 
 pub(super) fn back_channel(cx: &Context<'_>) -> anyhow::Result<()> {
     let Some(p) = Provider::of(cx)? else { return Ok(()) };
-    let owner_cookie = |reply: &Reply| -> anyhow::Result<String> {
-        let cookie = Cookie::of(reply, "wordperch-owner").context("no owner cookie")?;
-        Ok(format!("wordperch-owner={}", cookie.token()?))
-    };
+    let me = "/api/v2/me";
     p.user(
         "conformance-owner",
         None,
         &[p.oidc.admin_group.as_str()],
-        "conformance-owner-session-2",
+        "conformance-owner-session-3",
     )?;
+    link(cx, &p)?;
     let (outcome, reply) = sign_in(cx, &p, As::Nobody, false)?;
-    ensure!(outcome == "owner_signed_in", "the sign-in ended with {outcome}");
-    let first = owner_cookie(&reply)?;
+    ensure!(outcome == "signed_in", "the sign-in ended with {outcome}");
+    let first = reader_cookie(&reply)?;
     let token = p.logout_token(Some("conformance-owner"), None, "conformance-back-channel-1")?;
     logout(cx, &token)?;
-    coded(&cx.client.get(As::Cookie(&first), "/api/v2/admin/sign-in")?, 403)?;
+    coded(&cx.client.get(As::Cookie(&first), me)?, 401)?;
 
     let (outcome, reply) = sign_in(cx, &p, As::Nobody, false)?;
-    ensure!(outcome == "owner_signed_in", "signing in again ended with {outcome}");
-    let second = owner_cookie(&reply)?;
+    ensure!(outcome == "signed_in", "signing in again ended with {outcome}");
+    let second = reader_cookie(&reply)?;
     logout(cx, &token)?;
-    cx.client
-        .get(As::Cookie(&second), "/api/v2/admin/sign-in")?
-        .expect(200)?;
+    cx.client.get(As::Cookie(&second), me)?.expect(200)?;
 
     let form = "application/x-www-form-urlencoded";
     let json_body = logout_post(cx, "application/json", json!({"logout_token": token}).to_string())?;
@@ -207,11 +194,10 @@ pub(super) fn back_channel(cx: &Context<'_>) -> anyhow::Result<()> {
         coded(&logout_post(cx, form, format!("logout_token={tampered}"))?, 400)? == "invalid_request",
         "a tampered token was accepted"
     );
-    cx.client
-        .get(As::Cookie(&second), "/api/v2/admin/sign-in")?
-        .expect(200)?;
+    cx.client.get(As::Cookie(&second), me)?.expect(200)?;
 
     logout(cx, &fresh)?;
-    coded(&cx.client.get(As::Cookie(&second), "/api/v2/admin/sign-in")?, 403)?;
+    coded(&cx.client.get(As::Cookie(&second), me)?, 401)?;
+    cx.client.delete(cx.reader(), "/api/v2/me/sign-in/oidc")?.expect(204)?;
     Ok(())
 }

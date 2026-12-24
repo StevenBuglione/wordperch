@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -10,7 +12,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayHighlights",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[
                 Parameter {
                     name: "q",
@@ -89,7 +91,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayStudy",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -137,7 +139,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Record a due flashcard once. The same operation returns the latest schedule. No answer text or model request.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "X-WordPerch-Display",
                 location: Location::Header,
@@ -183,7 +185,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayNotebook",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[
                 Parameter {
                     name: "before",
@@ -229,7 +231,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayAsk",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -274,7 +276,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayIntelligence",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "book",
                 location: Location::Query,

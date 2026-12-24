@@ -121,6 +121,21 @@ pub struct AiTaskEvent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub book: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, description = "With notebook: the page that changed.")]
+    pub page: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "With notebook: the page's new revision. Read the page again unless you have it. A deleted page is gone."
+    )]
+    pub revision: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "With notebook: the change that was made or undone. Absent when notes went with their book."
+    )]
+    pub change: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -182,6 +197,8 @@ pub enum AiTaskEventType {
     Message,
     #[serde(rename = "space")]
     Space,
+    #[serde(rename = "notebook")]
+    Notebook,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
@@ -209,6 +226,8 @@ pub enum AiTaskKind {
     HomeEdition,
     #[serde(rename = "study_prompt")]
     StudyPrompt,
+    #[serde(rename = "tidy")]
+    Tidy,
     #[serde(rename = "preview")]
     Preview,
     #[serde(rename = "other")]

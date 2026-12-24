@@ -30,6 +30,7 @@ import 'focus/turn_stage.dart';
 import 'music/reading_music.dart';
 import 'open_over.dart';
 import 'page_layout.dart';
+import 'pages_beside.dart';
 import 'ready_chapter.dart';
 
 class ReadingSession extends ChangeNotifier {
@@ -185,6 +186,7 @@ class ReadingSession extends ChangeNotifier {
     }
     if (_closed || generation != _load || anchor != href || imageOnly) return;
     noteForms = forms;
+    _annotations = entries;
     noteTopics = {for (final note in entries) ...noteTags(note.body)}.toList();
     _entries = entries;
     _mark();
@@ -489,6 +491,8 @@ class ReadingSession extends ChangeNotifier {
 
   BookPages? _numbered;
   BookPages get numbered => _numbered ??= BookPages(this);
+  PagesBeside? _beside;
+  PagesBeside get beside => _beside ??= PagesBeside(numbered);
   final _near = <int, Future<(String, ChapterStyle?)>>{};
   Future<(String, ChapterStyle?)> peek(int chapter) {
     final kept = _near.remove(chapter) ?? _peek(chapter);
@@ -526,11 +530,15 @@ class ReadingSession extends ChangeNotifier {
       final copy = await downloads?.cached(_book, edition: edition.id);
       marks = copy?.marks(anchor) ?? [];
     }
-    return (source, ChapterStyle(source, marks, href: anchor));
+    return (
+      source,
+      ChapterStyle(source, marks, annotations: _annotations, href: anchor),
+    );
   }
 
   int _load = 0;
-  Future<void> load(int chapter, int at) async {
+  List<Annotation> _annotations = const [];
+  Future<void> load(int chapter, int at, {PageLayout? ready}) async {
     pause();
     if (chapter < 0 || chapter >= edition.chapters.length) return;
     if (imageOnly) {
@@ -542,24 +550,29 @@ class ReadingSession extends ChangeNotifier {
     final generation = ++_load;
     final anchor = edition.chapters[chapter];
     final current = book;
-    final local = current == null || editions.saved != null
-        ? null
-        : await downloads?.localText(current, edition, anchor);
-    if (_closed || generation != _load) return;
-    final source = local ?? await editions.chapter(edition, anchor);
-    if (_closed || generation != _load) return;
+    final String source;
+    if (ready != null) {
+      source = ready.source;
+    } else {
+      final local = current == null || editions.saved != null
+          ? null
+          : await downloads?.localText(current, edition, anchor);
+      if (_closed || generation != _load) return;
+      source = local ?? await editions.chapter(edition, anchor);
+      if (_closed || generation != _load) return;
+    }
     if (at < 0) at = source.length;
     if (!validOffsets(source, at, at)) {
       throw const ApiFailure(409, 'invalid_anchor');
     }
     section = chapter;
-    _setText(source, at);
+    _setText(source, at, ready);
   }
 
-  void _setText(String source, int at) {
-    pages = PageLayoutCache();
+  void _setText(String source, int at, [PageLayout? ready]) {
+    pages = PageLayoutCache(ready);
     text = source;
-    markup = null;
+    markup = ready?.markup;
     _decorations = [];
     _citation = null;
     _marks = _loadStyle(_load, href);
@@ -760,6 +773,7 @@ class ReadingSession extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    _beside?.dispose();
     _numbered?.dispose();
     music?.dispose();
     speaking.dispose();

@@ -1,4 +1,6 @@
-use crate::operations::{Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, Scope, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -10,7 +12,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "adminOverview",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Scoped(Permission::ManageServer, Scope::Admin),
             parameters: &[],
             body: None,
             responses: &[
@@ -38,7 +40,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "The container engine and each agent program WordPerch supplies a recipe for. It names no socket path, image id or account.",
             ),
-            public: false,
+            needs: Needs::Scoped(Permission::ManageServer, Scope::Admin),
             parameters: &[],
             body: None,
             responses: &[
@@ -73,7 +75,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "The owner's manual update: check the recipe, build and qualify a new image if it changed, and switch to it only while the program is idle. Answers at once; the result shows in the status.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: None,
             responses: &[reply("202", "Checking", &[]), error("403"), error("404")],
@@ -97,7 +99,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "The owner's rollback: switch the program back to the image kept from its last update, after checking that image still matches what it was built from. The image it ran becomes the one kept.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: None,
             responses: &[

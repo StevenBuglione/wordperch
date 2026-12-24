@@ -365,10 +365,12 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
           fit: StackFit.expand,
           children: [
             if (_open)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                excludeFromSemantics: true,
-                onTap: close,
+              BlockSemantics(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTap: close,
+                ),
               ),
             Positioned.fromRect(
               rect: room,

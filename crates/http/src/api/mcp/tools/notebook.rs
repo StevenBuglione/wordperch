@@ -5,7 +5,6 @@ use std::sync::Arc;
 use wordperch_core::utf16;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::sync::Sync as _;
-use wordperch_library_api::events::Events as _;
 use wordperch_library_api::notebook::Notebook as _;
 use wordperch_library_api::notes::Notes as _;
 
@@ -19,9 +18,10 @@ use wordperch_store::Error;
 use super::super::super::Api;
 use super::super::super::account::Stop;
 use super::super::super::book::with_book;
-use super::super::super::catalog::{Reader, combined, scheduled};
+use super::super::super::catalog::{Reader, combined, for_agent};
 use super::{Fail, failure, open_to_ai};
 use crate::Services;
+use crate::api::access::private_to_ai;
 
 pub(super) fn agent_note(note: &notes::Note, title: Option<String>) -> Value {
     let mut out = Map::new();
@@ -125,7 +125,7 @@ pub(super) async fn notes_of<S: Services>(
 ) -> Result<String, Fail> {
     let book = args.string("book_id", 200)?.filter(|b| !utf16::is_blank(b));
     let limit = args.int("limit", 1, 100)?.unwrap_or(30);
-    let reader = scheduled(api, &access.principal).await?;
+    let reader = for_agent(api, &access.principal).await?;
     if let Some(book) = &book {
         with_book(api, &reader, book).await?;
     }
@@ -179,14 +179,14 @@ pub(super) async fn note<S: Services>(
     args: &Arguments<'_>,
 ) -> Result<String, Fail> {
     let id = args.required("note_id", 64)?;
-    let reader = scheduled(api, &access.principal).await?;
+    let reader = for_agent(api, &access.principal).await?;
     let p = access.principal.clone();
     let found = api
         .db(move |store| {
             store.read(|db| {
                 let note = S::LibraryNotes::one(db, &p, &id)?.map(|(note, _)| note);
                 let book = note.as_ref().map_or("", |note| note.book_id.as_str());
-                let private = S::LibraryEvents::private_book(db, &p, book)?;
+                let private = private_to_ai::<S>(db, &p, &[book])?.contains(&true);
                 Ok(note.filter(|_| !private))
             })
         })

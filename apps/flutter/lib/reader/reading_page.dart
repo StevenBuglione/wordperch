@@ -1201,6 +1201,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       turned: edges ? hide : null,
       barsShown: edges && controls,
       end: ChapterEnd(widget.session, widget.book, r, key: ValueKey(r.href)),
+      endOf: (section) =>
+          ChapterEnd(widget.session, widget.book, r, section: section),
       highlight: widget.session.api.isDisplay ? null : highlight,
       ask: canAsk && !d.couch && !widget.session.api.isDisplay
           ? (quote, explain, range) {

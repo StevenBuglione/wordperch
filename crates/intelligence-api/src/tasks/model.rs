@@ -51,7 +51,7 @@ wire_enum!(
     TaskKind {
         Ask => "ask", Explain => "explain", Recap => "recap", Quiz => "quiz", Compare => "compare", Word => "word",
         Describe => "describe", Talk => "talk", PrepareBooks => "prepare_books", HomeEdition => "home_edition",
-        StudyPrompt => "study_prompt", Preview => "preview", Other => "other",
+        StudyPrompt => "study_prompt", Tidy => "tidy", Preview => "preview", Other => "other",
     }
 );
 

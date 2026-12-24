@@ -1,5 +1,7 @@
 use std::fmt::Write as _;
 
+use wordperch_core::permission::{Permission, Scope};
+
 use crate::wire::{Object, Registry, Value, Wire, raw};
 
 #[derive(Debug)]
@@ -15,11 +17,40 @@ pub struct Operation {
     pub id: &'static str,
     pub summary: Option<&'static str>,
     pub description: Option<&'static str>,
-    pub public: bool,
+    pub needs: Needs,
     pub parameters: &'static [Parameter],
     pub body: Option<Body>,
     pub responses: &'static [Response],
     pub display: Display,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Needs {
+    Nobody(&'static str),
+    Permission(Permission),
+    Scoped(Permission, Scope),
+    Ticketed(Permission, Option<Scope>),
+}
+
+impl Needs {
+    #[must_use]
+    pub const fn permission(self) -> Option<Permission> {
+        match self {
+            Self::Nobody(_) => None,
+            Self::Permission(permission) | Self::Scoped(permission, _) | Self::Ticketed(permission, _) => {
+                Some(permission)
+            }
+        }
+    }
+
+    #[must_use]
+    pub const fn scope(self) -> Option<Scope> {
+        match self {
+            Self::Nobody(_) | Self::Permission(_) => None,
+            Self::Scoped(_, scope) => Some(scope),
+            Self::Ticketed(_, scope) => scope,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,6 +159,7 @@ pub enum Reply {
 pub struct WebSocket {
     pub path: &'static str,
     pub id: &'static str,
+    pub needs: Needs,
     pub summary: &'static str,
     pub origin: &'static str,
     pub client: Schema,
@@ -200,7 +232,7 @@ fn operation_object(operation: &Operation, registry: &mut Registry) -> Value {
     if let Some(description) = operation.description {
         object.insert("description".into(), description.into());
     }
-    if operation.public {
+    if matches!(operation.needs, Needs::Nobody(_)) {
         object.insert("security".into(), Value::Array(Vec::new()));
     }
     if !operation.parameters.is_empty() {

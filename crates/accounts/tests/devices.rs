@@ -8,6 +8,8 @@ mod appointment;
 
 #[path = "devices/admin.rs"]
 mod admin;
+#[path = "devices/roles.rs"]
+mod roles;
 
 use rusqlite::{Connection, params};
 use wordperch_accounts::devices::{self, Agent, Described, Kind, Session};

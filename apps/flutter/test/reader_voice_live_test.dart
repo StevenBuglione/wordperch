@@ -166,11 +166,12 @@ void main() {
     expect(audio.hears, 0);
     expect(state().muted, isTrue);
 
-    for (final (name, stop) in <(String, void Function())>[
-      ('mute', talk.mute),
-      ('background', () => talk.interrupt(background: true)),
-      ('microphone lost', () => audio.lost!(null)),
-      ('end', talk.end),
+    for (final (name, why, stop) in <(String, String?, void Function())>[
+      ('mute', 'reader', talk.mute),
+      ('background', 'away', () => talk.interrupt(background: true)),
+      ('microphone lost', 'ended', () => audio.lost!(null)),
+      ('another sound', 'sound', talk.quiet),
+      ('end', null, talk.end),
     ]) {
       if (talk.phase == TalkPhase.paused) talk.resume();
       expect(audio.hears, audio.stops, reason: 'before $name');
@@ -179,6 +180,10 @@ void main() {
       final before = captured().length;
       expect(state().muted, isFalse, reason: name);
       stop();
+      if (why != null) {
+        expect(wire().sent, contains(equals({'type': 'mute', 'why': why})));
+      }
+      expect(talk.wentAway, name == 'background');
       audio.capture!(Uint8List(4));
       expect(captured().length, before, reason: name);
       expect(audio.stops, audio.hears, reason: name);
@@ -288,7 +293,7 @@ void main() {
     await answer(t, 1, 'Because.', sound: second);
     final silences = audio.silences;
     talk.mute();
-    expect(wire().sent.last, {'type': 'mute'});
+    expect(wire().sent.last, {'type': 'mute', 'why': 'reader'});
     expect((state().phase, state().muted), (LivePhase.speaking, true));
     expect(audio.silences, silences);
     now += 1000;
@@ -416,7 +421,7 @@ void main() {
     await began(t);
     audio.lost!('interrupted');
     expect((state().problem, state().muted), (null, true));
-    expect(wire().sent.last, {'type': 'mute'});
+    expect(wire().sent.last, {'type': 'mute', 'why': 'interrupted'});
     await talk.speak();
     audio.lost!('silent');
     expect((state().problem, state().muted), (LiveProblem.unopened, true));

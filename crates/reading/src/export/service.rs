@@ -1,4 +1,4 @@
-use super::{Connection, File, Options, Result};
+use super::{Connection, File, Notebook, Options, Result};
 use wordperch_store::Sqlite;
 
 impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::export::Export<Sqlite>
@@ -10,7 +10,14 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     }
 
     #[inline]
-    fn export(db: &Connection, principal: &str, name: &str, now: i64, options: &Options) -> Result<File> {
-        super::export::<L>(db, principal, name, now, options)
+    fn export(
+        db: &Connection,
+        principal: &str,
+        name: &str,
+        now: i64,
+        options: &Options,
+        notebook: Notebook,
+    ) -> Result<File> {
+        super::export::<L>(db, principal, name, now, options, notebook)
     }
 }

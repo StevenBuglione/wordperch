@@ -3,7 +3,7 @@
 import os
 import shutil
 
-from playwright.sync_api import sync_playwright
+from browser import sync_playwright
 
 
 def verify_reader(origin, reader_cookie, book, edition):

@@ -106,6 +106,11 @@ class Driver {
         final part = switch (label) {
           _ when label.startsWith('Choose a model, ') => '@model',
           _ when label.startsWith('Cited passage, ') => '@cited',
+          _ when label.startsWith('All highlights and notes. ') =>
+            '@olderNotes',
+          'The River Gate, journal' => '@journal',
+          _ when label.startsWith('Why Mara trusts the map. ') => '@notePage',
+          _ when label.startsWith('Everything about tides. ') => '@longPage',
           _ when label.startsWith('The missing bridge, ') => '@bridgeChat',
           _ when label.startsWith('Quiz me on ') => '@quizStarter',
           _ when label == 'Choose a book' || label.endsWith(', Another book') =>
@@ -382,6 +387,19 @@ class Driver {
     await WidgetsBinding.instance.endOfFrame;
   }
 
+  Future<void> _openOlderNotesFor(String action) async {
+    await _wait('@olderNotes|$action');
+    if (controls.containsKey('@olderNotes')) await _olderNotes();
+  }
+
+  Future<void> _olderNotes() async {
+    await _wait('@olderNotes');
+    await _settled();
+    await _tap('@olderNotes');
+    await _wait('@notebook');
+    await _settled();
+  }
+
   Future<void> prepare(String scene) async {
     final tv = display() == 'tv';
     if (scene == 'profile' || scene == 'quick') {
@@ -474,6 +492,28 @@ class Driver {
       }
       return;
     }
+    if (const {'journal', 'notePage', 'notePageLong'}.contains(scene)) {
+      if (!preset(display()).mobile) return;
+      await _wait('@journal');
+      await _settled();
+      if (scene == 'notePageLong') {
+        final size = MediaQuery.sizeOf(canvas.currentContext!);
+        for (var i = 0; i < 6 && !controls.containsKey('@longPage'); i++) {
+          await drag(Offset(size.width / 2, size.height * .66), -420);
+          await _settled();
+        }
+        return _tap('@longPage');
+      }
+      await _tap('@journal');
+      if (scene == 'journal') return;
+      await _wait('@notePage');
+      await _settled();
+      return _tap('@notePage');
+    }
+    if (const {'notesOlder', 'note', 'editor'}.contains(scene) &&
+        preset(display()).mobile) {
+      await _olderNotes();
+    }
     if (scene == 'note' || scene == 'editor') {
       await step('Revisit a note', 1);
       if (scene == 'editor' && !tv) {
@@ -529,6 +569,9 @@ class Driver {
       _recording?.begin();
     }
     switch (action) {
+      case _ when expect == '@notebook' && preset(display()).mobile:
+        await _tap(action);
+        await _olderNotes();
       case '@practice':
         final stage = (await _wait('@paused')).widget as FocusStage;
         final at = stage.r.text.indexOf('extraordinary');
@@ -1081,6 +1124,7 @@ class Driver {
         if (!_readerTours) {
           throw StateError('Select a phone, tablet or wide browser layout');
         }
+        if (controls.containsKey('@olderNotes')) await _olderNotes();
         final (action, expected) = switch (parts.last) {
           'practice' => ('Practice', 'Reveal answer'),
           'reveal' => ('Reveal answer', 'Try again'),
@@ -1109,6 +1153,7 @@ class Driver {
           'cancel' => ('Cancel', 'text:Recent Notes'),
           _ => throw StateError('Unknown notebook action'),
         };
+        await _openOlderNotesFor(action);
         await perform(action, expected);
       case 'contents':
         final (action, expected) = switch (parts.last) {
