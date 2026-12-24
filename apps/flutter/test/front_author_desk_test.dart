@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/browse.dart';
 import 'package:wordperch_playground/reader/collection_page.dart';
+import 'package:wordperch_playground/reader/device_style.dart';
 import 'package:wordperch_playground/reader/front/author_desk.dart';
 import 'package:wordperch_playground/reader/front/group_page.dart';
 import 'package:wordperch_playground/reader/front/library_page.dart';
@@ -75,6 +76,7 @@ class _Desk {
   String? biography, portrait;
   int status = 200;
   final sent = <String>[];
+  final languages = <String?>[];
   late final server = FrontServer(FrontServer.shelf(4), people: {});
 
   Map<String, Object?> get shown => {
@@ -145,6 +147,9 @@ class _Desk {
         headers: {'content-type': 'image/png'},
       );
     }
+    if (path == 'authors/Mae Linden') {
+      languages.add(request.url.queryParameters['language']);
+    }
     server.people['Mae Linden'] = shown;
     return server.call(request);
   }
@@ -200,6 +205,20 @@ void main() {
       await tour.tap('Use the picture we found');
       expect(desk.sent.last, 'POST portrait/found');
       expect(find.byType(RoundPortrait), findsOneWidget);
+    });
+  });
+
+  testWidgets('an author is opened in the language of the app', (tester) async {
+    final desk = _Desk(biography: 'found', admin: false);
+    await _open(tester, desk, (tour) async {
+      expect(desk.languages.toSet(), {'en'});
+      desk.languages.clear();
+      StyleScope.of(tester.element(find.byType(FrontGroup)))!
+          .change((s) => s.setLanguage('es'));
+      await tour.settle();
+      expect(desk.languages.toSet(), {'es'});
+      expect(find.byType(RoundPortrait), findsNothing);
+      expect(find.text(_Desk.text), findsOneWidget);
     });
   });
 

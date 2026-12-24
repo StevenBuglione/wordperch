@@ -8,6 +8,9 @@
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Writer { pub connection : String , pub id : String , pub name : String , pub pictured : bool , }
 # [derive (Debug , Clone , PartialEq)] pub struct Finding { pub source : String , pub name : String , pub record : PersonRecord , }
 # [derive (Debug , Clone , PartialEq)] pub struct SourceFacts { pub name : String , pub link : Option < String > , pub facts : Vec < Fact > , }
+const ENGLISH: & str
+const LANGUAGES: [& str ; 2]
+const LANGUAGE_KEPT_SECONDS: i64
 contract::fn a_change_among_the_sources_is_noticed_once < D : Db , T : Sources < D > > (db : & D :: Conn) -> Result < () , String > where D :: Error : Debug ,
 contract::fn an_admins_order_comes_first_and_the_rest_follow_in_a_fixed_order < D : Db , T : Sources < D > > (db : & D :: Conn ,) -> Result < () , String > where D :: Error : Debug ,
 contract::fn nothing_is_allowed_before_an_admin_agrees_to_all_a_source_asks_for < D : Db , T : Sources < D > > (db : & D :: Conn ,) -> Result < () , String > where D :: Error : Debug ,
@@ -22,17 +25,18 @@ records::# [derive (Debug , Clone , Default , PartialEq , Eq , Serialize , Deser
 records::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct BookQuery { pub title : String , pub authors : Vec < String > , pub language : Option < String > , pub published : Option < String > , pub series : Option < String > , }
 records::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct PersonQuery { pub names : Vec < String > , pub works : Vec < KnownWork > , }
 records::# [derive (Debug , Clone , Default , PartialEq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , default)] pub struct BookRecord { pub id : String , pub title : Option < String > , pub subtitle : Option < String > , pub link : Option < String > , pub credit : Credit , pub identifiers : Vec < BookIdentifier > , pub authors : Vec < Contributor > , pub series : Vec < SeriesPlace > , pub description : Option < CreditedText > , pub published : Option < String > , pub first_published : Option < i32 > , pub language : Option < String > , pub publisher : Option < String > , pub pages : Option < u32 > , pub subjects : Vec < String > , pub covers : Vec < PictureLink > , pub facts : Vec < Fact > , }
-records::# [derive (Debug , Clone , Default , PartialEq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , default)] pub struct PersonRecord { pub id : String , pub names : Vec < String > , pub sort_name : Option < String > , pub link : Option < String > , pub identifiers : Vec < Identifier > , pub works : Vec < KnownWork > , pub born : Option < String > , pub died : Option < String > , pub biography : Option < CreditedText > , pub portrait : Option < PictureLink > , pub facts : Vec < Fact > , }
+records::# [derive (Debug , Clone , Default , PartialEq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , default)] pub struct PersonRecord { pub id : String , pub names : Vec < String > , pub sort_name : Option < String > , pub link : Option < String > , pub identifiers : Vec < Identifier > , pub works : Vec < KnownWork > , pub born : Option < String > , pub died : Option < String > , pub biographies : Vec < CreditedText > , pub portrait : Option < PictureLink > , pub facts : Vec < Fact > , }
 records::# [derive (Debug , Clone , PartialEq , Eq , Hash , PartialOrd , Ord , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Identifier { pub kind : String , pub value : String , }
 records::# [derive (Debug , Clone , PartialEq , Eq , Hash , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub struct BookIdentifier { pub kind : String , pub value : String , pub level : Level , }
 records::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub struct CreditedText { pub text : String , # [serde (default , skip_serializing_if = "Option::is_none")] pub language : Option < String > , # [serde (default)] pub credit : Credit , }
 records::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub struct PictureLink { pub address : String , # [serde (default , skip_serializing_if = "Option::is_none")] pub width : Option < u32 > , # [serde (default , skip_serializing_if = "Option::is_none")] pub height : Option < u32 > , # [serde (default)] pub credit : Credit , }
-records::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Question { ReadPerson (Identifier) , FindPeople (PersonQuery) , ReadBook (Identifier) , FindBooks (BookQuery) , }
+records::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Question { ReadPerson (PersonLookup) , FindPeople (PersonQuery) , ReadBook (Identifier) , FindBooks (BookQuery) , }
+records::# [derive (Debug , Clone , PartialEq , Eq)] pub struct PersonLookup { pub identifier : Identifier , pub languages : Vec < String > , pub otherwise : Option < String > , }
 records::# [derive (Debug , Clone , PartialEq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Fact { pub label : String , pub values : Vec < FactValue > , }
 records::# [derive (Debug , Clone , PartialEq , Serialize , Deserialize)] # [serde (tag = "kind" , content = "value" , rename_all = "camelCase")] pub enum FactValue { Text (String) , Number (f64) , Date (String) , Link (String) , }
 records::const RECORD_SHAPE: u32
 records::impl PersonRecord::fn years (& self) -> (Option < i64 > , Option < i64 >)
-source::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct About { pub reads : Vec < String > , pub finds : bool , pub supplies : Vec < String > , }
+source::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct About { pub reads : Vec < String > , pub finds : bool , pub supplies : Vec < String > , pub languages : Vec < String > , }
 source::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Introduction { pub id : String , pub name : String , pub version : String , pub people : Option < About > , pub books : Option < About > , pub per_day : Option < u32 > , pub asks : Vec < String > , }
 source::# [derive (Debug , Clone , PartialEq)] pub enum Answer < R > { Found (R) , Nothing , Busy { wait_seconds : u32 } , Failed (String) , }
 source::# [derive (Debug , Clone , PartialEq)] pub struct Answered < R > { pub answer : Answer < R > , pub requests : u32 , }
@@ -61,6 +65,7 @@ trait Sources< D : Db >::fn portrait (db : & D :: Conn , who : Who < '_ > , sour
 trait Sources< D : Db >::fn portrait_fetched (db : & D :: Conn , who : Who < '_ > , source : & str , fetched : Fetched , now : i64) -> Result < () , D :: Error >
 trait Sources< D : Db >::fn portrait_lost (db : & D :: Conn , who : Who < '_ > , source : & str) -> Result < () , D :: Error >
 trait Sources< D : Db >::fn progress (db : & D :: Conn , writers : & [Writer] , sources : & [& Introduction] , now : i64) -> Result < Progress , D :: Error >
+trait Sources< D : Db >::fn read_in (db : & D :: Conn , languages : & [& str] , now : i64) -> Result < () , D :: Error >
 trait Sources< D : Db >::fn set_order (db : & D :: Conn , subject : Subject , ids : & [String]) -> Result < () , D :: Error >
 trait Sources< D : Db >::fn spent (db : & D :: Conn , source : & str , requests : u32 , now : i64) -> Result < () , D :: Error >
 trait Sources< D : Db >::fn withdraw (db : & D :: Conn , source : & str) -> Result < () , D :: Error >

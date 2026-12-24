@@ -13,6 +13,7 @@ pub struct About {
     pub reads: Vec<String>,
     pub finds: bool,
     pub supplies: Vec<String>,
+    pub languages: Vec<String>,
 }
 
 impl About {

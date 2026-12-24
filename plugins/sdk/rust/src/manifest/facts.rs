@@ -43,6 +43,8 @@ pub struct FactsAbout {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub finds: bool,
     pub supplies: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub languages: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,6 +66,10 @@ pub fn identifier_kind(kind: &str) -> bool {
             .split('-')
             .all(|word| !word.is_empty() && word.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()))
         && kind.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
+}
+
+fn language(code: &str) -> bool {
+    (2..=3).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_lowercase())
 }
 
 fn name(text: &str) -> bool {
@@ -100,6 +106,16 @@ impl FactsAbout {
             out.push(format!(
                 "facts.{about}.supplies has '{wrong}'; the fields are {}",
                 known.join(", ")
+            ));
+        }
+        if !self.languages.is_empty() && !self.supplies.iter().any(|field| field == "biography") {
+            out.push(format!(
+                "facts.{about}.languages says which languages a biography can be in, so supplies needs biography"
+            ));
+        }
+        for wrong in self.languages.iter().filter(|code| !language(code)) {
+            out.push(format!(
+                "facts.{about}.languages has '{wrong}'; a language is its two or three letters, such as es"
             ));
         }
     }

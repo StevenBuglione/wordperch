@@ -1,6 +1,7 @@
 mod files;
 mod service;
 mod sources;
+mod translations;
 
 use std::collections::HashMap;
 
@@ -10,6 +11,8 @@ use wordperch_library_api::people::{
 };
 use wordperch_library_provider_api::PersonDetail;
 use wordperch_store::CachedReads as _;
+
+use translations::Translation;
 
 pub use files::Portraits;
 pub use sources::{
@@ -28,6 +31,7 @@ struct Known {
     removed: bool,
     text: Option<String>,
     language: Option<String>,
+    translations: Vec<Translation>,
     version: Option<String>,
     width: Option<i64>,
     height: Option<i64>,
@@ -61,6 +65,7 @@ fn known(row: &Row<'_>) -> rusqlite::Result<Known> {
             licence_link: row.get(13)?,
             creator: row.get(14)?,
         },
+        translations: translations::read(row.get(15)?),
         origin,
     })
 }
@@ -80,15 +85,16 @@ pub fn plain(text: &str) -> Option<String> {
     wordperch_content::plain::plain(text, BIOGRAPHY_LENGTH)
 }
 
-pub fn details(db: &Connection, person: Person<'_>) -> rusqlite::Result<Details> {
-    let rows: Vec<Known> = db
+pub fn details(db: &Connection, person: Person<'_>, language: &str) -> rusqlite::Result<Details> {
+    let mut rows: Vec<Known> = db
         .prepare_cached(&format!(
             "SELECT field, origin, outcome, text, language, version, width, height, born, died, source_name, link, licence,
-                licence_link, creator FROM person_detail
+                licence_link, creator, translations FROM person_detail
              WHERE connection_id=? AND person_id=? AND outcome<>'nothing' ORDER BY field, {PREFERRED}"
         ))?
         .query_map([person.connection, person.id], known)?
         .collect::<rusqlite::Result<_>>()?;
+    translations::prefer(&mut rows, language);
     let mut details = Details::default();
     let mut decided: Vec<String> = Vec::new();
     for mut row in rows {

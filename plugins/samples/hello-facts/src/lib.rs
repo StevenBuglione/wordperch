@@ -22,7 +22,7 @@ impl Facts for HelloFacts {
     fn begin(&self, question: &Question) -> Step {
         match question {
             Question::ReadPerson(author) => {
-                Request::get(format!("{CATALOGUE}/authors/{}", encoded(&author.value))).note("author")
+                Request::get(format!("{CATALOGUE}/authors/{}", encoded(&author.identifier.value))).note("author")
             }
             Question::FindPeople(query) => match query.names.first() {
                 Some(name) => Request::get(format!("{CATALOGUE}/authors?q={}", encoded(name))).note("authors"),

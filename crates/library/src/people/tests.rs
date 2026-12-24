@@ -51,17 +51,17 @@ fn from_a_source(db: &Connection, origin: &str, field: &str, text: Option<&str>,
 }
 
 fn shown_text(db: &Connection) -> Option<String> {
-    details(db, HER).unwrap().biography.map(|b| b.text)
+    details(db, HER, "en").unwrap().biography.map(|b| b.text)
 }
 
 #[test]
 fn an_admin_comes_first_then_the_library_then_the_sources() {
     let (_dir, db) = library();
-    assert_eq!(details(&db, HER).unwrap(), Details::default());
+    assert_eq!(details(&db, HER, "en").unwrap(), Details::default());
     from_a_source(&db, "source:b", "biography", Some("From b"), None);
     from_a_source(&db, "source:a", "biography", Some("From a"), None);
     from_a_source(&db, "source:a", "years", None, None);
-    let found = details(&db, HER).unwrap();
+    let found = details(&db, HER, "en").unwrap();
     let biography = found.biography.unwrap();
     assert_eq!(biography.text, "From a");
     assert_eq!(
@@ -72,7 +72,7 @@ fn an_admin_comes_first_then_the_library_then_the_sources() {
     assert_eq!(found.years.unwrap().born, Some(1775));
 
     library_said(&db, "member-a", &[said("7", Some("<p>From the library</p>"), false)], 2).unwrap();
-    let biography = details(&db, HER).unwrap().biography.unwrap();
+    let biography = details(&db, HER, "en").unwrap().biography.unwrap();
     assert_eq!(
         (biography.text.as_str(), biography.origin.name.as_str()),
         ("From the library", "Attic")
@@ -80,7 +80,7 @@ fn an_admin_comes_first_then_the_library_then_the_sources() {
 
     choose_biography(&db, HER, "From an admin", Some("en"), 3).unwrap();
     library_said(&db, "member-a", &[said("7", Some("A newer text"), false)], 4).unwrap();
-    let biography = details(&db, HER).unwrap().biography.unwrap();
+    let biography = details(&db, HER, "en").unwrap().biography.unwrap();
     assert_eq!(
         (biography.text.as_str(), biography.origin.kind),
         ("From an admin", Kind::Admin)
@@ -99,11 +99,11 @@ fn what_an_admin_removed_stays_removed_and_the_other_parts_stay() {
     show_nothing(&db, HER, Field::Portrait, 2).unwrap();
     keep_library_portrait(&db, HER, Some(&picture("bb")), 3).unwrap();
     from_a_source(&db, "source:a", "portrait", None, Some("cc"));
-    let found = details(&db, HER).unwrap();
+    let found = details(&db, HER, "en").unwrap();
     assert_eq!((found.portrait, found.biography.is_some()), (None, true));
     assert!(portraits(&db, &["member-a"]).unwrap().is_empty());
     show_found(&db, HER, Field::Portrait).unwrap();
-    assert_eq!(details(&db, HER).unwrap().portrait.unwrap().version, "bb");
+    assert_eq!(details(&db, HER, "en").unwrap().portrait.unwrap().version, "bb");
 }
 
 #[test]
@@ -115,15 +115,15 @@ fn a_library_that_forgets_or_falls_silent_makes_way_for_the_next() {
     library_said(&db, "member-a", &[mine, other], 1).unwrap();
     keep_library_portrait(&db, HER, Some(&picture("aa")), 1).unwrap();
     library_said(&db, "member-a", &[said("7", Some("  "), false)], 2).unwrap();
-    let found = details(&db, HER).unwrap();
+    let found = details(&db, HER, "en").unwrap();
     assert_eq!(
         (found.biography.unwrap().text.as_str(), found.portrait),
         ("From a", None)
     );
     let other = Person { id: "8", ..HER };
-    assert_eq!(details(&db, other).unwrap().biography.unwrap().text, "Another's");
+    assert_eq!(details(&db, other, "en").unwrap().biography.unwrap().text, "Another's");
     library_silent(&db, "member-a").unwrap();
-    assert_eq!(details(&db, other).unwrap(), Details::default());
+    assert_eq!(details(&db, other, "en").unwrap(), Details::default());
     assert_eq!(shown_text(&db).as_deref(), Some("From a"));
 }
 
@@ -137,7 +137,7 @@ fn a_picture_that_cannot_be_used_is_remembered_and_never_shown() {
         kept.get("7").map(|k| (k.version.clone(), k.checked_at)),
         Some((None, 5))
     );
-    assert_eq!(details(&db, HER).unwrap().portrait.unwrap().version, "cc");
+    assert_eq!(details(&db, HER, "en").unwrap().portrait.unwrap().version, "cc");
     let shown = portraits(&db, &["kavita", "member-a"]).unwrap();
     assert_eq!(
         shown.get(&("member-a".to_owned(), "7".to_owned())).map(String::as_str),
@@ -245,11 +245,11 @@ fn says(source: &str) -> SourceSaid {
     };
     SourceSaid {
         source: source.to_owned(),
-        biography: Some(SourceText {
+        biographies: vec![SourceText {
             text: format!("From {source}"),
             language: Some("en".to_owned()),
             credit: credit.clone(),
-        }),
+        }],
         credit,
         born: Some(1775),
         died: None,
@@ -266,7 +266,7 @@ fn the_first_source_with_a_value_is_shown_and_the_next_takes_over_when_it_goes()
     }
     sources_said(&db, HER, &[says("b"), says("a")], 1).unwrap();
     let shown = |db: &Connection| {
-        let found = details(db, HER).unwrap();
+        let found = details(db, HER, "en").unwrap();
         (
             found.biography.unwrap().text,
             found.portrait.unwrap().version,
@@ -292,7 +292,7 @@ fn sources_never_touch_what_the_library_or_an_admin_said() {
     show_nothing(&db, HER, Field::Portrait, 1).unwrap();
     sources_said(&db, HER, &[says("a")], 2).unwrap();
     keep_source_portrait(&db, HER, "a", &says("a").credit, &picture("aa"), 2).unwrap();
-    let found = details(&db, HER).unwrap();
+    let found = details(&db, HER, "en").unwrap();
     assert_eq!(
         (found.biography.unwrap().text.as_str(), found.portrait),
         ("From the library", None)
@@ -301,5 +301,55 @@ fn sources_never_touch_what_the_library_or_an_admin_said() {
     sources_said(&db, HER, &[], 3).unwrap();
     assert_eq!(shown_text(&db).as_deref(), Some("From the library"));
     assert_eq!(choice(&db, HER, Field::Portrait).unwrap(), Choice::Nothing);
-    assert_eq!(details(&db, HER).unwrap().years, None);
+    assert_eq!(details(&db, HER, "en").unwrap().years, None);
+}
+
+fn says_in(source: &str, languages: &[&str]) -> SourceSaid {
+    let mut said = says(source);
+    said.biographies = languages
+        .iter()
+        .map(|language| SourceText {
+            text: format!("From {source} in {language}"),
+            language: Some((*language).to_owned()),
+            credit: SourceCredit {
+                link: Some(format!("https://{language}.{source}.test")),
+                ..said.credit.clone()
+            },
+        })
+        .collect();
+    said
+}
+
+#[test]
+fn a_biography_is_shown_in_the_readers_language_then_in_english() {
+    let (_dir, db) = library();
+    let shown = |language: &str| {
+        let biography = details(&db, HER, language).unwrap().biography.unwrap();
+        (biography.text, biography.origin.link.unwrap_or_default())
+    };
+    sources_said(&db, HER, &[says_in("a", &["es", "en"]), says_in("b", &["fr"])], 1).unwrap();
+    assert_eq!(shown("es"), ("From a in es".to_owned(), "https://es.a.test".to_owned()));
+    assert_eq!(shown("en"), ("From a in en".to_owned(), "https://en.a.test".to_owned()));
+    assert_eq!(shown("fr").0, "From b in fr");
+    assert_eq!(shown("de").0, "From a in en");
+    sources_said(&db, HER, &[says_in("a", &["es"]), says_in("b", &["en-GB"])], 2).unwrap();
+    assert_eq!(
+        (shown("en").0, shown("es").0),
+        ("From b in en-GB".to_owned(), "From a in es".to_owned())
+    );
+    sources_said(&db, HER, &[says_in("a", &["es"])], 3).unwrap();
+    assert_eq!(shown("en").0, "From a in es");
+}
+
+#[test]
+fn an_admins_words_and_the_librarys_come_first_whatever_their_language() {
+    let (_dir, db) = library();
+    let shown = |language: &str| details(&db, HER, language).unwrap().biography.map(|one| one.text);
+    sources_said(&db, HER, &[says_in("a", &["es", "en"])], 1).unwrap();
+    library_said(&db, "member-a", &[said("7", Some("From the library"), false)], 1).unwrap();
+    assert_eq!(shown("es").as_deref(), Some("From the library"));
+    choose_biography(&db, HER, "Mine", Some("en"), 1).unwrap();
+    assert_eq!(shown("es").as_deref(), Some("Mine"));
+    show_nothing(&db, HER, Field::Biography, 1).unwrap();
+    assert_eq!(shown("es"), None);
 }

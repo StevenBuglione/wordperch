@@ -111,7 +111,7 @@ pub struct SourceText {
 pub struct SourceSaid {
     pub source: String,
     pub credit: SourceCredit,
-    pub biography: Option<SourceText>,
+    pub biographies: Vec<SourceText>,
     pub born: Option<i64>,
     pub died: Option<i64>,
     pub sort_name: Option<String>,
@@ -154,7 +154,7 @@ pub struct Person<'a> {
 }
 
 pub trait People<D: Db> {
-    fn details(db: &D::Conn, person: Person<'_>) -> Result<Details, D::Error>;
+    fn details(db: &D::Conn, person: Person<'_>, language: &str) -> Result<Details, D::Error>;
     fn library_said(db: &D::Conn, connection: &str, people: &[PersonDetail], now: i64) -> Result<(), D::Error>;
     fn library_silent(db: &D::Conn, connection: &str) -> Result<(), D::Error>;
     fn library_portraits(db: &D::Conn, connection: &str) -> Result<HashMap<String, Kept>, D::Error>;

@@ -17,6 +17,7 @@ use wordperch_library_api::people::{Details, Kind, Origin, People as _, Person};
 
 pub(super) use filling::{Asking, State, refresh};
 pub(super) use looking::spawn;
+pub(super) use opened::read_in;
 pub(super) use portrait::author_portrait;
 
 use crate::Services;
@@ -67,7 +68,12 @@ fn source(origin: Origin) -> AuthorSource {
     }
 }
 
-fn details<S: Services>(db: &Connection, connection: &str, id: &str) -> wordperch_store::Result<Details> {
+fn details<S: Services>(
+    db: &Connection,
+    connection: &str,
+    id: &str,
+    language: &str,
+) -> wordperch_store::Result<Details> {
     let Some((connection, person)) = resolve(connection, id) else {
         return Ok(Details::default());
     };
@@ -75,11 +81,16 @@ fn details<S: Services>(db: &Connection, connection: &str, id: &str) -> wordperc
         connection: &connection,
         id: person,
     };
-    Ok(S::LibraryPeople::details(db, person)?)
+    Ok(S::LibraryPeople::details(db, person, language)?)
 }
 
-pub(super) fn known<S: Services>(db: &Connection, connection: &str, id: &str) -> wordperch_store::Result<Known> {
-    let found = details::<S>(db, connection, id)?;
+pub(super) fn known<S: Services>(
+    db: &Connection,
+    connection: &str,
+    id: &str,
+    language: &str,
+) -> wordperch_store::Result<Known> {
+    let found = details::<S>(db, connection, id, language)?;
     Ok(Known {
         biography: found.biography.map(|b| AuthorBiography {
             text: b.text,
