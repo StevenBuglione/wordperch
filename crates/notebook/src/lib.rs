@@ -197,6 +197,14 @@ impl wordperch_notebook_api::Notebook<Sqlite> for Notebook {
     }
 
     #[inline]
+    fn begin_trial(db: &Connection, reader: &str, trying: &Trying, now: i64) -> Result<()> {
+        way::begin(db, reader, trying, now)
+    }
+
+    fn begun_trial(db: &Connection, reader: &str, operation: &str) -> Result<Option<(String, Goal)>> {
+        way::begun(db, reader, operation)
+    }
+
     fn asking_trial(trying: &Trying) -> Asking {
         way::asking(trying)
     }

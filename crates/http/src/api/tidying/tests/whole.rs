@@ -195,5 +195,9 @@ async fn a_finished_page_is_left_unmade_when_notes_are_turned_off_or_the_day_is_
     assert_eq!((session.sent(), session.whole_pages()), (1, 0), "six is the most");
     session.will(vec![Step::Fill(one_page())]);
     session.passes(24 * HOUR + 120).await;
-    assert_eq!((session.sent(), session.whole_pages()), (2, 1), "it is made the next day");
+    assert_eq!(
+        (session.sent(), session.whole_pages()),
+        (2, 1),
+        "it is made the next day"
+    );
 }

@@ -31,7 +31,8 @@ CREATE TABLE notebook_rule_clash (
 CREATE INDEX notebook_rule_clash_newer ON notebook_rule_clash(newer_id);
 
 -- What one page would look like with a rule or a layout, kept until the reader says yes or no. Nothing on the page has
--- changed yet. lines is JSON: what each of its lines would become. It is worth nothing once the page's revision moves on.
+-- changed yet. lines is JSON: what each of its lines would become, and NULL while a model still works it out, so that a
+-- failed one can be asked for again. It is worth nothing once the page's revision moves on.
 -- turn is the answer an agent made it in, which can't also be the one that keeps it.
 CREATE TABLE notebook_trial (
     principal_id TEXT PRIMARY KEY REFERENCES library_reader(id) ON DELETE CASCADE,
@@ -41,7 +42,7 @@ CREATE TABLE notebook_trial (
     book_id TEXT NOT NULL,
     rule_id TEXT REFERENCES notebook_rule(id) ON DELETE CASCADE,
     layout TEXT,
-    lines TEXT NOT NULL,
+    lines TEXT,
     place TEXT NOT NULL,
     turn TEXT,
     created_at INTEGER NOT NULL

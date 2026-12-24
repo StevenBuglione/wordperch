@@ -26,8 +26,11 @@ const BOBS: &str = "
         VALUES('bobs-page-1','bobs-block-1','a','text','Zephyrine words','reader',1,'bobs-change-1','bobs-change-1');
     INSERT INTO notebook_change(id,principal_id,operation,request,origin,summary,did,created_at)
         VALUES('bobs-change-1','r2','bobs-operation-1','digest','reader','Zephyrine change','{}',1);
-    INSERT INTO notebook_change_page(change_id,page_id,position,revision,before) VALUES('bobs-change-1','bobs-page-1',0,1,'{}');";
-const KEPT: [&str; 12] = [
+    INSERT INTO notebook_change_page(change_id,page_id,position,revision,before) VALUES('bobs-change-1','bobs-page-1',0,1,'{}');
+    INSERT INTO notebook_rule(id,principal_id,words,author,sort,created_at,updated_at)
+        VALUES('bobs-rule-1','r2','Zephyrine rule','reader',1,1,1);";
+const KEPT: [&str; 13] = [
+    "SELECT group_concat(id||words||sort) FROM notebook_rule WHERE principal_id='r2'",
     "SELECT group_concat(id||quote||body||revision||updated_at) FROM reader_note WHERE principal_id='r2'",
     "SELECT group_concat(id||excerpt||utf16_offset) FROM reader_bookmark WHERE principal_id='r2'",
     "SELECT group_concat(id||body) FROM note_draft WHERE principal_id='r2'",
@@ -68,7 +71,8 @@ fn aimed(path: &str) -> String {
         .replace("{bookmark}", "bobs-mark-1")
         .replace("{draft}", "bobs-draft-1")
         .replace("{page}", "bobs-page-1")
-        .replace("{change}", "bobs-change-1");
+        .replace("{change}", "bobs-change-1")
+        .replace("{rule}", "bobs-rule-1");
     filled(&id.map_or_else(|| path.clone(), |id| path.replace("{id}", id)))
 }
 
@@ -138,6 +142,12 @@ async fn an_admin_changes_nothing_of_another_persons_with_a_whole_request() {
         ),
         ("POST", "/api/v2/me/notebook/changes/bobs-change-1/undo", Value::Null),
         ("DELETE", "/api/v2/me/notebook/pages/bobs-page-1", Value::Null),
+        (
+            "PUT",
+            "/api/v2/me/notebook/way/rules/bobs-rule-1",
+            json!({ "words": "mine" }),
+        ),
+        ("DELETE", "/api/v2/me/notebook/way/rules/bobs-rule-1", Value::Null),
     ] {
         let (status, said) = asked(&world, method, path, &body).await;
         assert!(

@@ -82,6 +82,57 @@ pub(crate) fn trying<P: Ports<Sqlite>>(
     })
 }
 
+fn put(
+    db: &Connection,
+    reader: &str,
+    trying: &Trying,
+    lines: Option<&[Reworked]>,
+    turn: Option<&str>,
+    now: i64,
+) -> Result<()> {
+    let (rule, chosen) = match &trying.goal {
+        Goal::Rule(id) => (Some(id), None),
+        Goal::Layout(layout) => (None, Some(layout)),
+    };
+    db.prepare_cached(
+        "INSERT OR REPLACE INTO notebook_trial(principal_id, id, page_id, revision, book_id, rule_id, layout, lines,
+            place, turn, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    )?
+    .execute(params![
+        reader,
+        trying.operation,
+        trying.page.id,
+        trying.page.revision,
+        trying.book,
+        rule,
+        chosen,
+        lines.map(written).transpose()?,
+        written(&trying.place)?,
+        turn,
+        now
+    ])?;
+    Ok(())
+}
+
+pub(crate) fn begin(db: &Connection, reader: &str, trying: &Trying, now: i64) -> Result<()> {
+    put(db, reader, trying, None, None, now)
+}
+
+pub(crate) fn begun(db: &Connection, reader: &str, operation: &str) -> Result<Option<(String, Goal)>> {
+    Ok(db
+        .query_row_cached(
+            "SELECT page_id, rule_id, coalesce(layout,'') FROM notebook_trial
+             WHERE principal_id=? AND id=? AND lines IS NULL",
+            [reader, operation],
+            |r| {
+                let rule: Option<String> = r.get(1)?;
+                let layout = r.get(2)?;
+                Ok((r.get(0)?, rule.map_or(Goal::Layout(layout), Goal::Rule)))
+            },
+        )
+        .optional()?)
+}
+
 pub(crate) fn save<P: Ports<Sqlite>>(
     db: &Connection,
     reader: &str,
@@ -100,10 +151,6 @@ pub(crate) fn save<P: Ports<Sqlite>>(
     }
     let page = kept_page(db, reader, &trying.page.id)?;
     let same = page.is_some_and(|page| page.deleted_at.is_none() && page.revision == trying.page.revision);
-    let (rule, chosen) = match &trying.goal {
-        Goal::Rule(id) => (Some(id), None),
-        Goal::Layout(layout) => (None, Some(layout)),
-    };
     let held = rules(db, reader)?;
     let stands = trying
         .rule
@@ -112,23 +159,7 @@ pub(crate) fn save<P: Ports<Sqlite>>(
     if !same || !stands {
         return Ok(Tidied::Refused(CHANGED));
     }
-    db.prepare_cached(
-        "INSERT OR REPLACE INTO notebook_trial(principal_id, id, page_id, revision, book_id, rule_id, layout, lines,
-            place, turn, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-    )?
-    .execute(params![
-        reader,
-        trying.operation,
-        trying.page.id,
-        trying.page.revision,
-        trying.book,
-        rule,
-        chosen,
-        written(lines)?,
-        written(&trying.place)?,
-        turn,
-        now
-    ])?;
+    put(db, reader, trying, Some(lines), turn, now)?;
     Ok(Tidied::Shown)
 }
 
@@ -138,7 +169,7 @@ fn held(db: &Connection, reader: &str) -> Result<Option<Waiting>> {
             "SELECT t.id, t.page_id, t.revision, t.book_id, t.rule_id, t.layout, t.lines, t.place, t.turn
              FROM notebook_trial t JOIN notebook_page p ON p.id=t.page_id
              WHERE t.principal_id=? AND p.principal_id=t.principal_id AND p.deleted_at IS NULL
-                AND p.revision=t.revision",
+                AND p.revision=t.revision AND t.lines IS NOT NULL",
             [reader],
             |r| {
                 Ok(Waiting {

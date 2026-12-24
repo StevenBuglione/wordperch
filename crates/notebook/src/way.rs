@@ -19,7 +19,7 @@ mod trial;
 pub(crate) use archive::{Kept, export, restore};
 pub(crate) use ask::asking;
 pub(crate) use judge::{cue, judged, name};
-pub(crate) use trial::{forget, keep, leave, save, trying};
+pub(crate) use trial::{begin, begun, forget, keep, leave, save, trying};
 
 pub(crate) const CUE: &str = "cue";
 pub(crate) const NAME: &str = "name";
