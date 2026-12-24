@@ -1,0 +1,192 @@
+"""Measure and picture the web glass prototype in real browsers.
+
+Build lib/experiments/web_glass/main.dart into build/web-glass first.
+"""
+import argparse
+from functools import cache
+from io import BytesIO
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+from random import Random
+from threading import Thread
+from urllib.parse import urlsplit, parse_qs, urlencode
+
+from PIL import Image, ImageDraw
+from playwright.sync_api import sync_playwright
+
+WEB = Path(__file__).resolve().parents[1] / "build/web-glass"
+HOOKS = """
+window.gl = {reads: 0, readBytes: 0, readMs: 0, uploads: 0, uploadBytes: 0};
+for (const type of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
+  if (!type) continue;
+  const read = type.prototype.readPixels;
+  type.prototype.readPixels = function(...a) {
+    const from = performance.now();
+    const out = read.apply(this, a);
+    gl.reads++; gl.readBytes += a[2] * a[3] * 4; gl.readMs += performance.now() - from;
+    return out;
+  };
+  for (const name of ['texImage2D', 'texSubImage2D']) {
+    const old = type.prototype[name];
+    type.prototype[name] = function(...a) {
+      const pixels = a.find(v => ArrayBuffer.isView(v));
+      if (pixels) { gl.uploads++; gl.uploadBytes += name === 'texImage2D' ? a[3] * a[4] * 4 : a[4] * a[5] * 4; }
+      return old.apply(this, a);
+    };
+  }
+}
+"""
+CARD = """() => {
+  const g = document.createElement('canvas').getContext('webgl2');
+  if (!g) return 'no webgl2';
+  const e = g.getExtension('WEBGL_debug_renderer_info');
+  return g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER);
+}"""
+
+
+@cache
+def cover(index):
+    dice = Random(index)
+    picture = Image.new("RGB", (600, 900), tuple(dice.randrange(60, 220) for _ in range(3)))
+    pen = ImageDraw.Draw(picture)
+    for _ in range(12):
+        x, y, r = dice.randrange(600), dice.randrange(900), dice.randrange(40, 160)
+        pen.ellipse((x - r, y - r, x + r, y + r), fill=tuple(dice.randrange(256) for _ in range(3)))
+    for line in range(14):
+        pen.rectangle((40, 50 + line * 60, 560 - dice.randrange(260), 65 + line * 60), fill="white")
+    out = BytesIO()
+    picture.save(out, "JPEG", quality=88)
+    return out.getvalue()
+
+
+class Files(SimpleHTTPRequestHandler):
+    isolated = False
+
+    def __init__(self, *a):
+        super().__init__(*a, directory=str(WEB))
+
+    def log_message(self, *a):
+        pass
+
+    def end_headers(self):
+        if self.isolated:
+            self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+            self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def do_GET(self):
+        if self.path.startswith("/cover/"):
+            data = cover(int(self.path[7:-4]))
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if urlsplit(self.path).path != "/flutter_bootstrap.js":
+            return super().do_GET()
+        text = (WEB / "flutter_bootstrap.js").read_text()
+        text = text[:text.index("window.wpReport")]
+        ask = parse_qs(urlsplit(self.headers.get("Referer", "")).query, keep_blank_values=True)
+        config = {"canvasKitBaseUrl": "canvaskit/", "suppressMultithreadingWarning": True,
+                  "wasmAllowList": {"gecko": True, "webkit": True, "blink": True}}
+        if "cpu" in ask:
+            config["canvasKitForceCpuOnly"] = True
+        if "single" in ask:
+            config["forceSingleThreadedSkwasm"] = True
+        if "js" in ask:
+            config["renderer"] = "canvaskit"
+        data = (text + "\ndocument.getElementById('launch')?.remove();"
+                f"_flutter.loader.load({{config: {json.dumps(config)}}});").encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/javascript")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+def launch(pw, name, uncapped):
+    if name == "chromium":
+        args = ["--ignore-gpu-blocklist", "--enable-gpu", "--use-angle=gl-egl", "--enable-precise-memory-info"]
+        if uncapped:
+            args += ["--disable-gpu-vsync", "--disable-frame-rate-limit"]
+        return pw.chromium.launch(executable_path=os.environ.get("CHROME_BIN", "/run/current-system/sw/bin/chromium"),
+                                  args=args, ignore_default_args=["--disable-gpu"])
+    if name == "firefox":
+        prefs = {"webgl.force-enabled": True, "gfx.webrender.all": True, "webgl.disabled": False,
+                 "privacy.reduceTimerPrecision": False}
+        if uncapped:
+            prefs["layout.frame_rate"] = 0
+        return pw.firefox.launch(firefox_user_prefs=prefs)
+    return pw.webkit.launch()
+
+
+def visit(browser, port, size, ratio, ask, shot=None, wait=None):
+    context = browser.new_context(viewport={"width": size[0], "height": size[1]}, device_scale_factor=ratio)
+    context.add_init_script(HOOKS)
+    page = context.new_page()
+    lines, faults = [], []
+    page.on("console", lambda m: lines.append(m.text))
+    page.on("pageerror", lambda e: faults.append(str(e)))
+    out = {}
+    try:
+        page.goto(f"http://localhost:{port}/?{urlencode(ask)}")
+        page.wait_for_selector("flutter-view, flt-glass-pane", state="attached", timeout=30000)
+        if shot:
+            page.wait_for_timeout(2500)
+            page.screenshot(path=shot)
+            out = {"shot": shot}
+        else:
+            before = None
+            until = int(ask.get("warm", 2)) + int(ask.get("long", 6)) + 25
+            for _ in range(until * 4):
+                if before is None and any("LABSTART" in x for x in lines):
+                    before = page.evaluate("({...gl})")
+                found = [x for x in lines if x.startswith("LAB ")]
+                if found:
+                    out = json.loads(found[-1][4:])
+                    break
+                page.wait_for_timeout(250)
+        out["card"] = page.evaluate(CARD)
+        out["engine"] = page.evaluate("performance.getEntriesByType('resource').map(r => r.name.split('/').pop()).filter(n => /^(skwasm|canvaskit).*wasm/.test(n)).join()")
+        out["isolated"] = page.evaluate("crossOriginIsolated")
+        out["gl"] = page.evaluate("gl")
+    except Exception as error:
+        out["error"] = str(error)[:300]
+    if faults:
+        out["faults"] = faults[:3]
+    other = [x for x in lines if not x.startswith("LAB")]
+    if other:
+        out["console"] = [x[:300] for x in other[:4]]
+    context.close()
+    return out
+
+
+def serve(isolated):
+    server = ThreadingHTTPServer(("localhost", 0), type("F", (Files,), {"isolated": isolated}))
+    Thread(target=server.serve_forever, daemon=True).start()
+    return server.server_port
+
+
+if __name__ == "__main__":
+    ask = argparse.ArgumentParser(description=__doc__)
+    ask.add_argument("--browser", default="chromium")
+    ask.add_argument("--size", default="402x874x3")
+    ask.add_argument("--isolated", action="store_true")
+    ask.add_argument("--uncapped", action="store_true")
+    ask.add_argument("--shots")
+    ask.add_argument("query", nargs="+", help="for example route=capture&speed=2500")
+    a = ask.parse_args()
+    wide, tall, ratio = (int(x) for x in a.size.split("x"))
+    port = serve(a.isolated)
+    with sync_playwright() as pw:
+        browser = launch(pw, a.browser, a.uncapped)
+        for query in a.query:
+            values = {k: v[0] for k, v in parse_qs(query, keep_blank_values=True).items()}
+            shot = f"{a.shots}/{a.browser}-{query.replace('&', '_').replace('=', '-')}.png" if a.shots else None
+            print(json.dumps({"browser": a.browser, "query": query, "size": a.size,
+                              **visit(browser, port, (wide, tall), ratio, values, shot)}), flush=True)
+        browser.close()
