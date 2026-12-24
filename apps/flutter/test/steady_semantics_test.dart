@@ -32,10 +32,11 @@ void main() {
   final binding = SteadyTestBinding.ensureInitialized();
   setUpAll(PhoneTour.loadFonts);
 
-  for (final (name, words) in [
-    ('Server name', ['Server name', 'Name', 'Save', 'Cancel']),
+  for (final (name, over, words) in [
+    ('Server name', false, ['Server name', 'Name', 'Save', 'Cancel']),
     (
       'Updates, up to date',
+      true,
       ['Your server is up to date', 'Last checked', 'Update automatically'],
     ),
   ]) {
@@ -50,7 +51,12 @@ void main() {
         await PhoneTour.run(
           tester,
           (tour) async {
-            await page.open(tour);
+            if (over) {
+              await tour.visit(['admin']);
+              await tour.tap('Updates');
+            } else {
+              await page.open(tour);
+            }
             for (final word in words) {
               expect(find.bySemanticsLabel(RegExp(word)), findsWidgets);
             }
