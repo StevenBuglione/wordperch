@@ -13,7 +13,6 @@ INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext,
     ('reader', 'source', 1, 'Ada', x'01', 1),
     ('other', 'source', 2, 'Bo', x'02', 1),
     ('inactive', 'source', 3, 'Cy', x'03', 0);
-INSERT INTO server_setting(name, value) VALUES('catalog_total', '12');
 ";
 
 fn fresh() -> Connection {

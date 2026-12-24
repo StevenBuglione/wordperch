@@ -4,7 +4,6 @@ use wordperch_core::db::Db;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Counts {
     pub origin: Option<String>,
-    pub books: Option<i32>,
     pub readers: i64,
     pub devices: i64,
 }

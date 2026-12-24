@@ -45,7 +45,6 @@ where
         held("counts", <A as OwnerReaders<D>>::counts(db, NOW))?,
         Counts {
             origin: Some(ORIGIN.to_owned()),
-            books: Some(12),
             readers: 2,
             devices: 0,
         }
