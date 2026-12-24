@@ -415,24 +415,26 @@ class LiveControlsState extends State<LiveControls>
         scaler: MediaQuery.textScalerOf(context),
       ),
     );
+    final strength = _still ? calm : seen;
     return Visibility(
       visible: open || moving,
       maintainState: true,
       maintainAnimation: true,
       maintainSize: true,
-      child: FadeTransition(
-        opacity: _still ? calm : seen,
-        child: Listener(
-          onPointerDown: (_) => _hold(on: true),
-          onPointerUp: (_) => _hold(on: false),
-          onPointerCancel: (_) => _hold(on: false),
-          child: IgnorePointer(
-            ignoring: !open,
-            child: ExcludeSemantics(
-              excluding: !open,
-              child: GrowingGlass(
-                motion: way,
-                shape: () => _fold?.shape ?? RRect.zero,
+      child: Listener(
+        onPointerDown: (_) => _hold(on: true),
+        onPointerUp: (_) => _hold(on: false),
+        onPointerCancel: (_) => _hold(on: false),
+        child: IgnorePointer(
+          ignoring: !open,
+          child: ExcludeSemantics(
+            excluding: !open,
+            child: GrowingGlass(
+              motion: Listenable.merge([way, strength]),
+              shape: () => _fold?.shape ?? RRect.zero,
+              presence: () => strength.value,
+              child: FadeTransition(
+                opacity: strength,
                 child: Flow(
                   delegate: _Contents(way, () => _fold!, plan),
                   children: _kept(context, controls, said, label, headline),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/ui/glass_surface.dart';
 
+import 'made_at.dart';
 import 'page_measure.dart';
 
 typedef Look = ({
@@ -28,34 +29,6 @@ class PageLook {
   late final Rect _screen;
   final found = <Look>[];
 
-  static final _json = InspectorSerializationDelegate(
-    service: WidgetInspectorService.instance,
-  );
-
-  static String? _place(Widget widget) {
-    if (!debugIsWidgetLocalCreation(widget)) return null;
-    final json = widget.toDiagnosticsNode().toJsonMap(_json);
-    final made = json['creationLocation'];
-    if (made is! Map) return null;
-    final file = '${made['file']}'.split('/apps/flutter/').last;
-    return file.startsWith('lib/') ? '$file:${made['line']}' : null;
-  }
-
-  static const _shared = {'lib/ui/typography.dart', 'lib/ui/press.dart'};
-
-  String _owner(Element element) {
-    String? place;
-    bool look(Element ancestor) {
-      final made = _place(ancestor.widget);
-      if (made == null || _shared.contains(made.split(':').first)) return true;
-      place = made;
-      return false;
-    }
-
-    if (look(element)) element.visitAncestorElements(look);
-    return place ?? '';
-  }
-
   void _add(Element element, String kind, String value, String what) {
     final place = placeOf(element);
     if (place == null || !_screen.overlaps(place)) return;
@@ -64,7 +37,7 @@ class PageLook {
       kind: kind,
       value: value,
       what: what,
-      owner: _owner(element),
+      owner: madeAt(element),
       place: place,
     ));
   }

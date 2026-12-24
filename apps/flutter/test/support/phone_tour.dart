@@ -31,6 +31,7 @@ import 'package:wordperch_playground/studio/music/replies.dart';
 import 'package:wordperch_playground/studio/sample_devices.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
 
+import 'faded_glass.dart';
 import 'page_measure.dart';
 
 class SampleReplies extends http.BaseClient {
@@ -147,6 +148,7 @@ class PhoneTour {
         ),
       );
       final tour = PhoneTour(tester, library, api, talks);
+      final glass = screen.shortestSide < 600 ? GlassWatch.start(tester) : null;
       final app = ReaderApplication(
         api,
         key: UniqueKey(),
@@ -159,7 +161,10 @@ class PhoneTour {
       await tour.settle();
       try {
         await body(tour);
+        final faded = glass?.found ?? const <String>{};
+        expect(faded, isEmpty, reason: faded.join('\n'));
       } finally {
+        glass?.stop();
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 31));
         api.close();

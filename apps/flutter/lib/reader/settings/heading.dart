@@ -288,6 +288,7 @@ class SettingsHeading extends StatelessWidget {
       17,
       weight: FontWeight.w600,
       tracking: -.12,
+      color: Tones.of(context).barInk,
       lines: 2,
       optical: true,
       align: TextAlign.center,

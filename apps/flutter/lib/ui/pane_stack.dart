@@ -5,6 +5,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'faded_glass.dart';
+import 'tones.dart';
+
 class Pane {
   const Pane(this.key, this.child, {this.parked = false});
   final LocalKey key;
@@ -310,6 +313,16 @@ class _PaneStackState extends State<PaneStack> with TickerProviderStateMixin {
                       ),
                     ),
                   ),
+                ),
+              ),
+            if (i > 0 && still)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: -widget.bleed.top,
+                bottom: -widget.bleed.bottom,
+                child: IgnorePointer(
+                  child: ColoredBox(color: Tones.of(context).navigationCanvas),
                 ),
               ),
             child!,

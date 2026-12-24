@@ -160,7 +160,7 @@ class _GlassSurfaceState extends State<GlassSurface>
         child: ClipRSuperellipse(borderRadius: corners, child: widget.child),
       );
     }
-    final amount = GlassFade._of(context);
+    final amount = GlassFade.of(context);
     final hold = _held ??= GlassHold(this);
     final still = MediaQuery.disableAnimationsOf(context);
     if (phone && !still) dropInk.prepare();
@@ -230,7 +230,7 @@ class GlassFade extends InheritedWidget {
   const GlassFade(this.amount, {required super.child, super.key});
   final double amount;
 
-  static double _of(BuildContext context) =>
+  static double of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<GlassFade>()?.amount ?? 1;
 
   @override

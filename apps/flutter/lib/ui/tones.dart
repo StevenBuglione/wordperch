@@ -49,6 +49,7 @@ enum Tones {
   );
   final Color canvas, ink, secondary, accent, control, raised;
   Color get navigationCanvas => canvas;
+  Color get barInk => this == paper ? Colors.black : ink;
   Color get notice => this == phoneDark ? const Color(0xffffbf66) : accent;
   Color get coverCaption =>
       this == phoneDark ? const Color(0xffc8c8ce) : secondary;

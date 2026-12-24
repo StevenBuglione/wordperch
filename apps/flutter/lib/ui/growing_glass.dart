@@ -8,13 +8,13 @@ class GrowingGlass extends StatefulWidget {
     required this.motion,
     required ValueGetter<RRect> shape,
     required this.child,
+    this.presence,
     super.key,
   }) : shape = ((_) => shape()),
        tip = null,
        melt = null,
        frost = null,
-       clips = true,
-       presence = null;
+       clips = true;
   const GrowingGlass.sized({
     required this.motion,
     required this.shape,

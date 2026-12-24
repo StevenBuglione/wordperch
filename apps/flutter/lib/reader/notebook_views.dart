@@ -138,7 +138,13 @@ class _PhoneContent extends StatelessWidget {
         final shift = (highlights ? .07 : -.07) * direction * (1 - progress);
         return FractionalTranslation(
           translation: Offset(shift, 0),
-          child: Opacity(opacity: .55 + .45 * progress, child: list),
+          child: Opacity(
+            opacity: .55 + .45 * progress,
+            child: ColoredBox(
+              color: Tones.of(context).navigationCanvas,
+              child: list,
+            ),
+          ),
         );
       },
     );

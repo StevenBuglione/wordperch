@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/faded_glass.dart';
 import '../../data/voice_agents.dart';
 import '../../kit.dart';
 import '../admin/owner_voices.dart';
@@ -147,7 +148,7 @@ class _LiveAgreementState extends State<LiveAgreement> {
     _title(context.words.adminOwnerVoiceTitle(voice.name_)),
     for (final point in voice.points) ...[
       gap(16),
-      text(point, 17, height: 1.36),
+      BesideGlass(text(point, 17, height: 1.36)),
     ],
   ];
 
@@ -158,10 +159,12 @@ class _LiveAgreementState extends State<LiveAgreement> {
       ),
     ),
     gap(10),
-    AccountQuestion(
-      asked.accounts,
-      asked.account,
-      () => unawaited(_attempt(_finish)),
+    BesideGlass(
+      AccountQuestion(
+        asked.accounts,
+        asked.account,
+        () => unawaited(_attempt(_finish)),
+      ),
     ),
   ];
 
@@ -192,7 +195,7 @@ class _LiveAgreementState extends State<LiveAgreement> {
 
   Widget _title(String words) => Semantics(
     header: true,
-    child: text(words, 26, weight: FontWeight.w700, tracking: -.6),
+    child: BesideGlass(text(words, 26, weight: FontWeight.w700, tracking: -.6)),
   );
 
   @override

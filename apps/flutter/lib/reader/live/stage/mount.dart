@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../kit.dart';
 import '../../../ui/cover_tint.dart';
+import '../../../ui/faded_glass.dart';
 import '../../../ui/haptics.dart';
 import '../../../ui/settling_text.dart';
 import '../../../ui/stage/look.dart';
@@ -43,14 +44,16 @@ class LiveArea extends StatelessWidget {
           width: room.words.width,
           child: IgnorePointer(
             ignoring: run.opened || run.thinking == null,
-            child: FadeTransition(
-              opacity: room.shown,
-              child: AnimatedOpacity(
-                opacity: run.opened || talk.problem != null ? 0 : 1,
-                duration: motion(context, run.opened ? 110 : 240),
-                child: MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: room.seats.textLimit,
-                  child: Builder(builder: _first),
+            child: BesideGlass(
+              FadeTransition(
+                opacity: room.shown,
+                child: AnimatedOpacity(
+                  opacity: run.opened || talk.problem != null ? 0 : 1,
+                  duration: motion(context, run.opened ? 110 : 240),
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: room.seats.textLimit,
+                    child: Builder(builder: _first),
+                  ),
                 ),
               ),
             ),
@@ -71,10 +74,10 @@ class LiveArea extends StatelessWidget {
                 Haptics.press();
                 talk.interrupt();
               },
-              child: FadeTransition(
-                opacity: room.shown,
-                child: AnimatedOpacity(
-                  opacity: run.opened ? 1 : 0,
+              child: FadedGlass.over(
+                room.shown,
+                FadedGlass.towards(
+                  run.opened ? 1 : 0,
                   duration: drawn ? Duration.zero : motion(context, 620),
                   curve: const Interval(.42, 1, curve: Curves.easeOut),
                   child: LiveScene(
