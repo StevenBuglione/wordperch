@@ -71,6 +71,12 @@ void drawLock(SymbolPen pen) => pen
   ..box(4.8, 10.4, 19.2, 20.8, 2.8)
   ..trace('M8 10.4V7.4A4 4 0 0 1 16 7.4V10.4');
 
+void drawLockReset(SymbolPen pen) => pen
+  ..arc(12.4, 12, 8.6, -160, 318)
+  ..shape(const [(2.9, 4.2, 0), (3.9, 9, .3), (8.7, 8, 0)], open: true)
+  ..box(9, 11.4, 15.8, 16.2, 1.3, ink: SymbolInk.solid)
+  ..trace('M10.4 11.4V9.9A2 2 0 0 1 14.4 9.9V11.4');
+
 void drawKey(SymbolPen pen) => pen
   ..ring(7.9, 14.9, 4.7)
   ..line(11.4, 11.6, 19.9, 3.6)
