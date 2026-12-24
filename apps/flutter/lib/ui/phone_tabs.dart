@@ -207,7 +207,6 @@ class _PhoneTabsState extends State<PhoneTabs>
             place,
             shown,
             held,
-            under,
             fold?.motion,
             GlassBend.ready,
           ]),
@@ -383,11 +382,15 @@ class _PhoneTabsState extends State<PhoneTabs>
       final tab = widget.tabs[i];
       final mine = i == chosen;
       final near = (1 - (place.value - i).abs() * 1.5).clamp(0.0, 1.0);
-      final color = Color.lerp(
-        tone.ink,
-        glass.chosen(tone, under.value),
-        near * shown.value.clamp(0.0, 1.0),
-      )!;
+      final tinted = near * shown.value.clamp(0.0, 1.0);
+      Color color(double? grey) =>
+          Color.lerp(tone.ink, glass.chosen(tone, grey), tinted)!;
+      Widget colored(Widget Function(Color color) child) => tinted > 0
+          ? ValueListenableBuilder(
+              valueListenable: under,
+              builder: (_, grey, _) => child(color(grey)),
+            )
+          : child(tone.ink);
       final kept = mine && chosen >= 0;
       final grown = 1 + .1 * lens * near;
       final middle = row.center(i.toDouble());
@@ -434,7 +437,13 @@ class _PhoneTabsState extends State<PhoneTabs>
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          NavigationMark(tab.icon, color, icon - 2 * folded),
+                          colored(
+                            (color) => NavigationMark(
+                              tab.icon,
+                              color,
+                              icon - 2 * folded,
+                            ),
+                          ),
                           if (widget.labels)
                             ClipRect(
                               child: Align(
@@ -442,7 +451,9 @@ class _PhoneTabsState extends State<PhoneTabs>
                                 heightFactor: 1 - folded,
                                 child: Opacity(
                                   opacity: 1 - gone,
-                                  child: _label(tab.title, color, room),
+                                  child: colored(
+                                    (color) => _label(tab.title, color, room),
+                                  ),
                                 ),
                               ),
                             ),
