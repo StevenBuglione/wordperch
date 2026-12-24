@@ -239,6 +239,7 @@ python3 tests/integration/conformance.py --load 30 --workers 8   # latency, thro
 | Jobs, database backup and restore | [wordperch-jobs](../../crates/jobs), [snapshot](../../crates/store/src/snapshot.rs), [restore in place](../../crates/store/src/replace.rs), [its routes](../../crates/http/src/api/backups.rs), [writes](../../crates/store/src/writes.rs), [commands](../../crates/server/src/commands.rs) |
 | Encrypted backup copies in S3 storage | [wordperch-backup-storage](../../crates/backup-storage), [the contract](../../crates/backup-storage-api), [routes and the loop](../../crates/http/src/api/copies.rs), [the S3 plugin](../../plugins/s3-storage), [format and failures](../v2.0/platform/backup-storage.md) |
 | The owner's alerts and the update check | [alerts](../../crates/jobs/src/alerts.rs), [the watch](../../crates/http/src/api/alerts.rs), [updates](../../crates/http/src/api/updates.rs) |
+| The server's secure address | [wordperch-address](../../crates/address) |
 | Errors, timings and device reports | [wordperch-signals](../../crates/signals), [wordperch-telemetry](../../crates/telemetry), [its routes](../../crates/http/src/api/diagnostics.rs), [decision record](../v2.0/platform/diagnostics.md) |
 | Storage and migrations | [wordperch-store](../../crates/store), [migrations](../../crates/store/migrations) |
 

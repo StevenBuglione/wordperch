@@ -6577,6 +6577,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-address"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "wordperch-address-api",
+ "wordperch-crypto",
+ "workspace-hack",
+ "zeroize",
+]
+
+[[package]]
+name = "wordperch-address-api"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "workspace-hack",
+]
+
+[[package]]
 name = "wordperch-agents"
 version = "0.0.0"
 dependencies = [

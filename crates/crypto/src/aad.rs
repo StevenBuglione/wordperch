@@ -24,6 +24,8 @@ pub const VOICE_SERVICE_KEY: &[u8] = b"wordperch.server-secret/v1/voice.key";
 
 pub const TELEMETRY_COLLECTOR_KEY: &[u8] = b"wordperch.server-secret/v1/telemetry.collector";
 
+pub const ADDRESS_PROGRAM_STATE: &[u8] = b"wordperch.server-secret/v1/address.program";
+
 pub const BACKUP_STORAGE_SECRET: &[u8] = b"wordperch.backup-storage/v1/secret";
 
 pub const BACKUP_STORAGE_END: &[u8] = b"wordperch.backup-storage/v1/recovery-end";

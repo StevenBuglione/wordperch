@@ -461,6 +461,7 @@ The device-side desktop connector is retired ([#171](https://github.com/StevenBu
 | `wordperch-store` | SQLite pool, transactions, the migration runner, backups |
 | `wordperch-signals` | What the server may record about itself, by type, and the ids that tie it together. No text without development mode. |
 | `wordperch-telemetry` | The records' own file, its limits and the export to the owner's collector |
+| `wordperch-address` | The server's secure address: the choice, the sealed Tailscale sign-in and the private sockets to the program that makes it |
 | `wordperch-crypto` | Tink-format AEAD, vault keys, token verifiers, signatures, Web Push |
 | `wordperch-content` | Book formats and fonts. Synchronous, no database. |
 | `wordperch-content-helper` | The program that runs one format job (pdfium, UnRAR, music tags) outside the server, under resource limits |
