@@ -27,6 +27,7 @@ import 'chapter_style.dart';
 import 'focus/playback.dart';
 import 'focus/turn_stage.dart';
 import 'music/reading_music.dart';
+import 'open_over.dart';
 import 'page_layout.dart';
 import 'ready_chapter.dart';
 
@@ -273,6 +274,7 @@ class ReadingSession extends ChangeNotifier {
   final speaking = ValueNotifier(false);
   ReadingMusic? music;
   VoidCallback? stopVoice;
+  final openOver = OpenOver();
   void spoken(int offset) {
     if (_closed || !validOffsets(text, offset, offset)) return;
     this.offset = offset;

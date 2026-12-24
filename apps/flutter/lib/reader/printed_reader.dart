@@ -28,6 +28,7 @@ class PrintedReader extends StatefulWidget {
     this.book,
     this.places,
     this.close, {
+    required this.back,
     super.key,
   });
   final ReadingSession reader;
@@ -35,6 +36,7 @@ class PrintedReader extends StatefulWidget {
   final CatalogBook book;
   final Places places;
   final Future<void> Function({CatalogBook? next}) close;
+  final VoidCallback back;
   @override
   State<PrintedReader> createState() => _PrintedReader();
 }
@@ -194,7 +196,7 @@ class _PrintedReader extends State<PrintedReader> {
       );
       return CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): widget.close,
+          const SingleActivator(LogicalKeyboardKey.escape): widget.back,
           const SingleActivator(LogicalKeyboardKey.pageDown): () => turn(1),
           const SingleActivator(LogicalKeyboardKey.pageUp): () => turn(-1),
           if (scrolling) ...{

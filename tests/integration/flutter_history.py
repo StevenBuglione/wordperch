@@ -132,4 +132,5 @@ def verify(browser, width, height):
 if __name__ == "__main__":
     with sync_playwright() as p, p.chromium.launch() as chrome, p.webkit.launch() as webkit:
         verify(chrome, 1440, 900)
+        verify(chrome, 402, 874)
         verify(webkit, 402, 874)

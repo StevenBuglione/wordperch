@@ -71,7 +71,24 @@ class _PageBody extends State<PageBody> {
   }
 
   GlobalKey _tail = GlobalKey();
-  TextSelection? selection;
+  TextSelection? _selection;
+  TextSelection? get selection => _selection;
+  set selection(TextSelection? value) {
+    _selection = value;
+    widget.reader.openOver.show(
+      this,
+      open: value != null && !value.isCollapsed,
+      close: letGo,
+    );
+  }
+
+  void letGo() {
+    FocusManager.instance.primaryFocus?.unfocus(
+      disposition: UnfocusDisposition.previouslyFocusedChild,
+    );
+    setState(() => selection = null);
+  }
+
   (String, int, int)? selectedPage;
   Timer? _visible, _pendingTap;
   double? tapX;
@@ -140,6 +157,7 @@ class _PageBody extends State<PageBody> {
   void dispose() {
     _pendingTap?.cancel();
     _visible?.cancel();
+    widget.reader.openOver.forget(this);
     super.dispose();
   }
 
@@ -588,10 +606,7 @@ class _PageBody extends State<PageBody> {
                                   height,
                                 )
                               : Alignment.bottomCenter,
-                          child: PassageTools(tools, ink, () {
-                            FocusManager.instance.primaryFocus?.unfocus();
-                            setState(() => selection = null);
-                          }),
+                          child: PassageTools(tools, ink, letGo),
                         ),
                       )
                     else if (selected != null && !selected.isCollapsed)
