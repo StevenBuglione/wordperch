@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """The web reader has letters for the world's scripts, in small files."""
-from pathlib import Path
+import pathlib
 import sys
-import unittest
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "dev"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
 import sealed_tests  # noqa: E402,F401
+from pathlib import Path
+import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from table import TABLE, ranges, read, sets, written  # noqa: E402
