@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/text_anchor.dart';
+import 'kept_place.dart';
 import 'page_layout.dart';
 import 'page_room.dart';
 import 'reading_session.dart';
@@ -30,7 +31,7 @@ class BookScroll extends StatefulWidget {
   final int section, offset;
   final Widget Function(int section, PageLayout layout, int start, int end)
   text;
-  final Widget Function(int section) endOf;
+  final Widget? Function(int section) endOf;
   final void Function(ReadRange visible, bool moved) changed;
   final bool selecting, showContext;
 
@@ -48,7 +49,7 @@ class BookScrollState extends State<BookScroll> {
   GlobalKey _center = GlobalKey();
   (int, int)? _reported;
   int? _held;
-  bool _queued = false, _moved = false;
+  bool _queued = false, _moved = false, _ended = false;
 
   ReadingSession get r => widget.r;
   Iterable<_Chapter> get _chapters => [..._above.reversed, _first, ..._below];
@@ -201,10 +202,12 @@ class BookScrollState extends State<BookScroll> {
           unawaited(r.complete('page', automatic: true));
         }
         _enter(place);
+        unawaited(keepPlace(context, r));
       } else if (moved) {
         _reported = (section, place.seen.start);
       }
       widget.changed(place.seen, moved);
+      if (moved) _closing();
     });
   }
 
@@ -236,13 +239,22 @@ class BookScrollState extends State<BookScroll> {
   Widget _gap(double height) =>
       SliverToBoxAdapter(child: SizedBox(height: height));
 
-  Widget _end(int section) => SliverToBoxAdapter(
-    key: ValueKey(('end', section)),
-    child: Listener(
-      onPointerDown: (_) => adopt(section),
-      child: widget.endOf(section),
-    ),
-  );
+  Widget _end(int section) {
+    final end = widget.endOf(section);
+    return SliverToBoxAdapter(
+      key: ValueKey(('end', section)),
+      child: end == null
+          ? null
+          : Listener(onPointerDown: (_) => adopt(section), child: end),
+    );
+  }
+
+  void _closing() {
+    final last = r.section + 1 == r.edition.chapters.length;
+    final ended = last && _scroll.position.extentAfter < 1;
+    if (ended && !_ended) unawaited(r.complete('page', automatic: true));
+    _ended = ended;
+  }
 
   Widget _before(_Chapter chapter, int count) => SliverList.builder(
     key: ValueKey(('before', chapter.section)),

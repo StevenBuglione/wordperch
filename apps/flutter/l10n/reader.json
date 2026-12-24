@@ -6279,6 +6279,10 @@
     "en": "Chapter %1$d, %2$s",
     "es": "Capítulo %1$d, %2$s"
   },
+  "readerFinishBook": {
+    "en": "Finish the book",
+    "es": "Terminar el libro"
+  },
   "readerPageNext": {
     "en": "Next page",
     "es": "Página siguiente"

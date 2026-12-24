@@ -3900,6 +3900,7 @@ class ReaderStrings {
   String readerDurationMinutes(Object? v1) => _language == 'es' ? "$v1 min" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ɱîñ ŏ⟧" : "$v1 min";
   String get readerExplain => _language == 'es' ? "Explicar" : kDebugMode && _language == 'en-XA' ? "⟦Éхþļåîñ ŏñ⟧" : "Explain";
   String get readerFindInBook => _language == 'es' ? "Buscar en el libro" : kDebugMode && _language == 'en-XA' ? "⟦Šéåŕçĥ îñ ƀööķ ŏñé⟧" : "Search in book";
+  String get readerFinishBook => _language == 'es' ? "Terminar el libro" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñîšĥ ţĥé ƀööķ ŏñé⟧" : "Finish the book";
   String get readerFirstLetter => _language == 'es' ? "Primera letra" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîŕšţ ļéţţéŕ ŏñé⟧" : "First letter";
   String get readerFirstLetterLarge => _language == 'es' ? "Grande" : kDebugMode && _language == 'en-XA' ? "⟦Ļåŕĝé ŏñ⟧" : "Large";
   String get readerFirstLetterPlain => _language == 'es' ? "Normal" : kDebugMode && _language == 'en-XA' ? "⟦Þļåîñ ŏñ⟧" : "Plain";

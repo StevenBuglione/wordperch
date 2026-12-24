@@ -8,6 +8,7 @@ import '../ui/haptics.dart';
 import 'components.dart';
 import 'display_options.dart';
 import 'i18n/language.dart';
+import 'kept_place.dart';
 import 'page_layout.dart';
 import 'page_room.dart';
 import 'page_taps.dart';
@@ -32,7 +33,7 @@ class BookTurner extends StatefulWidget {
   final ReadingSession r;
   final PageLayout layout;
   final PageWriting writing;
-  final Widget Function(int section) endOf;
+  final Widget? Function(int section) endOf;
   final EdgeInsets margins;
   final bool enabled;
   final VoidCallback started;
@@ -43,7 +44,6 @@ class BookTurner extends StatefulWidget {
 
 class BookTurnerState extends State<BookTurner> {
   final _turner = GlobalKey<PageTurnerState>();
-  final _apart = Expando<bool>();
   ReadingSession get r => widget.r;
 
   int _steps = 0;
@@ -90,16 +90,7 @@ class BookTurnerState extends State<BookTurner> {
     return null;
   }
 
-  bool _endApart(PageLayout layout) => _apart[layout] ??= _measureEnd(layout);
-
-  bool _measureEnd(PageLayout layout) {
-    final page = layout.page(layout.source.length);
-    if (layout.pictures(page.start, page.end).isNotEmpty) return true;
-    final painter = layout.measure(page.start, page.end);
-    final left = layout.size.height - painter.height;
-    painter.dispose();
-    return left < 150 + layout.scaler.scale(60);
-  }
+  bool _ends(int section) => widget.endOf(section) != null;
 
   _Leaf get _here {
     final layout = _layoutOf(r.section) ?? widget.layout;
@@ -107,7 +98,7 @@ class BookTurnerState extends State<BookTurner> {
     return (
       section: r.section,
       start: layout.page(r.offset).start,
-      end: length > 0 && r.offset >= length && _endApart(layout),
+      end: length > 0 && r.offset >= length && _ends(r.section),
     );
   }
 
@@ -118,7 +109,7 @@ class BookTurnerState extends State<BookTurner> {
     if (!leaf.end && end < layout.source.length) {
       return (section: leaf.section, start: end, end: false);
     }
-    if (!leaf.end && _endApart(layout)) {
+    if (!leaf.end && _ends(leaf.section)) {
       return (section: leaf.section, start: leaf.start, end: true);
     }
     final next = _layoutOf(leaf.section + 1);
@@ -162,6 +153,15 @@ class BookTurnerState extends State<BookTurner> {
 
   Future<bool> _go({required bool next, TurnSheet? to}) async {
     Haptics.selection();
+    final from = r.section;
+    final turned = await _move(next: next, to: to);
+    if (mounted && (r.section != from || _here.end)) {
+      unawaited(keepPlace(context, r));
+    }
+    return turned;
+  }
+
+  Future<bool> _move({required bool next, TurnSheet? to}) async {
     final leaf = switch (to?.id) {
       (_, final _Leaf shown) => shown,
       _ => next ? _after(_here) : _before(_here),
@@ -211,12 +211,10 @@ class BookTurnerState extends State<BookTurner> {
 
   Widget _content(_Leaf leaf) {
     final layout = _layoutOf(leaf.section)!;
-    if (leaf.end) {
+    final ending = leaf.end ? widget.endOf(leaf.section) : null;
+    if (ending != null) {
       return Center(
-        child: SingleChildScrollView(
-          primary: false,
-          child: OwnTap(widget.endOf(leaf.section)),
-        ),
+        child: SingleChildScrollView(primary: false, child: OwnTap(ending)),
       );
     }
     final here = leaf == _here, end = layout.page(leaf.start).end;
@@ -244,20 +242,12 @@ class BookTurnerState extends State<BookTurner> {
             : null,
       ),
     );
-    final closes = end == layout.source.length && !_endApart(layout);
     return SingleChildScrollView(
       primary: false,
       physics: const NeverScrollableScrollPhysics(),
-      child: Column(
-        children: [
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: math.max(1, layout.size.height),
-            ),
-            child: text,
-          ),
-          if (closes) OwnTap(widget.endOf(leaf.section)),
-        ],
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: math.max(1, layout.size.height)),
+        child: text,
       ),
     );
   }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
@@ -8,6 +10,7 @@ import 'debrief.dart';
 import 'display_options.dart';
 import 'finished_book.dart';
 import 'i18n/language.dart';
+import 'kept_place.dart';
 import 'library_session.dart';
 import 'reading_session.dart';
 
@@ -16,10 +19,10 @@ class ChapterEnd extends StatefulWidget {
     this.session,
     this.book,
     this.reader, {
-    this.section,
+    this.closing = false,
     super.key,
   });
-  final int? section;
+  final bool closing;
   final LibrarySession session;
   final CatalogBook book;
   final ReadingSession reader;
@@ -79,13 +82,51 @@ class _ChapterEnd extends State<ChapterEnd> {
     }
   }
 
+  Future<void> _finishBook() async {
+    if (busy) return;
+    setState(() => busy = true);
+    final r = widget.reader;
+    unawaited(r.complete('page', automatic: true));
+    await keepPlace(context, r);
+    if (!mounted) return;
+    setState(() => busy = false);
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    await finishBook(context, widget.session, widget.book);
+  }
+
+  Widget _theEnd(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 26),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          header: true,
+          child: text(
+            context.words.focusTurnEnd,
+            20,
+            color: pageInk(widget.reader),
+            book: true,
+            align: TextAlign.center,
+          ),
+        ),
+        gap(16),
+        action(
+          context.words.readerFinishBook,
+          null,
+          _finishBook,
+          primary: true,
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch, r = widget.reader;
-    final section = widget.section ?? r.section;
-    final href = r.edition.chapters[section], number = r.chapter(href);
+    if (widget.closing) return _theEnd(context);
+    final href = r.edition.chapters[r.section], number = r.chapter(href);
     final done = r.completed.contains(href),
-        last = section + 1 == r.edition.chapters.length;
+        last = r.section + 1 == r.edition.chapters.length;
     final label = number == null
         ? (last ? 'Finish' : 'Continue')
         : done
