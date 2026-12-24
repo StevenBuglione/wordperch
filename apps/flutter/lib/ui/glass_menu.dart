@@ -247,6 +247,8 @@ Future<T?> showGlassPopover<T>(
   required WidgetBuilder builder,
   Rect? fallbackAnchor,
   double horizontalMargin = 0,
+  bool scrolls = true,
+  Listenable? leaving,
 }) {
   final anchor = context.findRenderObject()! as RenderBox;
   final navigator = Navigator.of(context);
@@ -268,6 +270,7 @@ Future<T?> showGlassPopover<T>(
     context,
     dismiss: dismiss,
     source: source,
+    leaving: leaving,
     barrier: AccessScope.opaque(context)
         ? Colors.black54
         : phone
@@ -311,6 +314,7 @@ Future<T?> showGlassPopover<T>(
                 animation,
                 builder,
                 source: source,
+                scrolls: scrolls,
               ),
             ],
           );
@@ -328,9 +332,11 @@ class GlassMenuPanel extends StatefulWidget {
     this.animation,
     this.builder, {
     this.source,
+    this.scrolls = true,
     super.key,
   });
   final MenuSource? source;
+  final bool scrolls;
   final Animation<double> animation;
   final WidgetBuilder builder;
   final Rect trigger;
@@ -379,12 +385,14 @@ class _PanelState extends State<GlassMenuPanel> {
     final phone = displayOf(context).mobile;
     final choices = Material(
       type: MaterialType.transparency,
-      child: SingleChildScrollView(
-        primary: true,
-        physics: const ClampingScrollPhysics(),
-        padding: const EdgeInsets.all(8),
-        child: Builder(builder: widget.builder),
-      ),
+      child: widget.scrolls
+          ? SingleChildScrollView(
+              primary: true,
+              physics: const ClampingScrollPhysics(),
+              padding: const EdgeInsets.all(8),
+              child: Builder(builder: widget.builder),
+            )
+          : Builder(builder: widget.builder),
     );
     return CustomSingleChildLayout(
       delegate: MenuPlacement(

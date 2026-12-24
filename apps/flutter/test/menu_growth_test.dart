@@ -122,6 +122,34 @@ void main() {
     });
   });
 
+  testWidgets('the model list opens as every other menu', (tester) async {
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      await tour.steps(['Chats']);
+      final name = find.text('Opus 5.6').hitTestable().first;
+      final title = tester.getRect(name);
+      await tester.tap(name);
+      await tester.pump();
+      await tester.pump();
+      final list = find.byType(GrowingGlass);
+      final shape = tester.widget<GrowingGlass>(list).shape;
+      Rect glass() =>
+          shape(tester.getSize(list)).outerRect.shift(tester.getTopLeft(list));
+      expect(glass().width, lessThan(132));
+      expect(glass().height, lessThan(64));
+      expect((glass().center - title.center).distance, lessThan(12));
+      await tour.settle();
+      expect(glass().width, closeTo(362, .01));
+      expect(glass().top, greaterThan(title.bottom));
+      expect(
+        ModalRoute.of(tester.element(list))!.barrierColor,
+        Colors.transparent,
+      );
+      await tester.tapAt(const Offset(200, 850));
+      await tour.settle();
+      expect(list, findsNothing);
+    });
+  });
+
   testWidgets('with Reduce Motion a menu appears in its place', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(reduceMotion: true);

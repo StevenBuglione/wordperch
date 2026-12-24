@@ -5,6 +5,7 @@ import '../../domain/chat_models.dart';
 import '../../domain/model_words.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/glass_menu.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
@@ -20,6 +21,11 @@ Future<PickedModel?> pickModel(
   ValueNotifier<ThinkingLevel>? thinking,
   Listenable? leaving,
 }) async {
+  if (displayOf(context).mobile) {
+    final picked = await _grow(context, models, current, thinking, leaving);
+    _remember(models, current, picked);
+    return picked;
+  }
   final navigator = Navigator.of(context);
   final route = _PickerRoute(
     models,
@@ -27,7 +33,6 @@ Future<PickedModel?> pickModel(
     thinking,
     reduced: motion(context, 1),
     close: context.words.composerCloseAdd,
-    dims: !displayOf(context).mobile || AccessScope.opaque(context),
   );
   void leave() {
     if (route.isActive) navigator.removeRoute(route);
@@ -36,16 +41,43 @@ Future<PickedModel?> pickModel(
   leaving?.addListener(leave);
   try {
     final picked = await navigator.push(route);
-    if (current != null && (picked?.model?.id ?? current) != current) {
-      models.recent
-        ..remove(current)
-        ..insert(0, current);
-    }
+    _remember(models, current, picked);
     return picked;
   } finally {
     leaving?.removeListener(leave);
   }
 }
+
+void _remember(ChatModels models, ModelId? current, PickedModel? picked) {
+  if (current == null || (picked?.model?.id ?? current) == current) return;
+  models.recent
+    ..remove(current)
+    ..insert(0, current);
+}
+
+Future<PickedModel?> _grow(
+  BuildContext button,
+  ChatModels models,
+  ModelId? current,
+  ValueNotifier<ThinkingLevel>? thinking,
+  Listenable? leaving,
+) => showGlassPopover<PickedModel>(
+  button,
+  dismiss: button.words.composerCloseAdd,
+  origin: AlignmentDirectional.topCenter,
+  width: 380,
+  horizontalMargin: 20,
+  scrolls: false,
+  leaving: leaving,
+  builder: (context) {
+    final view = MediaQuery.of(context);
+    final room = view.size.height - view.padding.top - view.viewInsets.bottom;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: room * .8),
+      child: _Picker(models, current, thinking),
+    );
+  },
+);
 
 class _PickerRoute extends PopupRoute<PickedModel> {
   _PickerRoute(
@@ -54,9 +86,7 @@ class _PickerRoute extends PopupRoute<PickedModel> {
     this.thinking, {
     required this.reduced,
     required this.close,
-    required this.dims,
   });
-  final bool dims;
   final ChatModels models;
   final ModelId? current;
   final ValueNotifier<ThinkingLevel>? thinking;
@@ -64,8 +94,7 @@ class _PickerRoute extends PopupRoute<PickedModel> {
   final String close;
 
   @override
-  Color? get barrierColor =>
-      dims ? const Color(0x38000000) : Colors.transparent;
+  Color? get barrierColor => const Color(0x38000000);
   @override
   bool get barrierDismissible => true;
   @override

@@ -66,6 +66,7 @@ Future<T?> openMenu<T>(
   required String dismiss,
   required Color barrier,
   MenuSource? source,
+  Listenable? leaving,
 }) {
   if (displayOf(context).mobile) Haptics.press();
   final route = menuRoute<T>(
@@ -74,7 +75,14 @@ Future<T?> openMenu<T>(
     dismiss: dismiss,
     barrier: barrier,
   );
-  final chosen = Navigator.of(context).push(route);
+  final navigator = Navigator.of(context);
+  void leave() {
+    if (route.isActive) navigator.removeRoute(route);
+  }
+
+  leaving?.addListener(leave);
+  route.completed.whenComplete(() => leaving?.removeListener(leave)).ignore();
+  final chosen = navigator.push(route);
   if (route.animation case final shown?) {
     source?.become(shown, route.completed);
   }
