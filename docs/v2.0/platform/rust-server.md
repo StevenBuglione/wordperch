@@ -280,6 +280,14 @@ The `cover_check` job looks at every cover once and says in `coverState` when th
 - **The reader has the last word.** `PUT /me/books/{id}/cover` with `{"original": true}` keeps the library's cover for that reader on all their devices (`original`), and `false` undoes it. It is kept in `reader_original_cover`, which a backup and a rollback carry.
 - **When a file changes.** Serving a cover compares it with the one checked. A different picture is checked again on the spot.
 
+## Facts for the front pages
+
+- **Filing.** `wordperch_core::names` splits a name of several people, folds accents and finds the surname with its particle. Authors, series and book matching all use it, so "Ruth K. Le Marsh" is filed the same way everywhere. Authors and series arrive in filing order and carry their `letter`, with `#` last.
+- **Covers.** `covers=1` to `covers=3` on authors, series, search, collections and genres adds the book being read, the next one after it and then the rest in order. Without the parameter nothing extra is read.
+- **Last opened.** `sort=opened` takes the newest of the place kept here, the edition last opened and the library's own progress. Books never opened follow, newest in the library first.
+- **First published.** `work_first_published` has a row for each place that gives a year. The owner's wins, then the library's, then a source's. It never falls back to the edition's year. A series shows its years once every book the reader may open has one.
+- **An older highlight.** Home picks one a day and keeps the choice in `highlight_day`, so every device shows the same one. It takes only passages the reader has reached, in a book that isn't hidden. When a series is being read again, books after that place are left out.
+
 ## Background services
 
 ### The job queue
