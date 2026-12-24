@@ -160,9 +160,9 @@ class _Many extends StatelessWidget {
       tracking: AuthorName.tracking(PhoneText.body.size),
       lines: lines,
     );
-    final third = name(3) - name(2);
+    final more = name(4) - name(2);
     ruler.dispose();
-    return 124 + third;
+    return 124 + more;
   }
 
   @override
@@ -171,7 +171,7 @@ class _Many extends StatelessWidget {
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AuthorName(author.name, PhoneText.body.size, lines: 3),
+        AuthorName(author.name, PhoneText.body.size, lines: 4),
         gap(2),
         text(
           bookCount(context, count),
