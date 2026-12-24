@@ -3,24 +3,40 @@ import 'dart:async';
 import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'tokens.dart';
+
+export 'tokens.dart' show UiSpring;
+
 const curve = Curves.easeOutCubic;
 Duration motion(BuildContext c, int ms) => MediaQuery.disableAnimationsOf(c)
     ? Duration.zero
     : Duration(milliseconds: ms);
 
-abstract final class UiSpring {
-  static final fold = _spring(520, .12);
-  static final turn = _spring(420, 0);
-  static final slide = _spring(340, .18);
-  static final press = _spring(240, 0);
-  static final follow = _spring(120, 0);
-  static final grow = _spring(380, .14);
+const crossfade = Duration(milliseconds: 160);
 
-  static SpringDescription _spring(int milliseconds, double bounce) =>
-      SpringDescription.withDurationAndBounce(
-        duration: Duration(milliseconds: milliseconds),
-        bounce: bounce,
-      );
+class SpringCurve extends Curve {
+  SpringCurve(SpringDescription feel) : _way = SpringSimulation(feel, 0, 1, 0);
+  final SpringSimulation _way;
+
+  static final grow = SpringCurve(UiSpring.grow);
+  static final shrink = SpringCurve(UiSpring.shrink);
+  static final sheet = SpringCurve(UiSpring.sheet);
+
+  late final Duration time = _settles();
+
+  Duration _settles() {
+    var frame = 1;
+    while (frame < 240 &&
+        ((_way.x(frame / 120) - 1).abs() > .001 ||
+            _way.dx(frame / 120).abs() > .03)) {
+      frame++;
+    }
+    return Duration(microseconds: frame * 1000000 ~/ 120);
+  }
+
+  @override
+  double transformInternal(double t) =>
+      _way.x(t * time.inMicroseconds / Duration.microsecondsPerSecond);
 }
 
 extension SpringTo on AnimationController {

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'access_scope.dart';
 import 'adaptive.dart';
 import 'glass_surface.dart';
+import 'growing_menu.dart';
 import 'menu_placement.dart';
 import 'menu_pull.dart';
 import 'motion.dart';
@@ -253,18 +254,15 @@ Future<T?> showGlassPopover<T>(
         Offset.zero & anchor.size,
       );
   final viewport = overlay.size;
-  return showGeneralDialog<T>(
-    context: context,
-    useRootNavigator: false,
-    barrierLabel: dismiss,
-    barrierDismissible: true,
-    barrierColor: AccessScope.opaque(context)
+  return openMenu<T>(
+    context,
+    dismiss: dismiss,
+    barrier: AccessScope.opaque(context)
         ? Colors.black54
         : origin.y > 0
         ? Colors.black12
         : Colors.black26,
-    transitionDuration: motion(context, 340),
-    pageBuilder: (context, animation, _) => ToneScope(
+    page: (context, animation, _) => ToneScope(
       tones,
       child: LayoutBuilder(
         builder: (c, box) {
@@ -304,7 +302,6 @@ Future<T?> showGlassPopover<T>(
         },
       ),
     ),
-    transitionBuilder: (_, _, _, child) => child,
   );
 }
 
@@ -334,6 +331,7 @@ class _PanelState extends State<GlassMenuPanel> {
   );
 
   late CurvedAnimation animation = timing();
+  final start = MenuStart();
 
   @override
   void didUpdateWidget(GlassMenuPanel oldWidget) {
@@ -361,26 +359,28 @@ class _PanelState extends State<GlassMenuPanel> {
       math.max(14, math.max(padding.right, safe.right)),
       math.max(12, math.max(keyboard, math.max(padding.bottom, safe.bottom))),
     );
+    final phone = displayOf(context).mobile;
+    final choices = Material(
+      type: MaterialType.transparency,
+      child: SingleChildScrollView(
+        primary: true,
+        physics: const ClampingScrollPhysics(),
+        padding: const EdgeInsets.all(8),
+        child: Builder(builder: widget.builder),
+      ),
+    );
     return CustomSingleChildLayout(
       delegate: MenuPlacement(
         trigger: widget.trigger,
         direction: widget.origin.resolve(Directionality.of(context)),
         insets: edge,
         width: widget.width,
-        progress: animation,
+        progress: phone ? null : animation,
+        start: start,
       ),
-      child: GlassMenuReveal(
-        animation,
-        child: Material(
-          type: MaterialType.transparency,
-          child: SingleChildScrollView(
-            primary: true,
-            physics: const ClampingScrollPhysics(),
-            padding: const EdgeInsets.all(8),
-            child: Builder(builder: widget.builder),
-          ),
-        ),
-      ),
+      child: phone
+          ? GrowingMenu(widget.animation, start, child: choices)
+          : GlassMenuReveal(animation, child: choices),
     );
   }
 }

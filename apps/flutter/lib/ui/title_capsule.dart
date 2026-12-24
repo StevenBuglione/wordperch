@@ -2,18 +2,17 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'glass_surface.dart';
+import 'tokens.dart';
 import 'typography.dart';
 
 class TitleCapsule extends StatelessWidget {
   const TitleCapsule(this.title, {super.key});
   final String title;
 
-  static const height = 44.0;
-
   @override
   Widget build(BuildContext context) => GlassSurface(
     child: SizedBox(
-      height: height,
+      height: UiSize.iconButton,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Align(

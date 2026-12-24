@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'tokens.dart';
+
 class TabRow {
   const TabRow(this.width, this.count);
   final double width;
@@ -34,8 +36,8 @@ class PhoneTabPlaces {
     );
   }
 
-  static const height = 62.0;
-  static const gap = 8.0;
+  static const height = UiSize.bar;
+  static const gap = UiSize.barGap;
 
   final Rect row;
   final Rect? search;

@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'glass_menu.dart';
+import 'growing_menu.dart';
 import 'motion.dart';
 import 'page_blur.dart';
+import 'tokens.dart';
 import 'tones.dart';
 
 Future<T?> showLiftedMenu<T>(
@@ -25,14 +27,11 @@ Future<T?> showLiftedMenu<T>(
       Offset.zero & anchor.size,
     ),
   );
-  return showGeneralDialog<T>(
-    context: context,
-    useRootNavigator: false,
-    barrierLabel: dismiss,
-    barrierDismissible: true,
-    barrierColor: Colors.transparent,
-    transitionDuration: motion(context, 340),
-    pageBuilder: (context, animation, _) => ToneScope(
+  return openMenu<T>(
+    context,
+    dismiss: dismiss,
+    barrier: Colors.transparent,
+    page: (context, animation, _) => ToneScope(
       tones,
       child: _Lifted<T>(
         place,
@@ -43,7 +42,6 @@ Future<T?> showLiftedMenu<T>(
         child: lifted,
       ),
     ),
-    transitionBuilder: (_, _, _, child) => child,
   );
 }
 
@@ -122,7 +120,7 @@ class _Lifted<T> extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: tone.raised,
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(UiCorner.lifted),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: .28 * t),

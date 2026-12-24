@@ -4,20 +4,26 @@ import 'package:flutter/widgets.dart';
 
 import 'motion.dart';
 
+class MenuStart {
+  Rect button = Rect.zero;
+}
+
 class MenuPlacement extends SingleChildLayoutDelegate {
   MenuPlacement({
     required this.trigger,
     required this.direction,
     required this.insets,
     required this.width,
-    required this.progress,
+    this.progress,
+    this.start,
   }) : super(relayout: progress);
 
   final Rect trigger;
   final Alignment direction;
   final EdgeInsets insets;
   final double width;
-  final Animation<double> progress;
+  final Animation<double>? progress;
+  final MenuStart? start;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
@@ -59,8 +65,11 @@ class MenuPlacement extends SingleChildLayoutDelegate {
         trigger.left +
         (trigger.width - childSize.width) * (direction.x + 1) / 2;
     final x = left.clamp(insets.left, maxX).toDouble();
+    start?.button = trigger.shift(-Offset(x, y));
+    final moving = progress;
+    if (moving == null) return Offset(x, y);
     final from = trigger.center - childSize.center(Offset.zero);
-    return Offset.lerp(from, Offset(x, y), curve.transform(progress.value))!;
+    return Offset.lerp(from, Offset(x, y), curve.transform(moving.value))!;
   }
 
   @override

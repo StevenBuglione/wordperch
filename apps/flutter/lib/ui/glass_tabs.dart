@@ -4,7 +4,6 @@ import 'adaptive.dart';
 import 'glass_surface.dart';
 import 'motion.dart';
 import 'navigation_mark.dart';
-import 'phone_tabs.dart';
 import 'press.dart';
 import 'tones.dart';
 import 'typography.dart';

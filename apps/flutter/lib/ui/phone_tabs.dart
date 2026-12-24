@@ -433,15 +433,3 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
         ),
       );
 }
-
-Color tabTint(Tones tone) => switch (tone) {
-  Tones.paper => const Color(0xff003a84),
-  Tones.contrast => tone.ink,
-  _ => const Color(0xff6acaff),
-};
-
-Color tabFill(Tones tone) => tone == Tones.paper
-    ? const Color(0x0f000000)
-    : tone == Tones.contrast
-    ? const Color(0x3dffffff)
-    : const Color(0x1affffff);

@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'access_scope.dart';
 import 'adaptive.dart';
 import 'glass_pane.dart';
-import 'phone_tabs.dart';
 import 'tones.dart';
 
 export 'glass_pane.dart' show GlassGroup;
@@ -58,7 +57,7 @@ class _GlassSurfaceState extends State<GlassSurface> {
     final phone = displayOf(context).mobile;
     final radius = widget.radius;
     final corners = BorderRadius.circular(radius);
-    if (phone && (_OnGlass.of(context) || FloatingControls._absent(context))) {
+    if (phone && (OnGlass.of(context) || FloatingControls._absent(context))) {
       return DecoratedBox(
         decoration: ShapeDecoration(
           shape: RoundedSuperellipseBorder(
@@ -67,7 +66,7 @@ class _GlassSurfaceState extends State<GlassSurface> {
                 ? BorderSide(color: tone.ink.withValues(alpha: .7))
                 : BorderSide.none,
           ),
-          color: widget.overArtwork && !_OnGlass.of(context)
+          color: widget.overArtwork && !OnGlass.of(context)
               ? tone.raised.withValues(
                   alpha: AccessScope.opaque(context) ? 1 : .86,
                 )
@@ -87,7 +86,7 @@ class _GlassSurfaceState extends State<GlassSurface> {
       shapes: (size) => [GlassShape(Offset.zero & size, radius)],
       presence: () => amount,
       touch: _light,
-      child: _OnGlass(
+      child: OnGlass(
         child: Listener(
           behavior: HitTestBehavior.translucent,
           onPointerDown: phone || tone == Tones.phoneDark
@@ -137,12 +136,12 @@ class FloatingControls extends InheritedWidget {
   bool updateShouldNotify(FloatingControls old) => false;
 }
 
-class _OnGlass extends InheritedWidget {
-  const _OnGlass({required super.child});
+class OnGlass extends InheritedWidget {
+  const OnGlass({required super.child, super.key});
 
   static bool of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_OnGlass>() != null;
+      context.dependOnInheritedWidgetOfExactType<OnGlass>() != null;
 
   @override
-  bool updateShouldNotify(_OnGlass old) => false;
+  bool updateShouldNotify(OnGlass old) => false;
 }

@@ -3,14 +3,23 @@ import 'package:material_ui/material_ui.dart';
 import 'glass_pane.dart';
 
 class GrowingGlass extends StatefulWidget {
-  const GrowingGlass({
+  GrowingGlass({
+    required this.motion,
+    required ValueGetter<RRect> shape,
+    required this.child,
+    super.key,
+  }) : shape = ((_) => shape()),
+       presence = null;
+  const GrowingGlass.sized({
     required this.motion,
     required this.shape,
     required this.child,
+    this.presence,
     super.key,
   });
   final Listenable motion;
-  final ValueGetter<RRect> shape;
+  final RRect Function(Size size) shape;
+  final ValueGetter<double>? presence;
   final Widget child;
 
   @override
@@ -30,11 +39,12 @@ class _GrowingGlassState extends State<GrowingGlass> {
   Widget build(BuildContext context) => GlassPane(
     motion: widget.motion,
     touch: light,
-    shapes: (_) {
-      final area = widget.shape();
+    presence: widget.presence,
+    shapes: (size) {
+      final area = widget.shape(size);
       return [GlassShape(area.outerRect, area.tlRadiusX)];
     },
-    child: ClipRRect(
+    child: ClipRSuperellipse(
       clipper: _Shape(widget.motion, widget.shape),
       child: Listener(
         onPointerDown: (event) =>
@@ -47,12 +57,15 @@ class _GrowingGlassState extends State<GrowingGlass> {
   );
 }
 
-class _Shape extends CustomClipper<RRect> {
+class _Shape extends CustomClipper<RSuperellipse> {
   const _Shape(Listenable motion, this.shape) : super(reclip: motion);
-  final ValueGetter<RRect> shape;
+  final RRect Function(Size size) shape;
 
   @override
-  RRect getClip(Size size) => shape();
+  RSuperellipse getClip(Size size) {
+    final area = shape(size);
+    return RSuperellipse.fromRectAndRadius(area.outerRect, area.tlRadius);
+  }
 
   @override
   bool shouldReclip(_Shape old) => old.shape != shape;

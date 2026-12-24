@@ -3,10 +3,12 @@ import 'dart:ui';
 
 import 'package:flutter/animation.dart';
 
+import '../ui/tokens.dart';
+
 abstract final class PortraitDock {
-  static const tabs = 62.0;
-  static const gap = 8.0;
-  static const height = 48.0;
+  static const tabs = UiSize.bar;
+  static const gap = UiSize.barGap;
+  static const height = UiSize.foldedBar;
   static const limit = 440.0;
   static const lift = tabs + gap;
   static const expanded = lift + height;

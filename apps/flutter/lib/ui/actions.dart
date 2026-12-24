@@ -32,6 +32,7 @@ Widget action(
   return Press(
     name,
     run,
+    feel: primary || prominent,
     Builder(
       builder: (c) {
         final tones = Tones.of(c);
