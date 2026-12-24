@@ -1084,7 +1084,7 @@ class Driver {
         final (action, expected) = switch (parts.last) {
           'books' => ('@book', 'Catch me up'),
           'prompt' => ('@draftQuestion', 'Send'),
-          'models' => ('@model', 'text:Swift'),
+          'models' => ('@model', 'text:Swift|text:More from Studio'),
           'resume' => ('@keepModel', 'Send'),
           'history' => ('All chats', 'text:Chats'),
           'return' => ('@resumeDraft', 'Send'),

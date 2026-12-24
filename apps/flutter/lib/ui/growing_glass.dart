@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'glass_look.dart';
 import 'glass_pane.dart';
+import 'glass_surface.dart' show GlassInk;
 
 class GrowingGlass extends StatefulWidget {
   GrowingGlass({
@@ -29,8 +31,11 @@ class GrowingGlass extends StatefulWidget {
 class _GrowingGlassState extends State<GrowingGlass> {
   final light = ValueNotifier<GlassTouch?>(null);
 
+  ValueNotifier<bool>? pale;
+
   @override
   void dispose() {
+    pale?.dispose();
     light.dispose();
     super.dispose();
   }
@@ -38,6 +43,7 @@ class _GrowingGlassState extends State<GrowingGlass> {
   @override
   Widget build(BuildContext context) => GlassPane(
     motion: widget.motion,
+    inks: [pale ??= ValueNotifier(GlassLook.of(context).pale)],
     touch: light,
     presence: widget.presence,
     shapes: (size) {
@@ -51,7 +57,7 @@ class _GrowingGlassState extends State<GrowingGlass> {
             light.value = GlassTouch(event.localPosition, .13),
         onPointerUp: (_) => light.value = null,
         onPointerCancel: (_) => light.value = null,
-        child: widget.child,
+        child: GlassInk(pale!, child: widget.child),
       ),
     ),
   );

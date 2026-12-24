@@ -12,7 +12,7 @@ import '../kit.dart';
 import '../ui/clear_top.dart';
 import '../ui/glass_menu.dart';
 import '../ui/riding_title.dart';
-import '../ui/title_capsule.dart';
+import '../ui/small_title.dart';
 import '../ui/top_row.dart';
 import 'artwork.dart';
 import 'book_actions.dart';
@@ -349,7 +349,7 @@ class _BookDetails extends State<BookDetails> {
                           context,
                           ArrivingTitle(
                             under: ClearTop.status(context) + kToolbarHeight,
-                            TitleCapsule(widget.book.title),
+                            SmallTitle(widget.book.title),
                           ),
                         ),
                         trailing: BookRoute.tools(

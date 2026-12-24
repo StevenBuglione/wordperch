@@ -1,11 +1,10 @@
-import 'package:flutter/rendering.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'ground.dart';
+import 'ground_sheet.dart';
 
-class ClockInk extends StatefulWidget {
+class ClockInk extends StatelessWidget {
   const ClockInk({
     required this.resting,
     required this.show,
@@ -25,59 +24,59 @@ class ClockInk extends StatefulWidget {
   );
 
   @override
-  State<ClockInk> createState() => _ClockInkState();
+  Widget build(BuildContext context) => GroundSheet(
+    child: _Clock(resting: resting, show: show, child: child),
+  );
 }
 
-class _ClockInkState extends State<ClockInk> {
-  final sheet = GlobalKey();
+class _Clock extends StatefulWidget {
+  const _Clock({
+    required this.resting,
+    required this.show,
+    required this.child,
+  });
+  final Brightness resting;
+  final ValueChanged<Brightness> show;
+  final Widget child;
 
   @override
-  void initState() {
-    super.initState();
-    _follow();
+  State<_Clock> createState() => _ClockState();
+}
+
+class _ClockState extends State<_Clock> implements GroundWatcher {
+  GroundView? _view;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _view?.remove(this);
+    _view = GroundSheet.of(context)?..add(this);
   }
 
-  void _follow() => SchedulerBinding.instance.addPostFrameCallback((_) {
-    if (!mounted) return;
-    _look();
-    _follow();
-  });
+  @override
+  void dispose() {
+    _view?.remove(this);
+    super.dispose();
+  }
 
-  void _look() {
-    final page = sheet.currentContext?.findRenderObject();
+  @override
+  void look(GroundView view, Duration now) {
     final height = MediaQuery.paddingOf(context).top;
-    if (page is! _RenderSheet || !page.hasSize || height <= 0) {
-      return widget.show(widget.resting);
-    }
+    final width = view.box?.size.width;
+    if (width == null || height <= 0) return widget.show(widget.resting);
     final still = widget.resting == Brightness.light ? 0.0 : 1.0;
+    double under(double across) {
+      final spot = Offset(width * across, height * .56);
+      return view.lightAt<Veil>(spot) ?? view.lightAt<Ground>(spot) ?? still;
+    }
+
     widget.show(
       clockInk([
-        for (final across in ClockInk.spots)
-          page.lightAt(Offset(page.size.width * across, height * .56)) ?? still,
+        for (final across in ClockInk.spots) under(across),
       ], widget.resting),
     );
   }
 
   @override
-  Widget build(BuildContext context) => _Sheet(key: sheet, child: widget.child);
-}
-
-class _Sheet extends SingleChildRenderObjectWidget {
-  const _Sheet({super.key, super.child});
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderSheet();
-}
-
-class _RenderSheet extends RenderRepaintBoundary {
-  double? lightAt(Offset spot) {
-    final painted = layer;
-    if (painted is! OffsetLayer) return null;
-    for (final found
-        in painted.findAllAnnotations<Ground>(spot + painted.offset).entries) {
-      final light = found.annotation.lightAt(found.localPosition);
-      if (light != null) return light;
-    }
-    return null;
-  }
+  Widget build(BuildContext context) => widget.child;
 }

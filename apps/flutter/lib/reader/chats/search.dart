@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
 import '../../ui/riding_title.dart';
-import '../../ui/title_capsule.dart';
+import '../../ui/small_title.dart';
 import '../../ui/top_row.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
@@ -165,7 +165,7 @@ class ChatSearchBar extends StatelessWidget {
                         end: enabled ? 116 : 60,
                         SettledTitle(
                           hold: t,
-                          TitleCapsule(w.appTabChats, shrinks: true),
+                          SmallTitle(w.appTabChats, shrinks: true),
                         ),
                       ),
                     ),

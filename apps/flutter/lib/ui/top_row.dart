@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import 'riding_title.dart';
-import 'title_capsule.dart';
+import 'small_title.dart';
 import 'typography.dart';
 
 class TopRow extends StatelessWidget {
@@ -46,13 +46,8 @@ class TopRow extends StatelessWidget {
             ),
           ),
     title: leading == null
-        ? SettledTitle(TitleCapsule(title, shrinks: true))
-        : Semantics(
-            header: true,
-            child: StayingTitle(
-              text(title, 17, weight: FontWeight.w600, lines: 1, optical: true),
-            ),
-          ),
+        ? SettledTitle(SmallTitle(title, shrinks: true))
+        : Semantics(header: true, child: SmallTitle(title, shrinks: true)),
   );
 }
 

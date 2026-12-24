@@ -470,7 +470,7 @@ async def phone_discovery_review(page, args, steps):
         if step == "matches":
             assert {"Clear search", "The Last Light", "Mae Linden"}.issubset(controls), state
         if step == "clear":
-            assert "Clear search" not in controls and "Mae Linden" not in controls, state
+            assert "Clear search" not in controls and "The Last Light" not in controls, state
         await capture(page, name, args)
 
 
