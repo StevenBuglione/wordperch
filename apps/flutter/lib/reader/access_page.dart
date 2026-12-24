@@ -8,6 +8,7 @@ import '../data/catalog.dart' show ReaderIdentity;
 import '../data/reader_link.dart';
 import '../data/wordperch_accounts.dart';
 import '../kit.dart';
+import '../ui/haptics.dart';
 import 'account_enrollment.dart';
 import 'components.dart';
 import 'cover_wall.dart';
@@ -106,6 +107,7 @@ class _AccessPage extends State<AccessPage> {
       widget.open(reader);
     } on Object catch (e) {
       if (mounted) {
+        Haptics.warning();
         final w = context.words;
         setState(
           () => problem = switch (e) {

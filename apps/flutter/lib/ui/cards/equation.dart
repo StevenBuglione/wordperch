@@ -83,7 +83,7 @@ class _EquationCardState extends State<EquationCard> {
     var next = low(t) + u * (high(t) - low(t));
     if (step > 0) next = (next / step).round() * step;
     next = next.clamp(low(t), high(t));
-    if ((next - now(t)).abs() > (high(t) - low(t)) / 60) Haptics.select();
+    if ((next - now(t)).abs() > (high(t) - low(t)) / 60) Haptics.selection();
     along = t.text('id');
     widget.move(t.text('id'), next);
   }

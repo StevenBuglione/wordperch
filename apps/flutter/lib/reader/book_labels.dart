@@ -15,7 +15,7 @@ import 'i18n/language.dart';
     ),
     ReadingWay.focus => (
       resumeBook ? words.libraryResumeFocus : words.libraryStartFocus,
-      Icons.center_focus_strong,
+      Icons.center_focus_strong_outlined,
     ),
     ReadingWay.page => (
       resumeBook ? words.libraryContinueReading : words.libraryStartReading,
@@ -23,3 +23,9 @@ import 'i18n/language.dart';
     ),
   };
 }
+
+String bookTimeLeft(ReaderStrings words, int minutes) => switch (minutes) {
+  < 60 => words.libraryLeftMinutes(minutes),
+  _ when minutes % 60 == 0 => words.libraryLeftHours(minutes ~/ 60),
+  _ => words.libraryLeftHoursMinutes(minutes ~/ 60, minutes % 60),
+};

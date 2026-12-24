@@ -210,7 +210,7 @@ class _PhoneTabsState extends State<PhoneTabs>
     final at = _at(event.localPosition.dx, width);
     if (at.round() != crossed) {
       crossed = at.round();
-      Haptics.select();
+      Haptics.selection();
     }
     place.spring(at, UiSpring.follow, still: still);
   }
@@ -487,7 +487,7 @@ class _PhoneTabsState extends State<PhoneTabs>
                 child: Press(
                   tab.title,
                   () {
-                    if (!mine) Haptics.select();
+                    if (!mine) Haptics.selection();
                     tab.open();
                   },
                   Transform(

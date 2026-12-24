@@ -76,7 +76,7 @@ class ReadingFrame extends StatelessWidget {
                 r.turnPage?.call(true),
             const SingleActivator(LogicalKeyboardKey.pageUp): () =>
                 r.turnPage?.call(false),
-            if (r.look.paged) ...{
+            if (pagesTurn(context, r.look)) ...{
               const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
                   r.turnPage?.call(true),
               const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
@@ -120,6 +120,7 @@ class ReadingFrame extends StatelessWidget {
                 builder: (_, child) => MobileFocusCanvas(
                   session,
                   book,
+                  r,
                   playing: r.playing || r.turns.dark,
                   turning: r.turns.active,
                   child: child!,
@@ -131,7 +132,7 @@ class ReadingFrame extends StatelessWidget {
                 animate: d.mobile && !r.focus && !r.playing,
                 color: r.focus || r.playing
                     ? Colors.black
-                    : PageTone.of(r).palette(context).background,
+                    : PageTone.of(context, r).palette(context).background,
                 child: content,
               ),
       ),

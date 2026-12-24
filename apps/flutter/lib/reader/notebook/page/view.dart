@@ -740,7 +740,7 @@ class NotePageViewState extends State<NotePageView>
   void _change(LineKind kind) {
     final now = block;
     if (now == null || now.kind == kind) return;
-    Haptics.select();
+    Haptics.selection();
     writer.act([ChangeBlock(plainly(now, kind), now)]);
     _grab();
   }
@@ -763,7 +763,7 @@ class NotePageViewState extends State<NotePageView>
     if (now == null) return;
     final at = now.at(id);
     if (at < 0) return;
-    Haptics.commit();
+    Haptics.set();
     current = null;
     focus.unfocus();
     writer
@@ -780,7 +780,7 @@ class NotePageViewState extends State<NotePageView>
 
   void _shift(List<PageStep> steps, String id) {
     if (steps.isEmpty) return;
-    Haptics.select();
+    Haptics.selection();
     writer.act(steps);
     _reveal(id);
   }
@@ -910,7 +910,7 @@ class NotePageViewState extends State<NotePageView>
       unawaited(_open(held.linked!));
       return;
     }
-    Haptics.select();
+    Haptics.selection();
     final chosen = current == held.id;
     _write(held.id, offset);
     if ((held.kind == LineKind.picture || held.kind == LineKind.table) &&
@@ -1135,7 +1135,7 @@ class NotePageViewState extends State<NotePageView>
           ? null
           : (offset, href) => _tapped(held, offset, href),
       check: () {
-        Haptics.select();
+        Haptics.selection();
         writer.act([
           ChangeBlock(
             held.copy(fields: {...held.fields, 'checked': !held.checked}),
@@ -1188,7 +1188,7 @@ class NotePageViewState extends State<NotePageView>
                   ? const EdgeInsets.symmetric(horizontal: 6)
                   : EdgeInsets.fromLTRB(10, 5, switch (held.kind) {
                       LineKind.picture || LineKind.divider => 10,
-                      _ => 24,
+                      _ => _Grip.room,
                     }, 6),
               child: line,
             ),
@@ -1338,7 +1338,7 @@ class NotePageViewState extends State<NotePageView>
   void _end(int to) {
     final id = carried;
     if (id == null) return;
-    Haptics.select();
+    Haptics.selection();
     final now = page;
     final unmoved = now != null && now.at(id) == to.clamp(0, now.blocks.length);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1581,7 +1581,7 @@ class NotePageViewState extends State<NotePageView>
                   look.titlePen,
                   link: look.accent,
                   tap: (offset, _) {
-                    Haptics.select();
+                    Haptics.selection();
                     _writeTitle(offset);
                   },
                 ),
@@ -1812,6 +1812,10 @@ class _Grip extends StatelessWidget {
   final String label;
   final ValueChanged<BuildContext> menu;
 
+  static const _bars = Size(17, 8);
+  static const _edge = 10.0;
+  static const room = 32.0;
+
   @override
   Widget build(BuildContext context) => TextFieldTapRegion(
     child: Semantics(
@@ -1826,10 +1830,11 @@ class _Grip extends StatelessWidget {
           onTap: () => menu(context),
           child: SizedBox.square(
             dimension: 44,
-            child: Center(
-              child: CustomPaint(
-                size: const Size(17, 8),
-                painter: _GripPainter(ink),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(end: _edge),
+                child: CustomPaint(size: _bars, painter: _GripPainter(ink)),
               ),
             ),
           ),

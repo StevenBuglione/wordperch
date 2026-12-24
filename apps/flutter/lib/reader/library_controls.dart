@@ -187,9 +187,13 @@ class LibraryControls extends StatelessWidget {
           GlassMenuItem(
             'series',
             w.librarySeries,
-            Icons.collections_bookmark_outlined,
+            phone == null ? Icons.collections_bookmark_outlined : null,
           ),
-          GlassMenuItem('author', w.libraryAuthors, Icons.person_outline),
+          GlassMenuItem(
+            'author',
+            w.libraryAuthors,
+            phone == null ? Icons.person_outline : null,
+          ),
         ],
       ],
       choose,

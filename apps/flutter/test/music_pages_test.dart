@@ -246,10 +246,8 @@ void main() {
       expect(find.byType(MusicCard), findsNothing);
       expect(find.byType(MusicButton), findsNothing);
       expect(outputs.single.playing, isFalse);
-      await t.tapAt(const Offset(200, 430));
-      await tour.settle(8);
       await press(tour, 'More');
-      expect(find.text(whileReading), findsOne);
+      expect(find.text('Music'), findsOne);
     });
   });
 

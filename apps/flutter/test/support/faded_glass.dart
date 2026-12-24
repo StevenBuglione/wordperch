@@ -134,11 +134,28 @@ void _besides(Element faded, Element element, Set<String> found) {
   });
 }
 
+bool _paintsIn(Element fade, Element element) {
+  final layer = fade.findRenderObject();
+  RenderObject? above = element.findRenderObject();
+  while (above != null && above != layer) {
+    above = above.parent;
+  }
+  return above != null;
+}
+
 Set<String> fadedGlass(WidgetTester tester) {
   final found = <String>{};
   final shaded = <(Rect, Element)>[];
   void look(Element element, Element? fade, Rect? clip) {
     final widget = element.widget;
+    if (widget is OverlayPortal && fade != null) {
+      element.visitChildren(
+        (portal) => portal.visitChildren(
+          (child) => look(child, _paintsIn(fade, child) ? fade : null, clip),
+        ),
+      );
+      return;
+    }
     if (widget is GlassPane && fade != null) {
       found.add('${madeAt(fade)} fades ${madeAt(element)}');
     }

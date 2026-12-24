@@ -15,11 +15,14 @@ class ReaderSegments<T> extends StatefulWidget {
     required this.choose,
     this.prominent = false,
     this.tabs = false,
+    this.rail,
+    this.thumb,
     super.key,
   });
   final Map<T, String> values;
   final T selected;
   final bool prominent, tabs;
+  final Color? rail, thumb;
   final ValueChanged<T> choose;
 
   @override
@@ -57,9 +60,11 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final darkRail = phone && tones == Tones.phoneDark && !contrast;
     return _Rail(
-      color: darkRail
-          ? const Color(0xff39393c)
-          : tones.canvas.withValues(alpha: .46),
+      color:
+          widget.rail ??
+          (darkRail
+              ? const Color(0xff39393c)
+              : tones.canvas.withValues(alpha: .46)),
       inset: inset,
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: 3, vertical: phone ? 0 : 3),
@@ -108,7 +113,11 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
                               ? tones.ink
                               : darkRail
                               ? const Color(0xff636367)
-                              : Color.alphaBlend(tones.control, tones.raised),
+                              : widget.thumb ??
+                                    Color.alphaBlend(
+                                      tones.control,
+                                      tones.raised,
+                                    ),
                           borderRadius: BorderRadius.circular(60),
                           border: Border.all(
                             color: tones.ink.withValues(alpha: .09),
@@ -146,8 +155,8 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
                                         vertical: 7,
                                       ),
                                       alignment: Alignment.center,
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
+                                      child: _Fitted(
+                                        phone: phone,
                                         child: text(
                                           widget.values[key]!,
                                           widget.prominent
@@ -183,6 +192,20 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
         ),
       ),
     );
+  }
+}
+
+class _Fitted extends StatelessWidget {
+  const _Fitted({required this.phone, required this.child});
+  final bool phone;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final fitted = FittedBox(fit: BoxFit.scaleDown, child: child);
+    return phone
+        ? MediaQuery.withClampedTextScaling(maxScaleFactor: 1.6, child: fitted)
+        : fitted;
   }
 }
 

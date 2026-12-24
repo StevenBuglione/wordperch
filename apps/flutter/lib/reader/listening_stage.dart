@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
+import '../ui/floating.dart';
 import 'artwork.dart';
 import 'chat/phone_passage.dart';
 import 'components.dart';
@@ -17,6 +18,8 @@ import 'live/clear.dart';
 import 'mode_transition.dart';
 import 'music/dock.dart';
 import 'music/picker.dart';
+import 'page_room.dart';
+import 'passage_shade.dart';
 import 'player_pull.dart';
 import 'reading_dock.dart';
 import 'xray.dart';
@@ -101,7 +104,7 @@ class _ListeningStage extends State<ListeningStage> {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context), p = widget.player, w = context.words;
-    final ink = Tones.of(context).ink;
+    final ink = Tones.of(context).ink, cornered = pageMeetsEdges(context);
     return LayoutBuilder(
       builder: (context, b) {
         final h = b.maxHeight, width = b.maxWidth;
@@ -117,16 +120,18 @@ class _ListeningStage extends State<ListeningStage> {
         final gapY = layout.gapY, height = layout.height;
         final question = PhoneQuestionSlot.of(context);
         final mode = widget.status != null || readAlong;
-        Widget controls(double lift) => KeepClear(
-          child: ListeningControls(
-            p,
-            lift: lift,
-            title: widget.book.title,
-            more: tools,
-            bookmark: widget.bookmark,
-            contents: widget.dock.contents,
-            short: short && !landscape,
-            gapY: gapY,
+        Widget controls(double lift) => FloatingHere(
+          child: KeepClear(
+            child: ListeningControls(
+              p,
+              lift: lift,
+              title: widget.book.title,
+              more: cornered ? null : tools,
+              bookmark: widget.bookmark,
+              contents: widget.dock.contents,
+              short: short && !landscape,
+              gapY: gapY,
+            ),
           ),
         );
         final route = ModalRoute.of(context);
@@ -223,40 +228,45 @@ class _ListeningStage extends State<ListeningStage> {
               );
         return Stack(
           children: [
+            if (cornered)
+              Positioned.fill(child: PassageShade(p.r, shown: mode)),
             Positioned.fill(
               child: ListeningLayout(
                 body: body,
                 index: widget.index,
                 horizontal: layout.horizontal,
+                foot: layout.foot,
                 top: layout.top(question != null),
               ),
             ),
-            if (question case final bar?)
+            if (question case final bar? when !cornered)
               Positioned(
                 left: 12,
                 width: (width - 132) / 2,
                 top: 0,
                 child: ModeArrival.reveal(context, bar),
               ),
-            Align(
-              alignment: Alignment.topCenter,
-              child: Semantics(
-                container: true,
-                child: Press(
-                  w.studyMinimize,
-                  widget.minimize,
-                  SizedBox(
-                    width: 100,
-                    height: 44,
-                    child: Center(
-                      child: ArrivingGrip(
-                        route: route,
-                        child: Container(
-                          width: 60,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            color: ink.withValues(alpha: .42),
-                            borderRadius: BorderRadius.circular(9),
+            if (!cornered)
+              Align(
+                alignment: Alignment.topCenter,
+                child: Semantics(
+                  container: true,
+                  child: Press(
+                    w.studyMinimize,
+                    widget.minimize,
+                    SizedBox(
+                      width: 100,
+                      height: 44,
+                      child: Center(
+                        child: ArrivingGrip(
+                          route: route,
+                          child: Container(
+                            width: 60,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              color: ink.withValues(alpha: .42),
+                              borderRadius: BorderRadius.circular(9),
+                            ),
                           ),
                         ),
                       ),
@@ -264,7 +274,6 @@ class _ListeningStage extends State<ListeningStage> {
                   ),
                 ),
               ),
-            ),
           ],
         );
       },

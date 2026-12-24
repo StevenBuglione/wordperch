@@ -99,7 +99,7 @@
     </plurals>
     <string name="folders_whole">Todo lo que hay en la carpeta compartida</string>
     <string name="folders_look_again">Buscar cambios</string>
-    <string name="folders_remove">Quitar esta carpeta</string>
+    <string name="folders_remove">Quitar carpeta</string>
     <string name="folders_remove_question">¿Quitar %1$s?</string>
     <string name="folders_remove_note">Los archivos se quedan donde están. WordPerch solo deja de usarlos.</string>
     <string name="folders_choose_from">Carpetas de tu servidor</string>

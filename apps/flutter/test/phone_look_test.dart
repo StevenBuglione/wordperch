@@ -31,7 +31,8 @@ final _corners = {
 const _drawnWords = {
   'lib/reader/focus/word.dart': 'one word fills the page',
   'lib/reader/focus/chapter_turn.dart': 'the last word of a chapter',
-  'lib/reader/focus/appearance_themes.dart': 'letters that show a size',
+  'lib/reader/themes/controls.dart': 'letters that show a size',
+  'lib/reader/themes/tiles.dart': 'letters that show a theme',
   'lib/reader/page_display.dart': 'letters that show a size',
   'lib/reader/page_typography.dart': 'words in the size being chosen',
   'lib/reader/typefaces.dart': 'words in the font being chosen',

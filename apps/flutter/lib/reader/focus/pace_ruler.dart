@@ -1,17 +1,15 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/focus_pace.dart';
 import '../../kit.dart';
 import '../../ui/glass_menu.dart';
+import '../../ui/haptics.dart';
 import '../../ui/reader_segments.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'pace_scale.dart';
-
-void paceFeedback() => unawaited(HapticFeedback.selectionClick());
 
 Future<void> showPaceRuler(
   BuildContext context,
@@ -48,8 +46,11 @@ class _PaceRulerState extends State<PaceRuler> {
   FocusPace get range => FocusPace(widget.maximum);
   int get current => preview ?? value;
 
+  void _feel(int next) =>
+      Haptics.step(next, low: FocusPace.minimum, high: widget.maximum);
+
   void commit(int next, {PaceGrade? selected}) {
-    if (next != current) paceFeedback();
+    if (next != current) _feel(next);
     if (next != value) widget.change(next);
     setState(() {
       remembered[grade] = value;
@@ -70,7 +71,7 @@ class _PaceRulerState extends State<PaceRuler> {
 
   void scrub(int? next) {
     if (next == preview) return;
-    if (next != null && next != current) paceFeedback();
+    if (next != null && next != current) _feel(next);
     setState(() => preview = next);
   }
 

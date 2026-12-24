@@ -58,7 +58,7 @@ class _DailyMixState extends State<DailyMix> {
         PageView.builder(
           controller: pages,
           onPageChanged: (i) {
-            Haptics.select();
+            Haptics.selection();
             setState(() => at = i);
           },
           itemCount: widget.moments.length,

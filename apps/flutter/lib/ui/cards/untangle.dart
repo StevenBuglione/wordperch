@@ -42,7 +42,7 @@ class Untangle extends StatelessWidget {
       }
     }
     if (next == at) return;
-    Haptics.select();
+    Haptics.selection();
     move(next);
   }
 

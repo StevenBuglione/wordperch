@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/glass_menu.dart';
+import '../ui/menu_look.dart';
 import 'book_actions.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -32,7 +33,7 @@ class CoverPress extends StatelessWidget {
       context,
       dismiss: context.words.commonClose,
       origin: AlignmentDirectional.topCenter,
-      width: 266,
+      width: MenuLook.widthOf(context),
       builder: (_) => BookActions(session, book, compact: true, preview: true),
     );
     if (context.mounted && outcome == BookMenuResult.about) open();

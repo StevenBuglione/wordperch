@@ -64,7 +64,7 @@ class PageTypography extends StatelessWidget {
       reset(w.clientUseDeviceDefaults, reader.defaults),
     ];
     if (fullSheet) {
-      final palette = PageTone.of(reader).palette(context);
+      final palette = PageTone.of(context, reader).palette(context);
       return PhoneLayout(
         background: palette.background,
         ink: palette.ink,
@@ -174,7 +174,7 @@ class _Preview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = reader.look;
-    final tone = PageTone.of(reader).palette(context);
+    final tone = PageTone.of(context, reader).palette(context);
     final style = pageTextStyle(context, reader);
     final span = _sample(context, style);
     final align = look.justify ? TextAlign.justify : TextAlign.start;
