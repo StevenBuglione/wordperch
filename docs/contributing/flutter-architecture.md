@@ -178,7 +178,7 @@ Playwright's WebKit on Linux shows each WebGL frame only when the next one is dr
 
 ## Reproduce
 
-Run `tools/dev/flutter-review check` for a locked package restore, format check, analyzer and Flutter tests. [Build the side-by-side review](../../apps/flutter/README.md) for visual and input checks. The sample assets are versioned with their font licenses. Never commit captures, household inventory or private data.
+Run `tools/dev/flutter-review check` for a locked package restore, format check, analyzer and Flutter tests. The tests run twice. The second pass uses Impeller and runs only the tests that draw glass with its shader. Give such a test `@Tags(['impeller'])` and no `skip` of its own. A plain `flutter test` skips it and says why. In the check it fails if Impeller is missing. [Build the side-by-side review](../../apps/flutter/README.md) for visual and input checks. The sample assets are versioned with their font licenses. Never commit captures, household inventory or private data.
 
 ## Notebook package boundary
 
