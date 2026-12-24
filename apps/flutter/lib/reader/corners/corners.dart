@@ -31,12 +31,13 @@ class ReadingCorners extends StatefulWidget {
     this.top,
     this.bottom,
     this.edge,
+    this.tall = false,
     this.strength = 1,
     super.key,
   });
   final ReadingSession r;
   final ReadingWay way;
-  final bool shown;
+  final bool shown, tall;
   final double strength;
   final VoidCallback close, openPlaces;
   final VoidCallback? mark, reveal;
@@ -123,11 +124,15 @@ class _ReadingCornersState extends State<ReadingCorners>
       fit: StackFit.expand,
       children: [
         if (widget.edge case final edge?) Positioned.fill(child: edge),
-        _middle(
-          room,
-          room.topMiddle,
-          PhoneQuestionSlot.of(context) ?? widget.top,
-        ),
+        switch (PhoneQuestionSlot.of(context)) {
+          final question? => _middle(room, room.topMiddle, question),
+          null => _middle(
+            room,
+            widget.tall ? room.close.center.dy : room.topMiddle,
+            widget.top,
+            width: room.topWidth,
+          ),
+        },
         _middle(room, room.bottomMiddle, widget.bottom, away: _menuOpen),
         _corner(
           room.close,
@@ -193,9 +198,10 @@ class _ReadingCornersState extends State<ReadingCorners>
     double middle,
     Widget? child, {
     bool away = false,
+    double? width,
   }) => Positioned(
-    left: (room.screen.width - room.middleWidth) / 2,
-    width: room.middleWidth,
+    left: (room.screen.width - (width ?? room.middleWidth)) / 2,
+    width: width ?? room.middleWidth,
     top: middle - 40,
     height: 80,
     child: IgnorePointer(

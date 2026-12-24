@@ -30,6 +30,8 @@ class CornerRoom {
   double get bottomMiddle => screen.height - (safe.bottom > 0 ? 41 : 38);
   double get middleWidth => screen.width - 2 * (_foot + size + 12);
 
+  double get topWidth => screen.width - 2 * (_above + size + 10);
+
   double get top => close.bottom + 8;
   double get bottom => screen.height - view.top + 8;
 }

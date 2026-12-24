@@ -45,6 +45,7 @@ import 'music/dock.dart';
 import 'music/reading_music.dart';
 import 'note_handoff.dart';
 import 'notes/writing.dart';
+import 'over_reader.dart';
 import 'page_body.dart';
 import 'page_controls.dart';
 import 'page_heading.dart';
@@ -108,6 +109,8 @@ class ReadingPage extends StatefulWidget {
     this.citation,
     this.about,
     this.notebook,
+    this.look,
+    this.then,
     this.startListening = false,
     this.move,
     super.key,
@@ -117,6 +120,8 @@ class ReadingPage extends StatefulWidget {
   final ValueChanged<ListenController>? minimize;
   final ValueChanged<ReadingSpot?>? onReturn;
   final VoidCallback? about, notebook;
+  final ValueChanged<OverReader>? look;
+  final ValueChanged<VoidCallback>? then;
   final String? person;
   final ReaderCitation? citation;
   final bool startListening;
@@ -1039,6 +1044,18 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     unawaited(findInBook(context, r, widget.book.id));
   }
 
+  void _look(BuildContext context, ReadingSession r, Rect? from) =>
+      widget.look?.call(
+        OverReader.of(
+          context,
+          r,
+          from: from,
+          load: load,
+          leave: (next) =>
+              unawaited(close(destination: () => widget.then?.call(next))),
+        ),
+      );
+
   void _leaveBook(ReadingSession r) {
     final player = listener;
     if (r.listening && player != null && widget.minimize != null) {
@@ -1068,6 +1085,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
             reveal: reveal,
             hide: hide,
             contents: () => _contents(r),
+            look: widget.look == null ? null : (from) => _look(c, r, from),
             places: () => _contents(r, saved: true),
             find: () => _find(r),
             ask: _canAsk ? () => _ask(r) : null,

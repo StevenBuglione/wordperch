@@ -11,40 +11,43 @@ class QuietCapsule extends StatelessWidget {
   static const height = 26.0, reach = 44.0;
   static const _day = Color(0xc73c3c43), _night = Color(0xe0ebebf5);
 
-  static Color _ink(Tones tones) => switch (tones) {
+  static Color ink(Tones tones) => switch (tones) {
     Tones.contrast => tones.ink,
     Tones.paper => _day,
     _ => _night,
   };
 
-  @override
-  Widget build(BuildContext context) {
-    final ink = _ink(Tones.of(context));
-    final face = GlassSurface(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: height),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-          child: Center(
-            widthFactor: 1,
-            heightFactor: 1,
-            child: MediaQuery.withClampedTextScaling(
-              maxScaleFactor: 1.5,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: type(13, color: ink, height: 1.2).copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
+  static Widget words(String label) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: height),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.5,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Builder(
+              builder: (context) => Text(
+                label,
+                maxLines: 1,
+                style: type(
+                  13,
+                  color: ink(Tones.of(context)),
+                  height: 1.2,
+                ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
               ),
             ),
           ),
         ),
       ),
-    );
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final face = GlassSurface(child: words(label));
     final run = tap;
     if (run == null) {
       return Semantics(
