@@ -8,7 +8,9 @@ import io
 import os
 from pathlib import Path
 import runpy
+import secrets
 import shlex
+import signal
 import subprocess
 import tempfile
 import unittest
@@ -27,6 +29,11 @@ def job(command, **machine):
     return subprocess.run(["bash", "-c", limited(machine, command)], env=SESSION, text=True, capture_output=True, timeout=120)
 
 
+def sleeping(nap):
+    seen = subprocess.run(["pgrep", "-fx", f"sleep {nap}"], text=True, capture_output=True).stdout
+    return len(seen.split())
+
+
 def systemd():
     try:
         probe = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "-p", "OOMPolicy=continue", "true"]
@@ -41,6 +48,28 @@ class Limits(unittest.TestCase):
         done = job(f"{sys.executable} -c {shlex.quote(EAT)}; echo eater $?; echo next check", job_memory="200M")
         self.assertEqual(done.stdout.split("\n")[:2], ["eater 137", "next check"])
         self.assertIn("Stopped at the memory limit (200M for one job, 85% for all of them). Processes stopped: 1", done.stderr)
+        self.assertEqual(done.returncode, 98)
+        self.assertIn("doesn't count as a pass", done.stderr)
+
+    def test_a_job_that_lost_a_process_keeps_its_own_failure(self):
+        done = job(f"{sys.executable} -c {shlex.quote(EAT)}; exit 7", job_memory="200M")
+        self.assertEqual(done.returncode, 7)
+        self.assertNotIn("doesn't count as a pass", done.stderr)
+
+    def test_stopping_a_job_here_ends_its_processes_on_the_machine(self):
+        for told in (signal.SIGTERM, signal.SIGHUP):
+            nap = f"600.{secrets.randbelow(10**9):09}"
+            start = ("import runpy, sys; tool = runpy.run_path(sys.argv[1]); tool['limited'].__globals__['SLICE'] = 'wordperchtest.slice'; "
+                     "sys.exit(tool['execute']('here', {'local': True}, sys.argv[2]))")
+            with tempfile.TemporaryDirectory() as home:
+                run = subprocess.Popen([sys.executable, "-c", start, str(ROOT / "tools/dev/remote"), f"echo began; sleep {nap} & sleep {nap}"],
+                                       env={**SESSION, "HOME": home}, cwd=ROOT, text=True, stdout=subprocess.PIPE)
+                with run:
+                    self.assertEqual(run.stdout.readline(), "began\n")
+                    self.assertEqual(sleeping(nap), 2)
+                    run.send_signal(told)
+                    self.assertEqual(run.wait(60), 128 + told)
+                self.assertEqual(sleeping(nap), 0)
 
     def test_a_job_that_fits_is_left_alone(self):
         done = job(f"{sys.executable} -c {shlex.quote(EAT)}; exit 7", job_memory="2G")
