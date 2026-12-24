@@ -330,6 +330,10 @@ async fn filed<S: Services>(
     let Some(tidying) = judged else {
         return Ok(());
     };
+    if !tidying.dropped.is_empty() {
+        let (count, codes) = (tidying.dropped.len(), tidying.dropped.join(" "));
+        tracing::info!(count, codes, "Some of the model's notes were left out");
+    }
     let (user, run) = (reader.to_owned(), run.cloned());
     let done = api
         .db(move |store| {

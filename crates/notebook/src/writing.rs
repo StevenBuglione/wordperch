@@ -174,10 +174,7 @@ impl Guard {
 
 fn target(db: &Connection, reader: &str, page: &str) -> Result<Target> {
     let page = live_page(db, reader, page)?;
-    Ok(Target {
-        page: page.id,
-        title: page.title,
-    })
+    Ok(Target::new(page.id, page.title))
 }
 
 fn insert(words: Words, places: &[Place], beside: &Beside) -> Result<(String, Operation)> {
@@ -345,10 +342,10 @@ impl Pen<'_> {
             let mut again = Vec::new();
             for page in was.content.spans.iter().filter_map(span_link) {
                 let page = kept_page(self.db, self.reader, page)?;
-                again.extend(page.filter(|page| page.deleted_at.is_none()).map(|page| Target {
-                    page: page.id,
-                    title: page.title,
-                }));
+                again.extend(
+                    page.filter(|page| page.deleted_at.is_none())
+                        .map(|page| Target::new(page.id, page.title)),
+                );
             }
             words.spans = linked(&words.text, &again.iter().collect::<Vec<_>>()).0;
         }
