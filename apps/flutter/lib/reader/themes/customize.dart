@@ -7,6 +7,9 @@ import 'controls.dart';
 import 'editor.dart';
 import 'tiles.dart';
 
+Widget _group(BuildContext context, List<Widget> rows, {String? title}) =>
+    PhoneGroup(rows, title: title, surface: themeCard(context), after: 18);
+
 class ThemeCustomize extends StatelessWidget {
   const ThemeCustomize(this.edit, {super.key});
   final ThemeEditor edit;
@@ -19,7 +22,7 @@ class ThemeCustomize extends StatelessWidget {
       children: [
         _Fonts(edit),
         gap(14),
-        PhoneGroup(elevated: true, [
+        _group(context, [
           PhoneToggle(w.readerBold, edit.bold, (on) => edit.embolden(on: on)),
           if (!focus)
             PhoneToggle(
@@ -28,14 +31,10 @@ class ThemeCustomize extends StatelessWidget {
               (on) => edit.justify(on: on),
             ),
         ]),
-        PhoneGroup(
-          title: w.readerSpacingTitle,
-          elevated: true,
-          _spacing(context),
-        ),
+        _group(context, title: w.readerSpacingTitle, _spacing(context)),
         if (focus) _FocusGroup(edit),
         if (edit.customized)
-          PhoneGroup(elevated: true, [
+          _group(context, [
             PhoneRow(
               w.readerThemeReset,
               tint: Tones.of(context).accent,
@@ -156,36 +155,32 @@ class _FocusGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    return PhoneGroup(
-      title: w.settingsFocus,
-      footer: w.readerGuideColorNote,
-      elevated: true,
-      [
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(20, 10, 18, 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 6,
-            children: [
-              text(w.readerGuideColor, 17, tracking: -.12),
-              _Swatches(edit),
-            ],
-          ),
+    return _group(context, title: w.settingsFocus, [
+      Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(20, 10, 18, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 6,
+          children: [
+            text(w.readerGuideColor, 17, tracking: -.12),
+            _Swatches(edit),
+            text(w.readerGuideColorNote, 13, color: muted, height: 1.25),
+          ],
         ),
-        PhoneToggle(
-          w.readerGuideLines,
-          edit.lines,
-          (on) => edit.drawLines(on: on),
-        ),
-        PhoneToggle(
-          w.readerPausePunctuation,
-          edit.look.linger,
-          (on) => edit.linger(on: on),
-        ),
-        if (edit.look.words > 1)
-          PhoneToggle(w.readerOneWord, false, (_) => edit.oneWord()),
-      ],
-    );
+      ),
+      PhoneToggle(
+        w.readerGuideLines,
+        edit.lines,
+        (on) => edit.drawLines(on: on),
+      ),
+      PhoneToggle(
+        w.readerPausePunctuation,
+        edit.look.linger,
+        (on) => edit.linger(on: on),
+      ),
+      if (edit.look.words > 1)
+        PhoneToggle(w.readerOneWord, false, (_) => edit.oneWord()),
+    ]);
   }
 }
 
@@ -203,34 +198,35 @@ class _Swatches extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         for (final color in GuideColor.values)
-          Semantics(
-            selected: edit.guide == color,
-            child: Press(
-              switch (color) {
-                GuideColor.none => w.readerGuideNone,
-                GuideColor.theme => w.readerGuideTheme,
-                GuideColor.coral => w.rsvpCoral,
-                GuideColor.amber => w.rsvpAmber,
-                GuideColor.mint => w.rsvpMint,
-                GuideColor.azure => w.rsvpAzure,
-                GuideColor.lilac => w.rsvpLilac,
-              },
-              () => edit.chooseGuide(color),
-              SizedBox.square(
-                dimension: 44,
-                child: Center(
-                  child: _dot(
-                    color == GuideColor.none
-                        ? null
-                        : Color(0xff000000 | (color.value ?? accent)),
-                    ink,
-                    selected: edit.guide == color,
+          if (color != GuideColor.coral || edit.guide == color)
+            Semantics(
+              selected: edit.guide == color,
+              child: Press(
+                switch (color) {
+                  GuideColor.none => w.readerGuideNone,
+                  GuideColor.theme => w.readerGuideTheme,
+                  GuideColor.coral => w.rsvpCoral,
+                  GuideColor.amber => w.rsvpAmber,
+                  GuideColor.mint => w.rsvpMint,
+                  GuideColor.azure => w.rsvpAzure,
+                  GuideColor.lilac => w.rsvpLilac,
+                },
+                () => edit.chooseGuide(color),
+                SizedBox.square(
+                  dimension: 44,
+                  child: Center(
+                    child: _dot(
+                      color == GuideColor.none
+                          ? null
+                          : Color(0xff000000 | (color.value ?? accent)),
+                      ink,
+                      selected: edit.guide == color,
+                    ),
                   ),
                 ),
+                grow: false,
               ),
-              grow: false,
             ),
-          ),
       ],
     );
   }

@@ -4,12 +4,49 @@ import '../../domain/page_theme.dart';
 import '../../kit.dart';
 import '../../ui/reader_slider.dart';
 import '../../ui/reading_tray.dart';
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'editor.dart';
 import 'marks.dart';
 
 Color themeFill(BuildContext context) =>
     Tones.of(context).ink.withValues(alpha: .1);
+
+Color themeCard(BuildContext context) => switch (Tones.of(context)) {
+  Tones.paper => const Color(0x9effffff),
+  Tones.contrast => const Color(0x24ffffff),
+  _ => const Color(0x12ffffff),
+};
+
+class RoundTool extends StatelessWidget {
+  const RoundTool(this.name, this.icon, this.run, {super.key});
+  final String name;
+  final IconData icon;
+  final VoidCallback run;
+
+  @override
+  Widget build(BuildContext context) => Press(
+    name,
+    run,
+    SizedBox.square(
+      dimension: 44,
+      child: Center(
+        child: Container(
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: ShapeDecoration(
+            color: themeFill(context),
+            shape: const CircleBorder(),
+          ),
+          child: WpGlyph(icon, size: 19, color: Tones.of(context).ink),
+        ),
+      ),
+    ),
+    feel: true,
+    grow: false,
+  );
+}
 
 class SizeButtons extends StatelessWidget {
   const SizeButtons(this.edit, {super.key});
@@ -146,8 +183,8 @@ class ThemeSlider extends StatelessWidget {
         data: SliderTheme.of(context).copyWith(
           thumbShape: ReadingThumb(
             animate: !MediaQuery.disableAnimationsOf(context),
+            fill: Colors.white,
           ),
-          thumbColor: Colors.white,
           overlayShape: SliderComponentShape.noOverlay,
           trackHeight: 5,
           tickMarkShape: SliderTickMarkShape.noTickMark,

@@ -72,16 +72,17 @@ class MobileWord extends StatelessWidget {
       phrase: phrase,
     );
 
+    final covered = PhoneFocusStyle.of(context)?.covered ?? 0;
+    final uncovered = covered == 0;
+    final taken = uncovered ? this.taken : 0.0;
     return AnimatedPadding(
-      padding: EdgeInsets.only(
-        bottom: PhoneFocusStyle.of(context)?.covered ?? 0,
-      ),
+      padding: EdgeInsets.only(bottom: covered),
       duration: motion(context, 420),
       curve: curve,
       child: LayoutBuilder(
         builder: (context, box) {
           final top = preview ? 0.0 : math.max(80.0, crown);
-          final usual = preview
+          final usual = preview || !uncovered
               ? 0.0
               : landscape
               ? math.min(156.0, box.maxHeight * .41)
@@ -105,7 +106,7 @@ class MobileWord extends StatelessWidget {
               ? 0.0
               : landscape
               ? -12.0
-              : box.maxHeight < 720
+              : box.maxHeight < 720 && uncovered
               ? -30.0
               : 0.0;
           final room = math.min(shift, box.maxHeight * .14);
@@ -120,7 +121,11 @@ class MobileWord extends StatelessWidget {
           final reach = size * .75 + design.value(FocusDial.gap) + 6;
           final floor = box.maxHeight - math.max(usual - 58, taken + 4);
           final crowded =
-              !preview && !landscape && place != null && taken + 4 > usual - 58;
+              uncovered &&
+              !preview &&
+              !landscape &&
+              place != null &&
+              taken + 4 > usual - 58;
           final missing =
               box.maxHeight / 2 +
               settled +
@@ -161,7 +166,7 @@ class MobileWord extends StatelessWidget {
               child: KeepClear(child: SizedBox.expand()),
             ),
           );
-          if (place == null || landscape) {
+          if (place == null || landscape || !uncovered) {
             return Stack(fit: StackFit.expand, children: [band, word]);
           }
           return Stack(

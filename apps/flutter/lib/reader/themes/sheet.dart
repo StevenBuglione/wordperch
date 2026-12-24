@@ -159,7 +159,7 @@ class _ThemesSheetState extends State<ThemesSheet> {
     final height = MediaQuery.sizeOf(context).height;
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: height * (customizing ? .54 : .62),
+        maxHeight: height * (customizing && !_largeText(context) ? .54 : .62),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -177,6 +177,9 @@ class _ThemesSheetState extends State<ThemesSheet> {
     );
   }
 
+  bool _largeText(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(17) > 24;
+
   Widget _heading(BuildContext context) {
     final w = context.words;
     return Padding(
@@ -185,7 +188,7 @@ class _ThemesSheetState extends State<ThemesSheet> {
         spacing: 10,
         children: [
           if (customizing)
-            circle(
+            RoundTool(
               w.commonBack,
               Icons.chevron_left,
               () => _show(customize: false),
@@ -195,15 +198,18 @@ class _ThemesSheetState extends State<ThemesSheet> {
           Expanded(
             child: Semantics(
               header: true,
-              child: text(
-                customizing ? w.rsvpCustomize : w.readerThemesSettings,
-                20,
-                bold: true,
-                tracking: -.45,
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.35,
+                child: text(
+                  customizing ? w.rsvpCustomize : w.readerThemesSettings,
+                  20,
+                  bold: true,
+                  tracking: -.45,
+                ),
               ),
             ),
           ),
-          circle(
+          RoundTool(
             w.commonClose,
             Icons.close_rounded,
             () => Navigator.pop(context),
@@ -231,7 +237,7 @@ class _ThemesSheetState extends State<ThemesSheet> {
             _shade(context),
           ],
         ),
-        gap(4),
+        gap(8),
         BrightnessRow(edit),
         gap(8),
         ThemeTiles(edit),
@@ -268,11 +274,7 @@ class _ThemesSheetState extends State<ThemesSheet> {
     return RoundChoice(
       w.readerTurnTitle,
       name(now),
-      WpGlyph(
-        Icons.auto_stories_outlined,
-        size: 22,
-        color: Tones.of(context).ink,
-      ),
+      WpGlyph(Icons.menu_book_outlined, size: 22, color: Tones.of(context).ink),
       (button) async {
         final next = await showGlassMenu<PageTurn>(
           button,

@@ -22,8 +22,12 @@ class PhoneGroup extends StatelessWidget {
     this.footer,
     this.indent = 20,
     this.elevated = false,
+    this.surface,
+    this.after,
     super.key,
   });
+  final Color? surface;
+  final double? after;
   final List<Widget> rows;
   final String? title, footer;
   final double indent;
@@ -32,10 +36,13 @@ class PhoneGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
     final contrast = tones == Tones.contrast;
-    final surface = preferenceSurface(context, elevated: elevated);
+    final surface =
+        this.surface ?? preferenceSurface(context, elevated: elevated);
     final rule = tones.ink.withValues(alpha: contrast ? .55 : .135);
     return Padding(
-      padding: EdgeInsets.only(bottom: displayOf(context).short ? 20 : 30),
+      padding: EdgeInsets.only(
+        bottom: after ?? (displayOf(context).short ? 20 : 30),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

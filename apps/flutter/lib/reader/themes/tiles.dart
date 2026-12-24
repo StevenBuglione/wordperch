@@ -59,6 +59,7 @@ class _Tile extends StatelessWidget {
     final w = context.words, tone = Tones.of(context);
     final selected = edit.ownCopy == null && edit.theme == theme;
     final page = PageTone(theme, light: light);
+    final sample = page.palette(context);
     final own = edit.look.adjustments(theme);
     final bold = switch (own['bold']) {
       'on' => true,
@@ -70,7 +71,7 @@ class _Tile extends StatelessWidget {
       30,
       book: font != 'inter',
       bold: bold,
-      color: page.ink,
+      color: sample.ink,
       height: 1.1,
     );
     final uploaded = font.startsWith('font:') && selected;
@@ -85,7 +86,7 @@ class _Tile extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 82),
           padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
           decoration: BoxDecoration(
-            color: page.background,
+            color: sample.background,
             borderRadius: BorderRadius.circular(UiCorner.card),
           ),
           foregroundDecoration: BoxDecoration(
@@ -106,13 +107,18 @@ class _Tile extends StatelessWidget {
                     : face,
               ),
               gap(3),
-              Text(
-                themeName(w, theme),
-                textAlign: TextAlign.center,
-                style: type(
-                  13,
-                  weight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: page.ink,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  themeName(w, theme),
+                  textScaler: MediaQuery.textScalerOf(
+                    context,
+                  ).clamp(maxScaleFactor: 1.8),
+                  style: type(
+                    13,
+                    weight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: sample.ink,
+                  ),
                 ),
               ),
             ],
