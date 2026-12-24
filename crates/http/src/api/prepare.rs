@@ -1,5 +1,6 @@
 use wordperch_library_api::catalog::states::States as _;
 pub(super) mod access;
+pub(in crate::api) mod contents;
 mod copies;
 mod eviction;
 mod files;
@@ -91,6 +92,7 @@ pub(in crate::api) struct State {
     evicting: tokio::sync::Mutex<()>,
     prefetching: Mutex<HashSet<String>>,
     pub(in crate::api) pages: pages::Caches,
+    contents: contents::Kept,
     tickets: Mutex<HashMap<String, (Reader, String, i64)>>,
 }
 
@@ -107,6 +109,7 @@ impl State {
             evicting: tokio::sync::Mutex::default(),
             prefetching: Mutex::default(),
             pages: pages::Caches::default(),
+            contents: contents::Kept::default(),
             tickets: Mutex::default(),
         }
     }
@@ -197,6 +200,7 @@ pub(in crate::api) async fn prepare<S: Services>(
         prefetch(api, reader, book);
     }
     if fresh {
+        contents::of_edition(api, &copy.edition_id).await;
         let (api, keep) = (Arc::clone(api), copy.source_sha256.clone());
         tokio::spawn(async move { evict(&api, Some(&keep)).await });
     }

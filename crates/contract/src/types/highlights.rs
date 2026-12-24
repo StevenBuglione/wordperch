@@ -20,6 +20,12 @@ pub struct HighlightEntry {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub chapter: Option<i64>,
+    #[wire(
+        description = "The name of the place's chapter in the book's own table of contents: the last entry at or before it."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, max_length = 200)]
+    pub chapter_title: Option<String>,
     #[wire(description = "resource#offset of the passage; absent while it waits for its passage in a changed file.")]
     #[serde(default)]
     #[wire(optional, nullable)]

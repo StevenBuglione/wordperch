@@ -16,6 +16,10 @@ pub struct Bookmark {
     pub excerpt: String,
     pub chapter: Option<i32>,
     pub created_at: i64,
+    #[serde(skip)]
+    pub edition: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chapter_title: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
