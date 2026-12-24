@@ -52,6 +52,18 @@ class Limits(unittest.TestCase):
         done = job("cat /sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup)/cpu.max", job_cpus=3)
         self.assertEqual(done.stdout, "300000 100000\n")
 
+    def test_shell_variables_reach_the_command_as_written(self):
+        done = job("true | false; echo ${PIPESTATUS[1]} ${missing:-none}")
+        self.assertEqual((done.stdout, done.stderr), ("1 none\n", ""))
+
+    def test_temporary_files_stay_in_memory_and_go_when_the_job_ends(self):
+        for ending, code in (("exit 5", 5), ("sleep 60", 124)):
+            done = job(f'echo x > "$TMPDIR/file"; echo "$TMPDIR"; {ending}', memory_tmp=True, job_minutes=1 / 30)
+            folder = done.stdout.strip()
+            self.assertEqual(done.returncode, code, done.stderr)
+            self.assertTrue(folder.startswith("/dev/shm/wp-"), folder)
+            self.assertFalse(Path(folder).exists())
+
     def test_jobs_on_this_computer_give_way_to_its_own_programs(self):
         done = job("cat /sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup)/../cpu.weight", local=True)
         self.assertEqual(done.stdout, "20\n")

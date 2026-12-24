@@ -18,6 +18,8 @@
 # local: true for this computer. It needs no ssh, and dir must be an absolute folder on a disk with room.
 #        Its jobs give way to your own programs, and can't reach your session or its containers (needs bwrap).
 # hide: with local, more folders its jobs must not see, such as the data of a server you use.
+# memory_tmp: true to keep each job's temporary files in memory (/dev/shm). They count towards job_memory. Tests that
+#        create databases then no longer wait for a busy disk.
 # relay: true when the machine has no internet; its HTTPS downloads go through this computer per job.
 # relay_port: the machine's loopback port for that relay (default 18443).
 

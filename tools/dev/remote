@@ -118,10 +118,17 @@ def limited(m, command, tty=False):
     job running, so the runaway test fails and the checks after it still report. A Mac has no systemd and runs the
     command as it is. A Linux machine that can't set the limits refuses the job.
     """
+    if m.get("memory_tmp"):
+        # A new WordPerch database waits for the disk well over a hundred times, which takes many seconds on a busy
+        # builder. What an earlier job left behind when it was killed goes first. No job runs that long.
+        command = ("find /dev/shm -maxdepth 1 -name 'wp-*' -type d -user \"$(id -u)\" -mmin +1440 -exec rm -rf {} + 2>/dev/null; "
+                   "TMPDIR=$(mktemp -d /dev/shm/wp-XXXXXX) || exit 96; export TMPDIR; trap 'rm -rf \"$TMPDIR\"' EXIT; "
+                   "trap 'exit 143' TERM INT HUP; (\n" + command + "\n)")
     if m.get("local"):
         command = apart(m, command)
     memory, minutes = m.get("job_memory", JOB_MEMORY), m.get("job_minutes", JOB_MINUTES)
-    scope = ("systemd-run --user --scope --quiet --collect "
+    # Newer systemd rewrites ${...} in the command unless told not to.
+    scope = ("systemd-run --user --scope --quiet --collect --expand-environment=no "
              f"--slice={SLICE} -p MemoryMax={shlex.quote(str(memory))} -p MemorySwapMax=0 -p OOMPolicy=continue"
              + (f" -p CPUQuota={round(m['job_cpus'] * 100)}%" if "job_cpus" in m else ""))
     # In a terminal, timeout stays in the foreground group so that Ctrl-C still reaches the command.
@@ -129,7 +136,7 @@ def limited(m, command, tty=False):
     cap = f"systemctl --user set-property --runtime {SLICE} MemoryMax={ALL_MEMORY} MemorySwapMax=0"
     if m.get("local"):
         cap += f" CPUWeight={LOCAL_WEIGHT}"
-    refuse = "This machine can't limit a job's memory (systemd 253 or later with a user session is needed), so nothing ran."
+    refuse = "This machine can't limit a job's memory (systemd 254 or later with a user session is needed), so nothing ran."
     late = f"Stopped: the job ran longer than {minutes} minutes (job_minutes in the inventory)."
     short = f"Stopped at the memory limit ({memory} for one job, {ALL_MEMORY} for all of them). Processes stopped: "
     events = "/sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup)/memory.events"

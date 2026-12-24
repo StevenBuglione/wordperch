@@ -103,7 +103,9 @@ A single test that never stops asking for memory once made a builder unreachable
 - **All WordPerch jobs together** get at most 85%, so the machine always keeps enough to answer you.
 - **Time.** A job is stopped after three hours. Set `job_minutes` to change it.
 
-At the memory limit, the kernel stops the largest process, which is normally the runaway test. That can take a few minutes, and `tools/dev/cargo` then tries the test once more with the standard compiler. The rest of the job carries on, that test fails, and the output ends with `Stopped at the memory limit`. A machine that can't set these limits refuses the job. It needs systemd 253 or later and a user session. A Mac has no systemd, so its jobs run without them.
+On a builder with plenty of memory, set `memory_tmp = true`. Each job then keeps its temporary files in memory, where they count towards its limit, and tests that create databases don't wait for the disk. On a busy builder, creating one database took 15 to 21 seconds on disk and 0.1 seconds in memory.
+
+At the memory limit, the kernel stops the largest process, which is normally the runaway test. That can take a few minutes, and `tools/dev/cargo` then tries the test once more with the standard compiler. The rest of the job carries on, that test fails, and the output ends with `Stopped at the memory limit`. A machine that can't set these limits refuses the job. It needs systemd 254 or later and a user session. A Mac has no systemd, so its jobs run without them.
 
 ### Keep the Mac for iPhone and iPad builds
 
