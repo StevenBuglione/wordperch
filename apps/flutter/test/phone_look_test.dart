@@ -48,6 +48,7 @@ const _drawnWords = {
 
 const _drawnCorners = {
   'lib/reader/artwork.dart': 'a cover',
+  'lib/reader/adding/batch.dart': 'a cover',
   'lib/reader/cover_press.dart': 'a cover',
   'lib/reader/chats/cover.dart': 'a cover',
   'lib/reader/front/seated_cover.dart': 'a cover',

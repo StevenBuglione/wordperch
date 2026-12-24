@@ -7,6 +7,7 @@ import '../../../domain/notebook_visuals/told.dart';
 import '../../cover_tint.dart';
 import '../../haptics.dart';
 import '../../press.dart';
+import '../../tokens.dart';
 import '../../wp_glyph.dart';
 import 'copy.dart';
 import 'line_glyph.dart';
@@ -153,7 +154,7 @@ class _RuleListState extends State<RuleList> {
                       style: look.strong.copyWith(color: look.first),
                     ),
                   ),
-                  radius: 14,
+                  radius: UiCorner.cell,
                   grow: false,
                 ),
         ),
@@ -249,7 +250,7 @@ class _Rule extends StatelessWidget {
             ],
           ),
         ),
-        radius: 14,
+        radius: UiCorner.cell,
         grow: false,
       ),
     );

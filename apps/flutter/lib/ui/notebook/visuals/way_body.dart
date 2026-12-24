@@ -513,7 +513,7 @@ class _Small extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        Text(name, style: look.strong.copyWith(fontSize: 16)),
+        Text(name, style: look.strong),
         const SizedBox(height: 2),
         Text(about, style: look.small),
       ],
