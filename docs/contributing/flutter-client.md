@@ -614,6 +614,8 @@ Browser tabs share one IndexedDB coordination database, sequence marker and Web 
 
 Run `python3 tests/integration/queue_visibility.py` after assembling this revision of the release reader. It stresses two tabs under Web Locks, IndexedDB alone, a combination of both and an insecure test origin. It checks that closing the lock holder releases its turn, a different browser context sees no data and a stale sequence cannot overwrite newer work. The counter is synthetic. Run again with `--engine webkit` and `--engine firefox`.
 
+Run `python3 tests/integration/typing_handover.py`, then again with `--engine webkit`, after changing `web_reader/typing.js`. With a screen reader on, the browser focuses a field before Flutter takes it over, and Flutter then writes the old text back. The script keeps what was typed or filled in until Flutter has it. The test plays Flutter's part, so it needs no server and no built reader.
+
 `flutter_queues.py` interrupts a grade, checks the saved fields, reloads and checks the server acknowledgement. It then interrupts a note and changes it in a second session. The test compares both versions and checks the revision on the conditional write. Run it against disposable data only. Downloads and offline book positions need separate checks.
 
 ### Reading appearance and bookmarks

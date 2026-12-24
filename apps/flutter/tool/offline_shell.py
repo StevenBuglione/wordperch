@@ -12,7 +12,7 @@ import sys
 
 
 REQUIRED = {
-    "index.html", "startup.js", "offline.js", "books.js", "voice.js", "alerts.js",
+    "index.html", "startup.js", "offline.js", "books.js", "voice.js", "alerts.js", "typing.js",
     "flutter_bootstrap.js", "main.dart.js", "assets/AssetManifest.bin.json",
     "assets/FontManifest.json", "canvaskit/canvaskit.js", "canvaskit/canvaskit.wasm",
     "manifest.webmanifest", "brand/tab-16.png", "brand/tab-32.png",
