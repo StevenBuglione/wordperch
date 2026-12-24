@@ -58,25 +58,29 @@ class _PictureCardState extends State<PictureCard> {
             keptSource(context, widget.moment),
         plain: plain,
         open: () => openKept(context, [widget.moment], widget.colors, 0),
-        child: SizedBox(
-          height: 268,
-          width: double.infinity,
-          child: ExcludeSemantics(
-            child: IgnorePointer(
-              child: OverflowBox(
-                maxWidth: 322 + 2 * StageLook.margin,
-                minWidth: 322 + 2 * StageLook.margin,
-                child: MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: 1.2,
-                  child: StageScope(
-                    look: StageLook.from(tone, tint),
-                    anchors: anchors,
-                    copy: ReaderStageCopy(context.words),
-                    still: true,
-                    settled: true,
-                    asking: true,
-                    touch: (_, _, _) {},
-                    child: StageArea(view),
+        child: _told(
+          context,
+          plain,
+          SizedBox(
+            height: 268,
+            width: double.infinity,
+            child: ExcludeSemantics(
+              child: IgnorePointer(
+                child: OverflowBox(
+                  maxWidth: 322 + 2 * StageLook.margin,
+                  minWidth: 322 + 2 * StageLook.margin,
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.2,
+                    child: StageScope(
+                      look: StageLook.from(tone, tint),
+                      anchors: anchors,
+                      copy: ReaderStageCopy(context.words),
+                      still: true,
+                      settled: true,
+                      asking: true,
+                      touch: (_, _, _) {},
+                      child: StageArea(view),
+                    ),
                   ),
                 ),
               ),
@@ -84,6 +88,21 @@ class _PictureCardState extends State<PictureCard> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _told(BuildContext context, String plain, Widget drawing) {
+    final large = MediaQuery.textScalerOf(context).scale(17) > 24;
+    if (!large || plain.isEmpty) return drawing;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        drawing,
+        gap(14),
+        ExcludeSemantics(
+          child: Text(plain, style: AnswerType.of(context).body),
+        ),
+      ],
     );
   }
 }

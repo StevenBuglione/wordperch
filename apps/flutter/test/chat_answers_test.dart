@@ -206,6 +206,18 @@ void main() {
     });
   });
 
+  for (final (scale, told) in [(1.0, findsNothing), (2.0, findsOneWidget)]) {
+    testWidgets('a picture says its words in large text, $scale', (
+      tester,
+    ) async {
+      await answered(tester, 'card', textScale: scale, (tour, desk) async {
+        final picture = tester.widget<PictureCard>(find.byType(PictureCard));
+        expect(find.text('${picture.moment['plain']}'), told);
+        expect(tester.takeException(), isNull);
+      });
+    });
+  }
+
   testWidgets('another chat goes by its name and a cut quote opens whole', (
     tester,
   ) async {

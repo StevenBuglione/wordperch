@@ -29,24 +29,30 @@ Future<void> laid(
   WidgetTester tester,
   String words,
   double width,
-  Future<void> Function() body,
-) => PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
-  await tour.show(
-    Align(
-      alignment: Alignment.topLeft,
-      child: SizedBox(
-        width: width,
-        child: AnswerProse(
-          words,
-          sources: const [_chat, _page],
-          place: (_) => null,
+  Future<void> Function() body, {
+  double textScale = 1,
+}) => PhoneTour.run(
+  tester,
+  screen: const Size(402, 874),
+  textScale: textScale,
+  (tour) async {
+    await tour.show(
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: width,
+          child: AnswerProse(
+            words,
+            sources: const [_chat, _page],
+            place: (_) => null,
+          ),
         ),
       ),
-    ),
-  );
-  await tour.settle();
-  await body();
-});
+    );
+    await tour.settle();
+    await body();
+  },
+);
 
 void main() {
   setUpAll(PhoneTour.loadFonts);
@@ -91,6 +97,15 @@ void main() {
         findsOneWidget,
       );
       expect(tester.getRect(pair).height, lessThan(mark.height * 2));
+    });
+  });
+
+  testWidgets('a long reference stays on the page at the largest text', (
+    tester,
+  ) async {
+    await laid(tester, 'Mara was wrong. [1]', 362, textScale: 3.1, () async {
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(find.byType(SourceMark)).right, lessThan(363));
     });
   });
 

@@ -102,11 +102,14 @@ class SourceMark extends StatelessWidget {
             WpGlyph(Icons.language, size: 11, color: color),
             gap(3.5),
           ],
-          Text(
-            words.markFor(sources),
-            style: look.mark.copyWith(color: color),
-            textScaler: TextScaler.noScaling,
-            maxLines: 1,
+          Flexible(
+            child: Text(
+              words.markFor(sources),
+              style: look.mark.copyWith(color: color),
+              textScaler: TextScaler.noScaling,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),

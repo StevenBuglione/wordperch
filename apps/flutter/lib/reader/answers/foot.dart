@@ -103,7 +103,11 @@ class SourcesLine extends StatelessWidget {
               ),
             ),
             gap(4),
-            WpGlyph(Icons.chevron_right, size: 13, color: look.quiet),
+            WpGlyph(
+              Icons.chevron_right,
+              size: glyphBeside(context, 13),
+              color: look.quiet,
+            ),
           ],
         ),
       ),
@@ -148,7 +152,11 @@ class AnswerFoot extends StatelessWidget {
             SizedBox.square(
               dimension: 44,
               child: Center(
-                child: WpGlyph(icon, size: 19, color: tone.secondary),
+                child: WpGlyph(
+                  icon,
+                  size: glyphBeside(context, 19),
+                  color: tone.secondary,
+                ),
               ),
             ),
             grow: false,
@@ -321,7 +329,7 @@ class SourceList extends StatelessWidget {
             gap(12),
             WpGlyph(
               web ? Icons.open_in_new : Icons.chevron_right,
-              size: 14,
+              size: glyphBeside(context, 14),
               color: look.quiet,
             ),
           ],

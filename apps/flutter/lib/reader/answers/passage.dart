@@ -263,7 +263,11 @@ class _PassageCardState extends State<PassageCard> {
             style: look.label,
           ),
           gap(3),
-          WpGlyph(Icons.chevron_right, size: 14, color: look.quiet),
+          WpGlyph(
+            Icons.chevron_right,
+            size: glyphBeside(context, 14),
+            color: look.quiet,
+          ),
           gap(6),
         ],
       ),
@@ -337,7 +341,7 @@ class _PassageCardState extends State<PassageCard> {
             gap(5),
             WpGlyph(
               web ? Icons.open_in_new : Icons.chevron_right,
-              size: web ? 15 : 14,
+              size: glyphBeside(context, web ? 15 : 14),
               color: accent,
             ),
           ],
