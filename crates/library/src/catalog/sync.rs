@@ -146,7 +146,7 @@ pub fn store_listed(
          VALUES(?,?,?,?,?,?,?,?,?)
          ON CONFLICT(connection_id, upstream_id) DO UPDATE SET library_id=excluded.library_id, name=excluded.name,
              sort_name=excluded.sort_name, added_at=excluded.added_at, changed_at=excluded.changed_at,
-             word_count=excluded.word_count, seen=excluded.seen",
+             word_count=excluded.word_count, seen=MAX(catalog_series.seen, excluded.seen)",
     )?;
     for row in listed {
         let id = contract(&row.id)?;
