@@ -6,6 +6,7 @@ import '../../ui/surfaces.dart';
 import '../../ui/typography.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import '../password_field.dart' show LoginFields;
 import 'director.dart';
 import 'page.dart';
 import 'pieces.dart';
@@ -24,6 +25,7 @@ class PerchAccountStep extends StatelessWidget {
     this.others = const [],
     this.provider,
     this.problem,
+    this.proven = false,
     this.changeServer,
     this.page,
     super.key,
@@ -33,7 +35,7 @@ class PerchAccountStep extends StatelessWidget {
   final TextEditingController name, password;
   final String library, address;
   final String? problem;
-  final bool busy;
+  final bool busy, proven;
   final VoidCallback submit, invitation, help;
   final VoidCallback? changeServer;
   final (String, VoidCallback)? provider;
@@ -52,7 +54,8 @@ class PerchAccountStep extends StatelessWidget {
         address,
         change: busy ? null : changeServer,
       ),
-      form: AutofillGroup(
+      form: LoginFields(
+        proven: proven,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -116,6 +119,7 @@ class PerchServerButton extends StatelessWidget {
       dismiss: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       origin: AlignmentDirectional.topCenter,
       width: 269,
+      dims: false,
       builder: (context) => _ServerMenu(library, address, change != null),
     );
     if (chosen ?? false) change?.call();

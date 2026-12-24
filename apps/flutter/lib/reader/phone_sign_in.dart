@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import 'i18n/language.dart';
+import 'perch/look.dart';
 import 'settings/form_sheet.dart';
 
 InputDecoration phoneCredential(BuildContext context, String label) {
+  if (PerchLook.on(context)) return perchFace(label, perchQuiet(context));
   final tone = Tones.of(context);
   return InputDecoration(
     labelText: label,

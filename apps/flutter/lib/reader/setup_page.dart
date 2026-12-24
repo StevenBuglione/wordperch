@@ -14,6 +14,7 @@ import '../ui/wp_glyph.dart';
 import 'account_enrollment.dart';
 import 'components.dart';
 import 'i18n/language.dart';
+import 'perch/look.dart';
 import 'setup/phone_setup.dart';
 import 'setup/problem.dart';
 
@@ -75,13 +76,15 @@ class _SetupPageState extends State<SetupPage> {
     child: phoneSetup(context, widget.access)
         ? ListenableBuilder(
             listenable: state,
-            builder: (_, _) => PhoneSetup(
-              state,
-              begun: widget.begun,
-              done: widget.done,
-              later: widget.later,
-              openAdmin: widget.openAdmin,
-              changeServer: widget.changeServer,
+            builder: (_, _) => PerchLook(
+              child: PhoneSetup(
+                state,
+                begun: widget.begun,
+                done: widget.done,
+                later: widget.later,
+                openAdmin: widget.openAdmin,
+                changeServer: widget.changeServer,
+              ),
             ),
           )
         : _page(context),

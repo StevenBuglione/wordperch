@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import '../ui/reader_sheet.dart';
 import 'i18n/language.dart';
+import 'perch/look.dart';
 import 'settings/heading.dart';
 import 'settings/phone_rows.dart';
-import 'settings/route.dart';
 
 enum SignInHelp { reset, code, server }
 
@@ -15,10 +15,10 @@ Future<SignInHelp?> chooseSignInHelp(
 }) => showReaderSheet<SignInHelp>(
   context: context,
   constraints: const BoxConstraints(maxWidth: 520),
-  backgroundColor: preferenceBackground(context, sheet: true),
+  backgroundColor: perchSheet(context),
   rounded: true,
   timing: SheetMotion.form,
-  builder: (context) => _Help(server: server),
+  builder: (_) => PerchLook(child: _Help(server: server)),
 );
 
 class _Help extends StatelessWidget {

@@ -32,7 +32,7 @@ import 'pair_screen.dart';
 import 'perch/director.dart';
 import 'perch/farewell.dart';
 import 'perch/ghost.dart';
-import 'perch/page.dart';
+import 'perch/look.dart';
 import 'session_host.dart';
 import 'setup_page.dart';
 import 'signed_in_check.dart';

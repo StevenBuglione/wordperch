@@ -573,6 +573,7 @@ final phonePages = <PhonePage>[
   ], _pluginViews),
   _settings('A device', ['Devices', 'Kitchen iPad']),
   _settings('Connect a TV', ['Devices', 'Connect TV']),
+  _settings('Connect a phone', ['Devices', 'Connect a phone']),
   _settings('Voice choices', ['AI & voice', 'Voice']),
   _settings('Choose a model', ['AI & voice', 'Model']),
   _settings('An AI account', ['AI & voice', 'AI accounts', 'Claude']),

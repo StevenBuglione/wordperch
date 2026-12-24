@@ -7,7 +7,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../ui/adaptive.dart';
 import '../i18n/language.dart';
 import 'art.dart';
 import 'director.dart';
@@ -15,11 +14,6 @@ import 'entrance.dart';
 import 'frame.dart';
 import 'ghost.dart';
 import 'pieces.dart';
-
-bool perchSignIn(BuildContext context) {
-  final display = displayOf(context);
-  return display.mobile && !display.couch;
-}
 
 class PerchPage extends StatefulWidget {
   const PerchPage(

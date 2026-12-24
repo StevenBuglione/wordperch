@@ -92,6 +92,22 @@ extension PerchScene on Stage {
     glyphs.flush(canvas);
   }
 
+  void paintStill(Canvas canvas, {bool bird = true}) {
+    this.canvas = canvas;
+    bookTurn = bookLift = 0;
+    glow(perchX, perchY - 60, 520, 470, palette.glow, palette.glowShare);
+    if (!bird) return;
+    glow(perchX, perchY - 6, 190, 88, palette.heart, .5);
+    page(leftPage, 0, 1, 1);
+    page(rightPage, 0, 1, 1);
+    onLogo(
+      () => canvas.drawPath(
+        birdShape,
+        birdPaint..color = const Color(0xff000000),
+      ),
+    );
+  }
+
   double _flash(double t, double? at) =>
       at == null ? 0 : math.exp(-math.pow((t - at) / .2, 2));
 

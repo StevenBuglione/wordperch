@@ -10,6 +10,7 @@ import '../../ui/adaptive.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import '../perch/look.dart';
 import '../settings/phone_rows.dart';
 import 'account_step.dart';
 import 'ai_step.dart';
@@ -233,7 +234,7 @@ class _PhoneSetupState extends State<PhoneSetup> {
             ? WpGlyph(
                 Icons.check_circle,
                 size: 24,
-                color: Tones.of(context).accent,
+                color: PerchLook.accent(context),
               )
             : null,
         onTap: session.busy || !plan.canOpen(part) || session.unclaimed

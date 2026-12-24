@@ -6,9 +6,9 @@ import '../../ui/surfaces.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
-import '../settings/route.dart';
 import 'director.dart';
 import 'ghost.dart';
+import 'look.dart';
 import 'page.dart';
 import 'pieces.dart';
 
@@ -156,10 +156,10 @@ class PerchScanMark extends CustomPainter {
 Future<void> _explain(BuildContext context) => showReaderSheet<void>(
   context: context,
   constraints: const BoxConstraints(maxWidth: 520),
-  backgroundColor: preferenceBackground(context, sheet: true),
+  backgroundColor: perchSheet(context),
   rounded: true,
   timing: SheetMotion.form,
-  builder: (_) => const PerchAddressHelp(),
+  builder: (_) => const PerchLook(child: PerchAddressHelp()),
 );
 
 class PerchAddressHelp extends StatelessWidget {

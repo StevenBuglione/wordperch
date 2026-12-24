@@ -131,7 +131,6 @@ class Cast {
 class Stage {
   Stage(this.palette)
     : glyphs = Glyphs(palette),
-      _rays = _drawRays(palette),
       birdPaint = Paint()
         ..shader = ui.Gradient.linear(
           const Offset(360, 307),
@@ -161,7 +160,8 @@ class Stage {
   final PerchPalette palette;
   final Glyphs glyphs;
   final Paint birdPaint, goldPaint;
-  final ui.Image _rays;
+  ui.Image? _drawnRays;
+  ui.Image get _rays => _drawnRays ??= _drawRays(palette);
   final _glows = <Color, ui.Shader>{};
   Canvas canvas = Canvas(ui.PictureRecorder());
   double bookTurn = 0, bookLift = 0;
@@ -340,6 +340,6 @@ class Stage {
 
   void dispose() {
     glyphs.dispose();
-    _rays.dispose();
+    _drawnRays?.dispose();
   }
 }

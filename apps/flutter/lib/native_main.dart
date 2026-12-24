@@ -31,7 +31,7 @@ import 'reader/i18n/language.dart';
 import 'reader/lock/gate.dart';
 import 'reader/perch/director.dart';
 import 'reader/perch/fresh_step.dart';
-import 'reader/perch/page.dart';
+import 'reader/perch/look.dart';
 import 'reader/perch/scan_page.dart';
 import 'reader/perch/server_step.dart';
 import 'reader/server_step.dart';

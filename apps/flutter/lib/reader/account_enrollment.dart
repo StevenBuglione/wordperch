@@ -1,21 +1,21 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';
 import '../data/api.dart';
 import '../data/wordperch_accounts.dart';
 import '../domain/account_rules.dart';
-import '../ui/tones.dart';
 import '../ui/typography.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'password_field.dart';
+import 'perch/look.dart';
 import 'phone_sign_in.dart';
 import 'session_host.dart';
 import 'settings/phone_rows.dart';
+import 'setup/code_field.dart';
 import 'setup/problem.dart';
 import 'setup/recovery_receipt.dart';
 import 'setup/step_page.dart';
@@ -56,7 +56,7 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
   late final code = TextEditingController(text: widget.invitation);
   late final accounts = WordPerchAccounts(widget.access.api);
   String? problem, recovery;
-  bool busy = false;
+  bool busy = false, proven = false;
   bool get recovering => widget.kind == EnrollmentKind.recover;
   bool get owner => widget.kind == EnrollmentKind.owner;
 
@@ -95,7 +95,9 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
           ? await accounts.recover(username, password.text, proof)
           : await accounts.enroll(username, password.text, proof);
       if (!mounted) return;
-      TextInput.finishAutofillContext();
+      setState(() => proven = true);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
       code.clear();
       setState(() => recovery = made);
     } on Object catch (error) {
@@ -121,7 +123,9 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
+  Widget build(BuildContext context) => PerchLook(child: _guarded(context));
+
+  Widget _guarded(BuildContext context) => PopScope(
     canPop: !busy && recovery == null,
     onPopInvokedWithResult: (left, _) {
       if (!left && recovery != null) {
@@ -135,7 +139,7 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
         made,
         saved: () => _leave(context),
       ),
-      null => _form(context),
+      null => Builder(builder: _form),
     },
   );
 
@@ -166,30 +170,30 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
       primary: w.setupContinue,
       onPrimary: ready ? () => unawaited(submit()) : null,
       children: [
-        AutofillGroup(
-          onDisposeAction: AutofillContextAction.cancel,
-          child: PhoneGroup([
-            TextField(
-              controller: name,
+        if (!owner)
+          PhoneGroup([
+            CodeField(
+              code,
+              label: proof,
               enabled: !busy,
-              autocorrect: false,
-              autofillHints: const [AutofillHints.username],
-              textInputAction: TextInputAction.next,
-              decoration: phoneCredential(context, w.settingsUsername),
-              onChanged: typed,
+              changed: () => typed(''),
             ),
-            if (!owner)
+          ]),
+        LoginFields(
+          proven: proven,
+          child: PhoneGroup([
+            FieldName(
+              w.settingsUsername,
               TextField(
-                controller: code,
+                controller: name,
                 enabled: !busy,
                 autocorrect: false,
-                enableSuggestions: false,
-                enableIMEPersonalizedLearning: false,
-                autofillHints: null,
+                autofillHints: const [AutofillHints.username],
                 textInputAction: TextInputAction.next,
-                decoration: phoneCredential(context, proof),
+                decoration: phoneCredential(context, w.settingsUsername),
                 onChanged: typed,
               ),
+            ),
             PasswordField(
               password,
               label: w.newPassword,
@@ -199,13 +203,19 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
             ),
           ], footer: w.setupPhonePasswordRule),
         ),
-        if (widget.kind == EnrollmentKind.invitation && !kIsWeb)
+        if (widget.kind == EnrollmentKind.invitation &&
+            !kIsWeb &&
+            !(PerchLook.on(context) &&
+                MediaQuery.viewInsetsOf(context).bottom > 0))
           Padding(
-            padding: const EdgeInsets.only(top: 16),
+            padding: EdgeInsets.only(
+              top: PerchLook.on(context) ? 0 : 16,
+              bottom: PerchLook.on(context) ? 14 : 0,
+            ),
             child: Text(
               serverPlace(widget.access.api.server),
               textAlign: TextAlign.center,
-              style: type(13, color: Tones.of(context).secondary),
+              style: type(13, color: PerchLook.quiet(context)),
             ),
           ),
       ],

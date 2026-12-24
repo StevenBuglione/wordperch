@@ -1,9 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../ui/tones.dart';
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
+import 'perch/look.dart';
 import 'phone_sign_in.dart';
+
+class LoginFields extends StatelessWidget {
+  const LoginFields({required this.proven, required this.child, super.key});
+  final bool proven;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AutofillGroup(
+    onDisposeAction: proven
+        ? AutofillContextAction.commit
+        : AutofillContextAction.cancel,
+    child: child,
+  );
+}
 
 class PasswordField extends StatefulWidget {
   const PasswordField(
@@ -29,30 +43,33 @@ class _PasswordFieldState extends State<PasswordField> {
   bool shown = false;
 
   @override
-  Widget build(BuildContext context) => TextField(
-    controller: widget.controller,
-    enabled: widget.enabled,
-    obscureText: !shown,
-    autocorrect: false,
-    enableSuggestions: false,
-    enableIMEPersonalizedLearning: false,
-    autofillHints: [
-      widget.known ? AutofillHints.password : AutofillHints.newPassword,
-    ],
-    textInputAction: widget.onSubmitted == null
-        ? TextInputAction.next
-        : TextInputAction.go,
-    decoration: phoneCredential(context, widget.label).copyWith(
-      suffixIcon: PasswordEye(
-        shown: shown,
-        onTap: () => setState(() => shown = !shown),
+  Widget build(BuildContext context) => FieldName(
+    widget.label,
+    TextField(
+      controller: widget.controller,
+      enabled: widget.enabled,
+      obscureText: !shown,
+      autocorrect: false,
+      enableSuggestions: false,
+      enableIMEPersonalizedLearning: false,
+      autofillHints: [
+        widget.known ? AutofillHints.password : AutofillHints.newPassword,
+      ],
+      textInputAction: widget.onSubmitted == null
+          ? TextInputAction.next
+          : TextInputAction.go,
+      decoration: phoneCredential(context, widget.label).copyWith(
+        suffixIcon: PasswordEye(
+          shown: shown,
+          onTap: () => setState(() => shown = !shown),
+        ),
       ),
+      onChanged: widget.onChanged,
+      onSubmitted: switch (widget.onSubmitted) {
+        final submit? => (_) => submit(),
+        null => null,
+      },
     ),
-    onChanged: widget.onChanged,
-    onSubmitted: switch (widget.onSubmitted) {
-      final submit? => (_) => submit(),
-      null => null,
-    },
   );
 }
 
@@ -66,7 +83,7 @@ class PasswordEye extends StatelessWidget {
     shown ? context.words.passwordHide : context.words.passwordShow,
     shown ? Icons.visibility_off_outlined : Icons.visibility_outlined,
     onTap,
-    color: Tones.of(context).secondary,
+    color: PerchLook.quiet(context),
   );
 }
 
@@ -90,6 +107,6 @@ class PhoneGlyphButton extends StatelessWidget {
     constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
     splashColor: Colors.transparent,
     highlightColor: Colors.transparent,
-    icon: WpGlyph(icon, size: 21, color: color ?? Tones.of(context).accent),
+    icon: WpGlyph(icon, size: 21, color: color ?? PerchLook.accent(context)),
   );
 }

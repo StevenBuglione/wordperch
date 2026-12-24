@@ -14,8 +14,10 @@ import 'cover_wall.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
+import 'password_field.dart' show LoginFields;
 import 'perch/account_step.dart';
 import 'perch/director.dart';
+import 'perch/look.dart';
 import 'perch/page.dart';
 import 'session_host.dart';
 import 'settings/heading.dart';
@@ -54,7 +56,7 @@ class _AccessPage extends State<AccessPage> {
   final name = TextEditingController(), password = TextEditingController();
   final perched = GlobalKey<PerchPageState>();
   String? library;
-  bool busy = false;
+  bool busy = false, proven = false;
   @override
   void initState() {
     super.initState();
@@ -95,6 +97,11 @@ class _AccessPage extends State<AccessPage> {
           ? await accounts.passkeySignIn()
           : await accounts.signIn(name.text, password.text);
       if (!mounted) return;
+      if (!passkey) {
+        setState(() => proven = true);
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+      }
       perched.currentState?.bow();
       widget.open(reader);
     } on Object catch (e) {
@@ -174,6 +181,7 @@ class _AccessPage extends State<AccessPage> {
         address: serverPlace(widget.access.api.server),
         busy: busy,
         problem: problem,
+        proven: proven,
         submit: submit,
         changeServer: widget.changeServer,
         invitation: () => unawaited(enroll(EnrollmentKind.invitation)),
@@ -320,7 +328,8 @@ class _AccessPage extends State<AccessPage> {
               radius: 32,
               child: Padding(
                 padding: EdgeInsets.all(short ? 16 : 24),
-                child: AutofillGroup(
+                child: LoginFields(
+                  proven: proven,
                   child: split
                       ? Row(
                           crossAxisAlignment: CrossAxisAlignment.start,

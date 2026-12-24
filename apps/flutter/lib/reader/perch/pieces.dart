@@ -4,19 +4,15 @@ import '../../ui/press.dart';
 import '../../ui/tones.dart';
 import '../../ui/typography.dart';
 import 'director.dart';
-import 'palette.dart';
+import 'look.dart';
 
-PerchPalette perchPalette(BuildContext context) =>
-    PerchPalette.of(dark: Tones.of(context) != Tones.paper);
-
-Color perchQuiet(BuildContext context) => Tones.of(context) == Tones.contrast
-    ? Tones.contrast.secondary
-    : perchPalette(context).quiet;
+export 'look.dart' show perchPalette, perchQuiet;
 
 class PerchGroup extends StatefulWidget {
   const PerchGroup(this.rows, {this.indent = 0, super.key});
   final List<Widget> rows;
   final double indent;
+  static const radius = 18.0;
   @override
   State<PerchGroup> createState() => _PerchGroupState();
 }
@@ -28,7 +24,7 @@ class _PerchGroupState extends State<PerchGroup> {
   Widget build(BuildContext context) {
     final palette = perchPalette(context);
     final strong = Tones.of(context) == Tones.contrast;
-    final shape = BorderRadius.circular(18);
+    final shape = BorderRadius.circular(PerchGroup.radius);
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
@@ -157,29 +153,11 @@ class _PerchFieldState extends State<PerchField> {
         onChanged: _typed,
         onSubmitted: widget.submit == null ? null : (_) => widget.submit!(),
         style: type(17, tracking: -.2, height: 1.3, color: palette.ink),
-        decoration: _face(widget.label, perchQuiet(context)),
+        decoration: perchFace(widget.label, perchQuiet(context)),
       ),
     );
   }
 }
-
-InputDecoration _face(String label, Color quiet) => InputDecoration(
-  hint: ExcludeSemantics(
-    child: Text(
-      label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: type(17, tracking: -.2, height: 1.3, color: quiet),
-    ),
-  ),
-  isCollapsed: true,
-  filled: false,
-  border: InputBorder.none,
-  enabledBorder: InputBorder.none,
-  focusedBorder: InputBorder.none,
-  disabledBorder: InputBorder.none,
-  contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-);
 
 class PerchFieldFace extends StatelessWidget {
   const PerchFieldFace(this.label, this.value, {super.key});
