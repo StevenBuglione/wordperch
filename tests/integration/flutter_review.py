@@ -50,7 +50,7 @@ async def open_screen(page, origin, display, scene, *, library=None):
               "home": "Continue reading", "details": "Chapters", "notes": "@notebook"}.get(scene)
     missing_jacket = library == "missing" and scene in ("home", "library", "details")
     if missing_jacket and scene == "library":
-        marker = "Books"
+        marker = "Sort and view" if display == "phone" else "Books"
     if marker:
         await page.wait_for_function(
             "async value => JSON.parse(await wpStudio('probe')).controls.includes(value)",

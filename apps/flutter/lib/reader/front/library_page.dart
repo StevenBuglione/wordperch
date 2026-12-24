@@ -385,12 +385,12 @@ class _Arrange extends StatelessWidget {
           checked: listed,
         ),
         null,
-        for (final (key, name) in [
-          ('added', words.libraryNewestFirst),
-          ('title', words.librarySortTitle),
-          ('author', words.librarySortAuthor),
+        for (final (key, name, icon) in [
+          ('added', words.libraryNewestFirst, Icons.schedule),
+          ('title', words.librarySortTitle, Icons.title),
+          ('author', words.librarySortAuthor, Icons.person_outline),
         ])
-          GlassMenuItem(key, name, null, checked: sort == key),
+          GlassMenuItem(key, name, icon, checked: sort == key),
         if (collections) ...[
           null,
           GlassMenuItem(

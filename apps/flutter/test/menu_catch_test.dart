@@ -17,14 +17,14 @@ void main() {
     WidgetTester tester,
     Future<void> Function(PhoneTour tour, Offset button) look,
   ) => PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
-    await tour.steps(['Library', 'Books']);
+    await tour.tap('Library');
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 400)),
     );
     await look(
       tour,
       tester.getCenter(
-        find.bySemanticsLabel(RegExp('^More filters')).hitTestable().first,
+        find.bySemanticsLabel(RegExp('^Sort and view')).hitTestable().first,
       ),
     );
   });
