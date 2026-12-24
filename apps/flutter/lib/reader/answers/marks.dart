@@ -62,7 +62,9 @@ class SourceMark extends StatelessWidget {
     required this.open,
     required this.run,
     super.key,
+    this.spaced = false,
   });
+  final bool spaced;
   final List<AnswerSource> sources;
   final bool open;
   final VoidCallback run;
@@ -117,7 +119,10 @@ class SourceMark extends StatelessWidget {
               run();
             },
             child: Padding(
-              padding: const EdgeInsetsDirectional.only(start: 5, end: 1),
+              padding: EdgeInsetsDirectional.only(
+                start: spaced ? 1 : 5,
+                end: 1,
+              ),
               child: face,
             ),
           ),

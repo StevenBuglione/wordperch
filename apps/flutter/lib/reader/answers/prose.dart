@@ -515,7 +515,12 @@ class ProseSetter {
     return MarkSpan(
       child: Opacity(
         opacity: _shade(_at),
-        child: SourceMark(group, open: mark == open, run: () => toggle(mark)),
+        child: SourceMark(
+          group,
+          open: mark == open,
+          spaced: _before?.trim().isEmpty ?? true,
+          run: () => toggle(mark),
+        ),
       ),
     );
   }
