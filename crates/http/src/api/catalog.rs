@@ -1,8 +1,10 @@
 use wordperch_library_api::offline::Offline as _;
 mod components;
 pub(super) mod native;
+mod refresh;
 mod sources;
 pub(super) use components::{connection, endpoint, plugin_of, present};
+use refresh::refresh;
 pub(super) use sources::{available, borrowed_books, combined};
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -12,7 +14,6 @@ use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
-use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::notes::Notes as _;
 use wordperch_library_api::source::SourceCalls as _;
 use wordperch_library_api::suggestions::Suggestions as _;
@@ -28,22 +29,16 @@ use wordperch_accounts_api::reader::Grant;
 use wordperch_accounts_api::upstream::{KeyFailure, Linked};
 use wordperch_kavita_api::client::Client;
 use wordperch_library_api::catalog::query;
-use wordperch_library_api::catalog::sync::SyncState;
 use wordperch_library_api::{notes, suggestions};
 use wordperch_library_provider_api::AgeLimit;
 use wordperch_store::{Error, now};
 use zeroize::Zeroizing;
 
 use super::account::{Call, Private, Stop, early, finish, ok, token};
-use super::catalog_sync::KIND;
 use super::{Api, browse, lists};
 use crate::Services;
-use wordperch_jobs_api::{Queue as _, Submission};
 
 const KEY_REJECTED: &str = "upstream_key_rejected";
-const FRESH_SECONDS: i64 = 15 * 60;
-const RETRY_SECONDS: i64 = 120;
-const STOPPED_BY_OWNER: &str = "cancelled";
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -354,39 +349,6 @@ async fn reach<S: Services>(
     Ok((listed, account.can_download && download, account.age_limit))
 }
 
-async fn refresh<S: Services>(
-    api: &Arc<Api<S>>,
-    connection: &str,
-    principal: &str,
-    limit: Option<AgeLimit>,
-) -> Result<(), Stop> {
-    let first = format_checked(api, connection, principal);
-    let (c, p) = (connection.to_owned(), principal.to_owned());
-    let id = wordperch_store::uuid()?;
-    api.db(move |store| {
-        let (now, subject) = (now(), format!("{c}/{p}"));
-        let due = store.read(|db| {
-            let last = S::LibraryCatalogSync::state(db, &p, &c)?;
-            let upgraded = first && S::LibraryCatalogSync::outdated(db, &c)?;
-            let lately = last.is_some_and(|last| synced_lately(&last, upgraded || last.limit != limit, now));
-            Ok::<_, Error>(!lately && S::Jobs::open_state(db, KIND, &subject)?.is_none())
-        })?;
-        if !due {
-            return Ok(());
-        }
-        let job = Submission {
-            id: &id,
-            kind: KIND,
-            subject: &subject,
-            title: "Sync the library",
-            principal: Some(&p),
-        };
-        store.write(|tx| Ok(S::Jobs::submit(tx, job, now).map(drop)?))
-    })
-    .await?;
-    Ok(())
-}
-
 fn keep_created<S: Services>(
     tx: &rusqlite::Transaction<'_>,
     scheduled: bool,
@@ -400,21 +362,6 @@ fn keep_created<S: Services>(
     } else {
         S::AccountsUpstream::keep_created_for(tx, grant, linked, connection, created, now())
     }
-}
-
-fn synced_lately(last: &SyncState, outdated: bool, now: i64) -> bool {
-    if !outdated && last.failure.is_none() && last.finished_at.is_some_and(|f| now - f < FRESH_SECONDS) {
-        return true;
-    }
-    let Some(failure) = &last.failure else {
-        return false;
-    };
-    let wait = if failure == STOPPED_BY_OWNER {
-        FRESH_SECONDS
-    } else {
-        RETRY_SECONDS
-    };
-    now - last.started_at < wait
 }
 
 pub(super) async fn current<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<(), Stop> {
