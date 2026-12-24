@@ -204,6 +204,20 @@ async fn looks(home: &Home, least: usize) {
     tokio::time::timeout(Duration::from_secs(10), enough).await.unwrap();
 }
 
+async fn reported(home: &Home, expected: (u32, u32, Option<&str>)) {
+    let told = async {
+        loop {
+            let folder = overview(home).folders.remove(0);
+            if (folder.ready, folder.waiting, folder.problem.as_deref()) == expected {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let told = tokio::time::timeout(Duration::from_secs(10), told).await;
+    assert!(told.is_ok(), "{:?} is not {expected:?}", overview(home).folders);
+}
+
 #[tokio::test]
 async fn a_plugin_with_folders_looks_at_once_and_again_while_files_wait() {
     let home = home();
@@ -214,12 +228,10 @@ async fn a_plugin_with_folders_looks_at_once_and_again_while_files_wait() {
     looks(&home, 3).await;
     tokio::time::sleep(Duration::from_millis(1_200)).await;
     assert_eq!(asked(&home, "looks", &[]).await, "3", "nothing waits any more");
-    let folder = overview(&home).folders.remove(0);
-    assert_eq!((folder.ready, folder.waiting, folder.problem), (2, 0, None));
+    reported(&home, (2, 0, None)).await;
     home.lab.host.look_again(LAB).unwrap();
     looks(&home, 4).await;
-    let folder = overview(&home).folders.remove(0);
-    assert_eq!(folder.problem.as_deref(), Some("folder_empty"));
+    reported(&home, (3, 0, Some("folder_empty"))).await;
 }
 
 #[tokio::test]
