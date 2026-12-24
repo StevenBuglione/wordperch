@@ -288,7 +288,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     if (_style.blurred && !_style.alone && program != null) {
       final soft = _soft.layer ??= _SoftLayer(program);
       soft
-        ..area = _bar(TopVeil.below).shift(offset)
+        ..area = _bar(TopVeil.window).shift(offset)
         ..until = until
         ..tone = tone
         ..page = _page
@@ -331,7 +331,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     );
   }
 
-  static const _steps = 8;
+  static const _steps = 20;
 }
 
 class _VeiledLayer extends ContainerLayer {
@@ -400,6 +400,7 @@ class _SoftLayer extends BackdropShaderLayer {
       to.dy,
       TopVeil.blurHolds,
       TopVeil.blurFall,
+      TopVeil.ends,
     ];
     for (final (i, value) in values.indexed) {
       shader.setFloat(i + 2, value);

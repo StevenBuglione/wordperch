@@ -103,7 +103,7 @@ void main() {
           paper: paper,
           content: Color.fromARGB(255, grey, grey, grey),
         );
-        for (final y in [4, 62, 94, 112, 120, 130, 140, 152, 166]) {
+        for (final y in [4, 62, 94, 104, 112, 120, 130, 140, 148, 155]) {
           expect(
             shown[y],
             closeTo(

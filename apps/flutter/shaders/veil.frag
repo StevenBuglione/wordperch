@@ -10,6 +10,7 @@ uniform vec3 uMix;
 uniform float uWide;
 uniform vec4 uEdge;
 uniform vec2 uClear;
+uniform float uEnds;
 uniform sampler2D uBehind;
 
 out vec4 fragColor;
@@ -48,10 +49,18 @@ float held(float down, float whole, float fall) {
   return 1.0 - smoothstep(0.0, fall, down - whole);
 }
 
+float evenly(float down, float whole, float fall) {
+  float share = clamp((down - whole) / fall, 0.0, 1.0);
+  float full = 1.0 / (1.0 - uEnds), left = 1.0 - share;
+  if (share < uEnds) return 1.0 - full * share * share / (2.0 * uEnds);
+  if (left < uEnds) return full * left * left / (2.0 * uEnds);
+  return 1.0 - full * (share - uEnds * 0.5);
+}
+
 void main() {
   vec2 at = FlutterFragCoord().xy;
   float down = at.y / uPlace.x - uPlace.y;
-  float page = held(down, uPlace.z, uPlace.w) * (1.0 - uMix.x - uMix.y);
+  float page = evenly(down, uPlace.z, uPlace.w) * (1.0 - uMix.x - uMix.y);
   float soft = held(down, uClear.x, uClear.y) * (1.0 - page);
   vec3 shown = page * uPage.rgb + (soft > 0.0 ? soft * softened(at) : vec3(0.0));
   fragColor = vec4(shown, page + soft) * uPage.a;
