@@ -6548,11 +6548,6 @@ name = "wordperch-music"
 version = "0.0.0"
 dependencies = [
  "rusqlite",
- "rustix",
- "sha2 0.11.3",
- "tempfile",
- "tokio",
- "wordperch-content",
  "wordperch-music-api",
  "wordperch-store",
  "workspace-hack",
@@ -6651,6 +6646,7 @@ dependencies = [
  "reqwest",
  "ring",
  "rusqlite",
+ "rustix",
  "rustls",
  "serde",
  "serde_json",
@@ -6664,6 +6660,7 @@ dependencies = [
  "webpki-roots",
  "wordperch-artifacts",
  "wordperch-backup-storage-api",
+ "wordperch-content",
  "wordperch-contract",
  "wordperch-core",
  "wordperch-crypto",

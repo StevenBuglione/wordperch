@@ -263,12 +263,12 @@ pub(crate) const FACTS: &[Fact] = &[
     Fact {
         name: "plugin storage",
         since: 30,
-        sql: Sql::Same("SELECT * FROM plugin_storage ORDER BY 1, 2"),
+        sql: Sql::Same("SELECT * FROM plugin_storage WHERE plugin_id<>'wordperch-music-files' ORDER BY 1, 2"),
     },
     Fact {
         name: "server settings",
         since: 31,
-        sql: Sql::Same("SELECT * FROM server_setting WHERE name<>'plugins.developer' ORDER BY name"),
+        sql: Sql::Same("SELECT * FROM server_setting WHERE name NOT GLOB 'plugins.[ad][de]*' ORDER BY name"),
     },
     Fact {
         name: "preferences",

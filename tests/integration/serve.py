@@ -686,7 +686,7 @@ def main():
         reader_data_rows(tmp, book)
         thrown_rows(tmp)
         receivers = Receivers().start()
-        env.update(receivers.env(), WORDPERCH_MUSIC_DIR=str(music_folder(tmp)))
+        env.update(receivers.env(), WORDPERCH_SHARED_DIR=str(music_folder(tmp)))
         fresh, fresh_env, fresh_owner = fresh_install(wp.server, env, tmp)
         plans, fresh_plans = plan(kinds, tmp, env), plan(kinds, fresh, fresh_env)
         processes = []
@@ -714,14 +714,18 @@ def main():
 
 PLUGIN_FIXTURES = ("greeter-v1", "greeter-v2", "broken", "hook-recorder", "view-lab", "boundary-lab", "probe")
 PLUGIN_SAMPLES = ("hello-music", "hello-remote")
+PLUGIN_SHIPPED = {"wordperch-music-files": "music-files/wordperch-music-files.wasm"}
 
 
 def plugin_fixtures():
-    """Each plugin fixture's WebAssembly component, and the samples the suite installs, where built (#269)."""
+    """Each plugin fixture's WebAssembly component, and the samples the suite installs, where built (#269), and the plugins it uses from the shelf."""
     root = Path(__file__).resolve().parents[2]
     found = {}
     for folder, name in [*(("fixtures", name) for name in PLUGIN_FIXTURES), *(("samples", name) for name in PLUGIN_SAMPLES)]:
         wasm = root / f"plugins/{folder}/{name}/{name}.wasm"
+        found[name] = {"wasm": str(wasm) if wasm.is_file() else None}
+    for name, file in PLUGIN_SHIPPED.items():
+        wasm = root / "plugins" / file
         found[name] = {"wasm": str(wasm) if wasm.is_file() else None}
     return found
 
