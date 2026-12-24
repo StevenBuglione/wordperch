@@ -190,6 +190,9 @@
       };
       const quick = past.ready < 1;
       const stuck = !quick && past.still > .1 && (past.without || 0) < 8;
+      // After a graphics problem the app draws without the graphics chip, and so does its opening.
+      let plain = false;
+      try { plain = sessionStorage.getItem('wordperch.compatible') === '1'; } catch (_) { /* The app decides alone. */ }
       let away = document.hidden;
       addEventListener('visibilitychange', () => { away = true; }, { once: true });
       const { min, max, exp, cos, sin, ceil, random } = Math;
@@ -295,7 +298,10 @@
             `rotate(${.2 * m - .3 * exp(-(((u - .78) / .14) ** 2))}rad) scale(${.52 + .48 * smooth(e)})` };
         }), flight));
         bird.lastElementChild.style.cssText = 'transform-box: view-box; transform-origin: 612px 482px';
-        own.push(bird.lastElementChild.animate(turns(40, u => ({ transform: `scaleY(${u < .8 ? .2 + .8 * cos(u * 25) : 1 - (u - .8) * 4.5})`, opacity: u < .85 ? 1 : (1 - u) / .15 })), { ...flight, duration: flight.duration * 1.32 }));
+        // Three beats and a fold. A short visit has time for the fold alone.
+        const wing = u => quick ? { transform: `scaleY(${.85 - .75 * smooth(min(1, u * 1.25))})`, opacity: 1 - smooth(max(0, u * 2 - 1)) }
+          : { transform: `scaleY(${u < .8 ? .2 + .8 * cos(u * 25) : 1 - (u - .8) * 4.5})`, opacity: u < .85 ? 1 : (1 - u) / .15 };
+        own.push(bird.lastElementChild.animate(turns(40, wing), { ...flight, duration: flight.duration * (quick ? .9 : 1.32) }));
         // Without a worker there is nothing to wait for.
         const alone = () => {
           const was = playing;
@@ -310,7 +316,7 @@
         };
         part('.light').animate([{ opacity: 1 }, { opacity: .84 }, { opacity: 1 }], { duration: 4800, iterations: Infinity });
         try {
-          if (names.length && !quick && !stuck && canvas.transferControlToOffscreen && new OffscreenCanvas(1, 1).getContext) {
+          if (names.length && !quick && !stuck && !plain && canvas.transferControlToOffscreen && new OffscreenCanvas(1, 1).getContext) {
             played = choose();
             const ground = getComputedStyle(root).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(v => v / 255);
             worker = new Worker('opening/' + played + '.js');

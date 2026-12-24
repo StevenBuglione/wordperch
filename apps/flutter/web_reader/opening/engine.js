@@ -159,12 +159,13 @@ void main() {
 }`;
 
 class Stage {
-  // The canvas can be seen through until its first picture. An opaque one would be black until then.
+  // Without a real graphics chip the browser gives nothing here, and the page's own picture stays: drawing this with the
+  // processor would hold up the app. The canvas can be seen through until its first picture. An opaque one would be black until then.
   constructor(canvas, palette, ground) {
     this.palette = palette;
     this.ground = ground;
     this.canvas = canvas;
-    const gl = this.gl = canvas.getContext('webgl2', { antialias: false, depth: false, powerPreference: 'high-performance' });
+    const gl = this.gl = canvas.getContext('webgl2', { antialias: false, depth: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
     if (!gl) throw new Error('No WebGL 2');
     this.sprites = new Float32Array(1500 * 16);
     this.leaves = new Float32Array(16 * 46 * 7);
