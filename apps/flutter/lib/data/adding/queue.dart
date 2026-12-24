@@ -87,8 +87,6 @@ class AddingQueue extends ChangeNotifier {
   Arrival _fresh(String key, AddingFile file) =>
       Arrival(key: key, file: file.name, bytes: file.bytes);
 
-  Future<void> choose() async => add(await files.choose());
-
   Future<void> add(List<AddingFile> chosen) async {
     if (chosen.isEmpty || _closed) return;
     final group = 'wp-${_name()}';

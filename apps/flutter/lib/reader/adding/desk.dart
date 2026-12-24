@@ -25,7 +25,40 @@ class AddingDesk {
   final AddingQueue queue;
   final BookAction open, read;
 
-  void add(BuildContext context) => unawaited(attempt(context, queue.choose));
+  void add(BuildContext context) => unawaited(
+    attempt(context, () async {
+      final chosen = await queue.files.choose();
+      if (chosen.isEmpty) return;
+      if (context.mounted) _toTop(context);
+      await queue.add(chosen);
+    }),
+  );
+
+  void _toTop(BuildContext context) {
+    ScrollPosition? found;
+    void look(Element element) {
+      if (found != null) return;
+      if (element case StatefulElement(
+        :final ScrollableState state,
+      ) when state.position.axis == Axis.vertical) {
+        found = state.position;
+        return;
+      }
+      element.visitChildElements(look);
+    }
+
+    context.visitChildElements(look);
+    final page = found;
+    if (page == null || page.pixels <= 0) return;
+    if (MediaQuery.disableAnimationsOf(context)) return page.jumpTo(0);
+    unawaited(
+      page.animateTo(
+        0,
+        duration: const Duration(milliseconds: 420),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  }
 
   void readBook(BuildContext context, NewBook book) => unawaited(
     attempt(context, () async {

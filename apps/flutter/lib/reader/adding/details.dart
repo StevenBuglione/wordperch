@@ -115,7 +115,7 @@ class _AddedDetailsPageState extends State<AddedDetailsPage> {
         (context, status) => ListView(
           clipBehavior: Clip.none,
           padding: EdgeInsets.only(
-            top: status + 8,
+            top: status - 30,
             bottom: PhoneChrome.clearanceOf(context) + 24,
           ),
           children: [

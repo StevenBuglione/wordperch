@@ -8,6 +8,7 @@ import 'package:wordperch_playground/reader/adding/batch.dart';
 import 'package:wordperch_playground/reader/adding/card.dart';
 import 'package:wordperch_playground/reader/adding/details.dart';
 import 'package:wordperch_playground/reader/adding/question.dart';
+import 'package:wordperch_playground/reader/front/library_page.dart';
 import 'package:wordperch_playground/reader/front/series_page.dart';
 import 'package:wordperch_playground/reader/front/series_place.dart';
 
@@ -152,6 +153,25 @@ void main() {
         expect((Offset.zero & _phone).contains(place.center), isTrue);
       },
     );
+  });
+
+  testWidgets('a new card is in view even from far down', (tester) async {
+    await _visit(tester, AddingStandIn(), (visit) async {
+      final page = tester.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byType(FrontLibrary),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      page.position.jumpTo(600);
+      await visit.tour.settle();
+      expect(page.position.pixels, 600);
+      await visit.pick(['plain.epub']);
+      expect(page.position.pixels, 0);
+      expect(find.byType(ArrivalCard).hitTestable(), findsOneWidget);
+    });
   });
 
   testWidgets('a server out of reach leaves the line and waits', (

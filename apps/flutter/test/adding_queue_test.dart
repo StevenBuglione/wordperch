@@ -32,7 +32,7 @@ class _Desk {
 
   Future<void> pick(List<PaperFile> chosen) {
     files.next = chosen;
-    return go(queue.choose());
+    return go(files.choose().then(queue.add));
   }
 
   Future<void> go(Future<void> work) {
