@@ -89,6 +89,7 @@ tools/dev/remote run builder -- tools/dev/flutter-review check
 ```
 
 - **How `run` works.** It copies the worktree's tracked and untracked files (not ignored ones) to the machine with rsync, then runs the command over key-only SSH. With `--back` it copies results home.
+- **One folder per checkout.** The copy goes in a folder named after the worktree's own folder, and that folder remembers which checkout it belongs to. `run` refuses a second checkout with the same name instead of mixing their files, so give one of them another name. A checkout you deleted gives its folder up, with the builds in it. A builder folder from before this rule belongs to the first checkout that uses it.
 - **Who accepts work.** A machine needs the `build` role, or the role named with `--role`, and it must not be marked `no-dev`.
 - **Single-slot machines** are locked per job.
 - **iPhone builds** on the Mac reuse each other's work across worktrees, and a new worktree starts from the last build. See [Fast iPhone builds](ios-builds.md), which also covers clearing old folders there.

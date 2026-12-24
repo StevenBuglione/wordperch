@@ -133,6 +133,48 @@ class Refusals(unittest.TestCase):
                         "xcodebuild -scheme Runner", "bash reader.sh 8973", "tools/dev/flutter-native ios"):
             self.assertFalse(remote["NOT_IOS"].search(command), command)
 
+    def test_two_checkouts_with_one_name_never_share_a_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            where = Path(tmp, "big disk/repo")
+            first, second = Path(tmp, "one/repo"), Path(tmp, "two/repo")
+            for checkout in (first, second):
+                (checkout / ".git").mkdir(parents=True)
+
+            def claim(checkout, computer="here"):
+                with mock.patch.dict(remote["claim"].__globals__, {"REPO": checkout}), \
+                        mock.patch("socket.gethostname", return_value=computer):
+                    remote["claim"](None, str(where))
+
+            claim(first)
+            (where / "target").write_text("built")
+            claim(first)
+            for checkout, computer in ((second, "here"), (first, "elsewhere")):
+                with self.assertRaises(SystemExit) as refused:
+                    claim(checkout, computer)
+                self.assertIn(f"belongs to another checkout, {first} on here, so nothing was sent", refused.exception.code)
+            (first / ".git").rmdir()
+            claim(second)
+            self.assertEqual((where / "target").read_text(), "built")
+            (first / ".git").mkdir()
+            with self.assertRaises(SystemExit):
+                claim(first)
+
+    def test_nothing_is_sent_to_a_folder_of_another_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, there = Path(tmp, "repo"), Path(tmp, "big/repo")
+            for folder in (repo, there):
+                folder.mkdir(parents=True)
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            (repo / "mine.txt").write_text("mine")
+            (there / remote["CHECKOUT"]).write_text("elsewhere:/work/repo")
+            inventory = Path(tmp, "machines.toml")
+            inventory.write_text(f'[machines.here]\nlocal = true\nroles = ["build"]\nmin_free_gb = 0\ndir = "{tmp}/big"\n')
+            done = subprocess.run([sys.executable, str(ROOT / "tools/dev/remote"), "run", "here", "--", "touch", "ran"], cwd=repo,
+                                  env={**os.environ, "WORDPERCH_MACHINES": str(inventory)}, text=True, capture_output=True, timeout=60)
+            self.assertEqual(done.returncode, 1, done.stderr)
+            self.assertIn("/work/repo on elsewhere", done.stderr)
+            self.assertEqual([p.name for p in there.iterdir()], [remote["CHECKOUT"]])
+
     def test_this_computer_needs_a_folder_outside_the_checkout(self):
         for folder in ("", "builds", str(ROOT / "builds")):
             with self.assertRaises(SystemExit):

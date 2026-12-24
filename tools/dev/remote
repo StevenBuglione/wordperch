@@ -304,6 +304,32 @@ def forget(target, where, files):
     subprocess.run([*at(target), f"cat > {shlex.quote(where)}/{MANIFEST}"], input=b"\0".join(sorted(now)), check=True)
 
 
+CHECKOUT = ".wordperch-remote-checkout"
+
+
+def claim(target, where):
+    """Stops when another checkout already uses this folder, which is named only after the checkout's own folder.
+
+    Two checkouts with the same name would mix their files there, and each would test part of the other's work. The
+    folder keeps the name of the checkout it belongs to. A checkout deleted from this computer gives its folder up,
+    with the builds in it.
+    """
+    here = socket.gethostname()
+    mine = f"{here}:{REPO.resolve()}"
+    mark = f"{shlex.quote(where)}/{CHECKOUT}"
+    # With noclobber, only one of two jobs that start together can write the name.
+    ask = f"mkdir -p {shlex.quote(where)} && {{ [ -e {mark} ] || (set -C; cat > {mark}) 2>/dev/null; cat {mark}; }}"
+    owner = subprocess.run([*at(target), ask], input=mine, text=True, capture_output=True, check=True).stdout.strip()
+    if owner == mine:
+        return
+    machine, _, path = owner.partition(":")
+    if machine == here and not Path(path, ".git").exists():
+        subprocess.run([*at(target), f"cat > {mark}"], input=mine, text=True, check=True)
+        return
+    sys.exit(f"The builder folder {where} belongs to another checkout, {path} on {machine}, so nothing was sent. "
+             "Rename this checkout's folder and try again.")
+
+
 def run(arg):
     every = machines()
     m = every.get(arg.machine) or sys.exit(f"{arg.machine} isn't in {INVENTORY}")
@@ -326,7 +352,7 @@ def run(arg):
                            capture_output=True, check=True).stdout
     # Git still lists a file deleted here but not committed yet, and rsync stops on a file it can't find.
     files = b"".join(p + b"\0" for p in files.split(b"\0") if p and os.path.lexists(REPO / os.fsdecode(p)))
-    subprocess.run([*at(target), f"mkdir -p {shlex.quote(where)}"], check=True)
+    claim(target, where)
     subprocess.run(["rsync", "-a", "--from0", "--files-from=-", *over, "./", f"{far}{where}/"],
                    cwd=REPO, input=files, check=True)
     forget(target, where, files)
