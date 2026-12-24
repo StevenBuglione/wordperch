@@ -55,6 +55,10 @@ pub struct Book {
     pub words: Option<i32>,
     pub loan: Option<Loan>,
     pub note: Option<String>,
+    #[serde(skip)]
+    pub offset: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chapter_title: Option<String>,
 }
 
 impl Book {
@@ -77,6 +81,8 @@ impl Book {
             words: p.map(|p| p.words),
             loan: None,
             note: None,
+            offset: summary.map_or(0, |s| s.offset),
+            chapter_title: None,
         }
     }
 
@@ -84,6 +90,7 @@ impl Book {
     pub fn at(self, href: String, at: &Position) -> Self {
         Self {
             section_href: Some(href),
+            offset: 0,
             chapter: at.chapter,
             chapters: Some(at.chapters),
             minutes_left: Some(at.minutes_left),

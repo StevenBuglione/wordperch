@@ -13,12 +13,18 @@ use super::Api;
 use super::support::{error, failure};
 use crate::Services;
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(super) struct KeyUse {
     access: Arc<Access>,
     token: String,
     method: String,
     path: String,
+}
+
+impl std::fmt::Debug for KeyUse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("KeyUse").finish_non_exhaustive()
+    }
 }
 
 fn bearer<S: Services>(headers: &HeaderMap) -> Option<&str> {
@@ -112,4 +118,27 @@ pub(super) fn of_request(request: &Request) -> Option<&KeyUse> {
 
 pub(super) fn carried(parts: &Parts) -> bool {
     parts.extensions.get::<KeyUse>().is_some()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Access, Arc, KeyUse};
+
+    #[test]
+    fn printing_a_script_s_request_never_shows_its_key() {
+        let used = KeyUse {
+            access: Arc::new(Access {
+                id: "key".to_owned(),
+                principal: None,
+                scopes: Vec::new(),
+                libraries: None,
+            }),
+            token: "made-up-token".to_owned(),
+            method: "GET".to_owned(),
+            path: "/api/v2/books".to_owned(),
+        };
+        for printed in [format!("{used:?}"), format!("{used:#?}")] {
+            assert!(!printed.contains("made-up"), "{printed}");
+        }
+    }
 }

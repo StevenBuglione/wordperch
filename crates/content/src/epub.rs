@@ -1,4 +1,5 @@
 mod chapter;
+mod outline;
 mod package;
 
 use std::path::Path;
@@ -6,6 +7,7 @@ use std::path::Path;
 use serde::Serialize;
 use wordperch_core::utf16;
 
+use crate::contents::Contents;
 use crate::zip::{Entry, ZipFile};
 
 pub use package::Metadata;
@@ -99,6 +101,16 @@ pub fn markup(path: &Path, href: &str) -> Vec<Markup> {
         return Vec::new();
     };
     package::markup(&mut Book::new(archive), href).unwrap_or_default()
+}
+
+pub fn contents(path: &Path) -> Result<Contents, Failure> {
+    let archive = ZipFile::open(path).map_err(|e| invalid(format!("unreadable: {e}")))?;
+    outline::contents(&mut Book::new(archive))
+}
+
+pub fn headings(path: &Path) -> Result<Contents, Failure> {
+    let archive = ZipFile::open(path).map_err(|e| invalid(format!("unreadable: {e}")))?;
+    outline::headings(&mut Book::new(archive))
 }
 
 pub fn image(path: &Path, entry: &str) -> Option<(Vec<u8>, String)> {

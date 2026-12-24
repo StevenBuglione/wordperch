@@ -4,16 +4,16 @@ use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::vault::Vault as _;
 use wordperch_agents::host::AgentHost;
 use wordperch_contract::types::{AiAnswer, AiQuestion, AiQuestionLink, AiQuestionState};
-use wordperch_intelligence_api::providers::accounts::{Accounts as _, Answer, Asked};
-use wordperch_intelligence_api::providers::readers::{Agreement, ReaderProviders as _};
+use wordperch_providers_api::accounts::{Accounts as _, Answer, Asked};
+use wordperch_providers_api::readers::{Agreement, ReaderProviders as _};
 
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use serde::{Deserialize, Serialize};
-use wordperch_intelligence_api::providers::AccountStatus;
-use wordperch_intelligence_api::providers::Surface;
-use wordperch_intelligence_api::providers::code;
+use wordperch_providers_api::AccountStatus;
+use wordperch_providers_api::Surface;
+use wordperch_providers_api::code;
 
 use wordperch_permissions_api::Permission;
 use wordperch_store::{Error, now};
@@ -302,8 +302,8 @@ struct Started {
     user_code: Option<String>,
 }
 
-impl From<wordperch_intelligence_api::providers::readers::Pending> for Started {
-    fn from(pending: wordperch_intelligence_api::providers::readers::Pending) -> Self {
+impl From<wordperch_providers_api::readers::Pending> for Started {
+    fn from(pending: wordperch_providers_api::readers::Pending) -> Self {
         Self {
             flow: pending.id,
             authorize_url: pending.authorize_url,

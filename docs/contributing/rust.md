@@ -88,7 +88,7 @@ Once a day, `tools/dev/cargo` also trims forge's store to its cap and drops entr
 `tools/dev/rust-gate` runs, in order:
 
 1. `cargo fmt --check`
-2. `xtask comments` and `tools/dev/ratchet`: no comments, and no baseline grows
+2. `xtask comments` and `tools/dev/ratchet`: no comments, no baseline grows and no coverage floor falls
 3. `xtask contract --check` and `xtask dart --check`
 4. `xtask sql-check`: every SQL statement in the server's code is prepared against a freshly migrated database
 5. `clippy -D warnings`
@@ -98,7 +98,9 @@ Once a day, `tools/dev/cargo` also trims forge's store to its cap and drops entr
 9. `hakari verify`
 10. the release build
 
-`tools/dev/flutter-gate` runs it, so the main gate checks every `main` commit on the builder.
+`tools/dev/rust-gate coverage` checks the [coverage floors](rust-architecture.md#coverage-floors). It builds and runs the tests a second time, so `tools/dev/main-gate` adds it to one commit a day.
+
+`tools/dev/flutter-gate` runs the gate, so the main gate checks every `main` commit on the builder.
 
 Its perf lane counts the server's instructions per request: `rust-gate perf-run` on the fixture library, against this processor's baseline, and `rust-gate large-run` on a generated library of 20,000 books, against each path's ceiling. `rust-gate large-time` checks the same library against its [budgets in milliseconds](../v2.0/platform/large-libraries.md#budgets). Run that one by hand on an idle machine.
 
@@ -228,9 +230,9 @@ python3 tests/integration/conformance.py --load 30 --workers 8   # latency, thro
 | Installation, owner, first-run setup and HTTP behaviour | [main.rs](../../crates/server/src/main.rs), [setup](../../crates/http/src/api/setup.rs), [owner](../../crates/http/src/api/owner.rs), [household](../../crates/accounts/src/household.rs), [fallback](../../crates/http/src/api/fallback), [decision record](../v2.0/platform/household-setup.md) |
 | Roles, permissions and [adding a permission](../v2.0/platform/permissions.md#adding-a-permission) | [permissions](../../crates/permissions), [the one check](../../crates/http/src/api/access.rs), [roles](../../crates/accounts/src/admin_trust/role.rs) |
 | OpenID Connect sign-in and per-reader switches | [oidc](../../crates/accounts/src/oidc), [permissions](../../crates/accounts/src/permissions.rs), [readers](../../crates/http/src/api/readers.rs) |
-| Reader sessions, Kavita access, catalogue sync, and EPUB, [PDF](../v2.0/platform/pdf-reading.md), [comic](../v2.0/platform/comic-reading.md), [KEPUB and FB2](../v2.0/platform/ebook-formats.md) import | [reader](../../crates/accounts/src/reader.rs), [wordperch-kavita](../../crates/kavita), [catalog](../../crates/library/src/catalog), [wordperch-content](../../crates/content), [wordperch-content-helper](../../crates/content-helper) |
+| Reader sessions, Kavita access, catalogue sync, and EPUB, [PDF](../v2.0/platform/pdf-reading.md), [comic](../v2.0/platform/comic-reading.md), [KEPUB and FB2](../v2.0/platform/ebook-formats.md) import and [chapter names](../v2.0/platform/chapter-names.md) | [reader](../../crates/accounts/src/reader.rs), [wordperch-kavita](../../crates/kavita), [catalog](../../crates/library/src/catalog), [wordperch-content](../../crates/content), [wordperch-content-helper](../../crates/content-helper) |
 | Positions, notes, highlights, study and paired TV sessions | [wordperch-reading](../../crates/reading), [notes](../../crates/library/src/notes.rs), [wordperch-study](../../crates/study), [reading rules](../../crates/core/src/reading), [tv](../../crates/http/src/api/tv.rs) |
-| Ask, Intelligence, provider calls and agent sandboxes | [wordperch-intelligence](../../crates/intelligence), [wordperch-agents](../../crates/agents), its [recipes](../v2.0/platform/agent-recipes.md), [wordperch-openui](../../crates/openui) |
+| Ask, Intelligence, provider calls and agent sandboxes | [wordperch-intelligence](../../crates/intelligence), [wordperch-providers](../../crates/providers), [wordperch-agents](../../crates/agents), its [recipes](../v2.0/platform/agent-recipes.md), [wordperch-openui](../../crates/openui) |
 | Library providers | [contract](../v2.0/platform/library-provider.md), [Kavita provider](../../crates/kavita), [native protocol](../v2.0/platform/library-protocol.md) and its [client](../../crates/library-provider-api) |
 | Other reading apps over OPDS, with per-reader app passwords | [the OPDS feed](../../crates/http/src/opds.rs), [passwords](../../crates/accounts/src/reading_apps.rs), [decision record](../v2.0/platform/opds.md) |
 | Readers' own AI agents over MCP, with per-reader agent tokens | [wordperch-mcp](../../crates/mcp), [tokens](../../crates/intelligence/src/agent_tokens.rs), [decision record](../v2.0/platform/mcp.md), [connecting an app](../v2.0/platform/mcp-clients.md) |

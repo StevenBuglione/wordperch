@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
+import '../../ui/faded_glass.dart';
 import '../../ui/pane_stack.dart';
 import '../../ui/paper_glow.dart';
 import '../../ui/wp_glyph.dart';
@@ -116,14 +117,28 @@ class ChatPage extends StatelessWidget {
               top: 6,
               left: 20,
               right: 20,
-              child: _Header(
-                desk,
-                models: models,
-                back: back,
-                playing: playing,
-                showHistory: toggleHistory == null
-                    ? null
-                    : () => toggleHistory!(true),
+              child: ValueListenableBuilder(
+                valueListenable: desk.roomy,
+                builder: (context, covered, head) => IgnorePointer(
+                  ignoring: covered,
+                  child: ExcludeSemantics(
+                    excluding: covered,
+                    child: FadedGlass.towards(
+                      covered ? 0 : 1,
+                      duration: motion(context, 180),
+                      child: head!,
+                    ),
+                  ),
+                ),
+                child: _Header(
+                  desk,
+                  models: models,
+                  back: back,
+                  playing: playing,
+                  showHistory: toggleHistory == null
+                      ? null
+                      : () => toggleHistory!(true),
+                ),
               ),
             ),
           ],
@@ -275,7 +290,7 @@ class _Capsule extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 8),
     child: bare
-        ? child
+        ? BesideGlass(child)
         : GlassSurface(child: SizedBox(height: 46, child: child)),
   );
 }

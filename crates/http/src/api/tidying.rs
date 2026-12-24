@@ -7,7 +7,6 @@ use std::time::Duration;
 use rusqlite::Connection;
 use sha2::{Digest as _, Sha256};
 use wordperch_intelligence_api::assistant::models::{Form, ModelsCalls as _, TIDY};
-use wordperch_intelligence_api::providers::task::Written;
 use wordperch_intelligence_api::spaces::SpacesCalls as _;
 use wordperch_intelligence_api::tasks::model::{Status, StepKind, Task, TaskKind};
 use wordperch_intelligence_api::tasks::problems::{NOTES_CHANGED, NOTES_FULL, NOTES_MOVED_BACK, NOTES_UNUSABLE};
@@ -15,6 +14,7 @@ use wordperch_intelligence_api::tasks::store::{Handle as _, Start, Tasks as _};
 use wordperch_intelligence_api::threads::Threads as _;
 use wordperch_jobs_api::{Queue as _, Run, Share, Submission};
 use wordperch_notebook_api::{Notebook as _, Packet, Place, Tidied};
+use wordperch_providers_api::task::Written;
 use wordperch_reading_api::position::{Position as _, Stopped};
 use wordperch_store::{Error, Result, Store, now};
 

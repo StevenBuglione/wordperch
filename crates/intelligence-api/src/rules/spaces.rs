@@ -258,6 +258,8 @@ pub fn with_sources(mut answer: Answer, ledger: &Ledger) -> Answer {
         label: CHAT_LABEL.to_owned(),
         chapter: None,
         quote: None,
+        before: None,
+        after: None,
         href: None,
         start: None,
         end: None,

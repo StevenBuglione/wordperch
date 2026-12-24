@@ -43,6 +43,20 @@ Async trait methods return `impl Future<Output = ...> + Send`. `async-trait` is 
 - **Sources** (`tests/sources.rs`): no file over 600 lines; no `pub use` glob; no process launcher outside the content helper; no SQL in `http` except in its test modules, enforced by `crates/http/clippy.toml`.
 - **Lints** (`cargo xtask lints`): the workspace lint set, with `pedantic` and the restriction lints in `Cargo.toml`. A lint is silenced only by `#[expect(lint, reason = "...")]`, which fails once nothing needs it. `tests/sources.rs` refuses an inner `#![allow]`, which clippy's `allow_attributes` does not check, except `dead_code` in a test support module that several test files share.
 
+### Coverage floors
+
+Every `domain` and `api` crate keeps at least the line coverage recorded for it in `tools/dev/coverage-baseline.json`, as a whole percentage. `tools/dev/rust-gate coverage` builds the workspace so that it counts the lines its tests run, runs the tests once and fails when a crate is below its floor or has none. This is a second build and a second run of the tests, so `tools/dev/rust-gate` leaves it out. `tools/dev/main-gate` runs it once a day, on the first commit that passes everything else. A drop fails that commit and each one after it until the floors hold again. To run it yourself:
+
+```bash
+tools/dev/remote run builder -- tools/dev/rust-gate coverage
+```
+
+The number is the share of lines in the crate's `src` that any test in the workspace runs. A test that fails in this build is named, and the floors are still checked: the gate's own run of the tests judges them. Files named `tests.rs` or `*_tests.rs` and files in a `tests` folder don't count. A crate that only declares types and traits has no lines to count, so it needs no floor until it gets some.
+
+A floor may only rise. `tools/dev/ratchet` refuses a lower one, in the gate and before every push. When a change drops a crate below its floor, add the missing tests. For a new crate, or after adding tests worth keeping, put the whole number the command prints in the baseline. A few lines run only when a test has to wait, so measure twice and use the lower number. Where the gate runs on your own machine, `--raise` writes the file for you: it lifts floors, adds new crates and never lowers one.
+
+The coverage tools come only from the Nix shell. A builder without Nix prints `COVERAGE NOT MEASURED`. A machine with Nix never skips the check: it fails if the tools are missing or the machine is set up for rustup.
+
 ### Plugins and the SDK
 
 The plugins, their SDK and its command-line tool are a separate Cargo workspace, [`plugins/`](../../plugins), because they build for WebAssembly. They follow the server's rules, and the same gate steps check them:
@@ -54,7 +68,7 @@ The plugins, their SDK and its command-line tool are a separate Cargo workspace,
 - **Isolation** (`tests/plugins.rs`): a plugin uses the SDK's imports for files, network and time, never the standard library's.
 - **New plugins:** the Cargo.toml `tools/plugin-kit/new` writes opts in to the workspace lints. One made elsewhere gets a copy of them.
 
-Every rule holds with no exceptions. Nothing in either Rust workspace is listed in a baseline or an allowlist: `cargo xtask lints` fails on any finding, and the size and glob checks fail on any file. Fix a finding, or silence a single one with `#[expect(lint, reason = "...")]` where the code is right and the lint can't tell. For example, a serde helper must take its field by reference, or a wait runs on a thread of its own. A lossy number conversion goes through `wordperch_core::numeric`, the one place an `as` cast is written.
+Every rule holds with no exceptions. No finding in either Rust workspace is listed in a baseline or an allowlist: `cargo xtask lints` fails on any finding, and the size and glob checks fail on any file. Fix a finding, or silence a single one with `#[expect(lint, reason = "...")]` where the code is right and the lint can't tell. For example, a serde helper must take its field by reference, or a wait runs on a thread of its own. A lossy number conversion goes through `wordperch_core::numeric`, the one place an `as` cast is written.
 
 ## Adding a domain
 

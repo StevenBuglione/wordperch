@@ -1,6 +1,6 @@
 use wordperch_harness_api::Problem;
-use wordperch_intelligence::providers::plugged::voice::{OWNER_ONLY, UNANSWERED};
-use wordperch_intelligence::providers::questions::Answer;
+use wordperch_providers::plugged::voice::{OWNER_ONLY, UNANSWERED};
+use wordperch_providers::questions::Answer;
 
 use super::antigravity::First;
 use super::antigravity_voice::{Booth, behind, booth, code, problem, talk};

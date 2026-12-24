@@ -162,6 +162,52 @@ async fn an_error_a_slow_frame_and_a_failed_request_show_on_the_devices_own_serv
 }
 
 #[tokio::test]
+async fn slow_frames_of_a_page_turn_count_once_under_reader() {
+    let house = House::new();
+    let ada = house.enroll("ada", PHONE).await;
+    let at = record::now();
+    let frames = |screen: &str, shown: u32, frozen: u32| {
+        json!({ "kind": "frames", "at": at, "screen": screen, "shown": shown, "slow": 12, "frozen": frozen,
+                "longestMs": 720 })
+    };
+    let turns = ["page_slide", "page_curl", "page_fade", "page_scroll"];
+    let same = json!([frames("reader", 600, 1), frames("page_curl", 90, 1)]);
+    assert_eq!(house.report(&ada, "one-page-turn-1", &same).await.status, 200);
+    let page = house.server_page().await;
+    assert_eq!(page["problems"].as_array().unwrap().len(), 1, "{page}");
+    assert_eq!(page["problems"][0]["text"], "Scrolling wasn’t smooth");
+    assert_eq!(page["problems"][0]["count"], 1, "{page}");
+
+    let parts: Vec<_> = turns
+        .iter()
+        .flat_map(|turn| [0, 1].map(|frozen| frames(turn, 90, frozen)))
+        .collect();
+    assert_eq!(house.report(&ada, "every-page-turn", &json!(parts)).await.status, 200);
+    let page = house.server_page().await;
+    assert_eq!(page["problems"].as_array().unwrap().len(), 1, "{page}");
+    assert_eq!(page["problems"][0]["count"], 1, "{page}");
+
+    let focus = json!([frames("focus", 300, 1)]);
+    assert_eq!(house.report(&ada, "focus-on-its-own", &focus).await.status, 200);
+    let page = house.server_page().await;
+    assert_eq!(page["problems"][0]["count"], 2, "Focus is a screen of its own: {page}");
+
+    let crash = json!([{ "kind": "crash", "at": at, "screen": "page_curl", "errorType": "SIGSEGV" }]);
+    assert_eq!(house.report(&ada, "crash-in-a-turn", &crash).await.status, 200);
+    let page = house.server_page().await;
+    assert_eq!(
+        page["problems"].as_array().unwrap().len(),
+        2,
+        "a crash is never left out: {page}"
+    );
+
+    let (file, _) = everything_kept(&house.server, "ada").await;
+    for turn in turns {
+        assert!(file.contains(turn), "{turn} is still in the records");
+    }
+}
+
+#[tokio::test]
 async fn a_problem_opens_with_what_someone_fixing_it_needs() {
     let house = House::new();
     let ada = house.enroll("ada", PHONE).await;

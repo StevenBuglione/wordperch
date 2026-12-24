@@ -90,6 +90,7 @@ const scenes = <String, Entry>{
   'adminBackups': ('Administration', 'Backups', ['admin', 'backups']),
   'adminAdvanced': ('Administration', 'Advanced', ['admin', 'advanced']),
   'components': ('Design system', 'Components', []),
+  'symbols': ('Design system', 'Icons', []),
 };
 const states = {
   'standard': 'Sample library',

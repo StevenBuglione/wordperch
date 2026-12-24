@@ -51,11 +51,21 @@ pub fn issue(db: &Transaction<'_>, recovery: bool, now: i64) -> Result<String> {
     Ok(token)
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(PartialEq, Eq)]
 pub enum FirstStart {
     Owned,
     CodeWaiting,
     Issued(String),
+}
+
+impl std::fmt::Debug for FirstStart {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Owned => "Owned",
+            Self::CodeWaiting => "CodeWaiting",
+            Self::Issued(_) => "Issued",
+        })
+    }
 }
 
 pub fn first_start(db: &Transaction<'_>, now: i64) -> Result<FirstStart> {

@@ -4,10 +4,10 @@ use wordperch_store::{Error, Result};
 
 use crate::catalog::ModelOption;
 use crate::preferences::{self, Preferences};
-use crate::providers::plugged::{OWNER_PAYS, READER_PAYS};
 use crate::tasks::wire::{Mode, Obj, Wire, strings};
 use crate::usage;
 pub use wordperch_intelligence_api::study::settings::Change;
+use wordperch_providers_api::{OWNER_PAYS, READER_PAYS};
 
 const READING_TASKS: [&str; 6] = ["explain", "ask", "recap", "quiz", "xray", "word"];
 

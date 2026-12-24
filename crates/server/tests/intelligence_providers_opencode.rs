@@ -31,12 +31,10 @@ use wordperch_agents::runtime::{AgentRuntime, Installation};
 use wordperch_agents::service::Engines;
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_agents::tar::{self, TarEntry};
-use wordperch_intelligence::providers::hosting::Hosting;
-use wordperch_intelligence::providers::opencode::{self, OpenCodeProvider};
-use wordperch_intelligence::providers::router::{
-    ANY, Decimal, OpenRouter, ReaderKeys as _, Reconciliation, Retention, RouterRoute,
-};
-use wordperch_intelligence::providers::{AccountProvider, Draft, Problem, TaskRequest};
+use wordperch_providers::hosting::Hosting;
+use wordperch_providers::opencode::{self, OpenCodeProvider};
+use wordperch_providers::router::{ANY, Decimal, OpenRouter, ReaderKeys as _, Reconciliation, Retention, RouterRoute};
+use wordperch_providers::{AccountProvider, Draft, Problem, TaskRequest};
 use wordperch_testkit::engine::{FakeEngine, Input, Transcript};
 
 const PASSAGE: &str = "Elinor walked to the harbour at dawn because the letter asked her to come alone.";
@@ -81,7 +79,7 @@ async fn world() -> World {
     let harnesses = support::shelf::harnesses();
     harnesses.find("opencode").await.unwrap();
     let hosting = Hosting {
-        desk: wordperch_intelligence::providers::desk::Desk::at(
+        desk: wordperch_providers::desk::Desk::at(
             wordperch_testkit::turns::ADDRESS,
             wordperch_testkit::turns::OneTurn::shared(),
         ),
@@ -409,9 +407,9 @@ async fn a_dropped_task_removes_its_containers_and_is_recorded_as_stopped() {
 #[tokio::test]
 async fn a_readers_key_answers_through_the_gate_once_they_accepted_the_free_terms() {
     use wordperch_intelligence::gate::{self, Gated};
-    use wordperch_intelligence::providers::readers::ReaderProviders;
-    use wordperch_intelligence::providers::routes;
     use wordperch_intelligence::tasks::store::Tasks;
+    use wordperch_providers::readers::ReaderProviders;
+    use wordperch_providers::routes;
 
     let world = world().await;
     let (_dir, store) = support::store::store();

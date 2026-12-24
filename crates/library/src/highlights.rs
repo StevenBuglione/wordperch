@@ -86,7 +86,7 @@ fn words(text: &str) -> Vec<&str> {
 pub fn matching(db: &Connection, principal: &str, filter: &Filter) -> rusqlite::Result<Vec<Highlight>> {
     let mut sql = String::from(
         "SELECT n.id, n.book_id, n.href, n.start_offset, n.quote, n.body, n.chapter, n.created_at, n.updated_at, n.placement,
-         (SELECT title FROM catalog_book c WHERE c.book_id = n.book_id LIMIT 1)
+         (SELECT title FROM catalog_book c WHERE c.book_id = n.book_id LIMIT 1), n.edition_id
          FROM reader_note n WHERE n.principal_id=?",
     );
     let mut args: Vec<rusqlite::types::Value> = vec![principal.to_owned().into()];
@@ -124,6 +124,8 @@ pub fn matching(db: &Connection, principal: &str, filter: &Filter) -> rusqlite::
                 note: body,
                 created_at: r.get(7)?,
                 updated_at: r.get(8)?,
+                edition: r.get(11)?,
+                chapter_title: None,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
