@@ -19797,8 +19797,8 @@ final class VoiceAgentInfo {
     required this.typed,
     required this.interrupts,
     required this.actions,
-    required this.purposes,
-    required this.speaksFirst,
+    this.purposes,
+    this.speaksFirst,
   });
 
   factory VoiceAgentInfo.fromJson(Json json) => VoiceAgentInfo(
@@ -19822,8 +19822,8 @@ final class VoiceAgentInfo {
     typed: switch (json['typed']) { final v? => v as bool, _ => throw const FormatException('typed') },
     interrupts: switch (json['interrupts']) { final v? => v as bool, _ => throw const FormatException('interrupts') },
     actions: switch (json['actions']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('actions') },
-    purposes: switch (json['purposes']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('purposes') },
-    speaksFirst: switch (json['speaksFirst']) { final v? => v as bool, _ => throw const FormatException('speaksFirst') },
+    purposes: switch (json['purposes']) { null => null, final v => [for (final e in v as List) e as String] },
+    speaksFirst: switch (json['speaksFirst']) { null => null, final v => v as bool },
   );
 
   final String id;
@@ -19846,8 +19846,8 @@ final class VoiceAgentInfo {
   final bool typed;
   final bool interrupts;
   final List<String> actions;
-  final List<String> purposes;
-  final bool speaksFirst;
+  final List<String>? purposes;
+  final bool? speaksFirst;
 
   Json toJson() => {
     'id': id,
@@ -19870,8 +19870,8 @@ final class VoiceAgentInfo {
     'typed': typed,
     'interrupts': interrupts,
     'actions': actions,
-    'purposes': purposes,
-    'speaksFirst': speaksFirst,
+    if (purposes != null) 'purposes': purposes!,
+    if (speaksFirst != null) 'speaksFirst': speaksFirst!,
   };
 }
 

@@ -19024,19 +19024,7 @@
       "VoiceAgentInfo": {
         "type": "object",
         "description": "One live voice and what it can do. An app offers only what is listed here.",
-        "required": [
-          "id",
-          "name",
-          "destination",
-          "paidBy",
-          "languages",
-          "voices",
-          "typed",
-          "interrupts",
-          "actions",
-          "purposes",
-          "speaksFirst"
-        ],
+        "required": ["id", "name", "destination", "paidBy", "languages", "voices", "typed", "interrupts", "actions"],
         "properties": {
           "id": {"type": "string"},
           "name": {"type": "string"},
@@ -19103,7 +19091,7 @@
           },
           "speaksFirst": {
             "type": "boolean",
-            "description": "Whether it speaks first in a conversation with a purpose. When it can't, the call still starts, and the reader begins it: show them what to say, such as “Catch me up”."
+            "description": "Whether it speaks first in a conversation with a purpose. When it can't, the call still starts, and the reader begins it: show them what to say, such as “Catch me up”. Present with `purposes`."
           }
         }
       },

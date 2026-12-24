@@ -220,9 +220,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
     let held = token.clone();
     let found = match fence(api, token, &open).await {
         Ok(found) => found,
-        Err(Fence::Denied(code)) => {
-            return S::AiVoiceSession::deny(socket, code, voice::passage_words(code)).await;
-        }
+        Err(Fence::Denied(code)) => return refused::<S>(socket, code).await,
         Err(Fence::Thrown) => return failed(socket, "the reader's place").await,
     };
     let tasks = match api.threads() {
@@ -232,15 +230,12 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
     let brief = briefed(&found, picked.found.agent.as_ref());
     let recap = recapped(&found, open.purpose).await;
     if open.purpose.is_some() && recap.is_none() {
-        let words = voice::passage_words(purpose::NOTHING_READ);
-        return S::AiVoiceSession::deny(socket, purpose::NOTHING_READ, words).await;
+        return refused::<S>(socket, purpose::NOTHING_READ).await;
     }
     let place = found.read.as_ref().and_then(|read| read.up_to);
     let past = match chat::past(api, &reader, &open, place, picked.found.agent.as_ref()).await {
         Ok(past) => past,
-        Err(Stop::Fail(Error::Failure(code))) => {
-            return S::AiVoiceSession::deny(socket, code, voice::passage_words(code)).await;
-        }
+        Err(Stop::Fail(Error::Failure(code))) => return refused::<S>(socket, code).await,
         Err(_) => return failed(socket, "the chat so far").await,
     };
     let Ok(id) = wordperch_store::uuid() else {
@@ -309,6 +304,10 @@ pub(in crate::api) fn recapped(
         })
     });
     async move { writing?.await.ok().flatten() }
+}
+
+async fn refused<S: Services>(socket: &Socket, code: &'static str) {
+    S::AiVoiceSession::deny(socket, code, voice::passage_words(code)).await;
 }
 
 async fn failed(socket: &Socket, part: &str) {

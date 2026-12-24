@@ -32,7 +32,7 @@ fn the_probe_fixture_manifest_writes_as_before() {
 
 #[test]
 fn every_rule_has_its_words() {
-    let json = r#"{"id":"Bad","name":" ","version":"1.0","api":2,"apiMinor":7,
+    let json = r#"{"id":"Bad","name":" ","version":"1.0","api":2,"apiMinor":8,
         "description":"DESCRIPTION","permissions":["storage","storage","network:localhost","events:book.read","disk"],
         "settings":[{"key":"Key","label":""},{"key":"Key","label":"ok"}]}"#
         .replace("DESCRIPTION", &"d".repeat(401));
@@ -42,7 +42,7 @@ fn every_rule_has_its_words() {
             "id must be lowercase words separated by dots or dashes",
             "name must be 1 to 60 characters",
             "version must be semantic, such as 1.2.0",
-            "built for plugin API 2.7; this server provides 2.6",
+            "built for plugin API 2.8; this server provides 2.7",
             "description is limited to 400 characters",
             "unknown permission 'network:localhost'",
             "unknown permission 'events:book.read'",
@@ -236,6 +236,23 @@ fn a_limit_for_tool_results_needs_a_newer_host_and_a_sensible_size() {
     assert_eq!(
         limited(6, 4_095),
         ["harness.toolResultBytes must be from 4096 to 1000000"]
+    );
+}
+
+#[test]
+fn a_voice_that_speaks_first_needs_a_newer_host_and_takes_typed_words() {
+    let shipped = |minor: i32, change: fn(&mut serde_json::Value)| {
+        let shipped = include_str!("../../../voice-agents/realtime/plugin.json");
+        let mut json: serde_json::Value = serde_json::from_str(shipped).unwrap();
+        json["apiMinor"] = serde_json::json!(minor);
+        change(&mut json);
+        problems(&json.to_string())
+    };
+    assert_eq!(shipped(7, |_| {}), Vec::<String>::new());
+    assert_eq!(shipped(6, |_| {}), ["opens in harness and voice needs \"apiMinor\": 7"]);
+    assert_eq!(
+        shipped(7, |json| json["voice"]["typed"] = false.into()),
+        ["voice.opens needs voice.typed: WordPerch asks for the opening with a typed line"]
     );
 }
 

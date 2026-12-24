@@ -166,7 +166,7 @@ fn told(found: &Found, voice: Option<String>) -> VoiceAgentInfo {
             abilities.actions.clone()
         },
         purposes: purposes(),
-        speaks_first: abilities.opens,
+        speaks_first: Some(abilities.opens),
     }
 }
 
@@ -394,7 +394,7 @@ mod tests {
         for (id, first) in [("opens-first", true), ("near", false)] {
             let (voice, _) = found(id, None);
             let told = told(&voice, None);
-            assert_eq!((told.purposes, told.speaks_first), (purposes(), first));
+            assert_eq!((told.purposes, told.speaks_first), (purposes(), Some(first)));
         }
         assert_eq!(purposes(), ["catchUp", "remember"]);
     }

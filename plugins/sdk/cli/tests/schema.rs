@@ -102,6 +102,7 @@ fn a_harness_section_has_the_fields_the_sdk_reads() {
     given["toolResultBytes"] = json!(20_000);
     given["ownerOnly"] = json!({"reason": "Its terms don't cover this.", "points": ["Example may end your access."]});
     assert_eq!(manifest::check(&manifest.to_string()).1.problems, Vec::<String>::new());
+    manifest["harness"]["opens"] = json!(true);
     let kept = serde_json::to_value(Manifest::parse(&manifest.to_string()).expect("a manifest")).expect("JSON");
     for part in [
         "",

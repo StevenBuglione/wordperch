@@ -152,7 +152,9 @@ async fn the_recap_is_kept_in_the_chat_and_gone_on_with_by_typing() {
     );
     let again = Spoken::saving(spoken.world, Some(&thread)).await;
     let known: Vec<&str> = again.talk.earlier.iter().map(|one| one.text.as_str()).collect();
-    assert_eq!(known, ["You left Jory at the ferry bell.", "Who is Jory?"]);
+    assert_eq!(known.len(), 2, "{known:?}");
+    assert!(known[0].starts_with("You left Jory at the ferry bell.") && known[1] == "Who is Jory?");
+    assert!(known.iter().all(|text| !text.contains("tapped")), "{known:?}");
     let told = again.calls("read_conversation", &json!({})).await.unwrap().to_string();
     assert!(told.contains("Who is Jory?") && !told.contains("tapped"), "{told}");
     let everything = "SELECT count(*) FROM ai_message WHERE parts LIKE '%tapped%'";

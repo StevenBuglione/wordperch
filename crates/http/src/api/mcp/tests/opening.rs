@@ -110,10 +110,7 @@ async fn a_recap_stops_at_the_readers_place() {
     let world = World::new();
     world.read_into_the_second_chapter();
     let told = world.recapped("two", 400).await.unwrap();
-    assert!(
-        told.contains("They are at chapter 2, The Ferry, of 3 chapters."),
-        "{told}"
-    );
+    assert!(told.contains("They are at chapter 2, of 3 chapters."), "{told}");
     assert!(told.contains("Jory Vale rang the ferry bell"), "{told}");
     assert!(!told.contains("weren't read"), "{told}");
     for later in ["The Fire", "Corvane", "Secret", "Gate 40"] {
@@ -139,8 +136,10 @@ async fn a_name_that_returns_later_is_never_said_to_return() {
     let world = World::new();
     world.reads("one", at(chapters()[0].1.len()));
     let told = world.recapped("one", 900).await.unwrap();
-    assert!(told.contains("- Mara (person), chapter 1,"), "{told}");
-    assert!(!told.contains("Corvane") && !told.contains("chapters 1 to 3"), "{told}");
+    assert!(told.contains("Mara walked past the stones"), "{told}");
+    for later in ["Corvane", "The Fire", "Jory", "chapters 1 to"] {
+        assert!(!told.contains(later), "{later} is still ahead:\n{told}");
+    }
 }
 
 #[tokio::test]

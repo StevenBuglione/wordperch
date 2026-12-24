@@ -29,6 +29,8 @@ mod keeping;
 mod large_book;
 #[path = "intelligence_voice/live.rs"]
 mod live;
+#[path = "intelligence_voice/purposeful.rs"]
+mod purposeful;
 #[path = "intelligence_voice/real_containers.rs"]
 mod real_containers;
 #[path = "intelligence_voice/samples.rs"]
