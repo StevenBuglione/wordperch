@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use super::Images;
 use crate::progress::Phase;
-use crate::updates::Outcome;
+use crate::updates::{Outcome, Repair};
 
 impl Images {
     pub fn installing(&self) -> BTreeMap<String, Phase> {
@@ -38,6 +38,31 @@ impl Images {
         match self {
             Self::None { .. } | Self::Managed { schedule: "manual", .. } => None,
             Self::Managed { updates, .. } => updates.update_idle(program).await,
+        }
+    }
+
+    pub fn outlived_its_plugin(&self, program: &str) -> bool {
+        match self {
+            Self::None { .. } => false,
+            Self::Managed { images, .. } => images.outlived_its_plugin(program),
+        }
+    }
+
+    pub async fn repair(&self, program: &str) -> Repair {
+        match self {
+            Self::None { .. } => Repair::Unneeded,
+            Self::Managed { updates, .. } => updates.repair(program).await,
+        }
+    }
+
+    pub async fn repair_after_a_plugin_change(&self) {
+        let Self::Managed { updates, .. } = self else {
+            return;
+        };
+        for program in updates.programs() {
+            if self.outlived_its_plugin(&program) {
+                drop(updates.repair(&program).await);
+            }
         }
     }
 

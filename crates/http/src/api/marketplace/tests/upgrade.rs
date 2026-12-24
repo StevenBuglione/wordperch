@@ -140,3 +140,46 @@ async fn an_ai_removed_after_the_upgrade_stays_removed() {
         .collect();
     assert_eq!(left, ["wordperch-codex", "wordperch-opencode"]);
 }
+
+#[tokio::test]
+async fn a_part_moved_out_of_the_server_is_on_the_plugins_page_like_any_other() {
+    const FILES: &str = "wordperch-music-files";
+    let mut before = before_the_upgrade().await;
+    let moves = "INSERT INTO server_setting(name, value) VALUES('plugins.adopt.wordperch-music-files', 'waiting');
+         INSERT INTO plugin_folder(id, plugin_id, directory, added_at, asked_at)
+             VALUES('f1', 'wordperch-music-files', 'Sample', 1, 1);";
+    before.world.home.db.execute_batch(moves).unwrap();
+    before.restart(Some(shelf())).await;
+    let world = &before.world;
+    let listed = world.item(FILES).await;
+    assert_eq!(state(&listed), "INSTALLED");
+    assert_eq!(listed["name"], "Music files");
+    assert_eq!(listed["installed"], listed["version"]);
+    let updates = world.ok("GET", "admin/plugin-updates", Value::Null).await;
+    let recent = &updates["recent"][0];
+    assert_eq!((&recent["id"], &recent["how"]), (&json!(FILES), &json!("AUTOMATIC")));
+    let sources = async || {
+        let music = world.ok("GET", "admin/music", Value::Null).await;
+        music["sources"].as_array().unwrap().len()
+    };
+    assert_eq!(sources().await, 1);
+
+    world
+        .ok("POST", &format!("admin/plugins/{FILES}/disable"), Value::Null)
+        .await;
+    assert_eq!((state(&world.item(FILES).await), sources().await), ("OFF", 0));
+    world
+        .ok("POST", &format!("admin/plugins/{FILES}/enable"), Value::Null)
+        .await;
+    assert_eq!((state(&world.item(FILES).await), sources().await), ("INSTALLED", 1));
+    let path = format!("admin/marketplace/{FILES}?signIns=delete");
+    world.ok("DELETE", &path, Value::Null).await;
+    assert_eq!((state(&world.item(FILES).await), sources().await), ("GET", 0));
+
+    before.restart(Some(shelf())).await;
+    assert_eq!(
+        state(&before.world.item(FILES).await),
+        "GET",
+        "a removed one stays removed"
+    );
+}

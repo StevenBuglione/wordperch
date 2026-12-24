@@ -127,6 +127,51 @@ pub enum PluginSignIn {
     Reader,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginFolders {
+    #[wire(description = "What the plugin calls them, such as Music folders")]
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub help: Option<String>,
+    pub folders: Vec<PluginFolder>,
+    #[wire(description = "Folders inside the shared folder that can still be chosen")]
+    pub available: Vec<String>,
+    #[wire(description = "Whether the server can see the shared folder")]
+    pub reachable: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginFolder {
+    pub id: String,
+    #[wire(description = "Its name inside the shared folder; empty for the whole shared folder")]
+    pub directory: String,
+    #[wire(description = "Files the plugin can use")]
+    pub ready: u32,
+    #[wire(description = "Files found but not read yet")]
+    pub waiting: u32,
+    #[wire(description = "Files that are damaged or in a format the plugin can't use")]
+    pub unreadable: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, format = "int64")]
+    pub looked_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Why the plugin's last look stopped early: folder_unavailable, folder_empty, folder_too_large or reader_unavailable. What it knew before is kept."
+    )]
+    pub problem: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PluginFolderChoice {
+    #[wire(description = "One of the available folders, or empty for the whole shared folder")]
+    pub directory: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct PluginList {

@@ -66,7 +66,7 @@ class TapTrace {
   String _hex(int digits) {
     final out = StringBuffer();
     while (out.length < digits) {
-      out.write(_random.nextInt(1 << 32).toRadixString(16).padLeft(8, '0'));
+      out.write(_random.nextInt(0x100000000).toRadixString(16).padLeft(8, '0'));
     }
     return '$out';
   }

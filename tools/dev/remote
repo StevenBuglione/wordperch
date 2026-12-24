@@ -12,6 +12,9 @@ key-only SSH, and copies any --back paths home. Only machines with the "build" r
 the command asks for with --role, accept work. A machine with one slot is locked while in use.
 A machine with several slots runs that many jobs at once.
 
+On Linux every job runs under a memory and a time limit, so a runaway test is stopped instead of taking the
+machine down. See "Limits on a builder" in docs/contributing/parallel-work.md.
+
     tools/dev/remote setup builder --accept-android-license   # install the JDK and Android SDK there
 
 A machine marked `relay = true` has no internet of its own. Its HTTPS downloads (Gradle, Maven,
@@ -54,6 +57,36 @@ PROBE = ('echo "$(nproc 2>/dev/null || sysctl -n hw.ncpu) cores, '
          '$(df -h ~ | awk \'NR==2{print $4}\') free"')
 # Sourced before every command when present; tools/dev/builder-setup writes it.
 TOOLS_ENV = '[ -f "${WORDPERCH_TOOLS:-$HOME/wordperch-tools}/env.sh" ] && . "${WORDPERCH_TOOLS:-$HOME/wordperch-tools}/env.sh"; '
+
+JOB_MEMORY, ALL_MEMORY, JOB_MINUTES = "60%", "85%", 180
+SLICE = "wordperch.slice"
+
+
+def limited(m, command, tty=False):
+    """The shell command that runs `command` under the machine's limits.
+
+    Each job is a systemd scope with its own memory ceiling and no swap, inside one slice that caps every WordPerch
+    job together. At the ceiling the kernel kills the largest process and OOMPolicy=continue leaves the rest of the
+    job running, so the runaway test fails and the checks after it still report. A Mac has no systemd and runs the
+    command as it is. A Linux machine that can't set the limits refuses the job.
+    """
+    memory, minutes = m.get("job_memory", JOB_MEMORY), m.get("job_minutes", JOB_MINUTES)
+    scope = ("systemd-run --user --scope --quiet --collect "
+             f"--slice={SLICE} -p MemoryMax={shlex.quote(str(memory))} -p MemorySwapMax=0 -p OOMPolicy=continue")
+    # In a terminal, timeout stays in the foreground group so that Ctrl-C still reaches the command.
+    clock = f"timeout {'--foreground ' if tty else ''}-k 30 {round(minutes * 60)}"
+    cap = f"systemctl --user set-property --runtime {SLICE} MemoryMax={ALL_MEMORY} MemorySwapMax=0"
+    refuse = "This machine can't limit a job's memory (systemd 253 or later with a user session is needed), so nothing ran."
+    late = f"Stopped: the job ran longer than {minutes} minutes (job_minutes in the inventory)."
+    short = f"Stopped at the memory limit ({memory} for one job, {ALL_MEMORY} for all of them). Processes stopped: "
+    events = "/sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup)/memory.events"
+    watched = (f"bash -c {shlex.quote(command)}; code=$?; killed=$(awk '$1==\"oom_kill\"{{print $2}}' {events}); "
+               f"[ \"${{killed:-0}}\" = 0 ] || echo {shlex.quote(short)}\"$killed\" >&2; exit $code")
+    inner = f"bash -c {shlex.quote(watched)}"
+    return (f"if [ \"$(uname -s)\" != Linux ]; then bash -c {shlex.quote(command)}; exit; fi; "
+            f"{{ {cap} && {scope} true; }} || {{ echo {shlex.quote(refuse)} >&2; exit 96; }}; "
+            f"{scope} {clock} {inner}; code=$?; "
+            f"[ $code -ne 124 ] || echo {shlex.quote(late)} >&2; exit $code")
 
 
 class Tunnel(socketserver.StreamRequestHandler):
@@ -150,7 +183,7 @@ def execute(name, m, remote, stdin=None):
         tunnel = forward and subprocess.Popen([*SSH, "-o", "ExitOnForwardFailure=yes", "-R", forward, m["ssh"], "cat"],
                                               stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
         try:
-            script = f"bash -lc {shlex.quote(TOOLS_ENV + env + remote)}"
+            script = f"bash -lc {shlex.quote(TOOLS_ENV + env + limited(m, remote, tty=bool(tty)))}"
             return subprocess.run([*SSH, *tty, m["ssh"], script], stdin=stdin).returncode
         finally:
             if tunnel:

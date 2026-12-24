@@ -1,0 +1,93 @@
+use std::sync::Arc;
+
+use axum::http::StatusCode;
+use axum::response::{IntoResponse as _, Response};
+use wordperch_contract::types::{PluginFolder, PluginFolderChoice, PluginFolders};
+use wordperch_plugins_api::folders::{Folder, Overview};
+use wordperch_plugins_api::host::{Host as _, HostError};
+use wordperch_store::Error;
+
+use super::admin::host_failure;
+use super::{Plugins, owner_only, source_owner, source_request};
+use crate::Services;
+use crate::api::Api;
+use crate::api::account::{Call, Stop};
+use crate::api::support::{error, private_json};
+
+#[derive(Debug, Clone)]
+pub(in crate::api) enum Ask {
+    List,
+    Add,
+    Remove(String),
+    Look,
+}
+
+fn folder(folder: Folder) -> PluginFolder {
+    PluginFolder {
+        id: folder.id,
+        directory: folder.directory,
+        ready: folder.ready,
+        waiting: folder.waiting,
+        unreadable: folder.unreadable,
+        looked_at: folder.looked_at,
+        problem: folder.problem,
+    }
+}
+
+fn shown(overview: Overview) -> PluginFolders {
+    PluginFolders {
+        label: overview.label,
+        help: Some(overview.help).filter(|help| !help.is_empty()),
+        folders: overview.folders.into_iter().map(folder).collect(),
+        available: overview.available,
+        reachable: overview.reachable,
+    }
+}
+
+async fn asked<S: Services, T: Send + 'static>(
+    plugins: &Plugins<S>,
+    work: impl FnOnce(&S::PluginHost) -> Result<T, HostError<Error>> + Send + 'static,
+) -> Result<T, Stop> {
+    let host = plugins.host.clone();
+    tokio::task::spawn_blocking(move || work(&host))
+        .await
+        .map_err(|_| Stop::Fail(Error::Internal("a plugin's folders could not be read")))?
+        .map_err(host_failure)
+}
+
+pub(in crate::api) async fn of<S: Services>(plugins: &Plugins<S>, id: &str) -> Result<Option<PluginFolders>, Stop> {
+    let id = id.to_owned();
+    let overview = asked(plugins, move |host| host.folders(&id)).await?;
+    Ok(overview.map(shown))
+}
+
+pub(super) async fn serve<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins<S>,
+    call: &mut Call,
+    id: String,
+    ask: Ask,
+) -> Result<Response, Stop> {
+    if matches!(ask, Ask::List) {
+        owner_only(api, &call.parts).await?;
+    } else {
+        source_owner(api, &call.parts).await?;
+    }
+    let plugin = id.clone();
+    match ask {
+        Ask::List => {}
+        Ask::Add => {
+            let choice: PluginFolderChoice = source_request(call, "invalid_plugin_request", 4096).await?;
+            asked(plugins, move |host| host.choose_folder(&plugin, &choice.directory)).await?;
+        }
+        Ask::Remove(folder) => asked(plugins, move |host| host.remove_folder(&plugin, &folder)).await?,
+        Ask::Look => {
+            asked(plugins, move |host| host.look_again(&plugin)).await?;
+            return Ok(StatusCode::ACCEPTED.into_response());
+        }
+    }
+    let Some(folders) = of(plugins, &id).await? else {
+        return Err(Stop::Reply(error(StatusCode::NOT_FOUND, "plugin_not_found")));
+    };
+    Ok(private_json(StatusCode::OK, &folders))
+}

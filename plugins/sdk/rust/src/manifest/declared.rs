@@ -6,10 +6,13 @@ use super::music::MusicSpec;
 use super::voice::{MODEL_SETTING, VoiceSpec};
 
 pub const SERVICE: &str = "network:service";
+pub const FOLDERS: &str = "folders:read";
+pub const MOST_FILES_OPEN: usize = 8;
 const TEXT: &str = "text:read";
 pub const SINCE_MINOR: i32 = 1;
 const PROGRAM_FILES_SINCE: i32 = 2;
 const MUSIC_THINKING_AND_BACKUPS_SINCE: i32 = 3;
+const FOLDERS_SINCE: i32 = 4;
 const ALLOWANCES_SINCE: i32 = 4;
 
 pub const LIBRARY: &str = "library";
@@ -64,6 +67,14 @@ pub struct ServiceSpec {
     pub paths: Vec<String>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FoldersSpec {
+    pub label: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub help: String,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Payer {
@@ -101,6 +112,7 @@ pub struct Declared<'a> {
     pub harness: Option<&'a HarnessSpec>,
     pub voice: Option<&'a VoiceSpec>,
     pub music: Option<&'a MusicSpec>,
+    pub folders: Option<&'a FoldersSpec>,
     pub backup_storage: Option<&'a BackupStorageSpec>,
     pub settings: &'a [&'a str],
 }
@@ -214,8 +226,31 @@ impl Declared<'_> {
         self.harnessed(&mut out);
         self.voiced(&mut out);
         self.musical(&mut out);
+        self.foldered(&mut out);
         self.stored(&mut out);
         out
+    }
+
+    fn foldered(&self, out: &mut Vec<String>) {
+        let asks = self.permissions.iter().any(|permission| permission == FOLDERS);
+        if self.api_minor < FOLDERS_SINCE && (asks || self.folders.is_some()) {
+            out.push(format!("folders and '{FOLDERS}' need \"apiMinor\": 4"));
+        }
+        match self.folders {
+            Some(_) if !asks => out.push(format!("folders needs the '{FOLDERS}' permission")),
+            Some(folders) => {
+                if !sized(&folders.label, 60) {
+                    out.push("folders.label must be 1 to 60 characters, such as Music folders".into());
+                }
+                if folders.help.chars().count() > 400 {
+                    out.push("folders.help is limited to 400 characters".into());
+                }
+            }
+            None if asks => out.push(format!(
+                "'{FOLDERS}' needs a folders section that says what they are for"
+            )),
+            None => {}
+        }
     }
 
     fn stored(&self, out: &mut Vec<String>) {
@@ -243,9 +278,11 @@ impl Declared<'_> {
         if self.api_minor < MUSIC_THINKING_AND_BACKUPS_SINCE && (provides || self.music.is_some()) {
             out.push("music and 'background-music' need \"apiMinor\": 3".into());
         }
-        let apart = |permission: &String| permission == "storage" || permission.starts_with("network:");
+        let apart = |permission: &String| {
+            permission == "storage" || permission == FOLDERS || permission.starts_with("network:")
+        };
         if provides && (self.provides.len() > 1 || !self.permissions.iter().all(apart)) {
-            out.push("a music plugin asks for 'storage' and 'network:' permissions only, and provides nothing else, because it never learns what is read".into());
+            out.push("a music plugin asks for 'storage', 'folders:read' and 'network:' permissions only, and provides nothing else, because it never learns what is read".into());
         }
         match self.music {
             Some(_) if !provides => out.push("music needs 'background-music' in provides".into()),
