@@ -5630,5 +5630,185 @@
   "adminVoicePlugin": {
     "en": "Live voice through your own service needs its plugin. The address and key are kept.",
     "es": "La voz en directo con tu propio servicio necesita su complemento. La dirección y la clave se conservan."
+  },
+  "readerThemesSettings": {
+    "en": "Themes & Settings",
+    "es": "Temas y ajustes"
+  },
+  "readerThemePerch": {
+    "en": "Perch",
+    "es": "Percha"
+  },
+  "readerThemeMist": {
+    "en": "Mist",
+    "es": "Bruma"
+  },
+  "readerThemeParchment": {
+    "en": "Parchment",
+    "es": "Pergamino"
+  },
+  "readerThemeMoss": {
+    "en": "Moss",
+    "es": "Musgo"
+  },
+  "readerThemeInk": {
+    "en": "Ink",
+    "es": "Tinta"
+  },
+  "readerThemeHarbor": {
+    "en": "Harbor",
+    "es": "Puerto"
+  },
+  "readerShade": {
+    "en": "Light or dark",
+    "es": "Claro u oscuro"
+  },
+  "readerShadeLight": {
+    "en": "Light",
+    "es": "Claro"
+  },
+  "readerShadeDark": {
+    "en": "Dark",
+    "es": "Oscuro"
+  },
+  "readerShadeMatch": {
+    "en": "Match device",
+    "es": "Igual que el dispositivo"
+  },
+  "readerTurnTitle": {
+    "en": "Page turn",
+    "es": "Paso de página"
+  },
+  "readerTurnSlide": {
+    "en": "Slide",
+    "es": "Deslizar"
+  },
+  "readerTurnCurl": {
+    "en": "Curl",
+    "es": "Curvar"
+  },
+  "readerTurnFade": {
+    "en": "Fade",
+    "es": "Fundido"
+  },
+  "readerTurnScroll": {
+    "en": "Scroll",
+    "es": "Desplazar"
+  },
+  "readerSpacingTitle": {
+    "en": "Spacing",
+    "es": "Espaciado"
+  },
+  "readerSpacingLines": {
+    "en": "Lines",
+    "es": "Líneas"
+  },
+  "readerSpacingLetters": {
+    "en": "Letters",
+    "es": "Letras"
+  },
+  "readerSpacingWords": {
+    "en": "Words",
+    "es": "Palabras"
+  },
+  "readerSpacingMargins": {
+    "en": "Margins",
+    "es": "Márgenes"
+  },
+  "readerThemeReset": {
+    "en": "Reset theme",
+    "es": "Restablecer tema"
+  },
+  "readerGuideColor": {
+    "en": "Letter color",
+    "es": "Color de la letra"
+  },
+  "readerGuideNone": {
+    "en": "None",
+    "es": "Ninguno"
+  },
+  "readerGuideTheme": {
+    "en": "Theme color",
+    "es": "Color del tema"
+  },
+  "readerGuideLines": {
+    "en": "Lines around the word",
+    "es": "Líneas junto a la palabra"
+  },
+  "readerSizeStep": {
+    "en": "Size %1$d of %2$d",
+    "es": "Tamaño %1$d de %2$d"
+  },
+  "readerBold": {
+    "en": "Bold",
+    "es": "Negrita"
+  },
+  "readerJustify": {
+    "en": "Justify",
+    "es": "Justificar"
+  },
+  "readerBookmarksHighlights": {
+    "en": "Bookmarks & highlights",
+    "es": "Marcadores y subrayados"
+  },
+  "readerMinutesLeftInChapter": {
+    "en": "%1$d min left in chapter",
+    "es": "Quedan %1$d min del capítulo"
+  },
+  "readerFocusFirstTime": {
+    "en": "Tap to start. Swipe to go back.",
+    "es": "Toca para empezar. Desliza para volver atrás."
+  },
+  "readerPagePlace": {
+    "en": "%1$d of %2$d",
+    "es": "%1$d de %2$d"
+  },
+  "readerPageAbout": {
+    "en": "About %1$d of %2$d",
+    "es": "Aprox. %1$d de %2$d"
+  },
+  "readerPagesLeft": {
+    "en": "%1$d pages left in chapter",
+    "es": "Quedan %1$d páginas del capítulo"
+  },
+  "readerPagesLeftAbout": {
+    "en": "About %1$d pages left in chapter",
+    "es": "Quedan unas %1$d páginas del capítulo"
+  },
+  "readerPageLeft": {
+    "en": "1 page left in chapter",
+    "es": "Queda 1 página del capítulo"
+  },
+  "readerPageLast": {
+    "en": "Last page in chapter",
+    "es": "Última página del capítulo"
+  },
+  "readerPageBack": {
+    "en": "Back to page %1$d",
+    "es": "Volver a la página %1$d"
+  },
+  "readerPageNumber": {
+    "en": "Page %1$d",
+    "es": "Página %1$d"
+  },
+  "readerPageScrubber": {
+    "en": "Page in the book",
+    "es": "Página del libro"
+  },
+  "readerContentsBookmarksHint": {
+    "en": "Tap the bookmark at the top to keep a page.",
+    "es": "Toca el marcador de arriba para guardar una página."
+  },
+  "readerContentsHighlightsHint": {
+    "en": "Hold a passage while you read to highlight it.",
+    "es": "Mantén pulsado un pasaje mientras lees para resaltarlo."
+  },
+  "readerBookmarkDeleted": {
+    "en": "Bookmark deleted",
+    "es": "Marcador eliminado"
+  },
+  "readerHighlightDeleted": {
+    "en": "Highlight deleted",
+    "es": "Resaltado eliminado"
   }
 }

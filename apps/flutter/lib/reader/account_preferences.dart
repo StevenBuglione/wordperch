@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../data/reader_account.dart';
 import '../kit.dart';
+import '../ui/expand_mark.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'alert_controls.dart';
@@ -249,6 +250,7 @@ class ReadingLog extends StatelessWidget {
         itemBuilder: (c, i) {
           final e = entries[i];
           return ExpansionTile(
+            trailing: const ExpandMark(),
             title: Text(e['title'] as String),
             subtitle: Text(e['feature'] as String),
             children: [

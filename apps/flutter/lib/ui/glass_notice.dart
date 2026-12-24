@@ -11,10 +11,11 @@ final _active = Expando<OverlayEntry>();
 
 typedef NoticeAction = ({String label, VoidCallback tap});
 
-void showGlassNotice(
+VoidCallback showGlassNotice(
   BuildContext context,
   String label, {
   NoticeAction? action,
+  Duration? stay,
 }) {
   final overlay = Overlay.of(context);
   final tone = Tones.of(
@@ -37,15 +38,24 @@ void showGlassNotice(
   entry = OverlayEntry(
     builder: (_) => ToneScope(
       tone,
-      child: _Notice(label, isLong, route, close, action: action),
+      child: _Notice(label, isLong, route, close, action: action, stay: stay),
     ),
   );
   _active[overlay] = entry;
   overlay.insert(entry);
+  return close;
 }
 
 class _Notice extends StatefulWidget {
-  const _Notice(this.label, this.isLong, this.route, this.close, {this.action});
+  const _Notice(
+    this.label,
+    this.isLong,
+    this.route,
+    this.close, {
+    this.action,
+    this.stay,
+  });
+  final Duration? stay;
   final NoticeAction? action;
   final String label;
   final bool isLong;
@@ -68,7 +78,7 @@ class _NoticeState extends State<_Notice> with SingleTickerProviderStateMixin {
       (_, false) => 20,
       (_, true) => 60,
     };
-    timer = Timer(Duration(seconds: shown), () {
+    timer = Timer(widget.stay ?? Duration(seconds: shown), () {
       unawaited(fade.reverse().whenComplete(widget.close));
     });
     widget.route?.secondaryAnimation?.addStatusListener(leave);
@@ -117,6 +127,7 @@ class _NoticeState extends State<_Notice> with SingleTickerProviderStateMixin {
               type: MaterialType.transparency,
               child: GlassSurface(
                 radius: 24,
+                heavy: true,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 18,

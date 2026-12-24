@@ -23,6 +23,7 @@ import '../domain/reading_pace.dart';
 import '../domain/study_forms.dart';
 import '../domain/text_anchor.dart';
 import '../ui/reader_preferences.dart';
+import 'book_pages.dart';
 import 'chapter_style.dart';
 import 'focus/playback.dart';
 import 'focus/turn_stage.dart';
@@ -207,7 +208,7 @@ class ReadingSession extends ChangeNotifier {
     final turn = ++_fontEpoch;
     pageFamily = null;
     try {
-      final loaded = await fonts?.load(look.get('font') ?? 'newsreader');
+      final loaded = await fonts?.load(look.font);
       if (!_closed && turn == _fontEpoch && loaded != null) {
         pageFamily = loaded;
         notifyListeners();
@@ -295,6 +296,7 @@ class ReadingSession extends ChangeNotifier {
   String get href => edition.chapters[section];
   Timer? _pulse;
   final turns = TurnStage();
+  final holding = ValueNotifier(false);
   final stretch = FocusStretch();
   VoidCallback? onFocusBoundary, onFocusEnd, cancelSeek;
   late final playback = FocusPlayback(
@@ -468,6 +470,48 @@ class ReadingSession extends ChangeNotifier {
     }
   }
 
+  BookPages? _numbered;
+  BookPages get numbered => _numbered ??= BookPages(this);
+  final _near = <int, Future<(String, ChapterStyle?)>>{};
+  Future<(String, ChapterStyle?)> peek(int chapter) {
+    final kept = _near.remove(chapter) ?? _peek(chapter);
+    _near[chapter] = kept;
+    if (_near.length > 3) {
+      final oldest = _near.keys.first;
+      _near.removeWhere((key, _) => key == oldest);
+    }
+    unawaited(_forgetFailed(chapter, kept));
+    return kept;
+  }
+
+  Future<void> _forgetFailed(
+    int chapter,
+    Future<(String, ChapterStyle?)> kept,
+  ) async {
+    try {
+      await kept;
+    } on Object {
+      if (_near[chapter] == kept) _near.removeWhere((key, _) => key == chapter);
+    }
+  }
+
+  Future<(String, ChapterStyle?)> _peek(int chapter) async {
+    final anchor = edition.chapters[chapter], current = book;
+    final local = current == null || editions.saved != null
+        ? null
+        : await downloads?.localText(current, edition, anchor);
+    final source = local ?? await editions.chapter(edition, anchor);
+    List<Json> marks;
+    try {
+      marks = await editions.markup(edition.id, anchor);
+    } on ApiFailure catch (e) {
+      if (!e.unavailable) return (source, null);
+      final copy = await downloads?.cached(_book, edition: edition.id);
+      marks = copy?.marks(anchor) ?? [];
+    }
+    return (source, ChapterStyle(source, marks, href: anchor));
+  }
+
   int _load = 0;
   Future<void> load(int chapter, int at) async {
     pause();
@@ -565,6 +609,19 @@ class ReadingSession extends ChangeNotifier {
     );
     if (key == 'font') unawaited(_loadFont());
     _refreshLook();
+    notifyListeners();
+  }
+
+  void restyle(void Function(ReadingSettings look) edit) {
+    final before = look.font;
+    edit(look);
+    if (look.font != before) unawaited(_loadFont());
+    _refreshLook();
+    notifyListeners();
+  }
+
+  void chooseTurn(PageTurn choice) {
+    look.chooseTurn(choice);
     notifyListeners();
   }
 
@@ -686,6 +743,7 @@ class ReadingSession extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    _numbered?.dispose();
     music?.dispose();
     speaking.dispose();
     _pulse?.cancel();

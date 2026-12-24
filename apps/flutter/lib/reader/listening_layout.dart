@@ -33,23 +33,22 @@ class ListeningMetrics {
         : phone
         ? screenHeight * .025
         : screenHeight * .018;
-    const slider = 44.0, transport = 60.0, modeRow = 48.0;
+    const slider = 44.0, transport = 64.0;
     const headingAndClock = (20 + 19) * 1.26 + 19;
     final reserve = landscape
         ? 0.0
         : phone && !short
         ? slider +
               transport +
-              modeRow +
               headingAndClock * typeScale +
-              gapY * (1 + .46 + 1 + 1.2) +
+              gapY * (1 + .46 + 1) +
               (largeType ? 24 : 12)
         : (short ? 201.0 : 238.0) + gapY * 2 + (largeType ? 48 : 0);
     height = math.max(
       48.0,
       math.min(
         math.min(maxCover, width * (phone && !short ? 1.06 : .99)),
-        h - 44 - reserve,
+        h - (phone ? topBand + foot + 8 : 44) - reserve,
       ),
     );
     horizontal = landscape
@@ -62,10 +61,13 @@ class ListeningMetrics {
   late final bool landscape, phone, short, largeType;
   late final double gapY, height, horizontal;
 
+  static const topBand = 58.0;
+  double get foot => phone ? 48 : 0;
+
   double top(bool question) => landscape
       ? 20
-      : phone && question
-      ? 58
+      : phone
+      ? topBand
       : 38;
 }
 
@@ -109,12 +111,13 @@ class ListeningLayout extends StatelessWidget {
     required this.index,
     required this.top,
     required this.horizontal,
+    this.foot = 0,
     super.key,
   });
 
   final Widget body;
   final Widget? index;
-  final double top, horizontal;
+  final double top, horizontal, foot;
 
   @override
   Widget build(BuildContext context) {
@@ -132,7 +135,7 @@ class ListeningLayout extends StatelessWidget {
               curve: curve,
               start: 0,
               end: split && opened ? paneWidth : 0,
-              bottom: 0,
+              bottom: foot,
               top: top,
               child: Visibility(
                 visible: !opened || split,

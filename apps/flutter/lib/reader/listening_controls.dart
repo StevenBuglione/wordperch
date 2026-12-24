@@ -1,15 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
-import '../ui/glass_menu.dart';
 import '../ui/phone_transport.dart';
-import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'listen_controller.dart';
 import 'listen_options.dart';
 import 'listening_timeline.dart';
 import 'live/clear.dart';
-import 'page_modes.dart';
+import 'page_room.dart';
 
 class ListeningControls extends StatelessWidget {
   const ListeningControls(
@@ -54,7 +52,8 @@ class ListeningControls extends StatelessWidget {
     final fast = motion(context, 180);
     final d = displayOf(context);
     final compact = short || MediaQuery.sizeOf(context).height < 480;
-    final portrait = d.mobile && !d.short && !compact;
+    final cornered = pageMeetsEdges(context);
+    final portrait = cornered && !compact;
     Widget key(
       String label,
       IconData icon,
@@ -71,7 +70,7 @@ class ListeningControls extends StatelessWidget {
                 ? TransportMark.previous
                 : TransportMark.next,
             run,
-            size: portrait ? (play ? 46 : 38) : null,
+            size: portrait ? (play ? 50 : 42) : null,
           )
         : Press(
             label,
@@ -165,7 +164,7 @@ class ListeningControls extends StatelessWidget {
               ],
             ),
           )
-        else ...[
+        else if (!cornered) ...[
           ?bookmark,
           SizedBox.square(
             dimension: 44,
@@ -216,9 +215,9 @@ class ListeningControls extends StatelessWidget {
         SizedBox(height: gapY),
         reveal(
           .69,
-          surface(
+          (cornered ? (Widget row) => row : surface)(
             SizedBox(
-              width: portrait ? 268 : 320,
+              width: portrait ? 296 : 320,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -232,7 +231,7 @@ class ListeningControls extends StatelessWidget {
                       width: d.short || d.panelLayout
                           ? 56
                           : portrait
-                          ? 30
+                          ? 58
                           : 36,
                     ),
                   ),
@@ -247,7 +246,7 @@ class ListeningControls extends StatelessWidget {
                       width: d.short || d.panelLayout
                           ? 56
                           : portrait
-                          ? 30
+                          ? 58
                           : 36,
                     ),
                   ),
@@ -261,45 +260,44 @@ class ListeningControls extends StatelessWidget {
             ),
           ),
         ),
-        SizedBox(
-          height: d.short
-              ? 14
-              : compact
-              ? 6
-              : gapY * 1.2,
-        ),
-        reveal(
-          .86,
-          Stack(
-            alignment: Alignment.center,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  surface(
-                    Builder(
-                      builder: (anchor) => Press(
-                        rate,
-                        () => listenSpeed(anchor, p),
-                        Container(
-                          constraints: BoxConstraints(
-                            minWidth: 48,
-                            maxWidth: portrait ? 68 : double.infinity,
-                          ),
-                          height: 48,
-                          child: Center(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                              ),
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: text(
-                                  p.rate == 1 ? '1×' : rate,
-                                  18,
-                                  weight: FontWeight.w600,
-                                  lines: 1,
-                                  phone: PhoneText.body,
+        if (!cornered) ...[
+          SizedBox(
+            height: d.short
+                ? 14
+                : compact
+                ? 6
+                : gapY * 1.2,
+          ),
+          reveal(
+            .86,
+            Stack(
+              alignment: Alignment.center,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    surface(
+                      Builder(
+                        builder: (anchor) => Press(
+                          rate,
+                          () => listenSpeed(anchor, p),
+                          Container(
+                            constraints: const BoxConstraints(minWidth: 48),
+                            height: 48,
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: text(
+                                    p.rate == 1 ? '1×' : rate,
+                                    18,
+                                    weight: FontWeight.w600,
+                                    lines: 1,
+                                    phone: PhoneText.body,
+                                  ),
                                 ),
                               ),
                             ),
@@ -307,116 +305,41 @@ class ListeningControls extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ),
-                  if (contents case final showIndex?)
-                    surface(
-                      circle(
-                        w.readerContents,
-                        Icons.format_list_bulleted_rounded,
-                        showIndex,
-                        flat: true,
-                        tint: ink,
+                    if (contents case final showIndex?)
+                      surface(
+                        circle(
+                          w.readerContents,
+                          Icons.format_list_bulleted_rounded,
+                          showIndex,
+                          flat: true,
+                          tint: ink,
+                        ),
+                      )
+                    else
+                      SizedBox.square(
+                        dimension: 44,
+                        child: Icon(
+                          Icons.format_list_bulleted_rounded,
+                          color: ink,
+                        ),
                       ),
-                    )
-                  else
-                    SizedBox.square(
-                      dimension: 44,
-                      child: Icon(
-                        Icons.format_list_bulleted_rounded,
-                        color: ink,
-                      ),
-                    ),
-                ],
-              ),
-              if (portrait)
-                LayoutBuilder(
-                  builder: (anchor, bounds) => ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: (bounds.maxWidth - 148).clamp(102, 162),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(child: _ListenMode(p)),
-                        if (p.sleep != 0) const SizedBox(width: 6),
-                        if (p.sleep != 0) surface(_sleep(p, anchor)),
-                      ],
-                    ),
-                  ),
-                )
-              else if (p.sleep != 0)
-                surface(_sleep(p, null)),
-            ],
+                  ],
+                ),
+                if (p.sleep != 0) surface(_sleep(p)),
+              ],
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
 
-  Widget _sleep(ListenController p, BuildContext? row) => Builder(
+  Widget _sleep(ListenController p) => Builder(
     builder: (anchor) => circle(
       anchor.words.readerListenSleepTimer,
       Icons.bedtime_outlined,
-      () => listenSleep(
-        row ?? anchor,
-        p,
-        origin: AlignmentDirectional.bottomCenter,
-      ),
+      () => listenSleep(anchor, p, origin: AlignmentDirectional.bottomCenter),
       flat: true,
     ),
   );
-}
-
-class _ListenMode extends StatelessWidget {
-  const _ListenMode(this.player);
-  final ListenController player;
-  @override
-  Widget build(BuildContext context) {
-    final w = context.words;
-    return GlassSurface(
-      overArtwork: true,
-      child: Press(
-        w.clientReadingMode,
-        () async {
-          await showGlassPopover<void>(
-            context,
-            dismiss: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-            origin: AlignmentDirectional.center,
-            width: 316,
-            builder: (menu) => Padding(
-              padding: const EdgeInsets.all(5),
-              child: PageModes(
-                player.r,
-                () => Navigator.pop(menu),
-                embedded: true,
-              ),
-            ),
-          );
-        },
-        SizedBox(
-          width: 108,
-          height: 48,
-          child: Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 4,
-                children: [
-                  text(
-                    w.settingsListen,
-                    16,
-                    bold: true,
-                    lines: 1,
-                    phone: PhoneText.body,
-                  ),
-                  const WpGlyph(Icons.expand_more, size: 17),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../haptics.dart';
 import '../motion.dart';
 import '../typography.dart';
+import '../wp_glyph.dart';
 import 'mind_kit.dart';
 import 'models.dart';
 import 'recap.dart';
@@ -158,7 +159,7 @@ class EssaySheet extends StatelessWidget {
                         Row(
                           spacing: 5,
                           children: [
-                            const Icon(
+                            const WpGlyph(
                               Icons.link_rounded,
                               size: 15,
                               color: Color(0xffb14a34),

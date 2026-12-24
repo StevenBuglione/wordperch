@@ -33,7 +33,7 @@ PY
 }
 case "${1:-help}" in
   prepare) prepare ;;
-  check) prepare; python3 "$root/tools/i18n/flutter_catalog.py" --check; dart format --output=none --set-exit-if-changed $(find lib tool test -name '*.dart' ! -name '*.g.dart'); python3 "$root/tools/dev/dart-lints"; dart run tool/layers.dart; dart run tool/glass.dart; dart run tool/haptics.dart; flutter test --no-pub --exclude-tags impeller; flutter test --no-pub --enable-impeller --run-skipped --tags impeller $(grep -rlF "@Tags(['impeller'])" test) ;;
+  check) prepare; python3 "$root/tools/i18n/flutter_catalog.py" --check; dart format --output=none --set-exit-if-changed $(find lib tool test -name '*.dart' ! -name '*.g.dart'); python3 "$root/tools/dev/dart-lints"; dart run tool/layers.dart; dart run tool/glass.dart; dart run tool/symbols.dart; dart run tool/haptics.dart; flutter test --no-pub --exclude-tags impeller; flutter test --no-pub --enable-impeller --run-skipped --tags impeller $(grep -rlF "@Tags(['impeller'])" test) ;;
   dev)
     prepare
     export CHROME_EXECUTABLE="${CHROME_EXECUTABLE:-$(command -v chromium || command -v google-chrome || true)}"
