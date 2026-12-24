@@ -67,13 +67,12 @@ void drawAsk(SymbolPen pen) => pen.trace(
   'C3.7 15.4 2.8 13.4 2.8 11.2C2.8 6.8 6.6 3.4 12 3.4Z',
 );
 
-void drawTalk(SymbolPen pen) {
-  drawAsk(pen);
-  pen
-    ..line(8, 10.1, 8, 12.3)
-    ..line(12, 7.9, 12, 14.5)
-    ..line(16, 10.1, 16, 12.3);
-}
+void drawTalk(SymbolPen pen) => pen
+  ..line(3, 9.8, 3, 14.2)
+  ..line(7.5, 6.4, 7.5, 17.6)
+  ..line(12, 3.2, 12, 20.8)
+  ..line(16.5, 7.6, 16.5, 16.4)
+  ..line(21, 9.8, 21, 14.2);
 
 void _notesBeside(SymbolPen pen, double from) => pen
   ..line(from, 7, 20.8, 7)
