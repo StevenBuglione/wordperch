@@ -277,6 +277,7 @@ class SettingsHeading extends StatelessWidget {
       weight: FontWeight.w600,
       tracking: -.12,
       lines: 2,
+      optical: true,
       align: TextAlign.center,
     );
     final label = BarTitle(

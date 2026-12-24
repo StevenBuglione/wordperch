@@ -17,7 +17,9 @@ class TitleCapsule extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Align(
           widthFactor: 1,
-          child: BarTitle(text(title, 17, weight: FontWeight.w600, lines: 1)),
+          child: BarTitle(
+            text(title, 17, weight: FontWeight.w600, lines: 1, optical: true),
+          ),
         ),
       ),
     ),
