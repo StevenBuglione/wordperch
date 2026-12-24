@@ -74,12 +74,15 @@ class _PhoneTabsState extends State<PhoneTabs>
     vsync: this,
     value: widget.chosen < 0 ? 0 : 1,
   );
-  late final held = AnimationController.unbounded(vsync: this);
+  late final held = AnimationController.unbounded(vsync: this)
+    ..addListener(_risen);
+  bool letGo = false;
   int? pointer;
   bool dragging = false;
   List<double> _labels = const [0];
   final under = ValueNotifier<double?>(null);
-  late final _barHold = GlassHold(this), _searchHold = GlassHold(this);
+  late final _barHold = GlassHold(this, finishes: true),
+      _searchHold = GlassHold(this, finishes: true);
   GroundView? _view;
   Rect? _chosen;
   Duration? _seen;
@@ -162,6 +165,7 @@ class _PhoneTabsState extends State<PhoneTabs>
   void _touch(PointerDownEvent event, double width) {
     if (widget.chosen < 0 || pointer != null) return;
     pointer = event.pointer;
+    letGo = false;
     crossed = _at(event.localPosition.dx, width).round();
     held.spring(1, UiSpring.touch, still: still);
     place.spring(crossed.toDouble(), UiSpring.press, still: still);
@@ -171,7 +175,11 @@ class _PhoneTabsState extends State<PhoneTabs>
     if (event.pointer != pointer) return;
     pointer = null;
     if (dragging) return;
-    held.spring(0, UiSpring.slide, still: still);
+    if (still || held.peaked) {
+      held.spring(0, UiSpring.slide, still: still);
+    } else {
+      letGo = true;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || dragging || pointer != null || widget.chosen < 0) return;
       if (crossed == widget.chosen) return;
@@ -179,9 +187,16 @@ class _PhoneTabsState extends State<PhoneTabs>
     });
   }
 
+  void _risen() {
+    if (!letGo || !held.peaked) return;
+    letGo = false;
+    held.spring(0, UiSpring.slide, still: false);
+  }
+
   void _begin(DragStartDetails event, double width) {
     if (widget.chosen < 0) return;
     dragging = true;
+    letGo = false;
     held.spring(1, UiSpring.touch, still: still);
     place.spring(
       _at(event.localPosition.dx, width),

@@ -5,6 +5,7 @@ import 'adaptive.dart';
 import 'glass_hold.dart';
 import 'glass_pane.dart';
 import 'ground_sheet.dart';
+import 'motion.dart';
 import 'tones.dart';
 
 export 'glass_pane.dart' show GlassGroup;
@@ -36,11 +37,72 @@ class GlassSurface extends StatefulWidget {
   State<GlassSurface> createState() => _GlassSurfaceState();
 }
 
+abstract interface class MenuSource {
+  Rect placeIn(RenderBox overlay);
+  void become(Animation<double> menu, Future<void> gone);
+
+  static MenuSource? of(BuildContext trigger) {
+    final above = trigger.findAncestorStateOfType<_GlassSurfaceState>();
+    if (above != null) return above._small ? above : null;
+    if (!_fits(trigger.size)) return null;
+    _GlassSurfaceState? found;
+    void look(Element element) {
+      if (found != null) return;
+      if (element case StatefulElement(state: final _GlassSurfaceState glass)) {
+        found = glass;
+      } else {
+        element.visitChildren(look);
+      }
+    }
+
+    (trigger as Element).visitChildren(look);
+    return found != null && found!._small ? found : null;
+  }
+
+  static bool _fits(Size? size) =>
+      size != null && size.shortestSide <= 64 && size.longestSide <= 110;
+}
+
 class _GlassSurfaceState extends State<GlassSurface>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin
+    implements MenuSource {
   final _light = ValueNotifier<GlassTouch?>(null);
   GlassHold? _held;
   int? _pointer;
+  MenuGrowth? _menu;
+  bool _glass = false;
+
+  bool get _small => _glass && MenuSource._fits(context.size);
+
+  @override
+  Rect placeIn(RenderBox overlay) {
+    final box = context.findRenderObject()! as RenderBox;
+    return MatrixUtils.transformRect(
+      box.getTransformTo(overlay),
+      Offset.zero & box.size,
+    );
+  }
+
+  @override
+  void become(Animation<double> menu, Future<void> gone) {
+    _leave();
+    final growth = MenuGrowth(menu)..addStatusListener(_returned);
+    setState(() => _menu = growth);
+    gone.whenComplete(() {
+      if (mounted && _menu == growth) setState(_leave);
+    }).ignore();
+  }
+
+  void _returned(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed) setState(_leave);
+  }
+
+  void _leave() {
+    _menu
+      ?..removeStatusListener(_returned)
+      ..dispose();
+    _menu = null;
+  }
 
   void _end(PointerEvent event) {
     if (_pointer != event.pointer) return;
@@ -57,6 +119,7 @@ class _GlassSurfaceState extends State<GlassSurface>
   @override
   void dispose() {
     _pointer = null;
+    _leave();
     _held?.dispose();
     _light.dispose();
     super.dispose();
@@ -68,7 +131,9 @@ class _GlassSurfaceState extends State<GlassSurface>
     final phone = displayOf(context).mobile;
     final radius = widget.radius;
     final corners = BorderRadius.circular(radius);
-    if (phone && (OnGlass.of(context) || FloatingControls._absent(context))) {
+    _glass =
+        phone && !OnGlass.of(context) && !FloatingControls._absent(context);
+    if (phone && !_glass) {
       return DecoratedBox(
         decoration: ShapeDecoration(
           shape: RoundedSuperellipseBorder(
@@ -94,13 +159,27 @@ class _GlassSurfaceState extends State<GlassSurface>
       child: phone ? Groundless(child: widget.child) : widget.child,
     );
     if (amount < 1) inside = Opacity(opacity: amount, child: inside);
+    final menu = _menu;
+    inside = AnimatedBuilder(
+      animation: menu ?? kAlwaysCompleteAnimation,
+      child: inside,
+      builder: (_, child) => Opacity(opacity: menu?.button ?? 1, child: child),
+    );
     return GlassPane(
       shapes: (size) {
         final rest = Offset.zero & size, now = hold.place(rest);
         return [GlassShape(now, radius * now.shortestSide / rest.shortestSide)];
       },
-      motion: hold.motion,
-      presence: () => amount,
+      motion: menu == null
+          ? hold.motion
+          : Listenable.merge([hold.motion, menu]),
+      presence: () => menu == null
+          ? amount
+          : still
+          ? amount * (1 - menu.parent.value)
+          : menu.home
+          ? amount
+          : 0,
       touch: _light,
       child: OnGlass(
         child: Listener(

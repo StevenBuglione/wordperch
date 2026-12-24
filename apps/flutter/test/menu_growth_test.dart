@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/ui/glass_pane.dart';
 import 'package:wordperch_playground/ui/growing_glass.dart';
 
 import 'support/phone_tour.dart';
@@ -64,6 +66,46 @@ void main() {
       await tester.tap(find.text('Title').hitTestable());
       await tour.settle();
       expect(find.byType(GrowingGlass), findsNothing);
+    });
+  });
+
+  testWidgets('a button turns into its menu and comes back', (tester) async {
+    await menu(tester, (tour, glass, taps) async {
+      final button = glass();
+      double left() {
+        final found = find
+            .byType(GlassPane)
+            .evaluate()
+            .where(
+              (pane) =>
+                  tester.getRect(find.byElementPredicate((e) => e == pane)) ==
+                  button,
+            );
+        return (found.first.widget as GlassPane).presence!();
+      }
+
+      await tour.settle();
+      final open = glass();
+      expect(open.top, closeTo(button.top, 1));
+      expect(open.right, closeTo(button.right, 1));
+      expect(left(), 0);
+      expect(
+        ModalRoute.of(tester.element(find.byType(GrowingGlass)))!.barrierColor,
+        Colors.transparent,
+      );
+      await tester.tapAt(const Offset(40, 700));
+      await tour.settle();
+      expect(left(), 1);
+
+      await tester.tap(
+        find.bySemanticsLabel(RegExp('^More filters')).hitTestable().first,
+      );
+      await tour.settle();
+      expect(left(), 0);
+      final route = ModalRoute.of(tester.element(find.byType(GrowingGlass)))!;
+      route.navigator!.removeRoute(route);
+      await tour.settle();
+      expect(left(), 1);
     });
   });
 

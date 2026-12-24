@@ -5,14 +5,18 @@ import '../domain/glass_press.dart';
 import 'motion.dart';
 
 class GlassHold {
-  GlassHold(TickerProvider ticker)
+  GlassHold(TickerProvider ticker, {this.finishes = false})
     : _lift = AnimationController.unbounded(vsync: ticker),
       _across = AnimationController.unbounded(vsync: ticker),
-      _down = AnimationController.unbounded(vsync: ticker);
+      _down = AnimationController.unbounded(vsync: ticker) {
+    if (finishes) _lift.addListener(_risen);
+  }
 
+  final bool finishes;
   final AnimationController _lift, _across, _down;
   late final Listenable motion = Listenable.merge([_lift, _across, _down]);
   int? _pointer;
+  bool _letGo = false;
   Offset _from = Offset.zero;
 
   bool get rests => _lift.value == 0 && _across.value == 0 && _down.value == 0;
@@ -21,6 +25,7 @@ class GlassHold {
     if (_pointer != null) return;
     _pointer = event.pointer;
     _from = event.position;
+    _letGo = false;
     if (!still) _lift.spring(1, UiSpring.touch, still: false);
   }
 
@@ -33,8 +38,18 @@ class GlassHold {
     if (event.pointer != _pointer) return;
     _pointer = null;
     if (rests && !_lift.isAnimating) return;
-    _lift.spring(0, UiSpring.release, still: false);
     _pull(Offset.zero, UiSpring.release);
+    if (finishes && !_lift.peaked) {
+      _letGo = true;
+    } else {
+      _lift.spring(0, UiSpring.release, still: false);
+    }
+  }
+
+  void _risen() {
+    if (!_letGo || !_lift.peaked) return;
+    _letGo = false;
+    _lift.spring(0, UiSpring.release, still: false);
   }
 
   void _pull(Offset to, SpringDescription feel) {
