@@ -32,11 +32,12 @@ void main() {
   final binding = SteadyTestBinding.ensureInitialized();
   setUpAll(PhoneTour.loadFonts);
 
-  for (final (name, behind, words) in [
-    ('Server name', 'People', ['Server name', 'Name', 'Save', 'Cancel']),
+  for (final (name, behind, helped, words) in [
+    ('Server name', 'People', true, ['Server name', 'Name', 'Save', 'Cancel']),
     (
       'Updates, asking first',
       'Update now',
+      false,
       ['Update to WordPerch 0.2.0', 'Update', 'Cancel'],
     ),
   ]) {
@@ -72,7 +73,7 @@ void main() {
       expect(read['PAPER']!.$2, read['DARK']!.$2);
       expect(
         again['PAPER'],
-        greaterThan(0),
+        helped ? greaterThan(0) : 0,
         reason:
             'Flutter finished the frame by itself. If it now has the fix from '
             'flutter/flutter#192724, delete SteadySemantics.',
