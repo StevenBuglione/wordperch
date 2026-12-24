@@ -112,6 +112,31 @@ void main() {
     });
   });
 
+  testWidgets('the choices are built a frame after the tap', (tester) async {
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      await tour.steps(['Library', 'Books']);
+      final button = find
+          .bySemanticsLabel(RegExp('^More filters'))
+          .hitTestable()
+          .first;
+      final place = tester.getRect(button);
+      await tester.tap(button);
+      await tester.pump();
+      final menu = find.byType(GrowingGlass);
+      Rect glass() => tester
+          .widget<GrowingGlass>(menu)
+          .shape(tester.getSize(menu))
+          .outerRect
+          .shift(tester.getTopLeft(menu));
+      expect(glass(), rectMoreOrLessEquals(place, epsilon: .01));
+      expect(find.text('Author'), findsNothing);
+      await tester.pump();
+      expect(glass(), rectMoreOrLessEquals(place, epsilon: .01));
+      expect(find.text('Author'), findsOneWidget);
+      await tour.settle();
+    });
+  });
+
   testWidgets('a button turns into its menu and comes back', (tester) async {
     await menu(tester, (tour, glass, taps) async {
       final button = glass();
