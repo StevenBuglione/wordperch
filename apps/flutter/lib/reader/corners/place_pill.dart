@@ -48,7 +48,7 @@ class PlacePill extends StatefulWidget {
 }
 
 class _PlacePillState extends State<PlacePill> {
-  static const _titleSize = 14.0, _underSize = 12.5, _line = 1.25;
+  static const _line = 1.25;
   static const _most = 1.35, _side = 16.0;
   final _face = GlobalKey();
 
@@ -229,7 +229,7 @@ class _PlacePillState extends State<PlacePill> {
     final chapter = chapterShort(context.words, r);
     final ink = Tones.of(context).ink;
     final under = type(
-      _underSize,
+      PhoneText.note.size,
       height: _line,
       color: QuietCapsule.ink(Tones.of(context)),
     ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
@@ -248,7 +248,7 @@ class _PlacePillState extends State<PlacePill> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: type(
-                  _titleSize,
+                  PhoneText.note.size,
                   weight: FontWeight.w600,
                   height: _line,
                   tracking: -.1,

@@ -5,11 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/domain/page_theme.dart';
 import 'package:wordperch_playground/reader/chapter_end.dart';
 import 'package:wordperch_playground/reader/corners/capsule.dart';
+import 'package:wordperch_playground/reader/corners/place_pill.dart';
 import 'package:wordperch_playground/reader/finished_book.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
+import 'package:wordperch_playground/ui/glass_surface.dart';
 import 'package:wordperch_playground/ui/notebook/visuals/look.dart';
 
 import 'support/phone_tour.dart';
@@ -33,6 +35,11 @@ class _Calls {
     },
   };
 }
+
+final pill = find.descendant(
+  of: find.byType(PlacePill),
+  matching: find.byType(GlassSurface),
+);
 
 void main() {
   setUpAll(PhoneTour.loadFonts);
@@ -88,7 +95,8 @@ void main() {
         r.seek(r.pages.current!.page(r.text.length).start);
         await tour.settle(60);
         expect(find.byType(ChapterEnd), findsNothing);
-        expect(find.byType(QuietCapsule), findsNWidgets(2));
+        expect(find.byType(QuietCapsule), findsOneWidget);
+        expect(pill, findsOneWidget);
 
         await r.load(r.edition.chapters.length - 1, 0);
         await tour.settle(60);
@@ -100,6 +108,7 @@ void main() {
         expect(find.text('The End').hitTestable(), findsOneWidget);
         await showControls(tour);
         expect(find.byType(QuietCapsule), findsNothing);
+        expect(pill, findsNothing);
 
         for (final leave in [
           () => tap(tour, ahead),
@@ -123,7 +132,8 @@ void main() {
         expect(r.offset, last);
         expect(find.text('The End').hitTestable(), findsNothing);
         await showControls(tour);
-        expect(find.byType(QuietCapsule), findsNWidgets(2));
+        expect(find.byType(QuietCapsule), findsOneWidget);
+        expect(pill, findsOneWidget);
 
         await tap(tour, ahead);
         expect(find.byType(FinishedBook), findsNothing);
