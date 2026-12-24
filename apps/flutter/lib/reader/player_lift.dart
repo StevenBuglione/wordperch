@@ -4,7 +4,9 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/faded_picture.dart';
 import 'artwork.dart';
+import 'held_bar.dart';
 import 'library_session.dart';
 import 'listening_controls.dart';
 import 'listening_dock.dart';
@@ -118,7 +120,7 @@ class _PlayerLift extends State<PlayerLift>
                   width: frame.width,
                   height: frame.height,
                   child: IgnorePointer(
-                    child: _LiftedPlayer(
+                    child: LiftedPlayer(
                       widget.session,
                       widget.item,
                       frame: frame,
@@ -135,13 +137,16 @@ class _PlayerLift extends State<PlayerLift>
   );
 }
 
-class _LiftedPlayer extends StatelessWidget {
-  const _LiftedPlayer(
+class LiftedPlayer extends StatelessWidget {
+  const LiftedPlayer(
     this.session,
     this.item, {
     required this.frame,
     required this.collapse,
+    this.held,
+    super.key,
   });
+  final HeldLift? held;
   final LibrarySession session;
   final ListeningItem item;
   final Rect frame;
@@ -169,8 +174,14 @@ class _LiftedPlayer extends StatelessWidget {
       .49,
       curve: Curves.easeInOut,
     ).transform(lift);
-    final radius = math.min(24 + spread * 14, frame.top * .22);
+    final carried = held?.carried ?? 1;
+    final radius = held?.corner ?? math.min(24 + spread * 14, frame.top * .22);
     final player = item.player;
+    final around = Tones.of(context);
+    final night = around == Tones.contrast ? around : Tones.phoneDark;
+    final ink = held == null
+        ? Color.lerp(around.ink, night.ink, reveal)!
+        : night.ink;
     return ExcludeSemantics(
       child: ExcludeFocus(
         child: ListenableBuilder(
@@ -178,7 +189,7 @@ class _LiftedPlayer extends StatelessWidget {
           builder: (context, _) => Stack(
             fit: StackFit.expand,
             children: [
-              if (reveal < 1)
+              if (reveal < 1 && held == null)
                 GlassSurface.dock(
                   radius: radius,
                   child: const SizedBox.expand(),
@@ -194,14 +205,17 @@ class _LiftedPlayer extends StatelessWidget {
                       width: screen.width,
                       height: screen.height,
                       child: Opacity(
-                        opacity: reveal,
-                        child: BookLight(
-                          session,
-                          item.book,
-                          dim: .09,
-                          immersive: true,
-                          playing: player.playing,
-                          const SizedBox.expand(),
+                        opacity: reveal * carried,
+                        child: ToneScope(
+                          night,
+                          child: BookLight(
+                            session,
+                            item.book,
+                            dim: .09,
+                            immersive: true,
+                            playing: player.playing,
+                            const SizedBox.expand(),
+                          ),
                         ),
                       ),
                     ),
@@ -216,28 +230,34 @@ class _LiftedPlayer extends StatelessWidget {
                         spread: spread,
                         expanded: expanded,
                         lift: lift,
+                        held: held,
                       ),
                       children: [
                         LayoutId(
                           id: LiftPart.controls,
-                          child: ListeningControls.lifting(
-                            player,
-                            title: item.book.title,
-                            short: layout.short,
-                            gapY: layout.gapY,
-                            expanded: expanded,
-                            lift: lift,
-                            collapse: collapse,
-                            hasBookmarks: !session.offline,
+                          child: _Inked(
+                            held == null ? ink : null,
+                            shown: const Interval(.35, 1).transform(carried),
+                            tones: night,
+                            child: ListeningControls.lifting(
+                              player,
+                              title: item.book.title,
+                              short: layout.short,
+                              gapY: layout.gapY,
+                              expanded: expanded,
+                              lift: lift,
+                              collapse: collapse,
+                              hasBookmarks: !session.offline,
+                            ),
                           ),
                         ),
                         LayoutId(
                           id: LiftPart.grip,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: Tones.of(
-                                context,
-                              ).ink.withValues(alpha: .42 * spread * expanded),
+                              color: ink.withValues(
+                                alpha: .42 * spread * expanded,
+                              ),
                               borderRadius: BorderRadius.circular(9),
                             ),
                           ),
@@ -266,6 +286,33 @@ class _LiftedPlayer extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _Inked extends StatelessWidget {
+  const _Inked(
+    this.ink, {
+    required this.shown,
+    required this.tones,
+    required this.child,
+  });
+  final Color? ink;
+  final double shown;
+  final Tones tones;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final drawn = ToneScope(tones, child: child);
+    return FadedPicture(
+      shown,
+      child: ink == null
+          ? drawn
+          : ColorFiltered(
+              colorFilter: ColorFilter.mode(ink!, BlendMode.modulate),
+              child: drawn,
+            ),
     );
   }
 }

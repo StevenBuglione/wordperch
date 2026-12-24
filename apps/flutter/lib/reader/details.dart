@@ -496,6 +496,7 @@ class _BookDetails extends State<BookDetails> {
         Icons.more_horiz,
         () => menu(anchor),
         flat: true,
+        menu: true,
       ),
     ),
   );

@@ -111,6 +111,7 @@ class HighlightFilters extends StatelessWidget {
                   label,
                   () => open(anchor),
                   chosen ? content : GlassSurface(child: content),
+                  menu: true,
                 ),
               );
             },

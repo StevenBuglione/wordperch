@@ -141,7 +141,7 @@ class _FeedbackActions extends StatelessWidget {
                   ],
                 );
                 if (result != null && anchor.mounted) await mark(result);
-              }),
+              }, menu: true),
         ),
       ],
     );

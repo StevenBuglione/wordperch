@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart' show Json;
 import '../../data/bookmarks.dart';
 import '../../data/notes.dart';
+import '../../data/reading_settings.dart' show ReadingWay;
 import '../../domain/book_outline.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
@@ -29,14 +30,16 @@ typedef ContentsActs = ({
   Future<bool> Function(BuildContext context, Annotation note)? write,
 });
 
-Future<(int, int)?> showContents(
+typedef ContentsPlace = (int section, int offset, ReadingWay? way);
+
+Future<ContentsPlace?> showContents(
   BuildContext context,
   ReadingSession r,
   Places places, {
   required bool offline,
   required ContentsTab tab,
   required ContentsActs acts,
-}) => showReaderSheet<(int, int)>(
+}) => showReaderSheet<ContentsPlace>(
   context: context,
   backgroundColor: Colors.transparent,
   barrierColor: const Color(0x52000000),
@@ -229,8 +232,8 @@ class _ContentsSheetState extends State<ContentsSheet> {
   Color _ground(BuildContext context) =>
       ReadingPanel.groundOf(r, context, Tones.of(context));
 
-  void _go(int section, int offset) =>
-      Navigator.pop(context, (section, offset));
+  void _go(int section, int offset, [ReadingWay? way]) =>
+      Navigator.pop(context, (section, offset, way));
 
   @override
   Widget build(BuildContext context) {
@@ -371,6 +374,13 @@ class _ContentsSheetState extends State<ContentsSheet> {
           row.title,
           _pageOf(row) ?? _minutes(context, rows, row),
           () => _go(row.section, row.offset),
+          read: () => _go(
+            row.section,
+            row.offset,
+            r.listening ? ReadingWay.page : null,
+          ),
+          listen: () => _go(row.section, row.offset, ReadingWay.listen),
+          ground: _ground(context),
           current: i == here,
           depth: row.depth,
           done: r.completed.contains(r.edition.chapters[row.section]),

@@ -33,6 +33,7 @@ class PhoneChoice<T> extends StatelessWidget {
     label,
     value: values[current] ?? fallback,
     disclosure: !local,
+    menu: local,
     trailing: local
         ? WpGlyph(
             Icons.unfold_more,

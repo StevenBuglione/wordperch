@@ -52,6 +52,7 @@ class PhoneQuizLength extends StatelessWidget {
           ],
         ),
       ),
+      menu: true,
       grow: false,
     );
   }

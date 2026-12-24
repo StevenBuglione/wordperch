@@ -13,6 +13,7 @@ import 'i18n/language.dart';
 import 'library_session.dart';
 import 'note_list.dart';
 import 'notebook_index.dart';
+import 'notes/hold.dart';
 import 'page_top.dart';
 
 class NoteSearch extends StatelessWidget {
@@ -106,6 +107,7 @@ class NoteBrowser extends StatelessWidget {
     required this.focus,
     required this.open,
     required this.peek,
+    this.hold,
     required this.tag,
     this.chosen,
     this.leading,
@@ -118,6 +120,7 @@ class NoteBrowser extends StatelessWidget {
   final Widget? leading;
   final bool split;
   final Json? focus;
+  final NoteHold? hold;
   final ValueChanged<Json> open, peek;
   final ValueChanged<String> tag;
 
@@ -290,6 +293,7 @@ class NoteBrowser extends StatelessWidget {
               ],
             ),
           ),
+          menu: true,
         ),
       ),
     );
@@ -333,6 +337,7 @@ class NoteBrowser extends StatelessWidget {
     Widget notes(Widget? above) => NoteList(
       index,
       open,
+      hold: hold,
       session: session,
       chosen: chosen,
       leading: waiting == 0 && reviews == 0 && above == null

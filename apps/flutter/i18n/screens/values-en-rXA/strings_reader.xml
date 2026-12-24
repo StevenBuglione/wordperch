@@ -452,4 +452,11 @@
     <string name="reader_place_closest_chapter">⟦Çļöšéšţ îñ ţĥîš éđîţîöñ, Çĥåþţéŕ %1$s ŏñé ţŵŏ ţĥ⟧</string>
     <string name="reader_place_no_match">⟦Ñöţĥîñĝ çļöšé ţö îţ îš îñ ţĥîš éđîţîöñ. ŏñé ţŵŏ ţĥŕé⟧</string>
     <string name="reader_place_other_edition">⟦Ýöûŕ þļåçé ŵåš îñ åñöţĥéŕ éđîţîöñ. ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="reader_hold_minutes_left">⟦%1$s ɱîñ ļéƒţ ŏñé⟧</string>
+    <string name="reader_hold_almost">⟦Ûñđéŕ å ɱîñûţé ļéƒţ ŏñé ţŵ⟧</string>
+    <string name="reader_hold_bookmark">⟦Ɓööķɱåŕķ ţĥîš þļåçé ŏñé ţŵ⟧</string>
+    <string name="reader_hold_choices">⟦Çĥöîçéš ƒöŕ %1$s ŏñé⟧</string>
+    <string name="reader_hold_open">⟦Öþéñ %1$s ŏñ⟧</string>
+    <string name="reader_hold_read">⟦Ŕéåđ ƒŕöɱ ĥéŕé ŏñé⟧</string>
+    <string name="reader_hold_listen">⟦Ļîšţéñ ƒŕöɱ ĥéŕé ŏñé ţ⟧</string>
 </resources>
