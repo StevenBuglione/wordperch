@@ -92,6 +92,12 @@ pub trait States<D: Db> {
         edition: Option<&str>,
         live: Option<LivePlace<'_>>,
     ) -> Result<Option<LibraryProgress>, D::Error>;
+    fn library_standing(
+        db: &D::Conn,
+        principal: &str,
+        book: &str,
+        edition: Option<&str>,
+    ) -> Result<Option<LibraryProgress>, D::Error>;
     fn only_chapter(db: &D::Conn, connection: &str, book: &str) -> Result<Option<String>, D::Error>;
     fn keep_only_chapter(db: &D::Conn, connection: &str, book: &str, chapter: &str) -> Result<(), D::Error>;
     fn keep_library_place(

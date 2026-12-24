@@ -62,6 +62,14 @@ fn prepared(db: &Connection, book: &str, version: &str, lengths: impl IntoIterat
     edition
 }
 
+fn opened(db: &Connection, book: &str, edition: &str, at: i64) {
+    db.execute(
+        "INSERT OR REPLACE INTO reader_open_edition(principal_id,book_id,edition_id,opened_at) VALUES('ann',?,?,?)",
+        rusqlite::params![book, edition, at],
+    )
+    .unwrap();
+}
+
 fn uneven() -> impl Iterator<Item = usize> {
     std::iter::repeat_n(10, 10)
         .chain(std::iter::repeat_n(1_000, 20))
@@ -107,6 +115,7 @@ fn every_screen_gives_the_percentage_of_the_text_before_the_opening_place() {
     let db = library();
     reading(&db, "lantern", 16, "2026-12-01T10:00:00");
     let edition = prepared(&db, "lantern", "wp-epub-text-1", uneven());
+    opened(&db, "lantern", &edition, 5);
     let known = progress(&db, "lantern", Some(&edition));
     assert_eq!(at(&known), ("c16", 0));
     assert_eq!(known.percent, 30, "the library's own share is 40");
@@ -122,10 +131,39 @@ fn every_screen_gives_the_percentage_of_the_text_before_the_opening_place() {
 }
 
 #[test]
+fn text_prepared_without_an_opening_changes_nothing_shown() {
+    let db = library();
+    reading(&db, "lantern", 16, "2026-12-01T10:00:00");
+    let before = listed(&db, "lantern");
+    let standing = |edition: Option<&str>| {
+        Library::library_standing(&db, "ann", "lantern", edition)
+            .unwrap()
+            .unwrap()
+    };
+    let unprepared = standing(None);
+    let edition = prepared(&db, "lantern", "wp-epub-text-1", uneven());
+    for at in [None, Some(0)] {
+        if let Some(at) = at {
+            opened(&db, "lantern", &edition, at);
+        }
+        let now = listed(&db, "lantern");
+        assert_eq!(
+            (now.status, now.percent, now.started_in.as_deref(), now.estimate),
+            (before.status, before.percent, Some("Kavita"), false)
+        );
+        assert_eq!(standing(Some(&edition)), unprepared);
+    }
+    opened(&db, "lantern", &edition, 5);
+    assert_eq!(standing(Some(&edition)), progress(&db, "lantern", Some(&edition)));
+    assert_eq!((listed(&db, "lantern").percent, unprepared.percent), (30, 40));
+}
+
+#[test]
 fn a_page_of_a_pdf_is_the_same_page_and_the_nearest_chapter_when_its_pages_are_not_known() {
     let db = library();
     reading(&db, "harbour", 41, "2026-12-01T10:00:00");
     let edition = prepared(&db, "harbour", "wp-pdf-text-2", [100, 6_000, 1_000]);
+    opened(&db, "harbour", &edition, 5);
     assert_eq!(at(&progress(&db, "harbour", Some(&edition))), ("c1", 0));
     for page in 0..100 {
         db.execute(
@@ -173,6 +211,7 @@ fn a_place_heard_while_opening_is_kept_and_other_screens_read_the_same_one() {
         "working out a place keeps nothing"
     );
 
+    opened(&db, "lantern", &edition, 5);
     Library::keep_library_place(&db, "ann", "lantern", "11", live).unwrap();
     assert_eq!(progress(&db, "lantern", Some(&edition)), opening);
     assert_eq!(listed(&db, "lantern").percent, opening.percent);

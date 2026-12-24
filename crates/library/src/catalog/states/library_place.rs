@@ -144,6 +144,28 @@ pub(crate) fn library_progress(
     }
 }
 
+pub(crate) fn opened_here(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<bool> {
+    db.query_row_cached(
+        "SELECT EXISTS(SELECT 1 FROM reader_open_edition WHERE principal_id=?1 AND opened_at>0 AND book_id IN (
+             SELECT ?2 UNION SELECT alias FROM work_alias WHERE work_id=?2 UNION SELECT work_id FROM work_alias WHERE alias=?2))",
+        [principal, book],
+        |r| r.get(0),
+    )
+}
+
+pub(crate) fn library_standing(
+    db: &Connection,
+    principal: &str,
+    book: &str,
+    edition: Option<&str>,
+) -> rusqlite::Result<Option<LibraryProgress>> {
+    let edition = match edition {
+        Some(edition) if opened_here(db, principal, book)? => Some(edition),
+        _ => None,
+    };
+    library_progress(db, principal, book, edition, None)
+}
+
 pub(super) fn located(db: &Connection, edition: Option<&str>, kept: Kept) -> rusqlite::Result<LibraryProgress> {
     let at = kept.at();
     let found = match edition {

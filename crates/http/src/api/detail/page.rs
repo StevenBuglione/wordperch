@@ -427,7 +427,7 @@ fn library_progress<S: Services>(
         return Ok(());
     }
     let edition = summary.map(|s| s.edition.as_str());
-    let Some(progress) = S::LibraryCatalogStates::library_progress(tx, principal, id, edition, None)? else {
+    let Some(progress) = S::LibraryCatalogStates::library_standing(tx, principal, id, edition)? else {
         return Ok(());
     };
     book.progress_percent = progress.percent;

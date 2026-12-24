@@ -110,7 +110,7 @@ class BookChoices extends ChangeNotifier {
     Future<List<MusicChapter>> Function(Edition edition) name,
   ) async {
     if (edition != null) return;
-    final found = await Editions(shelf.api).prepare(book);
+    final found = await Editions(shelf.api).prepare(book, opening: false);
     final named = await name(found);
     if (_closed || edition != null) return;
     edition = found.id;

@@ -218,7 +218,11 @@ pub(super) async fn edition<S: Services>(api: &Arc<Api<S>>, reader: &Reader, boo
         .await?;
     match found {
         Some(edition) => Ok(edition),
-        None => Ok(super::prepare::prepare(api, reader, book, true).await?.edition_id),
+        None => Ok(
+            super::prepare::prepare(api, reader, book, super::prepare::Purpose::Background)
+                .await?
+                .edition_id,
+        ),
     }
 }
 

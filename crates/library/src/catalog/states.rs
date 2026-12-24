@@ -184,8 +184,17 @@ fn newest_edition(db: &Connection, book: &str) -> rusqlite::Result<Option<String
     .optional()
 }
 
-fn library_state(db: &Connection, book: &str, kept: library_place::Kept) -> rusqlite::Result<BookState> {
-    let edition = newest_edition(db, book)?;
+fn library_state(
+    db: &Connection,
+    principal: &str,
+    book: &str,
+    kept: library_place::Kept,
+) -> rusqlite::Result<BookState> {
+    let edition = if library_place::opened_here(db, principal, book)? {
+        newest_edition(db, book)?
+    } else {
+        None
+    };
     let progress = library_place::located(db, edition.as_deref(), kept)?;
     Ok(BookState {
         status: if progress.finished { "finished" } else { "reading" },
@@ -246,7 +255,7 @@ pub fn reading_states_ordered(
             continue;
         }
         put.push(id.clone());
-        let state = library_state(db, &id, kept)?;
+        let state = library_state(db, principal, &id, kept)?;
         states.insert(id, state);
     }
     for id in started {

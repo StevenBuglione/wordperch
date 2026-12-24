@@ -71,7 +71,7 @@ fn creator(fields: &str) -> Option<String> {
 }
 
 pub(super) async fn open<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str) -> Result<BookOpen, Stop> {
-    let copy = prepare::prepare(api, reader, id, true).await?;
+    let copy = prepare::prepare(api, reader, id, prepare::Purpose::Opening).await?;
     let live = live(api, reader, id).await;
     let reader = reader.clone();
     let named = prepare::contents::of_edition(api, &copy.edition_id).await;

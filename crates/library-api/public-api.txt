@@ -78,6 +78,7 @@ catalog::states::trait States< D : Db >
 catalog::states::trait States< D : Db >::fn keep_library_place (db : & D :: Conn , principal : & str , book : & str , chapter : & str , live : LivePlace < '_ > ,) -> Result < () , D :: Error >
 catalog::states::trait States< D : Db >::fn keep_only_chapter (db : & D :: Conn , connection : & str , book : & str , chapter : & str) -> Result < () , D :: Error >
 catalog::states::trait States< D : Db >::fn library_progress (db : & D :: Conn , principal : & str , book : & str , edition : Option < & str > , live : Option < LivePlace < '_ > > ,) -> Result < Option < LibraryProgress > , D :: Error >
+catalog::states::trait States< D : Db >::fn library_standing (db : & D :: Conn , principal : & str , book : & str , edition : Option < & str > ,) -> Result < Option < LibraryProgress > , D :: Error >
 catalog::states::trait States< D : Db >::fn minutes_for (chars : i64) -> i32
 catalog::states::trait States< D : Db >::fn only_chapter (db : & D :: Conn , connection : & str , book : & str) -> Result < Option < String > , D :: Error >
 catalog::states::trait States< D : Db >::fn opened (db : & D :: Conn , principal : & str) -> Result < Vec < (String , i64) > , D :: Error >

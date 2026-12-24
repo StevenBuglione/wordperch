@@ -40,6 +40,16 @@ impl wordperch_library_api::catalog::states::States<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn library_standing(
+        db: &Connection,
+        principal: &str,
+        book: &str,
+        edition: Option<&str>,
+    ) -> rusqlite::Result<Option<LibraryProgress>> {
+        library_place::library_standing(db, principal, book, edition)
+    }
+
+    #[inline]
     fn only_chapter(db: &Connection, connection: &str, book: &str) -> rusqlite::Result<Option<String>> {
         library_place::only_chapter(db, connection, book)
     }

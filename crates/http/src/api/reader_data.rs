@@ -232,7 +232,7 @@ async fn editions<S: Services>(
             .await?;
         let edition = match known {
             Some(found) => Some(found),
-            None => match super::prepare::prepare(api, reader, &book, true).await {
+            None => match super::prepare::prepare(api, reader, &book, super::prepare::Purpose::Background).await {
                 Ok(copy) => Some((copy.edition_id, copy.source_sha256)),
                 Err(_) => None,
             },

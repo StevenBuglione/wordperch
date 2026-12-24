@@ -6946,7 +6946,15 @@
     "/api/v2/books/{id}/prepare": {
       "post": {
         "operationId": "prepareBook",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {
+            "name": "opening",
+            "in": "query",
+            "description": "Whether the reader is opening the book, which is the default. Send `false` to download or export it. Its place and percentage then stay as they were.",
+            "schema": {"type": "boolean"}
+          }
+        ],
         "responses": {
           "200": {
             "description": "Prepared edition identity",

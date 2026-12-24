@@ -30,7 +30,9 @@ class _PassagePickerState extends State<PassagePicker> {
   late Future<_Contents> contents = load();
 
   Future<_Contents> load() async {
-    final edition = await Editions(widget.api).prepare(widget.book);
+    final edition = await Editions(
+      widget.api,
+    ).prepare(widget.book, opening: false);
     final details = await Catalog(widget.api).details(widget.book);
     return (edition: edition, parts: BookParts.of(details));
   }

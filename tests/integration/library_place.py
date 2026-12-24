@@ -23,6 +23,7 @@ LATER = "2036-12-01T10:00:00"
 UNOPENED = 2
 place = {}
 sent = []
+downloads = []
 
 
 class Library(demo.ComparisonBooks):
@@ -32,11 +33,19 @@ class Library(demo.ComparisonBooks):
         if self.headers.get("x-api-key") == "synthetic-other" and "/api/Reader/" not in self.path:
             return super().do_GET()
         path = urlparse(self.path).path
+        if path == "/api/Download/chapter":
+            downloads.append(self.path)
+            self.path = "/api/Download/chapter?chapterId=1"
+            return super().do_GET()
         if self.command != "GET":
             sent.append((self.command, path))
         if path == "/api/Series/v2":
             return self.send_json([self.series(1), self.series(UNOPENED)] if "PageNumber=1" in self.path or
                                   "PageNumber" not in self.path else [])
+        if path == f"/api/Series/{UNOPENED}":
+            return self.send_json(self.series(UNOPENED))
+        if path == "/api/Series/volumes" and f"seriesId={UNOPENED}" in self.path:
+            return self.send_json([dict(chapters=self.detail(UNOPENED)["chapters"])])
         if path == "/api/Series/series-detail":
             return self.send_json(self.detail(UNOPENED if f"seriesId={UNOPENED}" in self.path else 1))
         if path == "/api/Reader/get-progress":
@@ -82,6 +91,7 @@ def library(book, kind, pages, read, anchor=None, **server):
     place.clear()
     place.update(pages=pages, read=read, anchor=anchor, kind=kind, when=STARTED)
     sent.clear()
+    downloads.clear()
     stand_in = demo.ComparisonBooks
     demo.ComparisonBooks = Library
     try:
@@ -175,6 +185,39 @@ def check_not_opened():
         assert "estimate" not in book, book
         home = shown(get("home"), book["id"])
         assert home and all(found["startedIn"] == "Kavita" for found in home), home
+
+        def standing(*names):
+            replies = dict(home=lambda: shown(get("home"), book["id"]), shelf=lambda: [get(f"books/{book['id']}")],
+                           browse=lambda: shown(get("books"), book["id"]),
+                           page=lambda: [get(f"books/{book['id']}/detail")["book"]])
+            screens = {name: replies[name]() for name in names or replies}
+            assert all(screens.values()), screens
+            return {(found["progressPercent"], found.get("startedIn"), found.get("estimate"))
+                    for screen in screens.values() for found in screen}
+
+        theirs = {(41, "Kavita", None)}
+        lists = ("home", "shelf", "browse")
+        prepared = lambda: rows(wp, f"SELECT count(*) FROM reading_edition WHERE series_id='{book['id']}'")
+        assert standing(*lists) == theirs
+        assert prepared() == [(0,)] and not [path for path in downloads if path.endswith(f"={UNOPENED}")], downloads
+        downloads.clear()
+        for words in ("Lantern", "Mara", "quay"):
+            get(f"search?query={words}")
+        time.sleep(1)
+        assert not downloads and prepared() == [(0,)], downloads
+        assert standing(*lists) == theirs
+        print("a search downloads and prepares nothing", flush=True)
+
+        assert standing() == theirs, "looking at its page isn't opening it"
+        until(lambda: prepared() == [(1,)])
+        assert standing() == theirs
+        prepare = lambda how: wp.request(f"books/{book['id']}/prepare{how}", method="POST", session=wp.reader_session)[0]
+        edition = prepare("?opening=false")["editionId"]
+        assert standing() == theirs
+        assert prepare("")["editionId"] == edition
+        (_, started, estimate), = standing()
+        assert (started, estimate) == (None, True)
+        print("a book prepared in the background is shown as before, until it is opened", flush=True)
         print("a book never opened here says where it was started", flush=True)
 
 

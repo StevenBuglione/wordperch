@@ -97,7 +97,7 @@ class Editions {
   final SavedCopy? saved;
   final Api api;
 
-  Future<Edition> prepare(String id) async {
+  Future<Edition> prepare(String id, {bool opening = true}) async {
     final cached = saved;
     if (cached != null) {
       if (id != cached.id) throw const ApiFailure(0, 'not_saved');
@@ -111,7 +111,11 @@ class Editions {
         await api.get(Operation.postDisplayBooksIdOpen, path: {'id': id}),
       );
     }
-    final copy = await api.get(Operation.prepareBook, path: {'id': id});
+    final copy = await api.get(
+      Operation.prepareBook,
+      path: {'id': id},
+      query: {if (!opening) 'opening': 'false'},
+    );
     final manifest = await api.get(
       Operation.readingManifest,
       path: {'edition': copy['editionId'] as String},

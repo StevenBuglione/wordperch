@@ -32,8 +32,8 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     }
 
     #[inline]
-    fn carry_over(db: &Connection, principal: &str, book: &str, edition: &str, now: i64) -> Result<i32> {
-        super::carry_over::<L>(db, principal, book, edition, now)
+    fn carry_over(db: &Connection, principal: &str, book: &str, edition: &str, now: i64, opening: bool) -> Result<i32> {
+        super::carry_over::<L>(db, principal, book, edition, now, opening)
     }
 
     #[inline]

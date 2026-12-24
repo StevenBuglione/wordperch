@@ -14,7 +14,7 @@ Future<Passage> talkPlace(ChatDesk desk, String book) async {
     return (bookId: book, href: ready.href, offset: ready.offset);
   }
   final editions = Editions(desk.session.api);
-  final edition = await editions.prepare(book);
+  final edition = await editions.prepare(book, opening: false);
   final last = math.max(0, edition.chapters.length - 1);
   final at = math.min(last, math.max(0, (desk.chapter ?? 1) - 1));
   return (bookId: book, href: edition.chapters[at], offset: 0);

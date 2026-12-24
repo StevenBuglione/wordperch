@@ -427,7 +427,7 @@ async fn cover<S: Services>(api: &Arc<Api<S>>, principal: &str, id: &str) -> Res
 async fn file<S: Services>(api: &Arc<Api<S>>, access: &Access, id: &str) -> Result<Response, Stop> {
     provider_id(id, "book_not_found")?;
     let reader = on_behalf(api, &access.principal, Through::ReadingApp, Permission::Download).await?;
-    let copy = prepare::prepare(api, &reader, id, true).await?;
+    let copy = prepare::prepare(api, &reader, id, prepare::Purpose::Background).await?;
     let original = prepare::routes::original_for(api, &reader, &copy.edition_id).await?;
     let (p, w, b, t) = (
         access.principal.clone(),

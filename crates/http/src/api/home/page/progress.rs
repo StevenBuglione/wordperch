@@ -40,7 +40,7 @@ pub(super) fn placed<S: Services>(
     }
     let edition = summary.map(|s| s.edition.as_str());
     Ok(
-        match S::LibraryCatalogStates::library_progress(db, principal, &book.id, edition, None)? {
+        match S::LibraryCatalogStates::library_standing(db, principal, &book.id, edition)? {
             Some(progress) => book.from_library(progress),
             None => book,
         },

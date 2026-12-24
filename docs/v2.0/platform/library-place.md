@@ -25,7 +25,8 @@ The percentage is the share of the text before the opening place, exactly as for
 | --- | --- |
 | Started in the library, never opened here | `startedIn` has the library's name. The text isn't known yet, so there is no real percentage. `progressPercent` is still the library's share, for apps that don't know `startedIn`. |
 | Every page read there | Finished, at 100%. |
-| The text is known, and no place is saved here | It opens at the library's place, with `estimate: true` and revision 0. |
+| Its text was prepared, but the reader never opened it here | The same as above. |
+| The reader opened it here, and no place is saved | It opens at the library's place, with `estimate: true` and revision 0. |
 | A place is saved here | It opens there. The library never replaces it. |
 | A place is saved here, and the library has a newer one further away | It opens at the place saved here. `library` in the progress reply has the other place, its percentage, its chapter's name and the library's name. |
 
@@ -40,6 +41,12 @@ Lists, Home and the book's page say "Started in Kavita" while `startedIn` is the
 To take the offer, an app saves that place as it saves any other. To undo it, the app saves the earlier place again.
 
 Opening a book saves no place, counts nothing as read and writes nothing to the library. A borrowed book never opens at the lender's place.
+
+## What counts as opening
+
+Some work needs a book's text without anyone reading it: looking at the book's page, an offline download, an export, a note, a question about the book, or the next book of a series. That work prepares the book with `Purpose::Background` or `Purpose::NextInSeries`, and an app sends `opening=false` to `prepareBook`. The place and percentage shown stay the library's own. `library_standing` decides this for every screen from `reader_open_edition.opened_at`, which is 0 until the reader opens the book.
+
+A search never prepares a book. It looks for people only in books whose text is already here.
 
 ## What is stored
 
