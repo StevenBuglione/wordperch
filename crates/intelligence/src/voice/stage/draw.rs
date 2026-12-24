@@ -85,6 +85,10 @@ fn why(past: &Past) -> String {
             "“{word}” isn't in what the reader has read. If it's an ordinary word, write it in small letters. If it's a \
              name, leave it out."
         ),
+        Past::Form(name) => format!(
+            "The reader has met each word of “{name}”, but not that name. Use a name from what they have read, or leave \
+             it out."
+        ),
         Past::Chapter(chapter) => format!("The reader hasn't come to Chapter {chapter}. Leave it out."),
         Past::Words | Past::Script(None) => {
             "Those words aren't in what the reader has read. Say it another way, or leave it out.".to_owned()

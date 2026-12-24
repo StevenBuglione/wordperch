@@ -51,6 +51,7 @@ const PATHS: &[&[PathItem]] = &[
     me::ai_spaces::PATHS,
     me::preferences::PATHS,
     me::shelves::PATHS,
+    me::adding::PATHS,
     me::fonts::PATHS,
     me::data::PATHS,
     me::lists::PATHS,

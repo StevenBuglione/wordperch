@@ -7,6 +7,7 @@ import '../data/access.dart';
 import '../data/alerts/alerts.dart';
 import '../data/answer_saves.dart';
 import '../data/api.dart';
+import '../data/arrival.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/conversations.dart';
@@ -217,11 +218,56 @@ class LibrarySession extends ChangeNotifier {
   Future<Discovery>? _home;
   List<String> _readingOrder = const [];
   List<String> get readingOrder => _readingOrder;
+  Discovery? _filled;
+  Arrival? _arriving;
+  Arrival? get arriving => _arriving;
+  bool _asking = false;
+  bool get asking => _asking;
+
   Future<Discovery> get home {
     if (_home case final existing?) return existing;
+    _asking = true;
+    return _show(
+      Discovery.load(api).onError<ApiFailure>((_, _) {
+        _arriving = Arrival.slow;
+        return _filled!;
+      }, test: (e) => e.unavailable && _filled != null),
+    );
+  }
+
+  Future<void> lookAgain() async {
+    final before = _home;
+    final Discovery found;
+    try {
+      found = await Discovery.load(api);
+    } on Object catch (_) {
+      return;
+    }
+    if (_disposed || _home != before) return;
+    final still = found.arriving != null && found.arriving == _arriving;
+    if (still && (found.offline || !found.hasBooks)) return;
+    await _show(Future.value(found));
+    if (_disposed) return;
+    _personal.clear();
+    notifyListeners();
+  }
+
+  Future<Discovery> _show(Future<Discovery> loaded) {
     late final Future<Discovery> request;
-    request = Discovery.load(api).then((result) {
+    void settled() {
+      if (request == _home) _asking = false;
+    }
+
+    Discovery kept(Discovery found) {
+      final filled = _filled;
+      if (found != filled) _arriving = found.arriving;
+      final empty = !found.hasBooks && found.arriving != null;
+      return empty && filled != null ? filled : found;
+    }
+
+    request = loaded.whenComplete(settled).then(kept).then((result) {
       if (request == _home && !_disposed) {
+        if (result.hasBooks) _filled = result;
         unawaited(_shelve(result));
         if (!result.canRead) {
           readingSpot.value = null;

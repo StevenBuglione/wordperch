@@ -17,7 +17,7 @@ class FrontServer {
     this.minutes,
     this.facts = const {},
   });
-  final Map<String, Object?>? home;
+  Map<String, Object?>? home;
   final List<int>? minutes;
   final Map<String, Map<String, Object?>> facts;
   final Map<String, Object?> found;
@@ -26,7 +26,9 @@ class FrontServer {
   final List<String> series;
   final Map<String, Map<String, Object?>> people;
   final List<String> authors;
-  final List<Map<String, Object?>> books;
+  List<Map<String, Object?>> books;
+  Map<String, Object?> late = const {};
+  String? refusal;
   final bool covers;
   bool reachable;
   final asked = <String>[];
@@ -97,6 +99,9 @@ class FrontServer {
     final query = request.url.queryParameters;
     asked.add('$path ${query['sort'] ?? ''}'.trim());
     if (!reachable && path != 'me') throw http.ClientException('No server');
+    if (refusal case final code? when path == 'books') {
+      return http.Response(jsonEncode({'code': code}), 503);
+    }
     int of(String status) => books.where((b) => b['status'] == status).length;
     return switch (path) {
       'books' => _json({
@@ -105,6 +110,7 @@ class FrontServer {
             if (query['status'] == null || book['status'] == query['status'])
               book,
         ],
+        ...late,
         'libraries': ['Books'],
         'total': query['status'] == null ? books.length : of(query['status']!),
         'counts': {

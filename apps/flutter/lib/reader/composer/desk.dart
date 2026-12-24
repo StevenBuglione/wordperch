@@ -116,6 +116,7 @@ class ChatDesk extends ChangeNotifier {
   final panel = ValueNotifier(ComposerPanel.none);
   final pull = ValueNotifier<double?>(null);
   final fold = ValueNotifier<double>(0);
+  final notice = ValueNotifier<double>(0);
   final roomy = ValueNotifier<bool>(false);
   late final _drafts = ChatDrafts.of(
     session,

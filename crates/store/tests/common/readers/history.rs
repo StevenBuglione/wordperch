@@ -491,6 +491,21 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
         ],
     ),
     (
+        super::ADDED_BOOKS,
+        &[
+            "INSERT INTO library_connection(id,generation,base_url) VALUES('own-alice',NULL,'added:own-alice')",
+            "INSERT INTO library_member(connection_id,key,name,provider,position,owner_link,added_at) VALUES('own-alice','ownalice','My books','added-private',90,x'',1700006000)",
+            "INSERT INTO folder_source(connection_id,directory,writable,device) VALUES('own-alice','.added-own-alice',0,'')",
+            "INSERT INTO added_library VALUES('own-alice','alice',0)",
+            "INSERT INTO folder_entry(id,connection_id,path,stamp,digest,metadata,added_at,changed_at) VALUES('entry-diary','own-alice','d1/diary.epub','','d1','{}',1700006000,1700006000)",
+            "INSERT INTO added_book VALUES('file-1','alice','phone-0001','diary.epub',2048,NULL,'private','added',NULL,1,'entry-diary',NULL,1700006000,1700006100),('file-2','alice','phone-0002','cut.epub',10,NULL,'private','failed','damaged',1,NULL,NULL,4102444800,4102444800)",
+            "INSERT INTO added_leftover VALUES('d2',1700090000)",
+            r#"INSERT INTO book_record VALUES('record-1','own-alice','entry-diary','file',NULL,'d1',1,1700006100,'{"title":"A Diary"}')"#,
+            "INSERT INTO book_identifier VALUES('record-1','edition','isbn','9780306406157')",
+            r#"INSERT INTO book_edit VALUES('own-alice','entry-diary','title','"My Diary"','alice',1700006200)"#,
+        ],
+    ),
+    (
         130,
         &[
             "INSERT INTO notebook_way VALUES('alice','questions',1700005200000)",

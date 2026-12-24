@@ -811,5 +811,6 @@ const unopened = <String, String>{
   'SettingsFrame': _wide,
   'VoiceSettings': _wide,
   '_ArrangeTabs': _wide,
+  'CollectionPage': _wide,
   '_Detail': _wide,
 };

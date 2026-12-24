@@ -527,6 +527,21 @@ health
             (method:PUT) *
           finishes
             (method:POST) *
+        added-books
+          (method:GET) *
+          (method:POST) *
+          {id}
+            (method:GET) *
+            (method:DELETE) *
+            file
+              (method:PUT) *
+            audience
+              (method:PUT) *
+            details
+              (method:GET) *
+              {field}
+                (method:PUT) *
+                (method:DELETE) *
         fonts
           (method:GET) *
           {id}

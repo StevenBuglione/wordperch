@@ -4,6 +4,7 @@ use regex::Regex;
 use wordperch_core::utf16;
 
 use super::ahead::{Ahead, Met, Past, RUN, plain, words};
+use super::forms::shortened;
 
 const LONGEST_SENTENCE: usize = 600;
 const SMALL_WORD: usize = 3;
@@ -117,8 +118,10 @@ impl Thoughts {
     fn decided(&self) -> Option<usize> {
         let start = self.held.len() - self.held.trim_start().len();
         let rest = self.held.get(start..)?;
-        let found = ENDS.as_ref().and_then(|ends| ends.find(rest));
-        let sentence = found.map(|end| start + end.as_str().trim_end().len() + end.start());
+        let mut found = ENDS.as_ref().into_iter().flat_map(|ends| ends.find_iter(rest));
+        let whole =
+            found.find(|end| !end.as_str().starts_with('.') || !shortened(rest.get(..end.start()).unwrap_or(rest)));
+        let sentence = whole.map(|end| start + end.as_str().trim_end().len() + end.start());
         sentence.or_else(|| {
             let long = utf16::utf16_len(rest) > LONGEST_SENTENCE;
             rest.rfind(char::is_whitespace)
@@ -137,6 +140,7 @@ impl Thoughts {
         self.before.drain(..extra);
         let left_out = match past {
             Ok(()) => self.left_out && follows(sentence, &unread.met),
+            Err(Past::Form(_)) => true,
             Err(Past::Stranger(_)) => !heading(sentence),
             Err(Past::Chapter(_) | Past::Words | Past::Name(_) | Past::Script(_) | Past::Unsure(_)) => {
                 self.over = true;
@@ -230,6 +234,24 @@ mod tests {
         assert_eq!(told(&[quote], &unread()), (String::new(), true));
         let split = "She burned the bridge. Behind them all lay ash.";
         assert_eq!(told(&[split], &unread()), ("She burned the bridge.".to_owned(), true));
+    }
+
+    #[test]
+    fn a_known_name_in_a_new_form_is_left_out_or_ends_it() {
+        let read = "Charlotte Lucas sat by Elizabeth. Mr. Collins bowed to Mrs. Bennet.";
+        let unread = Unread::new(&[read], &["Mrs. Collins met them at the door."], &[], Some(3));
+        for sentence in ["Mrs. Collins is glad.", "**Weighing Mrs. Collins's Choice**"] {
+            let text = format!("Mr. Collins bowed. {sentence} Elizabeth sat.");
+            assert_eq!(
+                told(&[&text], &unread),
+                ("Mr. Collins bowed.".to_owned(), true),
+                "{sentence}"
+            );
+        }
+        let text = "Mr. Collins bowed. Charlotte Collins is glad. She sat. Mrs. Bennet sat.";
+        let left = "Mr. Collins bowed.\n\nMrs. Bennet sat.";
+        let (shown, over) = told(&[text], &unread);
+        assert_eq!((shown.replace("\n\n", " "), over), (left.replace("\n\n", " "), false));
     }
 
     #[test]

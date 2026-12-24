@@ -629,4 +629,18 @@
     <string name="library_reconnect_note">Tu sesión en WordPerch sigue abierta. Actualiza la clave de tu biblioteca para volver a ver tus libros.</string>
     <string name="library_reconnect_note_tv">Actualiza la conexión de tu biblioteca en el teléfono y vuelve a intentarlo.</string>
     <string name="library_your_libraries">Tus bibliotecas</string>
+    <string name="library_choose_picture">Elegir una imagen</string>
+    <string name="library_use_found_picture">Usar la imagen que encontramos</string>
+    <string name="library_remove_picture">Quitar la imagen</string>
+    <string name="library_edit_biography">Editar la biografía</string>
+    <string name="library_write_biography">Escribir una biografía</string>
+    <string name="library_use_found_biography">Usar la biografía que encontramos</string>
+    <string name="library_remove_biography">Quitar la biografía</string>
+    <string name="library_change_author">Cambiar la imagen o la biografía</string>
+    <string name="library_biography_hint">Unas frases sencillas sobre este autor</string>
+    <string name="library_picture_refused">Esa imagen no sirve. Elige otra.</string>
+    <string name="library_own_picture_goes">Tu imagen se eliminará.</string>
+    <string name="library_own_biography_goes">Tu texto se eliminará.</string>
+    <string name="library_no_picture_found">No encontramos ninguna imagen de este autor.</string>
+    <string name="library_no_biography_found">No encontramos ninguna biografía de este autor.</string>
 </resources>

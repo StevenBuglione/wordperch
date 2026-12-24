@@ -1,3 +1,5 @@
+mod adding;
+pub(super) use adding::include as include_added_books;
 mod agent_tokens;
 mod ai_connections;
 mod ai_models;
@@ -12,6 +14,11 @@ mod reading;
 mod shelves;
 mod sign_in;
 
+pub use adding::{
+    AddedBook, AddedBookAudience, AddedBookAudienceInput, AddedBookDetail, AddedBookDetailInput, AddedBookDetailSource,
+    AddedBookDetailSourceKind, AddedBookDetails, AddedBookFound, AddedBookIdentifier, AddedBookInput, AddedBookLimits,
+    AddedBookReason, AddedBookSeries, AddedBookState, AddedBooks,
+};
 pub use agent_tokens::{
     AgentActivity, AgentToken, AgentTokenChange, AgentTokenCreated, AgentTokenInput, AgentTokenList,
 };

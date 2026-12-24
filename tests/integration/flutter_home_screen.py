@@ -152,6 +152,10 @@ def signs_in(browser, origin):
         context.close()
 
 
+# Where the line under the book lies on this screen: the sign-in page's place for its book, then 58 points below it.
+BOOK = 443
+
+
 def opens(browser, origin):
     """The opening and recovery pages, in each look, before Flutter has started."""
     for mode, back, colour in (("DARK", "rgb(21, 21, 24)", "#151518"), ("PAPER", "rgb(244, 241, 234)", "#f4f1ea"),
@@ -167,11 +171,12 @@ def opens(browser, origin):
             const at = id => { const e = document.getElementById(id), s = getComputedStyle(e);
               return [s.paddingTop, s.paddingBottom, s.backgroundColor, e.getBoundingClientRect().height]; };
             const opening = at('opening');
+            const line = Math.round(document.querySelector('#opening .line').getBoundingClientRect().top);
             document.getElementById('recovery').showModal();
-            return {opening, recovery: at('recovery'), back: getComputedStyle(document.body).backgroundColor,
+            return {opening, line, recovery: at('recovery'), back: getComputedStyle(document.body).backgroundColor,
                     colour: document.querySelector('meta[name="theme-color"]').content};
         }""")
-        assert found == {"opening": ["62px", "34px", back, 874], "recovery": ["86px", "58px", back, 874],
+        assert found == {"opening": ["0px", "0px", back, 874], "line": BOOK, "recovery": ["86px", "58px", back, 874],
                          "back": back, "colour": colour}, (mode, found)
         context.close()
 

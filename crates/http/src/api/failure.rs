@@ -4,6 +4,7 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
     refusals(code)
         .or_else(|| missing(code))
         .or_else(|| conflicts(code))
+        .or_else(|| adding_conflicts(code))
         .or_else(|| admin_conflicts(code))
         .or_else(|| voice_conflicts(code))
         .or_else(|| provider_conflicts(code))
@@ -74,6 +75,7 @@ fn refusals(code: &str) -> Option<u16> {
         | "oidc_reader_inactive"
         | "book_not_in_turn"
         | "permission_denied"
+        | "sharing_denied"
         | "admin_device_not_trusted"
         | "admin_proof_rejected"
         | "account_password_needed"
@@ -91,6 +93,7 @@ fn missing(code: &str) -> Option<u16> {
     Some(match code {
         "reader_not_found"
         | "book_not_found"
+        | "added_book_not_found"
         | "copy_not_found"
         | "decision_not_found"
         | "list_not_found"
@@ -144,6 +147,14 @@ fn missing(code: &str) -> Option<u16> {
         | "ai_provider_not_found" => 404,
         _ => return None,
     })
+}
+
+fn adding_conflicts(code: &str) -> Option<u16> {
+    matches!(
+        code,
+        "added_library_fixed" | "book_already_shared" | "book_joined" | "too_many_uploads" | "upload_moved"
+    )
+    .then_some(409)
 }
 
 fn conflicts(code: &str) -> Option<u16> {
@@ -263,7 +274,8 @@ fn provider_conflicts(code: &str) -> Option<u16> {
 
 fn refused_input(code: &str) -> Option<u16> {
     Some(match code {
-        "font_too_large" => 413,
+        "font_too_large" | "book_too_large" => 413,
+        "book_unsupported" => 415,
         "invalid_account_request"
         | "invalid_account_password"
         | "invalid_account_name"
@@ -280,6 +292,8 @@ fn refused_input(code: &str) -> Option<u16> {
         | "invalid_enrichment_export"
         | "invalid_enrichment_import"
         | "unsupported_metadata_bundle"
+        | "invalid_metadata"
+        | "invalid_book_file"
         | "invalid_metadata_batch"
         | "invalid_metadata_schedule"
         | "invalid_assistant_turn"
@@ -415,6 +429,7 @@ fn unavailable(code: &str) -> Option<u16> {
         | "local_provider_unavailable"
         | "transcription_unavailable"
         | "push_relay_off" => 503,
+        "no_space" => 507,
         "sign_in_required" | "invalid_account_credentials" => 401,
         _ => return None,
     })

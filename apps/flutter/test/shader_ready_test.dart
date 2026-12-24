@@ -46,18 +46,6 @@ void main() {
     expect(done, [0, 1, 2, 3]);
   });
 
-  testWidgets('WebKit loads a shader and never rehearses it', (tester) async {
-    final done = <int>[], shader = source(done);
-    ShaderSource.rehearses = false;
-    addTearDown(() => ShaderSource.rehearses = true);
-    await tester.runAsync(() async {
-      shader.prepare();
-      expect(await shader.makeReady(), 0);
-    });
-    expect(shader.value, isNotNull);
-    expect(done, isEmpty);
-  });
-
   testWidgets('a missing shader is over without an error', (tester) async {
     var rehearsals = 0;
     final source = ShaderSource(

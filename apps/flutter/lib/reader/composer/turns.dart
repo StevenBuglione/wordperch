@@ -36,11 +36,12 @@ class Turns extends StatefulWidget {
     required this.colors,
     required this.top,
     required this.bottom,
+    this.lift = 0,
     super.key,
   });
   final ChatDesk desk;
   final CoverTint colors;
-  final double top, bottom;
+  final double top, bottom, lift;
 
   @override
   State<Turns> createState() => _TurnsState();
@@ -312,7 +313,7 @@ class _TurnsState extends State<Turns> {
             LayoutBuilder(
               builder: (context, box) => ReachTop((context, status) {
                 final top = widget.top + 14 + status;
-                final bottom = widget.bottom + 20;
+                final bottom = widget.bottom + widget.lift + 20;
                 final room = math.max(
                   0.0,
                   box.maxHeight - widget.top - 14 - bottom,

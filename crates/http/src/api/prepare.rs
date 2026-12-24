@@ -47,7 +47,7 @@ use crate::Services;
 use access::Readable;
 pub(super) use copies::prepare_within;
 use copies::{offline_copy, prefetch};
-use eviction::evict;
+pub(in crate::api) use eviction::evict;
 use format::Unread;
 
 const VERIFIED_SECONDS: i64 = 3600;

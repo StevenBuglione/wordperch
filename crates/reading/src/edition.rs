@@ -161,6 +161,13 @@ pub fn series(db: &Connection, edition: &str) -> Result<Option<String>> {
         .optional()?)
 }
 
+pub fn series_with(db: &Connection, digest: &str) -> Result<Vec<String>> {
+    Ok(db
+        .prepare_cached("SELECT DISTINCT series_id FROM reading_edition WHERE source_sha256=? ORDER BY series_id")?
+        .query_map([digest], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
 pub fn series_digests(db: &Connection, series: &str) -> Result<Vec<String>> {
     Ok(db
         .prepare_cached("SELECT DISTINCT source_sha256 FROM reading_edition WHERE series_id=?")?

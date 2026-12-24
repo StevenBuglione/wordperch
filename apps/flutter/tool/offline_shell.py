@@ -42,6 +42,8 @@ def assets(root):
     index = root / "index.html"
     if index.is_file() and b'src="typing.js"' in index.read_bytes():
         paths.add("typing.js")
+    # One script for each opening, in builds that have them.
+    paths.update(p.relative_to(root).as_posix() for p in (root / "opening").glob("*.js"))
     for variant in ("chromium", "webparagraph"):
         for extension in ("js", "wasm"):
             name = f"canvaskit/{variant}/canvaskit.{extension}"

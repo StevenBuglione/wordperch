@@ -24,7 +24,8 @@ class _Server {
   final stored = <String, Json>{};
   final merged = <String, String>{};
   final sent = <String>[];
-  bool down = false;
+  bool down = false, checksRevision = true;
+  String? asked;
   void Function()? afterRead;
 
   Future<http.Response> reply(http.Request request) async {
@@ -47,6 +48,11 @@ class _Server {
       case 'PATCH':
         return _json(edit(id, (jsonDecode(request.body) as Json)['body']));
       case 'DELETE':
+        asked = request.url.queryParameters['expectedRevision'];
+        final wrong = asked != null && asked != '${stored[id]?['revision']}';
+        if (checksRevision && wrong) {
+          return _json({'code': 'note_changed'}, 409);
+        }
         stored.remove(id);
         return http.Response('', 204);
     }
@@ -170,6 +176,33 @@ void main() {
     );
     expect(queue.waiting, isEmpty);
     expect(server.stored, hasLength(1));
+  });
+
+  test('an edit between the check and the delete is refused', () async {
+    await kept.keep(book, answer, passage);
+    server.afterRead = () {
+      server
+        ..afterRead = null
+        ..edit(id, 'Mine');
+    };
+    expect(await kept.undo(book, answer, body), isFalse);
+    expect(server.stored[id]!['body'], 'Mine');
+    expect(kept.of(book, answer)!.body, 'Mine');
+  });
+
+  test('undo still works on a server that ignores the revision', () async {
+    server.checksRevision = false;
+    await kept.keep(book, answer, passage);
+    expect(await kept.undo(book, answer, body), isTrue);
+    expect(server.asked, '1');
+    expect(server.stored, isEmpty);
+  });
+
+  test('deleting a note in the notebook asks for no revision', () async {
+    await kept.keep(book, answer, passage);
+    await notes.remove(kept.of(book, answer)!);
+    expect(server.asked, isNull);
+    expect(server.stored, isEmpty);
   });
 
   test('a save that waits for the server offers no undo', () async {
