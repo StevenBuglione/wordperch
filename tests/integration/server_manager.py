@@ -1,14 +1,18 @@
 """Install, update, go back and uninstall WordPerch on clean Debian, Ubuntu and Fedora machines without Nix (#343).
 
-    python3 tests/integration/server_manager.py --bundle BUNDLE --newer BUNDLE --qemu FOLDER [--system NAME]...
+    python3 tests/integration/server_manager.py --bundle BUNDLE --newer BUNDLE [--podman FOLDER] [--system NAME]...
 
 Each system is its distribution's own cloud image, checked against the digest below, in a virtual machine that has no
 way to the internet. The person in it has no administrator rights. --bundle is a bundle from tools/release/bundle.
 --newer is one with a higher build number and at least one more database migration; for a test, build it from a scratch
 copy of the source with an extra file in crates/store/migrations. The broken versions are made from it here.
 
-It needs Docker with /dev/kvm, a QEMU in /nix/store, ssh and zstd, and removes the machines it makes. The images and
-the bundles made from the two stay in --images for the next run. Nothing is installed on the computer that runs it.
+It needs /dev/kvm, a QEMU in /nix/store (from `nix shell nixpkgs#qemu`, or --qemu), ssh and zstd, and removes the machines
+it makes. Where only administrators may use /dev/kvm, QEMU runs in Docker. The images and the bundles made from the two
+stay in --images for the next run. Nothing is installed on the computer that runs it.
+
+The images have no Podman. --podman names one in /nix/store to copy into the machine once WordPerch is installed, so the
+rest of the run also shows that AI sign-ins survive and that doctor finds the sandbox.
 """
 import argparse
 from contextlib import contextmanager
@@ -26,6 +30,9 @@ import time
 import traceback
 from uuid import uuid4
 
+import server_doctor
+import server_setup
+
 IMAGES = {
     "debian": ("https://cloud.debian.org/images/cloud/bookworm/20261217-2695/"
                "debian-12-genericcloud-amd64-20261217-2695.qcow2", "sha512",
@@ -40,6 +47,7 @@ IMAGES = {
 # The container only holds QEMU, which comes from /nix/store. Any small Linux image does.
 HOLDER = "alpine@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f"
 STEPS = ["check", "unpack", "rehearse", "stop", "backup", "switch", "start", "ready", "keep"]
+ORCHARD = Path(__file__).resolve().parents[1] / "fixtures/ebooks/orchard.epub"
 FOLDER = "/home/ada/.local/share/wordperch"
 # Stands in for an AI sign-in, which the server keeps in the person's own Podman volumes.
 VOLUME = "wordperch-test-sign-in"
@@ -109,11 +117,7 @@ class Machine:
 
     def __enter__(self):
         # The guest has no route out, so ssh has to arrive from this computer's own loopback address.
-        group = os.stat("/dev/kvm").st_gid
-        call("docker", "run", "-d", "--name", self.name, "--label", "wordperch-343", "--device", "/dev/kvm",
-             "--user", f"{os.getuid()}:{os.getgid()}", "--group-add", group, "--network", "host",
-             "-v", "/nix/store:/nix/store:ro", "-v", f"{self.work}:{self.work}",
-             "-v", f"{self.base_folder()}:{self.base_folder()}:ro", HOLDER,
+        self.begin(
              self.qemu / "bin/qemu-system-x86_64", "-machine", "q35,accel=kvm", "-cpu", "host", "-smp", "4", "-m", "4096",
              "-nographic", "-serial", f"file:{self.work}/console.log",
              "-monitor", f"unix:{self.work}/monitor,server=on,wait=off",
@@ -131,12 +135,26 @@ class Machine:
             raise
         return self
 
+    def begin(self, *command):
+        self.process = None
+        if os.access("/dev/kvm", os.R_OK | os.W_OK):
+            self.process = subprocess.Popen([str(part) for part in command], stdin=subprocess.DEVNULL)
+            return
+        call("docker", "run", "-d", "--name", self.name, "--label", "wordperch-343", "--device", "/dev/kvm",
+             "--user", f"{os.getuid()}:{os.getgid()}", "--group-add", os.stat("/dev/kvm").st_gid, "--network", "host",
+             "-v", "/nix/store:/nix/store:ro", "-v", f"{self.work}:{self.work}",
+             "-v", f"{self.base_folder()}:{self.base_folder()}:ro", HOLDER, *command)
+
     def base_folder(self):
         info = json.loads(call(self.qemu / "bin/qemu-img", "info", "--output=json", self.work / "disk.qcow2"))
         return Path(info["full-backing-filename"]).parent
 
     def __exit__(self, *_):
-        subprocess.run(["docker", "rm", "-f", self.name], capture_output=True, check=False)
+        if self.process:
+            self.process.kill()
+            self.process.wait()
+        else:
+            subprocess.run(["docker", "rm", "-f", self.name], capture_output=True, check=False)
 
     def ssh(self, user):
         return ["ssh", "-q", "-i", str(self.key), "-p", str(self.port), "-o", "StrictHostKeyChecking=no",
@@ -153,6 +171,16 @@ class Machine:
     def send(self, file, name):
         with file.open("rb") as held:
             subprocess.run([*self.ssh("ada"), f"cat > {shlex.quote(name)}"], stdin=held, check=True, timeout=300)
+
+    def add_podman(self, folder):
+        """Copies this Podman and all it needs, as an administrator would add it with the system's package manager."""
+        paths = call("nix-store", "-qR", folder).split()
+        packed = subprocess.Popen(["tar", "-cf", "-", *paths], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        subprocess.run([*self.ssh("root"), "tar -C / -xf -"], stdin=packed.stdout, check=True, timeout=600)
+        assert packed.wait() == 0
+        # Cloud images have no newuidmap. Without extra user IDs Podman uses the person's own and doesn't ask for it.
+        self.run(f"ln -s {folder}/bin/podman /usr/local/bin/podman && sed -i /^ada:/d /etc/subuid /etc/subgid && sync",
+                 user="root")
 
     def wait(self, seconds=240):
         deadline = time.monotonic() + seconds
@@ -315,7 +343,10 @@ def installs(machine, wp, files, bad):
     assert "The Tide Clock" in run(f"{FOLDER}/current/bin/wordperch-content-helper", stdin=pdf + "\n")
 
 
-def signs_in(machine, wp):
+def signs_in(machine, wp, podman):
+    if podman:
+        machine.add_podman(podman)
+        wp.has_podman = True
     code = machine.run("~/.local/bin/wordperch admin claim").strip().splitlines()[-1]
     machine.run("umask 077; curl -sf -c cookies -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:8785' "
                 "-d @- http://127.0.0.1:8785/api/v2/setup/claim", stdin=json.dumps({"code": code, "name": "Ada"}))
@@ -423,7 +454,7 @@ def check(system, args, files, bad):
             one, two, three = (files[name][1] for name in ("one", "two", "three"))
             with told(system, "installed without administrator rights or Nix"):
                 installs(machine, wp, files, bad)
-            signs_in(machine, wp)
+            signs_in(machine, wp, args.podman)
             with told(system, "damaged, short and foreign bundles refused"):
                 refusals(machine, wp, files, bad)
             with told(system, "started by itself after the power was cut"):
@@ -436,6 +467,9 @@ def check(system, args, files, bad):
                 wp.ask("update --file two.tar --unsigned")
                 wp.healthy(two, 40)
                 assert wp.ask("update --file one.tar --unsigned", expected=3)["code"] == "bundle_older"
+            with told(system, "doctor found and mended what was broken"):
+                server_doctor.check(machine, wp, two)
+                wp.healthy(two, 40)
             with told(system, "went back with the same database and forward again"):
                 wp.ask("rollback")
                 wp.healthy(one, 40)
@@ -454,6 +488,9 @@ def check(system, args, files, bad):
                 print(f"{system}: a Podman volume survived all of it", flush=True)
             with told(system, "uninstalled, installed again on the same data, and removed it all"):
                 uninstalls(machine, wp, files)
+            if "\n  setup " in machine.run("tar -xf one.tar wordperch && ./wordperch --help"):
+                with told(system, "set up from nothing, with a person's part done over the web"):
+                    server_setup.check(machine, wp, ORCHARD)
         except BaseException:
             print(subprocess.run([*machine.ssh("ada"), "cat progress.txt; journalctl --user --no-pager | tail -60; "
                                   f"cat {FOLDER}/operation.json"], capture_output=True, text=True, check=False).stdout)
@@ -466,11 +503,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--bundle", type=lambda text: Path(text).resolve(), required=True)
     parser.add_argument("--newer", type=lambda text: Path(text).resolve(), required=True)
-    parser.add_argument("--qemu", type=Path, required=True)
+    parser.add_argument("--qemu", type=Path, help="its folder in /nix/store, instead of the one on the PATH")
+    parser.add_argument("--podman", type=Path, help="a Podman in /nix/store to copy into the machines")
     parser.add_argument("--images", type=lambda text: Path(text).resolve(), default=Path("target/machines").resolve())
     parser.add_argument("--work", type=Path, help="where to keep the machines' disks while they run")
     parser.add_argument("--system", action="append", choices=sorted(IMAGES))
     args = parser.parse_args()
+    args.qemu = args.qemu or Path(shutil.which("qemu-system-x86_64")).resolve().parents[1]
     args.images.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="wordperch-343-bundles-", dir=args.work) as folder:
         files, bad = bundles(args, Path(folder))
