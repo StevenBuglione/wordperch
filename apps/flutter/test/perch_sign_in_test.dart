@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/perch/art.dart';
 import 'package:wordperch_playground/reader/perch/farewell.dart';
 import 'package:wordperch_playground/reader/perch/openings.dart';
+import 'package:wordperch_playground/reader/perch/palette.dart';
 import 'package:wordperch_playground/reader/workspace.dart';
+import 'package:wordperch_playground/ui/ground_sheet.dart';
 
 import 'support/first_start.dart';
 import 'support/phone_tour.dart';
@@ -39,6 +41,20 @@ void main() {
       await body(start);
     },
   );
+
+  testWidgets('the page tells the edges of the screen its own colour', (
+    tester,
+  ) async {
+    await signIn(tester, (start) async {
+      final art = tester.element(find.byType(PerchArt));
+      final ground = PerchPalette.of(
+        dark: tester.widget<PerchArt>(find.byType(PerchArt)).dark,
+      ).ground;
+      final view = GroundSheet.of(art)!;
+      expect(view.colorAt(const Offset(196, 1)), ground);
+      expect(view.colorAt(const Offset(196, 851)), ground);
+    });
+  });
 
   for (final opening in openings) {
     testWidgets('${opening.id}: the fields work from the first moment', (

@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/ground.dart';
 import '../i18n/language.dart';
 import 'art.dart';
 import 'director.dart';
@@ -216,7 +217,7 @@ class PerchPageState extends State<PerchPage>
             top: 0,
             width: view.width,
             height: view.height,
-            child: ColoredBox(color: palette.ground),
+            child: ToneGround(palette.ground),
           ),
           LayoutBuilder(
             builder: (context, room) => SingleChildScrollView(
