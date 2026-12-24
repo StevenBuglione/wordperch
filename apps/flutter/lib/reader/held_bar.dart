@@ -441,7 +441,6 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     explicitChildNodes: true,
     label: context.words.readerHoldChoices(widget.facts.book.title),
     child: SlideArea(
-      close: close,
       child: GestureDetector(
         excludeFromSemantics: true,
         onVerticalDragStart: (_) => _travel = _pull.value,

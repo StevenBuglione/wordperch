@@ -89,14 +89,28 @@ void main() {
     expect(felt, isNotEmpty);
   });
 
-  testWidgets('letting go outside closes and picks nothing', (tester) async {
-    final finger = await hold(tester);
-    await finger.moveTo(const Offset(10, 10));
-    await finger.up();
-    await tester.pumpAndSettle();
-    expect(picked, isEmpty);
-    expect(find.byType(SlideArea), findsNothing);
-  });
+  for (final (way, crosses) in [('over a row', true), ('straight', false)]) {
+    testWidgets('letting go outside, $way, leaves it open until a tap', (
+      tester,
+    ) async {
+      final finger = await hold(tester);
+      if (crosses) {
+        await finger.moveTo(tester.getCenter(find.text('Two')));
+        await tester.pump();
+        expect(find.text('Two held'), findsOneWidget);
+      }
+      await finger.moveTo(const Offset(10, 10));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(picked, isEmpty);
+      expect(find.text('Two held'), findsNothing);
+      expect(find.byType(SlideArea), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(picked, isEmpty);
+      expect(find.byType(SlideArea), findsNothing);
+    });
+  }
 
   testWidgets('letting go where nothing can be picked leaves it open', (
     tester,
