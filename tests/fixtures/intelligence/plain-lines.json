@@ -1,0 +1,20 @@
+[
+  {"marked": "Through Chapter 4, *The Lantern Road* follows Mara.", "plain": "Through Chapter 4, The Lantern Road follows Mara."},
+  {"marked": "**Mara** keeps _the lamp_ and ~~the bell~~ `lit`.", "plain": "Mara keeps the lamp and the bell lit."},
+  {"marked": "***Both*** of __them__ stay.", "plain": "Both of them stay."},
+  {"marked": "## The keepers", "plain": "The keepers"},
+  {"marked": "> - **Mara:** keeper [1]", "plain": "Mara: keeper"},
+  {"marked": "2. Bell waits.[2][3] Then [c2] silence [1, 4].", "plain": "Bell waits. Then silence."},
+  {"marked": "See [the quay](https://example.test/quay \"Quay\") and ![a map](map.png).", "plain": "See the quay and a map."},
+  {"marked": "The road<br>bends.", "plain": "The road bends."},
+  {"marked": "| **Who** | *Role* | |", "plain": "Who, Role"},
+  {"marked": "| --- | :-: |", "plain": ""},
+  {"marked": "---", "plain": ""},
+  {"marked": "```chart", "plain": ""},
+  {"marked": "*An unfinished", "plain": "An unfinished"},
+  {"marked": "- [x] Lit the lamp", "plain": "Lit the lamp"},
+  {"marked": "3 * 4 * 5 is 60, and lamp_oil_2 stays.", "plain": "3 * 4 * 5 is 60, and lamp_oil_2 stays."},
+  {"marked": "She keeps [the] lamp.", "plain": "She keeps [the] lamp."},
+  {"marked": "What did Mara say?", "plain": "What did Mara say?"},
+  {"marked": "ランタンは*誰*のもの？", "plain": "ランタンは誰のもの？"}
+]

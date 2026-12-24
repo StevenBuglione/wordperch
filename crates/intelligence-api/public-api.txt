@@ -258,6 +258,9 @@ rules::pages::impl Pages::fn new (scope : & Scope) -> Self
 rules::pages::impl Pages::fn of (& self , scope : & Scope , names : & NameIndex , wanted : impl Fn (& str) -> bool) -> Vec < Slice >
 rules::pages::impl Pages::fn place (& self , scope : & Scope , passage : usize , at : usize) -> Option < (i32 , f64) >
 rules::pages::impl Pages::fn share (& self , chapter : & ChapterSize) -> f64
+rules::plain::fn first_line (text : & str) -> Option < String >
+rules::plain::fn last_line (text : & str) -> Option < String >
+rules::plain::fn plain_line (line : & str) -> String
 rules::recap::# [derive (Debug , Clone , Default , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct RecapScopes { pub up_to : Option < i32 > , pub current : Option < RecapBoundary > , pub since : Option < RecapBoundary > , pub people : Vec < String > , }
 rules::recap::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct RecapBoundary { pub from : i32 , pub to : i32 , pub title : Option < String > , }
 rules::recap::const SITTING_GAP_SECONDS: i64
