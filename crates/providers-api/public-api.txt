@@ -135,7 +135,7 @@ routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn option (& self , stat
 routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn provider (& self , reader : & str , model : & str) -> TaskProvider
 routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn run (& self , reader : & str , request : TaskRequest , receipt : & dyn Receipt < D > ,) -> impl Future < Output = Result < TaskResult , D :: Failure > > + Send
 routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn tasks (& self) -> Vec < String >
-task::# [derive (Clone)] pub struct TaskRequest { pub reader : String , pub task : String , pub passages : Vec < String > , pub language : String , pub model : Option < String > , pub locator : Option < String > , pub question : Option < String > , pub earlier : Vec < Turn > , pub left_out : usize , pub about : Option < String > , pub known : Option < String > , pub book : Option < String > , pub thread : Option < String > , pub turn : String , pub tools : Vec < String > , pub subject : Option < String > , pub word : Option < String > , pub translate_to : Option < String > , pub study : Option < StudySpec > , pub written : Option < Written > , pub max_cost : Option < i64 > , pub prose : bool , pub aloud : Option < Aloud > , pub on_reference : TextFn , pub on_text : TextFn , pub on_reasoning : ReasoningFn , pub on_tool : ToolFn , pub progress : Option < ProgressFn > , }
+task::# [derive (Clone)] pub struct TaskRequest { pub reader : String , pub task : String , pub passages : Vec < String > , pub language : String , pub model : Option < String > , pub locator : Option < String > , pub question : Option < String > , pub earlier : Vec < Turn > , pub left_out : usize , pub about : Option < String > , pub known : Option < String > , pub book : Option < String > , pub thread : Option < String > , pub turn : String , pub tools : Vec < String > , pub subject : Option < String > , pub word : Option < String > , pub translate_to : Option < String > , pub study : Option < StudySpec > , pub written : Option < Written > , pub max_cost : Option < i64 > , pub prose : bool , pub aloud : Option < Aloud > , pub drawing : Option < Drawing > , pub on_reference : TextFn , pub on_text : TextFn , pub on_reasoning : ReasoningFn , pub on_tool : ToolFn , pub progress : Option < ProgressFn > , }
 task::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum AnswerForm { SummarySources , TrailSummary , Recall , Compare , TrailPractice , SourcesPractice , }
 task::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Draft { Explanation { meaning : String , evidence : String , } , Question { question : String , quote : String , } , Summary { summary : String , quote : String , } , Answer { title : String , subtitle : String , facts : Vec < String > , because : String , citations : Vec < Citation > , follow_ups : Vec < String > , form : Option < AnswerForm > , } , Entity { name : String , role : String , description : String , facts : Vec < String > , citations : Vec < Citation > , } , Definition { part_of_speech : String , definition : String , translation : String , sentence : String , } , StudySet (Vec < StudyItem >) , Data (Value) , Prose { text : String , reasoning : String , } , }
 task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Citation { pub passage : i64 , pub label : String , }
@@ -145,11 +145,15 @@ task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct TaskResult { pub dr
 task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Turn { pub by_reader : bool , pub model : Option < String > , pub text : String , }
 task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Written { pub name : & 'static str , pub instructions : String , pub prompt : String , pub schema : Value , pub budget : i64 , }
 task::# [derive (Debug , Clone)] pub struct Aloud { pub guide : String , pub tools : Arc < dyn wordperch_voice_api :: LiveTools > , }
+task::# [derive (Debug , Clone)] pub struct Drawing (pub Arc < dyn wordperch_voice_api :: LiveTools >) ;
 task::const KNOWN: & str
 task::fn check (request : & TaskRequest , draft : Draft) -> Result < Draft , Failure >
 task::impl Aloud : Eq
 task::impl Aloud : PartialEq
 task::impl Aloud::fn eq (& self , other : & Self) -> bool
+task::impl Drawing : Eq
+task::impl Drawing : PartialEq
+task::impl Drawing::fn eq (& self , other : & Self) -> bool
 task::impl TaskRequest : std :: fmt :: Debug
 task::impl TaskRequest::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 task::impl TaskRequest::fn new (reader : & str , task : & str , passages : Vec < String >) -> Self
@@ -181,7 +185,7 @@ trait SignIn::fn user_code (& self) -> Option < & str >
 turns::# [derive (Clone , Default , PartialEq , Eq)] pub struct Opened { pub token : String , pub names : Vec < String > , }
 turns::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq , Hash)] pub enum ToolState { # [default] Running , Done , Failed , Refused , }
 turns::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Limit { Steps , Text , }
-turns::# [derive (Debug , Clone , Default)] pub struct Turn { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub id : String , pub live : Option < Arc < dyn LiveTools > > , pub passage : Option < String > , pub spoken : bool , pub bare : bool , pub result_bytes : Option < u32 > , }
+turns::# [derive (Debug , Clone , Default)] pub struct Turn { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub id : String , pub live : Option < Arc < dyn LiveTools > > , pub drawing : Option < Arc < dyn LiveTools > > , pub passage : Option < String > , pub spoken : bool , pub bare : bool , pub result_bytes : Option < u32 > , }
 turns::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct ToolCall { pub call_id : String , pub tool : String , pub label : String , # [serde (default)] pub input : String , # [serde (default)] pub state : ToolState , # [serde (default)] pub result : Option < String > , # [serde (default)] pub count : Option < i32 > , # [serde (default)] pub chars : Option < i32 > , # [serde (default)] pub seconds : Option < i32 > , }
 turns::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Used { pub call : ToolCall , pub spent : Option < Limit > , }
 turns::const SERVER: & str
