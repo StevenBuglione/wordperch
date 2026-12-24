@@ -138,7 +138,7 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
           : PageRoom.behindBars(context, child: widget.child),
     );
     return Grounded(
-      PlainGround.of(PageTone.of(r).palette(context).background),
+      PlainGround.of(PageTone.of(context, r).palette(context).background),
       child: DockScroll(
         key: _scroll,
         child: Builder(

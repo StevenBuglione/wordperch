@@ -165,7 +165,7 @@ class PageControls extends StatelessWidget {
     final d = displayOf(context), words = context.words;
     final settings = StyleScope.of(context)?.settings.chrome;
     final progress = showPageProgress(context);
-    final ink = pageInk(r);
+    final ink = pageInk(context, r);
     void open(VoidCallback run) {
       hide();
       run();
@@ -190,8 +190,8 @@ class PageControls extends StatelessWidget {
         : (d.w * .052).clamp(24.0, 100.0);
     final upper = ((short ? 52 : 72) / d.h).clamp(.04, .2);
     final portrait = d.readerChrome && !d.short;
-    final paper = PageTone.of(r).palette(context).background;
-    final background = portrait && PageTone.of(r) == PageTone.night
+    final paper = PageTone.of(context, r).palette(context).background;
+    final background = portrait && PageTone.of(context, r) == PageTone.night
         ? paper
         : Tones.of(context).canvas;
     final docked =

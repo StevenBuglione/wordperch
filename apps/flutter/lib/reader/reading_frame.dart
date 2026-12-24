@@ -132,7 +132,7 @@ class ReadingFrame extends StatelessWidget {
                 animate: d.mobile && !r.focus && !r.playing,
                 color: r.focus || r.playing
                     ? Colors.black
-                    : PageTone.of(r).palette(context).background,
+                    : PageTone.of(context, r).palette(context).background,
                 child: content,
               ),
       ),

@@ -181,7 +181,7 @@ class _PageBody extends State<PageBody> {
   @override
   Widget build(BuildContext context) {
     final r = widget.reader, d = displayOf(context);
-    final ink = PageTone.of(r).palette(context).ink;
+    final ink = PageTone.of(context, r).palette(context).ink;
     final question = PhoneQuestionSlot.passageOf(context, r.href, r.text);
     final format = PageFormat(context, r);
     final continuous = format.continuous, columns = format.columns;

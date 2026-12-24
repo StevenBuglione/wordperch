@@ -56,9 +56,9 @@ class QuietPage extends StatelessWidget {
     );
     final top = pageHeadingHeight(context);
     final side = d.mobile ? 24.0 : 32.0;
-    final ink = pageInk(r);
+    final ink = pageInk(context, r);
     final portrait = d.readerChrome && !d.short;
-    final paper = PageTone.of(r).palette(context).background;
+    final paper = PageTone.of(context, r).palette(context).background;
     final timelineWidth = pageTimelineWidth(context);
     final question = PhoneQuestionSlot.of(context);
     final anchored = centerPageHeading(context);

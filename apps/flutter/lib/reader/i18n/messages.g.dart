@@ -4129,7 +4129,7 @@ class ReaderStrings {
   String get readerShade => _language == 'es' ? "Claro u oscuro" : kDebugMode && _language == 'en-XA' ? "⟦Ļîĝĥţ öŕ đåŕķ ŏñé⟧" : "Light or dark";
   String get readerShadeDark => _language == 'es' ? "Oscuro" : kDebugMode && _language == 'en-XA' ? "⟦Đåŕķ ŏ⟧" : "Dark";
   String get readerShadeLight => _language == 'es' ? "Claro" : kDebugMode && _language == 'en-XA' ? "⟦Ļîĝĥţ ŏñ⟧" : "Light";
-  String get readerShadeMatch => _language == 'es' ? "Igual que el dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Ṁåţçĥ đéʋîçé ŏñé⟧" : "Match device";
+  String get readerShadeMatch => _language == 'es' ? "Igual que la app" : kDebugMode && _language == 'en-XA' ? "⟦Ṁåţçĥ åþþ ŏñé⟧" : "Match app";
   String get readerShare => _language == 'es' ? "Compartir" : kDebugMode && _language == 'en-XA' ? "⟦Šĥåŕé ŏñ⟧" : "Share";
   String get readerShareAfterReading => _language == 'es' ? "Podrás compartir esto cuando hayas leído hasta aquí." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû çåñ šĥåŕé ţĥîš öñçé ýöû'ʋé ŕéåđ ûþ ţö îţ. ŏñé ţŵŏ ţĥŕéé⟧" : "You can share this once you've read up to it.";
   String readerShareOfPlace(Object? v1, Object? v2) => _language == 'es' ? "$v1 de $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1 öƒ $v2 ŏ⟧" : "$v1 of $v2";

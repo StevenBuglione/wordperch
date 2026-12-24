@@ -25,21 +25,21 @@ class PageTone {
   static const paper = PageTone(PageTheme.perch, light: true);
   static const values = [night, graphite, sepia, paper];
 
-  static bool lit(PageShade shade, Brightness device) => switch (shade) {
+  static PageShade shadeOf(BuildContext context, ReadingSettings look) =>
+      look.shadeOn(phone: displayOf(context).mobile);
+
+  static bool lit(BuildContext context, PageShade shade) => switch (shade) {
     PageShade.light => true,
     PageShade.dark => false,
-    PageShade.match => device == Brightness.light,
+    PageShade.match =>
+      StyleScope.of(context)?.settings.appearance == Appearance.paper,
   };
 
-  static PageTone from(ReadingSettings look) => PageTone(
-    look.theme,
-    light: lit(
-      look.shade,
-      WidgetsBinding.instance.platformDispatcher.platformBrightness,
-    ),
-  );
+  static PageTone from(BuildContext context, ReadingSettings look) =>
+      PageTone(look.theme, light: lit(context, shadeOf(context, look)));
 
-  static PageTone of(ReadingSession r) => r.focus ? night : from(r.look);
+  static PageTone of(BuildContext context, ReadingSession r) =>
+      r.focus ? night : from(context, r.look);
 
   String get name => PageTheme.earlierName(theme, light: light) ?? theme.name;
   Color get background => this == night
@@ -75,7 +75,8 @@ class PageTone {
   int get hashCode => Object.hash(theme, light);
 }
 
-Color pageInk(ReadingSession r) => PageTone.of(r).ink;
+Color pageInk(BuildContext context, ReadingSession r) =>
+    PageTone.of(context, r).ink;
 
 class DisplayOptions extends StatelessWidget {
   const DisplayOptions(this.r, {super.key});
@@ -167,7 +168,7 @@ class DisplayOptions extends StatelessWidget {
               children: [
                 for (final theme in PageTone.values)
                   Semantics(
-                    selected: PageTone.of(r) == theme,
+                    selected: PageTone.of(context, r) == theme,
                     child: IconButton(
                       tooltip:
                           theme.name[0].toUpperCase() + theme.name.substring(1),
@@ -179,7 +180,9 @@ class DisplayOptions extends StatelessWidget {
                           color: theme.background,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: PageTone.of(r) == theme ? gold : glass,
+                            color: PageTone.of(context, r) == theme
+                                ? gold
+                                : glass,
                             width: 2,
                           ),
                         ),

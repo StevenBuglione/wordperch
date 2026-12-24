@@ -53,11 +53,41 @@ void main() {
     };
     for (final MapEntry(:key, :value) in places.entries) {
       await _with({'reader.theme': key}, (look) async {
-        expect((look.theme, look.shade), value);
+        expect((look.theme, look.chosenShade), value);
+        expect(look.shadeOn(phone: true), value.$2);
       });
     }
-    await _with({}, (look) async {
-      expect((look.theme, look.shade), (PageTheme.perch, PageShade.dark));
+  });
+
+  test('a phone follows the app until the reader chooses light or dark', () {
+    return _with({}, (look) async {
+      expect(look.chosenShade, isNull);
+      expect(look.shadeOn(phone: true), PageShade.match);
+      expect(look.shadeOn(phone: false), PageShade.dark);
+      look.chooseTheme(PageTheme.moss);
+      expect((look.theme, look.chosenShade), (PageTheme.moss, null));
+      look.resetTheme();
+      expect(look.shadeOn(phone: true), PageShade.match);
+      look.chooseShade(PageShade.dark);
+      look.chooseTheme(PageTheme.harbor);
+      expect(look.shadeOn(phone: true), PageShade.dark);
+    });
+  });
+
+  test('an earlier page colour keeps its light through a new theme', () {
+    return _with({'reader.theme': 'night'}, (look) async {
+      look.chooseTheme(PageTheme.moss);
+      expect((look.theme, look.chosenShade), (PageTheme.moss, PageShade.dark));
+    });
+  });
+
+  test('a book keeps its own page colour beside an unset phone', () async {
+    const saved = {'reader.theme@one': 'graphite'};
+    await _with(saved, book: 'one', (look) async {
+      expect(look.shadeOn(phone: true), PageShade.dark);
+    });
+    await _with(saved, book: 'two', (look) async {
+      expect(look.shadeOn(phone: true), PageShade.match);
     });
   });
 
@@ -82,7 +112,7 @@ void main() {
         look.chooseTheme(PageTheme.parchment);
         expect((look.serif, look.spacing), (false, 1.3));
         expect(
-          (look.shade, look.get('paragraphs')),
+          (look.chosenShade, look.get('paragraphs')),
           (PageShade.light, 'large'),
         );
         look.resetTheme();

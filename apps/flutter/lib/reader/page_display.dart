@@ -78,7 +78,7 @@ class _Controls extends StatelessWidget {
     Widget theme(PageTone page, String label) => Expanded(
       child: _Sample(
         tone: page,
-        selected: PageTone.of(reader) == page,
+        selected: PageTone.of(context, reader) == page,
         label: label,
         serif: look.serif,
         choose: () => reader.adjust('theme', page.name),

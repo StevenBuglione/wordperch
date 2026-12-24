@@ -104,7 +104,7 @@ class _ChapterEnd extends State<ChapterEnd> {
           child: text(
             context.words.focusTurnEnd,
             20,
-            color: pageInk(widget.reader),
+            color: pageInk(context, widget.reader),
             book: true,
             align: TextAlign.center,
           ),
@@ -117,7 +117,10 @@ class _ChapterEnd extends State<ChapterEnd> {
 
   Widget _finishButton(BuildContext context) {
     final name = context.words.readerFinishBook;
-    final (:background, :ink) = PageTone.of(widget.reader).palette(context);
+    final (:background, :ink) = PageTone.of(
+      context,
+      widget.reader,
+    ).palette(context);
     final outlined = MediaQuery.highContrastOf(context);
     return Press(
       name,
@@ -159,7 +162,7 @@ class _ChapterEnd extends State<ChapterEnd> {
         : done
         ? (last ? 'Finish the book' : 'Next chapter')
         : 'Complete chapter';
-    final ink = pageInk(r);
+    final ink = pageInk(context, r);
     return Padding(
       padding: EdgeInsets.symmetric(vertical: tv ? 38 : 26),
       child: Column(

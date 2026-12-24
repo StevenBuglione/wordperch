@@ -292,10 +292,10 @@ class ReadingSettings {
   }
 
   PageTheme get theme => PageTheme.read(get('theme')).$1;
-  PageShade get shade =>
-      PageTheme.read(get('theme')).$2 ??
-      PageShade.parse(get('shade')) ??
-      PageShade.dark;
+  PageShade? get chosenShade =>
+      PageTheme.read(get('theme')).$2 ?? PageShade.parse(get('shade'));
+  PageShade shadeOn({required bool phone}) =>
+      chosenShade ?? (phone ? PageShade.match : PageShade.dark);
   String get font => get('font') ?? theme.font;
   bool get bold => switch (get('bold')) {
     'on' => true,
@@ -348,7 +348,7 @@ class ReadingSettings {
     _apply({
       ..._everywhere({
         'theme': next.name,
-        'shade': shade.name,
+        'shade': chosenShade?.name,
         for (final k in PageTheme.adjustments) k: arriving[k],
       }),
       'reader.focusFont': null,

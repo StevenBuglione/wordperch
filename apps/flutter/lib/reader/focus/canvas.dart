@@ -37,7 +37,9 @@ class MobileFocusCanvas extends StatelessWidget {
         if (!profile.loaded) return const ColoredBox(color: Colors.black);
         final c = profile.collection;
         final look = r?.look ?? StyleScope.of(context)?.settings;
-        final page = look == null ? PageTone.night : PageTone.from(look);
+        final page = look == null
+            ? PageTone.night
+            : PageTone.from(context, look);
         final paint = FocusPaint(
           look == null ? c.current : c.dressed(focusDress(look, page)),
           font: c.own ? profile.family : r?.pageFamily,

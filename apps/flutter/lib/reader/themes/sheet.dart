@@ -120,7 +120,7 @@ class _ThemesSheetState extends State<ThemesSheet> {
   }
 
   ({Color paper, Color ink}) _page(BuildContext context) {
-    final look = widget.r.look, page = PageTone.from(look);
+    final look = widget.r.look, page = PageTone.from(context, look);
     final focus = widget.profile.collection;
     if (widget.r.focus && focus.own) {
       final paint = FocusPaint(focus.dressed(focusDress(look, page)));
@@ -325,7 +325,7 @@ class _ThemesSheetState extends State<ThemesSheet> {
   }
 
   Widget _shade(BuildContext context) {
-    final w = context.words, now = edit.shade;
+    final w = context.words, now = edit.shadeOf(context);
     return RoundChoice(
       w.readerShade,
       shadeName(w, now),

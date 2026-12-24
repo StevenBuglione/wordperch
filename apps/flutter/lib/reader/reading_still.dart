@@ -139,7 +139,7 @@ class _ReadingStill extends State<ReadingStill> {
     final page = r == null
         ? OpeningPage(spot.book.title, resuming: true, chapter: spot.chapter)
         : ColoredBox(
-            color: PageTone.of(r).palette(context).background,
+            color: PageTone.of(context, r).palette(context).background,
             child: SafeArea(
               top: !edges,
               bottom: !edges,

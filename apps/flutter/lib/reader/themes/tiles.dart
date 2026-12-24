@@ -24,10 +24,7 @@ class ThemeTiles extends StatelessWidget {
   Widget build(BuildContext context) {
     final large = MediaQuery.textScalerOf(context).scale(15) > 22;
     final across = large ? 2 : 3;
-    final light = PageTone.lit(
-      edit.shade,
-      MediaQuery.platformBrightnessOf(context),
-    );
+    final light = PageTone.lit(context, edit.shadeOf(context));
     const themes = PageTheme.values;
     return Column(
       spacing: 10,

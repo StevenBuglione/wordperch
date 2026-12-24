@@ -6344,8 +6344,8 @@
     "es": "Oscuro"
   },
   "readerShadeMatch": {
-    "en": "Match device",
-    "es": "Igual que el dispositivo"
+    "en": "Match app",
+    "es": "Igual que la app"
   },
   "readerTurnTitle": {
     "en": "Page turn",

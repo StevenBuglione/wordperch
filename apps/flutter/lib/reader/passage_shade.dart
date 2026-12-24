@@ -22,7 +22,7 @@ class PassageShade extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final page = PageTone.from(r.look);
+    final page = PageTone.from(context, r.look);
     if (page.light || page.theme != PageTheme.perch) {
       return const SizedBox.shrink();
     }

@@ -28,7 +28,7 @@ class ListenTheme extends StatelessWidget {
     listenable: r,
     child: child,
     builder: (context, child) {
-      final page = PageTone.from(r.look);
+      final page = PageTone.from(context, r.look);
       final paper = page.palette(context).background;
       final tone = pageControlsTone(context, paper);
       return ToneScope(

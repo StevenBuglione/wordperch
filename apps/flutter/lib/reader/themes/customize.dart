@@ -203,7 +203,7 @@ class _Swatches extends StatelessWidget {
     final accent = edit.look.theme
         .colors(light: Tones.of(context) == Tones.paper)
         .accent;
-    final paper = PageTone.from(edit.look).background;
+    final paper = PageTone.from(context, edit.look).background;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [

@@ -51,7 +51,7 @@ class BookmarkButton extends StatelessWidget {
           context.words.clientAddBookmark,
           PageIcon.bookmark,
           toggle,
-          tint: pageInk(r),
+          tint: pageInk(context, r),
         );
       }
       return circle(
@@ -61,7 +61,7 @@ class BookmarkButton extends StatelessWidget {
         saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
         toggle,
         flat: true,
-        tint: pageInk(r),
+        tint: pageInk(context, r),
       );
     },
   );

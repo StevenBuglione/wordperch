@@ -272,7 +272,7 @@ class BookTurnerState extends State<BookTurner> {
               more: _more,
               commit: _commit,
               style: pageTurnOf(context, r.look),
-              paper: PageTone.of(r).palette(context).background,
+              paper: PageTone.of(context, r).palette(context).background,
               enabled: widget.enabled,
               mirrored: mirrored,
               started: widget.started,

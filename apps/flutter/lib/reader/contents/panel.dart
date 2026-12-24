@@ -18,7 +18,7 @@ class ReadingPanel extends StatelessWidget {
   final Widget child;
 
   static Color groundOf(ReadingSession r, BuildContext context, Tones tone) {
-    final colors = PageTone.from(r.look).palette(context);
+    final colors = PageTone.from(context, r.look).palette(context);
     if (tone == Tones.contrast) return tone.raised;
     return Color.alphaBlend(
       colors.ink.withValues(alpha: tone == Tones.paper ? .055 : .085),
@@ -31,7 +31,7 @@ class ReadingPanel extends StatelessWidget {
     listenable: r,
     child: child,
     builder: (context, child) {
-      final paper = PageTone.from(r.look).palette(context).background;
+      final paper = PageTone.from(context, r.look).palette(context).background;
       final tone = pageControlsTone(context, paper);
       return ToneScope(
         tone,

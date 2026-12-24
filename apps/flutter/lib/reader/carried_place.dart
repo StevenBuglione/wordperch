@@ -81,7 +81,8 @@ class _CarriedPlaceState extends State<CarriedPlace> {
     final heading =
         30 * (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 1.0);
     final player = widget.r.focus || widget.r.listening;
-    final lightPage = !player && pageInk(widget.r).computeLuminance() < .5;
+    final lightPage =
+        !player && pageInk(context, widget.r).computeLuminance() < .5;
     final tone = lightPage
         ? Tones.paper
         : Tones.of(

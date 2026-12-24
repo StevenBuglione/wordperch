@@ -127,7 +127,7 @@ class ReadingSettingsPage extends StatelessWidget {
               for (final t in PageTone.values)
                 t.name: t.name[0].toUpperCase() + t.name.substring(1),
             },
-            PageTone.from(look).name,
+            PageTone.from(context, look).name,
             (v) => adjust('theme', v),
           ),
         ),

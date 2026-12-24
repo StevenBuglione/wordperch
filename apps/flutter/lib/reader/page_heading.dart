@@ -83,7 +83,7 @@ class PageHeading extends StatelessWidget {
     final label = _PageLabel(
       book.title,
       chapter == null ? null : words.readerNumberedChapter(chapter),
-      pageInk(r),
+      pageInk(context, r),
       centered,
     );
     final target = about;
@@ -238,7 +238,9 @@ class OpeningPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = StyleScope.of(context)?.settings;
-    final tone = settings == null ? PageTone.night : PageTone.from(settings);
+    final tone = settings == null
+        ? PageTone.night
+        : PageTone.from(context, settings);
     final palette = tone.palette(context);
     if (displayOf(context).couch) {
       return ColoredBox(

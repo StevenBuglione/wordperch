@@ -1,7 +1,10 @@
+import 'package:flutter/widgets.dart';
+
 import '../../data/reading_settings.dart';
 import '../../domain/focus_design.dart';
 import '../../domain/page_theme.dart';
 import '../../ui/haptics.dart';
+import '../display_options.dart';
 import '../focus/profile.dart';
 import '../reading_session.dart';
 
@@ -39,8 +42,8 @@ class ThemeEditor {
 
   PageTheme get theme =>
       _own ? _collection.current.preset.nearest.$1 : look.theme;
-  PageShade get shade => !_own
-      ? look.shade
+  PageShade shadeOf(BuildContext context) => !_own
+      ? PageTone.shadeOf(context, look)
       : _collection.current.preset.nearest.$2
       ? PageShade.light
       : PageShade.dark;

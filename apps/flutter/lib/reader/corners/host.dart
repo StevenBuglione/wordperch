@@ -110,17 +110,20 @@ class CornersHost extends StatelessWidget {
     final dark = contrast ? Tones.contrast : Tones.phoneDark;
     switch (way) {
       case ReadingWay.page:
-        final paper = PageTone.of(r).palette(context).background;
+        final paper = PageTone.of(context, r).palette(context).background;
         return (pageControlsTone(context, paper), 1);
       case ReadingWay.listen:
-        final paper = PageTone.from(r.look).palette(context).background;
+        final paper = PageTone.from(
+          context,
+          r.look,
+        ).palette(context).background;
         return (pageControlsTone(context, paper), 1);
       case ReadingWay.focus:
         final profile = session.focusProfile;
         if (!profile.loaded) return (dark, 1);
         final kept = profile.collection;
         final paint = FocusPaint(
-          kept.dressed(focusDress(r.look, PageTone.from(r.look))),
+          kept.dressed(focusDress(r.look, PageTone.from(context, r.look))),
           font: kept.own ? profile.family : r.pageFamily,
           brightness: kept.brightness,
           contrast: contrast,

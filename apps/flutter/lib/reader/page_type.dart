@@ -8,7 +8,7 @@ import 'reading_session.dart';
 TextStyle pageTextStyle(BuildContext context, ReadingSession r) {
   final d = displayOf(context);
   final portrait = d.mobile && !d.short;
-  final look = r.look, ink = PageTone.of(r).palette(context).ink;
+  final look = r.look, ink = PageTone.of(context, r).palette(context).ink;
   final normal = type(
     (d.couch
             ? 40.0
