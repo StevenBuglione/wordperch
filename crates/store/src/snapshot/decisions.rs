@@ -34,7 +34,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 158] = [
+const AS_IN_THE_BACKUP: [&str; 159] = [
     "agent_activity",
     "ai_book_hidden",
     "ai_book_policy",
@@ -192,6 +192,7 @@ const AS_IN_THE_BACKUP: [&str; 158] = [
     "voice_choice",
     "voice_consent",
     "work_alias",
+    "work_first_published",
     "work_link_decision",
 ];
 

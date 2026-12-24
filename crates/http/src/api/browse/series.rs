@@ -1,6 +1,7 @@
 use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::states::States as _;
+use wordperch_library_api::first_published::FirstPublished as _;
 use wordperch_reading_api::account::Account as _;
 
 use std::collections::{HashMap, HashSet};
@@ -64,6 +65,10 @@ pub(in crate::api) struct SeriesGroup {
     pub(in crate::api) cover: Option<String>,
     pub(in crate::api) first_year: Option<i32>,
     pub(in crate::api) last_year: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) published_from: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) published_to: Option<i32>,
     pub(in crate::api) read: i64,
     pub(in crate::api) status: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -81,6 +86,7 @@ pub(in crate::api) fn series_groups<S: Services>(
 ) -> rusqlite::Result<Vec<SeriesGroup>> {
     let ids: Vec<String> = states.keys().cloned().collect();
     let of = S::LibraryCatalogQuery::series_of(db, connection, &ids)?;
+    let published = S::LibraryFirstPublished::series_published(view, db)?;
     Ok(S::LibraryCatalogQuery::view_series(view, db, matched)?
         .into_iter()
         .map(|s| {
@@ -100,7 +106,10 @@ pub(in crate::api) fn series_groups<S: Services>(
             } else {
                 "unread"
             };
+            let published = published.get(&s.id);
             SeriesGroup {
+                published_from: published.map(|(from, _)| *from),
+                published_to: published.map(|(_, to)| *to),
                 id: s.id,
                 name: s.name,
                 letter: s.letter,
@@ -198,6 +207,10 @@ pub(in crate::api) struct SeriesDetail {
     pub(in crate::api) genres: Vec<String>,
     pub(in crate::api) first_year: Option<i32>,
     pub(in crate::api) last_year: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) published_from: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) published_to: Option<i32>,
     pub(in crate::api) next: Option<String>,
     pub(in crate::api) read: i64,
     pub(in crate::api) missing: Vec<i64>,
@@ -288,7 +301,10 @@ pub(super) fn series_page<S: Services>(
         }
     }
     genres.truncate(5);
+    let published: Option<Vec<i32>> = books.iter().map(|book| book.first_published).collect();
     let detail = SeriesDetail {
+        published_from: published.iter().flatten().min().copied(),
+        published_to: published.iter().flatten().max().copied(),
         id: id.to_owned(),
         name: first.series_name.clone().unwrap_or_else(|| first.title.clone()),
         author: author.as_ref().map(|(_, name)| name.clone()),

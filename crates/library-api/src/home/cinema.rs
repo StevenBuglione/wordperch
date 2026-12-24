@@ -64,6 +64,16 @@ pub struct Book {
     pub finished_at: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cover_state: Option<&'static str>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub authors: Vec<Writer>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_published: Option<i32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Writer {
+    pub id: serde_json::Value,
+    pub name: String,
 }
 
 impl Book {
@@ -90,6 +100,8 @@ impl Book {
             rating: None,
             finished_at: None,
             cover_state: None,
+            authors: Vec::new(),
+            first_published: None,
         }
     }
 

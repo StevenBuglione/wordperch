@@ -177,6 +177,8 @@ pub struct Genre {
     pub books: Vec<String>,
 }
 
+pub type Writers = HashMap<String, Vec<(String, String)>>;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Brief {
     pub series: String,
@@ -235,6 +237,7 @@ pub trait QueryCalls<D: Db> {
     fn view_genres(this: &View, db: &D::Conn) -> Result<Vec<Genre>, D::Error>;
     fn genre_spellings(db: &D::Conn, name: &str) -> Result<Vec<String>, D::Error>;
     fn view_ids(this: &View, db: &D::Conn, query: &Query) -> Result<Vec<String>, D::Error>;
+    fn view_writers(this: &View, db: &D::Conn, books: &[&str]) -> Result<Writers, D::Error>;
     fn view_briefs(this: &View, db: &D::Conn, books: &[&str]) -> Result<HashMap<String, Brief>, D::Error>;
     fn view_permits(this: &View, book: &Book) -> bool;
     fn view_allows(this: &View, db: &D::Conn, book: &Book) -> Result<bool, D::Error>;

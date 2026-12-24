@@ -3,9 +3,10 @@ use std::fmt::Debug;
 use wordperch_content::cover::{Checked, Verdict};
 use wordperch_core::db::Db;
 
-use super::{BOOK, DAY, NOW, OTHER, READER, SOURCE, held, some, strings};
+use super::{BOOK, DAY, NOW, OTHER, READER, SOURCE, empty, held, some, strings};
 use crate::catalog::query::{Scope, View};
 use crate::cover_checks::{CoverChecks, CoverState, Due, Seen};
+use crate::first_published::{ADMIN, FirstPublished, LIBRARY, Learned};
 
 const SEEDED: &str = "90";
 
@@ -74,6 +75,47 @@ where
     assert_eq!(state::<D, C>(db, READER)?, Some(CoverState::None));
     assert_eq!(waiting::<D, C>(db, NOW + DAY)?, None);
     assert_eq!(waiting::<D, C>(db, NOW + 8 * DAY)?, Some(book));
+    Ok(())
+}
+
+pub fn a_work_keeps_the_year_the_best_place_gives<D, L>(db: &D::Conn) -> Result<(), String>
+where
+    D: Db,
+    D::Error: Debug,
+    L: FirstPublished<D>,
+{
+    let keep = |origin, year| {
+        let learned = Learned {
+            book: BOOK,
+            origin,
+            year,
+        };
+        held(
+            "keep a year",
+            <L as FirstPublished<D>>::keep_first_published(db, learned, NOW),
+        )
+    };
+    let known = || {
+        held(
+            "the year",
+            <L as FirstPublished<D>>::first_published(db, &[BOOK, "missing"]),
+        )
+    };
+    empty("nothing known", &known()?.into_keys().collect::<Vec<_>>());
+    for (origin, year, expected) in [
+        ("some-source", Some(-380), Some(-380)),
+        ("another-source", Some(1912), Some(1912)),
+        (LIBRARY, Some(1911), Some(1911)),
+        (ADMIN, Some(1910), Some(1910)),
+        ("some-source", Some(1950), Some(1910)),
+        (ADMIN, None, Some(1911)),
+        (LIBRARY, Some(0), Some(1912)),
+        ("another-source", None, Some(1950)),
+        ("some-source", None, None),
+    ] {
+        keep(origin, year)?;
+        assert_eq!(known()?.get(BOOK).copied(), expected, "after {origin} said {year:?}");
+    }
     Ok(())
 }
 

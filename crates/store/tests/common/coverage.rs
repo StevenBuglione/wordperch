@@ -203,6 +203,10 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         &["highlight_day"],
     ),
     (
+        "the year a work first came out, as a source or the library said; it can be asked again",
+        &["work_first_published"],
+    ),
+    (
         "which prepared originals are on disk and when each was last read, reconciled with the files",
         &["offline_original"],
     ),

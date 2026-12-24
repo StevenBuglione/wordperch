@@ -5,7 +5,7 @@ use wordperch_library_api::catalog::query::scoped;
 
 use super::order::{Direction, ON_AN_AUTHORS_PAGE, Sql, order_of};
 use super::{
-    Brief, Group, Grouping, JOINED, Key, PREFERENCE, Placed, Query, View, marks, view_condition, view_parsed,
+    Brief, Group, Grouping, JOINED, Key, PREFERENCE, Placed, Query, View, Writers, marks, view_condition, view_parsed,
     view_visible,
 };
 
@@ -135,6 +135,31 @@ pub fn view_briefs(this: &View, db: &Connection, books: &[&str]) -> rusqlite::Re
                 author: row.get(2)?,
             };
             found.entry(row.get(0)?).or_insert(brief);
+        }
+    }
+    Ok(found)
+}
+
+pub fn view_writers(this: &View, db: &Connection, books: &[&str]) -> rusqlite::Result<Writers> {
+    let mut found: Writers = HashMap::new();
+    let mut copies: HashMap<String, String> = HashMap::new();
+    for chunk in books.chunks(500) {
+        let sql = format!(
+            "SELECT b.book_id, b.copy_id, w.connection_id, w.person_id, w.name {JOINED}
+             JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series
+                 AND w.upstream_chapter=b.upstream_chapter
+             WHERE {} AND b.book_id IN ({}) ORDER BY b.book_id, {PREFERENCE}, w.position",
+            view_visible(this),
+            marks(chunk.len())
+        );
+        let mut statement = db.prepare_cached(&sql)?;
+        let mut rows = statement.query(rusqlite::params_from_iter(chunk))?;
+        while let Some(row) = rows.next()? {
+            let (book, copy): (String, String) = (row.get(0)?, row.get(1)?);
+            if *copies.entry(book.clone()).or_insert_with(|| copy.clone()) == copy {
+                let writer = scoped(row.get_ref(2)?.as_str()?, row.get_ref(3)?.as_str()?);
+                found.entry(book).or_default().push((writer, row.get(4)?));
+            }
         }
     }
     Ok(found)

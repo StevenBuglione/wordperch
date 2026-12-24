@@ -65,7 +65,7 @@ fn offline_page<S: Services>(db: &Connection, reader: &Reader, originals: &Path)
         library_offline: true,
         no_library: false,
     };
-    with_facts::<S>(db, &reader.grant.id, home)
+    with_facts::<S>(db, &reader.grant.id, None, home)
 }
 
 fn readable<S: Services>(

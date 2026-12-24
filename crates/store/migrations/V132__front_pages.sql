@@ -33,3 +33,13 @@ CREATE TABLE highlight_day (
     note_id TEXT,
     PRIMARY KEY (principal_id, day)
 ) STRICT, WITHOUT ROWID;
+
+-- The year a work first came out, one row for each place that says so: 'admin', 'library' or the name of a source. A year
+-- before Christ is negative. The year of an edition stays in catalog_book.release_year.
+CREATE TABLE work_first_published (
+    book_id TEXT NOT NULL REFERENCES library_series(id) ON DELETE CASCADE,
+    origin TEXT NOT NULL CHECK (length(origin) BETWEEN 1 AND 100),
+    year INTEGER NOT NULL CHECK (year BETWEEN -9999 AND 9999 AND year <> 0),
+    learned_at INTEGER NOT NULL,
+    PRIMARY KEY (book_id, origin)
+) STRICT, WITHOUT ROWID;

@@ -25,6 +25,8 @@ use wordperch_library_api::catalog::query::{Book, Query};
 use wordperch_library_api::catalog::states;
 use wordperch_library_api::catalog::states::Summary;
 use wordperch_library_api::cover_checks::CoverChecks as _;
+use wordperch_library_api::first_published::FirstPublished as _;
+use wordperch_library_api::home::cinema::Writer;
 use wordperch_library_api::shelves::JavaDouble;
 use wordperch_store::{Error, now};
 
@@ -32,7 +34,7 @@ use super::super::Api;
 use super::super::account::Stop;
 use super::super::annotations::Borrowed;
 use super::super::book::{book_copy, closed};
-use super::super::browse::{ShelfBook, add_own_facts, provider_json, shelf_book};
+use super::super::browse::{ShelfBook, add_own_facts, book_authors, provider_json, shelf_book};
 use super::super::catalog::Reader;
 use super::super::prepare;
 use crate::Services;
@@ -68,6 +70,10 @@ pub(in crate::api) struct CinemaBook {
     finished_at: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     cover_state: Option<&'static str>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    authors: Vec<Writer>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    first_published: Option<i32>,
 }
 
 #[derive(Debug, Serialize)]
@@ -283,6 +289,7 @@ struct Opened {
     label: String,
     can_read: bool,
     about: Option<About>,
+    authors: Vec<Writer>,
 }
 
 async fn opened<S: Services>(
@@ -308,6 +315,7 @@ async fn opened<S: Services>(
         about: facts
             .map(|f| about_of_book(&f.book))
             .or_else(|| meta.as_ref().and_then(about_of_series::<S>)),
+        authors: facts.map_or_else(Vec::new, |facts| book_authors(&facts.book.writers)),
         title: own.title,
     })
 }
@@ -385,6 +393,8 @@ fn page<S: Services>(
     book.cover_state = S::LibraryCoverChecks::cover_states(tx, p, &[id])?
         .get(id)
         .map(|state| state.name());
+    book.authors.clone_from(&opened.authors);
+    book.first_published = S::LibraryFirstPublished::first_published(tx, &[id])?.remove(id);
     let mut detail = load_book_detail::<S>(tx, p, book, opened.can_read)?;
     detail.about.clone_from(&opened.about);
     Ok(detail)
@@ -451,6 +461,8 @@ fn cinema_book(id: &str, title: &str, library: &str, summary: Option<&Summary>, 
         rating: None,
         finished_at: None,
         cover_state: None,
+        authors: Vec::new(),
+        first_published: None,
     }
 }
 

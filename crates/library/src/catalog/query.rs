@@ -19,7 +19,7 @@ use wordperch_core::{
 
 use super::text;
 pub use genres::{genre_spellings, view_genres};
-pub use groups::{view_briefs, view_groups, view_ids};
+pub use groups::{view_briefs, view_groups, view_ids, view_writers};
 pub use lookup::{book, book_by_copy, series_of, writers_of};
 use order::{COPY, Direction, Part, Sql, key_read, order_of};
 pub use rules::rule_condition;
@@ -28,6 +28,7 @@ pub use totals::{keep_series_total, series_total};
 pub use visible::{view_allows, view_borrows, view_permits, view_shown, view_visible, view_visible_books};
 pub use wordperch_library_api::catalog::query::{
     Author, Book, Brief, Condition, Genre, Group, Grouping, Key, Page, Placed, Query, Series, SeriesTotal, Shown, View,
+    Writers,
 };
 use wordperch_library_api::catalog::query::{resolve, scoped, section};
 

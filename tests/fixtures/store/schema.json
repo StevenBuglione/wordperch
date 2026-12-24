@@ -319,6 +319,7 @@
     {"type":"table","name":"voice_choice","tbl_name":"voice_choice","sql":"CREATE TABLE voice_choice (\n    principal_id TEXT PRIMARY KEY REFERENCES library_reader(id) ON DELETE CASCADE,\n    agent TEXT NOT NULL,\n    voice TEXT,\n    chosen_at INTEGER NOT NULL\n) STRICT"},
     {"type":"table","name":"voice_consent","tbl_name":"voice_consent","sql":"CREATE TABLE voice_consent (\n    principal_id TEXT NOT NULL REFERENCES library_reader(id) ON DELETE CASCADE,\n    agent TEXT NOT NULL,\n    destination TEXT NOT NULL,\n    given_at INTEGER NOT NULL, saves INTEGER NOT NULL DEFAULT 0 CHECK (saves IN (0, 1)),\n    PRIMARY KEY(principal_id, agent)\n) STRICT"},
     {"type":"table","name":"work_alias","tbl_name":"work_alias","sql":"CREATE TABLE work_alias (\n    alias TEXT PRIMARY KEY,\n    work_id TEXT NOT NULL REFERENCES library_series(id) ON DELETE CASCADE\n)"},
+    {"type":"table","name":"work_first_published","tbl_name":"work_first_published","sql":"CREATE TABLE work_first_published (\n    book_id TEXT NOT NULL REFERENCES library_series(id) ON DELETE CASCADE,\n    origin TEXT NOT NULL CHECK (length(origin) BETWEEN 1 AND 100),\n    year INTEGER NOT NULL CHECK (year BETWEEN -9999 AND 9999 AND year <> 0),\n    learned_at INTEGER NOT NULL,\n    PRIMARY KEY (book_id, origin)\n) STRICT, WITHOUT ROWID"},
     {"type":"table","name":"work_link_decision","tbl_name":"work_link_decision","sql":"CREATE TABLE work_link_decision (\n    work_a TEXT NOT NULL REFERENCES library_series(id) ON DELETE CASCADE,\n    work_b TEXT NOT NULL REFERENCES library_series(id) ON DELETE CASCADE,\n    decision TEXT NOT NULL CHECK (decision IN ('same', 'different')),\n    decided_by TEXT REFERENCES library_reader(id) ON DELETE SET NULL,\n    decided_at INTEGER NOT NULL,\n    PRIMARY KEY (work_a, work_b),\n    CHECK (work_a < work_b)\n)"},
     {"type":"trigger","name":"admin_approvals_end_with_trust","tbl_name":"admin_trusted_device","sql":"CREATE TRIGGER admin_approvals_end_with_trust AFTER DELETE ON admin_trusted_device BEGIN\n    DELETE FROM admin_approval;\nEND"},
     {"type":"trigger","name":"admin_session_ends_with_its_device","tbl_name":"admin_session_device","sql":"CREATE TRIGGER admin_session_ends_with_its_device AFTER DELETE ON admin_session_device BEGIN\n    DELETE FROM admin_session WHERE verifier = OLD.verifier;\nEND"},
@@ -466,6 +467,6 @@
     {"version":"124","sha256":"6d670ef4216903a97deec32be25fa64dcbabeaa4a942412b4a2b26215f99461f"},
     {"version":"125","sha256":"474225b7dbd9d977b4a8b9e1337327bc9088d29270fb05020b583f23191fc3f1"},
     {"version":"126","sha256":"89d0430a86d248efaa6dfa700925842b1c1eb114d3a41063ac463e47e697cf59"},
-    {"version":"132","sha256":"8f6bf825e76e1a209bd8a5aac476b5d80487f08784f2cff6440099300beb942c"}
+    {"version":"132","sha256":"cfe6795fe196174e0de894c506dad320841d6da76d9c847e0d820f966f5d5fc6"}
   ]
 }

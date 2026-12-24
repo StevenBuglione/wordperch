@@ -7,6 +7,7 @@ pub mod contract;
 pub mod copies;
 pub mod cover_checks;
 pub mod events;
+pub mod first_published;
 pub mod fonts;
 pub mod highlights;
 pub mod home;

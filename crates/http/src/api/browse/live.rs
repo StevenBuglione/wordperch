@@ -341,6 +341,8 @@ fn cards<S: Services>(
                 rating: None,
                 finished_at: None,
                 cover_state: None,
+                authors: Vec::new(),
+                first_published: None,
                 id,
             }
         })
@@ -410,6 +412,8 @@ pub(super) async fn series<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> R
                 cover: None,
                 first_year: None,
                 last_year: None,
+                published_from: None,
+                published_to: None,
                 read: 0,
                 status: "unread",
                 missing: None,

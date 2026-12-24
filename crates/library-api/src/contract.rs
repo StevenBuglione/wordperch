@@ -87,6 +87,8 @@ macro_rules! library_contract {
         $crate::library_contract!(@check $db, $library, $fresh,
             covers::a_replaced_cover_is_brought_back_for_one_reader);
         $crate::library_contract!(@check $db, $library, $fresh,
+            covers::a_work_keeps_the_year_the_best_place_gives);
+        $crate::library_contract!(@check $db, $library, $fresh,
             household::a_loan_is_renewed_once_and_ends_its_offline_grant);
         $crate::library_contract!(@check $db, $library, $fresh,
             household::member_libraries_are_ordered_disabled_and_removed);

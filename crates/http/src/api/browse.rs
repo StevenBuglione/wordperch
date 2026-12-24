@@ -25,6 +25,7 @@ use serde_json::json;
 use wordperch_core::utf16;
 use wordperch_library_api::catalog::query::{Book, Query, View};
 use wordperch_library_api::catalog::states::BookState;
+use wordperch_library_api::home::cinema::Writer;
 use wordperch_library_api::shelves;
 use wordperch_library_api::shelves::JavaDouble;
 use wordperch_library_provider_api::AgeLimit;
@@ -202,6 +203,10 @@ pub(super) struct ShelfBook {
     finished_at: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     cover_state: Option<&'static str>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    authors: Vec<Writer>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    first_published: Option<i32>,
 }
 
 #[derive(Serialize)]
@@ -251,6 +256,16 @@ impl ShelfBook {
     }
 }
 
+pub(super) fn book_authors(writers: &[(String, String)]) -> Vec<Writer> {
+    writers
+        .iter()
+        .map(|(id, name)| Writer {
+            id: wordperch_accounts_api::permissions::provider_id(id),
+            name: name.clone(),
+        })
+        .collect()
+}
+
 pub(super) fn shelf_book(book: &Book, libraries: &[(String, String)], state: Option<&BookState>) -> ShelfBook {
     ShelfBook {
         id: book.id.clone(),
@@ -270,6 +285,8 @@ pub(super) fn shelf_book(book: &Book, libraries: &[(String, String)], state: Opt
         rating: None,
         finished_at: None,
         cover_state: None,
+        authors: book_authors(&book.writers),
+        first_published: None,
     }
 }
 

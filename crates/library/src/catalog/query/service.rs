@@ -1,6 +1,6 @@
 use super::{
     Author, Book, Brief, Condition, Connection, Genre, Group, Grouping, HashMap, Page, Query, Series, SeriesTotal,
-    Shown, View,
+    Shown, View, Writers,
 };
 use wordperch_store::Sqlite;
 
@@ -43,6 +43,11 @@ impl wordperch_library_api::catalog::query::QueryCalls<Sqlite> for crate::Librar
     #[inline]
     fn view_authors(this: &View, db: &Connection) -> rusqlite::Result<Vec<Author>> {
         super::view_authors(this, db)
+    }
+
+    #[inline]
+    fn view_writers(this: &View, db: &Connection, books: &[&str]) -> rusqlite::Result<Writers> {
+        super::view_writers(this, db, books)
     }
 
     #[inline]
