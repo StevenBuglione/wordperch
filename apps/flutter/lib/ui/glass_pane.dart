@@ -369,9 +369,6 @@ class _GlassPainter {
     if (!look.bends || program == null) {
       return _paint(context, offset, shapes, look, touch, backdrop);
     }
-    final passes = look.lens
-        ? const [GlassPass.whole]
-        : const [GlassPass.wash, GlassPass.detail];
     var slot = 0;
     for (var first = 0; first < shapes.length; first += GlassBend.most) {
       final last = first + GlassBend.most;
@@ -380,7 +377,7 @@ class _GlassPainter {
         last > shapes.length ? shapes.length : last,
       );
       BentGlassLayer? before;
-      for (final pass in passes) {
+      for (final (pass, sizes) in BentGlassLayer.passes(look, part)) {
         if (_bent.length <= slot) _bent.add(LayerHandle());
         var layer = _bent[slot].layer;
         if (layer == null || layer.program != program || layer.pass != pass) {
@@ -388,6 +385,7 @@ class _GlassPainter {
         }
         layer
           ..look = look
+          ..sizes = sizes
           ..shapes = part
           ..beside = before
           ..origin = offset

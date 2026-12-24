@@ -8,9 +8,10 @@ class GlassTone {
     required this.cover,
     required this.detail,
     required this.shade,
+    this.fine = 0,
   });
 
-  final double blur, shade;
+  final double blur, fine, shade;
   final (double, double, double, double) wash, tint, cover, detail;
 
   static const night = GlassTone(
@@ -30,19 +31,21 @@ class GlassTone {
     shade: .012,
   );
   static const largeNight = GlassTone(
-    blur: 15,
-    wash: (.123, .899, -.396, -.142),
-    tint: (1.25, -.567, .093, -.159),
-    cover: (.07, -.296, .355, -.045),
-    detail: (.01, -.111, .149, -.017),
+    blur: 16,
+    fine: 5,
+    wash: (.096, .934, -.565, -.016),
+    tint: (1.051, -.373, .414, -.446),
+    cover: (.317, -.985, 1.554, -.88),
+    detail: (.06, -.006, .183, -.209),
     shade: .119,
   );
   static const largeDay = GlassTone(
-    blur: 17,
-    wash: (.528, .581, -.067, -.055),
-    tint: (1.014, -.042, -.12, .212),
-    cover: (.011, -.037, -.021, .119),
-    detail: (.011, -.043, -.01, .123),
+    blur: 18,
+    fine: 5,
+    wash: (.309, .428, .221, -.227),
+    tint: (.997, .079, -.123, .492),
+    cover: (-.057, .377, .287, -.248),
+    detail: (.225, .055, .467, -.218),
     shade: .072,
   );
 
@@ -132,7 +135,8 @@ class GlassTone {
     double color = .12,
     this.blur = 2.5,
     required this.shade,
-  }) : wash = (body, gain, 0, 0),
+  }) : fine = 0,
+       wash = (body, gain, 0, 0),
        tint = (color, 0, color, 0),
        cover = (blur == 0 ? 1 : 0, 0, 0, 0),
        detail = (blur == 0 ? body : 0, blur == 0 ? gain : 0, 0, 0);
@@ -170,6 +174,9 @@ class GlassTone {
 
   static double blurOf(GlassTone small, GlassTone large, double share) =>
       small.blur + (large.blur - small.blur) * share;
+
+  static double fineOf(GlassTone small, GlassTone large, double share) =>
+      small.fine + (large.fine - small.fine) * share;
 }
 
 class PlainGlass {
@@ -215,7 +222,11 @@ class PlainGlass {
           (page.$3, blue),
         ]) {
           final seen = [seenGrey - start, curve(soft) - seenGrey, own - ground];
-          final drawn = tone._drawn(own, grey, soft, softGrey) - over;
+          final drawn =
+              (tone.fine > 0
+                  ? tone._drawn(soft, softGrey, soft, softGrey)
+                  : tone._drawn(own, grey, soft, softGrey)) -
+              over;
           for (var row = 0; row < 3; row++) {
             for (var at = 0; at < 3; at++) {
               sums[row][at] += seen[row] * seen[at];

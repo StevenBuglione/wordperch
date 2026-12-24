@@ -1,6 +1,9 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/ui/glass_layer.dart';
 import 'package:wordperch_playground/ui/glass_look.dart';
 import 'package:wordperch_playground/ui/glass_pane.dart';
 
@@ -54,4 +57,32 @@ void main() {
     expect(await drawn(44, 1), large);
     expect(await drawn(200, 0), small);
   });
+
+  test(
+    'large glass softens the page as Apple does and small glass keeps it sharp',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final program = await ui.FragmentProgram.fromAsset('shaders/glass.frag');
+      const button = GlassShape(Rect.fromLTWH(0, 0, 44, 44), 22);
+      const card = GlassShape(Rect.fromLTWH(0, 60, 250, 210), 26);
+      List<double> softened(GlassLook look, List<GlassShape> shapes) => [
+        for (final (pass, sizes) in BentGlassLayer.passes(look, shapes))
+          if (pass == GlassPass.detail)
+            (BentGlassLayer(program, pass)
+                  ..look = look
+                  ..sizes = sizes
+                  ..shapes = shapes)
+                .softens,
+      ];
+      for (final look in [GlassLook.night, GlassLook.day]) {
+        expect(softened(look, [button]), [0]);
+        expect(softened(look, [card]), [5]);
+        expect(softened(look, [button, card]), [0, 5]);
+        expect(softened(look, [button, button]), [0]);
+      }
+      expect(BentGlassLayer.passes(GlassLook.nightLens, [button]), [
+        (GlassPass.whole, null),
+      ]);
+    },
+  );
 }

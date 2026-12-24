@@ -106,6 +106,9 @@ float curve(vec4 of, float light) {
 
 vec4 glass(vec2 point, float outside) {
     vec3 shape = piece(point);
+    float sizes = uBend.w - uStage.w;
+    float part = sizes == 0.0 ? 1.0 : clamp((shape.z - uStage.w) / sizes, 0.0, 1.0);
+    if (part <= 0.0) return vec4(0.0);
     float cover = clamp(0.5 - outside * uPlace.x, 0.0, 1.0);
     float calm = max(uBend.y * min(shape.x, uBend.z), 12.0);
     vec2 away = -outside < calm ? outward(point, outside) : vec2(0.0);
@@ -162,7 +165,7 @@ vec4 glass(vec2 point, float outside) {
             solid = mix(solid, 1.0, touch);
         }
     }
-    return vec4(color * cover, solid * cover + shade * (1.0 - cover)) * shape.y * uPlace.w;
+    return vec4(color * cover, solid * cover + shade * (1.0 - cover)) * shape.y * uPlace.w * part;
 }
 
 void main() {
