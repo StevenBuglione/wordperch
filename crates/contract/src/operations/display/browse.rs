@@ -354,14 +354,26 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             summary: None,
             description: None,
             needs: Needs::Permission(Permission::ReadLibrary),
-            parameters: &[Parameter {
-                name: "id",
-                location: Location::Path,
-                required: Some(true),
-                description: None,
-                deprecated: false,
-                schema: Schema::Json(r#"{"type": "string", "minLength": 1, "maxLength": 275}"#),
-            }],
+            parameters: &[
+                Parameter {
+                    name: "id",
+                    location: Location::Path,
+                    required: Some(true),
+                    description: None,
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string", "minLength": 1, "maxLength": 275}"#),
+                },
+                Parameter {
+                    name: "language",
+                    location: Location::Query,
+                    required: None,
+                    description: Some(
+                        "The language the reader uses the app in, such as es. A source's biography is given in it when there is one, otherwise in English. A language the app isn't written in counts as English.",
+                    ),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string"}"#),
+                },
+            ],
             body: None,
             responses: &[
                 reply(

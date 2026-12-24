@@ -1051,8 +1051,8 @@ final class ApiCalls {
     return _decode(() => SeriesDetail.fromJson(_json(reply) as Json));
   }
 
-  Future<AuthorDetail> displayAuthorDetail({required String id, String? reader}) async {
-    final reply = await api.call(Operation.displayAuthorDetail, path: {'id': id}, reader: reader);
+  Future<AuthorDetail> displayAuthorDetail({required String id, String? language, String? reader}) async {
+    final reply = await api.call(Operation.displayAuthorDetail, path: {'id': id}, query: {'language': ?language}, reader: reader);
     return _decode(() => AuthorDetail.fromJson(_json(reply) as Json));
   }
 
@@ -2324,8 +2324,8 @@ final class ApiCalls {
     return _decode(() => Authors.fromJson(_json(reply) as Json));
   }
 
-  Future<AuthorDetail> readerAuthorDetail({required String id, String? reader}) async {
-    final reply = await api.call(Operation.readerAuthorDetail, path: {'id': id}, reader: reader);
+  Future<AuthorDetail> readerAuthorDetail({required String id, String? language, String? reader}) async {
+    final reply = await api.call(Operation.readerAuthorDetail, path: {'id': id}, query: {'language': ?language}, reader: reader);
     return _decode(() => AuthorDetail.fromJson(_json(reply) as Json));
   }
 

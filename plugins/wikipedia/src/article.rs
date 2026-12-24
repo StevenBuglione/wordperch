@@ -3,7 +3,7 @@ use wordperch_plugin::facts::{Step, encoded};
 
 use crate::{Text, unreadable};
 
-const API: &str = "https://en.wikipedia.org/w/api.php?format=json&formatversion=2&action=query&redirects=1";
+const API: &str = "wikipedia.org/w/api.php?format=json&formatversion=2&action=query&redirects=1";
 
 #[derive(Deserialize)]
 struct Answer {
@@ -38,15 +38,21 @@ struct Rights {
     text: String,
 }
 
-pub(crate) fn address(title: &str) -> String {
+pub(crate) fn address(language: &str, title: &str) -> String {
     let wanted = encoded("extracts|info|pageprops");
     format!(
-        "{API}&prop={wanted}&exintro=1&explaintext=1&inprop=url&ppprop=disambiguation&meta=siteinfo&siprop=rightsinfo&titles={}",
+        "https://{language}.{API}&prop={wanted}&exintro=1&explaintext=1&inprop=url&ppprop=disambiguation&meta=siteinfo&siprop=rightsinfo&titles={}",
         encoded(title)
     )
 }
 
 fn licence(rights: &Rights) -> String {
+    if let Some((_, terms)) = rights.url.split_once("creativecommons.org/licenses/") {
+        let mut parts = terms.split('/');
+        if let (Some(kind), Some(version)) = (parts.next(), parts.next()) {
+            return format!("CC {} {version}", kind.to_uppercase()).trim_end().to_owned();
+        }
+    }
     let plain = rights
         .text
         .replace("Attribution-Share Alike", "BY-SA")
@@ -54,7 +60,7 @@ fn licence(rights: &Rights) -> String {
     plain.replace("Creative Commons", "CC")
 }
 
-pub(crate) fn read(body: &str) -> Result<Option<Text>, Step> {
+pub(crate) fn read(language: &str, body: &str) -> Result<Option<Text>, Step> {
     let answer: Answer = serde_json::from_str(body).map_err(|_| unreadable("Wikipedia"))?;
     let licence = licence(&answer.query.rightsinfo);
     let page = answer.query.pages.into_iter().next();
@@ -62,7 +68,7 @@ pub(crate) fn read(body: &str) -> Result<Option<Text>, Step> {
     Ok(usable.and_then(|page| {
         Some(Text {
             link: page.canonicalurl?,
-            language: "en".to_owned(),
+            language: language.to_owned(),
             licence,
             licence_link: Some(answer.query.rightsinfo.url),
             body: Some(tidy(&page.extract)).filter(|text| !text.is_empty())?,

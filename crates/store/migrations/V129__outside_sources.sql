@@ -31,13 +31,15 @@ CREATE TABLE source_order (
 
 -- One source's answer about one writer, kept as it came after the checks. 'candidate' was found by a search and is still to
 -- be read. 'ambiguous' could be more than one person, so nothing is shown. 'no_way' says that the source has nothing to go
--- by yet. The record stays when a later question fails.
+-- by yet. The record stays when a later question fails. 'languages' lists, with spaces between, those the source was asked
+-- for a biography in, so that it is asked once for each.
 CREATE TABLE person_record (
     connection_id TEXT NOT NULL REFERENCES library_connection(id) ON DELETE CASCADE,
     person_id TEXT NOT NULL,
     source TEXT NOT NULL REFERENCES source_state(source) ON DELETE CASCADE,
     outcome TEXT NOT NULL CHECK (outcome IN ('found', 'candidate', 'nothing', 'ambiguous', 'failed', 'no_way')),
     record TEXT,
+    languages TEXT NOT NULL DEFAULT '',
     shape INTEGER NOT NULL,
     asked_at INTEGER NOT NULL,
     again_at INTEGER NOT NULL,
@@ -51,3 +53,13 @@ CREATE INDEX person_record_source ON person_record(source);
 
 -- Where a source stands among the sources, so that the first one with a value is the one shown.
 ALTER TABLE person_detail ADD COLUMN place INTEGER NOT NULL DEFAULT 0;
+
+-- A source's biography in further languages, as a JSON array. Each has a text, its language and its own credit.
+ALTER TABLE person_detail ADD COLUMN translations TEXT;
+
+-- The languages in which somebody opened an author's page here, and when that last happened. Only languages the app is
+-- written in are kept, and one that nobody used for 90 days is let go. It doesn't say who the reader was.
+CREATE TABLE reader_language (
+    language TEXT PRIMARY KEY NOT NULL,
+    used_at INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;

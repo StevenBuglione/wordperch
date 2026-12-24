@@ -6,6 +6,7 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use wordperch_library_api::catalog::query::{Query, QueryCalls as _};
 use wordperch_library_api::people::{Kind, People as _, PortraitFiles as _, Size};
+use wordperch_sources_api::ENGLISH;
 use wordperch_store::Error;
 
 use super::super::Api;
@@ -46,7 +47,7 @@ pub(in crate::api) async fn author_portrait<S: Services>(
                     return Err(Error::Failure("author_not_found"));
                 }
                 let missing = Error::Failure("portrait_not_found");
-                let Some(portrait) = super::details::<S>(db, &reader.connection, &id)?.portrait else {
+                let Some(portrait) = super::details::<S>(db, &reader.connection, &id, ENGLISH)?.portrait else {
                     return Err(missing);
                 };
                 let bytes = if portrait.origin.kind == Kind::Admin {
