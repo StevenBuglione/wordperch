@@ -29,6 +29,7 @@ thiserror.workspace = true
 unicode-bidi = "0.3.18"
 unicode-general-category = "1.1"
 unicode-normalization = "0.1.25"
+regex = "1"
 wordperch-core = { path = "../core" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 

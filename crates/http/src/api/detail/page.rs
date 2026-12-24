@@ -446,7 +446,7 @@ fn kavita_progress<S: Services>(
         book.chapters = Some(at.chapters);
         book.minutes_left = Some(at.minutes_left);
         book.minutes = Some(at.minutes);
-        book.words_left = Some(at.words_left).filter(|_| at.words > 0);
+        book.words_left = (at.words > 0).then_some(at.words_left);
         book.words = Some(at.words);
         book.chapter_words_left = at.chapter_words_left;
         book.progress_percent = at.percent.clamp(1, 100);

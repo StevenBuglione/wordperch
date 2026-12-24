@@ -1,12 +1,14 @@
 use std::sync::Arc;
+use std::time::Duration;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use wordperch_accounts_api::upstream::{Binding, Upstream as _};
 use wordperch_content::helper::Helper;
 use wordperch_store::now;
 use wordperch_testkit::library::FakeKavita;
 use wordperch_testkit::library::data::OWNER;
 
+use crate::api::catalog_sync;
 use crate::api::signed_in::tests::{From, House};
 use crate::{Services, Tested};
 
@@ -98,6 +100,12 @@ impl Linked {
         book["id"].as_str().unwrap().to_owned()
     }
 
+    async fn ask(&self, path: &str) -> Value {
+        let reply = self.house.call("GET", path, &self.cookie, Value::Null).await;
+        assert_eq!(reply.status, 200, "{path}: {}", reply.body);
+        reply.body
+    }
+
     pub(super) fn synced(&self) -> i64 {
         self.house.count("SELECT count(*) FROM catalog_book")
     }
@@ -144,4 +152,37 @@ async fn a_book_joined_to_another_copy_keeps_the_joined_id_before_the_first_sync
         assert_eq!(ada.id_of(path, "The Lantern").await, "kept", "{path}");
     }
     assert_eq!(ada.synced(), 0);
+}
+
+#[tokio::test]
+async fn a_series_says_whether_its_description_is_its_own_or_its_first_books() {
+    let ada = Linked::new().await;
+    ada.titles("books").await;
+    catalog_sync::round(&ada.house.server, &Arc::default()).await.unwrap();
+    for _ in 0..200 {
+        if ada.house.count("SELECT count(*) FROM catalog_sync WHERE finished_at>0") > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let set = |sql: &str, words: &str| assert_eq!(ada.house.db.execute(sql, [words]).unwrap(), 1);
+    let of_the_book = "Mara leaves an iron key with Jory by the river.";
+    set(
+        "UPDATE catalog_book SET summary=? WHERE upstream_chapter=102",
+        of_the_book,
+    );
+    let of_the_series = |words: &str| {
+        set(
+            "UPDATE catalog_series SET summary=?, total_for=changed_at, total_checked_at=unixepoch() WHERE upstream_id=10",
+            words,
+        );
+    };
+
+    for (words, whose) in [(of_the_book, "book"), ("Two winters in one river town.", "series")] {
+        of_the_series(words);
+        let page = ada.ask("series/%40north%2F10").await;
+        let second = (whose == "book").then(|| page["books"][1]["id"].clone());
+        assert_eq!((&page["summary"], &page["summaryOf"]), (&json!(words), &json!(whose)));
+        assert_eq!(page.get("summaryBook"), second.as_ref());
+    }
 }

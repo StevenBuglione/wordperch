@@ -21,6 +21,7 @@ use wordperch_plugins_api::running::CallError;
 use wordperch_plugins_api::types::{
     BookQuery, Contributions, MetadataCandidate, Request, Response, ViewAction, ViewRequest,
 };
+use wordperch_sources_api::source::Source as FactSource;
 use wordperch_store::{Sqlite, Store};
 
 use crate::bindings::wordperch::plugin::types;
@@ -69,6 +70,15 @@ impl wordperch_plugins_api::host::Host<Sqlite> for Host {
         let storage: Arc<dyn Storage> = Arc::new(self.plugin_storage(id, place)?);
         Ok(storage)
     }
+    #[inline]
+    fn looks_up(&self, id: &str) -> Vec<String> {
+        Self::looks_up(self, id)
+    }
+
+    fn sources(&self) -> Vec<Arc<dyn FactSource>> {
+        self.running().iter().filter_map(|running| running.source()).collect()
+    }
+
     #[inline]
     fn voices(&self) -> Vec<Plugged> {
         Self::voices(self)

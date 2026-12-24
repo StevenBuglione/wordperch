@@ -1,3 +1,4 @@
+use crate::catalog::sync::Arriving;
 use crate::notebook::Entry;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -120,7 +121,7 @@ impl Book {
             chapters: Some(at.chapters),
             minutes_left: Some(at.minutes_left),
             minutes: Some(at.minutes),
-            words_left: Some(at.words_left).filter(|_| at.words > 0),
+            words_left: (at.words > 0).then_some(at.words_left),
             words: Some(at.words),
             chapter_words_left: at.chapter_words_left,
             progress_percent: at.percent.clamp(1, 99),
@@ -192,6 +193,10 @@ pub struct Home {
     pub highlight: Option<BroughtBack>,
     pub library_offline: bool,
     pub no_library: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub arriving: Option<Arriving>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub arriving_from: Vec<String>,
 }
 
 impl Home {

@@ -5,8 +5,8 @@ use wordperch_library_api::catalog::query::scoped;
 
 use super::order::{Direction, ON_AN_AUTHORS_PAGE, Sql, order_of};
 use super::{
-    Brief, Group, Grouping, JOINED, Key, PREFERENCE, Placed, Query, View, Writers, marks, view_condition, view_parsed,
-    view_visible,
+    Brief, Group, Grouping, JOINED, JOINED_BY_BOOK, Key, PREFERENCE, Placed, Query, View, Writers, marks,
+    view_condition, view_parsed, view_visible,
 };
 
 const IN_A_SERIES: &str = "(b.number IS NULL), b.number, b.position, b.book_id";
@@ -122,7 +122,7 @@ pub fn view_briefs(this: &View, db: &Connection, books: &[&str]) -> rusqlite::Re
             "SELECT b.book_id, b.title, (SELECT w.name FROM catalog_writer w WHERE w.connection_id=b.connection_id
                  AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter ORDER BY w.position LIMIT 1),
                  b.connection_id, b.upstream_series
-             {JOINED} WHERE {} AND b.book_id IN ({}) ORDER BY b.book_id, {PREFERENCE}",
+             {JOINED_BY_BOOK} WHERE {} AND b.book_id IN ({}) ORDER BY b.book_id, {PREFERENCE}",
             view_visible(this),
             marks(chunk.len())
         );
@@ -145,7 +145,7 @@ pub fn view_writers(this: &View, db: &Connection, books: &[&str]) -> rusqlite::R
     let mut copies: HashMap<String, String> = HashMap::new();
     for chunk in books.chunks(500) {
         let sql = format!(
-            "SELECT b.book_id, b.copy_id, w.connection_id, w.person_id, w.name {JOINED}
+            "SELECT b.book_id, b.copy_id, w.connection_id, w.person_id, w.name {JOINED_BY_BOOK}
              JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series
                  AND w.upstream_chapter=b.upstream_chapter
              WHERE {} AND b.book_id IN ({}) ORDER BY b.book_id, {PREFERENCE}, w.position",

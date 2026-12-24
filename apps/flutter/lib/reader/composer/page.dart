@@ -18,6 +18,7 @@ import '../phone_chrome.dart';
 import 'book_tint.dart';
 import 'chips.dart';
 import 'desk.dart';
+import 'notice_room.dart';
 import 'panels.dart';
 import 'turns.dart';
 
@@ -103,12 +104,17 @@ class ChatPage extends StatelessWidget {
                   }
                   return desk.empty
                       ? _Empty(desk, top: header, bottom: bottom)
-                      : Turns(
+                      : NoticeRoom(
                           desk,
-                          key: ValueKey(desk.moved.value),
-                          colors: colors,
-                          top: header,
-                          bottom: bottom,
+                          taken: bottom,
+                          builder: (_, lift) => Turns(
+                            desk,
+                            key: ValueKey(desk.moved.value),
+                            colors: colors,
+                            top: header,
+                            bottom: bottom,
+                            lift: lift,
+                          ),
                         );
                 },
               ),

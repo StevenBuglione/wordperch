@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::{BookAuthor, BorrowedLoan, CardReview, CoverState, ShelfBookRating};
+use super::{Arriving, BookAuthor, BorrowedLoan, CardReview, CoverState, ShelfBookRating};
 use crate::wire::Wire;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -54,6 +54,16 @@ pub struct Home {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub library_offline: Option<bool>,
+    #[wire(
+        description = "Set while a library of the reader's hasn't sent all its books yet or isn't answering, so an empty Home isn't an empty library."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub arriving: Option<Arriving>,
+    #[wire(description = "The libraries `arriving` is about, by name. Left out when the reader has only one library.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub arriving_from: Option<Vec<String>>,
     #[serde(default)]
     #[wire(optional, nullable)]
     pub featured: Option<HomeBook>,

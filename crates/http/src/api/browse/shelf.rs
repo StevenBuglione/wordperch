@@ -10,6 +10,7 @@ use serde_json::Value;
 use wordperch_core::utf16;
 use wordperch_library_api::catalog::query::{Book, Key, Query, View};
 use wordperch_library_api::catalog::states::BookState;
+use wordperch_library_api::catalog::sync::Arriving;
 use wordperch_library_api::shelves;
 use wordperch_store::{Error, now};
 
@@ -37,6 +38,16 @@ pub(super) struct Shelf {
     pub(super) total: Option<i64>,
     pub(super) counts: Option<Counts>,
     pub(super) syncing: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) arriving: Option<Arriving>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) arriving_from: Vec<String>,
+}
+
+pub(super) fn names(libraries: &[(String, String)]) -> Vec<String> {
+    let mut names: Vec<String> = libraries.iter().map(|(_, n)| n.clone()).collect();
+    names.sort_by(|a, b| utf16::compare(a, b));
+    names
 }
 
 pub(super) fn split(states: &HashMap<String, BookState>) -> (Vec<String>, Vec<String>) {
@@ -78,6 +89,24 @@ struct Paging<'a> {
     size: i64,
 }
 
+fn asked<S: Services>(db: &Connection, ask: &Ask) -> rusqlite::Result<Query> {
+    let speed = ask.wpm.unwrap_or(DEFAULT_WPM);
+    let genres = match &ask.genre {
+        Some(genre) => Some(S::LibraryCatalogQuery::genre_spellings(db, genre)?),
+        None => None,
+    };
+    Ok(Query {
+        genres,
+        least_words: ask.minutes.least.map(|minutes| minutes * speed),
+        most_words: ask.minutes.most.map(|minutes| minutes * speed),
+        text: Some(ask.query.clone()),
+        author: ask.author.clone(),
+        series: ask.series.clone(),
+        sort: ask.sort.clone(),
+        ..Query::default()
+    })
+}
+
 pub(super) fn shelf_page<S: Services>(
     db: &Connection,
     reader: &Reader,
@@ -100,21 +129,7 @@ pub(super) fn shelf_page<S: Services>(
         principal: &grant.id,
         connection,
     };
-    let speed = ask.wpm.unwrap_or(DEFAULT_WPM);
-    let genres = match &ask.genre {
-        Some(genre) => Some(S::LibraryCatalogQuery::genre_spellings(db, genre)?),
-        None => None,
-    };
-    let asked = Query {
-        genres,
-        least_words: ask.minutes.least.map(|minutes| minutes * speed),
-        most_words: ask.minutes.most.map(|minutes| minutes * speed),
-        text: Some(ask.query.clone()),
-        author: ask.author.clone(),
-        series: ask.series.clone(),
-        sort: ask.sort.clone(),
-        ..Query::default()
-    };
+    let asked = asked::<S>(db, ask)?;
     let base = match &ask.shelf {
         Some(id) => shelf_query::<S>(db, owner, id, asked, lists, ask.wpm)?,
         None => asked,
@@ -159,20 +174,20 @@ pub(super) fn shelf_page<S: Services>(
         size,
     };
     let (rows, next) = rows::<S>(db, view, &states, base, paging, lists)?;
-    let mut names: Vec<String> = libraries.iter().map(|(_, n)| n.clone()).collect();
-    names.sort_by(|a, b| utf16::compare(a, b));
     let mut books: Vec<ShelfBook> = rows
         .iter()
         .map(|b| shelf_book(b, libraries, states.get(&b.id)))
         .collect();
     add_own_facts::<S>(db, &grant.id, &mut books)?;
     let shelf = Shelf {
-        libraries: names,
+        libraries: names(libraries),
         books,
         next_cursor: None,
         total: Some(total),
         counts,
         syncing: None,
+        arriving: None,
+        arriving_from: Vec::new(),
     };
     Ok((shelf, next))
 }

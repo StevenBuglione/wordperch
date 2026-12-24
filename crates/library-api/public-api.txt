@@ -79,6 +79,7 @@ catalog::states::trait States< D : Db >::fn section_words (db : & D :: Conn , ed
 catalog::states::trait States< D : Db >::fn series_changed_at (db : & D :: Conn , connection : & str , series : & str) -> Result < Option < String > , D :: Error >
 catalog::states::trait States< D : Db >::fn started < S : std :: hash :: BuildHasher > (states : & HashMap < String , BookState , S > , order : & [String]) -> Vec < String >
 catalog::states::trait States< D : Db >::fn summaries (db : & D :: Conn , principal : & str , books : & [String]) -> Result < HashMap < String , Summary > , D :: Error >
+catalog::sync::# [derive (Debug , Clone , Copy , PartialEq , Eq , PartialOrd , Ord , Serialize)] # [serde (rename_all = "lowercase")] pub enum Arriving { Loading , Slow , Failed , }
 catalog::sync::# [derive (Debug , Clone , Copy)] pub struct Finish < 'a > { pub principal : & 'a str , pub connection : & 'a str , pub generation : i64 , pub restricted : bool , pub libraries : & 'a [String] , }
 catalog::sync::# [derive (Debug , Clone , PartialEq , Eq)] pub struct SyncState { pub started_at : i64 , pub finished_at : Option < i64 > , pub series_total : i64 , pub series_done : i64 , pub failure : Option < String > , pub limit : Option < AgeLimit > , }
 catalog::sync::impl SyncState::fn running (& self) -> bool
@@ -375,7 +376,7 @@ notes::trait Notes< D : Db >
 notes::trait Notes< D : Db >::fn book_of (db : & D :: Conn , note : & str) -> Result < String , D :: Failure >
 notes::trait Notes< D : Db >::fn change (db : & D :: Conn , principal : & str , id : & str , body : & str , now : i64 , expected : Option < i32 > ,) -> Result < Note , D :: Failure >
 notes::trait Notes< D : Db >::fn chapter (db : & D :: Conn , edition : & str , href : & str) -> Result < Option < i32 > , D :: Error >
-notes::trait Notes< D : Db >::fn delete (db : & D :: Conn , principal : & str , id : & str) -> Result < () , D :: Failure >
+notes::trait Notes< D : Db >::fn delete (db : & D :: Conn , principal : & str , id : & str , expected : Option < i32 >) -> Result < () , D :: Failure >
 notes::trait Notes< D : Db >::fn discard_draft (db : & D :: Conn , principal : & str , id : & str) -> Result < () , D :: Error >
 notes::trait Notes< D : Db >::fn drafts (db : & D :: Conn , principal : & str) -> Result < Vec < Draft > , D :: Error >
 notes::trait Notes< D : Db >::fn edition_for (db : & D :: Conn , principal : & str , book : & str) -> Result < Option < String > , D :: Error >
@@ -416,12 +417,18 @@ people::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Field { Biog
 people::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Kind { Admin , Library , Source , }
 people::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Size { Small , Large , }
 people::# [derive (Debug , Clone , Copy)] pub struct Person < 'a > { pub connection : & 'a str , pub id : & 'a str , }
-people::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Details { pub biography : Option < Biography > , pub portrait : Option < Portrait > , pub years : Option < Years > , pub sort_name : Option < String > , }
+people::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Details { pub biography : Option < Biography > , pub portrait : Option < Portrait > , pub years : Option < Years > , }
+people::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct SourceCredit { pub name : String , pub link : Option < String > , pub licence : Option < String > , pub licence_link : Option < String > , pub creator : Option < String > , }
+people::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct SourceSaid { pub source : String , pub credit : SourceCredit , pub biography : Option < SourceText > , pub born : Option < i64 > , pub died : Option < i64 > , pub sort_name : Option < String > , pub pictured : bool , }
+people::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct SourceText { pub text : String , pub language : Option < String > , pub credit : SourceCredit , }
 people::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Biography { pub text : String , pub language : Option < String > , pub origin : Origin , }
 people::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Kept { pub version : Option < String > , pub checked_at : i64 , }
 people::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Origin { pub kind : Kind , pub name : String , pub link : Option < String > , pub licence : Option < String > , pub licence_link : Option < String > , pub creator : Option < String > , }
 people::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Picture { pub version : String , pub width : i64 , pub height : i64 , pub small : Vec < u8 > , pub large : Vec < u8 > , }
 people::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Portrait { pub version : String , pub width : i64 , pub height : i64 , pub origin : Origin , }
+people::# [derive (Debug , Clone , PartialEq , Eq)] pub struct SourcePortrait { pub connection : String , pub person : String , pub source : String , pub version : String , }
+people::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Writer { pub connection : String , pub id : String , pub name : String , pub pictured : bool , }
+people::# [derive (Debug , Clone , PartialEq , Eq)] pub struct WriterBook { pub title : String , pub isbn : Option < String > , }
 people::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Years { pub born : Option < i64 > , pub died : Option < i64 > , pub origin : Origin , }
 people::const BIOGRAPHY_LENGTH: usize
 people::const PORTRAIT_AGAIN_SECONDS: i64
@@ -432,7 +439,9 @@ people::trait People< D : Db >::fn choice (db : & D :: Conn , person : Person < 
 people::trait People< D : Db >::fn choose_biography (db : & D :: Conn , person : Person < '_ > , text : & str , language : Option < & str > , now : i64 ,) -> Result < () , D :: Error >
 people::trait People< D : Db >::fn choose_portrait (db : & D :: Conn , person : Person < '_ > , picture : & Picture , now : i64) -> Result < () , D :: Error >
 people::trait People< D : Db >::fn details (db : & D :: Conn , person : Person < '_ >) -> Result < Details , D :: Error >
+people::trait People< D : Db >::fn forget_source_portrait (db : & D :: Conn , person : Person < '_ > , source : & str) -> Result < () , D :: Error >
 people::trait People< D : Db >::fn keep_library_portrait (db : & D :: Conn , person : Person < '_ > , picture : Option < & Picture > , now : i64 ,) -> Result < () , D :: Error >
+people::trait People< D : Db >::fn keep_source_portrait (db : & D :: Conn , person : Person < '_ > , source : & str , credit : & SourceCredit , picture : & Picture , now : i64 ,) -> Result < () , D :: Error >
 people::trait People< D : Db >::fn library_portrait_checked (db : & D :: Conn , person : Person < '_ > , now : i64) -> Result < () , D :: Error >
 people::trait People< D : Db >::fn library_portraits (db : & D :: Conn , connection : & str) -> Result < HashMap < String , Kept > , D :: Error >
 people::trait People< D : Db >::fn library_said (db : & D :: Conn , connection : & str , people : & [PersonDetail] , now : i64) -> Result < () , D :: Error >
@@ -440,7 +449,12 @@ people::trait People< D : Db >::fn library_silent (db : & D :: Conn , connection
 people::trait People< D : Db >::fn portrait_files (db : & D :: Conn) -> Result < Vec < String > , D :: Error >
 people::trait People< D : Db >::fn show_found (db : & D :: Conn , person : Person < '_ > , field : Field) -> Result < () , D :: Error >
 people::trait People< D : Db >::fn show_nothing (db : & D :: Conn , person : Person < '_ > , field : Field , now : i64) -> Result < () , D :: Error >
+people::trait People< D : Db >::fn source_portraits (db : & D :: Conn) -> Result < Vec < SourcePortrait > , D :: Error >
+people::trait People< D : Db >::fn source_values (db : & D :: Conn) -> Result < Vec < (String , String) > , D :: Error >
+people::trait People< D : Db >::fn sources_said (db : & D :: Conn , person : Person < '_ > , said : & [SourceSaid] , now : i64) -> Result < () , D :: Error >
 people::trait People< D : Db >::fn uploaded (db : & D :: Conn , version : & str , size : Size) -> Result < Option < Vec < u8 > > , D :: Error >
+people::trait People< D : Db >::fn writer_books (db : & D :: Conn , person : Person < '_ >) -> Result < Vec < WriterBook > , D :: Error >
+people::trait People< D : Db >::fn writers (db : & D :: Conn , now : i64) -> Result < Vec < Writer > , D :: Error >
 people::trait People< D : Db >::fn writes_something (db : & D :: Conn , person : Person < '_ >) -> Result < bool , D :: Error >
 people::trait PortraitFiles
 people::trait PortraitFiles::fn has (& self , version : & str) -> bool

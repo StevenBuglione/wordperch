@@ -63,42 +63,57 @@ fn share(part: u32, whole: u32) -> f64 {
     f64::from(part) / f64::from(whole.max(1))
 }
 
+#[derive(Debug, Default)]
+struct Tally {
+    paper: u32,
+    colour: u32,
+    rim: u32,
+    rim_paper: u32,
+    edges: u32,
+}
+
+impl Tally {
+    fn row(&mut self, y: u32, row: &[Pixel], above: &[Pixel]) -> u32 {
+        let mut sum = 0;
+        let mut before = None;
+        for ((x, &pixel), over) in (0..).zip(row).zip(above) {
+            let level = total(pixel);
+            sum += level;
+            let edge = level.abs_diff(total(*over)) > EDGE || before.is_some_and(|b: u32| level.abs_diff(b) > EDGE);
+            self.edges += u32::from(edge);
+            before = Some(level);
+            self.shade(pixel, x <= 1 || x >= WIDTH - 2 || y <= 1 || y >= HEIGHT - 2);
+        }
+        sum
+    }
+
+    fn shade(&mut self, pixel: Pixel, rim: bool) {
+        let most = pixel.into_iter().max().unwrap_or_default();
+        let least = pixel.into_iter().min().unwrap_or_default();
+        let light = most > 218 && most - least < 34;
+        self.paper += u32::from(light);
+        self.colour += u32::from(most - least > 52);
+        self.rim += u32::from(rim);
+        self.rim_paper += u32::from(rim && light);
+    }
+}
+
 impl Look {
     fn at(pixels: &[Pixel]) -> Self {
-        let (mut paper, mut colour, mut rim, mut rim_paper, mut edges) = (0, 0, 0, 0, 0);
+        let mut tally = Tally::default();
         let mut rows = Vec::new();
         let mut above: Option<&[Pixel]> = None;
         for (y, row) in (0..).zip(pixels.chunks(across())) {
-            let mut sum = 0;
-            let mut before = None;
-            for ((x, &pixel), over) in (0..).zip(row).zip(above.unwrap_or(row)) {
-                let (most, least) = (
-                    pixel.into_iter().max().unwrap_or_default(),
-                    pixel.into_iter().min().unwrap_or_default(),
-                );
-                let light = most > 218 && most - least < 34;
-                let level = total(pixel);
-                sum += level;
-                paper += u32::from(light);
-                colour += u32::from(most - least > 52);
-                edges += u32::from(
-                    level.abs_diff(total(*over)) > EDGE || before.is_some_and(|b: u32| level.abs_diff(b) > EDGE),
-                );
-                before = Some(level);
-                if x <= 1 || x >= WIDTH - 2 || y <= 1 || y >= HEIGHT - 2 {
-                    rim += 1;
-                    rim_paper += u32::from(light);
-                }
-            }
+            let sum = tally.row(y, row, above.unwrap_or(row));
             above = Some(row);
             rows.push(f64::from(sum) / 3.0 / f64::from(WIDTH));
         }
         let all = WIDTH * HEIGHT;
         Self {
-            paper: share(paper, all),
-            colour: share(colour, all),
-            rim: share(rim_paper, rim),
-            edges: share(edges, all),
+            paper: share(tally.paper, all),
+            colour: share(tally.colour, all),
+            rim: share(tally.rim_paper, tally.rim),
+            edges: share(tally.edges, all),
             lines: lines::Lines::of(&rows),
         }
     }
@@ -178,11 +193,12 @@ pub fn borrowed(books: &[Owner<'_>]) -> Vec<bool> {
     let mut found = vec![false; books.len()];
     for (_, group) in groups {
         let owners = group.iter().filter_map(|&at| books.get(at));
-        if strangers(owners) >= STRANGERS {
-            for at in group {
-                if let Some(borrowed) = found.get_mut(at) {
-                    *borrowed = true;
-                }
+        if strangers(owners) < STRANGERS {
+            continue;
+        }
+        for at in group {
+            if let Some(borrowed) = found.get_mut(at) {
+                *borrowed = true;
             }
         }
     }

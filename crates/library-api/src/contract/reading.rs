@@ -210,10 +210,27 @@ where
     assert_eq!((one, edition.as_str()), (note.clone(), EDITION));
     assert!(held("one as another reader", <L as Notes<D>>::one(db, OTHER, &note.id))?.is_none());
     assert_eq!(held("book of", <L as Notes<D>>::book_of(db, &note.id))?, BOOK);
-    held("delete", <L as Notes<D>>::delete(db, READER, &quiet.id))?;
+    refused(
+        "delete a changed note",
+        <L as Notes<D>>::delete(db, READER, &quiet.id, Some(quiet.revision + 1)),
+        "note_changed",
+    )?;
+    assert_eq!(
+        held("book of a kept note", <L as Notes<D>>::book_of(db, &quiet.id))?,
+        BOOK
+    );
+    held(
+        "delete",
+        <L as Notes<D>>::delete(db, READER, &quiet.id, Some(quiet.revision)),
+    )?;
+    refused(
+        "delete a gone note by revision",
+        <L as Notes<D>>::delete(db, READER, &quiet.id, Some(quiet.revision)),
+        "note_not_found",
+    )?;
     refused(
         "delete again",
-        <L as Notes<D>>::delete(db, READER, &quiet.id),
+        <L as Notes<D>>::delete(db, READER, &quiet.id, None),
         "note_not_found",
     )?;
     refused(
@@ -365,7 +382,7 @@ where
     bring(0, Some(&one.id))?;
     bring(0, Some(&two.id))?;
     assert_eq!(kept(0)?, Some(Some(one.clone())), "the day keeps its first");
-    assert_eq!(older(later, 59)?, [two.clone()]);
+    assert_eq!(older(later, 59)?, std::slice::from_ref(two));
     assert_eq!(older(later, DAYS_UNTIL_OLDER)?, first);
     bring(1, None)?;
     assert_eq!(kept(1)?, Some(None));

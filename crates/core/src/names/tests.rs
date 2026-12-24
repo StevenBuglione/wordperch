@@ -34,6 +34,46 @@ fn one_person_is_filed_by_surname() {
 }
 
 #[test]
+fn the_short_way_files_a_name_like_the_full_one() {
+    let firsts = [
+        "", "Mae", "J.R.", "J.-P.", "J. R.", "Jean-Luc", "D'Arcy", "Van", "de la", "'t", "7",
+    ];
+    let families = [
+        "Linden",
+        "O'Neil",
+        "St. Abel",
+        "van der Veld",
+        "Wren-Beck",
+        "X",
+        "47",
+        "-Marsh-",
+        "Le",
+    ];
+    let endings = ["", " Jr.", " III", " Ph.D.", " J.R.", " Esquire"];
+    for first in firsts {
+        for family in families {
+            for ending in endings {
+                let name = format!(" {first}  {family}{ending} ");
+                assert_eq!(simple_key(&name), Some(full_key(&name)), "{name}");
+            }
+        }
+    }
+    for other in [
+        "",
+        " - ",
+        "..",
+        "Wren, Ada",
+        "Ada and Owen",
+        "Ada & Owen",
+        "Élan Abel",
+        "Ada (Editor)",
+        "J.-. Abel",
+    ] {
+        assert_eq!(simple_key(other), None, "{other}");
+    }
+}
+
+#[test]
 fn several_people_are_filed_as_written() {
     assert_eq!(key("Ada Wren & Owen Beck"), ('A', "ada wren owen beck".to_owned()));
     assert_eq!(key("Ada Wren and Owen Beck").0, 'A');

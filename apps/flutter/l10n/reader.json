@@ -4955,6 +4955,26 @@
     "en": "Choose a username for %1$s. They keep their books, notes and progress.",
     "es": "Elige un nombre de usuario para %1$s. Conserva sus libros, notas y progreso."
   },
+  "readerFindFirst": {
+    "en": "First %1$s matches",
+    "es": "Primeros %1$s resultados"
+  },
+  "readerFindHint": {
+    "en": "What comes later stays hidden.",
+    "es": "Lo que viene después queda oculto."
+  },
+  "readerFindNone": {
+    "en": "“%1$s” isn’t in what you’ve read.",
+    "es": "«%1$s» no aparece en lo que has leído."
+  },
+  "readerFindRead": {
+    "en": "Search what you’ve read so far",
+    "es": "Busca en lo que has leído hasta ahora"
+  },
+  "readerFindSearching": {
+    "en": "Searching…",
+    "es": "Buscando…"
+  },
   "readersUnnamed": {
     "en": "People without a username yet: %1$d. If one of them is signed out, make them a new sign-in code here.",
     "es": "Personas que aún no tienen nombre de usuario: %1$d. Si una de ellas no tiene la sesión iniciada, crea aquí un nuevo código para ella."
@@ -6127,6 +6147,30 @@
     "en": "Turn on %1$s voice",
     "es": "Activar la voz de %1$s"
   },
+  "libraryLoadingBooks": {
+    "en": "Loading your books",
+    "es": "Cargando tus libros"
+  },
+  "libraryLoadingBooksNote": {
+    "en": "They’ll show up here by themselves.",
+    "es": "Aparecerán aquí solos."
+  },
+  "librarySlow": {
+    "en": "Your library is slow to answer",
+    "es": "Tu biblioteca tarda en responder"
+  },
+  "librarySlowNote": {
+    "en": "Your books will show up here once it answers.",
+    "es": "Tus libros aparecerán aquí cuando responda."
+  },
+  "libraryBooksFailed": {
+    "en": "Your books didn’t load",
+    "es": "Tus libros no se cargaron"
+  },
+  "libraryBooksFailedNote": {
+    "en": "Try again, or ask the person who runs your server.",
+    "es": "Inténtalo de nuevo o pregunta a quien administra tu servidor."
+  },
   "marketTurnOffTitle": {
     "en": "Turn off %1$s?",
     "es": "¿Desactivar %1$s?"
@@ -6226,6 +6270,34 @@
   "adminVoicePlugin": {
     "en": "Live voice through your own service needs its plugin. The address and key are kept.",
     "es": "La voz en directo con tu propio servicio necesita su complemento. La dirección y la clave se conservan."
+  },
+  "libraryLoadingFrom": {
+    "en": "Loading books from %1$s",
+    "es": "Cargando libros de %1$s"
+  },
+  "librarySlowOne": {
+    "en": "%1$s is slow to answer",
+    "es": "%1$s tarda en responder"
+  },
+  "librarySlowTwo": {
+    "en": "%1$s and %2$s are slow to answer",
+    "es": "%1$s y %2$s tardan en responder"
+  },
+  "librarySlowSome": {
+    "en": "Some libraries are slow to answer",
+    "es": "Algunas bibliotecas tardan en responder"
+  },
+  "librarySlowSomeNote": {
+    "en": "Your books will show up here once they answer.",
+    "es": "Tus libros aparecerán aquí cuando respondan."
+  },
+  "libraryFailedFrom": {
+    "en": "Books from %1$s didn’t load",
+    "es": "Los libros de %1$s no se cargaron"
+  },
+  "libraryFailedSome": {
+    "en": "Some of your books didn’t load",
+    "es": "Algunos de tus libros no se cargaron"
   },
   "readerThemesSettings": {
     "en": "Themes & Settings",

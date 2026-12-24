@@ -37,8 +37,8 @@ async fn harbour() -> Stocked {
 }
 
 fn ids(group: &Value) -> Vec<&str> {
-    let covers = group["covers"].as_array().map(Vec::as_slice).unwrap_or_default();
-    covers.iter().map(|cover| cover["id"].as_str().unwrap()).collect()
+    let covers = group["covers"].as_array().into_iter().flatten();
+    covers.map(|cover| cover["id"].as_str().unwrap()).collect()
 }
 
 #[tokio::test]
@@ -86,9 +86,8 @@ async fn authors_and_search_show_covers_only_when_asked() {
         ("me/shelves", "mine"),
     ] {
         for group in stocked.get(path).await[list].as_array().unwrap() {
-            for field in ["covers", "missing"] {
-                assert!(group.get(field).is_none(), "{path} gives {field}");
-            }
+            assert!(group.get("covers").is_none(), "{path} gives covers");
+            assert!(group.get("missing").is_none(), "{path} gives missing numbers");
         }
     }
     for path in ["series", "authors", "search?query=a", "me/shelves"] {

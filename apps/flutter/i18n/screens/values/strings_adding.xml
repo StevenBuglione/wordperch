@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adding your own books: the card in Library, its question and a book’s details (#374). English is the source; see docs/contributing/translations.md. -->
+<resources>
+    <string name="adding_waiting_turn">Waiting for its turn</string>
+    <string name="adding_sent_of">%1$s of %2$s MB</string>
+    <string name="adding_checking">Almost there.</string>
+    <string name="adding_away">Your server is out of reach. This goes on by itself.</string>
+    <string name="adding_choose_again">It stopped when the app closed. Choose the same file to go on.</string>
+    <string name="adding_choose_file">Choose file</string>
+    <string name="adding_other_file">That’s a different file. Choose %1$s.</string>
+    <string name="adding_on_shelf">On your shelf.</string>
+    <string name="adding_already_there">Already on your shelf. Nothing was added.</string>
+    <string name="adding_to_series">Added to %1$s</string>
+    <string name="adding_to_series_number">Added to %1$s, book %2$s</string>
+    <string name="adding_to_author">Added to your books by %1$s</string>
+    <string name="adding_to_edition">You have this book. The %1$s is now with it.</string>
+    <string name="adding_problem_unsupported">WordPerch can’t read this kind of file. EPUB, FB2, PDF and comic files work.</string>
+    <string name="adding_problem_protected">Locked by the shop that sold it. Only the shop’s own app can open it.</string>
+    <string name="adding_problem_damaged">The file is damaged. Download it again, then add it again.</string>
+    <string name="adding_problem_empty">The file is empty.</string>
+    <string name="adding_problem_changed">The file changed on the way. Add it again.</string>
+    <string name="adding_problem_no_space">Your server has no room left.</string>
+    <string name="adding_problem_server">Something went wrong on your server.</string>
+    <string name="adding_problem_too_large">The file is too large. The most is %1$s MB.</string>
+    <string name="adding_problem_not_allowed">You can’t add books any more. Ask the owner of your server.</string>
+    <string name="adding_ok">OK</string>
+    <string name="adding_stop">Stop adding</string>
+    <string name="adding_stop_rest">Stop adding the rest</string>
+    <string name="adding_put_away">Put away</string>
+    <string name="adding_only_you">Only you</string>
+    <string name="adding_share">Share with everyone</string>
+    <string name="adding_make_private">Make it private</string>
+    <string name="adding_only_you_see">Only you can see it</string>
+    <string name="adding_everyone_sees">Everyone can see it</string>
+    <string name="adding_cant_be_private">Other copies hang on this book, so it can’t be private again.</string>
+    <string name="adding_already_shared">This book is already there for everyone.</string>
+    <string name="adding_cant_share">You can’t change who sees this book.</string>
+    <string name="adding_moved_on">This changed a moment ago. Look again.</string>
+    <string name="adding_cant_keep">Your server can’t keep that. Check what you typed.</string>
+    <string name="adding_details">Book details</string>
+    <string name="adding_remove">Remove from library</string>
+    <string name="adding_remove_ask">Remove “%1$s”?</string>
+    <string name="adding_remove_yours">It leaves your library. Add the same file again and your place and notes come back.</string>
+    <string name="adding_remove_shared">It goes away for everyone. Add the same file again and your place and notes come back.</string>
+    <string name="adding_profile_body">Your notes, reading history, private summaries, schedules and paired TVs are removed. You’re signed out everywhere. Your Kavita account stays as it is. Books only you can see are deleted.</string>
+    <string name="adding_profile_shared">Books you shared stay in the library.</string>
+    <string name="adding_ask_book">Is it one of these?</string>
+    <string name="adding_ask_series">Where does it belong?</string>
+    <string name="adding_ask_author">Is %1$s one of these?</string>
+    <string name="adding_book_by">%1$s, by %2$s</string>
+    <string name="adding_as_book">As book %1$s</string>
+    <string name="adding_none_of_these">None of these</string>
+    <string name="adding_on_its_own">On its own</string>
+    <string name="adding_someone_else">Someone else</string>
+    <string name="adding_leave_it">Leave it as it is</string>
+    <string name="adding_read_now">Read it now</string>
+    <string name="adding_find_book">Which book is it?</string>
+    <string name="adding_find_book_where">Look among your books.</string>
+    <string name="adding_find_book_hint">Title or author</string>
+    <string name="adding_find_author">Who is %1$s?</string>
+    <string name="adding_find_author_where">Look among your authors.</string>
+    <string name="adding_find_author_hint">Name of the author</string>
+    <string name="adding_find_nothing">Nothing in your library matches.</string>
+    <string name="adding_of">%1$s of %2$s</string>
+    <string name="adding_batch">Books you’re adding</string>
+    <string name="adding_batch_rest">%1$s on your shelf. The rest follow.</string>
+    <string name="adding_batch_ready">All of them can be read now.</string>
+    <string name="adding_batch_none">Nothing was added</string>
+    <string name="adding_batch_on_shelf">On your shelf</string>
+    <string name="adding_fact_title">Title</string>
+    <string name="adding_fact_author">Author</string>
+    <string name="adding_fact_about">About</string>
+    <string name="adding_fact_publisher">Publisher</string>
+    <string name="adding_fact_book_number">Book number</string>
+    <string name="adding_fact_series_book">%1$s, book %2$s</string>
+    <string name="adding_fact_add">Add</string>
+    <string name="adding_from_file">From the file</string>
+    <string name="adding_from_you">Changed by you</string>
+    <string name="adding_from_someone">Changed in WordPerch</string>
+    <string name="adding_from_source">From %1$s</string>
+    <string name="adding_cover_drawn">Drawn by WordPerch</string>
+    <string name="adding_back_to_file">Go back to the file’s own details</string>
+    <string name="adding_back_to_file_ask">What was changed by hand is taken back.</string>
+    <string name="adding_back_to_file_yes">Go back</string>
+    <string name="adding_stays">What you type stays, even when the book is looked up again.</string>
+    <string name="adding_authors_lines">Several authors? One on each line.</string>
+    <string name="adding_question_waits">A question is waiting</string>
+    <plurals name="adding_batch_adding">
+        <item quantity="one">Adding %1$s book</item>
+        <item quantity="other">Adding %1$s books</item>
+    </plurals>
+    <plurals name="adding_batch_added">
+        <item quantity="one">%1$s book added</item>
+        <item quantity="other">%1$s books added</item>
+    </plurals>
+    <plurals name="adding_batch_questions">
+        <item quantity="one">%1$s has a question</item>
+        <item quantity="other">%1$s have a question</item>
+    </plurals>
+    <plurals name="adding_batch_refused">
+        <item quantity="one">%1$s couldn’t be added</item>
+        <item quantity="other">%1$s couldn’t be added</item>
+    </plurals>
+    <plurals name="adding_batch_stopped">
+        <item quantity="one">%1$s stopped</item>
+        <item quantity="other">%1$s stopped</item>
+    </plurals>
+    <string name="adding_two_writers">You have two writers it could be.</string>
+    <plurals name="adding_writers_could_be">
+        <item quantity="one">You have %1$s writer it could be.</item>
+        <item quantity="other">You have %1$s writers it could be.</item>
+    </plurals>
+</resources>

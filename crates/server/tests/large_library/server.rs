@@ -161,6 +161,7 @@ impl Server {
             .env("WORDPERCH_CATALOG_PAGE_SIZE", PAGE.to_string())
             .env("WORDPERCH_NIGHTLY_BACKUPS", "off")
             .env("WORDPERCH_UPDATE_CHECK", "off")
+            .env("WORDPERCH_OUTSIDE_SOURCES", "off")
             .stderr(Stdio::inherit());
         for unset in [
             "WORDPERCH_PUBLIC_ORIGIN",

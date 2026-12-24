@@ -184,6 +184,7 @@ pub struct Api<S: Services> {
     folders: catalog::native::Cache<S::FolderProvider>,
     adding: adding::Checking,
     format_checked: Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
+    silent: catalog::Silent,
     access_written: std::sync::Mutex<std::collections::HashMap<String, i64>>,
     live_writers: std::sync::Mutex<std::collections::HashMap<String, (i64, Option<String>)>>,
     prepare: prepare::State,
@@ -245,6 +246,7 @@ impl<S: Services> Api<S> {
             folders: catalog::native::Cache::default(),
             adding: adding::Checking::default(),
             format_checked: Arc::default(),
+            silent: catalog::Silent::default(),
             access_written: std::sync::Mutex::default(),
             live_writers: std::sync::Mutex::default(),
             prepare: prepare::State::new(config_assets),
@@ -309,6 +311,7 @@ impl<S: Services> Api<S> {
         plugins::start(self);
         marketplace::start(self);
         home::spawn(self);
+        people::spawn(self);
         catalog::native::start(self);
         adding::start(self);
     }

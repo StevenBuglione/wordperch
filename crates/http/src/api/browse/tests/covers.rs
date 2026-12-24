@@ -129,7 +129,7 @@ async fn a_book_added_to_a_folder_is_checked_too() {
     let ada = Linked::checked_by(Some(answering(programs.path(), &found(Verdict::Cover)))).await;
     let store = ada.house.server.store().unwrap();
     let files = ada.house.server.library_files();
-    let root = files.root.clone();
+    let root = &files.root;
     fs::create_dir_all(root.join("Attic")).unwrap();
     fs::write(root.join("Attic/orchard.epub"), ORCHARD).unwrap();
     let connection = store

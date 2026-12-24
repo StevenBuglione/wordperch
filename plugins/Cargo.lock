@@ -488,6 +488,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-fixture-facts-lab"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wordperch-plugin",
+]
+
+[[package]]
 name = "wordperch-fixture-folder-lab"
 version = "0.0.0"
 dependencies = [
@@ -708,6 +717,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-sample-hello-facts"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wordperch-plugin",
+]
+
+[[package]]
 name = "wordperch-sample-hello-folder"
 version = "0.0.0"
 dependencies = [
@@ -796,6 +814,15 @@ dependencies = [
  "base64",
  "serde_json",
  "wordperch-harness",
+]
+
+[[package]]
+name = "wordperch-wikipedia"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wordperch-plugin",
 ]
 
 [[package]]

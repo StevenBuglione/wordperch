@@ -99,6 +99,7 @@ const PATHS: &[&[PathItem]] = &[
     admin::folders::PATHS,
     admin::libraries::PATHS,
     admin::authors::PATHS,
+    admin::sources::PATHS,
     admin::curation::PATHS,
     admin::plugins::PATHS,
     admin::plugin_folders::PATHS,

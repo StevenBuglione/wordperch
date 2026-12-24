@@ -37,7 +37,7 @@
       "type": "integer",
       "minimum": 0,
       "default": 0,
-      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 7."
+      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 8."
     },
     "description": {
       "type": "string",
@@ -157,7 +157,8 @@
               "reading-aloud",
               "voice-agent",
               "background-music",
-              "backup-storage"
+              "backup-storage",
+              "facts"
             ]
           },
           "version": {
@@ -1740,6 +1741,156 @@
             "KEY"
           ],
           "description": "S3 signs with an access key, a secret key and a region (AWS Signature Version 4), for a bucket. KEY sends the owner's key as a bearer token."
+        }
+      }
+    },
+    "facts": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "perMinute"
+      ],
+      "description": "What a facts plugin can look up about people and books, and how fast its source may be asked. The server sends every request, to the plugin's network: hosts only. Needs apiMinor 8.",
+      "properties": {
+        "people": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "supplies"
+          ],
+          "description": "What it answers about people, such as authors.",
+          "properties": {
+            "reads": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                "maxLength": 40
+              },
+              "description": "The kinds of identifier it can look up, such as isbn, wikidata or a kind of its own."
+            },
+            "finds": {
+              "type": "boolean",
+              "default": false,
+              "description": "Whether it can search by name or title and give candidates."
+            },
+            "supplies": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "enum": [
+                  "biography",
+                  "portrait",
+                  "years",
+                  "sortName",
+                  "identifiers",
+                  "facts"
+                ]
+              },
+              "description": "The fields it can fill. The admin sees them before turning the plugin on, a new one is asked about, and the server leaves out what isn't listed."
+            }
+          }
+        },
+        "books": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "supplies"
+          ],
+          "description": "What it answers about books.",
+          "properties": {
+            "reads": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                "maxLength": 40
+              },
+              "description": "The kinds of identifier it can look up, such as isbn, wikidata or a kind of its own."
+            },
+            "finds": {
+              "type": "boolean",
+              "default": false,
+              "description": "Whether it can search by name or title and give candidates."
+            },
+            "supplies": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "enum": [
+                  "title",
+                  "subtitle",
+                  "authors",
+                  "series",
+                  "description",
+                  "published",
+                  "firstPublished",
+                  "language",
+                  "publisher",
+                  "pages",
+                  "subjects",
+                  "covers",
+                  "identifiers",
+                  "facts"
+                ]
+              },
+              "description": "The fields it can fill. The admin sees them before turning the plugin on, a new one is asked about, and the server leaves out what isn't listed."
+            }
+          }
+        },
+        "perMinute": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600,
+          "description": "The most requests a minute the source allows. The server spreads them evenly."
+        },
+        "perDay": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000,
+          "description": "The most requests a day the source allows, if it has such a limit."
+        },
+        "key": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "setting",
+            "host"
+          ],
+          "description": "Where the server puts the owner's key. The plugin never sees the key.",
+          "properties": {
+            "setting": {
+              "type": "string",
+              "pattern": "^[a-z][a-zA-Z0-9_]{0,39}$",
+              "description": "The SECRET setting the owner enters it in."
+            },
+            "host": {
+              "type": "string",
+              "description": "The one host it is sent to, which is one of the plugin's network: hosts."
+            },
+            "header": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "description": "The header it goes in, such as Authorization."
+            },
+            "before": {
+              "type": "string",
+              "maxLength": 20,
+              "description": "What stands before the key in the header, such as 'Bearer '."
+            },
+            "query": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "description": "The query field it goes in, instead of a header."
+            }
+          }
         }
       }
     }

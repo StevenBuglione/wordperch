@@ -10,6 +10,7 @@ import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../composer/desk.dart';
+import '../composer/notice_room.dart';
 import '../i18n/language.dart';
 import 'doors.dart';
 import 'look.dart';
@@ -62,7 +63,8 @@ class _KeepAnswerState extends State<KeepAnswer> {
     }
   }
 
-  void _tell({VoidCallback? undo}) => toast(
+  void _tell({VoidCallback? undo}) => tellAt(
+    widget.desk,
     context,
     context.words.answerKept,
     action: undo == null ? null : (label: context.words.voiceUndo, tap: undo),

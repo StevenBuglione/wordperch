@@ -1,4 +1,6 @@
-use crate::manifest::{AGENT_HARNESS, BACKGROUND_MUSIC, BACKUP_STORAGE, LIBRARY, Manifest, READING_ALOUD, VOICE_AGENT};
+use crate::manifest::{
+    AGENT_HARNESS, BACKGROUND_MUSIC, BACKUP_STORAGE, FACTS, LIBRARY, Manifest, READING_ALOUD, VOICE_AGENT,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -8,18 +10,20 @@ pub enum Kind {
     Voice,
     Music,
     BackupStorage,
+    Facts,
 }
 
 const OTHERWISE: &str = "What it adds to WordPerch goes away. Everything else stays.";
 
 impl Kind {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Library,
         Self::Assistant,
         Self::ReadingAloud,
         Self::Voice,
         Self::Music,
         Self::BackupStorage,
+        Self::Facts,
     ];
 
     pub const fn contract(self) -> &'static str {
@@ -30,6 +34,7 @@ impl Kind {
             Self::Voice => VOICE_AGENT,
             Self::Music => BACKGROUND_MUSIC,
             Self::BackupStorage => BACKUP_STORAGE,
+            Self::Facts => FACTS,
         }
     }
 
@@ -46,6 +51,10 @@ impl Kind {
             Self::BackupStorage => {
                 "New backups won't be copied. The copies already made stay where they are, and so do the storage's \
                  details."
+            }
+            Self::Facts => {
+                "What it found about authors and books isn't shown any more, and the next source fills in what it can. \
+                 What your own library says and what you chose yourself stay."
             }
         }
     }

@@ -38,6 +38,7 @@ class ReadingButton extends StatelessWidget {
     this.open, {
     this.label,
     this.width,
+    this.room,
     this.height = 50,
     super.key,
   });
@@ -45,7 +46,7 @@ class ReadingButton extends StatelessWidget {
   final CatalogBook book;
   final BookAction open;
   final String? label;
-  final double? width;
+  final double? width, room;
   final double height;
 
   void _read() => (session.readBook ?? open)(book);
@@ -94,6 +95,7 @@ class ReadingButton extends StatelessWidget {
             _read,
             icon: _marks[way],
             width: width,
+            room: room,
             height: height,
             hold: () => unawaited(_choose(context, way)),
           ),
