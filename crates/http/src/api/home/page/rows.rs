@@ -1,7 +1,8 @@
-use super::excerpt::{last_line, study_title};
+use super::excerpt::study_title;
 use crate::Services;
 use rusqlite::Connection;
 use wordperch_core::utf16;
+use wordperch_intelligence_api::rules::plain::last_line;
 use wordperch_library_api::home::books;
 use wordperch_library_api::home::cinema::{Book, CatchUp, Shelf};
 use wordperch_library_api::home::date::Date;

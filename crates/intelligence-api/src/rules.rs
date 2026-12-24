@@ -9,6 +9,7 @@ pub mod names;
 pub mod page_talk;
 pub mod pages;
 mod pattern;
+pub mod plain;
 mod random;
 pub mod recap;
 pub mod scope;

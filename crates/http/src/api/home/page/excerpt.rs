@@ -1,15 +1,7 @@
 use wordperch_core::utf16;
-
-pub(super) fn last_line(body: &str) -> Option<String> {
-    utf16::lines(body)
-        .into_iter()
-        .rev()
-        .find(|l| !utf16::is_blank(l))
-        .map(str::to_owned)
-}
+use wordperch_intelligence_api::rules::plain::first_line;
 
 pub(super) fn study_title(body: &str) -> String {
-    let first = utf16::lines(body).first().map_or("", |l| utf16::trim(l));
-    let first = utf16::trim(first.strip_prefix('#').unwrap_or(first));
-    utf16::take(if first.is_empty() { "Study note" } else { first }, 80).into_owned()
+    let first = first_line(body).unwrap_or_else(|| "Study note".to_owned());
+    utf16::take(&first, 80).into_owned()
 }

@@ -1,7 +1,11 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/unread_chats.dart';
 import 'package:wordperch_playground/domain/chat_memory.dart';
 import 'package:wordperch_playground/domain/chat_shelf.dart';
+import 'package:wordperch_playground/domain/plain_line.dart';
 
 final now = DateTime(2026, 12, 22, 20);
 
@@ -44,6 +48,19 @@ void main() {
     );
     expect(chat('1', preview: 'Ask').said, isNull);
     expect(chat('1', preview: 'Ask · Mara left.[1] [2]').said, 'Mara left.');
+  });
+
+  test('a line out of an answer reads as plain words', () {
+    final cases = File(
+      '../../tests/fixtures/intelligence/plain-lines.json',
+    ).readAsStringSync();
+    for (final one in jsonDecode(cases) as List<Object?>) {
+      final words = (one! as Map<String, Object?>).cast<String, String>();
+      final marked = words['marked']!, plain = words['plain']!;
+      expect(plainLine(marked) ?? '', plain, reason: marked);
+      expect(chat('1', match: marked).found ?? '', plain);
+      expect(chat('1', preview: 'Ask · $marked').said ?? '', plain);
+    }
   });
 
   test('a chat from further on has no name and no last line', () {
