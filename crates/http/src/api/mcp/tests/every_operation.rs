@@ -5,6 +5,7 @@ mod others;
 use std::time::Duration;
 
 use axum::body::{Body, to_bytes};
+use futures_util::StreamExt as _;
 use wordperch_accounts_api::standing::{Caller, Standing as _};
 use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_contract::contract::{Display, Method as Verb, Operation, PathItem};
@@ -14,6 +15,8 @@ use wordperch_permissions_api::{Administration, Ask, Of, Permission, Permissions
 use super::*;
 use crate::Tested;
 
+const PATIENCE: Duration = Duration::from_secs(120);
+const QUIET: Duration = Duration::from_secs(5);
 const READER_SESSION: &str = "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk";
 const ADMINISTRATION: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const TV: &str = "ttttttttttttttttttttttttttttttttttttttttttt";
@@ -244,10 +247,9 @@ async fn answer(world: &World, verb: Verb, path: &str, headers: Headers) -> Stri
         Body::from("{}")
     };
     let reply = Box::pin(world.api.serve(asked.body(body).unwrap()));
-    let Ok(reply) = tokio::time::timeout(Duration::from_secs(8), reply).await else {
-        eprintln!("WAITS {verb:?} {path}");
-        return "waits".to_owned();
-    };
+    let reply = tokio::time::timeout(PATIENCE, reply)
+        .await
+        .unwrap_or_else(|_| panic!("{verb:?} {path} gave no answer"));
     let Ok(reply) = reply else {
         return "unhandled".to_owned();
     };
@@ -274,13 +276,19 @@ async fn sent(world: &World, method: &str, path: &str, headers: &[(&str, &str)],
     }
     let sent = asked.body(Body::from(body.to_string())).unwrap();
     let reply = Box::pin(world.api.serve(sent));
-    let Ok(Ok(reply)) = tokio::time::timeout(Duration::from_secs(8), reply).await else {
+    let reply = tokio::time::timeout(PATIENCE, reply)
+        .await
+        .unwrap_or_else(|_| panic!("{method} {path} gave no answer"));
+    let Ok(reply) = reply else {
         return (0, String::new());
     };
     let status = reply.status().as_u16();
-    let read = to_bytes(reply.into_body(), 1 << 22);
-    let bytes = tokio::time::timeout(Duration::from_secs(2), read).await;
-    let bytes = bytes.ok().and_then(Result::ok).unwrap_or_default();
+    let mut stream = reply.into_body().into_data_stream();
+    let mut bytes = Vec::new();
+    while let Ok(Some(Ok(part))) = tokio::time::timeout(QUIET, stream.next()).await {
+        bytes.extend_from_slice(&part);
+        assert!(bytes.len() < 1 << 22, "{method} {path} said too much");
+    }
     (status, String::from_utf8_lossy(&bytes).into_owned())
 }
 
