@@ -286,10 +286,12 @@ class _LiveStageState extends State<LiveStage>
   }
 
   Rect _resting(Size size, EdgeInsets padding) {
+    const halo = (cornerReach - cornerOrb) / 2;
+    final (left, right) = (padding.left - halo, padding.right - halo);
     final area = Rect.fromLTRB(
-      14,
+      math.max(14, left),
       padding.top + 58,
-      size.width - 14,
+      size.width - math.max(14, right),
       size.height - math.max(padding.bottom, 12) - 128,
     );
     final at = held;
@@ -300,7 +302,8 @@ class _LiveStageState extends State<LiveStage>
       parts,
       top: padding.top,
       bottom: size.height - padding.bottom,
-      width: size.width,
+      left: math.max(4, left),
+      right: size.width - math.max(4, right),
     );
   }
 
