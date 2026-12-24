@@ -29,6 +29,9 @@ Future<Uint8List?> pickFile(String accept, int limit) async {
   return (await file.arrayBuffer().toDart).toDart.asUint8List();
 }
 
+Future<Uint8List?> pickPicture() =>
+    pickFile('image/jpeg,image/png,image/webp', maxPictureBytes);
+
 void openFreeModels() =>
     web.window.open(freeModelsPage.toString(), '_blank', 'noopener,noreferrer');
 
