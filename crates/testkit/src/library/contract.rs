@@ -15,6 +15,7 @@ pub use catalog::{
     passwords_are_exchanged_only_when_declared, search_finds_a_series_by_title,
     series_list_newest_first_and_narrow_to_an_author_or_a_collection,
     the_catalog_pages_through_every_series_once_in_a_stable_order, the_owners_credential_names_the_installation,
+    what_the_library_knows_about_its_writers_is_passed_on,
 };
 pub use content::{
     an_unknown_credential_is_rejected_everywhere, content_honours_the_limit_and_the_accounts_download_right,
@@ -113,6 +114,7 @@ macro_rules! library_contract {
             books_come_in_reading_order_with_their_metadata,
             nothing_outside_the_accounts_view_is_reachable,
             series_list_newest_first_and_narrow_to_an_author_or_a_collection,
+            what_the_library_knows_about_its_writers_is_passed_on,
             search_finds_a_series_by_title,
             covers_are_bounded_images,
             content_streams_the_exact_bytes_with_their_hash,
@@ -136,4 +138,4 @@ macro_rules! library_contract {
     };
 }
 
-pub const CASES: usize = 19;
+pub const CASES: usize = 20;

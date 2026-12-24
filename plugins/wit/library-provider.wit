@@ -83,6 +83,38 @@ interface library-provider {
     progress: func(link: string, book: string) -> result<option<progress-locator>, failure>;
 }
 
+/// What a library knows about its writers beyond their names (#372). Optional: a library plugin without this export
+/// loads as before, and WordPerch then knows only the names. Everything here is what the library itself keeps, never
+/// something the plugin looked up elsewhere.
+interface library-people {
+    use library-types.{failure, cover-image};
+
+    record person-detail {
+        /// The id `authors` gives the same person.
+        id: string,
+        /// As the library keeps it. WordPerch takes markup and links out and shortens it.
+        biography: option<string>,
+        has-portrait: bool,
+    }
+
+    /// Every writer the account can see, also those the library knows nothing more about: WordPerch then forgets what the
+    /// library no longer says. Fails with "upstream_unsupported" when the library keeps no such details.
+    people: func(link: string) -> result<list<person-detail>, failure>;
+    /// One writer's picture. Fails with "upstream_not_found" when there is none.
+    portrait: func(link: string, person: string) -> result<cover-image, failure>;
+}
+
+/// What the host looks for next to `library-plugin`.
+world library-people-host {
+    export library-people;
+}
+
+/// A library plugin that also describes its writers.
+world library-people-plugin {
+    include library-plugin;
+    export library-people;
+}
+
 world library-plugin {
     import library-upstream;
     export library-provider;

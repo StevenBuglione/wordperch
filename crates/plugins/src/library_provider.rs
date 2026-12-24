@@ -1,8 +1,11 @@
 mod extras;
 mod mapping;
+mod people;
 use mapping::{book, listing, person, reference};
+use people::Guests;
 mod imports;
 mod transport;
+mod world;
 use std::collections::HashMap;
 use std::io::Read;
 use std::sync::Arc;
@@ -18,24 +21,13 @@ use wasmtime::{Engine, Store, StoreLimits, StoreLimitsBuilder, Trap, UpdateDeadl
 use wordperch_library_provider_api::{
     AgeLimit, BookListing, BookRef, Call, Capability, CatalogPage, ContentReceipt, ContentSink, Cover,
     LibraryCollection, LibraryFailure, LibraryInstallation, LibraryProvider, LibrarySection, LinkedAccount,
-    PageRequest, Person, ProgressLocator, SeriesFilter, SeriesListing, SeriesMetadata, SeriesPage, SeriesRef,
+    PageRequest, Person, PersonDetail, ProgressLocator, SeriesFilter, SeriesListing, SeriesMetadata, SeriesPage,
+    SeriesRef,
 };
 
 use self::world::exports::wordperch::plugin::library_provider as wit;
 use self::world::wordperch::plugin::{library_types, library_upstream};
 use self::world::{LibraryPlugin, LibraryPluginPre};
-
-mod world {
-    wasmtime::component::bindgen!({
-        world: "library-plugin",
-        path: "../../plugins/wit",
-        imports: {
-            "wordperch:plugin/library-upstream.read": trappable,
-            default: async | trappable,
-        },
-        exports: { default: async },
-    });
-}
 
 pub const CALL_TIMEOUT: Duration = Duration::from_secs(10);
 const PLACE_WAIT: Duration = Duration::from_secs(20);
@@ -73,7 +65,7 @@ struct State {
 
 struct Live {
     store: Store<State>,
-    plugin: LibraryPlugin,
+    guests: Guests,
 }
 
 #[derive(Clone)]
@@ -140,12 +132,14 @@ impl WasmLibraryProvider {
         });
         drop(store.set_fuel(FUEL));
         store.set_epoch_deadline(1);
-        let plugin = self
+        let instance = self
             .ready
+            .instance_pre()
             .instantiate_async(&mut store)
             .await
             .map_err(|error| failure(&error))?;
-        Ok(Live { store, plugin })
+        let guests = Guests::of(&mut store, &instance).map_err(|error| failure(&error))?;
+        Ok(Live { store, guests })
     }
 
     async fn run<R>(
@@ -154,6 +148,19 @@ impl WasmLibraryProvider {
         permit: Permit<'_>,
         sink: Option<mpsc::Sender<Vec<u8>>>,
         call: impl AsyncFnOnce(&mut Store<State>, &wit::Guest, &str) -> wasmtime::Result<Result<R, String>>,
+    ) -> Result<R, LibraryFailure> {
+        self.ask(key, permit, sink, async |store, guests, link| {
+            call(store, guests.library.wordperch_plugin_library_provider(), link).await
+        })
+        .await
+    }
+
+    async fn ask<R>(
+        &self,
+        key: &str,
+        permit: Permit<'_>,
+        sink: Option<mpsc::Sender<Vec<u8>>>,
+        call: impl AsyncFnOnce(&mut Store<State>, &Guests, &str) -> wasmtime::Result<Result<R, String>>,
     ) -> Result<R, LibraryFailure> {
         let timeout = if sink.is_some() && self.remote.is_some() {
             Duration::from_secs(180)
@@ -183,7 +190,7 @@ impl WasmLibraryProvider {
             state.files.clear();
             live.store.set_fuel(FUEL).map_err(|_| LibraryFailure::CONTRACT)?;
             live.store.set_epoch_deadline(1);
-            let answer = call(&mut live.store, live.plugin.wordperch_plugin_library_provider(), link).await;
+            let answer = call(&mut live.store, &live.guests, link).await;
             let state = live.store.data_mut();
             state.sink = None;
             state.files.clear();
@@ -396,6 +403,14 @@ impl LibraryProvider for WasmLibraryProvider {
                 .await?;
             Ok(found.into_iter().map(person).collect())
         })
+    }
+
+    fn people<'a>(&'a self, link: &'a str) -> Call<'a, Vec<PersonDetail>> {
+        Box::pin(self.described(link))
+    }
+
+    fn portrait<'a>(&'a self, link: &'a str, person: &'a str) -> Call<'a, Cover> {
+        Box::pin(self.pictured(link, person))
     }
 
     fn collections<'a>(&'a self, link: &'a str) -> Call<'a, Vec<LibraryCollection>> {

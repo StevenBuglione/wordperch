@@ -346,6 +346,7 @@ pub(super) async fn authors<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> 
                 books: None,
                 series: None,
                 cover: None,
+                portrait: None,
                 read: 0,
                 status: "unread",
             })

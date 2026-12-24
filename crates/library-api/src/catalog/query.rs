@@ -134,6 +134,7 @@ pub struct Author {
     pub books: i64,
     pub series: i64,
     pub cover: Option<String>,
+    pub portrait: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -141,6 +142,7 @@ pub struct SeriesTotal {
     pub connection: String,
     pub upstream: String,
     pub total: Option<i32>,
+    pub summary: Option<String>,
     pub fresh: bool,
 }
 
@@ -207,6 +209,7 @@ pub trait QueryCalls<D: Db> {
         connection: &str,
         upstream: &str,
         total: Option<i32>,
+        summary: Option<&str>,
         now: i64,
     ) -> Result<(), D::Error>;
 }

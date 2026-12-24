@@ -5,8 +5,8 @@ use sha2::{Digest, Sha256};
 use wordperch_library_provider_api::{
     AgeLimit, BookListing, BookRef, Call, Capability, CatalogChange, CatalogPage, ChangePage, ContentReceipt,
     ContentSink, Cover, LibraryCollection, LibraryFailure, LibraryInstallation, LibraryProvider, LibrarySection,
-    LinkedAccount, PageRequest, Person, ProgressLocator, ReadingList, ReadingListItem, SeriesFilter, SeriesListing,
-    SeriesMetadata, SeriesPage, SeriesRef,
+    LinkedAccount, PageRequest, Person, PersonDetail, ProgressLocator, ReadingList, ReadingListItem, SeriesFilter,
+    SeriesListing, SeriesMetadata, SeriesPage, SeriesRef,
 };
 
 use super::data::{self, Account, ContractIds, Series};
@@ -397,6 +397,33 @@ impl LibraryProvider for InMemoryLibraryProvider {
                     name: Some(p.name.into()),
                 })
                 .collect()
+        }))
+    }
+
+    fn people<'a>(&'a self, link: &'a str) -> Call<'a, Vec<PersonDetail>> {
+        ready(who(link).map(|a| {
+            authors_of(&a)
+                .iter()
+                .map(|p| PersonDetail {
+                    id: self.ids.of(p.id),
+                    biography: p.biography.map(Into::into),
+                    has_portrait: p.portrait,
+                })
+                .collect()
+        }))
+    }
+
+    fn portrait<'a>(&'a self, link: &'a str, person: &'a str) -> Call<'a, Cover> {
+        ready(who(link).and_then(|a| {
+            authors_of(&a)
+                .iter()
+                .find(|p| self.ids.of(p.id) == person)
+                .and_then(data::Person::picture)
+                .map(|bytes| Cover {
+                    content_type: "image/png".into(),
+                    bytes,
+                })
+                .ok_or(LibraryFailure::NOT_FOUND)
         }))
     }
 
