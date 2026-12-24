@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/focus_design.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/hint_ink.dart';
 import '../../ui/reader_segments.dart';
 import '../i18n/language.dart';
 import '../settings/phone_switch.dart';
@@ -178,6 +179,7 @@ class _FocusNameDialogState extends State<FocusNameDialog> {
           children: [
             CupertinoTextField(
               placeholder: w.rsvpName,
+              placeholderStyle: TextStyle(color: hintInk(context)),
               padding: const EdgeInsets.all(12),
               autofocus: true,
               maxLength: 32,

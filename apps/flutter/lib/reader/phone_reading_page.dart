@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/clear_top.dart';
+import '../ui/faded_glass.dart';
 import '../ui/ground.dart';
 import '../ui/phone_clock.dart';
 import 'components.dart';
@@ -194,9 +195,9 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
           ),
           if (showPageProgress(context))
             IgnorePointer(
-              child: FadeTransition(
-                opacity: ReverseAnimation(_level),
-                child: ToneScope(tones, child: _FloatingProgress(r)),
+              child: FadedGlass.over(
+                ReverseAnimation(_level),
+                ToneScope(tones, child: _FloatingProgress(r)),
               ),
             ),
           _Reach(
@@ -206,10 +207,10 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
               onFocusChange: (inside) {
                 if (inside && !_shown) widget.reveal?.call();
               },
-              child: FadeTransition(
-                opacity: _level,
-                alwaysIncludeSemantics: true,
-                child: ToneScope(
+              child: FadedGlass.over(
+                _level,
+                heardWhenGone: true,
+                ToneScope(
                   tones,
                   child: SafeArea(
                     child: Stack(

@@ -1028,7 +1028,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           history: showingHistory,
           toggleHistory: showHistory,
           back: back,
-          models: () => unawaited(hub.models()),
+          models: (button) => unawaited(hub.models(button)),
           playing: switch (listening.item) {
             null => null,
             final item => ListeningCapsule(

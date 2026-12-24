@@ -23,6 +23,7 @@ abstract final class PortraitDock {
   );
   static const _shrink = Interval(0, .8, curve: Curves.easeInOut);
   static const _narrow = 3.4, _gather = 5.5;
+  static const squeezed = .955;
 
   static double edge(double width) => width < 360 ? 14 : 21;
 

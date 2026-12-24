@@ -8,19 +8,29 @@ class GrowingGlass extends StatefulWidget {
     required this.motion,
     required ValueGetter<RRect> shape,
     required this.child,
+    this.presence,
     super.key,
   }) : shape = ((_) => shape()),
-       presence = null;
+       tip = null,
+       melt = null,
+       frost = null,
+       clips = true;
   const GrowingGlass.sized({
     required this.motion,
     required this.shape,
     required this.child,
+    required this.tip,
+    required this.melt,
+    required this.frost,
     this.presence,
     super.key,
-  });
+  }) : clips = false;
   final Listenable motion;
   final RRect Function(Size size) shape;
-  final ValueGetter<double>? presence;
+  final RRect? Function(Size size)? tip;
+  final ValueGetter<double>? presence, melt;
+  final double Function(Size size)? frost;
+  final bool clips;
   final Widget child;
 
   @override
@@ -37,25 +47,36 @@ class _GrowingGlassState extends State<GrowingGlass> {
   }
 
   @override
-  Widget build(BuildContext context) => GlassPane(
-    motion: widget.motion,
-    touch: light,
-    presence: widget.presence,
-    shapes: (size) {
-      final area = widget.shape(size);
-      return [GlassShape(area.outerRect, area.tlRadiusX)];
-    },
-    child: ClipRSuperellipse(
-      clipper: _Shape(widget.motion, widget.shape),
-      child: Listener(
-        onPointerDown: (event) =>
-            light.value = GlassTouch(event.localPosition, .13),
-        onPointerUp: (_) => light.value = null,
-        onPointerCancel: (_) => light.value = null,
-        child: Groundless(child: widget.child),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final inside = Listener(
+      onPointerDown: (event) =>
+          light.value = GlassTouch(event.localPosition, .13),
+      onPointerUp: (_) => light.value = null,
+      onPointerCancel: (_) => light.value = null,
+      child: Groundless(child: widget.child),
+    );
+    return GlassPane(
+      motion: widget.motion,
+      touch: light,
+      presence: widget.presence,
+      melt: widget.melt,
+      shapes: (size) => [
+        for (final area in [widget.shape(size), widget.tip?.call(size)])
+          if (area != null)
+            GlassShape(
+              area.outerRect,
+              area.tlRadiusX,
+              frost: widget.frost?.call(size) ?? 1,
+            ),
+      ],
+      child: widget.clips
+          ? ClipRSuperellipse(
+              clipper: _Shape(widget.motion, widget.shape),
+              child: inside,
+            )
+          : inside,
+    );
+  }
 }
 
 class _Shape extends CustomClipper<RSuperellipse> {

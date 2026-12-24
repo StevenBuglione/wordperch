@@ -9,6 +9,7 @@ import 'display_options.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'page_display.dart';
+import 'page_toned.dart';
 import 'reading_session.dart';
 import 'xray.dart';
 
@@ -55,7 +56,11 @@ class ReadingTools {
   );
   Future<void> display(BuildContext context) {
     if (!r.focus && displayOf(context).readerChrome) {
-      return showReadingTray(context, PageDisplay(r));
+      return showReadingTray(
+        context,
+        PageDisplay(r),
+        dress: (tray) => PageToned(r, child: tray),
+      );
     }
     return sheet(context, context.words.settingsDisplay, DisplayOptions(r));
   }

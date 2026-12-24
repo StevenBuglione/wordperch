@@ -181,6 +181,7 @@ void main() {
       );
     }
     expect(white(TopVeil.below), 1);
+    expect(62 + TopVeil.below, 155);
   });
 
   test('the top fade waits until something is behind the clock', () {

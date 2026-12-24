@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/notebook/spoken_tail.dart';
 import '../../../kit.dart';
+import '../../../ui/faded_glass.dart';
 import '../../../ui/notebook/visuals/spoken_line.dart' show WordsArrival;
 import '../../../ui/wp_glyph.dart';
 import '../../i18n/language.dart';
@@ -132,9 +133,9 @@ class PageTalkState extends State<PageTalk> {
                   Expanded(
                     child: AnimatedSwitcher(
                       duration: motion(context, 240),
-                      transitionBuilder: (child, shown) => FadeTransition(
-                        opacity: shown,
-                        child: ScaleTransition(
+                      transitionBuilder: (child, shown) => FadedGlass.over(
+                        shown,
+                        ScaleTransition(
                           scale: Tween(begin: .94, end: 1.0).animate(shown),
                           alignment: Alignment.centerRight,
                           child: child,
@@ -165,6 +166,7 @@ class PageTalkState extends State<PageTalk> {
     return AnimatedSwitcher(
       key: const ValueKey('noticed'),
       duration: motion(context, 240),
+      transitionBuilder: FadedGlass.between,
       child: missed == null
           ? const SizedBox(width: double.infinity)
           : Padding(

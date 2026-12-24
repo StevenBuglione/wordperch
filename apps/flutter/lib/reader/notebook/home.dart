@@ -101,7 +101,11 @@ class _NotesHomeState extends State<NotesHome> {
           fit: StackFit.expand,
           clipBehavior: Clip.none,
           children: [
-            NotesLight(session, book?.book),
+            NotesLight(
+              session,
+              book?.book,
+              strength: widget.search.open ? .2 : 1,
+            ),
             ReachTop(
               (context, status) => RefreshIndicator.adaptive(
                 edgeOffset: 60 + status,

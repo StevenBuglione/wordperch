@@ -14,6 +14,7 @@ import '../../../domain/notebook/steps.dart';
 import '../../../domain/notebook_visuals/spoken_words.dart';
 import '../../../kit.dart';
 import '../../../ui/clear_top.dart';
+import '../../../ui/faded_glass.dart';
 import '../../../ui/glass_menu.dart';
 import '../../../ui/haptics.dart';
 import '../../../ui/notebook/pen.dart';
@@ -1715,8 +1716,8 @@ class NotePageViewState extends State<NotePageView>
         ignoring: !shown,
         child: ExcludeSemantics(
           excluding: !shown,
-          child: AnimatedOpacity(
-            opacity: shown ? 1 : 0,
+          child: FadedGlass.towards(
+            shown ? 1 : 0,
             duration: motion(context, 200),
             child: _ordered(
               3,

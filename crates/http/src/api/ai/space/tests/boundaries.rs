@@ -34,6 +34,7 @@ async fn called(world: &World, tool: &str, arguments: Value) -> Value {
         passage: None,
         thread: Some("elsewhere".into()),
         id: "turn".into(),
+        result_bytes: None,
     };
     let _ledger = world.ledgers().open(ANN, "elsewhere", "turn");
     let opened = desk.open(turn, std::sync::Arc::new(|_| {}));
@@ -181,6 +182,7 @@ async fn a_tool_only_works_inside_an_answer_the_reader_asked_for() {
         passage: None,
         thread: None,
         id: "study".into(),
+        result_bytes: None,
     };
     let opened = desk.open(turn, std::sync::Arc::new(|_| {}));
     assert!(!opened.names.iter().any(|name| name == "remember"));

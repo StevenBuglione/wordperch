@@ -31,6 +31,7 @@ import 'package:wordperch_playground/studio/music/replies.dart';
 import 'package:wordperch_playground/studio/sample_devices.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
 
+import 'faded_glass.dart';
 import 'page_measure.dart';
 
 class SampleReplies extends http.BaseClient {
@@ -43,8 +44,9 @@ class SampleReplies extends http.BaseClient {
     final path = request.url.path.substring('/api/v2/'.length);
     final reply = replies['${request.method} $path'] ?? replies[path];
     final answer = switch (reply) {
-      http.Response? Function() given => given(),
-      http.Response? Function(http.BaseRequest) given => given(request),
+      final http.Response? Function() now => now(),
+      final http.Response? Function(http.BaseRequest) given => given(request),
+      final Future<http.Response> Function() later => await later(),
       _ => null,
     };
     if (answer != null) {
@@ -151,6 +153,7 @@ class PhoneTour {
         ),
       );
       final tour = PhoneTour(tester, library, api, talks);
+      final glass = screen.shortestSide < 600 ? GlassWatch.start(tester) : null;
       final app = ReaderApplication(
         api,
         key: UniqueKey(),
@@ -163,7 +166,10 @@ class PhoneTour {
       await tour.settle();
       try {
         await body(tour);
+        final faded = glass?.found ?? const <String>{};
+        expect(faded, isEmpty, reason: faded.join('\n'));
       } finally {
+        glass?.stop();
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 31));
         api.close();

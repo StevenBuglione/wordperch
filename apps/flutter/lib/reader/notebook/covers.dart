@@ -95,45 +95,38 @@ class _JournalCoversState extends State<JournalCovers> {
           },
           itemBuilder: (context, i) => AnimatedBuilder(
             animation: controller,
-            builder: (context, child) {
-              final at = controller.position.haveDimensions
-                  ? controller.page!
-                  : widget.chosen.toDouble();
-              final away = (at - i).abs() * (wide + gapped);
-              return Center(
-                child: Transform.scale(
-                  scale: math.max(.8, 1.04 - away / 900),
-                  child: Opacity(
-                    opacity: math.max(.45, 1 - away / 420),
-                    child: child,
-                  ),
-                ),
-              );
-            },
-            child: _cover(context, i),
+            builder: (context, child) => Center(
+              child: Transform.scale(
+                scale: math.max(.8, 1.04 - _away(controller, i) / 900),
+                child: child,
+              ),
+            ),
+            child: _cover(context, controller, i),
           ),
         ),
       );
     },
   );
 
-  Widget _cover(BuildContext context, int i) {
+  double _away(PageController pages, int i) {
+    final at = pages.hasClients && pages.position.haveDimensions
+        ? pages.page!
+        : widget.chosen.toDouble();
+    return (at - i).abs() * (wide + gapped);
+  }
+
+  Widget _cover(BuildContext context, PageController pages, int i) {
     final book = widget.books[i];
     final tone = Tones.of(context);
-    final cover = DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(UiCorner.small),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(
-              alpha: tone == Tones.paper ? .34 : .62,
-            ),
-            blurRadius: 46,
-            spreadRadius: -12,
-            offset: const Offset(0, 24),
-          ),
-        ],
-      ),
+    final cover = AnimatedBuilder(
+      animation: pages,
+      builder: (context, child) {
+        final shown = math.max(.45, 1 - _away(pages, i) / 420);
+        return CustomPaint(
+          painter: _CoverShade((tone == Tones.paper ? .34 : .62) * shown),
+          child: Opacity(opacity: shown, child: child),
+        );
+      },
       child: ClipRRect(
         borderRadius: BorderRadius.circular(UiCorner.small),
         child: CoverImage(
@@ -157,4 +150,39 @@ class _JournalCoversState extends State<JournalCovers> {
       radius: UiCorner.small,
     );
   }
+}
+
+class _CoverShade extends CustomPainter {
+  const _CoverShade(this.strength);
+  final double strength;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cover = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(UiCorner.small),
+    );
+    final shade = BoxShadow(
+      color: Colors.black.withValues(alpha: strength),
+      blurRadius: 46,
+      spreadRadius: -12,
+      offset: const Offset(0, 24),
+    );
+    canvas
+      ..save()
+      ..clipPath(
+        Path()
+          ..fillType = PathFillType.evenOdd
+          ..addRect(cover.outerRect.inflate(120))
+          ..addRRect(cover),
+      )
+      ..drawRRect(
+        cover.shift(shade.offset).inflate(shade.spreadRadius),
+        shade.toPaint(),
+      )
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_CoverShade old) => old.strength != strength;
 }

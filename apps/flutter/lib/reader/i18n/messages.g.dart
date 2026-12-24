@@ -2526,6 +2526,7 @@ class ReaderStrings {
   String liveTellMe(Object? v1) => _language == 'es' ? "Háblame de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ţéļļ ɱé åƀöûţ $v1 ŏñé⟧" : "Tell me about $v1";
   String liveTogetherMany(Object? v1) => _language == 'es' ? "Juntos en $v1 capítulos" : kDebugMode && _language == 'en-XA' ? "⟦Ţöĝéţĥéŕ îñ $v1 çĥåþţéŕš ŏñé ţŵ⟧" : "Together in $v1 chapters";
   String get liveTogetherOne => _language == 'es' ? "Juntos en 1 capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Ţöĝéţĥéŕ îñ 1 çĥåþţéŕ ŏñé ţŵ⟧" : "Together in 1 chapter";
+  String get liveWentAway => _language == 'es' ? "Silenciado mientras no estabas" : kDebugMode && _language == 'en-XA' ? "⟦Ṁûţéđ ŵĥîļé ýöû ŵéŕé åŵåý ŏñé ţŵŏ⟧" : "Muted while you were away";
   String liveWhat(Object? v1) => _language == 'es' ? "¿Y «$v1»?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ åƀöûţ “$v1”? ŏñé⟧" : "What about “$v1”?";
   String get liveWhatHappens => _language == 'es' ? "¿Qué está pasando aquí?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ îš ĥåþþéñîñĝ ĥéŕé? ŏñé ţŵŏ⟧" : "What is happening here?";
   String get liveWhatIf => _language == 'es' ? "¿Y si…? No está en el libro" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ îƒ, ñöţ îñ ţĥé ƀööķ ŏñé ţŵŏ⟧" : "What if, not in the book";
@@ -6025,6 +6026,9 @@ class ReaderStrings {
   String get talkThisServer => _language == 'es' ? "En este servidor" : kDebugMode && _language == 'en-XA' ? "⟦Öñ ţĥîš šéŕʋéŕ ŏñé⟧" : "On this server";
   String get talkTitle => _language == 'es' ? "Hablar sobre tu libro" : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ åƀöûţ ýöûŕ ƀööķ ŏñé ţŵ⟧" : "Talk about your book";
   String get talkTurnOnNote => _language == 'es' ? "Desactivada hasta que aceptes" : kDebugMode && _language == 'en-XA' ? "⟦Öƒƒ ûñţîļ ýöû åĝŕéé ŏñé ţŵ⟧" : "Off until you agree";
+  String get talkTurnedOff => _language == 'es' ? "Hablar está desactivado en tus ajustes." : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ îš ţûŕñéđ öƒƒ îñ ýöûŕ šéţţîñĝš. ŏñé ţŵŏ ţĥŕ⟧" : "Talk is turned off in your settings.";
+  String get talkUnready => _language == 'es' ? "Hablar no está disponible en este momento." : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ îšñ’ţ åʋåîļåƀļé ŕîĝĥţ ñöŵ. ŏñé ţŵŏ ţ⟧" : "Talk isn’t available right now.";
+  String get talkUnsure => _language == 'es' ? "No se pudo contactar con tu servidor para iniciar Hablar. Inténtalo de nuevo en un momento." : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ’ţ ŕéåçĥ ýöûŕ šéŕʋéŕ ţö šţåŕţ Ţåļķ. Ţŕý åĝåîñ îñ å ɱöɱéñţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Couldn’t reach your server to start Talk. Try again in a moment.";
   String get talkVoice => _language == 'es' ? "Voz" : kDebugMode && _language == 'en-XA' ? "⟦Ṽöîçé ŏñ⟧" : "Voice";
   String get thinkingAChapterDoing => _language == 'es' ? "Leyendo un capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ å çĥåþţéŕ ŏñé ţ⟧" : "Reading a chapter";
   String get thinkingAChapterDone => _language == 'es' ? "Leyó un capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ å çĥåþţéŕ ŏñé⟧" : "Read a chapter";

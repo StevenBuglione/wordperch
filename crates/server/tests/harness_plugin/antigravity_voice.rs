@@ -460,14 +460,17 @@ async fn a_conversation_has_the_chats_tools_and_book_and_types_only_the_voice_co
     assert_eq!(booth.turns.renewed(), 1, "one question, one new budget");
 
     let [spec] = booth.calls().try_into().unwrap();
-    assert_eq!(command(&spec)[1..], ["/opt/agent/program", "--sandbox"]);
+    assert_eq!(
+        command(&spec)[1..],
+        ["/opt/agent/program", "--sandbox", "--effort", "low"]
+    );
     assert!(!spec.to_string().contains(TOKEN) && !spec.to_string().contains(PASSAGE));
     assert_eq!(spec["HostConfig"]["ReadonlyRootfs"], true);
 
     let inputs = booth.agy.world.engine.inputs();
     let orders = inputs
         .iter()
-        .filter(|one| one.command.last().is_some_and(|word| word == "--sandbox"));
+        .filter(|one| one.command.get(1).is_some_and(|word| word == "/opt/agent/program"));
     let orders: Vec<Value> = orders
         .filter_map(|one| serde_json::from_slice(&one.bytes).ok())
         .filter(|order: &Value| order["do"] == "press")

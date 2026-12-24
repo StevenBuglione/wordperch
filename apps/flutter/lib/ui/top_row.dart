@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import 'faded_glass.dart';
 import 'riding_title.dart';
 import 'small_title.dart';
 import 'typography.dart';
@@ -69,8 +70,9 @@ class BarRow extends StatelessWidget {
   Widget build(BuildContext context) => CustomMultiChildLayout(
     delegate: _BarRowLayout(height, gap, Directionality.of(context)),
     children: [
-      if (large case final large?) LayoutId(id: _Part.large, child: large),
-      LayoutId(id: _Part.title, child: title),
+      if (large case final large?)
+        LayoutId(id: _Part.large, child: BesideGlass(large)),
+      LayoutId(id: _Part.title, child: BesideGlass(title)),
       if (leading case final first?) LayoutId(id: _Part.leading, child: first),
       if (trailing case final last?) LayoutId(id: _Part.trailing, child: last),
     ],
@@ -91,7 +93,8 @@ class PlacedTitle extends StatelessWidget {
 
 double titleStart(double width, double start, double end, double title) {
   final centred = (width - title) / 2;
-  return centred >= math.max(start, end) ? centred : start;
+  if (centred >= math.max(start, end)) return centred;
+  return start == 0 ? 0 : start + (width - start - end - title) / 2;
 }
 
 class _PlacedTitleLayout extends SingleChildLayoutDelegate {

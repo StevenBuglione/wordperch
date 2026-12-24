@@ -36,6 +36,7 @@ mod calls;
 mod catching;
 mod edges;
 mod frames;
+mod hearing;
 mod helper;
 mod kept;
 mod microphone;
@@ -120,6 +121,7 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
         answers: Answers::default(),
         numbered: talk.numbered,
         spoken: talk.spoken,
+        cuts: able.speaks_last,
         limits: talk.limits,
         timings: Timings::ready(started),
         saver: Saver::new(&talk, handle.id(), Arc::clone(&board)),
@@ -165,6 +167,7 @@ struct Live<'a> {
     answers: Answers,
     numbered: bool,
     spoken: bool,
+    cuts: bool,
     limits: Limits,
     timings: Timings,
     saver: Saver<'a>,
@@ -471,26 +474,6 @@ impl Live<'_> {
         None
     }
 
-    async fn listened<C: crate::Config>(&mut self, socket: &impl Wire, (turn, text, last): (u32, &str, bool)) {
-        if self.microphone.live() && self.board.moves_on(turn, text) {
-            self.moved_on();
-        }
-        self.board.heard(turn, text, last);
-        self.timings.heard(turn, text, Instant::now());
-        let answered = self.actions.heard::<C>(turn, text, last);
-        self.task.step(StepKind::Listening, "Listening", None);
-        if last {
-            self.thinking.said(text);
-        }
-        if last && self.questions.ends(turn) {
-            self.microphone.finish();
-        }
-        self.heard(socket, turn, text, last).await;
-        for frame in answered {
-            socket.text(&frame).await;
-        }
-    }
-
     async fn called(
         &mut self,
         socket: &impl Wire,
@@ -528,27 +511,6 @@ impl Live<'_> {
         self.board.sounded(answer, pcm.len());
         socket.send(Outgoing::Binary(pcm)).await;
         self.show(socket).await;
-    }
-
-    async fn heard(&mut self, socket: &impl Wire, turn: u32, text: &str, last: bool) {
-        let mut frame = json!({"type": "heard", "text": text, "final": last});
-        if self.microphone.live() {
-            if self.microphone.begins(turn) {
-                let answer = self.answers.talked_over();
-                self.saver.cut(answer, Instant::now());
-                self.saver.begins(turn, Instant::now());
-                socket
-                    .text(&json!({"type": "speech", "turn": turn, "answer": answer}))
-                    .await;
-            }
-            if let Some(fields) = frame.as_object_mut() {
-                fields.insert("turn".to_owned(), turn.into());
-            }
-            self.saver.hears(turn, text, last, Instant::now());
-        }
-        if last || !text.is_empty() {
-            socket.text(&frame).await;
-        }
     }
 
     async fn over(&self, socket: &impl Wire, outcome: &Outcome) -> Option<&'static str> {

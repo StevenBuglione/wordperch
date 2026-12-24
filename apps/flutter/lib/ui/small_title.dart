@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'tokens.dart';
+import 'tones.dart';
 import 'typography.dart';
 
 class SmallTitle extends StatelessWidget {
@@ -8,8 +9,16 @@ class SmallTitle extends StatelessWidget {
   final String title;
   final bool shrinks;
 
-  Widget get _words => BarTitle(
-    text(title, 17, weight: FontWeight.w600, lines: 1, optical: true),
+  Widget _words(BuildContext context) => BarTitle(
+    text(
+      title,
+      17,
+      weight: FontWeight.w600,
+      color: Tones.of(context).barInk,
+      lines: 1,
+      optical: true,
+      align: TextAlign.center,
+    ),
   );
 
   @override
@@ -17,7 +26,9 @@ class SmallTitle extends StatelessWidget {
     height: UiSize.iconButton,
     child: Align(
       widthFactor: 1,
-      child: shrinks ? FittedBox(fit: BoxFit.scaleDown, child: _words) : _words,
+      child: shrinks
+          ? FittedBox(fit: BoxFit.scaleDown, child: _words(context))
+          : _words(context),
     ),
   );
 }

@@ -323,6 +323,14 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     keep: keep,
     onKeep: saving ? null : (v) => setState(() => keep = v),
   );
+  String get promptName => format == EntryFormat.flashcard
+      ? context.words.studyFieldNameQuestion
+      : context.words.studyFieldNameIdea;
+
+  Widget fieldTitle(String name) => ExcludeSemantics(
+    child: text(name, 16, color: gold, phone: PhoneText.body),
+  );
+
   Widget header(String quote) => Semantics(
     container: true,
     explicitChildNodes: true,
@@ -362,32 +370,28 @@ class _AnnotationEditor extends State<AnnotationEditor> {
           gap(16),
         ],
         if (format != EntryFormat.note) ...[
-          TextField(
-            key: ValueKey(format),
-            controller: prompt,
-            undoController: promptHistory,
-            focusNode: promptFocus,
-            autofocus: autoFocus,
-            enabled: !saving,
-            minLines: 1,
-            maxLines: 4,
-            decoration: InputDecoration(
-              hintText: format == EntryFormat.flashcard
-                  ? context.words.studyFieldQuestion
-                  : context.words.studyFieldIdea,
-              labelText: format == EntryFormat.flashcard
-                  ? context.words.studyFieldNameQuestion
-                  : context.words.studyFieldNameIdea,
+          fieldTitle(promptName),
+          gap(8),
+          Semantics(
+            label: promptName,
+            child: TextField(
+              key: ValueKey(format),
+              controller: prompt,
+              undoController: promptHistory,
+              focusNode: promptFocus,
+              autofocus: autoFocus,
+              enabled: !saving,
+              minLines: 1,
+              maxLines: 4,
+              decoration: InputDecoration(
+                hintText: format == EntryFormat.flashcard
+                    ? context.words.studyFieldQuestion
+                    : context.words.studyFieldIdea,
+              ),
             ),
           ),
           gap(12),
-          if (!accessible)
-            text(
-              format.fieldName(context.words),
-              16,
-              color: gold,
-              phone: PhoneText.body,
-            ),
+          fieldTitle(format.fieldName(context.words)),
           gap(8),
         ],
       ],
@@ -530,31 +534,31 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                                   ),
                                   children: [
                                     header(quote),
-                                    TextField(
-                                      key: ValueKey(format),
-                                      undoController: history,
-                                      controller: field,
-                                      focusNode: fieldFocus,
-                                      autofocus:
-                                          autoFocus &&
-                                          format == EntryFormat.note,
-                                      enabled: !saving,
-                                      minLines: format == EntryFormat.note
-                                          ? 7
-                                          : 4,
-                                      maxLines: null,
-                                      textAlignVertical: TextAlignVertical.top,
-                                      style: type(
-                                        phone ? 17 : 19,
-                                        height: phone ? 1.36 : 1.48,
-                                        color: Tones.of(context).ink,
-                                      ),
-                                      decoration: InputDecoration(
-                                        labelText: format.fieldName(
-                                          context.words,
+                                    Semantics(
+                                      label: format.fieldName(context.words),
+                                      child: TextField(
+                                        key: ValueKey(format),
+                                        undoController: history,
+                                        controller: field,
+                                        focusNode: fieldFocus,
+                                        autofocus:
+                                            autoFocus &&
+                                            format == EntryFormat.note,
+                                        enabled: !saving,
+                                        minLines: format == EntryFormat.note
+                                            ? 7
+                                            : 4,
+                                        maxLines: null,
+                                        textAlignVertical:
+                                            TextAlignVertical.top,
+                                        style: type(
+                                          phone ? 17 : 19,
+                                          height: phone ? 1.36 : 1.48,
+                                          color: Tones.of(context).ink,
                                         ),
-                                        hintText: format.hint(context.words),
-                                        alignLabelWithHint: true,
+                                        decoration: InputDecoration(
+                                          hintText: format.hint(context.words),
+                                        ),
                                       ),
                                     ),
                                     hints,

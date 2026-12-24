@@ -20678,6 +20678,7 @@ final class VoiceHeard extends VoiceServerMessage {
     required this.text,
     required this.final_,
     this.turn,
+    this.cut,
   });
 
   factory VoiceHeard.fromJson(Json json) => json['type'] != 'heard'
@@ -20686,11 +20687,13 @@ final class VoiceHeard extends VoiceServerMessage {
     text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
     final_: switch (json['final']) { final v? => v as bool, _ => throw const FormatException('final') },
     turn: switch (json['turn']) { null => null, final v => (v as num).toInt() },
+    cut: switch (json['cut']) { null => null, final v => v as bool },
   );
 
   final String text;
   final bool final_;
   final int? turn;
+  final bool? cut;
 
   @override
   Json toJson() => {
@@ -20698,6 +20701,7 @@ final class VoiceHeard extends VoiceServerMessage {
     'text': text,
     'final': final_,
     if (turn != null) 'turn': turn!,
+    if (cut != null) 'cut': cut!,
   };
 }
 
@@ -20750,21 +20754,46 @@ final class VoiceMissed extends VoiceServerMessage {
 final class VoiceMute extends VoiceClientMessage {
   const VoiceMute({
     this.fault,
+    this.why,
   });
 
   factory VoiceMute.fromJson(Json json) => json['type'] != 'mute'
       ? throw const FormatException('type')
       : VoiceMute(
     fault: switch (json['fault']) { null => null, final v => v as String },
+    why: switch (json['why']) { null => null, final v => VoiceMuteWhy.fromJson(v) },
   );
 
   final String? fault;
+  final VoiceMuteWhy? why;
 
   @override
   Json toJson() => {
     'type': 'mute',
     if (fault != null) 'fault': fault!,
+    if (why != null) 'why': why!.toJson(),
   };
+}
+
+enum VoiceMuteWhy {
+  reader('reader'),
+  choosing('choosing'),
+  reading('reading'),
+  sound('sound'),
+  away('away'),
+  interrupted('interrupted'),
+  ended('ended'),
+  refused('refused');
+
+  const VoiceMuteWhy(this.wire);
+  final String wire;
+
+  static VoiceMuteWhy fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown VoiceMuteWhy: $value'),
+  );
+
+  String toJson() => wire;
 }
 
 final class VoiceOpen extends VoiceClientMessage {

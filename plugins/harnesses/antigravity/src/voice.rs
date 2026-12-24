@@ -18,10 +18,15 @@ impl Talker for Screen {
         let text = field("text").or_else(|| field("content"))?;
         match field("type")? {
             "USER_INPUT" => asked(text).map(Spoken::Reader),
-            "PLANNER_RESPONSE" => plain(text).map(Spoken::Program),
+            "PLANNER_RESPONSE" if !works(&step) => plain(text).map(Spoken::Program),
             _ => None,
         }
     }
+}
+
+fn works(step: &Value) -> bool {
+    let calls = step.get("tool_calls").and_then(Value::as_array);
+    calls.is_some_and(|calls| !calls.is_empty())
 }
 
 enum Block<'a> {

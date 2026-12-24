@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/hint_ink.dart';
 import '../i18n/language.dart';
 import 'conversation.dart';
 import 'status.dart';
@@ -241,7 +242,7 @@ class VoiceControls extends StatelessWidget {
               vertical: singleLine ? 8 : 16,
             ),
             hintText: followUp ? w.phoneVoiceReply : w.phoneVoiceType,
-            hintStyle: type(17, color: tone.secondary),
+            hintStyle: type(17, color: hintInk(context)),
             border: InputBorder.none,
           ),
         ),

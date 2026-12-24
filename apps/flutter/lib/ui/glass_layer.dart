@@ -10,9 +10,18 @@ import 'backdrop_strip.dart';
 import 'glass_look.dart';
 
 class GlassShape {
-  const GlassShape(this.box, this.radius, {this.presence = 1});
+  const GlassShape(
+    this.box,
+    this.radius, {
+    this.presence = 1,
+    this.frost = 1,
+    this.body,
+  });
   final Rect box;
-  final double radius, presence;
+  final double radius, presence, frost;
+  final double? body;
+
+  double get largeness => body ?? GlassTone.largeness(box.shortestSide);
 
   (double, double) get corner {
     if (radius <= 0) return (0, 2);
@@ -30,13 +39,21 @@ class GlassShape {
 }
 
 class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
-  ShaderSource(this.asset, {this.strips = false}) : super(null);
+  ShaderSource(
+    this.asset, {
+    this.strips = false,
+    this.canvas = false,
+    this.rehearse,
+  }) : super(null);
+  final Future<void> Function(ui.FragmentProgram program)? rehearse;
   final String asset;
-  final bool strips;
+  final bool strips, canvas;
   bool _asked = false;
 
   bool get supported =>
-      ui.ImageFilter.isShaderFilterSupported || strips && StripLayer.used;
+      canvas ||
+      ui.ImageFilter.isShaderFilterSupported ||
+      strips && StripLayer.used;
 
   void prepare() {
     if (_asked || !supported) return;
@@ -46,7 +63,9 @@ class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
 
   Future<void> _load() async {
     try {
-      value = await ui.FragmentProgram.fromAsset(asset);
+      final program = await ui.FragmentProgram.fromAsset(asset);
+      value = program;
+      await rehearse?.call(program);
     } on Object catch (error) {
       debugPrint('The shader $asset is unavailable. $error');
     }
@@ -257,8 +276,11 @@ class BentGlassLayer extends BackdropShaderLayer {
     if (pass != GlassPass.wash) return 0;
     var most = 0.0;
     for (final shape in shapes) {
-      final share = GlassTone.largeness(shape.box.shortestSide);
-      most = math.max(most, GlassTone.blurOf(look.small, look.large, share));
+      final share = shape.largeness;
+      most = math.max(
+        most,
+        shape.frost * GlassTone.blurOf(look.small, look.large, share),
+      );
     }
     return most;
   }
@@ -332,7 +354,7 @@ class BentGlassLayer extends BackdropShaderLayer {
     });
     each((shape) {
       final (reach, curve) = shape.corner;
-      final share = GlassTone.largeness(shape.box.shortestSide);
+      final share = shape.largeness;
       put(share, shape.presence, reach, curve);
     });
     void both((double, double, double, double) Function(GlassTone tone) of) {

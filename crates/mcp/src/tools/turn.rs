@@ -189,7 +189,7 @@ fn chapter_tool() -> Tool {
         "get_chapter",
         "Get a chapter",
         &format!(
-            "A chapter's text, as far as the reader has read it, {CHAPTER_CHARS} characters at a time; page on with offset. When the turn's budget can't hold it, its outline instead."
+            "A chapter's text, as far as the reader has read it, up to {CHAPTER_CHARS} characters at a time. When there is more, rest lists where the other pieces start: ask for all of them at once, one call for each with that offset. When the turn's budget can't hold it, its outline instead."
         ),
         false,
         schema(

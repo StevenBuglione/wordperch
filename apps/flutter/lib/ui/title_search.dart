@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'glass_surface.dart';
+import 'hint_ink.dart';
 import 'motion.dart';
 import 'press.dart';
 import 'riding_title.dart';
@@ -152,11 +153,7 @@ class TitleSearch extends StatelessWidget {
                   filled: false,
                   border: InputBorder.none,
                   hintText: label,
-                  hintStyle: type(
-                    17,
-                    color: GlassSurface.quiet(context, tone.secondary),
-                    tracking: -.2,
-                  ),
+                  hintStyle: type(17, color: hintInk(context), tracking: -.2),
                 ),
               ),
             ),

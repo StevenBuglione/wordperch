@@ -41,6 +41,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   shaders:
+    - shaders/drop.frag
     - shaders/glass.frag
     - shaders/orb.frag
     - shaders/silk.frag

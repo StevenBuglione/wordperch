@@ -16,6 +16,7 @@ import '../../domain/thinking.dart';
 import '../../domain/wire_values.dart' show items;
 import '../../kit.dart';
 import '../../ui/cover_tint.dart';
+import '../../ui/faded_glass.dart';
 import '../../ui/wp_glyph.dart';
 import '../chat/answer_text.dart';
 import '../chats/dock_line.dart';
@@ -345,8 +346,8 @@ class _TurnsState extends State<Turns> {
               ignoring: !far,
               child: ExcludeSemantics(
                 excluding: !far,
-                child: AnimatedOpacity(
-                  opacity: far ? 1 : 0,
+                child: FadedGlass.towards(
+                  far ? 1 : 0,
                   duration: motion(context, 180),
                   child: AnimatedScale(
                     scale: far ? 1 : .7,

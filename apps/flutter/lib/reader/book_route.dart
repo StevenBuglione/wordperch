@@ -1,6 +1,8 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageRoute;
 import 'package:material_ui/material_ui.dart';
 
+import '../ui/faded_glass.dart';
+
 class BookRoute extends CupertinoPageRoute<void> {
   BookRoute({
     required super.builder,
@@ -36,11 +38,11 @@ class BookRoute extends CupertinoPageRoute<void> {
   static Widget tools(BuildContext context, Widget child) {
     final route = ModalRoute.of(context);
     if (route is! BookRoute || route.reduced) return child;
-    return FadeTransition(
-      opacity: route.animation!.drive(
+    return FadedGlass.over(
+      route.animation!.drive(
         CurveTween(curve: const Interval(.53, .94, curve: Curves.easeOut)),
       ),
-      child: child,
+      child,
     );
   }
 

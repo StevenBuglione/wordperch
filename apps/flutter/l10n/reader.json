@@ -1999,6 +1999,18 @@
     "en": "No voice agent is set up on this server yet. The server’s owner can add one.",
     "es": "Este servidor aún no tiene un agente de voz. El propietario del servidor puede añadir uno."
   },
+  "talkTurnedOff": {
+    "en": "Talk is turned off in your settings.",
+    "es": "Hablar está desactivado en tus ajustes."
+  },
+  "talkUnready": {
+    "en": "Talk isn’t available right now.",
+    "es": "Hablar no está disponible en este momento."
+  },
+  "talkUnsure": {
+    "en": "Couldn’t reach your server to start Talk. Try again in a moment.",
+    "es": "No se pudo contactar con tu servidor para iniciar Hablar. Inténtalo de nuevo en un momento."
+  },
   "talkSetUp": {
     "en": "Set up a voice agent",
     "es": "Configurar un agente de voz"
@@ -3078,6 +3090,10 @@
   "composerMicOff": {
     "en": "Muted",
     "es": "Silenciado"
+  },
+  "liveWentAway": {
+    "en": "Muted while you were away",
+    "es": "Silenciado mientras no estabas"
   },
   "composerReconnecting": {
     "en": "Reconnecting",

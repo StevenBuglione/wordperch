@@ -10,6 +10,7 @@ import '../data/remote.dart';
 import '../domain/reader_citation.dart';
 import '../kit.dart';
 import '../ui/clear_top.dart';
+import '../ui/faded_glass.dart';
 import '../ui/glass_menu.dart';
 import '../ui/riding_title.dart';
 import '../ui/small_title.dart';
@@ -333,6 +334,7 @@ class _BookDetails extends State<BookDetails> {
                       height: kToolbarHeight,
                       child: BarRow(
                         height: kToolbarHeight,
+                        gap: 12,
                         leading: BookRoute.tools(
                           context,
                           GlassSurface(
@@ -347,9 +349,11 @@ class _BookDetails extends State<BookDetails> {
                         ),
                         title: BookRoute.tools(
                           context,
-                          ArrivingTitle(
-                            under: ClearTop.status(context) + kToolbarHeight,
-                            SmallTitle(widget.book.title),
+                          BesideGlass(
+                            ArrivingTitle(
+                              under: ClearTop.status(context) + kToolbarHeight,
+                              SmallTitle(widget.book.title),
+                            ),
                           ),
                         ),
                         trailing: BookRoute.tools(
@@ -387,10 +391,12 @@ class _BookDetails extends State<BookDetails> {
                       top: d.browserTools ? (d.browserBarHeight - 44) / 2 : 6,
                       child: BookRoute.tools(
                         context,
-                        circle(
-                          context.words.commonBack,
-                          Icons.arrow_back_ios_new,
-                          () => Navigator.pop(context),
+                        BesideGlass(
+                          circle(
+                            context.words.commonBack,
+                            Icons.arrow_back_ios_new,
+                            () => Navigator.pop(context),
+                          ),
                         ),
                       ),
                     ),

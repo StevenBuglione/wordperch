@@ -35,7 +35,7 @@ class ChatPage extends StatelessWidget {
   final ChatDesk desk;
   final bool active, history;
   final ValueChanged<bool>? toggleHistory;
-  final VoidCallback models;
+  final ValueChanged<BuildContext> models;
   final VoidCallback? back;
   final Widget? playing;
   final double safeBottom;
@@ -143,7 +143,7 @@ class _Header extends StatelessWidget {
   });
   final Widget? playing;
   final ChatDesk desk;
-  final VoidCallback models;
+  final ValueChanged<BuildContext> models;
   final VoidCallback? showHistory, back;
 
   @override
@@ -189,54 +189,58 @@ class _Header extends StatelessWidget {
                 : Center(
                     child: _Capsule(
                       desk.empty && arriving == null,
-                      Press(
-                        '${context.words.composerPickModel}, $name',
-                        models,
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: BarTitle(
-                            most: talking ? 1.2 : 1.35,
-                            Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                if (talking)
-                                  ChatTitle(
-                                    arriving?.id ??
-                                        desk.chat.thread!['id'] as String,
-                                    title,
-                                    lands: true,
-                                  ),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Flexible(
-                                      child: text(
-                                        name,
-                                        talking ? 13.5 : 17,
-                                        phone: talking ? PhoneText.note : null,
-                                        weight: talking
-                                            ? FontWeight.w500
-                                            : FontWeight.w600,
-                                        tracking: talking ? -.05 : -.3,
-                                        color: talking ? muted : white,
-                                        height: 1.2,
-                                        lines: 1,
+                      Builder(
+                        builder: (button) => Press(
+                          '${context.words.composerPickModel}, $name',
+                          () => models(button),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: BarTitle(
+                              most: talking ? 1.2 : 1.35,
+                              Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  if (talking)
+                                    ChatTitle(
+                                      arriving?.id ??
+                                          desk.chat.thread!['id'] as String,
+                                      title,
+                                      lands: true,
+                                    ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Flexible(
+                                        child: text(
+                                          name,
+                                          talking ? 13.5 : 17,
+                                          phone: talking
+                                              ? PhoneText.note
+                                              : null,
+                                          weight: talking
+                                              ? FontWeight.w500
+                                              : FontWeight.w600,
+                                          tracking: talking ? -.05 : -.3,
+                                          color: talking ? muted : white,
+                                          height: 1.2,
+                                          lines: 1,
+                                        ),
                                       ),
-                                    ),
-                                    gap(4),
-                                    WpGlyph(
-                                      Icons.expand_more,
-                                      size: talking ? 12 : 15,
-                                      color: tone.secondary,
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                      gap(4),
+                                      WpGlyph(
+                                        Icons.expand_more,
+                                        size: talking ? 12 : 15,
+                                        color: tone.secondary,
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
+                          grow: false,
+                          radius: UiCorner.group,
                         ),
-                        grow: false,
-                        radius: UiCorner.group,
                       ),
                     ),
                   ),

@@ -351,6 +351,7 @@ fn mint(world: &Space, book: Option<&str>, thread: &str, turn: &str) -> String {
         spoken: false,
         acts: book.is_some(),
         chats: book.is_some(),
+        result_bytes: None,
     };
     world.api.turns.mint(asked, PLENTY, Box::new(|_| {})).unwrap()
 }

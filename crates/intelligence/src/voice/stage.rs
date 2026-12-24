@@ -12,7 +12,8 @@ use words::{Said, Word, words};
 
 pub(super) use ahead::ahead;
 pub(super) use book::Book;
-pub(super) use tools::{HOW, tools};
+pub use tools::Draws;
+pub(super) use tools::tools;
 
 mod ahead;
 mod asked;

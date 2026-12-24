@@ -309,7 +309,7 @@ providers::trait SignIn::fn submit (& self , code : String) -> BoxFuture < '_ , 
 providers::trait SignIn::fn user_code (& self) -> Option < & str >
 providers::turns::# [derive (Clone , Default , PartialEq , Eq)] pub struct Opened { pub token : String , pub names : Vec < String > , }
 providers::turns::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Limit { Steps , Text , }
-providers::turns::# [derive (Debug , Clone , Default)] pub struct Turn { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub id : String , pub live : Option < Arc < dyn LiveTools > > , pub passage : Option < String > , pub spoken : bool , pub bare : bool , }
+providers::turns::# [derive (Debug , Clone , Default)] pub struct Turn { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub id : String , pub live : Option < Arc < dyn LiveTools > > , pub passage : Option < String > , pub spoken : bool , pub bare : bool , pub result_bytes : Option < u32 > , }
 providers::turns::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Used { pub call : ToolCall , pub spent : Option < Limit > , }
 providers::turns::const SERVER: & str
 providers::turns::const TURN_SECONDS: u64
@@ -363,9 +363,10 @@ rules::ask::pub use plan :: { Intent , Plan , PlannedQuiz , QuizItem , plan_pass
 rules::ask::pub use quiz :: { Challenge , SourceRequest , StudySource , challenges , study_sources } ;
 rules::ask::pub use search :: ask_passages ;
 rules::ask::pub use terms :: { Position , ask_position , ask_subjects , ask_terms } ;
+rules::book_tools::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Page { pub chars : i32 , pub bytes : Option < u32 > , }
 rules::book_tools::# [derive (Debug , Clone , PartialEq)] pub struct Told { pub json : Value , pub count : i32 , pub summary : String , }
 rules::book_tools::const UNTRUSTED: & str
-rules::book_tools::fn chapter (scope : & Scope , chapter : i32 , offset : i32 , page : i32 , room : i32) -> Result < Told , Failure >
+rules::book_tools::fn chapter (scope : & Scope , chapter : i32 , offset : i32 , page : Page , room : i32) -> Result < Told , Failure >
 rules::book_tools::fn chapters (scope : & Scope , total : i32) -> Result < Told , Failure >
 rules::book_tools::fn many (n : i32 , one : & str , several : & str) -> String
 rules::book_tools::fn size (json : & Value) -> i32

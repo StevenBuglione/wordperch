@@ -112,13 +112,14 @@ class ChatHub {
     await desk.chat.refreshModels();
   }
 
-  Future<void> models() async {
+  Future<void> models(BuildContext button) async {
     if (desk.chat.busy) return;
     desk.focus.unfocus();
     final models = desk.chat.models;
     if (models == null) return desk.chat.refreshModels();
+    if (!button.mounted) return;
     final picked = await pickModel(
-      context,
+      button,
       models,
       desk.chat.selected?.id,
       thinking: ChatExtras.of(context)?.thinking,
@@ -300,7 +301,7 @@ class _ChatRouteState extends State<ChatRoute> {
                 history: false,
                 toggleHistory: null,
                 back: () => Navigator.maybePop(context),
-                models: () => unawaited(hub.models()),
+                models: (button) => unawaited(hub.models(button)),
                 safeBottom: 0,
               ),
               ChatDock(
