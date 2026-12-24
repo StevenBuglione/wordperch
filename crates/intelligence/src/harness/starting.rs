@@ -1,3 +1,5 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -7,6 +9,8 @@ use wordperch_harness_api::Terminal;
 const PASSING: [&str; 1] = ["authenticating"];
 const LASTS: Duration = Duration::from_secs(15);
 const SETTLES: Duration = Duration::from_secs(3);
+const SETTLES_AGAIN: Duration = Duration::from_secs(7);
+const TOO_EARLY: &str = "live_mode_unavailable";
 const PRESS: &str = r#"{"do":"press""#;
 const NEVER_READY: [&str; 4] = ["unknown_page", "no_status", "not_started", "not_listening"];
 const CHANGED: &str = "changed_page";
@@ -21,7 +25,7 @@ const WORDS: &str = "first words written";
 const SENTENCES: [(&str, &str); 7] = [
     ("Voice is not available for this account or plan.", "account_or_plan"),
     ("Voice is not available in your location.", "location"),
-    ("Live mode isn't available in this session.", "live_mode_unavailable"),
+    ("Live mode isn't available in this session.", TOO_EARLY),
     (
         "Live mode needs the CLI's in-process language server.",
         "no_language_server",
@@ -68,6 +72,33 @@ struct Event {
 }
 
 #[derive(Debug)]
+pub struct Settling {
+    pause: Duration,
+    too_early: AtomicBool,
+}
+
+impl Settling {
+    fn waits(pause: Duration) -> Arc<Self> {
+        Arc::new(Self {
+            pause,
+            too_early: AtomicBool::new(false),
+        })
+    }
+
+    pub fn first() -> Arc<Self> {
+        Self::waits(SETTLES)
+    }
+
+    pub fn again() -> Arc<Self> {
+        Self::waits(SETTLES_AGAIN)
+    }
+
+    pub fn was_too_early(&self) -> bool {
+        self.too_early.load(Ordering::Acquire)
+    }
+}
+
+#[derive(Debug)]
 struct Held {
     line: String,
     until: Instant,
@@ -78,6 +109,7 @@ pub(super) struct Watch {
     program: String,
     began: Instant,
     microphones: Vec<String>,
+    settling: Arc<Settling>,
     held: Option<Held>,
     talking: bool,
     told_once: Vec<&'static str>,
@@ -108,11 +140,16 @@ impl Watch {
             program: program.to_owned(),
             began: Instant::now(),
             microphones: terminal.record.clone(),
+            settling: Settling::first(),
             held: None,
             talking: false,
             told_once: Vec::new(),
             steps: 0,
         }
+    }
+
+    pub(super) fn settles(&mut self, settling: &Arc<Settling>) {
+        self.settling = Arc::clone(settling);
     }
 
     pub(super) fn limit(&self) -> Option<Instant> {
@@ -148,14 +185,17 @@ impl Watch {
             "looked" => return None,
             "voice" if event.on => self.talking = true,
             "voice" => return self.lasted().or(Some(line)),
+            "failed" if event.why == REFUSED && refusal(&event.line) == TOO_EARLY => {
+                self.settling.too_early.store(true, Ordering::Release);
+            }
             "failed" if NEVER_READY.contains(&event.why.as_str()) => return self.lasted().or(Some(line)),
             _ => {}
         }
         Some(line)
     }
 
-    pub(super) fn pause_before(text: &str) -> Option<Duration> {
-        text.starts_with(PRESS).then_some(SETTLES)
+    pub(super) fn pause_before(&self, text: &str) -> Option<Duration> {
+        text.starts_with(PRESS).then_some(self.settling.pause)
     }
 
     pub(super) fn wrote(&mut self, text: &str) {
@@ -356,9 +396,29 @@ mod tests {
     #[test]
     fn only_a_key_waits_for_the_program_to_settle() {
         let press = json!({"do": "press", "key": "start"}).to_string();
-        assert_eq!(Watch::pause_before(&press), Some(SETTLES));
+        let mut watch = watch();
+        assert_eq!(watch.pause_before(&press), Some(SETTLES));
         for order in [json!({"do": "sound", "pcm": ""}), json!({"do": "hush"})] {
-            assert_eq!(Watch::pause_before(&order.to_string()), None);
+            assert_eq!(watch.pause_before(&order.to_string()), None);
+        }
+        watch.settles(&Settling::again());
+        assert_eq!(watch.pause_before(&press), Some(SETTLES_AGAIN));
+    }
+
+    #[test]
+    fn the_longer_pause_ends_before_the_helper_gives_up_on_a_still_screen() {
+        let patience = Duration::from_secs(terminal().patience_seconds.into());
+        assert!(SETTLES_AGAIN + Duration::from_secs(2) < patience, "{patience:?}");
+    }
+
+    #[tokio::test]
+    async fn only_live_mode_that_is_not_there_yet_was_too_early() {
+        for (sentence, name) in SENTENCES {
+            let (mut watch, settling) = (watch(), Settling::first());
+            watch.settles(&settling);
+            let refused = json!({"event": "failed", "why": "refused", "line": sentence}).to_string();
+            assert_eq!(watch.sees(refused.clone()), Some(refused));
+            assert_eq!(settling.was_too_early(), name == TOO_EARLY, "{name}");
         }
     }
 

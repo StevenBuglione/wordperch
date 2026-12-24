@@ -145,6 +145,10 @@ in the same way as before, until the helper gives up. A plugin may list `authent
 **The pause before a key.** The server waits three seconds after the program is ready before it presses `start`. A program
 may learn only after its sign-in whether the account has live voice, and an earlier command could be refused.
 
+If the program still answers `live_mode_unavailable`, the server closes it and starts it once more, with a pause of seven
+seconds. The log then shows the steps of both starts. A second refusal, or any other, ends the start. The pause has to stay
+under `patienceSeconds`, because the helper gives up on a screen that stays still that long before the key is pressed.
+
 **What the log shows.** Every start writes its steps to the server's log with the seconds since the program started, as
 `a step of a terminal's voice`: each state, page, key press, voice on, microphone and speaker opened, the reader's first
 sound, the first words and the program's first sound. A failure is the last step. Only names are written, never the

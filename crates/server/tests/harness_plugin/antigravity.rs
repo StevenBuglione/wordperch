@@ -42,6 +42,7 @@ pub(super) struct Account {
     tool: Option<String>,
     unasked: bool,
     pub(super) first: First,
+    pub(super) refusals: Vec<&'static str>,
     running: BTreeMap<String, Agy>,
 }
 
@@ -104,6 +105,9 @@ impl Program for FakeAgy {
             return Reaction::default().exit(0);
         }
         if words.last().is_some_and(|word| word == "--sandbox") && words.len() == 3 {
+            if line.contains(r#""do":"press""#) && !account.refusals.is_empty() {
+                return super::antigravity_voice::refuses(account.refusals.remove(0));
+            }
             return super::antigravity_voice::heard(&line);
         }
         if account.drops && line.contains("session/prompt") {

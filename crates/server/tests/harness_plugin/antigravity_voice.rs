@@ -8,7 +8,7 @@ use wordperch_harness_api::{Conversation, Input, Outcome, Output, Problem, Tools
 use wordperch_intelligence::gate::{self, Receipt};
 use wordperch_intelligence::providers::accounts::{Accounts, Wiring};
 use wordperch_intelligence::providers::plugged::voice::{OFF, OWNER_ONLY};
-use wordperch_intelligence::providers::questions::Asked;
+use wordperch_intelligence::providers::questions::{Answer, Asked};
 use wordperch_intelligence::providers::{AccountProvider as _, Disconnection};
 use wordperch_intelligence::tasks::model::TaskKind;
 use wordperch_intelligence::tasks::store::{Handle, Start, Tasks};
@@ -108,6 +108,11 @@ pub(super) fn heard(line: &str) -> Reaction {
     };
     let events = events.iter();
     events.fold(Reaction::default(), |all, one| all.stdout(&event(one)))
+}
+
+pub(super) fn refuses(sentence: &str) -> Reaction {
+    let refused = json!({"event": "failed", "why": "refused", "line": sentence, "on": false});
+    Reaction::default().stdout(&event(&refused)).exit(1)
 }
 
 struct UnpacksLines;
@@ -559,4 +564,44 @@ async fn a_chat_waits_its_turn_and_signing_out_ends_the_conversation() {
         booth.agy.provider.disconnect(ANN).await.unwrap(),
         Disconnection::Removed
     );
+}
+
+const NOT_YET: &str = "Live mode isn't available in this session.";
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn live_voice_that_is_not_there_yet_gets_one_more_start() {
+    let booth = booth().await;
+    let voice = booth.on().await;
+    let before = booth.agy.world.engine.containers();
+    booth.agy.program.account().refusals = vec![NOT_YET];
+    let live = voice.open(ANN, talk(), Some(behind())).await.unwrap();
+    assert_eq!(booth.calls().len(), 2);
+    assert_eq!(booth.asked().answer, Answer::Passed(false));
+    live.close().await;
+    assert_eq!(
+        booth.agy.world.engine.containers(),
+        before,
+        "the first program is gone too"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_second_refusal_ends_the_start() {
+    let booth = booth().await;
+    let voice = booth.on().await;
+    let before = booth.agy.world.engine.containers();
+    booth.agy.program.account().refusals = vec![NOT_YET; 3];
+    assert_eq!(problem(&voice, ANN).await, Problem::Unavailable);
+    assert_eq!(booth.calls().len(), 2);
+    assert_eq!(booth.agy.program.account().refusals.len(), 1);
+    assert_eq!(booth.agy.world.engine.containers(), before);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn another_refusal_is_final_at_once() {
+    let booth = booth().await;
+    let voice = booth.on().await;
+    booth.agy.program.account().refusals = vec!["Voice is not available in your location."];
+    assert_eq!(problem(&voice, ANN).await, Problem::Unavailable);
+    assert_eq!(booth.calls().len(), 1);
 }

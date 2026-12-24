@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::sync::mpsc;
@@ -7,7 +8,7 @@ use wordperch_harness_api::{Conversation, Failure, Input, Loaded, Operation, Out
 use wordperch_voice_api::{Line, VoiceFormat};
 
 use super::why::note;
-use super::{Program, Running};
+use super::{Program, Running, Settling};
 
 const WORDS: usize = 64;
 const ANSWERS: usize = 32;
@@ -33,6 +34,18 @@ impl std::fmt::Debug for Talk {
     }
 }
 
+pub struct Opening<'a> {
+    pub patience: Duration,
+    pub question: &'a (dyn Fn(bool) + Send + Sync),
+    pub settling: Arc<Settling>,
+}
+
+impl std::fmt::Debug for Opening<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Opening").finish_non_exhaustive()
+    }
+}
+
 type Began = Result<(Running, Vec<Output>), Failure>;
 
 impl Talk {
@@ -50,11 +63,15 @@ impl Talk {
         loaded: &Loaded,
         program: Program,
         talk: Conversation,
-        patience: Duration,
-        question: &(dyn Fn(bool) + Send + Sync),
+        opening: Opening<'_>,
     ) -> Result<Self, Failure> {
-        let beginning = Running::start(loaded, program, Operation::Conversation(talk));
-        Self::began(beginning, patience, question).await
+        let beginning = async {
+            let operation = Operation::Conversation(talk);
+            let (mut running, outputs) = Running::start(loaded, program, operation).await?;
+            running.settles(&opening.settling);
+            Ok((running, outputs))
+        };
+        Self::began(beginning, opening.patience, opening.question).await
     }
 
     pub async fn over(
