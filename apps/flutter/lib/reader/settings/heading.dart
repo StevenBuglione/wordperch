@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/clear_top.dart';
+import '../../ui/riding_title.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import 'route.dart';
@@ -81,24 +82,23 @@ class UnderHeading extends StatelessWidget {
     return SafeArea(
       top: false,
       bottom: false,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          _Room(
-            status + SettingsHeading.height(context),
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              removeLeft: true,
-              removeRight: true,
-              child: ClearTop(
-                until: status + SettingsHeading.height(context),
-                child: child,
+      child: RidingTitles(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _Room(
+              status + SettingsHeading.height(context),
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                removeLeft: true,
+                removeRight: true,
+                child: ClearTop(clock: status, child: child),
               ),
             ),
-          ),
-          Positioned(top: status, left: 0, right: 0, child: header),
-        ],
+            Positioned(top: status, left: 0, right: 0, child: header),
+          ],
+        ),
       ),
     );
   }
@@ -128,24 +128,24 @@ class _UnderFloatingState extends State<UnderFloating> {
         ],
       );
     }
-    return Scaffold(
-      primary: false,
-      backgroundColor: Colors.transparent,
-      extendBodyBehindAppBar: true,
-      resizeToAvoidBottomInset: false,
-      appBar: PreferredSize(
-        preferredSize: Size.fromHeight(MediaQuery.sizeOf(context).height / 2),
-        child: widget.header,
-      ),
-      body: Builder(
-        builder: (context) => _Room(
-          MediaQuery.paddingOf(context).top,
-          child: MediaQuery.removePadding(
-            context: context,
-            removeTop: true,
-            child: ClearTop(
-              until: MediaQuery.paddingOf(context).top,
-              child: child,
+    final status = MediaQuery.paddingOf(context).top;
+    return RidingTitles(
+      child: Scaffold(
+        primary: false,
+        backgroundColor: Colors.transparent,
+        extendBodyBehindAppBar: true,
+        resizeToAvoidBottomInset: false,
+        appBar: PreferredSize(
+          preferredSize: Size.fromHeight(MediaQuery.sizeOf(context).height / 2),
+          child: widget.header,
+        ),
+        body: Builder(
+          builder: (context) => _Room(
+            MediaQuery.paddingOf(context).top,
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: ClearTop(clock: status, child: child),
             ),
           ),
         ),
@@ -285,14 +285,17 @@ class SettingsHeading extends StatelessWidget {
           : FittedBox(fit: BoxFit.scaleDown, child: name),
     );
     final route = ModalRoute.of(context);
-    if (route is! SettingsDetail || route.reduced) return label;
-    return FadeTransition(
-      opacity: route.secondaryAnimation!.drive(
-        Tween<double>(begin: 1, end: 0).chain(
-          CurveTween(curve: const Interval(0, .25, curve: Curves.easeOut)),
+    if (route is! SettingsDetail || route.reduced) return StayingTitle(label);
+    return StayingTitle(
+      leaving: route.secondaryAnimation,
+      FadeTransition(
+        opacity: route.secondaryAnimation!.drive(
+          Tween<double>(begin: 1, end: 0).chain(
+            CurveTween(curve: const Interval(0, .25, curve: Curves.easeOut)),
+          ),
         ),
+        child: label,
       ),
-      child: label,
     );
   }
 

@@ -84,13 +84,14 @@ List<String> _cut(PageMeasure measure) {
 
 List<String> _throughTheClock(PageMeasure measure) {
   final scroll = measure.scroll;
+  if (ClearTop.fade == TopFade.none) return const [];
   if (scroll == null || !measure.wholePage) return const [];
   if (placeOf(scroll)!.top > _above - 1 && !measure.unclipped) return const [];
   var cleared = false;
   scroll.visitAncestorElements((element) {
-    if (element.widget case ClearTop(:final until, :final enabled)) {
+    if (element.widget case ClearTop(:final clock, :final enabled)) {
       final top = placeOf(element)!.top;
-      cleared = enabled && top + until >= _above;
+      cleared = enabled && top + clock >= _above;
     }
     return !cleared;
   });

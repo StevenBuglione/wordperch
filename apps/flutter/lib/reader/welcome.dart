@@ -35,7 +35,7 @@ class Welcome extends StatelessWidget {
       );
       return LayoutBuilder(
         builder: (context, box) => ClearTop(
-          until: MediaQuery.paddingOf(context).top + 8,
+          clock: MediaQuery.paddingOf(context).top,
           child: SingleChildScrollView(
             padding: room,
             child: ConstrainedBox(

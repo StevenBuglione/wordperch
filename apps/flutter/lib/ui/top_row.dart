@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import 'riding_title.dart';
+import 'title_capsule.dart';
 import 'typography.dart';
 
 class TopRow extends StatelessWidget {
@@ -49,9 +50,7 @@ class TopRow extends StatelessWidget {
       ),
       LayoutId(
         id: _Part.small,
-        child: SettledTitle(
-          BarTitle(text(title, 17, weight: FontWeight.w600, lines: 1)),
-        ),
+        child: WholeOrHidden(child: SettledTitle(TitleCapsule(title))),
       ),
       if (leading case final first?) LayoutId(id: _Part.leading, child: first),
       if (trailing case final last?) LayoutId(id: _Part.trailing, child: last),
@@ -105,14 +104,15 @@ class _TopRowLayout extends MultiChildLayoutDelegate {
       BoxConstraints.tightFor(width: room, height: size.height),
     );
     place(_Part.large, start, large, 0);
-    final small = layoutChild(_Part.small, BoxConstraints(maxWidth: room));
-    final centered = (size.width - small.width) / 2;
-    place(
+    final beside = math.max(start, end);
+    final small = layoutChild(
       _Part.small,
-      centered.clamp(start, math.max(start, size.width - end - small.width)),
-      small,
-      within(small),
+      BoxConstraints(
+        maxWidth: math.max(0, size.width - 2 * beside),
+        maxHeight: size.height,
+      ),
     );
+    place(_Part.small, (size.width - small.width) / 2, small, within(small));
   }
 
   @override

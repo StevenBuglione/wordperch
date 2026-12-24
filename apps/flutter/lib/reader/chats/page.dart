@@ -90,7 +90,6 @@ class ChatsPageState extends State<ChatsPage> {
                   return false;
                 },
                 child: ReachTop(
-                  row: 68,
                   (context, status) => RefreshIndicator.adaptive(
                     edgeOffset: 60 + status,
                     onRefresh: rooms.load,

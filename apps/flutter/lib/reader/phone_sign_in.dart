@@ -25,7 +25,7 @@ class PhoneSignIn extends StatelessWidget {
   Widget build(BuildContext context) {
     final edge = MediaQuery.paddingOf(context);
     return ClearTop(
-      until: MediaQuery.paddingOf(context).top + 8,
+      clock: MediaQuery.paddingOf(context).top,
       child: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: EdgeInsets.fromLTRB(

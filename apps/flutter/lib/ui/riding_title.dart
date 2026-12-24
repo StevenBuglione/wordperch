@@ -132,10 +132,50 @@ class SettledTitle extends StatelessWidget {
         return IgnorePointer(
           child: ExcludeSemantics(
             excluding: shown < 1,
-            child: Opacity(opacity: shown, child: child),
+            child: GlassFade(shown, child: child!),
           ),
         );
       },
+    );
+  }
+}
+
+class StayingTitle extends StatelessWidget {
+  const StayingTitle(this.child, {this.leaving, super.key});
+  final Widget child;
+  final Animation<double>? leaving;
+
+  static const _around = 14.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final ride = context.dependOnInheritedWidgetOfExactType<_Ride>();
+    if (ride == null) return child;
+    return Center(
+      heightFactor: 1,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: -_around,
+            right: -_around,
+            top: -10,
+            bottom: -10,
+            child: IgnorePointer(
+              child: ListenableBuilder(
+                listenable: Listenable.merge([ride.offset, leaving]),
+                child: const GlassSurface(child: SizedBox.expand()),
+                builder: (context, child) => GlassFade(
+                  (ride.offset.value / 16).clamp(0.0, 1.0) *
+                      (1 - (leaving?.value ?? 0)),
+                  child: child!,
+                ),
+              ),
+            ),
+          ),
+          child,
+        ],
+      ),
     );
   }
 }
@@ -235,10 +275,11 @@ class ArrivingTitle extends StatelessWidget {
         return IgnorePointer(
           child: ExcludeSemantics(
             excluding: !passed,
-            child: AnimatedOpacity(
-              opacity: passed ? 1 : 0,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: passed ? 1 : 0),
               duration: motion(context, 180),
               child: child,
+              builder: (_, shown, child) => GlassFade(shown, child: child!),
             ),
           ),
         );

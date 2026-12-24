@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/clear_top.dart';
@@ -8,9 +6,8 @@ import '../ui/riding_title.dart';
 import 'phone_chrome.dart';
 
 class ReachTop extends StatefulWidget {
-  const ReachTop(this.builder, {this.row, this.heading, this.held, super.key});
+  const ReachTop(this.builder, {this.heading, this.held, super.key});
   final Widget Function(BuildContext context, double status) builder;
-  final double? row;
   final Widget? heading, held;
 
   @override
@@ -26,13 +23,9 @@ class _ReachTopState extends State<ReachTop> {
   @override
   Widget build(BuildContext context) {
     final status = PhoneChrome.statusOf(context);
-    final page = switch ((widget.heading, widget.row)) {
-      (final title?, _) => _Headed(status, title, widget.held, _content),
-      (_, final height?) => ClearTop(
-        until: status + height,
-        child: _content(status),
-      ),
-      _ => _content(status),
+    final page = switch (widget.heading) {
+      final title? => _Headed(status, title, widget.held, _content),
+      _ => ClearTop(clock: status, child: _content(status)),
     };
     if (status == 0) return page;
     return LayoutBuilder(
@@ -81,12 +74,7 @@ class _Headed extends StatelessWidget {
             final room = MediaQuery.paddingOf(context).top;
             return MediaQuery(
               data: around,
-              child: ClearTop(
-                until: held == null
-                    ? math.min(room, status + 60) + 8
-                    : status + 10,
-                child: content(room),
-              ),
+              child: ClearTop(clock: status, child: content(room)),
             );
           },
         ),

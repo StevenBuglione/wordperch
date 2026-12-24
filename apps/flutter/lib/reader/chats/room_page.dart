@@ -7,6 +7,7 @@ import '../../domain/chat_memory.dart';
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
 import '../../ui/riding_title.dart';
+import '../../ui/title_capsule.dart';
 import '../../ui/wp_glyph.dart';
 import '../composer/panels.dart' show pickHighlight;
 import '../i18n/language.dart';
@@ -109,7 +110,6 @@ class RoomPageState extends State<RoomPage> {
                 return false;
               },
               child: ReachTop(
-                row: 60,
                 (context, status) => CustomScrollView(
                   controller: scroll,
                   clipBehavior: Clip.none,
@@ -167,14 +167,7 @@ class RoomPageState extends State<RoomPage> {
               child: Center(
                 child: ArrivingTitle(
                   under: PhoneChrome.statusOf(context) + 52,
-                  BarTitle(
-                    text(
-                      widget.room.name,
-                      17,
-                      weight: FontWeight.w600,
-                      lines: 1,
-                    ),
-                  ),
+                  TitleCapsule(widget.room.name),
                 ),
               ),
             ),

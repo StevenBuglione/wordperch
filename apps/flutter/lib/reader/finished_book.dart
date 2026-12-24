@@ -109,7 +109,7 @@ class _FinishedBook extends State<FinishedBook> {
                 Positioned.fill(
                   child: ClearTop(
                     enabled: d.mobile,
-                    until: MediaQuery.paddingOf(context).top + 60,
+                    clock: MediaQuery.paddingOf(context).top,
                     child: SingleChildScrollView(
                       padding:
                           EdgeInsets.symmetric(

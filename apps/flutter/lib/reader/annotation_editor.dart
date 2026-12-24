@@ -18,6 +18,7 @@ import '../ui/editor/manuscript.dart';
 import '../ui/editor/manuscript_view.dart';
 import '../ui/glass_menu.dart';
 import '../ui/menu_button.dart';
+import '../ui/riding_title.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -404,6 +405,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     final split = widget.sidebar != null && display.split;
     final showList = split && (sidebarVisible ?? !display.portraitTablet);
     final phone = phoneWriting(context);
+    final status = MediaQuery.paddingOf(context).top;
     final sidebar = split
         ? IconButton(
             tooltip: !showList
@@ -423,159 +425,162 @@ class _AnnotationEditor extends State<AnnotationEditor> {
       onPopInvokedWithResult: (did, _) {
         if (!did) unawaited(leave());
       },
-      child: Scaffold(
-        backgroundColor: phone ? Tones.of(context).raised : null,
-        extendBodyBehindAppBar: phone,
-        appBar: phone
-            ? WritingBar(
-                sidebar: sidebar,
-                title: title,
-                saving: saving,
-                close: leave,
-                save: save,
-                history: history,
-                changes: historyChanges,
-                promptHistory: promptHistory,
-                promptFocus: promptFocus,
-                manuscript: accessible ? null : manuscript,
-                option: original == null ? null : option,
-              )
-            : AppBar(
-                leading: IconButton(
-                  tooltip: context.words.commonClose,
-                  icon: const WpGlyph(Icons.close),
-                  onPressed: leave,
-                ),
-                titleSpacing: 0,
-                title: Text(
-                  title,
-                  style: type(17, bold: true, color: Tones.of(context).ink),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                actions: [
-                  ?sidebar,
-                  IconButton(
-                    tooltip: context.words.readerUndo,
-                    onPressed: saving
-                        ? null
-                        : accessible
-                        ? history.undo
-                        : manuscript.undo,
-                    icon: const WpGlyph(Icons.undo),
+      child: RidingTitles(
+        child: Scaffold(
+          backgroundColor: phone ? Tones.of(context).raised : null,
+          extendBodyBehindAppBar: phone,
+          appBar: phone
+              ? WritingBar(
+                  sidebar: sidebar,
+                  title: title,
+                  saving: saving,
+                  close: leave,
+                  save: save,
+                  history: history,
+                  changes: historyChanges,
+                  promptHistory: promptHistory,
+                  promptFocus: promptFocus,
+                  manuscript: accessible ? null : manuscript,
+                  option: original == null ? null : option,
+                )
+              : AppBar(
+                  leading: IconButton(
+                    tooltip: context.words.commonClose,
+                    icon: const WpGlyph(Icons.close),
+                    onPressed: leave,
                   ),
-                  if (widget.original != null && !saving)
-                    GlassMenuButton<String>(
-                      label: context.words.notesNoteOptions,
-                      choose: option,
-                      width: 520,
-                      items: [
-                        GlassMenuItem(
-                          'History',
-                          context.words.clientVersionHistory,
-                          Icons.history,
+                  titleSpacing: 0,
+                  title: Text(
+                    title,
+                    style: type(17, bold: true, color: Tones.of(context).ink),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  actions: [
+                    ?sidebar,
+                    IconButton(
+                      tooltip: context.words.readerUndo,
+                      onPressed: saving
+                          ? null
+                          : accessible
+                          ? history.undo
+                          : manuscript.undo,
+                      icon: const WpGlyph(Icons.undo),
+                    ),
+                    if (widget.original != null && !saving)
+                      GlassMenuButton<String>(
+                        label: context.words.notesNoteOptions,
+                        choose: option,
+                        width: 520,
+                        items: [
+                          GlassMenuItem(
+                            'History',
+                            context.words.clientVersionHistory,
+                            Icons.history,
+                          ),
+                          GlassMenuItem(
+                            'Delete',
+                            context.words.clientDeleteNote,
+                            Icons.delete_outline,
+                            destructive: true,
+                          ),
+                        ],
+                        child: const SizedBox.square(
+                          dimension: 56,
+                          child: Center(child: WpGlyph(Icons.more_horiz)),
                         ),
-                        GlassMenuItem(
-                          'Delete',
-                          context.words.clientDeleteNote,
-                          Icons.delete_outline,
-                          destructive: true,
-                        ),
-                      ],
-                      child: const SizedBox.square(
-                        dimension: 56,
-                        child: Center(child: WpGlyph(Icons.more_horiz)),
+                      ),
+                    TextButton(
+                      onPressed: saving ? null : save,
+                      child: Text(
+                        saving
+                            ? context.words.commonSaving
+                            : context.words.commonSave,
                       ),
                     ),
-                  TextButton(
-                    onPressed: saving ? null : save,
-                    child: Text(
-                      saving
-                          ? context.words.commonSaving
-                          : context.words.commonSave,
-                    ),
-                  ),
-                ],
-              ),
-        body: SafeArea(
-          top: !phone,
-          bottom: !phone,
-          child: _wrap(
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 780),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: phone ? 20 : 24),
-                  child: Builder(
-                    builder: (context) {
-                      final edge = phone
-                          ? MediaQuery.paddingOf(context)
-                          : EdgeInsets.zero;
-                      return ClearTop(
-                        enabled: phone,
-                        until: edge.top,
-                        child: accessible
-                            ? ListView(
-                                padding: EdgeInsets.only(
-                                  top: edge.top,
-                                  bottom: edge.bottom,
-                                ),
-                                children: [
-                                  header(quote),
-                                  TextField(
-                                    key: ValueKey(format),
-                                    undoController: history,
-                                    controller: field,
-                                    focusNode: fieldFocus,
-                                    autofocus:
-                                        autoFocus && format == EntryFormat.note,
-                                    enabled: !saving,
-                                    minLines: format == EntryFormat.note
-                                        ? 7
-                                        : 4,
-                                    maxLines: null,
-                                    textAlignVertical: TextAlignVertical.top,
-                                    style: type(
-                                      phone ? 17 : 19,
-                                      height: phone ? 1.36 : 1.48,
-                                      color: Tones.of(context).ink,
-                                    ),
-                                    decoration: InputDecoration(
-                                      labelText: format.fieldName(
-                                        context.words,
-                                      ),
-                                      hintText: format.hint(context.words),
-                                      alignLabelWithHint: true,
-                                    ),
+                  ],
+                ),
+          body: SafeArea(
+            top: !phone,
+            bottom: !phone,
+            child: _wrap(
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 780),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: phone ? 20 : 24),
+                    child: Builder(
+                      builder: (context) {
+                        final edge = phone
+                            ? MediaQuery.paddingOf(context)
+                            : EdgeInsets.zero;
+                        return ClearTop(
+                          enabled: phone,
+                          clock: status,
+                          child: accessible
+                              ? ListView(
+                                  padding: EdgeInsets.only(
+                                    top: edge.top,
+                                    bottom: edge.bottom,
                                   ),
-                                  hints,
-                                ],
-                              )
-                            : ManuscriptView(
-                                manuscript,
-                                displayOf(context),
-                                scroll,
-                                plainHint: format.hint(context.words),
-                                focus: fieldFocus,
-                                autoFocus:
-                                    autoFocus && format == EntryFormat.note,
-                                footer: phone
-                                    ? Padding(
-                                        padding: EdgeInsets.only(
-                                          top: 16,
-                                          bottom: edge.bottom,
+                                  children: [
+                                    header(quote),
+                                    TextField(
+                                      key: ValueKey(format),
+                                      undoController: history,
+                                      controller: field,
+                                      focusNode: fieldFocus,
+                                      autofocus:
+                                          autoFocus &&
+                                          format == EntryFormat.note,
+                                      enabled: !saving,
+                                      minLines: format == EntryFormat.note
+                                          ? 7
+                                          : 4,
+                                      maxLines: null,
+                                      textAlignVertical: TextAlignVertical.top,
+                                      style: type(
+                                        phone ? 17 : 19,
+                                        height: phone ? 1.36 : 1.48,
+                                        color: Tones.of(context).ink,
+                                      ),
+                                      decoration: InputDecoration(
+                                        labelText: format.fieldName(
+                                          context.words,
                                         ),
-                                        child: hints,
-                                      )
-                                    : hints,
-                                editable: !saving,
-                                header: Padding(
-                                  padding: EdgeInsets.only(top: edge.top),
-                                  child: header(quote),
+                                        hintText: format.hint(context.words),
+                                        alignLabelWithHint: true,
+                                      ),
+                                    ),
+                                    hints,
+                                  ],
+                                )
+                              : ManuscriptView(
+                                  manuscript,
+                                  displayOf(context),
+                                  scroll,
+                                  plainHint: format.hint(context.words),
+                                  focus: fieldFocus,
+                                  autoFocus:
+                                      autoFocus && format == EntryFormat.note,
+                                  footer: phone
+                                      ? Padding(
+                                          padding: EdgeInsets.only(
+                                            top: 16,
+                                            bottom: edge.bottom,
+                                          ),
+                                          child: hints,
+                                        )
+                                      : hints,
+                                  editable: !saving,
+                                  header: Padding(
+                                    padding: EdgeInsets.only(top: edge.top),
+                                    child: header(quote),
+                                  ),
                                 ),
-                              ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),

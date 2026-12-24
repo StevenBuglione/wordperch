@@ -522,7 +522,7 @@ class _PageBody extends State<PageBody> {
               Widget pageSurface = continuous
                   ? ClearTop(
                       enabled: room != null,
-                      until: above - pageHeadingHeight(context) + 12,
+                      clock: above - pageHeadingHeight(context),
                       child: surface,
                     )
                   : surface;

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
 import '../../ui/riding_title.dart';
+import '../../ui/title_capsule.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'actions.dart';
@@ -162,15 +163,10 @@ class ChatSearchBar extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 116),
                         child: Center(
-                          child: SettledTitle(
-                            hold: t,
-                            BarTitle(
-                              text(
-                                w.appTabChats,
-                                17,
-                                weight: FontWeight.w600,
-                                lines: 1,
-                              ),
+                          child: WholeOrHidden(
+                            child: SettledTitle(
+                              hold: t,
+                              TitleCapsule(w.appTabChats),
                             ),
                           ),
                         ),

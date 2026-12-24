@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -5,18 +6,29 @@ import 'package:flutter/widgets.dart';
 
 import 'ground.dart';
 
+enum TopFade { none, clock }
+
 class ClearTop extends StatefulWidget {
   const ClearTop({
-    required this.until,
+    required this.clock,
     required this.child,
     this.enabled = true,
     super.key,
   });
-  final double until;
+  final double clock;
   final bool enabled;
   final Widget child;
 
-  static const depth = 30.0;
+  static const fade = TopFade.none;
+
+  static double status(BuildContext context) {
+    final view = View.of(context);
+    return view.padding.top / view.devicePixelRatio;
+  }
+
+  static double depth(BuildContext context) =>
+      math.min(14, status(context) * .25);
+
   static const ramp = 16.0;
 
   @override
@@ -47,8 +59,9 @@ class _ClearTopState extends State<ClearTop> {
           onNotification: (note) => _follow(note.metrics, note.depth),
           child: _Fade(
             above: _above,
-            until: widget.until,
-            enabled: widget.enabled,
+            until: widget.clock,
+            depth: ClearTop.depth(context),
+            enabled: widget.enabled && ClearTop.fade == TopFade.clock,
             child: widget.child,
           ),
         ),
@@ -64,32 +77,42 @@ class _Fade extends SingleChildRenderObjectWidget {
   const _Fade({
     required this.above,
     required this.until,
+    required this.depth,
     required this.enabled,
     super.child,
   });
   final ValueNotifier<double> above;
-  final double until;
+  final double until, depth;
   final bool enabled;
 
   @override
   _RenderFade createRenderObject(BuildContext context) =>
-      _RenderFade(above, until, enabled);
+      _RenderFade(above, until, depth, enabled);
 
   @override
   void updateRenderObject(BuildContext context, _RenderFade renderObject) =>
       renderObject
         ..until = until
+        ..depth = depth
         ..enabled = enabled;
 }
 
 class _RenderFade extends RenderProxyBox {
-  _RenderFade(this._above, this._until, this._enabled);
+  _RenderFade(this._above, this._until, this._depth, this._enabled);
   final ValueNotifier<double> _above;
 
   double _until;
   set until(double value) {
     if (value == _until) return;
     _until = value;
+    markNeedsPaint();
+  }
+
+  double _depth;
+  set depth(double value) {
+    if (value == _depth) return;
+    _depth = value;
+    _changed();
     markNeedsPaint();
   }
 
@@ -103,7 +126,7 @@ class _RenderFade extends RenderProxyBox {
   double _strength = 0;
 
   void _changed() {
-    final next = _enabled
+    final next = _enabled && _depth > 0
         ? (_above.value / ClearTop.ramp).clamp(0.0, 1.0)
         : 0.0;
     if (next == _strength) return;
@@ -135,7 +158,8 @@ class _RenderFade extends RenderProxyBox {
       return super.paint(context, offset);
     }
     final fade = (layer as _FadeLayer?) ?? _FadeLayer();
-    layer = fade..cover(offset, size.width, offset.dy + _until, _strength);
+    layer = fade
+      ..cover(offset, size.width, offset.dy + _until, _depth, _strength);
     context.pushLayer(fade, super.paint, offset);
   }
 }
@@ -145,17 +169,23 @@ class _FadeLayer extends ShaderMaskLayer {
   static const _reach = 600.0, _beside = 80.0;
   var _dark = 0.0;
 
-  void cover(Offset offset, double width, double until, double strength) {
+  void cover(
+    Offset offset,
+    double width,
+    double until,
+    double depth,
+    double strength,
+  ) {
     final area = Rect.fromLTRB(
       offset.dx - _beside,
       until - _reach,
       offset.dx + width + _beside,
       until,
     );
-    _dark = until - ClearTop.depth * .5;
+    _dark = until - depth * .5;
     maskRect = area;
     shader = ui.Gradient.linear(
-      const Offset(0, _reach - ClearTop.depth),
+      Offset(0, _reach - depth),
       const Offset(0, _reach),
       [
         for (final share in const [0.0, .1, .5, .9, 1.0])

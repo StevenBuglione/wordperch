@@ -5,6 +5,7 @@ import '../../data/api.dart';
 import '../../domain/note_facts.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
+import '../../ui/riding_title.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../device_style.dart';
@@ -162,58 +163,60 @@ class NoteDetail extends StatelessWidget {
                         if (split && note.note['bookId'] != null)
                           NoteCover(session, note, tv ? 48 : 42),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: 4,
-                            children: [
-                              text(
-                                note.book,
-                                tv ? 25 : 17,
-                                bold: true,
-                                lines: d.short ? 1 : 2,
-                              ),
-                              text(
-                                [
-                                  if (note.location.isNotEmpty) note.location,
-                                  kind,
-                                ].join(d.mobile ? ' · ' : '  ·  '),
-                                tv
-                                    ? 21
-                                    : d.mobile && d.w < 390
-                                    ? 13
-                                    : 14,
-                                color: muted,
-                                lines: 1,
-                              ),
-                              if (note.author.isNotEmpty)
+                          child: RidingTitle(
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 4,
+                              children: [
                                 text(
-                                  w.notesAddedBy(note.author),
-                                  tv ? 21 : 14,
-                                  color: muted,
-                                  lines: 2,
+                                  note.book,
+                                  tv ? 25 : 17,
+                                  bold: true,
+                                  lines: d.short ? 1 : 2,
                                 ),
-                              if (note.elsewhere)
                                 text(
-                                  w.notesAnchoredElsewhere,
-                                  tv ? 21 : 14,
+                                  [
+                                    if (note.location.isNotEmpty) note.location,
+                                    kind,
+                                  ].join(d.mobile ? ' · ' : '  ·  '),
+                                  tv
+                                      ? 21
+                                      : d.mobile && d.w < 390
+                                      ? 13
+                                      : 14,
                                   color: muted,
-                                  lines: 2,
+                                  lines: 1,
                                 ),
-                              if (queue != null && queue.contains(note.id))
-                                Semantics(
-                                  container: true,
-                                  liveRegion: true,
-                                  child: text(
-                                    queue.conflict(note.id) == null
-                                        ? w.notesWaitingToSync
-                                        : w.notesChangedElsewhere,
-                                    14,
+                                if (note.author.isNotEmpty)
+                                  text(
+                                    w.notesAddedBy(note.author),
+                                    tv ? 21 : 14,
                                     color: muted,
-                                    lines: d.short ? 1 : 2,
+                                    lines: 2,
                                   ),
-                                ),
-                            ],
+                                if (note.elsewhere)
+                                  text(
+                                    w.notesAnchoredElsewhere,
+                                    tv ? 21 : 14,
+                                    color: muted,
+                                    lines: 2,
+                                  ),
+                                if (queue != null && queue.contains(note.id))
+                                  Semantics(
+                                    container: true,
+                                    liveRegion: true,
+                                    child: text(
+                                      queue.conflict(note.id) == null
+                                          ? w.notesWaitingToSync
+                                          : w.notesChangedElsewhere,
+                                      14,
+                                      color: muted,
+                                      lines: d.short ? 1 : 2,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                         if (d.mobile)

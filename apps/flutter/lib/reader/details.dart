@@ -12,6 +12,7 @@ import '../kit.dart';
 import '../ui/clear_top.dart';
 import '../ui/glass_menu.dart';
 import '../ui/riding_title.dart';
+import '../ui/title_capsule.dart';
 import 'artwork.dart';
 import 'book_actions.dart';
 import 'book_header.dart';
@@ -270,7 +271,7 @@ class _BookDetails extends State<BookDetails> {
                           view,
                           (v) => ClearTop(
                             enabled: phone && !d.short,
-                            until: kToolbarHeight + 8,
+                            clock: 0,
                             child: content(v, clearance),
                           ),
                           waiting:
@@ -347,16 +348,9 @@ class _BookDetails extends State<BookDetails> {
                                   context,
                                   ArrivingTitle(
                                     under:
-                                        MediaQuery.viewPaddingOf(context).top +
+                                        ClearTop.status(context) +
                                         kToolbarHeight,
-                                    BarTitle(
-                                      text(
-                                        widget.book.title,
-                                        17,
-                                        weight: FontWeight.w600,
-                                        lines: 1,
-                                      ),
-                                    ),
+                                    TitleCapsule(widget.book.title),
                                   ),
                                 ),
                               ),

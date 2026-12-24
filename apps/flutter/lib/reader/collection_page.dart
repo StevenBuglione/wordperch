@@ -6,6 +6,7 @@ import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/clear_top.dart';
 import '../ui/riding_title.dart';
+import '../ui/title_capsule.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'collection_chrome.dart';
@@ -116,6 +117,7 @@ class _CollectionPage extends State<CollectionPage> {
 
   @override
   Widget build(BuildContext context) {
+    final status = MediaQuery.paddingOf(context).top;
     final d = displayOf(context);
     final title = series
         ? context.words.appTabSeries
@@ -418,12 +420,7 @@ class _CollectionPage extends State<CollectionPage> {
           focus: focus,
           series: series,
           scroll: scroll,
-          child: Builder(
-            builder: (context) => ClearTop(
-              until: MediaQuery.paddingOf(context).top + 4,
-              child: list,
-            ),
-          ),
+          child: ClearTop(clock: status, child: list),
         );
       }
       return BookLight(
@@ -480,17 +477,8 @@ class _CollectionPage extends State<CollectionPage> {
                     if (group == null) return const SizedBox.shrink();
                     if (series || !compactByline(context, group)) {
                       return ArrivingTitle(
-                        under:
-                            MediaQuery.viewPaddingOf(context).top +
-                            kToolbarHeight,
-                        BarTitle(
-                          text(
-                            group.name,
-                            17,
-                            weight: FontWeight.w600,
-                            lines: 1,
-                          ),
-                        ),
+                        under: ClearTop.status(context) + kToolbarHeight,
+                        TitleCapsule(group.name),
                       );
                     }
                     return text(
