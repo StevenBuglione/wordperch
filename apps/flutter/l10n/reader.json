@@ -6275,6 +6275,10 @@
     "en": "Last page in chapter",
     "es": "Última página del capítulo"
   },
+  "readerFinishBook": {
+    "en": "Finish the book",
+    "es": "Terminar el libro"
+  },
   "readerPageNext": {
     "en": "Next page",
     "es": "Página siguiente"

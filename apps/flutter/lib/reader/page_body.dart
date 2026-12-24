@@ -42,7 +42,7 @@ class PageBody extends StatefulWidget {
     this.endOf,
     super.key,
   });
-  final Widget Function(int section)? endOf;
+  final Widget? Function(int section)? endOf;
   final bool still, barsShown;
   final VoidCallback? reveal, turned;
   final String? linkedPassage;
