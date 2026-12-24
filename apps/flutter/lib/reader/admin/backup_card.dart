@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/server_backups.dart';
+import '../../domain/server_glance.dart';
 import '../i18n/language.dart';
 import '../perch/look.dart';
 import '../server/home_card.dart';
@@ -13,8 +14,9 @@ import 'backup_details.dart';
 import 'common.dart';
 
 class BackupCard extends StatelessWidget {
-  const BackupCard(this.found, {super.key});
+  const BackupCard(this.found, {this.nights, super.key});
   final ServerBackups found;
+  final ServerNights? nights;
 
   static const _week = Duration(days: 7);
 
@@ -71,13 +73,29 @@ class BackupCard extends StatelessWidget {
         since: date == null ? w.backupsNone : w.serverLastGood(date),
       );
     }
-    return date == null
-        ? CardWords(
-            key: ValueKey(w.backupsNone),
-            w.backupsNone,
-            note: found.nightly ? w.backupsNoneNightly : w.backupsNoneManual,
-          )
-        : CardWords(key: ValueKey(date), w.backupsLast, note: date);
+    if (last == null || date == null) {
+      return CardWords(
+        key: ValueKey(w.backupsNone),
+        w.backupsNone,
+        note: found.nightly ? w.backupsNoneNightly : w.backupsNoneManual,
+      );
+    }
+    final lastNight = nights?.last == last.at && nights!.lastNight;
+    return CardWords(
+      key: ValueKey(date),
+      lastNight ? w.serverBackupLastNight : w.backupsLast,
+      note: lastNight ? w.serverBackupAt(timeAt(context, last.at)) : date,
+      since: _ahead(w),
+    );
+  }
+
+  String? _ahead(ReaderStrings w) {
+    final said = [
+      if (nights case ServerNights(:final missed) when missed > 0)
+        w.serverMissedNights(missed, '$missed'),
+      if (nights?.nextTonight ?? false) w.serverNextTonight,
+    ];
+    return said.isEmpty ? null : said.join(' ');
   }
 }
 

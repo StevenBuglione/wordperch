@@ -19,7 +19,7 @@ import 'decision.dart';
 
 typedef AdminDevices = ({
   ({String title, String note, VoidCallback run})? offer,
-  VoidCallback open,
+  Future<void> Function() open,
 });
 
 class AdminDevicesScope extends StatefulWidget {

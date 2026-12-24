@@ -85,6 +85,22 @@
         <item quantity="one">⟦%1$s þéŕšöñ ŏñ⟧</item>
         <item quantity="other">⟦%1$s þéöþļé ŏñ⟧</item>
     </plurals>
+    <plurals name="server_invited">
+        <item quantity="one">⟦%1$s îñʋîţéđ ŏñ⟧</item>
+        <item quantity="other">⟦%1$s îñʋîţéđ ŏñ⟧</item>
+    </plurals>
+    <plurals name="server_music_folders">
+        <item quantity="one">⟦%1$s ƒöļđéŕ ŏñ⟧</item>
+        <item quantity="other">⟦%1$s ƒöļđéŕš ŏñ⟧</item>
+    </plurals>
+    <plurals name="server_missed_nights">
+        <item quantity="one">⟦%1$s ñîĝĥţ ŵîţĥöûţ å ƀåçķûþ. ŏñé ţŵŏ⟧</item>
+        <item quantity="other">⟦%1$s ñîĝĥţš ŵîţĥöûţ å ƀåçķûþ. ŏñé ţŵŏ⟧</item>
+    </plurals>
+    <plurals name="server_invitations_open">
+        <item quantity="one">⟦%1$s îñʋîţåţîöñ ĥåšñ’ţ ƀééñ ûšéđ ýéţ. ŏñé ţŵŏ ţĥ⟧</item>
+        <item quantity="other">⟦%1$s îñʋîţåţîöñš ĥåʋéñ’ţ ƀééñ ûšéđ ýéţ. ŏñé ţŵŏ ţĥ⟧</item>
+    </plurals>
     <plurals name="server_people_picture">
         <item quantity="one">⟦Å ƀîŕđ šîţš öñ å ļîñé. ŏñé ţŵŏ⟧</item>
         <item quantity="other">⟦Ɓîŕđš šîţ šîđé ƀý šîđé öñ å ļîñé. ŏñé ţŵŏ ţĥ⟧</item>

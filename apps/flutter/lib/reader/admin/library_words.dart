@@ -34,7 +34,10 @@ class LibraryTile extends StatelessWidget {
     LibrarySource.own => PlainTile(WpSymbol.library, _own, side: side),
     LibrarySource.folder => PlainTile(WpSymbol.folder, _folder, side: side),
     LibrarySource.added => PlainTile(WpSymbol.people, _added, side: side),
-    LibrarySource.server => MarketIcon(plugin, side: side),
+    LibrarySource.server => MarketIcon(
+      plugin.replaceFirst('wordperch-', ''),
+      side: side,
+    ),
   };
 }
 

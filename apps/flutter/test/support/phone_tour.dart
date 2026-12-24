@@ -29,6 +29,7 @@ import 'package:wordperch_playground/studio/chat_preview/server.dart';
 import 'package:wordperch_playground/studio/library.dart';
 import 'package:wordperch_playground/studio/music/replies.dart';
 import 'package:wordperch_playground/studio/sample_devices.dart';
+import 'package:wordperch_playground/studio/sample_glance.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
 
 import 'faded_glass.dart';
@@ -50,14 +51,19 @@ class SampleReplies extends http.BaseClient {
       final Future<http.Response> Function() later => await later(),
       _ => null,
     };
-    if (answer != null) {
-      return http.StreamedResponse(
-        Stream.value(answer.bodyBytes),
-        answer.statusCode,
-        headers: answer.headers,
-        request: request,
+    if (answer == null && reply is! Json && path == 'admin/glance') {
+      return _whole(
+        await sampleGlance(
+          (part) async => http.Response.fromStream(
+            await send(
+              http.Request('GET', request.url.replace(path: '/api/v2/$part')),
+            ),
+          ),
+        ),
+        request,
       );
     }
+    if (answer != null) return _whole(answer, request);
     if (reply == null || reply is Function) return inner.send(request);
     return http.StreamedResponse(
       Stream.value(utf8.encode(jsonEncode(reply))),
@@ -66,6 +72,16 @@ class SampleReplies extends http.BaseClient {
       request: request,
     );
   }
+
+  static http.StreamedResponse _whole(
+    http.Response answer,
+    http.BaseRequest request,
+  ) => http.StreamedResponse(
+    Stream.value(answer.bodyBytes),
+    answer.statusCode,
+    headers: answer.headers,
+    request: request,
+  );
 
   @override
   void close() => inner.close();

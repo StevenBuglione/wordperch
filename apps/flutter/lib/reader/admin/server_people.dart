@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/server_glance.dart';
 import '../i18n/language.dart';
 import '../perch/look.dart';
 import '../server/home_card.dart';
@@ -17,6 +18,7 @@ import 'common.dart';
 import 'person_page.dart';
 import 'place.dart';
 import 'readers.dart';
+import 'server_watch.dart';
 import 'trusted_devices.dart';
 
 class ServerPeople extends StatelessWidget {
@@ -26,61 +28,68 @@ class ServerPeople extends StatelessWidget {
   final ValueChanged<OwnerPlace> open;
 
   @override
-  Widget build(BuildContext context) =>
-      OwnerSection(api, Operation.adminReaders, (context, data, page) {
-        final w = context.words;
-        final all = items(data, 'readers');
-        final here = all.where((r) => r['active'] == true).length;
-        final unnamed = withoutUsername(all);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            LedgeCard(
-              HomeMoment.clock,
-              art: PeopleOnLine(perchPalette(context).dark, here, 0),
-              picture: here == 0
+  Widget build(BuildContext context) => OwnerSection(
+    api,
+    Operation.adminReaders,
+    (context, data, page) {
+      final w = context.words;
+      final all = items(data, 'readers');
+      final here = all.where((r) => r['active'] == true).length;
+      final unnamed = withoutUsername(all);
+      final invited = (data['invited'] as List? ?? const []).cast<String>();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LedgeCard(
+            HomeMoment.clock,
+            art: PeopleOnLine(perchPalette(context).dark, here, invited.length),
+            picture: here == 0
+                ? w.clientNoReadersYet
+                : w.serverPeoplePicture(here),
+            words: CardWords(
+              here == 0
                   ? w.clientNoReadersYet
-                  : w.serverPeoplePicture(here),
-              words: CardWords(
-                here == 0
-                    ? w.clientNoReadersYet
-                    : w.serverPeopleCount(
-                        here,
-                        MaterialLocalizations.of(context).formatDecimal(here),
-                      ),
-                note: here < 2 ? w.serverInviteNote : null,
-              ),
+                  : w.serverPeopleCount(
+                      here,
+                      MaterialLocalizations.of(context).formatDecimal(here),
+                    ),
+              note:
+                  _invited(context, invited) ??
+                  (here < 2 ? w.serverInviteNote : null),
             ),
-            AdminLinkOffer(devices),
-            SettingsGroup([
-              UnreadMessages(api, () => open(OwnerPlace.feedback)),
-              if (devices case final devices?)
-                SettingsLine(
-                  w.adminTrustedDevices,
-                  leading: const LiveTile(ServerPlace.devices),
-                  open: devices.open,
-                ),
-            ]),
-            SettingsGroup([
-              ListAction(
-                w.readerInviteTitle,
-                Icons.person_add_alt,
-                () => inviteAccount(context, page),
-              ),
-            ]),
-            if (all.isNotEmpty)
-              SettingsGroup(
-                title: w.adminReaders,
-                footer: unnamed == 0 ? null : w.readersUnnamed(unnamed),
-                indent: ListMeasure.start + 36 + ListMeasure.beside,
-                [
-                  for (final (i, reader) in all.indexed)
-                    _person(context, page, reader, i),
-                ],
-              ),
-          ],
-        );
-      });
+          ),
+          AdminLinkOffer(devices),
+          _PeopleLines(api, devices, () => open(OwnerPlace.feedback)),
+          SettingsGroup([
+            ListAction(
+              w.readerInviteTitle,
+              Icons.person_add_alt,
+              () => inviteAccount(context, page),
+            ),
+          ]),
+          if (all.isNotEmpty)
+            SettingsGroup(
+              title: w.adminReaders,
+              footer: unnamed == 0 ? null : w.readersUnnamed(unnamed),
+              indent: ListMeasure.start + 36 + ListMeasure.beside,
+              [
+                for (final (i, reader) in all.indexed)
+                  _person(context, page, reader, i),
+              ],
+            ),
+        ],
+      );
+    },
+  );
+
+  static String? _invited(BuildContext context, List<String> names) {
+    final w = context.words;
+    if (names.isEmpty) return null;
+    if (names.singleOrNull case final name? when name.trim().isNotEmpty) {
+      return w.serverInvitedNamed(name);
+    }
+    return w.serverInvitationsOpen(names.length, '${names.length}');
+  }
 
   Widget _person(
     BuildContext context,
@@ -114,18 +123,20 @@ class ServerPeople extends StatelessWidget {
   }
 }
 
-class UnreadMessages extends StatefulWidget {
-  const UnreadMessages(this.api, this.open, {super.key});
+class _PeopleLines extends StatefulWidget {
+  const _PeopleLines(this.api, this.devices, this.openMessages);
   final Api api;
-  final VoidCallback open;
+  final AdminDevices? devices;
+  final VoidCallback openMessages;
 
   @override
-  State<UnreadMessages> createState() => _UnreadMessagesState();
+  State<_PeopleLines> createState() => _PeopleLinesState();
 }
 
-class _UnreadMessagesState extends State<UnreadMessages>
-    with KeepsFresh<UnreadMessages> {
+class _PeopleLinesState extends State<_PeopleLines>
+    with KeepsFresh<_PeopleLines> {
   int _unread = 0;
+  int? _devices;
 
   @override
   void initState() {
@@ -136,20 +147,48 @@ class _UnreadMessagesState extends State<UnreadMessages>
   @override
   Future<void> look() async {
     try {
-      final data = await widget.api.get(Operation.adminFeedback);
-      final unread = items(
-        data,
-        'items',
-      ).where((item) => item['state'] == 'new').length;
-      if (mounted) setState(() => _unread = unread);
-    } on Object catch (_) {}
+      final glance = ServerGlance.from(
+        await widget.api.get(Operation.serverGlance),
+      );
+      _show(glance.messages, glance.devices);
+    } on Object catch (_) {
+      try {
+        _show(await unreadMessages(widget.api), null);
+      } on Object catch (_) {}
+    }
+  }
+
+  void _show(int unread, int? devices) {
+    if (!mounted) return;
+    setState(() {
+      _unread = unread;
+      _devices = devices;
+    });
   }
 
   @override
-  Widget build(BuildContext context) => SettingsLine(
-    OwnerPlace.feedback.title(context.words, phone: true),
-    leading: const LiveTile(ServerPlace.messages),
-    badge: _unread,
-    open: widget.open,
-  );
+  Widget build(BuildContext context) {
+    final w = context.words;
+    return SettingsGroup([
+      SettingsLine(
+        OwnerPlace.feedback.title(w, phone: true),
+        leading: const LiveTile(ServerPlace.messages),
+        badge: _unread,
+        open: widget.openMessages,
+      ),
+      if (widget.devices case final devices?)
+        SettingsLine(
+          w.adminTrustedDevices,
+          value: switch (_devices) {
+            final count? when count > 0 => '$count',
+            _ => null,
+          },
+          leading: const LiveTile(ServerPlace.devices),
+          open: () async {
+            await devices.open();
+            await look();
+          },
+        ),
+    ]);
+  }
 }

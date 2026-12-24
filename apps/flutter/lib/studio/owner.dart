@@ -49,6 +49,7 @@ Object ownerData(String name) => switch (name) {
     'tomorrow': {'day': '2026-11-02'},
   },
   'admin/readers' => <String, dynamic>{
+    'invited': <String>[],
     'readers': <Json>[
       {'id': 'owner', 'name': 'Alex', 'active': true, 'role': 'admin'},
       {'id': 'user', 'name': 'A reader', 'active': true, 'role': 'reader'},

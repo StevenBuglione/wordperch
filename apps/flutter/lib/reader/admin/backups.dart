@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/server_backups.dart';
+import '../../domain/server_glance.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../settings/fresh.dart';
@@ -44,6 +45,7 @@ class _BackupsPageState extends State<BackupsPage>
 
   Timer? _timer;
   ServerBackups? _found;
+  ServerNights? _nights;
   RestoreWatch? _watch;
   String? _failure;
   bool _busy = false;
@@ -64,6 +66,13 @@ class _BackupsPageState extends State<BackupsPage>
   @override
   Future<void> look() => _look();
 
+  Future<void> _lookAtNights() async {
+    try {
+      final data = await widget.api.get(Operation.serverGlance);
+      if (mounted) setState(() => _nights = ServerNights.from(data));
+    } on Object catch (_) {}
+  }
+
   Future<void> _look() async {
     _timer?.cancel();
     final turn = ++_turn;
@@ -81,6 +90,9 @@ class _BackupsPageState extends State<BackupsPage>
 
   void _take(Json data) {
     final found = ServerBackups.from(data);
+    if (found.last?.at != _found?.last?.at || _found == null) {
+      unawaited(_lookAtNights());
+    }
     if (_watch == null && found.restoring) {
       _watch = RestoreWatch(found.restore!['backup'] as String, DateTime.now());
     }
@@ -234,7 +246,7 @@ class _BackupsPageState extends State<BackupsPage>
     }
     final copying = found.storage?.on == true && found.storagePlugin == null;
     return [
-      BackupCard(found),
+      BackupCard(found, nights: _nights),
       BackupActions(
         found,
         copying: copying,

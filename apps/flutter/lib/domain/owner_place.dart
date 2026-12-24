@@ -182,7 +182,11 @@ enum AdminTask {
     'restoreBackupCopy',
   }),
   serverVersion(OwnerPlace.overview, {'serverUpdate'}),
-  alerts(OwnerPlace.overview, {'serverAlerts', 'snoozeServerAlert'}),
+  alerts(OwnerPlace.overview, {
+    'serverGlance',
+    'serverAlerts',
+    'snoozeServerAlert',
+  }),
   rename(OwnerPlace.overview, {'adminSettings', 'updateAdminSettings'}),
   finishSetup(OwnerPlace.overview, {'setupProgress', 'changeSetup'}),
   companySignIn(OwnerPlace.identity, {

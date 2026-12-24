@@ -746,7 +746,7 @@ final phonePages = <PhonePage>[
   _server('Server details', 'settings'),
   _server('Add a library', 'libraries', ['Your own files']),
   _server('One library', 'libraries', ['Family stories']),
-  _server('Invite a reader', 'readers', ['Invite a reader']),
+  _server('Invite someone', 'readers', ['Invite someone']),
   _server('One person', 'readers', ['Sam']),
   _server('Things set aside', '', ['Not now', '1 thing set aside']),
   _server('Server name', '', ['Server name']),

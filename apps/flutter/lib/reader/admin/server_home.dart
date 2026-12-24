@@ -184,15 +184,16 @@ class _ServerHomeState extends State<ServerHome>
       );
     }
     if (watch.checking) return plain(w.adminChecking);
-    final backups = watch.backups;
-    final last = dateAt(context, backups?.last?.at);
+    final last = dateAt(context, watch.lastBackup);
     return plain(
-      w.serverFine,
-      last != null
-          ? w.serverLastBackup(last)
-          : backups == null
-          ? null
-          : w.backupsNone,
+      watch.aside ? w.serverElseFine : w.serverFine,
+      last == null
+          ? watch.knowsBackups
+                ? w.backupsNone
+                : null
+          : watch.nights?.lastNight ?? false
+          ? w.serverBackedUpLastNight(timeAt(context, watch.lastBackup!))
+          : w.serverLastBackup(last),
     );
   }
 
@@ -275,16 +276,34 @@ class _ServerHomeState extends State<ServerHome>
       ? null
       : words(count, MaterialLocalizations.of(context).formatDecimal(count));
 
+  String? _people() {
+    final w = context.words;
+    final people = _counted(watch.people, w.serverPeopleCount);
+    if (people == null || watch.invited == 0) return people;
+    return '$people, ${_counted(watch.invited, w.serverInvited)}';
+  }
+
+  String? _backups() {
+    final w = context.words, nights = watch.nights;
+    if (watch.backingUp) return w.backupsRunning;
+    if (watch.backupFailed && nights != null) return w.serverBackupUnfinished;
+    if (nights?.lastNight ?? false) return w.serverLastNight;
+    if (dateAt(context, watch.lastBackup) case final last?) return last;
+    if (nights?.nextTonight ?? false) return w.serverFirstTonight;
+    return watch.knowsBackups ? w.serverNoneYet : null;
+  }
+
   List<Widget> _places() {
     final w = context.words;
-    final backups = watch.backups, trouble = watch.backupTrouble;
+    final trouble = watch.backupTrouble;
     return [
       SettingsGroup([
         _line(
           ServerPlace.people,
           OwnerPlace.readers,
-          value: _counted(watch.people, w.serverPeopleCount),
+          value: _people(),
           badge: watch.messages ?? 0,
+          mark: watch.invited > 0 ? TileMark.egg : TileMark.none,
         ),
         _line(
           ServerPlace.libraries,
@@ -293,7 +312,14 @@ class _ServerHomeState extends State<ServerHome>
               ? w.serverNoBooks
               : _counted(watch.books, w.adminLibraryBooks),
         ),
-        if (_music) _line(ServerPlace.music, OwnerPlace.music),
+        if (_music)
+          _line(
+            ServerPlace.music,
+            OwnerPlace.music,
+            value: watch.musicFolders == 0
+                ? w.serverNoneYet
+                : _counted(watch.musicFolders, w.serverMusicFolders),
+          ),
         _line(
           ServerPlace.plugins,
           OwnerPlace.plugins,
@@ -306,14 +332,11 @@ class _ServerHomeState extends State<ServerHome>
         _line(
           ServerPlace.backups,
           OwnerPlace.backups,
-          value: watch.backingUp
-              ? w.backupsRunning
-              : dateAt(context, backups?.last?.at) ??
-                    (backups == null ? null : w.serverNoneYet),
+          value: _backups(),
           badge: trouble ? 1 : 0,
           mark: trouble
               ? TileMark.missed
-              : backups?.last == null
+              : watch.lastBackup == null
               ? TileMark.none
               : TileMark.kept,
           open: () => BackupsPage.open(context, api),
@@ -322,9 +345,9 @@ class _ServerHomeState extends State<ServerHome>
         _line(
           ServerPlace.problems,
           OwnerPlace.problems,
-          value: watch.problems == 0
+          value: watch.openProblems == 0
               ? w.serverNoProblems
-              : _counted(watch.problems, (_, shown) => shown),
+              : _counted(watch.openProblems, (_, shown) => shown),
         ),
       ]),
       SettingsGroup([

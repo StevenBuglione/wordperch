@@ -4980,8 +4980,8 @@
     "es": "Ya no podrá iniciar sesión con él. Conserva sus libros, notas y progreso."
   },
   "readerInviteTitle": {
-    "en": "Invite a reader",
-    "es": "Invitar a un lector"
+    "en": "Invite someone",
+    "es": "Invitar a alguien"
   },
   "currentPassword": {
     "en": "Current password",
@@ -6698,6 +6698,46 @@
   "serverLastGood": {
     "en": "Your last good one: %1$s",
     "es": "La última que salió bien: %1$s"
+  },
+  "serverBackedUpLastNight": {
+    "en": "Backed up last night at %1$s.",
+    "es": "Última copia: anoche, %1$s."
+  },
+  "serverLastNight": {
+    "en": "Last night",
+    "es": "Anoche"
+  },
+  "serverFirstTonight": {
+    "en": "First one tonight",
+    "es": "La primera, esta noche"
+  },
+  "serverBackupUnfinished": {
+    "en": "Didn’t finish",
+    "es": "No terminó"
+  },
+  "serverBackupLastNight": {
+    "en": "Backed up last night",
+    "es": "Copia hecha anoche"
+  },
+  "serverBackupAt": {
+    "en": "At %1$s.",
+    "es": "A esta hora: %1$s."
+  },
+  "serverNextTonight": {
+    "en": "The next one is tonight.",
+    "es": "La próxima es esta noche."
+  },
+  "serverElseFine": {
+    "en": "Everything else is fine",
+    "es": "Todo lo demás está bien"
+  },
+  "serverInvitedNamed": {
+    "en": "%1$s hasn’t used their invitation yet.",
+    "es": "%1$s aún no ha usado su invitación."
+  },
+  "serverOpenNow": {
+    "en": "Open now",
+    "es": "Sin resolver"
   },
   "ownerLibraryYours": {
     "en": "Your libraries",

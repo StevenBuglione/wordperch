@@ -25,6 +25,7 @@ import 'sample_books.dart';
 import 'sample_chapter.dart';
 import 'sample_devices.dart';
 import 'sample_diagnostics.dart';
+import 'sample_glance.dart';
 import 'sample_novel.dart';
 import 'sample_pages.dart';
 import 'sample_talk.dart';
@@ -391,6 +392,13 @@ class StudioLibrary {
     if (path.startsWith('admin/') || path.startsWith('metadata/')) {
       if (!_administers || tv || _signedOut) {
         return http.Response('{"code":"owner_required"}', 403);
+      }
+      if (path == 'admin/glance') {
+        return sampleGlance(
+          (part) async => (await handle(
+            http.Request('GET', r.url.replace(path: '/api/v2/$part')),
+          ))!,
+        );
       }
       if (path == 'admin/plugins' && r.method == 'POST') {
         return _owner.plugins.upload(r.bodyBytes)

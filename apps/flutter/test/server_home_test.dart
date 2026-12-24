@@ -228,7 +228,7 @@ void main() {
       tester,
       'all is well',
       replies: {
-        for (final path in ['backups', 'diagnostics', 'server-update'])
+        for (final path in ['backups', 'alerts', 'server-update'])
           'GET admin/$path': () => throw const ApiFailure(0, 'offline'),
       },
       (_) async {

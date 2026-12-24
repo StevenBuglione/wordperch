@@ -35,6 +35,7 @@ class ServerAlert {
   static const _backup = {'backup_failed', 'backup_missing'};
 
   bool get calm => _calm.contains(kind);
+  bool get troubling => !calm;
   bool get aboutBackups => _backup.contains(kind);
 
   final String id, kind, name;

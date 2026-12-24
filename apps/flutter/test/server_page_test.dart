@@ -15,7 +15,8 @@ const _reworded = {
   'Readers can carry on as they are. Update when it suits you.':
       'WordPerch 0.2.0. Your server is fine as it is, so there’s no hurry.',
   'Connect your first library': 'Add your books',
-  'Invite your first reader.': 'Invite a reader',
+  'Invite your first reader.': 'Invite someone',
+  'Invite a reader': 'Invite someone',
   'Invited · No WordPerch account yet · Identity provider':
       'No WordPerch account yet',
   'Signed in · 12 requests in 30 days': 'AI: 12 requests in 30 days',
@@ -26,6 +27,8 @@ const _rewordedHere = {
     'Last backup': 'Your last good one: a date and time',
   },
 };
+
+const _saidByTheHour = {'Last backup': 'Backed up last night'};
 
 const _alsoSaid = {
   'Invited · No WordPerch account yet · Identity provider': [
@@ -40,10 +43,11 @@ const _shownByThePictureAndPlace = {'Needs you'};
 const _renamedActions = {
   'Finish setting up your server': 'Continue setup',
   'Connect your first library': 'Add your books',
-  'Invite your first reader.': 'Invite a reader',
+  'Invite your first reader.': 'Invite someone',
+  'Invite a reader': 'Invite someone',
 };
 
-const _movedTo = {'AI': 'Theo'};
+const _movedTo = {'AI': 'Theo', 'Invite a reader': 'Invite someone'};
 
 PageInventory _before(String name) => PageInventory.fromJson(
   (jsonDecode(File('test/fixtures/server_page_before.json').readAsStringSync())
@@ -63,7 +67,12 @@ void main() {
         for (final name in before.actions.keys) _renamedActions[name] ?? name,
       },
     );
-    final reworded = {..._reworded, ...?_rewordedHere[scenario.name]};
+    final reworded = {
+      ..._reworded,
+      for (final MapEntry(:key, :value) in _saidByTheHour.entries)
+        if (now.facts.contains(value)) key: value,
+      ...?_rewordedHere[scenario.name],
+    };
     expect(
       now.facts,
       containsAll([

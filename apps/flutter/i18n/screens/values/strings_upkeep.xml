@@ -85,6 +85,22 @@
         <item quantity="one">%1$s person</item>
         <item quantity="other">%1$s people</item>
     </plurals>
+    <plurals name="server_invited">
+        <item quantity="one">%1$s invited</item>
+        <item quantity="other">%1$s invited</item>
+    </plurals>
+    <plurals name="server_music_folders">
+        <item quantity="one">%1$s folder</item>
+        <item quantity="other">%1$s folders</item>
+    </plurals>
+    <plurals name="server_missed_nights">
+        <item quantity="one">%1$s night without a backup.</item>
+        <item quantity="other">%1$s nights without a backup.</item>
+    </plurals>
+    <plurals name="server_invitations_open">
+        <item quantity="one">%1$s invitation hasn’t been used yet.</item>
+        <item quantity="other">%1$s invitations haven’t been used yet.</item>
+    </plurals>
     <plurals name="server_people_picture">
         <item quantity="one">A bird sits on a line.</item>
         <item quantity="other">Birds sit side by side on a line.</item>
