@@ -12,6 +12,7 @@ use wordperch_store::{Error, now};
 use super::super::super::Api;
 use super::super::super::account::{Stop, ok};
 use super::super::super::catalog::{Reader, out_of_reach};
+use super::super::super::chapter_names;
 use crate::Services;
 use std::path::Path;
 
@@ -20,7 +21,7 @@ use super::{device_name, leave_off, started, without};
 pub(super) async fn offline_home<S: Services>(api: &Arc<Api<S>>, reader: Reader, code: &str) -> Result<Response, Stop> {
     let first = out_of_reach(api, &reader, code).await?;
     let originals = api.prepare.dirs.originals();
-    let home = api
+    let mut home = api
         .db(move |store| {
             store.read(|db| {
                 let page = offline_page::<S>(db, &reader, &originals)?;
@@ -32,6 +33,7 @@ pub(super) async fn offline_home<S: Services>(api: &Arc<Api<S>>, reader: Reader,
             })
         })
         .await?;
+    chapter_names::home(api, &mut home).await;
     Ok(ok(&home))
 }
 

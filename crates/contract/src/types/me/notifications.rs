@@ -62,7 +62,7 @@ pub struct PushConfig {
     pub relay: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct PushDeviceInput {
     #[wire(max_length = 60)]
@@ -84,6 +84,12 @@ pub struct PushDeviceInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, minimum = -840, maximum = 840)]
     pub utc_offset_minutes: Option<i64>,
+}
+
+impl std::fmt::Debug for PushDeviceInput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PushDeviceInput").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]

@@ -140,8 +140,32 @@ impl AgentRuns {
 
     pub fn finish(&self, run: &RunHandle, outcome: &str, reason: Option<&str>) {
         let mut entry = run.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        entry.reason = reason.map(|r| crate::take(r, 200));
+        entry.reason = reason.map(|r| crate::take(&wordperch_signals::clean::text(r), 200));
         entry.ended = Some((self.clock)());
         outcome.clone_into(&mut entry.outcome);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::AgentRuns;
+
+    #[test]
+    fn why_a_run_failed_is_kept_without_a_secret() {
+        let runs = AgentRuns::default();
+        runs.refused(
+            "codex",
+            "sign_in",
+            "ChatGPT said: Bearer made-up-token-value was refused",
+        );
+        runs.refused("codex", "status", "The container engine did not answer");
+        let kept: Vec<Option<String>> = runs.last("codex").into_iter().map(|run| run.reason).collect();
+        assert_eq!(
+            kept,
+            [
+                Some("The container engine did not answer".to_owned()),
+                Some("ChatGPT said: Bearer [removed] was refused".to_owned()),
+            ]
+        );
     }
 }
