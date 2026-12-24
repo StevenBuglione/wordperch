@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Replay the mechanical part of the providers split (#278) on whatever main holds. Temporary: drop it before landing.
+
+    tools/dev/split-providers          # move the files, rewrite the paths and format what changed
+    tools/dev/split-providers --list   # only show what would move
+
+It moves every file it finds under the provider and harness folders, so files added since are carried along, and it
+rewrites paths in every Rust source and document. It builds nothing and commits nothing. The commits after it on
+refactor/278-providers-crate are the parts written by hand.
+"""
+import glob
+import os
+import re
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+API, NEW = "crates/providers-api/src", "crates/providers"
+OLD_API, OLD = "crates/intelligence-api/src", "crates/intelligence"
+
+FILES = {
+    f"{OLD_API}/providers.rs": f"{API}/lib.rs",
+    f"{OLD}/src/harness/why.rs": f"{API}/why.rs",
+    f"{OLD}/src/providers.rs": f"{NEW}/src/lib.rs",
+    f"{OLD}/src/harness.rs": f"{NEW}/src/harness.rs",
+    f"{OLD}/src/voice/remote.rs": f"{NEW}/src/remote.rs",
+    f"{OLD}/src/wiring.rs": f"{NEW}/src/wiring.rs",
+    f"{OLD}/tests/providers_readers.rs": f"{NEW}/tests/readers.rs",
+    f"{OLD}/tests/agents_check.rs": f"{NEW}/tests/agents_check.rs",
+}
+FOLDERS = {
+    f"{OLD_API}/providers/": f"{API}/",
+    f"{OLD}/src/providers/": f"{NEW}/src/",
+    f"{OLD}/src/harness/": f"{NEW}/src/harness/",
+    f"{OLD}/src/ports/providers_": f"{NEW}/src/ports/",
+}
+
+SQLITE = "wordperch_store::Sqlite"
+EVERYWHERE = [
+    (r"wordperch_intelligence_api::providers;", "wordperch_providers_api as providers;"),
+    (r"wordperch_intelligence_api::providers\b", "wordperch_providers_api"),
+    (r"wordperch_intelligence::providers\b", "wordperch_providers"),
+    (r"wordperch_intelligence::harness\b", "wordperch_providers::harness"),
+    (r"wordperch_intelligence::wiring\b", "wordperch_providers::wiring"),
+]
+IN_PROVIDERS = [
+    (r"crate::providers::", "crate::"),
+    (r"crate::(gate|catalog)\b", r"wordperch_providers_api::\1"),
+    (r"crate::(generation|openrouter|preferences|tasks)\b", r"wordperch_intelligence_api::\1"),
+    (r"crate::threads::ACCOUNT_PREFIX", "wordperch_providers_api::routes::ACCOUNT_PREFIX"),
+    (rf"(Receipt|Account)<{SQLITE}, crate::Intelligence>", rf"\1<{SQLITE}>"),
+    (rf"<{SQLITE}, crate::Intelligence>", f"<{SQLITE}, crate::Providers>"),
+]
+IN_CONTRACT = [
+    (r"crate::providers::", "crate::"),
+    (r"crate::tasks::model::ToolCall", "crate::turns::ToolCall"),
+    (r"crate::tasks::model::TaskProvider", "crate::gate::TaskProvider"),
+    (r"Receipt<D, I>", "Receipt<D>"),
+]
+IN_INTELLIGENCE = [
+    (r"crate::providers::", "wordperch_providers_api::"),
+    (r"crate::harness::why\b", "wordperch_providers_api::why::why"),
+]
+PLACES = [
+    (r"crates/intelligence-api/src/providers\.rs", f"{API}/lib.rs"),
+    (r"crates/intelligence-api/src/providers/", f"{API}/"),
+    (r"crates/intelligence/src/providers\.rs", f"{NEW}/src/lib.rs"),
+    (r"crates/intelligence/src/providers/", f"{NEW}/src/"),
+    (r"crates/intelligence/src/providers(?=\))", f"{NEW}/src"),
+    (r"crates/intelligence/src/harness", f"{NEW}/src/harness"),
+    (r"crates/intelligence/src/wiring\.rs", f"{NEW}/src/wiring.rs"),
+    (r"crates/intelligence/src/voice/remote\.rs", f"{NEW}/src/remote.rs"),
+    (r"crates/intelligence/tests/providers_readers\.rs", f"{NEW}/tests/readers.rs"),
+    (r"crates/intelligence/tests/agents_check\.rs", f"{NEW}/tests/agents_check.rs"),
+    (r"\[`providers_readers\.rs`\]", "[`readers.rs`]"),
+]
+
+
+def git(*words):
+    return subprocess.run(["git", *words], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+
+
+def moves():
+    found = {}
+    for path in git("ls-files", "--", OLD, "crates/intelligence-api").splitlines():
+        if path in FILES:
+            found[path] = FILES[path]
+            continue
+        for old, new in FOLDERS.items():
+            if path.startswith(old):
+                found[path] = new + path[len(old):]
+    return found
+
+
+def rewritten(path, text):
+    rules = list(EVERYWHERE) if path.endswith(".rs") else []
+    if path.startswith(f"{NEW}/"):
+        rules += IN_PROVIDERS
+    elif path.startswith(f"{API}/"):
+        rules += IN_CONTRACT
+    elif path.startswith((f"{OLD}/", "crates/intelligence-api/")):
+        rules += IN_INTELLIGENCE
+    if path.endswith(".md"):
+        rules += EVERYWHERE[1:]
+    for old, new in rules + PLACES:
+        text = re.sub(old, new, text)
+    if path.startswith(f"{NEW}/") and path.endswith(".rs"):
+        up = "../" * (path.count("/"))
+        text = re.sub(r'"(?:\.\./)+tests/fixtures/', f'"{up}tests/fixtures/', text)
+    return text
+
+
+def rustfmt():
+    if found := os.environ.get("RUSTFMT"):
+        return found
+    settings = Path.home() / ".config/wordperch/rust.env"
+    shell = f'[ -f "{settings}" ] && . "{settings}"; echo "${{RUST_BUILD_ROOT:-$HOME/.cache/wordperch/rust}}"'
+    root = subprocess.run(["bash", "-c", shell], check=True, capture_output=True, text=True).stdout.strip()
+    for name in sorted(glob.glob(f"{root}/shell/dev-*.sh"), key=os.path.getmtime, reverse=True):
+        found = subprocess.run(["bash", "-c", f'. "{name}" >/dev/null 2>&1; command -v rustfmt'],
+                               capture_output=True, text=True).stdout.strip()
+        if found:
+            return found
+    sys.exit("split-providers: no rustfmt; run tools/dev/cargo fmt once, or set RUSTFMT")
+
+
+def main():
+    found = moves()
+    if "--list" in sys.argv[1:]:
+        print("\n".join(f"{old} -> {new}" for old, new in found.items()))
+        return
+    if git("status", "--porcelain", "--untracked-files=no"):
+        sys.exit("split-providers: commit or put away your changes first")
+    if not found:
+        sys.exit("split-providers: nothing left to move")
+    taken = [new for new in found.values() if (ROOT / new).exists()]
+    if taken or len(set(found.values())) != len(found):
+        sys.exit(f"split-providers: two files would share a place: {taken or found}")
+    tool = rustfmt()
+    for old, new in found.items():
+        (ROOT / new).parent.mkdir(parents=True, exist_ok=True)
+        git("mv", old, new)
+    changed = []
+    for path in git("ls-files", "--", "*.rs", "*.md").splitlines():
+        if path == "CHANGELOG.md" or path.startswith("crates/workspace-hack/"):
+            continue
+        before = (ROOT / path).read_text(encoding="utf-8")
+        after = rewritten(path, before)
+        if after != before:
+            (ROOT / path).write_text(after, encoding="utf-8")
+            changed.append(path)
+
+    def tidy(path):
+        done = subprocess.run([tool, "--edition", "2024", "--config-path", str(ROOT)], capture_output=True, text=True,
+                              input=(ROOT / path).read_text(encoding="utf-8"), check=False)
+        if done.returncode:
+            return f"{path}: {done.stderr.strip().splitlines()[0]}"
+        (ROOT / path).write_text(done.stdout, encoding="utf-8")
+        return None
+
+    with ThreadPoolExecutor(8) as pool:
+        failed = [one for one in pool.map(tidy, [path for path in changed if path.endswith(".rs")]) if one]
+    git("add", "-A", "--", "crates", "docs", "xtask")
+    print(f"split-providers: moved {len(found)} files, rewrote {len(changed)}")
+    if failed:
+        sys.exit("not formatted:\n" + "\n".join(failed))
+
+
+if __name__ == "__main__":
+    main()
