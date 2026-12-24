@@ -71,7 +71,7 @@ class _PaperLensState extends State<PaperLens>
     Haptics.press();
     await sweep.forward(from: 0);
     if (!mounted) return;
-    Haptics.commit();
+    Haptics.success();
     widget.scan();
   }
 
@@ -127,7 +127,7 @@ class _PaperLensState extends State<PaperLens>
                         if (boxes(
                           mark,
                         ).any((b) => b.inflate(9).contains(d.localPosition))) {
-                          Haptics.select();
+                          Haptics.selection();
                           widget.pick(i);
                           return;
                         }

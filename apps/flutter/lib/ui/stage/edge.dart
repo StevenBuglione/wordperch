@@ -202,7 +202,7 @@ class _EdgePictureState extends State<EdgePicture>
     final before = held;
     if (before == null ||
         layout.slices[before].chapter != layout.slices[next].chapter) {
-      Haptics.select();
+      Haptics.selection();
     }
     setState(() => held = next);
     _aim(

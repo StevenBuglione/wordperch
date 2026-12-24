@@ -45,7 +45,7 @@ class Tide extends StatelessWidget {
                     .round()
                     .clamp(1, place);
                 if (next == chapter) return;
-                Haptics.select();
+                Haptics.selection();
                 move(next);
               }
 

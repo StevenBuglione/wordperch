@@ -55,7 +55,7 @@ class _ConnectSheetState extends State<ConnectSheet> {
       unawaited(closeProvider());
     }
     if (flow.step == ConnectionStep.connected && closing == null) {
-      Haptics.commit();
+      Haptics.success();
       closing = Timer(const Duration(milliseconds: 1600), () {
         if (mounted && ModalRoute.isCurrentOf(context) == true) {
           Navigator.pop(context);
@@ -68,7 +68,7 @@ class _ConnectSheetState extends State<ConnectSheet> {
   Future<void> copy(String code) async {
     try {
       await Clipboard.setData(ClipboardData(text: code));
-      Haptics.select();
+      Haptics.set();
       if (mounted) toast(context, context.words.optionsAiCopied);
     } on Object catch (_) {
       if (mounted) toast(context, context.words.clientCouldnTCopyTheCode);

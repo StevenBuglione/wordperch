@@ -70,7 +70,7 @@ class _InkPageState extends State<InkPage> with SingleTickerProviderStateMixin {
       }
     }
     if (hits.isEmpty) return setState(() => ink = []);
-    Haptics.commit();
+    Haptics.set();
     setState(
       () => found = [TextRange(start: hits.first.start, end: hits.last.end)],
     );
@@ -279,7 +279,7 @@ class _SketchPadState extends State<SketchPad>
       if (from < 0 || to < 0 || from == to) return setState(() {});
       shapes.add(_Shape(raw, box.center, 0, '', from, to));
     }
-    Haptics.commit();
+    Haptics.set();
     setState(() {});
     tidy.forward(from: 0);
   }

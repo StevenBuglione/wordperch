@@ -133,7 +133,7 @@ class _AdminEntrance extends State<AdminEntrance> {
 
   void enter() {
     if (!mounted) return;
-    Haptics.commit();
+    Haptics.success();
     widget.entered();
   }
 

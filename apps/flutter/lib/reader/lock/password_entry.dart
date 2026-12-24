@@ -59,7 +59,7 @@ class PasswordEntryState extends State<PasswordEntry> {
 
   void _digit(String value) {
     if (_closed || digits.length >= 6) return;
-    Haptics.select();
+    Haptics.press();
     setState(() => digits += value);
     if (digits.length == 6) widget.entered(digits);
   }
