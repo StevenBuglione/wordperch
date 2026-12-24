@@ -405,6 +405,24 @@ it doesn't have. By default it asks Google. WordPerch's reader asks its own serv
 - **After a Flutter upgrade.** The engine's list of files changes with the SDK, and `tools/dev/flutter-reader` stops when
   it no longer matches. Run `tools/letters/table.py write FLUTTER_ROOT` and commit `tools/letters/table.txt`.
 
+## Italics and code letters
+
+Inter and Newsreader each have a true italic, and code is set in JetBrains Mono. `pubspec.yaml` lists all three, so phones
+and TVs have them from the start. Their licences are on the open-source licences page (`lib/reader/licences.dart`).
+
+A browser would download 1.6 MB more before its first page. `tool/late_letters.py` therefore takes the three out of the
+built `FontManifest.json`, and `lib/data/late_letters.dart` brings them later.
+
+- **When.** They download once the opening is over and the browser is idle, or as soon as a chapter with italics opens.
+- **Without a jump.** New letters lay the text out again. They join only while nothing moves and no slanted or code words
+  are on screen (`lib/reader/letters_shown.dart`).
+- **Slow connections.** A chapter waits up to 0.7 seconds for its italics. After that it keeps slanted upright letters,
+  and the true ones join with the next chapter or when the book closes.
+- **Line height.** An italic or code word never moves its line. JetBrains Mono is taller than Inter, so `codeType` sets a
+  lower line height for it. `test/letters_test.dart` checks each size in use.
+
+A page break depends on these letters. Anything that stores measured pages must include the letters in its key.
+
 ## Reader fonts
 
 Settings → Reading → Your fonts manages the signed-in reader’s typefaces. The book’s Display menu applies the same family to that book. Flutter resolves the existing family and file IDs after a rename and uses Newsreader when the selected face is gone. Paired displays can read the linked account’s fonts, with no upload or local retention. Personal devices verify the byte count and digest before using a server or saved face.

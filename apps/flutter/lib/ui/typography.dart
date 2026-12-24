@@ -52,7 +52,7 @@ const codeFamily = 'JetBrains Mono';
 const _codeSize = .9, _codeRise = .87;
 
 TextStyle codeType(TextStyle around) {
-  final weight = (around.fontWeight?.value ?? 400).clamp(400, 800);
+  final weight = (around.fontWeight?.value ?? 400).clamp(500, 800);
   return around.copyWith(
     fontFamily: codeFamily,
     fontFamilyFallback: const ['Inter'],

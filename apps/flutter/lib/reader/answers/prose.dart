@@ -414,7 +414,7 @@ class ProseSetter {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: Text(code, style: codeType(look.cell)),
+        child: Text(code, style: codeType(look.cell).copyWith(height: 1.5)),
       ),
     );
   }
