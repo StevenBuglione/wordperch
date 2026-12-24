@@ -1,3 +1,4 @@
+import '../adding/open.dart' show forgetAddingFiles;
 import '../admin_door.dart';
 import '../api.dart';
 import '../api/calls.g.dart';
@@ -13,6 +14,7 @@ Future<bool> leaveIfSignedOutRemotely(
   QueueStore? Function() store = platformStore,
   BookFiles Function() files = platformFiles,
   AdminDoor? door,
+  Future<void> Function() adding = forgetAddingFiles,
 }) async {
   if (api.isDisplay) return false;
   final SessionStatus state;
@@ -36,6 +38,7 @@ Future<bool> leaveIfSignedOutRemotely(
           files(),
           ownerKey(api.server, reader, display: false),
         ).erase();
+        await adding();
       }
     }
   } on Object catch (_) {

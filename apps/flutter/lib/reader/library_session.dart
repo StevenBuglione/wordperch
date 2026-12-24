@@ -4,6 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';
+import '../data/adding/door.dart';
+import '../data/adding/open.dart';
+import '../data/adding/queue.dart';
 import '../data/alerts/alerts.dart';
 import '../data/answer_saves.dart';
 import '../data/api.dart';
@@ -187,6 +190,7 @@ class LibrarySession extends ChangeNotifier {
     if (_disposed) return;
     hasOpenedBook = true;
     readingSpot.value = spot;
+    if (spot != null) unawaited(_adding?.opened(spot.book.id));
   }
 
   Future<void> _shelve(Discovery home) async {
@@ -270,6 +274,21 @@ class LibrarySession extends ChangeNotifier {
   }
 
   Future<bool> get admin => access.administers;
+  AddingQueue? _adding;
+  AddingQueue? get adding => _adding;
+
+  void takeBooks(AddingQueue queue) {
+    if (_disposed || _adding != null) return queue.dispose();
+    _adding = queue;
+    unawaited(queue.start());
+    notifyListeners();
+  }
+
+  void openDoor(AddingDoor door) {
+    if (_disposed || offline || api.isDisplay || _adding != null) return;
+    takeBooks(openAdding(api, reader.id, door, arrived: refresh));
+  }
+
   bool _disposed = false;
   final _ways = <String, Future<ReadingWay>>{};
   ({String book, ReadingWay way})? _returning;
@@ -334,6 +353,7 @@ class LibrarySession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _adding?.dispose();
     music.dispose();
     _focusProfile?.dispose();
     readingSpot.dispose();

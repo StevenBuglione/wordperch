@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../ui/adaptive.dart';
+import '../adding/above.dart';
+import '../adding/desk.dart';
 import '../front/library_page.dart';
 import '../library_grid.dart';
 import '../library_session.dart';
@@ -49,7 +51,7 @@ class LibraryTab extends StatelessWidget {
             child: HeroMode(
               enabled: !route.searching,
               child: displayOf(context).mobile && !displayOf(context).short
-                  ? FrontLibrary(session, open, read: read)
+                  ? _PhoneLibrary(session, open, read)
                   : LibraryGrid(session, open, read: read),
             ),
           ),
@@ -70,5 +72,34 @@ class LibraryTab extends StatelessWidget {
           visit: visit,
         ),
     ],
+  );
+}
+
+class _PhoneLibrary extends StatelessWidget {
+  const _PhoneLibrary(this.session, this.open, this.read);
+  final LibrarySession session;
+  final BookAction open, read;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session,
+    builder: (context, _) {
+      final queue = session.adding;
+      if (queue == null) return FrontLibrary(session, open, read: read);
+      final desk = AddingDesk(session, queue, open, read);
+      return ListenableBuilder(
+        listenable: queue,
+        builder: (context, _) {
+          final cards = queue.cards;
+          return FrontLibrary(
+            session,
+            open,
+            read: read,
+            above: cards.isEmpty ? null : ArrivalsAbove(desk, cards),
+            add: queue.mayAdd ? () => desk.add(context) : null,
+          );
+        },
+      );
+    },
   );
 }

@@ -1,0 +1,96 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/adding/files.dart';
+import '../../data/adding/queue.dart';
+import '../../domain/arrival.dart';
+import '../admin/common.dart' show confirm;
+import '../collection_chrome.dart';
+import '../collection_page.dart';
+import '../components.dart';
+import '../i18n/language.dart';
+import '../library_session.dart';
+import '../shelves.dart';
+import 'details.dart';
+import 'words.dart';
+
+class AddingDesk {
+  const AddingDesk(this.session, this.queue, this.open, this.read);
+  AddingDesk.inBook(this.session, this.queue) : open = _stay, read = _stay;
+  static void _stay(Object _) {}
+  final LibrarySession session;
+  final AddingQueue queue;
+  final BookAction open, read;
+
+  void add(BuildContext context) => unawaited(attempt(context, queue.choose));
+
+  void readBook(BuildContext context, NewBook book) => unawaited(
+    attempt(context, () async {
+      final found = await session.catalog.book(book.id);
+      if (!context.mounted) return;
+      unawaited(queue.opened(book.id));
+      read(found);
+    }),
+  );
+
+  void follow(BuildContext context, Said line) {
+    if (line.leads case final place?) {
+      unawaited(showGroup(context, session, open, place.type, place.id));
+    }
+  }
+
+  void undo(BuildContext context, Arrival arrival) =>
+      unawaited(attempt(context, () => queue.undo(arrival.key)));
+
+  void share(BuildContext context, Arrival arrival, {required bool everyone}) =>
+      unawaited(
+        attempt(context, () => queue.show(arrival.key, everyone: everyone)),
+      );
+
+  void tryAgain(BuildContext context, Arrival arrival) => unawaited(
+    attempt(context, () async {
+      if (queue.holds(arrival.key)) return queue.retry(arrival.key);
+      final file = await _one();
+      if (file != null) await queue.retry(arrival.key, file);
+    }),
+  );
+
+  void goOn(BuildContext context, Arrival arrival) => unawaited(
+    attempt(context, () async {
+      final file = await _one();
+      if (file == null || await queue.resume(arrival.key, file)) return;
+      if (context.mounted) {
+        toast(context, context.words.addingOtherFile(arrival.file));
+      }
+    }),
+  );
+
+  Future<AddingFile?> _one() async =>
+      (await queue.files.choose(several: false)).firstOrNull;
+
+  Future<bool> remove(BuildContext context, Arrival arrival) async {
+    final words = context.words;
+    final sure = await confirm(
+      context,
+      words.addingRemoveAsk(arrival.book?.title ?? arrival.name),
+      arrival.private ? words.addingRemoveYours : words.addingRemoveShared,
+      words.commonRemove,
+      destructive: true,
+    );
+    if (!sure || !context.mounted) return false;
+    return attempt(context, () => queue.remove(arrival.key));
+  }
+
+  void details(BuildContext context, Arrival arrival) => unawaited(
+    showPage<void>(
+      context,
+      CollectionDock.browse(context, AddedDetailsPage(this, arrival.key)),
+      location: ReaderLocation([
+        'library',
+        'details',
+        arrival.book?.id ?? '',
+      ], context.words.addingDetails),
+    ),
+  );
+}

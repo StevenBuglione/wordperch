@@ -133,6 +133,16 @@ Our shader is under 150 lines and has no dependency to keep up with. `flutter te
 
 A layer that is clipped and then faded has its own origin, and a shader sees positions from that origin. `BentGlassLayer` works the origin out from the clips above it. Without this the glass vanishes while a page fades in.
 
+## Adding books from a phone
+
+Books someone adds (#374) go through one queue, [AddingQueue](../../apps/flutter/lib/data/adding/queue.dart). The rules and words it works with are in [arrival.dart](../../apps/flutter/lib/domain/arrival.dart), and the screens in [lib/reader/adding](../../apps/flutter/lib/reader/adding).
+
+- The queue sends two books at a time in parts of 1 MB, or smaller if the server asks. After a break it goes on where the server says it is. A server out of reach is asked again after 2, 4, 8, 16 and then every 30 seconds.
+- A phone keeps a copy of a chosen file until its book is on the shelf, in a folder of the reader who chose it. A closed app goes on with that copy. A browser can't keep one, so the same file has to be chosen again. Signing out from elsewhere or starting over deletes the copies.
+- Books chosen together share a key, `wp-<name>-<index>-<attempt>`. The server returns it, so the app finds the group again after a restart.
+- Only the cards still shown are remembered on the device, under `adding.shown.<reader>`. New stored names must also be allowed in `AppDelegate.swift` and `MainActivity.java`.
+- [AddingDoor](../../apps/flutter/lib/data/adding/door.dart) is what the queue needs from a server. The tests use a stand-in, [adding_door.dart](../../apps/flutter/test/support/adding_door.dart).
+
 ## The phone's bottom bar
 
 The bar follows the one iPhone apps get from the system: a capsule with Home, Library, Chats and Notebook, a separate Search circle, and the book being read in a capsule above both. The sizes were measured from a native SwiftUI sample on a 402 by 874 point screen, open and folded, and `test/domain/phone_tab_places_test.dart` keeps every piece within one point of them.
