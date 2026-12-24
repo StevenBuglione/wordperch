@@ -13,6 +13,7 @@ import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
 import 'listening_guide.dart';
+import 'page_toned.dart';
 import 'phone_book_panel.dart';
 import 'phone_listening_guide.dart';
 import 'phone_xray_list.dart';
@@ -50,7 +51,10 @@ Future<void> openXray(
         )
       : listening == null
       ? phone
-            ? await showBookPanel<XrayTarget>(context, guide)
+            ? await showBookPanel<XrayTarget>(
+                context,
+                PageToned(reader, child: guide),
+              )
             : await showPanel<XrayTarget>(context, guide)
       : phone
       ? await Navigator.of(context).push(

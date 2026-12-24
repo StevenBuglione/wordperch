@@ -67,10 +67,11 @@ class ClearRoom {
     Iterable<Rect> parts, {
     required double top,
     required double bottom,
-    required double width,
+    required double left,
+    required double right,
   }) {
     const margin = (cornerReach - cornerOrb) / 2;
-    final room = Rect.fromLTRB(4, top, width - 4, bottom);
+    final room = Rect.fromLTRB(left, top, right, bottom);
     final rising = wanted.center.dy > (top + bottom) / 2;
     return _slide(wanted, kept, top, bottom, rising: rising) ??
         _slide(wanted, kept, top, bottom, rising: !rising) ??

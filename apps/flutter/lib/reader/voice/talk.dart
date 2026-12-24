@@ -24,11 +24,20 @@ import 'status.dart';
 
 export 'scope.dart' show VoiceScope;
 
-Future<VoiceDesk?> voiceDesk(LibrarySession session) async {
+Future<VoiceDesk?> openVoices(LibrarySession session) async {
   if (session.offline || session.api.isDisplay || !session.reader.canAsk) {
     return null;
   }
   return VoiceDesk.open(session.api, session.reader.id);
+}
+
+Future<VoiceDesk?> voiceDesk(LibrarySession session) async {
+  try {
+    final desk = await openVoices(session);
+    return desk != null && desk.offer.offered ? desk : null;
+  } on Object catch (_) {
+    return null;
+  }
 }
 
 Future<void> talkHere(

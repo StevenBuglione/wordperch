@@ -12,6 +12,7 @@ struct FlutterError {
 
 final class PlaybackGap {
   static let shared = PlaybackGap()
+  func open() {}
   func close() {}
 }
 

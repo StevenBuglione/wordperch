@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/voice_agents.dart';
 import '../../kit.dart';
 import '../../ui/cover_tint.dart';
+import '../../ui/faded_glass.dart';
 import '../../ui/haptics.dart';
 import '../composer/book_tint.dart';
 import '../i18n/language.dart';
@@ -30,6 +31,7 @@ String liveStatus(ReaderStrings words, LiveTalk live) => switch (live.phase) {
   LivePhase.listening || LivePhase.thinking when live.stage.reading != null =>
     words.liveReading(live.stage.reading),
   LivePhase.connecting => words.composerConnecting,
+  LivePhase.listening when live.state?.missed ?? false => words.voiceMissed,
   LivePhase.listening => words.composerLiveListening,
   LivePhase.thinking => words.composerThinking,
   LivePhase.speaking => words.composerSpeaking,
@@ -282,10 +284,12 @@ class _LiveStageState extends State<LiveStage>
   }
 
   Rect _resting(Size size, EdgeInsets padding) {
+    const halo = (cornerReach - cornerOrb) / 2;
+    final (left, right) = (padding.left - halo, padding.right - halo);
     final area = Rect.fromLTRB(
-      14,
+      math.max(14, left),
       padding.top + 58,
-      size.width - 14,
+      size.width - math.max(14, right),
       size.height - math.max(padding.bottom, 12) - 128,
     );
     final at = held;
@@ -296,7 +300,8 @@ class _LiveStageState extends State<LiveStage>
       parts,
       top: padding.top,
       bottom: size.height - padding.bottom,
-      width: size.width,
+      left: math.max(4, left),
+      right: size.width - math.max(4, right),
     );
   }
 
@@ -421,7 +426,8 @@ class _LiveStageState extends State<LiveStage>
   String? _problem(BuildContext context) => switch (talk.problem) {
     LiveProblem.microphone => context.words.composerMicDenied,
     LiveProblem.unopened => context.words.composerMicFailed,
-    LiveProblem.dropped => context.words.composerLost,
+    LiveProblem.dropped =>
+      talk.stopped(context.words) ?? context.words.composerLost,
     LiveProblem.refused =>
       talk.refusal(context.words) ?? context.words.composerLost,
     _ => null,
@@ -483,6 +489,7 @@ class _LiveStageState extends State<LiveStage>
                         fit: StackFit.expand,
                         children: [...before, ?now],
                       ),
+                      transitionBuilder: FadedGlass.between,
                       child: choosing
                           ? _voices(context, orb, top, bottom, shown)
                           : LiveArea(talk, (
@@ -552,39 +559,43 @@ class _LiveStageState extends State<LiveStage>
     double top,
     double bottom,
     Animation<double> shown,
-  ) => FadeTransition(
+  ) => KeyedSubtree(
     key: const ValueKey('voices'),
-    opacity: shown,
-    child: Stack(
-      children: [
-        Positioned(
-          top: top + 52,
-          left: 0,
-          right: 0,
-          bottom: bottom,
-          child: switch (agreeing) {
-            final agent? => Padding(
-              padding: EdgeInsets.only(top: orb.bottom + 14 - top - 52),
-              child: LiveAgreement(
-                talk,
-                agent,
-                () => setState(() => agreeing = null),
+    child: FadedGlass.over(
+      shown,
+      Stack(
+        children: [
+          Positioned(
+            top: top + 52,
+            left: 0,
+            right: 0,
+            bottom: bottom,
+            child: switch (agreeing) {
+              final agent? => Padding(
+                padding: EdgeInsets.only(top: orb.bottom + 14 - top - 52),
+                child: LiveAgreement(
+                  talk,
+                  agent,
+                  () => setState(() => agreeing = null),
+                ),
               ),
-            ),
-            null => LiveVoices(
-              talk,
-              above: orb.bottom + 30 - top - 52,
-              feel: (level, {required waiting}) {
-                sample = level;
-                fetching = waiting;
-              },
-              start: () => _leaveVoices(agreed: true),
-              agree: (agent) => setState(() => agreeing = agent),
-            ),
-          },
-        ),
-        Positioned(top: top, left: 20, right: 20, child: _choosing(context)),
-      ],
+              null => BesideGlass(
+                LiveVoices(
+                  talk,
+                  above: orb.bottom + 30 - top - 52,
+                  feel: (level, {required waiting}) {
+                    sample = level;
+                    fetching = waiting;
+                  },
+                  start: () => _leaveVoices(agreed: true),
+                  agree: (agent) => setState(() => agreeing = agent),
+                ),
+              ),
+            },
+          ),
+          Positioned(top: top, left: 20, right: 20, child: _choosing(context)),
+        ],
+      ),
     ),
   );
 
@@ -608,11 +619,13 @@ class _LiveStageState extends State<LiveStage>
             ),
             Expanded(
               child: Center(
-                child: text(
-                  context.words.composerYourVoice,
-                  17,
-                  weight: FontWeight.w600,
-                  tracking: -.3,
+                child: BesideGlass(
+                  text(
+                    context.words.composerYourVoice,
+                    17,
+                    weight: FontWeight.w600,
+                    tracking: -.3,
+                  ),
                 ),
               ),
             ),

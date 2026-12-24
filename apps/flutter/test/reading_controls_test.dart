@@ -6,6 +6,7 @@ import 'package:wordperch_playground/reader/chapter_scroll.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/ui/clear_top.dart';
+import 'package:wordperch_playground/ui/faded_glass.dart';
 import 'package:wordperch_playground/ui/phone_clock.dart';
 
 import 'support/page_measure.dart';
@@ -74,10 +75,10 @@ class _Reading {
       expect(button, controls ? findsWidgets : findsNothing, reason: name);
       for (final fade
           in find
-              .ancestor(of: _named(name), matching: find.byType(FadeTransition))
+              .ancestor(of: _named(name), matching: find.byType(FadedGlass))
               .evaluate()
               .take(1)) {
-        final opacity = (fade.widget as FadeTransition).opacity.value;
+        final opacity = (fade.widget as FadedGlass).shown;
         expect(opacity, controls ? 1 : 0, reason: name);
       }
     }

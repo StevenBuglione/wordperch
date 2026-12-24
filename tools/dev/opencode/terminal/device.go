@@ -15,8 +15,8 @@ const (
 	// rather than making every later word late.
 	mostWaiting = 400 * time.Millisecond
 	// How much of the reader's voice is collected before it is handed on, so that an uneven network doesn't cut holes
-	// into words.
-	cushion = 40 * time.Millisecond
+	// into words. It holds almost two of the browser's pieces of 43 ms, so one that comes 40 ms late leaves no hole.
+	cushion = 80 * time.Millisecond
 	// How long the speaker must be still before the program counts as having finished talking.
 	pause = 350 * time.Millisecond
 	// The most sound one message carries.

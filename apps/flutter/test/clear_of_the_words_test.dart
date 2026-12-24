@@ -74,6 +74,12 @@ void clear(Size screen, String state) {
   Finder on(Type kind) =>
       find.descendant(of: page, matching: find.byType(kind));
   final whole = Offset.zero & screen;
+  final island = edges(screen);
+  expect(
+    orb.left >= island.left && orb.right <= screen.width - island.right,
+    isTrue,
+    reason: '$state: the orb $orb is under the edge of the screen',
+  );
   final others = [
     ...texts(page, outside: find.byType(PageBody)),
     for (final bar in on(PageTimeline).evaluate())
@@ -209,8 +215,8 @@ void main() {
           await evening.minimise();
           await evening.showBars();
           for (final corner in [
-            Alignment.topRight,
             Alignment.topLeft,
+            Alignment.topRight,
             Alignment.bottomLeft,
             Alignment.bottomRight,
           ]) {

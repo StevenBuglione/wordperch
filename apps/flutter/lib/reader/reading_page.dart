@@ -168,7 +168,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   late final talkDesk = voiceDesk(widget.session);
   VoiceDesk? _desk;
   ChatHub? _chat;
-  bool _speakable = false, _resumes = false;
+  bool _speakable = true, _starting = false, _resumes = false;
 
   ChatHub? chatIn(ReadingSession r) {
     final session = widget.session;
@@ -187,7 +187,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   }
 
   void _voiced() {
-    final now = _chat?.live.ready ?? false;
+    final now = _chat?.live.mayTalk ?? false;
     if (!mounted || now == _speakable) return;
     setState(() => _speakable = now);
   }
@@ -247,10 +247,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   VoidCallback? talkingIn(ReadingSession r) {
     if (newChatOn(context)) {
       return switch (chatIn(r)) {
-        final hub? when _speakable => () {
-          r.pause();
-          hub.talk();
-        },
+        final hub? when hub.live.mayTalk => () => unawaited(_talk(r, hub)),
         _ => null,
       };
     }
@@ -265,6 +262,17 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       ),
       _ => null,
     };
+  }
+
+  Future<void> _talk(ReadingSession r, ChatHub hub) async {
+    if (_starting) return;
+    _starting = true;
+    final ready = hub.live.ready || await hub.live.settled();
+    _starting = false;
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+    if (!ready) return toast(context, hub.live.whyNot(context.words));
+    r.pause();
+    hub.talk();
   }
 
   Future<void> talked(VoiceDeeds? deeds) async {

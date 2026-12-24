@@ -3,9 +3,9 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use super::{
     VoiceAction, VoiceAnswer, VoiceAt, VoiceCancel, VoiceChooseReplies, VoiceConfirm, VoiceConnected, VoiceDenied,
-    VoiceDropped, VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceMute, VoiceOpen, VoiceOutcome, VoicePerformed,
-    VoicePlayed, VoiceQuestion, VoiceSaved, VoiceShow, VoiceSpeaking, VoiceSpeech, VoiceStep, VoiceStopped, VoiceText,
-    VoiceThinking, VoiceTouch, VoiceUnclear, VoiceWorking,
+    VoiceDropped, VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceMissed, VoiceMute, VoiceOpen, VoiceOutcome,
+    VoicePerformed, VoicePlayed, VoiceQuestion, VoiceSaved, VoiceShow, VoiceSpeaking, VoiceSpeech, VoiceStep,
+    VoiceStopped, VoiceText, VoiceThinking, VoiceTouch, VoiceUnclear, VoiceWorking,
 };
 use crate::wire::{Registry, Value, Wire, tagged};
 
@@ -60,6 +60,7 @@ voice_union! {
     VoiceServerMessage {
         "connected" => Connected(VoiceConnected),
         "heard" => Heard(VoiceHeard),
+        "missed" => Missed(VoiceMissed),
         "answer" => Answer(VoiceAnswer),
         "speaking" => Speaking(VoiceSpeaking),
         "stopped" => Stopped(VoiceStopped),

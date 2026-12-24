@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,7 +47,8 @@ void main() {
   test('A title is centred when that clears the buttons', () {
     expect(titleStart(362, 0, 54, 80), 141);
     expect(titleStart(362, 0, 156, 92), 0);
-    expect(titleStart(362, 54, 120, 160), 54);
+    expect(titleStart(362, 54, 120, 160), 68);
+    expect(titleStart(362, 56, 124, 182), 56);
     expect(titleStart(362, 54, 101, 160), 101);
   });
 
@@ -172,15 +175,21 @@ void main() {
               final fits = buttons.every(
                 (b) => !centred.inflate(13).overlaps(b),
               );
-              final leading = buttons
+              final before = buttons
                   .where((b) => b.right <= place.left)
-                  .fold(whole.left, (at, b) => b.right + 10);
+                  .fold<double?>(null, (_, b) => b.right);
+              final after = buttons
+                  .where((b) => b.left >= place.right)
+                  .fold(whole.right, (at, b) => math.min(at, b.left));
+              final between = before == null
+                  ? whole.left
+                  : (before + after - place.width) / 2;
               if (fits) {
                 expect(place.center.dx, closeTo(whole.center.dx, 1));
               } else {
                 expect(
                   place.left,
-                  anyOf(closeTo(leading, 1), closeTo(centred.left, 1)),
+                  anyOf(closeTo(between, 1), closeTo(centred.left, 1)),
                 );
               }
             },

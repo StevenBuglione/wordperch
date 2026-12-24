@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/faded_glass.dart';
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 
@@ -112,10 +113,10 @@ class ReturnToFilter extends StatelessWidget {
             excluding: !visible,
             child: IgnorePointer(
               ignoring: !visible,
-              child: AnimatedOpacity(
+              child: FadedGlass.towards(
+                visible ? 1 : 0,
                 duration: motion(context, 160),
-                opacity: visible ? 1 : 0,
-                child: child,
+                child: child!,
               ),
             ),
           );

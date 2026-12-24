@@ -279,3 +279,201 @@ fn only_a_waiting_or_running_backup_is_masked() {
         open_backup(&listed("failed", 1)).body
     );
 }
+
+const PERIOD: u64 = 60;
+
+fn counted(limit: u64, replies: &[(u64, u64)]) -> Vec<Exchange> {
+    let reply = |(remaining, reset): &(u64, u64)| {
+        let numbers = [limit, *remaining, *reset].map(|n| n.to_string());
+        let mut e = exchange(&[
+            ("x-ratelimit-limit", &numbers[0]),
+            ("x-ratelimit-remaining", &numbers[1]),
+            ("x-ratelimit-reset", &numbers[2]),
+        ]);
+        e.target = "/api/v2/pairings".into();
+        e
+    };
+    replies.iter().map(reply).collect()
+}
+
+fn told(a: &[Exchange], b: &[Exchange]) -> Vec<String> {
+    let one_way = exchanges(a, b, &mut ids(), &mut ids());
+    let other_way = exchanges(b, a, &mut ids(), &mut ids());
+    assert_eq!(one_way.len(), other_way.len(), "{one_way:?} {other_way:?}");
+    one_way.into_iter().map(|difference| difference.what).collect()
+}
+
+#[test]
+fn a_window_that_ends_on_one_server_only_is_no_difference() {
+    let stays = counted(
+        180,
+        &[
+            (118, 1000),
+            (117, 1000),
+            (116, 1000),
+            (115, 1000),
+            (179, 1090),
+            (178, 1090),
+        ],
+    );
+    let ends = counted(
+        180,
+        &[
+            (118, 990),
+            (179, 1050),
+            (178, 1050),
+            (177, 1050),
+            (176, 1050),
+            (175, 1050),
+        ],
+    );
+    let found = told(&stays, &ends);
+    assert!(found.is_empty(), "{found:?}");
+    let next = counted(
+        180,
+        &[
+            (118, 990),
+            (179, 1050),
+            (178, 1050),
+            (177, 1050),
+            (179, 1110),
+            (178, 1110),
+        ],
+    );
+    let found = told(&stays, &next);
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
+fn a_real_change_in_what_is_left_is_still_found() {
+    let kept = counted(180, &[(118, 1000), (117, 1000), (116, 1000)]);
+    for (why, changed) in [
+        (
+            "another count in the first window",
+            counted(180, &[(117, 1000), (116, 1000), (115, 1000)]),
+        ),
+        (
+            "a request that costs two",
+            counted(180, &[(118, 1000), (116, 1000), (115, 1000)]),
+        ),
+        (
+            "one that costs two in a new window",
+            counted(180, &[(118, 990), (179, 990 + PERIOD), (177, 990 + PERIOD)]),
+        ),
+        (
+            "one that costs nothing",
+            counted(180, &[(118, 990), (179, 990 + PERIOD), (179, 990 + PERIOD)]),
+        ),
+        (
+            "a new window that isn't full",
+            counted(180, &[(118, 990), (150, 990 + PERIOD), (149, 990 + PERIOD)]),
+        ),
+        (
+            "a window that ends early",
+            counted(180, &[(118, 990), (179, 990 + PERIOD / 2), (178, 990 + PERIOD / 2)]),
+        ),
+    ] {
+        assert!(!told(&kept, &changed).is_empty(), "{why}");
+    }
+    let both_new = counted(180, &[(118, 1000), (179, 1000 + PERIOD)]);
+    let half_new = counted(180, &[(118, 1000), (90, 1000 + PERIOD)]);
+    assert!(
+        !told(&both_new, &half_new).is_empty(),
+        "a full window beside a half one"
+    );
+}
+
+#[test]
+fn another_limit_is_found_in_any_window() {
+    let kept = counted(180, &[(118, 1000), (117, 1000)]);
+    let raised = counted(200, &[(118, 990), (199, 990 + PERIOD)]);
+    let found = told(&kept, &raised);
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert!(found.iter().all(|what| what.contains("x-ratelimit-limit")), "{found:?}");
+}
+
+fn listed(scenario: &str, target: &str, body: Value) -> Exchange {
+    Exchange {
+        scenario: scenario.to_owned(),
+        method: "GET".to_owned(),
+        target: target.to_owned(),
+        operation: None,
+        status: 200,
+        headers: Vec::new(),
+        body: Some(body),
+        raw: None,
+        problems: Vec::new(),
+    }
+}
+
+fn uuid(side: u32, n: u32) -> String {
+    format!("{side:08x}-0000-4000-8000-{n:012x}")
+}
+
+fn job(id: &str, title: &str) -> Value {
+    json!({"id": id, "kind": "catalog_sync", "title": title})
+}
+
+fn run_with_an_extra_job(side: u32, extra: bool) -> Recording {
+    let extra_job = extra.then(|| job(&uuid(side, 900), "An extra sync"));
+    let jobs: Vec<Value> = extra_job.into_iter().chain([job(&uuid(side, 1), "Sync")]).collect();
+    let mut exchanges = vec![listed("jobs", "/api/v2/admin/jobs", json!({"jobs": jobs}))];
+    for n in 2..200 {
+        let id = uuid(side, n);
+        exchanges.push(listed("keys", "/api/v2/admin/keys", json!({"id": id})));
+        exchanges.push(listed(
+            "keys",
+            &format!("/api/v2/admin/keys/{id}"),
+            json!({"sync": uuid(side, 1)}),
+        ));
+    }
+    let rows = |items: &[Value]| items.iter().filter_map(Value::as_object).cloned().collect::<Vec<_>>();
+    let unseen: Vec<Value> = (300..320).map(|n| json!({"id": uuid(side, n)})).collect();
+    Recording {
+        server: format!("rust-{side}"),
+        exchanges,
+        database: [
+            ("server_job".to_owned(), rows(&jobs)),
+            ("z_later".to_owned(), rows(&unseen)),
+        ]
+        .into(),
+    }
+}
+
+#[test]
+fn one_extra_job_is_said_where_it_is_and_nothing_follows_from_it() {
+    let (with, without) = (run_with_an_extra_job(1, true), run_with_an_extra_job(2, false));
+    let found: Vec<String> = recordings(&with, &without, 5).into_iter().map(|d| d.what).collect();
+    assert_eq!(found.len(), 2, "{found:#?}");
+    assert!(
+        found[0].contains("/jobs (2 items vs 1; only the first has") && found[0].contains("An extra sync"),
+        "{found:#?}"
+    );
+    assert!(
+        found[1].contains("server_job: only the first server has") && found[1].contains("An extra sync"),
+        "{found:#?}"
+    );
+    let same = recordings(&run_with_an_extra_job(1, false), &without, 5);
+    assert!(same.is_empty(), "{same:#?}");
+}
+
+#[test]
+fn an_id_that_points_elsewhere_is_still_found_after_a_difference() {
+    let run = |side: u32, extra: bool, wrong: bool| {
+        let mut run = run_with_an_extra_job(side, extra);
+        let last = uuid(side, if wrong { 150 } else { 151 });
+        run.exchanges
+            .push(listed("last", "/api/v2/me", json!({"current": last})));
+        run
+    };
+    let found: Vec<String> = exchanges(
+        &run(1, true, false).exchanges,
+        &run(2, false, true).exchanges,
+        &mut ids(),
+        &mut ids(),
+    )
+    .into_iter()
+    .map(|d| d.scenario)
+    .collect();
+    assert_eq!(found, ["jobs", "last"]);
+}

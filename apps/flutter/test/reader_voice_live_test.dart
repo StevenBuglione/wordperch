@@ -6,15 +6,18 @@ import 'package:wordperch_playground/data/api.dart' show Json;
 import 'package:wordperch_playground/data/voice_agents.dart';
 import 'package:wordperch_playground/domain/stage_event.dart';
 import 'package:wordperch_playground/domain/voice_playback.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/voice/audio.dart';
 import 'package:wordperch_playground/reader/voice/conversation.dart';
 import 'package:wordperch_playground/reader/voice/live.dart';
+import 'package:wordperch_playground/reader/voice/status.dart';
 import 'package:wordperch_playground/reader/voice/tones.dart';
 
 import 'support/voice.dart';
 
 const at = (bookId: 'book', href: 'chapter', offset: 4);
 const second = 48000;
+const w = ReaderStrings('en');
 
 VoiceAgentInfo agent({bool interrupts = true, bool typed = true}) =>
     VoiceAgentInfo(
@@ -456,6 +459,34 @@ void main() {
     final stopped = audio.stops;
     audio.rung!();
     expect(audio.stops, stopped + 1);
+  });
+
+  live('words nobody took as a turn are asked for again', (t) async {
+    await began(t);
+    wire().emit('missed');
+    await t.pump();
+    expect((state().phase, state().missed), (LivePhase.listening, true));
+    expect(talk.status(w), 'I didn’t catch that. Say it again.');
+    await speech(t, 1, 0);
+    expect(state().missed, isFalse);
+    talk.mute();
+    wire().emit('missed');
+    await t.pump();
+    expect(state().missed, isFalse, reason: 'nobody is listening');
+  });
+
+  live('a call that WordPerch ended says why', (t) async {
+    await began(t);
+    expect(talk.stopped(w), isNull);
+    wire().say({
+      'type': 'dropped',
+      'code': 'voice_not_allowed',
+      'reason': 'Stopped',
+    });
+    await t.pump();
+    expect(talk.status(w), contains('WordPerch stopped the call'));
+    await talk.start(at);
+    expect(talk.stopped(w), isNull);
   });
 
   test('the call sounds are short, soft and end in silence', () {

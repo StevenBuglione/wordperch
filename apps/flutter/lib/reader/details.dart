@@ -334,6 +334,7 @@ class _BookDetails extends State<BookDetails> {
                       height: kToolbarHeight,
                       child: BarRow(
                         height: kToolbarHeight,
+                        gap: 12,
                         leading: BookRoute.tools(
                           context,
                           GlassSurface(

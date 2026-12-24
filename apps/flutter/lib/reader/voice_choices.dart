@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/server_speech.dart';
 import '../domain/server_voice.dart';
 import '../kit.dart';
+import '../speech/retired_voices.dart';
 import '../speech/speaker.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
@@ -18,7 +19,9 @@ class VoiceChoices extends StatefulWidget {
 }
 
 class _VoicesState extends State<VoiceChoices> {
-  late final all = widget.player.speaker.voices();
+  late final all = widget.player.speaker.voices().then(
+    (voices) => offeredVoices(voices, chosen: widget.player.voice),
+  );
   int example = 0;
   String? speaking;
   String? message;

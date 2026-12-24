@@ -93,7 +93,8 @@ class PlacedTitle extends StatelessWidget {
 
 double titleStart(double width, double start, double end, double title) {
   final centred = (width - title) / 2;
-  return centred >= math.max(start, end) ? centred : start;
+  if (centred >= math.max(start, end)) return centred;
+  return start == 0 ? 0 : start + (width - start - end - title) / 2;
 }
 
 class _PlacedTitleLayout extends SingleChildLayoutDelegate {

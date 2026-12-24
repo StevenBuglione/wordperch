@@ -248,9 +248,10 @@ class BookCover extends StatelessWidget {
     this.book,
     this.height, {
     this.lifted = false,
+    this.dimmed = false,
     super.key,
   });
-  final bool lifted;
+  final bool lifted, dimmed;
   final LibrarySession session;
   final CatalogBook book;
   final double height;
@@ -298,6 +299,11 @@ class BookCover extends StatelessWidget {
                       Color(0x29000000),
                     ],
                   ),
+                )
+              : dimmed
+              ? BoxDecoration(
+                  color: const Color(0x59000000),
+                  borderRadius: radius,
                 )
               : null,
           child: CoverImage(

@@ -17,6 +17,7 @@ class SmallTitle extends StatelessWidget {
       color: Tones.of(context).barInk,
       lines: 1,
       optical: true,
+      align: TextAlign.center,
     ),
   );
 

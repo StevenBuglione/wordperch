@@ -5,7 +5,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'faded_glass.dart';
 import 'tones.dart';
 
 class Pane {
