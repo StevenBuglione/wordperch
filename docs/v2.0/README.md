@@ -9,6 +9,7 @@ WordPerch brings a household’s Kavita library to the screens people read on. E
 | Area | Current approach | Next verification |
 | --- | --- | --- |
 | [Reading experience](../tv-redesign/ux-lockdown-handoff.md) | One Flutter UI across touch, keyboard and remote, the browser reader included. | Check real touch, directional focus, screen readers and reduced motion on target devices. |
+| [Opening of the web reader](platform/web-opening.md) | The bird and its book while the web app loads: a picture in the page, scenes drawn in a worker, and warm-up in quiet moments (#386). | Safari on a real iPhone. |
 | [WordPerch accounts](platform/independent-accounts.md) | Invitations, recovery, local credentials, browser passkeys and linked OIDC. | Test keychains and handoff on target devices. |
 | [Roles and permissions](platform/permissions.md) | One account with an Admin or Reader role, decided by Cedar policies in one check. | A look at the role choice on a real phone. |
 | [Phone app lock](platform/app-lock.md) | An optional password, Face ID or fingerprint before the phone app opens. | Test Face ID, Touch ID, fingerprints and the app switcher on real phones. |

@@ -17,6 +17,8 @@ The page's own picture is used alone:
 
 The page remembers this in the browser under `wordperch.opening`, apart for a first visit and for later ones. With reduced motion, from the system or from WordPerch's settings, one still picture is shown.
 
+After a graphics error, "Try again" lets the app draw without the graphics chip. Every moving picture then takes time from the reader, so the opening and the bird on the sign-in page keep still, and nothing is warmed up.
+
 The security policy is unchanged. Everything comes from the reader's own server, and nothing is evaluated from text.
 
 ## The scenes
@@ -29,7 +31,7 @@ To add a scene, write its file, add its name to `SCENES` in `tool/openings.py` a
 
 ## Handing over to the app
 
-The app says at its start that it will end the opening ([web_opening.dart](../../../apps/flutter/lib/data/web_opening.dart)). [OpeningCurtain](../../../apps/flutter/lib/reader/opening_curtain.dart) ends it as soon as the first page has its content. The opening then fades for 200 ms, wherever the scene is, and the page can be used from the first moment of the fade.
+The app says at its start that it will end the opening ([web_opening.dart](../../../apps/flutter/lib/data/web_opening.dart)). [OpeningCurtain](../../../apps/flutter/lib/reader/opening_curtain.dart) ends it as soon as the first page has its content. The opening then fades for 120 ms, wherever the scene is, and the page can be used from the first moment of the fade.
 
 The app never waits more than two seconds after its first frame. If it says nothing, the page ends the opening itself three seconds after that frame. `wordperchOpening.done` is a promise that settles when the opening is gone.
 
@@ -37,4 +39,14 @@ On the sign-in page the scene first hurries to its end, because the bird stays w
 
 ## Getting things ready
 
-Nothing is warmed up under the opening. [QuietWarmUp](../../../apps/flutter/lib/reader/quiet_warm_up.dart) starts once Home is there and nothing has moved for 800 ms. It draws the steps of [warm_up.dart](../../../apps/flutter/lib/reader/warm_up.dart) behind the page, one at a time. A touch, a key or a scroll stops it at once, and it goes on after three quiet seconds. A step that fails or takes longer than 250 ms is skipped.
+Nothing is warmed up under the opening. [QuietWarmUp](../../../apps/flutter/lib/reader/quiet_warm_up.dart) starts once Home, or the page a link leads to, is there and nothing has moved for 800 ms. It takes the steps of [warm_up.dart](../../../apps/flutter/lib/reader/warm_up.dart) one at a time. A step does a small piece of its work each time, until nothing is left of it. A touch, a key or a scroll stops it at once, and it goes on after three quiet seconds. A step that fails or takes longer than 250 ms is skipped.
+
+A step stays in the list only if the first real use is faster with it, measured with and without it on the same quiet computer. Measured on 24 December 2026 with six first uses each, in Chromium 156 on an Intel UHD card at a load below 2, as the longest gap between two frames:
+
+| Step | First use without | First use with | |
+|---|---|---|---|
+| The glass menu's shaders | 64 ms | 17 ms | kept |
+| A sample of the Settings page | 163 ms | 152 ms | left out |
+| A sample of a book page | 60 ms | 64 ms | left out |
+
+Opening Settings and a book is slow because their pages are built then, and no sample can do that beforehand.

@@ -34,10 +34,9 @@ class _Page implements PageOpening {
   }
 }
 
-Widget _blank(BuildContext context, double along) => const Text('sample');
+Future<bool> _done() async => true;
 
-Widget _broken(BuildContext context, double along) =>
-    throw StateError('no such thing');
+Future<bool> _broken() async => throw StateError('no such thing');
 
 Widget _curtain(_Page page, Widget child, {bool signIn = false}) =>
     Directionality(
@@ -108,10 +107,7 @@ void main() {
   ) async {
     final page = _Page();
     await tester.pumpWidget(
-      _warming(page, const [
-        WarmStep.draw('one', _blank),
-        WarmStep.draw('two', _blank),
-      ]),
+      _warming(page, const [WarmStep('one', _done), WarmStep('two', _done)]),
     );
     await _pass(tester, 3000);
     expect(page.steps, isEmpty, reason: 'the opening is still there');
@@ -122,45 +118,43 @@ void main() {
     expect(page.steps, ['one'], reason: 'one step at a time');
     await _pass(tester, 500);
     expect(page.steps, ['one', 'two']);
-    expect(find.text('sample'), findsNothing);
   });
 
-  testWidgets('a touch stops warm-up at once and it goes on after a rest', (
+  testWidgets('a touch stops warm-up and it goes on after a rest', (
     tester,
   ) async {
     final page = _Page()..left.complete();
+    var runs = 0;
     await tester.pumpWidget(
-      _warming(page, const [WarmStep.draw('one', _blank, frames: 400)]),
+      _warming(page, [WarmStep('long', () async => ++runs == 1000)]),
     );
-    await _pass(tester, 850);
-    expect(find.text('sample'), findsOneWidget);
+    await _pass(tester, 1500);
+    expect(runs, greaterThan(2));
     await tester.tap(find.text('Home'));
-    await tester.pump();
-    expect(find.text('sample'), findsNothing);
-    await _pass(tester, 2500);
-    expect(find.text('sample'), findsNothing);
+    final before = runs;
+    await _pass(tester, 2800);
+    expect(runs, before);
     await _pass(tester, 700);
-    expect(find.text('sample'), findsOneWidget);
-    await _pass(tester, 1000);
+    expect(runs, greaterThan(before));
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('a step that fails or hangs is skipped', (tester) async {
     final page = _Page()..left.complete();
     await tester.pumpWidget(
       _warming(page, [
-        const WarmStep.draw('broken', _broken),
-        WarmStep.run(
+        const WarmStep('broken', _broken),
+        WarmStep(
           'endless',
           () => Future.delayed(const Duration(minutes: 1), () => true),
         ),
-        const WarmStep.draw('last', _blank),
+        const WarmStep('last', _done),
       ]),
     );
     await _pass(tester, 2500);
     expect(page.steps, ['broken', 'endless', 'last']);
     expect(find.text('Home'), findsOneWidget);
     await tester.pump(const Duration(minutes: 1));
-    expect(find.text('sample'), findsNothing);
   });
 
   testWidgets('a step done in pieces goes on until nothing is left', (
@@ -169,7 +163,7 @@ void main() {
     final page = _Page()..left.complete();
     var left = 4;
     await tester.pumpWidget(
-      _warming(page, [WarmStep.run('pieces', () async => --left == 0)]),
+      _warming(page, [WarmStep('pieces', () async => --left == 0)]),
     );
     await _pass(tester, 850);
     expect(left, 3, reason: 'one piece at a time');
@@ -182,9 +176,7 @@ void main() {
     final page = _Page()
       ..plain = true
       ..left.complete();
-    await tester.pumpWidget(
-      _warming(page, const [WarmStep.draw('one', _blank)]),
-    );
+    await tester.pumpWidget(_warming(page, const [WarmStep('one', _done)]));
     await _pass(tester, 3000);
     expect(page.steps, isEmpty);
   });
@@ -192,7 +184,7 @@ void main() {
   testWidgets('nothing is warmed before the library is there', (tester) async {
     final page = _Page()..left.complete();
     await tester.pumpWidget(
-      _warming(page, const [WarmStep.draw('one', _blank)], library: false),
+      _warming(page, const [WarmStep('one', _done)], library: false),
     );
     await _pass(tester, 5000);
     expect(page.steps, isEmpty);

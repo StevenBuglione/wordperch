@@ -33,7 +33,6 @@ class _QuietWarmUpState extends State<QuietWarmUp> {
   late final List<WarmStep> _left = [
     if (!widget.opening.plain) ...widget.steps,
   ];
-  Widget? _sample;
   Timer? _rest;
   int _turn = 0;
   bool _begun = false;
@@ -58,7 +57,6 @@ class _QuietWarmUpState extends State<QuietWarmUp> {
   void _touched() {
     if (_rest == null) return;
     _turn++;
-    if (_sample != null) setState(() => _sample = null);
     _after(QuietWarmUp.afterTouch);
   }
 
@@ -86,7 +84,7 @@ class _QuietWarmUpState extends State<QuietWarmUp> {
     final spent = Stopwatch()..start();
     var done = true;
     try {
-      done = await _draw(step, turn).timeout(QuietWarmUp.stepLimit);
+      done = await step.run().timeout(QuietWarmUp.stepLimit);
     } on Object catch (error) {
       debugPrint('Getting ${step.name} ready was skipped. $error');
     }
@@ -94,19 +92,7 @@ class _QuietWarmUpState extends State<QuietWarmUp> {
     _turn++;
     if (done) _left.remove(step);
     widget.opening.warmed(step.name, spent.elapsedMilliseconds);
-    setState(() => _sample = null);
     _after(QuietWarmUp.between);
-  }
-
-  Future<bool> _draw(WarmStep step, int turn) async {
-    final sample = step.sample;
-    if (sample == null) return step.ready!();
-    for (var frame = 1; frame <= step.frames; frame++) {
-      if (!mounted || turn != _turn) return false;
-      setState(() => _sample = sample(context, frame / step.frames));
-      await WidgetsBinding.instance.endOfFrame;
-    }
-    return true;
   }
 
   @override
@@ -118,24 +104,8 @@ class _QuietWarmUpState extends State<QuietWarmUp> {
   }
 
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      if (_sample case final sample?)
-        IgnorePointer(
-          child: ExcludeSemantics(
-            child: ExcludeFocus(
-              child: Overlay.wrap(
-                child: TickerMode(enabled: false, child: sample),
-              ),
-            ),
-          ),
-        ),
-      NotificationListener<PageArrived>(
-        key: const ValueKey('page'),
-        onNotification: _arrived,
-        child: widget.child,
-      ),
-    ],
+  Widget build(BuildContext context) => NotificationListener<PageArrived>(
+    onNotification: _arrived,
+    child: widget.child,
   );
 }
