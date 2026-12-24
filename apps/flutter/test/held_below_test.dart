@@ -124,6 +124,47 @@ void main() {
     });
   });
 
+  testWidgets('the card waits for the book page to cover it', (tester) async {
+    await below(tester, (tour, page) async {
+      await (await hold(tour)).up();
+      await tour.settle(8);
+      final place = tester.getRect(card);
+      final title = find.descendant(
+        of: card,
+        matching: find.text('The River Gate'),
+      );
+      final at = tester.getCenter(title);
+      await tester.tapAt(at);
+      await tester.pump();
+      expect(page.opened, hasLength(1));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.getRect(card), place);
+      expect(title.hitTestable(), findsNothing);
+      await tester.tapAt(at);
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(card, findsNothing);
+      expect(page.opened, hasLength(1));
+      expect(page.closes.last, isNull);
+    });
+  });
+
+  testWidgets('less motion takes the card away at once', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await below(tester, (tour, page) async {
+      await (await hold(tour)).up();
+      await tour.settle(8);
+      await tester.tap(
+        find.descendant(of: card, matching: find.text('The River Gate')),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(page.opened, [null]);
+      expect(card, findsNothing);
+    });
+  });
+
   testWidgets('the icons keep the ink of a light card over a dark page', (
     tester,
   ) async {

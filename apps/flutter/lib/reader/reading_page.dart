@@ -34,6 +34,7 @@ import 'device_style.dart';
 import 'finished_book.dart';
 import 'focus/next.dart';
 import 'focus/turn_stage.dart';
+import 'grown_from.dart';
 import 'held_book.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
@@ -1044,7 +1045,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     unawaited(findInBook(context, r, widget.book.id));
   }
 
-  void _look(BuildContext context, ReadingSession r, Rect? from) =>
+  void _look(BuildContext context, ReadingSession r, Growth? from) =>
       widget.look?.call(
         OverReader.of(
           context,

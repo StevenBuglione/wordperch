@@ -33,6 +33,7 @@ abstract final class HeldShape {
   static const grown = .008, raised = 4.0;
   static const carry = 90.0, whole = 130.0;
   static const commit = 58.0;
+  static const covered = Duration(milliseconds: 150);
 
   static Rect dock(Rect bar, double swell, [HeldGrowth grows = HeldGrowth.up]) {
     if (swell == 0) return bar;

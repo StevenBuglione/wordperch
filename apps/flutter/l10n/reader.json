@@ -5371,14 +5371,6 @@
     "en": "More from %1$s",
     "es": "Más de %1$s"
   },
-  "composerSourcesMore": {
-    "en": "%1$s more",
-    "es": "%1$s más"
-  },
-  "composerSourcesFewer": {
-    "en": "Show fewer",
-    "es": "Mostrar menos"
-  },
   "modelPicks": {
     "en": "Picks a model for you",
     "es": "Elige un modelo por ti"
@@ -6458,5 +6450,109 @@
   "notesHighlightsWhen": {
     "en": "When",
     "es": "Cuándo"
+  },
+  "answerMarkOne": {
+    "en": "Ch %1$s",
+    "es": "Cap. %1$s"
+  },
+  "answerMarkSpan": {
+    "en": "Ch %1$s–%2$s",
+    "es": "Cap. %1$s–%2$s"
+  },
+  "answerMarkTwo": {
+    "en": "Ch %1$s, %2$s",
+    "es": "Cap. %1$s, %2$s"
+  },
+  "answerMarkMore": {
+    "en": "Ch %1$s +%2$s",
+    "es": "Cap. %1$s +%2$s"
+  },
+  "answerMarkChat": {
+    "en": "Another chat",
+    "es": "Otro chat"
+  },
+  "answerShowPassage": {
+    "en": "Show the passage",
+    "es": "Mostrar el pasaje"
+  },
+  "answerShowSite": {
+    "en": "Show the website",
+    "es": "Mostrar el sitio web"
+  },
+  "answerOpenPage": {
+    "en": "Open page",
+    "es": "Abrir la página"
+  },
+  "answerOpenSite": {
+    "en": "Open %1$s",
+    "es": "Abrir %1$s"
+  },
+  "answerOf": {
+    "en": "%1$s of %2$s",
+    "es": "%1$s de %2$s"
+  },
+  "answerNext": {
+    "en": "Next passage",
+    "es": "Pasaje siguiente"
+  },
+  "answerPassageOne": {
+    "en": "1 passage",
+    "es": "1 pasaje"
+  },
+  "answerPassages": {
+    "en": "%1$s passages",
+    "es": "%1$s pasajes"
+  },
+  "answerSiteOne": {
+    "en": "1 website",
+    "es": "1 sitio web"
+  },
+  "answerSites": {
+    "en": "%1$s websites",
+    "es": "%1$s sitios web"
+  },
+  "answerSources": {
+    "en": "Sources",
+    "es": "Fuentes"
+  },
+  "answerFromWeb": {
+    "en": "From the web",
+    "es": "De la web"
+  },
+  "answerKeep": {
+    "en": "Keep in notebook",
+    "es": "Guardar en el cuaderno"
+  },
+  "answerKept": {
+    "en": "In your notebook",
+    "es": "En tu cuaderno"
+  },
+  "answerOpenChat": {
+    "en": "Open chat",
+    "es": "Abrir el chat"
+  },
+  "answerSending": {
+    "en": "Sending your question",
+    "es": "Enviando tu pregunta"
+  },
+  "answerReadsQuestion": {
+    "en": "%1$s is reading your question",
+    "es": "%1$s está leyendo tu pregunta"
+  },
+  "answerScope": {
+    "en": "%1$s, up to chapter %2$s",
+    "es": "%1$s, hasta el capítulo %2$s"
+  },
+  "answerOtherModel": {
+    "en": "Use another model",
+    "es": "Usar otro modelo"
+  },
+  "composerTaller": {
+    "en": "More room to write",
+    "es": "Más espacio para escribir"
+  },
+  "composerShorter": {
+    "en": "Less room",
+    "es": "Menos espacio"
   }
 }

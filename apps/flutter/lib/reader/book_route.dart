@@ -13,7 +13,7 @@ class BookRoute extends CupertinoPageRoute<void> {
   }) : super(allowSnapshotting: false);
 
   final bool reduced;
-  final Rect? from;
+  final Growth? from;
   Rect? _source, _target;
   @override
   Animation<double> createAnimation() =>

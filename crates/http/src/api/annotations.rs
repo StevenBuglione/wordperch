@@ -431,10 +431,11 @@ async fn highlights<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool
         refusal: checked.is_err().then_some("invalid_highlight_query"),
         ..Gate::default()
     };
-    let page = act(api, token, display, gate, false, move |db, g, _| {
+    let mut page = act(api, token, display, gate, false, move |db, g, _| {
         S::LibraryHighlights::page(db, &g.id, &checked?, cursor.as_deref())
     })
     .await?;
+    super::chapter_names::highlights(api, &mut page.highlights).await;
     Ok(ok(&page))
 }
 

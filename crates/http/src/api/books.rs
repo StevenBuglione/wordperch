@@ -29,6 +29,7 @@ use super::access::Token;
 use super::account::{Call, Private, Stop, act, early, finish, id_in, no_content, ok, token, trusted, untrusted};
 use super::book::with_book;
 use super::catalog::{Reader, library_failed, reader, with_upstream};
+use super::chapter_names;
 use super::lists::{is_book, summaries, upstream_of};
 use super::support::private_json;
 use crate::Services;
@@ -183,10 +184,11 @@ async fn book_bookmarks<S: Services>(
 ) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display).await?;
     with_book(api, &reader, &book).await?;
-    let listed = in_book(api, &reader, false, move |db, g, _| {
+    let mut listed = in_book(api, &reader, false, move |db, g, _| {
         Ok(S::LibraryBookmarks::for_book(db, &g.id, &book)?)
     })
     .await?;
+    chapter_names::bookmarks(api, &mut listed).await;
     Ok(ok(&json!({ "bookmarks": listed })))
 }
 
@@ -290,7 +292,7 @@ async fn add_bookmark<S: Services>(
     let reader = reader(api, token, display).await?;
     with_book(api, &reader, &book).await?;
     let edition = edition(api, &reader, &book).await?;
-    let mark = in_book(api, &reader, true, move |db, g, now| {
+    let mut mark = in_book(api, &reader, true, move |db, g, now| {
         let known = S::LibraryNotes::section_length(db, &edition, &input.href)?;
         let limit = match known {
             Some(0) if S::LibraryBookmarks::scan_page(&input.href) => Some(bookmarks::SCAN_PAGE_DEPTH),
@@ -309,6 +311,7 @@ async fn add_bookmark<S: Services>(
         S::LibraryBookmarks::insert(db, at, &input, chapter, now)
     })
     .await?;
+    chapter_names::bookmarks(api, std::slice::from_mut(&mut mark)).await;
     Ok(created(&mark))
 }
 

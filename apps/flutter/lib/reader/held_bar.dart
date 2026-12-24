@@ -79,7 +79,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
   final _portal = OverlayPortalController();
   final _scroll = ScrollController();
   final _sheet = GlobalKey(), _head = GlobalKey();
-  Timer? _waits;
+  Timer? _waits, _covering;
   int? _pointer;
   Offset _touched = Offset.zero;
   HoldSlide? _slide;
@@ -95,6 +95,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
   @override
   void dispose() {
     _waits?.cancel();
+    _covering?.cancel();
     _covered?.cover(null);
     _scroll.dispose();
     _open.dispose();
@@ -296,6 +297,11 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
           ? null
           : HeldShape.lifted(card, _screen, _pull.value).frame,
     );
+    if (_down && !_still) {
+      setState(() {});
+      _covering = Timer(HeldShape.covered, _gone);
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _gone();
     });

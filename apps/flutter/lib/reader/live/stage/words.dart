@@ -10,7 +10,6 @@ import '../../../ui/clear_top.dart';
 import '../../../ui/settling_text.dart';
 import '../../../ui/stage/look.dart';
 import '../../thinking/aloud.dart';
-import 'manner.dart';
 import 'run.dart';
 
 class SpokenWords extends StatefulWidget {
@@ -137,10 +136,7 @@ class _SpokenWordsState extends State<SpokenWords> {
                                 : .42,
                             child: Padding(
                               padding: EdgeInsets.only(top: i == 0 ? 30 : 20),
-                              child: SettlingText(
-                                line,
-                                style: StageManner.spoken(context, look, 35),
-                              ),
+                              child: SettlingText(line, style: look.said(30)),
                             ),
                           ),
                         if (thinking != null)
@@ -229,7 +225,7 @@ class RunningCaption extends StatelessWidget {
         child: Text(
           lines.isEmpty ? '' : lines.last,
           maxLines: 3,
-          style: StageManner.spoken(context, look, 20),
+          style: look.said(18),
         ),
       ),
     );

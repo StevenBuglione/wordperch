@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../data/catalog.dart';
 import '../domain/reader_citation.dart';
 import 'details.dart';
+import 'grown_from.dart';
 import 'library_session.dart';
 import 'reading_session.dart';
 import 'shelves.dart';
@@ -22,7 +23,7 @@ class OverReader {
   factory OverReader.of(
     BuildContext reader,
     ReadingSession r, {
-    required Rect? from,
+    required Growth? from,
     required Future<void> Function(int section, int offset) load,
     required ValueChanged<VoidCallback> leave,
   }) {
@@ -73,7 +74,7 @@ class OverReader {
     );
   }
 
-  final Rect? from;
+  final Growth? from;
   final Future<void> saved;
   final Future<void> Function(BookStart start) back;
   final ValueChanged<VoidCallback> leave;

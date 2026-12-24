@@ -32,7 +32,7 @@ class MenuLook {
   Color get quiet => switch (tone) {
     Tones.paper => const Color(0xff212121),
     Tones.contrast => tone.secondary,
-    _ => muted,
+    _ => const Color(0xffd2d2d7),
   };
   Color danger(BuildContext context) => pale
       ? const Color(0xff960b0b)

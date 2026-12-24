@@ -166,10 +166,12 @@ async fn recap_route<S: Services>(
     let token = token(api, parts, display).await?;
     let reader = reader(api, token, display).await?;
     with_book(api, &reader, &book).await?;
-    let scopes = read_current(api, &reader, move |db, user| {
-        S::AiScope::recap::<Ports<S>>(db, user, &book)
+    let asked = book.clone();
+    let mut scopes = read_current(api, &reader, move |db, user| {
+        S::AiScope::recap::<Ports<S>>(db, user, &asked)
     })
     .await?;
+    super::chapter_names::recap(api, &reader, &book, &mut scopes).await;
     Ok(ok(&scopes))
 }
 
