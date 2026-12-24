@@ -12,20 +12,27 @@ class HeldCatchUp {
   final VoidCallback open;
 }
 
-class CatchUpChoice extends StatelessWidget {
+class CatchUpChoice extends StatefulWidget {
   const CatchUpChoice(this.about, this.run, {super.key});
   final String about;
   final VoidCallback run;
 
+  @override
+  State<CatchUpChoice> createState() => _CatchUpChoiceState();
+}
+
+class _CatchUpChoiceState extends State<CatchUpChoice> {
   static const _size = 14.0, _line = 1.3;
+  late final _opened = widget.about;
 
   @override
   Widget build(BuildContext context) {
     final large = MenuLook.of(context).large;
+    final about = large ? _opened : widget.about;
     final name = const CatchUpWords().ask;
     return MenuChoice(
       '$name. $about',
-      run,
+      widget.run,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
         child: Row(
@@ -60,7 +67,7 @@ class CatchUpChoice extends StatelessWidget {
                           _size,
                           height: _line,
                           tracking: -.1,
-                          lines: large ? 5 : 2,
+                          lines: large ? null : 2,
                           color: GlassSurface.quiet(
                             context,
                             Tones.of(context).coverCaption,
