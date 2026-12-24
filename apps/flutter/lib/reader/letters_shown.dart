@@ -35,6 +35,9 @@ Future<void> bringLateLetters(Future<void> Function() opened) async {
   );
   await scheduler.endOfFrame;
   await opened();
-  await scheduler.scheduleTask(() {}, Priority.idle);
+  await Future.any([
+    scheduler.scheduleTask(() {}, Priority.idle),
+    Future<void>.delayed(const Duration(seconds: 5)),
+  ]);
   await letters.bring();
 }

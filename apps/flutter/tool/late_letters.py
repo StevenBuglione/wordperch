@@ -1,4 +1,4 @@
-"""Leave the letters the web reader's first page doesn't need out of the browser's opening list.
+"""Leave the letters the web reader's first page doesn't need out of the browser's opening list, and check licences.
 
 Flutter loads every font its manifest names before it draws anything. The reader brings these itself, afterwards.
 """
@@ -20,6 +20,14 @@ def trim(families, names):
     return [family for family in kept if family["fonts"]]
 
 
+def unlicensed(app, families):
+    """Fonts the built reader ships that its licences page doesn't list. A package brings its own licence."""
+    source = (app / "lib/reader/licences.dart").read_text(encoding="utf-8")
+    listed = {name.replace(" ", "") for name in re.findall(r"'([^']+)': 'assets/", source)}
+    return [f["family"] for f in families
+            if not f["family"].startswith("packages/") and f["family"].replace(" ", "") not in listed]
+
+
 def main(app, built):
     names = late(app)
     manifest = built / "assets/FontManifest.json"
@@ -30,6 +38,8 @@ def main(app, built):
     for name in names:
         if not (built / "assets" / name).is_file():
             raise SystemExit(f"{name} is not in the built reader.")
+    if bare := unlicensed(app, families):
+        raise SystemExit(f"The licences page doesn't list {', '.join(bare)}.")
     manifest.write_text(json.dumps(trim(families, names), separators=(",", ":")), encoding="utf-8")
 
 

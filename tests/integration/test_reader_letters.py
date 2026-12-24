@@ -42,6 +42,14 @@ class ReaderLettersTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 late_letters.main(APP, built)
 
+    def test_a_font_without_a_listed_licence_stops_the_build(self):
+        with TemporaryDirectory() as folder:
+            built = self.built(folder)
+            strange = [*FAMILIES, {"family": "Harbour", "fonts": [{"asset": "assets/harbour.ttf"}]}]
+            (built / "assets/FontManifest.json").write_text(json.dumps(strange))
+            with self.assertRaisesRegex(SystemExit, "Harbour"):
+                late_letters.main(APP, built)
+
 
 if __name__ == "__main__":
     unittest.main()
