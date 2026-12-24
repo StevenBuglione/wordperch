@@ -79,4 +79,6 @@ The licences of Go and of every module inside the program are in the bundle, in 
 
 To move to a newer Tailscale, run `programs/address/pin tailscale.com@vX.Y.Z` with the pinned Go. For Go itself, change the version and hash in `go.json`. Once nixpkgs has a Go without known problems, use it and delete `go.json`.
 
-A real Tailscale account, a real tailnet and a real certificate haven't been tried.
+`tests/integration/server_manager.py` runs the program from a real bundle under its real unit on Debian 12, Ubuntu 24.04 and Fedora 45, without the internet. It checks that the unit confines it, that the server keeps working when Tailscale can't be reached, and that the program follows a stop, a start, a kill, an update, a rollback, a power cut and an uninstall. All three passed on December 24, 2026, on x86-64.
+
+A real Tailscale account, a real tailnet and a real certificate haven't been tried. Nor has the program run on an ARM computer.
