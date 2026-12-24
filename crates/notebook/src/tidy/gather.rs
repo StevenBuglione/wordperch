@@ -122,7 +122,7 @@ pub(crate) fn pages<P: Ports<Sqlite>>(db: &Connection, reader: &str, books: &[St
     Ok(held)
 }
 
-fn known(page: NotePage) -> Held {
+pub(crate) fn known(page: NotePage) -> Held {
     Held {
         chapter: page.page.chapter,
         page: KnownPage {

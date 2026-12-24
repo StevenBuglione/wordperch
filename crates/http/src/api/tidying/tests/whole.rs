@@ -27,7 +27,7 @@ fn one_page() -> Value {
         "made": [said("She walks alone.", "s1")],
         "things": [{"name": "Mara", "kind": "person",
             "moments": [{"text": "Mara walks past the stones.", "from": ["s1"], "ends": false}]}],
-        "ties": [], "wondered": [], "changed": [],
+        "ties": [], "wondered": [], "changed": [], "meets": [],
     })
 }
 

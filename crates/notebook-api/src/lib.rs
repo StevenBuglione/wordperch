@@ -13,7 +13,7 @@ pub use ports::{Asked, NotedBook, Ports, Spot};
 pub use tidy::{
     Asking, Excerpt, KnownBlock, KnownPage, OpenQuestion, Packet, Passage, Reading, StorySoFar, Tidied, Tidying,
 };
-pub use whole::{KeptNote, Whole};
+pub use whole::{ElsewhereNote, KeptNote, Whole};
 pub use writing::{Beside, Line, LineKind, Tweak, Wish, Writing};
 
 use serde_json::Value;

@@ -16,6 +16,7 @@ pub(crate) use gather::whole;
 pub(crate) const PART: &str = "part";
 pub(crate) const PAGES: &str = "pages";
 pub(crate) const BOOK: &str = "book";
+pub(crate) const MEETS: &str = "meets";
 const MOVED_BACK: &str = "notebook_reader_moved_back";
 const CHANGED: &str = "notebook_changed";
 

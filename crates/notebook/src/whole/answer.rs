@@ -71,6 +71,14 @@ pub(super) struct Changed {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub(super) struct Meets {
+    pub(super) text: String,
+    pub(super) from: Vec<String>,
+    pub(super) other: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct Answer {
     pub(super) about: About,
     pub(super) made: Vec<Said>,
@@ -78,6 +86,7 @@ pub(super) struct Answer {
     pub(super) ties: Vec<Tie>,
     pub(super) wondered: Vec<Wondered>,
     pub(super) changed: Vec<Changed>,
+    pub(super) meets: Vec<Meets>,
 }
 
 pub(super) fn read(answer: &Value) -> Option<Answer> {
