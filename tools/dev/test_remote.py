@@ -3,6 +3,8 @@ import pathlib
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
 import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
+import contextlib
+import io
 import os
 from pathlib import Path
 import runpy
@@ -10,6 +12,7 @@ import shlex
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 remote = runpy.run_path(str(ROOT / "tools/dev/remote"))
@@ -52,6 +55,30 @@ class Limits(unittest.TestCase):
         done = job("cat /sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup)/cpu.max", job_cpus=3)
         self.assertEqual(done.stdout, "300000 100000\n")
 
+    def test_a_full_machine_can_be_left_for_another(self):
+        locks = remote["LOCK"]
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(locks, "LOCKS", Path(temp)):
+            for slots in (1, 2):
+                names = ["machine-full"] + [f"machine-full-{i}" for i in range(1, slots)]
+                with contextlib.ExitStack() as taken:
+                    for name in names:
+                        taken.enter_context(locks.held(name, "another job"))
+                    with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as left:
+                        remote["execute"]("full", {"local": True, "slots": slots}, "touch ran", wait=False)
+                self.assertEqual(left.exception.code, 75)
+
+    def test_shell_variables_reach_the_command_as_written(self):
+        done = job("true | false; echo ${PIPESTATUS[1]} ${missing:-none}")
+        self.assertEqual((done.stdout, done.stderr), ("1 none\n", ""))
+
+    def test_temporary_files_stay_in_memory_and_go_when_the_job_ends(self):
+        for ending, code in (("exit 5", 5), ("sleep 60", 124)):
+            done = job(f'echo x > "$TMPDIR/file"; echo "$TMPDIR"; {ending}', memory_tmp=True, job_minutes=1 / 30)
+            folder = done.stdout.strip()
+            self.assertEqual(done.returncode, code, done.stderr)
+            self.assertTrue(folder.startswith("/dev/shm/wp-"), folder)
+            self.assertFalse(Path(folder).exists())
+
     def test_jobs_on_this_computer_give_way_to_its_own_programs(self):
         done = job("cat /sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup)/../cpu.weight", local=True)
         self.assertEqual(done.stdout, "20\n")
@@ -83,11 +110,12 @@ class Limits(unittest.TestCase):
             start = ("import runpy, sys; tool = runpy.run_path(sys.argv[1]); main = tool['main']; "
                      "main.__globals__['SLICE'] = 'wordperchtest.slice'; sys.argv = sys.argv[1:]; main()")
             env = {**SESSION, "WORDPERCH_MACHINES": str(inventory), "HOME": tmp}
-            build = "mkdir -p out && cat kept.txt web/page > out/result && pwd"
+            build = "mkdir -p out && cat kept.txt web/page > out/result && echo hers > /tmp/scratch && pwd"
             done = subprocess.run([sys.executable, "-c", start, str(ROOT / "tools/dev/remote"), "run", "here", "--back", "out", "--with", "web",
                                    "--", "sh", "-c", build], cwd=repo, env=env, text=True, capture_output=True, timeout=60)
             self.assertEqual((done.returncode, done.stdout.split("\n")[0]), (0, str(big / "repo")), done.stderr)
             self.assertEqual((repo / "out/result").read_text(), "keptbuilt")
+            self.assertEqual((big / "tmp/scratch").read_text(), "hers\n")
 
 
 class Refusals(unittest.TestCase):

@@ -20,6 +20,8 @@ import sys
 import time
 from pathlib import Path
 
+# What a tool exits with when it was told not to wait and every place is taken (EX_TEMPFAIL).
+TAKEN = 75
 LOCKS = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "wordperch" / "locks"
 
 
@@ -61,7 +63,7 @@ def held(name, label, wait=True):
 
 
 @contextlib.contextmanager
-def any_free(names, label):
+def any_free(names, label, wait=True):
     """Hold the first free lock of several, such as a machine's job slots, waiting until one frees up.
     Yields the index of the lock it holds."""
     LOCKS.mkdir(parents=True, exist_ok=True)
@@ -78,6 +80,9 @@ def any_free(names, label):
                 _claim(f, label)
                 yield index
             return
+        if not wait:
+            print(f"No free place: {', '.join(names)}", file=sys.stderr)
+            sys.exit(TAKEN)
         if not waiting:
             print(f"Waiting for one of {', '.join(names)}", file=sys.stderr)
             waiting = True

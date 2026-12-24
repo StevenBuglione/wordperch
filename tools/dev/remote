@@ -102,6 +102,11 @@ def apart(m, command):
         folder = Path(folder).expanduser()
         if folder.is_dir():
             box += ["--tmpfs", str(folder)]
+    if m.get("dir"):
+        # Temporary files go to the disk with room, under the short name that socket paths in tests need.
+        base = Path(m["dir"]).expanduser()
+        (base / "tmp").mkdir(parents=True, exist_ok=True)
+        box += ["--bind", str(base / "tmp"), "/tmp", "--unsetenv", "TMPDIR", "--bind", str(base), str(base)]
     return shlex.join([*box, "bash", "-c", command])
 
 
@@ -113,10 +118,17 @@ def limited(m, command, tty=False):
     job running, so the runaway test fails and the checks after it still report. A Mac has no systemd and runs the
     command as it is. A Linux machine that can't set the limits refuses the job.
     """
+    if m.get("memory_tmp"):
+        # A new WordPerch database waits for the disk well over a hundred times, which takes many seconds on a busy
+        # builder. What an earlier job left behind when it was killed goes first. No job runs that long.
+        command = ("find /dev/shm -maxdepth 1 -name 'wp-*' -type d -user \"$(id -u)\" -mmin +1440 -exec rm -rf {} + 2>/dev/null; "
+                   "TMPDIR=$(mktemp -d /dev/shm/wp-XXXXXX) || exit 96; export TMPDIR; trap 'rm -rf \"$TMPDIR\"' EXIT; "
+                   "trap 'exit 143' TERM INT HUP; (\n" + command + "\n)")
     if m.get("local"):
         command = apart(m, command)
     memory, minutes = m.get("job_memory", JOB_MEMORY), m.get("job_minutes", JOB_MINUTES)
-    scope = ("systemd-run --user --scope --quiet --collect "
+    # Newer systemd rewrites ${...} in the command unless told not to.
+    scope = ("systemd-run --user --scope --quiet --collect --expand-environment=no "
              f"--slice={SLICE} -p MemoryMax={shlex.quote(str(memory))} -p MemorySwapMax=0 -p OOMPolicy=continue"
              + (f" -p CPUQuota={round(m['job_cpus'] * 100)}%" if "job_cpus" in m else ""))
     # In a terminal, timeout stays in the foreground group so that Ctrl-C still reaches the command.
@@ -124,7 +136,7 @@ def limited(m, command, tty=False):
     cap = f"systemctl --user set-property --runtime {SLICE} MemoryMax={ALL_MEMORY} MemorySwapMax=0"
     if m.get("local"):
         cap += f" CPUWeight={LOCAL_WEIGHT}"
-    refuse = "This machine can't limit a job's memory (systemd 253 or later with a user session is needed), so nothing ran."
+    refuse = "This machine can't limit a job's memory (systemd 254 or later with a user session is needed), so nothing ran."
     late = f"Stopped: the job ran longer than {minutes} minutes (job_minutes in the inventory)."
     short = f"Stopped at the memory limit ({memory} for one job, {ALL_MEMORY} for all of them). Processes stopped: "
     events = "/sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup)/memory.events"
@@ -211,16 +223,16 @@ def relayed(m, slot=0):
     return f"{port}:127.0.0.1:{server.server_address[1]}", env
 
 
-def execute(name, m, remote, stdin=None):
+def execute(name, m, remote, stdin=None, wait=True):
     """Run a shell command on the machine, with its relay and lock, and return the exit code."""
     tty = ["-t"] if sys.stdout.isatty() and stdin is None else []
     slots, label = m.get("slots", 1), f"{m.get('ssh', 'here')}: {remote}"
     if slots == 1:
-        guard = LOCK.held(f"machine-{name}", label)
+        guard = LOCK.any_free([f"machine-{name}"], label, wait)
     elif m.get("relay") or m.get("local"):
         # Each slot is locked on its own, and on a relayed machine has its own relay port. Slot 0 keeps
         # the machine's plain lock name, which older checkouts take for relay_port.
-        guard = LOCK.any_free([f"machine-{name}"] + [f"machine-{name}-{i}" for i in range(1, slots)], label)
+        guard = LOCK.any_free([f"machine-{name}"] + [f"machine-{name}-{i}" for i in range(1, slots)], label, wait)
     else:
         guard = contextlib.nullcontext()
     with guard as slot:
@@ -332,7 +344,8 @@ def run(arg):
         remove = "xargs -0 -r sh -c 'for p; do [ -d \"$p\" ] || rm -f -- \"$p\"; done' sh"
         subprocess.run([*at(target), f"cd {shlex.quote(where)} && {remove}"], input=b"\0".join(stale), check=True)
     env = " ".join(f"{k}={shlex.quote(str(v))}" for k, v in m.get("env", {}).items())
-    code = execute(arg.machine, m, f"cd {shlex.quote(where)} && {env + ' ' if env else ''}{shlex.join(command)}")
+    code = execute(arg.machine, m, f"cd {shlex.quote(where)} && {env + ' ' if env else ''}{shlex.join(command)}",
+                   wait=not arg.no_wait)
     for path in arg.back:
         subprocess.run(["rsync", "-a", *over, f"{far}{where}/{path}/", str(REPO / path) + "/"])
     sys.exit(code)
@@ -357,6 +370,8 @@ def main():
     r.add_argument("--role", default="build", help="Role the machine must have (default build; \"\" for none, to try a new builder)")
     r.add_argument("--back", action="append", default=[], help="Path to copy back afterwards; repeatable")
     r.add_argument("--with", dest="sent", action="append", default=[], help="Ignored folder to send as well; repeatable")
+    r.add_argument("--no-wait", action="store_true",
+                   help="Exit with 75 when every place on the machine is taken, so a caller can try another one")
     s = sub.add_parser("setup", help="Install the JDK and Android SDK on a Linux machine (tools/dev/builder-setup)")
     s.add_argument("machine")
     s.add_argument("--accept-android-license", action="store_true",
