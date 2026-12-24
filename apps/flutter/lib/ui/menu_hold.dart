@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:material_ui/material_ui.dart';
 
+import 'haptics.dart';
 import 'hold_slide.dart';
 import 'menu_look.dart';
 import 'motion.dart';
@@ -21,6 +22,52 @@ class MenuHoldState extends State<MenuHold> with TickerProviderStateMixin {
   final _rows = <MenuChoiceState>[];
   final _fill = _Fill();
   MenuChoiceState? _held;
+  int? _finger;
+  Offset? _down;
+  bool _drags = false;
+
+  bool get _scrolls {
+    final all = Scrollable.maybeOf(context)?.position;
+    return all != null && all.hasContentDimensions && all.maxScrollExtent > 0;
+  }
+
+  void _touched(PointerDownEvent event) {
+    if (_finger != null) return;
+    _finger = event.pointer;
+    _down = event.position;
+    _drags = false;
+  }
+
+  void _moved(PointerMoveEvent event) {
+    if (event.pointer != _finger) return;
+    if (!_drags) {
+      if ((event.position - _down!).distance <= kTouchSlop || _scrolls) return;
+      _drags = true;
+    }
+    final row = _rowAt(event.position);
+    if (row != null && row != _held) Haptics.selection();
+    hold(row);
+  }
+
+  void _lifted(PointerEvent event) {
+    if (event.pointer != _finger) return;
+    final row = _drags && event is PointerUpEvent
+        ? _rowAt(event.position)
+        : null;
+    _finger = null;
+    if (_drags) hold(null);
+    _drags = false;
+    row?.widget.run();
+  }
+
+  MenuChoiceState? _rowAt(Offset finger) {
+    final all = context.findRenderObject();
+    if (all is! RenderBox || !all.hasSize) return null;
+    final at = all.globalToLocal(finger);
+    return _rows
+        .where((row) => placeOf(row)?.contains(at) ?? false)
+        .firstOrNull;
+  }
 
   Rect? placeOf(MenuChoiceState row) {
     final box = row.context.findRenderObject(),
@@ -57,17 +104,23 @@ class MenuHoldState extends State<MenuHold> with TickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      Positioned.fill(
-        child: RepaintBoundary(
-          child: CustomPaint(
-            painter: _FillPainter(_fill, MenuLook.of(context).held),
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: _touched,
+    onPointerMove: _moved,
+    onPointerUp: _lifted,
+    onPointerCancel: _lifted,
+    child: Stack(
+      children: [
+        Positioned.fill(
+          child: RepaintBoundary(
+            child: CustomPaint(
+              painter: _FillPainter(_fill, MenuLook.of(context).held),
+            ),
           ),
         ),
-      ),
-      widget.child,
-    ],
+        widget.child,
+      ],
+    ),
   );
 }
 
@@ -177,7 +230,8 @@ class MenuChoiceState extends State<MenuChoice> {
     },
     onPointerMove: (event) {
       if (_down case final at?
-          when (event.position - at).distance > kTouchSlop) {
+          when (_all?._scrolls ?? true) &&
+              (event.position - at).distance > kTouchSlop) {
         _drop();
       }
     },

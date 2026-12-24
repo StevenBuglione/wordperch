@@ -75,7 +75,7 @@ Future<void> chapters(
   FutureOr<void> Function(int, int) load, {
   required bool offline,
   bool bookmarks = false,
-  ContentsActs acts = (about: null, write: null),
+  ContentsActs acts = (about: null, write: null, review: null),
 }) async {
   r.pause();
   unawaited(places.refresh());

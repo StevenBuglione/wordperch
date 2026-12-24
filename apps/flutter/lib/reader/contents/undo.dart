@@ -15,7 +15,6 @@ class UndoDelete {
   late final AppLifecycleListener _life;
   Future<void> Function()? _finish;
   VoidCallback? _hide;
-  Timer? _timer;
   final room = ValueNotifier<double>(0);
 
   void offer(
@@ -34,12 +33,12 @@ class UndoDelete {
         if (page.mounted) toast(page, humanError(e));
       }
     };
-    _timer = Timer(stay, _passed);
     _hide = showGlassNotice(
       context,
       label,
       stay: stay,
       foot: room,
+      gone: _passed,
       action: (
         label: context.words.voiceUndo,
         tap: () {
@@ -52,7 +51,6 @@ class UndoDelete {
   }
 
   void _forget() {
-    _timer?.cancel();
     _finish = null;
     _hide = null;
   }

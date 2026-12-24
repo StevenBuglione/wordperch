@@ -3,14 +3,16 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'floating.dart';
+import 'glass_look.dart';
 import 'glass_surface.dart';
 import 'motion.dart';
 import 'tones.dart';
 import 'typography.dart';
 
-final _active = Expando<OverlayEntry>();
-
 typedef NoticeAction = ({String label, VoidCallback tap});
+
+VoidCallback? _standing;
 
 VoidCallback showGlassNotice(
   BuildContext context,
@@ -18,25 +20,31 @@ VoidCallback showGlassNotice(
   NoticeAction? action,
   Duration? stay,
   ValueNotifier<double>? foot,
+  VoidCallback? gone,
 }) {
   final overlay = Overlay.of(context);
-  final tone = Tones.of(
-    context,
-  ).forPhone(increasedContrast: MediaQuery.highContrastOf(context));
   final isLong =
       label.length > 66 || MediaQuery.accessibleNavigationOf(context);
   final route = ModalRoute.of(context);
-  final previous = _active[overlay];
-  previous?.remove();
-  previous?.dispose();
+  final stage = overlay.context.findRenderObject();
+  final beside = stage is RenderBox && stage.hasSize
+      ? Floating.lowest(stage)
+      : null;
+  final tone = Tones.of(
+    beside ?? context,
+  ).forPhone(increasedContrast: MediaQuery.highContrastOf(context));
+  _standing?.call();
+  var taken = false;
   late final OverlayEntry entry;
-  void close() {
-    if (_active[overlay] != entry) return;
-    _active[overlay] = null;
+  late final VoidCallback close;
+  close = () {
+    if (_standing != close) return;
+    _standing = null;
     foot?.value = 0;
     if (overlay.mounted) entry.remove();
     entry.dispose();
-  }
+    if (!taken) gone?.call();
+  };
 
   entry = OverlayEntry(
     builder: (_) => ToneScope(
@@ -46,13 +54,22 @@ VoidCallback showGlassNotice(
         isLong,
         route,
         close,
-        action: action,
+        action: action == null
+            ? null
+            : (
+                label: action.label,
+                tap: () {
+                  taken = true;
+                  close();
+                  action.tap();
+                },
+              ),
         stay: stay,
         foot: foot,
       ),
     ),
   );
-  _active[overlay] = entry;
+  _standing = close;
   overlay.insert(entry);
   return close;
 }
@@ -80,7 +97,10 @@ class _Notice extends StatefulWidget {
 
 class _NoticeState extends State<_Notice> with SingleTickerProviderStateMixin {
   late final fade = AnimationController(vsync: this);
+  final _box = GlobalKey();
   Timer? timer;
+  double? _foot;
+  bool _glides = false;
 
   @override
   void initState() {
@@ -96,6 +116,7 @@ class _NoticeState extends State<_Notice> with SingleTickerProviderStateMixin {
     });
     widget.route?.secondaryAnimation?.addStatusListener(leave);
     widget.route?.animation?.addStatusListener(leave);
+    WidgetsBinding.instance.addPostFrameCallback(_follow);
   }
 
   void leave(AnimationStatus status) {
@@ -119,50 +140,66 @@ class _NoticeState extends State<_Notice> with SingleTickerProviderStateMixin {
     widget.route?.secondaryAnimation?.removeStatusListener(leave);
     widget.route?.animation?.removeStatusListener(leave);
     fade.dispose();
+    if (_standing == widget.close) _standing = null;
     super.dispose();
   }
 
-  void _measure() {
-    final box = context.findRenderObject();
-    if (!mounted || box is! RenderBox || !box.hasSize) return;
-    widget.foot?.value = box.size.height + _below(context);
-  }
-
-  static double _below(BuildContext context) =>
+  double get _lowest =>
       math.max(
         MediaQuery.viewPaddingOf(context).bottom,
         MediaQuery.viewInsetsOf(context).bottom,
       ) +
-      10;
+      Floating.gap;
+
+  void _follow(Duration _) {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback(_follow);
+    final stage = Overlay.of(context).context.findRenderObject();
+    final own = _box.currentContext?.findRenderObject();
+    if (stage is! RenderBox || own is! RenderBox || !own.hasSize) return;
+    final lowest = stage.size.height - _lowest;
+    final foot =
+        stage.size.height -
+        Floating.foot(
+          stage,
+          Floating.over(stage, except: own),
+          height: own.size.height,
+          lowest: lowest,
+        );
+    widget.foot?.value = own.size.height + foot;
+    final before = _foot;
+    if (before != null && (before - foot).abs() < .5) return;
+    setState(() {
+      _glides = before != null && (before - foot).abs() > 40;
+      _foot = foot;
+    });
+  }
 
   @override
-  Widget build(BuildContext context) {
-    final foot = widget.foot != null;
-    if (foot) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _measure();
-      });
-    }
-    return Positioned(
-      top: foot ? null : MediaQuery.viewPaddingOf(context).top + 64,
-      bottom: foot ? _below(context) : null,
-      left: 18,
-      right: 18,
-      child: IgnorePointer(
-        ignoring: widget.action == null,
-        child: Align(
-          alignment: Alignment.topCenter,
-          heightFactor: 1,
-          child: AnimatedBuilder(
-            animation: fade,
-            builder: (_, child) => GlassFade(fade.value, child: child!),
-            child: Semantics(
-              liveRegion: true,
-              child: Material(
-                type: MaterialType.transparency,
-                child: GlassSurface(
-                  radius: 26,
-                  heavy: true,
+  Widget build(BuildContext context) => AnimatedPositioned(
+    duration: _glides ? motion(context, 220) : Duration.zero,
+    curve: curve,
+    bottom: _foot ?? _lowest,
+    left: 18,
+    right: 18,
+    child: IgnorePointer(
+      ignoring: widget.action == null,
+      child: Align(
+        key: _box,
+        alignment: Alignment.topCenter,
+        heightFactor: 1,
+        child: AnimatedBuilder(
+          animation: fade,
+          builder: (_, child) => GlassFade(fade.value, child: child!),
+          child: Semantics(
+            liveRegion: true,
+            child: Material(
+              type: MaterialType.transparency,
+              child: GlassSurface(
+                radius: 26,
+                heavy: true,
+                child: ColoredBox(
+                  color: _evens(context),
                   child: _words(context),
                 ),
               ),
@@ -170,8 +207,14 @@ class _NoticeState extends State<_Notice> with SingleTickerProviderStateMixin {
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+
+  static Color _evens(BuildContext context) => !GlassLook.clear(context)
+      ? Colors.transparent
+      : Tones.of(context) == Tones.paper
+      ? const Color(0x99fbfaf7)
+      : const Color(0xb83a3a3d);
 
   Widget _words(BuildContext context) {
     final action = widget.action;
@@ -197,10 +240,7 @@ class _NoticeState extends State<_Notice> with SingleTickerProviderStateMixin {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 foregroundColor: GlassSurface.selection(context),
               ),
-              onPressed: () {
-                widget.close();
-                action.tap();
-              },
+              onPressed: action.tap,
               child: Text(
                 action.label,
                 textAlign: TextAlign.center,
