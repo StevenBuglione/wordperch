@@ -208,7 +208,7 @@ class _FrontGroupsState extends State<FrontGroups> {
       if (all == null && problem != null)
         Notice(humanError(problem!), retry: _load)
       else if (all == null)
-        const _Waiting()
+        const FrontWaiting([232, 62, 62, 62])
       else if (all.isEmpty)
         Notice(
           authors ? words.libraryAuthorsNoneNote : words.librarySeriesNoneNote,
@@ -250,29 +250,4 @@ class _FrontGroupsState extends State<FrontGroups> {
     );
     return widget.tab ? EasedText(list) : PushedPage(list);
   }
-}
-
-class _Waiting extends StatelessWidget {
-  const _Waiting();
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: context.words.commonLoading,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
-      child: Column(
-        spacing: 12,
-        children: [
-          for (final height in const [232.0, 62.0, 62.0, 62.0])
-            Container(
-              height: height,
-              decoration: BoxDecoration(
-                color: tabFill(Tones.of(context)),
-                borderRadius: BorderRadius.circular(UiCorner.lifted),
-              ),
-            ),
-        ],
-      ),
-    ),
-  );
 }

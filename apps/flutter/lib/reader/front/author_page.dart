@@ -1,0 +1,382 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/browse.dart';
+import '../../data/catalog.dart';
+import '../../domain/portrait_place.dart';
+import '../../kit.dart';
+import '../../ui/whole_words.dart';
+import '../artwork.dart';
+import '../collection_page.dart';
+import '../cover_press.dart';
+import '../i18n/language.dart';
+import '../library_session.dart';
+import '../page_top.dart';
+import '../phone_chrome.dart';
+import '../shelves.dart';
+import 'about_sheet.dart';
+import 'author_hero.dart';
+import 'author_shelf.dart';
+import 'fact_strip.dart';
+import 'group_light.dart';
+import 'group_parts.dart';
+import 'long_shelf.dart';
+import 'parts.dart';
+import 'reading_button.dart';
+import 'reading_length.dart';
+import 'seated_cover.dart';
+import 'series_order.dart';
+
+class AuthorFace extends StatelessWidget {
+  const AuthorFace(this.session, this.author, this.open, {super.key});
+  final LibrarySession session;
+  final CollectionDetail author;
+  final BookAction open;
+
+  @override
+  Widget build(BuildContext context) {
+    final shelf = AuthorShelf(author, readingOrder: session.readingOrder);
+    final next = shelf.next((book) => readingMinutes(context, book));
+    return AuthorPortraitWatch(
+      session,
+      author,
+      (context, portrait) => ReachTop(
+        heading: GroupTop(author.name),
+        (context, status) => GroupLight(
+          session,
+          next?.book ?? shelf.books.firstOrNull,
+          below: portrait.place == PortraitPlace.across,
+          child: ListView(
+            key: PageStorageKey(('front-author', author.id)),
+            clipBehavior: Clip.none,
+            padding: EdgeInsets.only(
+              bottom: PhoneChrome.clearanceOf(context) + 24,
+            ),
+            children: [
+              AuthorOpening(
+                session,
+                author,
+                portrait,
+                _standing(context, shelf),
+                status: status,
+              ),
+              ..._sections(context, shelf, next, portrait.place),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _sections(
+    BuildContext context,
+    AuthorShelf shelf,
+    AuthorNext? next,
+    PortraitPlace portrait,
+  ) {
+    final words = context.words;
+    final biography = author.biography;
+    final facts = [
+      ?livedFact(context, author),
+      ?readingTimeFact(context, shelf.books),
+    ];
+    final rest = [
+      for (final book in shelf.alone)
+        if (book != next?.book) book,
+    ];
+    return [
+      if (next != null)
+        if (shelf.only != null && portrait != PortraitPlace.across)
+          _OnlyBook(
+            session,
+            next.book,
+            open,
+            small: portrait == PortraitPlace.round,
+          )
+        else
+          _NextBook(session, next, open, compact: biography != null),
+      if (biography != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(UiEdge.page, 24, UiEdge.page, 0),
+          child: AboutText(
+            biography.text,
+            name: words.readerAboutTitle(author.name),
+            open: () => unawaited(showLife(context, session, author)),
+          ),
+        ),
+      if (facts.length > 1) ...[gap(24), FactStrip(facts)],
+      if (shelf.series.isNotEmpty) ...[
+        gap(36),
+        FrontHeading(words.librarySeries),
+        SeriesStacks(session, shelf.series, open),
+      ],
+      if (rest.isNotEmpty) ...[
+        if (next != null || shelf.series.isNotEmpty) gap(36),
+        LongShelf(
+          session,
+          shelf.series.isNotEmpty
+              ? words.libraryNotInSeries
+              : next == null || rest.length == 1
+              ? words.libraryBooks
+              : words.libraryTheOtherBooks(rest.length),
+          rest,
+          open,
+          wide: next == null && rest.length < 3,
+        ),
+      ],
+    ];
+  }
+
+  String _standing(BuildContext context, AuthorShelf shelf) {
+    final words = context.words;
+    final count = shelf.books.length, read = shelf.read;
+    if (count == 1) return words.libraryOneOnShelf;
+    if (count == 0) return bookCount(context, 0);
+    return switch (read) {
+      0 => words.libraryNoneFinishedYet(bookCount(context, count)),
+      _ when read == count => words.libraryEveryOneFinished(count),
+      _ => words.librarySomeFinished(read, read, bookCount(context, count)),
+    };
+  }
+}
+
+class _NextBook extends StatelessWidget {
+  const _NextBook(this.session, this.next, this.open, {this.compact = false});
+  final LibrarySession session;
+  final AuthorNext next;
+  final BookAction open;
+  final bool compact;
+
+  String _why(BuildContext context) {
+    final words = context.words;
+    return switch (next.why) {
+      NextWhy.reading => words.libraryAuthorReadingNow,
+      NextWhy.continues => words.libraryNextInSeries(next.series),
+      NextWhy.begins => words.libraryFirstInSeries(next.series),
+      NextWhy.shortest => words.libraryShortestUnread,
+      NextWhy.only => words.libraryOnShelfNow,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final book = next.book;
+    final tall = largeText(context);
+    final height = tall
+        ? 140.0
+        : compact
+        ? 138.0
+        : 204.0;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+      child: Flex(
+        direction: tall ? Axis.vertical : Axis.horizontal,
+        crossAxisAlignment: tall
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
+        spacing: tall ? 12 : 18,
+        children: [
+          if (!giantText(context) && !(tall && compact))
+            CoverButton(session, book, height, open),
+          Flexible(child: _words(context, book, tall)),
+        ],
+      ),
+    );
+  }
+
+  Widget _words(BuildContext context, CatalogBook book, bool tall) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      text(
+        _why(context),
+        PhoneText.second.size,
+        color: quietOnTint(context),
+        tracking: -.2,
+      ),
+      gap(4),
+      WholeWords(
+        book.title,
+        (compact ? PhoneText.lead : PhoneText.heading).size,
+        room: pageRoom(context, tall ? 0 : 150),
+        weight: FontWeight.w700,
+        tracking: -.5,
+        height: 1.12,
+        lines: compact && !tall ? 2 : 4,
+      ),
+      gap(6),
+      if (placeStanding(context, book) case final line?)
+        text(
+          line,
+          PhoneText.second.size,
+          color: quietOnTint(context),
+          tracking: -.2,
+        ),
+      if (book.status == 'reading') ...[
+        gap(compact ? 7 : 10),
+        PlaceLine(book.percent),
+      ],
+      gap(compact ? 11 : 14),
+      ReadingButton(session, book, open, height: 44),
+    ],
+  );
+}
+
+class CoverButton extends StatelessWidget {
+  const CoverButton(
+    this.session,
+    this.book,
+    this.height,
+    this.open, {
+    super.key,
+  });
+  final LibrarySession session;
+  final CatalogBook book;
+  final double height;
+  final BookAction open;
+
+  @override
+  Widget build(BuildContext context) => CoverPress(
+    session,
+    book,
+    book.title,
+    () => open(book),
+    linkedCover(
+      context,
+      book.id,
+      SeatedCover(session, CoverRef.of(book), height),
+    ),
+    radius: UiCorner.small,
+  );
+}
+
+class _OnlyBook extends StatelessWidget {
+  const _OnlyBook(this.session, this.book, this.open, {this.small = false});
+  final LibrarySession session;
+  final CatalogBook book;
+  final BookAction open;
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      gap(6),
+      CoverButton(
+        session,
+        book,
+        giantText(context)
+            ? 190
+            : small
+            ? 236
+            : 336,
+        open,
+      ),
+      gap(22),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: WholeWords(
+          book.title,
+          PhoneText.title.size,
+          room: pageRoom(context, 24),
+          weight: FontWeight.w700,
+          tracking: -.85,
+          height: 1.09,
+          align: TextAlign.center,
+        ),
+      ),
+      if (placeStanding(context, book) case final line?) ...[
+        gap(5),
+        text(
+          line,
+          PhoneText.body.size,
+          color: quietOnTint(context),
+          tracking: -.3,
+        ),
+      ],
+      gap(18),
+      ReadingButton(
+        session,
+        book,
+        open,
+        width: giantText(context) ? null : 226,
+      ),
+    ],
+  );
+}
+
+class SeriesStacks extends StatelessWidget {
+  const SeriesStacks(this.session, this.all, this.open, {super.key});
+  final LibrarySession session;
+  final List<AuthorSeries> all;
+  final BookAction open;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    clipBehavior: Clip.none,
+    padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 26,
+      children: [for (final series in all) _stack(context, series)],
+    ),
+  );
+
+  Widget _stack(BuildContext context, AuthorSeries series) {
+    final wide = giantText(context) ? 300.0 : 150.0;
+    final order = series.order;
+    final standing = order.begun
+        ? context.words.libraryFinishedOf(order.read, order.books.length)
+        : bookCount(context, order.books.length);
+    return Press(
+      '${series.name}, $standing',
+      () => unawaited(
+        showGroup(context, session, open, GroupType.series, series.id),
+      ),
+      SizedBox(
+        width: wide,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CoverPile(
+              session,
+              [for (final book in order.front.take(3)) CoverRef.of(book)],
+              168,
+              step: 14,
+            ),
+            gap(12),
+            WholeWords(
+              series.name,
+              PhoneText.body.size,
+              room: wide,
+              weight: FontWeight.w600,
+              lines: 2,
+              tracking: -.35,
+            ),
+            gap(2),
+            text(
+              standing,
+              PhoneText.second.size,
+              color: quiet(context),
+              tracking: -.2,
+            ),
+            gap(8),
+            OrderLine(orderLine(order), height: 4),
+          ],
+        ),
+      ),
+      radius: UiCorner.small,
+    );
+  }
+}
+
+List<(VolumeState, int)> orderLine(SeriesOrder order) => [
+  for (final volume in order.numbered ? order.ordered : order.volumes)
+    switch (volume.book) {
+      null => (VolumeState.missing, 0),
+      final book when volume.finished => (VolumeState.finished, book.percent),
+      final book when volume.reading => (VolumeState.reading, book.percent),
+      _ => (VolumeState.unread, 0),
+    },
+];

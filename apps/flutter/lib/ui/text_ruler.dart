@@ -4,6 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import 'typography.dart';
 
+typedef _Face = ({
+  double size,
+  FontWeight? weight,
+  double tracking,
+  double height,
+  bool book,
+});
+
 class TextRuler {
   TextRuler(BuildContext context)
     : scaler = MediaQuery.textScalerOf(context),
@@ -15,6 +23,44 @@ class TextRuler {
   final TextScaler scaler;
   final bool _bold;
   final TextPainter _painter;
+  final _lines = <_Face, double>{};
+  final _letters = <_Face, Map<int, double>>{};
+
+  static bool _latin(String words) => words.codeUnits.every(
+    (unit) =>
+        unit >= 0x20 && unit < 0x7f ||
+        unit >= 0xa0 && unit < 0x180 ||
+        unit >= 0x2010 && unit <= 0x2026,
+  );
+
+  bool _surelyOneLine(String words, _Face face, double room) {
+    final letters = _letters[face] ??= {};
+    var width = 2.0;
+    for (final unit in words.codeUnits) {
+      width += letters[unit] ??= _lay(String.fromCharCode(unit), face).width;
+      if (width * 1.01 > room) return false;
+    }
+    return true;
+  }
+
+  Size _lay(String words, _Face face) {
+    _painter
+      ..textScaler = scaler
+      ..maxLines = null
+      ..ellipsis = null
+      ..text = TextSpan(
+        text: words,
+        style: _style(
+          face.size,
+          face.weight,
+          face.tracking,
+          face.height,
+          face.book,
+        ),
+      )
+      ..layout();
+    return _painter.size;
+  }
 
   TextStyle _style(
     double size,
@@ -53,6 +99,18 @@ class TextRuler {
             book: book,
           )
         : 1.0;
+    if (fit == 1 && _latin(words)) {
+      final face = (
+        size: size,
+        weight: weight,
+        tracking: tracking,
+        height: height,
+        book: book,
+      );
+      if (lines == 1 || _surelyOneLine(words, face, room)) {
+        return _lines[face] ??= _lay('Ag', face).height;
+      }
+    }
     final scaled = scaler.scale(size) * fit;
     _painter
       ..textScaler = fit == 1 ? scaler : TextScaler.noScaling

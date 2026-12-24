@@ -1,3 +1,4 @@
+use crate::operations::authors::{PORTRAIT_MEDIA, PORTRAIT_PARAMETERS};
 use crate::operations::{
     Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
 };
@@ -350,6 +351,29 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                         schema: Schema::of::<t::SearchResults>(),
                     }],
                 ),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("409"),
+                error("422"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
+        path: "/api/v2/display/authors/{id}/portrait",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Get,
+            id: "displayAuthorPortrait",
+            summary: None,
+            description: Some("Served by WordPerch from its own copy. A reading device never contacts the source."),
+            needs: Needs::Permission(Permission::ReadLibrary),
+            parameters: PORTRAIT_PARAMETERS,
+            body: None,
+            responses: &[
+                reply("200", "The author's portrait", PORTRAIT_MEDIA),
                 error("401"),
                 error("403"),
                 error("404"),

@@ -257,6 +257,32 @@ class BesideOrBelow extends StatelessWidget {
         );
 }
 
+class FrontWaiting extends StatelessWidget {
+  const FrontWaiting(this.heights, {super.key});
+  final List<double> heights;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: context.words.commonLoading,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+      child: Column(
+        spacing: 12,
+        children: [
+          for (final height in heights)
+            Container(
+              height: height,
+              decoration: BoxDecoration(
+                color: tabFill(Tones.of(context)),
+                borderRadius: BorderRadius.circular(UiCorner.lifted),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
 String grouped(BuildContext context, int count) {
   final mark = Localizations.localeOf(context).languageCode == 'es' ? '.' : ',';
   return '$count'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => mark);

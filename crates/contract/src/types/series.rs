@@ -18,6 +18,18 @@ pub struct SeriesDetail {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub summary: Option<String>,
+    #[wire(
+        optional,
+        description = "Whose text summary is: the series' own, or that of the book summaryBook names. Left out without a summary."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary_of: Option<SeriesSummaryOf>,
+    #[wire(
+        optional,
+        description = "The ID of the book the summary belongs to: the first in the series that has one. Only when summaryOf is book."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary_book: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub genres: Option<Vec<String>>,
@@ -31,6 +43,9 @@ pub struct SeriesDetail {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub next: Option<String>,
+    #[wire(optional, description = "The description of the book in next, when it has one.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_summary: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, minimum = 0)]
     pub read: Option<i64>,
@@ -52,6 +67,15 @@ pub struct SeriesDetail {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub published_to: Option<i64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[wire(inline)]
+pub enum SeriesSummaryOf {
+    #[serde(rename = "series")]
+    Series,
+    #[serde(rename = "book")]
+    Book,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

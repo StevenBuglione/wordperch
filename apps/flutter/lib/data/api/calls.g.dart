@@ -989,6 +989,10 @@ final class ApiCalls {
     return _decode(() => SearchResults.fromJson(_json(reply) as Json));
   }
 
+  Future<Reply> displayAuthorPortrait({required String id, String? size, String? v, String? reader}) async {
+    return api.call(Operation.displayAuthorPortrait, path: {'id': id}, query: {'size': ?size, 'v': ?v}, reader: reader);
+  }
+
   Future<ReaderBookmarks> displayBookmarks({required String id, String? reader}) async {
     final reply = await api.call(Operation.displayBookmarks, path: {'id': id}, reader: reader);
     return _decode(() => ReaderBookmarks.fromJson(_json(reply) as Json));
@@ -2201,6 +2205,10 @@ final class ApiCalls {
   Future<AuthorDetail> readerAuthorDetail({required String id, String? reader}) async {
     final reply = await api.call(Operation.readerAuthorDetail, path: {'id': id}, reader: reader);
     return _decode(() => AuthorDetail.fromJson(_json(reply) as Json));
+  }
+
+  Future<Reply> readerAuthorPortrait({required String id, String? size, String? v, String? reader}) async {
+    return api.call(Operation.readerAuthorPortrait, path: {'id': id}, query: {'size': ?size, 'v': ?v}, reader: reader);
   }
 
   Future<SeriesGroups> readerSeries({int? covers, String? reader}) async {
