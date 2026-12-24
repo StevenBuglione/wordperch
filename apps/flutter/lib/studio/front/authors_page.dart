@@ -5,7 +5,9 @@ import 'group_parts.dart';
 import 'groups.dart';
 import 'jackets.dart';
 import 'letter_rail.dart';
+import 'lives.dart';
 import 'pieces.dart';
+import 'portrait.dart';
 
 class FrontAuthors extends StatelessWidget {
   const FrontAuthors({this.scroll, this.people, super.key});
@@ -88,9 +90,10 @@ class _Now extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final book = author.reading!;
+    final face = Portraits.of(context, lives[author.name]?.portrait);
     final shown = [book, ...author.books.where((b) => b != book)].take(3);
     return SizedBox(
-      width: author.books.length > 1 ? 292 : 196,
+      width: author.books.length > 1 ? 292 : 232,
       child: Panel(
         name: '${author.name}, reading ${book.title}',
         fill: JacketScope.tint(context, book),
@@ -107,15 +110,29 @@ class _Now extends StatelessWidget {
               ],
             ),
             gap(16),
-            WriterName(author.filed, 26),
-            gap(5),
-            text(
-              author.books.length > 1
-                  ? '${author.books.length} books, ${author.read} finished'
-                  : book.title,
-              15,
-              tracking: -.2,
-              color: quietOnTint(context),
+            Row(
+              spacing: 12,
+              children: [
+                if (face case final picture?) RoundPortrait(picture, 54),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      WriterName(author.filed, face == null ? 26 : 24),
+                      gap(4),
+                      text(
+                        author.books.length > 1
+                            ? '${author.books.length} books, '
+                                  '${author.read} finished'
+                            : book.title,
+                        15,
+                        tracking: -.2,
+                        color: quietOnTint(context),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -154,7 +171,27 @@ class _Many extends StatelessWidget {
           PositionedDirectional(
             end: 0,
             bottom: 0,
-            child: CoverPile(author.books, 74, step: 12),
+            child: switch (Portraits.of(
+              context,
+              lives[author.name]?.portrait,
+            )) {
+              final picture? => SizedBox(
+                width: 118,
+                height: 78,
+                child: Stack(
+                  alignment: Alignment.bottomLeft,
+                  children: [
+                    CoverPile(author.books.take(2).toList(), 74, step: 10),
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: RoundPortrait(picture, 72),
+                    ),
+                  ],
+                ),
+              ),
+              null => CoverPile(author.books, 74, step: 12),
+            },
           ),
         ],
       ),

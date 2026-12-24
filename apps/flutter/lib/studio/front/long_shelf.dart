@@ -18,7 +18,14 @@ enum ShelfOrder {
 }
 
 class LongShelf extends StatefulWidget {
-  const LongShelf(this.title, this.books, {this.notes = const {}, super.key});
+  const LongShelf(
+    this.title,
+    this.books, {
+    this.notes = const {},
+    this.wide = false,
+    super.key,
+  });
+  final bool wide;
   final String title;
   final List<FrontBook> books;
   final Map<FrontBook, String> notes;
@@ -88,7 +95,7 @@ class _LongShelfState extends State<LongShelf> {
                 )
               : null,
         ),
-        TitledGrid(_sorted, notes: widget.notes),
+        TitledGrid(_sorted, notes: widget.notes, wide: widget.wide),
       ],
     );
   }

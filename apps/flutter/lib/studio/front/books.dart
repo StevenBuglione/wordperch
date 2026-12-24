@@ -13,7 +13,10 @@ class FrontBook {
     this.percent = 0,
     this.genre = 'Fiction',
     this.state = Shelved.unread,
+    this.rating,
+    this.finishedOn,
   });
+  final String? rating, finishedOn;
   final String title, author, genre;
   final String? art;
   final Jacket jacket;
@@ -50,6 +53,8 @@ const lastLight = FrontBook(
   art: 'assets/library-review.jpg#0',
   genre: 'Mystery',
   state: Shelved.finished,
+  rating: 'Loved',
+  finishedOn: '2 December',
 );
 const orchard = FrontBook(
   'Orchard',

@@ -6,7 +6,9 @@ import '../../reader/phone_chrome.dart';
 import '../../ui/faded_glass.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/wp_glyph.dart';
+import 'about_sheet.dart';
 import 'books.dart';
+import 'fact_strip.dart';
 import 'group_parts.dart';
 import 'groups.dart';
 import 'jackets.dart';
@@ -48,7 +50,28 @@ class FrontSeriesPage extends StatelessWidget {
             CoverFan(series, 178, flies: flies),
             gap(18),
             _Facts(series),
-            gap(30),
+            if (series.description case (final heading, final words)) ...[
+              gap(22),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: pageEdge),
+                child: AboutText(
+                  words,
+                  heading: heading,
+                  name: heading ?? 'About ${series.name}',
+                  open: () => showBlurb(
+                    context,
+                    heading ?? 'About ${series.name}',
+                    words,
+                  ),
+                ),
+              ),
+            ],
+            if (SeriesFacts.of(series) case final facts
+                when facts.length > 1) ...[
+              gap(22),
+              FactStrip(facts),
+            ],
+            gap(26),
             ReadingOrder(series),
           ],
         ),
@@ -148,18 +171,6 @@ class _Facts extends StatelessWidget {
   const _Facts(this.series);
   final FrontSeries series;
 
-  String get _count {
-    final whole = series.ordered.length, here = series.books.length;
-    final held = series.ordered.where((v) => v.book != null).length;
-    return [
-      series.genre,
-      if (held < whole)
-        '$held of $whole on your shelf'
-      else
-        plural(here, 'book'),
-    ].join('  ·  ');
-  }
-
   @override
   Widget build(BuildContext context) {
     final next = series.next;
@@ -199,14 +210,7 @@ class _Facts extends StatelessWidget {
               ),
             ),
           ),
-          text(
-            _count,
-            15,
-            color: quietOnTint(context),
-            tracking: -.2,
-            align: TextAlign.center,
-          ),
-          gap(16),
+          gap(8),
           if (next == null)
             text('You’ve finished every one.', 17, tracking: -.3)
           else ...[
@@ -218,19 +222,16 @@ class _Facts extends StatelessWidget {
                   : 'Start ${next.label}',
               width: largeText(context) ? null : 250,
             ),
-            gap(10),
-            text(
-              switch (series.skipped) {
-                final gone? => 'Book $gone isn’t on your shelf.',
-                null when series.begun =>
-                  '${spell(series.left ~/ 5 * 5)} left to read',
-                null => '${spell(series.left ~/ 5 * 5)} from first to last',
-              },
-              15,
-              color: quietOnTint(context),
-              tracking: -.2,
-              align: TextAlign.center,
-            ),
+            if (series.skipped case final gone?) ...[
+              gap(10),
+              text(
+                'Book $gone isn’t on your shelf.',
+                15,
+                color: quietOnTint(context),
+                tracking: -.2,
+                align: TextAlign.center,
+              ),
+            ],
           ],
         ],
       ),

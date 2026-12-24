@@ -21,7 +21,7 @@ class FrontHome extends StatelessWidget {
     this.away = false,
     this.scroll,
     this.barStays = false,
-    this.second = false,
+    this.second = true,
     this.admin = true,
     super.key,
   });

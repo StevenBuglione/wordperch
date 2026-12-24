@@ -67,7 +67,13 @@ class _Sorts extends StatelessWidget {
 }
 
 class GroupWash extends StatelessWidget {
-  const GroupWash(this.book, {required this.child, super.key});
+  const GroupWash(
+    this.book, {
+    required this.child,
+    this.below = false,
+    super.key,
+  });
+  final bool below;
   final FrontBook? book;
   final Widget child;
 
@@ -82,8 +88,13 @@ class GroupWash extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [tint, Color.lerp(tint, canvas, .55)!, canvas],
-          stops: const [0, .34, .72],
+          colors: [
+            if (below) ...[canvas, canvas],
+            tint,
+            Color.lerp(tint, canvas, .55)!,
+            canvas,
+          ],
+          stops: below ? const [0, .16, .46, .66, .9] : const [0, .34, .72],
         ),
       ),
       child: child,

@@ -1,5 +1,6 @@
 import '../../domain/person_name.dart';
 import 'books.dart';
+import 'lives.dart';
 
 class Volume {
   const Volume(this.number, this.book);
@@ -11,7 +12,16 @@ class Volume {
 }
 
 class FrontSeries {
-  const FrontSeries(this.name, this.author, this.genre, this.volumes);
+  const FrontSeries(
+    this.name,
+    this.author,
+    this.genre,
+    this.volumes, {
+    this.about = '',
+    this.years = '',
+    this.language = 'English',
+  });
+  final String about, years, language;
   final String name, author, genre;
   final List<Volume> volumes;
 
@@ -30,6 +40,15 @@ class FrontSeries {
     0,
     (sum, b) => sum + (b.state == Shelved.finished ? 0 : b.left ?? b.minutes),
   );
+
+  (String?, String)? get description {
+    if (about.isNotEmpty) return (null, about);
+    final told = ordered.indexWhere((v) => blurbs[v.book?.title] != null);
+    final place = next == null ? ordered.length : ordered.indexOf(next!);
+    if (told < 0 || told > place) return null;
+    final volume = ordered[told];
+    return ('About ${volume.label}', blurbs[volume.book!.title]!);
+  }
 
   Volume? get next =>
       volumes.where((v) => v.book?.state == Shelved.reading).firstOrNull ??
@@ -130,7 +149,7 @@ final harbourNovels =
       const Volume.missing(4),
       Volume(5, _harbour),
       Volume(null, _ferry),
-    ]);
+    ], years: '1998–2011');
 final brassHour = FrontSeries('The Clock Quarter', 'Mae Linden', 'Mystery', [
   Volume(1, _brass),
   Volume(2, _nightBell),
@@ -155,10 +174,20 @@ List<FrontBook> _shelf(String author, List<String> titles) => [
   for (final title in titles) _plain(title, author),
 ];
 
-FrontSeries _run(String name, String author, List<FrontBook> books) =>
-    FrontSeries(name, author, 'Classics', [
-      for (final (i, book) in books.indexed) Volume(i + 1, book),
-    ]);
+FrontSeries _run(
+  String name,
+  String author,
+  List<FrontBook> books, {
+  String about = '',
+  String years = '',
+}) => FrontSeries(
+  name,
+  author,
+  'Classics',
+  [for (final (i, book) in books.indexed) Volume(i + 1, book)],
+  about: about,
+  years: years,
+);
 
 final _barset = _shelf('Anthony Trollope', const [
   'The Warden',
@@ -180,6 +209,12 @@ final barsetshire = _run(
   'Chronicles of Barsetshire',
   'Anthony Trollope',
   _barset,
+  years: '1855–1867',
+  about:
+      'Six novels about the clergy, doctors and squires of one invented county '
+      'and its cathedral town. Each has its own story, and people met in one '
+      'book walk through the next. They are comedies about money, conscience '
+      'and who is asked to dinner.',
 );
 final palliser = _run('The Palliser Novels', 'Anthony Trollope', _palliser);
 
@@ -272,9 +307,10 @@ const wren = FrontAuthor(
 );
 
 final mostRead = [trollope, hardy, linden, austen];
-const readingAuthors = [
-  FrontAuthor('E. M.', 'Forster', [room]),
-  FrontAuthor('Bram', 'Stoker', [dracula]),
+final readingAuthors = [
+  darwin,
+  const FrontAuthor('E. M.', 'Forster', [room]),
+  const FrontAuthor('Bram', 'Stoker', [dracula]),
 ];
 
 final longName = FrontAuthor('Harriet Elizabeth', 'Beecher Stowe', [
@@ -283,9 +319,31 @@ final longName = FrontAuthor('Harriet Elizabeth', 'Beecher Stowe', [
   _plain('Oldtown Folks', 'Harriet Elizabeth Beecher Stowe', 900),
 ]);
 
-final untimed = FrontAuthor('Thomas', 'Hardy', [
-  for (final book in hardy.books) _plain(book.title, book.author, 0),
+const _beagle = FrontBook(
+  'The Voyage of the Beagle',
+  'Charles Darwin',
+  jacket: Jacket.missing,
+  minutes: 1120,
+  left: 640,
+  percent: 43,
+  genre: 'Travel',
+  state: Shelved.reading,
+);
+final darwin = FrontAuthor('Charles', 'Darwin', [
+  _beagle,
+  _plain('On the Origin of Species', 'Charles Darwin', 960),
+  _plain('The Descent of Man', 'Charles Darwin', 1490),
+  _plain('The Expression of the Emotions', 'Charles Darwin', 620),
+  _plain('The Formation of Vegetable Mould', 'Charles Darwin', 310),
+  _plain('Fertilisation of Orchids', 'Charles Darwin', 505),
 ]);
+final bareAuthor = FrontAuthor.as('R. Vale', [
+  _plain('Low Water', 'R. Vale', 0),
+  _plain('Slack Tide', 'R. Vale', 0),
+]);
+final bareSeries = FrontSeries('Tide Tables', 'R. Vale', '', [
+  for (final (i, book) in bareAuthor.books.indexed) Volume(i + 1, book),
+], language: '');
 
 FrontAuthor _one(String first, String last, String title) =>
     FrontAuthor(first, last, [_plain(title, '$first $last')]);
@@ -363,7 +421,7 @@ final groupBooks = <FrontBook>{
     ...readingAuthors,
     ...shelfAuthors,
     longName,
-    untimed,
+    bareAuthor,
   ])
     ...author.books,
   for (final series in [...openSeries, ...shelfSeries, lantern])

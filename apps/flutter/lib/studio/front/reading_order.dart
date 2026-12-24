@@ -2,14 +2,22 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
+import 'about_sheet.dart';
 import 'books.dart';
+import 'cover_menu.dart';
 import 'groups.dart';
 import 'jackets.dart';
+import 'lives.dart';
 import 'pieces.dart';
 
 class ReadingOrder extends StatelessWidget {
   const ReadingOrder(this.series, {super.key});
   final FrontSeries series;
+
+  String? _blurb(Volume volume) {
+    final words = blurbs[volume.book?.title];
+    return words == series.description?.$2 ? null : words;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,6 +32,8 @@ class ReadingOrder extends StatelessWidget {
             next: i == now,
             above: i == 0 ? null : all[i - 1].finished,
             below: i == all.length - 1 ? null : volume.finished,
+            blurb: i == now ? _blurb(volume) : null,
+            earlier: i > now ? all[i - 1].label : null,
           ),
         if (series.beside.isNotEmpty) ...[
           gap(34),
@@ -42,7 +52,15 @@ class ReadingOrder extends StatelessWidget {
 }
 
 class _Step extends StatelessWidget {
-  const _Step(this.volume, {required this.next, this.above, this.below});
+  const _Step(
+    this.volume, {
+    required this.next,
+    this.above,
+    this.below,
+    this.blurb,
+    this.earlier,
+  });
+  final String? blurb, earlier;
   final Volume volume;
   final bool next;
   final bool? above, below;
@@ -54,7 +72,7 @@ class _Step extends StatelessWidget {
       _ when next => 158.0,
       _ => 104.0,
     };
-    return Press(
+    final row = Press(
       volume.book?.title ?? '${volume.label}, not on your shelf',
       () {},
       Padding(
@@ -82,8 +100,43 @@ class _Step extends StatelessWidget {
       ),
       radius: 14,
       grow: false,
+      onLongPress: switch (volume.book) {
+        final book? => () => showCoverMenu(context, book, earlier: earlier),
+        null => null,
+      },
     );
+    return switch (blurb) {
+      final words? => Column(children: [row, _told(context, words)]),
+      null => row,
+    };
   }
+
+  Widget _told(BuildContext context, String words) => Stack(
+    children: [
+      PositionedDirectional(
+        start: pageEdge,
+        top: 0,
+        bottom: 0,
+        width: 30,
+        child: Column(children: [_Rail.thread(context, below)]),
+      ),
+      Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          pageEdge + 46,
+          0,
+          pageEdge,
+          16,
+        ),
+        child: AboutText(
+          words,
+          size: 15,
+          name: 'About ${volume.book!.title}',
+          open: () =>
+              showBlurb(context, volume.book!.title, words, book: volume.book),
+        ),
+      ),
+    ],
+  );
 
   Widget _missing(BuildContext context) => Align(
     alignment: AlignmentDirectional.centerStart,
@@ -118,7 +171,13 @@ class _Step extends StatelessWidget {
               gap(3),
               text(
                 switch (book.state) {
-                  Shelved.finished => 'Finished',
+                  Shelved.finished => [
+                    'Finished${switch (book.finishedOn) {
+                      final day? => ' $day',
+                      null => '',
+                    }}',
+                    ?book.rating,
+                  ].join('  ·  '),
                   Shelved.reading => '${spell(book.left ?? book.minutes)} left',
                   Shelved.unread => spell(book.minutes),
                 },
@@ -147,7 +206,18 @@ class _Rail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = Tones.of(context).ink;
-    Widget thread(bool? walked) => Expanded(
+    return Column(
+      children: [
+        thread(context, above),
+        _dot(context, ink),
+        thread(context, below),
+      ],
+    );
+  }
+
+  static Widget thread(BuildContext context, bool? walked) {
+    final ink = Tones.of(context).ink;
+    return Expanded(
       child: Center(
         child: Container(
           width: 2,
@@ -159,7 +229,6 @@ class _Rail extends StatelessWidget {
         ),
       ),
     );
-    return Column(children: [thread(above), _dot(context, ink), thread(below)]);
   }
 
   Widget _dot(BuildContext context, Color ink) {

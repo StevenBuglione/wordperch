@@ -5,6 +5,7 @@ import '../data/discovery.dart';
 import '../domain/study_entry.dart';
 import '../kit.dart';
 import '../ui/expand_mark.dart';
+import '../ui/shortened.dart';
 import '../ui/wp_glyph.dart';
 import 'book_overview.dart';
 import 'components.dart';
@@ -37,7 +38,13 @@ class BookSynopsis extends StatelessWidget {
                 width: double.infinity,
                 child: Text(summary, style: _style(context)),
               )
-            : _ShortSynopsis(summary, _style(context), showWhole),
+            : Shortened(
+                summary,
+                style: _style(context),
+                label: '${context.words.readerAboutBook}, $summary',
+                more: context.words.libraryMore,
+                open: showWhole,
+              ),
       ),
     );
   }
@@ -49,74 +56,6 @@ class BookSynopsis extends StatelessWidget {
     optical: true,
     bold: MediaQuery.boldTextOf(context),
     color: Tones.of(context).coverCaption,
-  );
-}
-
-class _ShortSynopsis extends StatelessWidget {
-  const _ShortSynopsis(this.summary, this.style, this.open);
-  final String summary;
-  final TextStyle style;
-  final VoidCallback open;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final flat = summary.replaceAll(RegExp(r'\s+'), ' ');
-      final more = TextSpan(
-        text: '…  ',
-        style: style,
-        children: [
-          TextSpan(
-            text: context.words.libraryMore,
-            style: style.copyWith(
-              color: Tones.of(context).ink,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      );
-      final measure = TextPainter(
-        text: more,
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-        maxLines: 4,
-      )..layout(maxWidth: box.maxWidth);
-      final room = measure.width;
-      measure
-        ..text = TextSpan(text: flat, style: style)
-        ..layout(maxWidth: box.maxWidth);
-      if (!measure.didExceedMaxLines) {
-        measure.dispose();
-        return SizedBox(
-          width: double.infinity,
-          child: Text(summary, style: style),
-        );
-      }
-      final last = measure.computeLineMetrics().last;
-      final end = measure
-          .getPositionForOffset(
-            Offset(box.maxWidth - room - 8, last.baseline - last.ascent / 2),
-          )
-          .offset;
-      measure.dispose();
-      final space = flat.lastIndexOf(' ', end);
-      final kept = flat
-          .substring(0, space > 0 ? space : end)
-          .replaceFirst(RegExp(r'[\s.,;:]+$'), '');
-      return Press(
-        '${context.words.readerAboutBook}, $summary',
-        open,
-        SizedBox(
-          width: double.infinity,
-          child: Text.rich(
-            TextSpan(text: kept, style: style, children: [more]),
-            maxLines: 4,
-          ),
-        ),
-        radius: 8,
-        grow: false,
-      );
-    },
   );
 }
 
