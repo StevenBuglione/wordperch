@@ -33,7 +33,7 @@ class RoundEnd extends StatelessWidget {
     final again = questions.where((q) => missed.contains(q.id)).toList();
     final title = again.isEmpty
         ? look.words.allStayed
-        : again.length * 2 <= questions.length
+        : again.length * 2 < questions.length
         ? look.words.someStayed
         : look.words.fewStayed;
     final first = questions.fold(
@@ -110,7 +110,7 @@ class RoundEnd extends StatelessWidget {
               children: [
                 if (again.isNotEmpty)
                   StoryPill(
-                    look.words.remind,
+                    look.words.remind(again.length),
                     remind,
                     quiet: true,
                     glass: true,
@@ -154,7 +154,12 @@ class _Again extends StatelessWidget {
                 children: [
                   Text(
                     q.about.isEmpty ? q.note : q.about,
-                    style: type(18, book: true, color: look.ink, height: 1.32),
+                    style: type(
+                      17,
+                      color: look.ink,
+                      height: 1.32,
+                      tracking: -.25,
+                    ),
                   ),
                   Text(
                     look.words.chapter(q.chapter),
@@ -172,11 +177,10 @@ class _Again extends StatelessWidget {
 }
 
 TextStyle _title(StoryLook look) => type(
-  40,
-  book: true,
+  32,
   optical: true,
-  weight: FontWeight.w500,
+  weight: FontWeight.w700,
   color: look.ink,
-  height: 1.08,
-  tracking: -.8,
+  height: 1.14,
+  tracking: -.85,
 );

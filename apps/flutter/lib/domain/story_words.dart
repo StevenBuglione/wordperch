@@ -29,7 +29,8 @@ class StoryWords {
   String get yes => 'That’s it';
   String get no => 'Not quite';
   String get stayed => 'See what stayed with you';
-  String get remind => 'Bring these back in a few days';
+  String remind(int count) =>
+      'Bring ${count == 1 ? 'this' : 'these'} back in a few days';
   String get again => 'Worth another look';
   String get allStayed => 'It all stayed with you';
   String get someStayed => 'Most of it stayed with you';
@@ -41,6 +42,8 @@ class StoryWords {
   String get said => 'You covered';
   String get missed => 'Left out';
   String get speak => 'Say it in your own words';
+  String get typeInstead => 'Type instead';
+  String get writeHere => 'In your own words';
   String of(int n, int total) => '$n of $total';
   String moment(String title, int chapter) => '$title, Chapter $chapter';
   String far(int chapters, {required bool later}) {

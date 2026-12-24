@@ -21,9 +21,9 @@ const scienceReturn = CatchUpBook(
     'Mutual Affinities of Organic Beings',
     'Recapitulation and Conclusion',
   ],
-  percent: 17,
-  left: '1 hr 25 min to go',
-  stop: 'We see nothing of these slow changes',
+  percent: 15,
+  left: '1 hr 3 min to go',
+  stop: 'silently and insensibly working',
   page:
       'It may be said that natural selection is daily and hourly scrutinising, throughout the world, every variation, even the slightest; rejecting that which is bad, preserving and adding up all that is good; silently and insensibly working, whenever and wherever opportunity offers, at the improvement of each organic being in relation to its organic and inorganic conditions of life. We see nothing of these slow changes in progress, until the hand of time has marked the long lapse of ages, and then so imperfect is our view into long past geological ages, that we only see that the forms of life are now different from what they formerly were.\n\nAlthough natural selection can act only through and for the good of each being, yet characters and structures, which we are apt to consider as of very trifling importance, may thus be acted on.',
   story: CatchUp(

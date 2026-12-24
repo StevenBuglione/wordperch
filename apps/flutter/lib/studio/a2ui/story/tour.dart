@@ -21,12 +21,20 @@ class StoryTour extends StatefulWidget {
 }
 
 class _StoryTourState extends State<StoryTour> {
+  static const _minute = ['order', 'voice', 'place', 'explain'];
+  late final StoryData round = {
+    ...widget.data,
+    'questions': [
+      for (final row in storyRows(widget.data['questions']))
+        if (_minute.contains(row['id'])) row,
+    ],
+  };
   late StoryStage quiz = _begin();
   StoryStage? end;
   int number = 1;
 
   StoryStage _begin() => StoryStage('Question', {
-    ...widget.data,
+    ...round,
     'number': 1,
     'missed': <Object?>[],
   }, act: _act);
@@ -40,12 +48,12 @@ class _StoryTourState extends State<StoryTour> {
 
   void _act(String name, Object? touched) {
     if (name != 'onNext') return;
-    if (number < storyRows(widget.data['questions']).length) {
+    if (number < storyRows(round['questions']).length) {
       return quiz.put('number', ++number);
     }
     setState(
       () => end = StoryStage('RoundEnd', {
-        ...widget.data,
+        ...round,
         'missed': quiz.read('missed'),
       }, act: _act),
     );
