@@ -2,32 +2,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/person_name.dart';
 
 void main() {
-  void check(String name, String? sort, String? key, String letter) {
+  void check(String name, String? sort, String shown, String letter) {
     final read = PersonName.of(name, sort: sort);
-    expect(read.sure ? read.key : null, key, reason: name);
+    expect(read.shown, shown, reason: name);
     expect(read.letter, letter, reason: name);
   }
 
-  test('points out a surname only where the library gives one', () {
-    check('Ruth K. le Marsh', 'le Marsh, Ruth K.', 'le Marsh', 'L');
-    check('Le Marsh, Ruth', null, 'Le Marsh', 'L');
-    expect(PersonName.of('Le Marsh, Ruth').shown, 'Ruth Le Marsh');
-    check('Lin Mei', 'Lin, Mei', 'Lin', 'L');
-    check('Jane Austen', null, null, 'A');
-    check('Lin Mei', null, null, 'M');
+  test('files a name where the library says', () {
+    check('Ruth K. le Marsh', 'le Marsh, Ruth K.', 'Ruth K. le Marsh', 'L');
+    check('Le Marsh, Ruth', 'Le Marsh, Ruth', 'Ruth Le Marsh', 'L');
+    check('Lin Mei', 'Lin, Mei', 'Lin Mei', 'L');
+    check('Ada Wren & Owen Beck', 'Wren, Ada', 'Ada Wren & Owen Beck', 'W');
+    check('Émile Zola', 'Émile', 'Émile Zola', 'E');
   });
 
-  test('files an unsure name without pretending to know it', () {
-    check('Plato', null, null, 'P');
-    check('Ruth K. Le Marsh', null, null, 'L');
-    check('Simone de Clary', null, null, 'D');
-    check('Linden writing as Cal West Mae', null, null, 'L');
-    check('Ada Wren & Owen Beck', null, null, 'A');
-    check('Ada Wren, Owen Beck', null, null, 'A');
-    check('Martin Hale, Jr.', null, null, 'M');
-    check('Ada Wren & Owen Beck', 'Wren, Ada', null, 'W');
-    check('Émile Zola', 'Émile', null, 'E');
-    check('李白', null, null, '#');
-    check('', null, null, '#');
+  test('files a name the library gives no order for', () {
+    check('Le Marsh, Ruth', null, 'Ruth Le Marsh', 'L');
+    check('Jane Austen', null, 'Jane Austen', 'A');
+    check('Plato', null, 'Plato', 'P');
+    check('Ruth K. Le Marsh', null, 'Ruth K. Le Marsh', 'L');
+    check('Simone de Clary', null, 'Simone de Clary', 'D');
+    check('李白', null, '李白', '#');
+    check('', null, '', '#');
+  });
+
+  test('leaves joined names as they are written', () {
+    for (final (name, letter) in [
+      ('Linden writing as Cal West Mae', 'L'),
+      ('Ada Wren & Owen Beck', 'A'),
+      ('Ada Wren, Owen Beck', 'A'),
+      ('Martin Hale, Jr.', 'M'),
+    ]) {
+      check(name, null, name, letter);
+    }
   });
 }

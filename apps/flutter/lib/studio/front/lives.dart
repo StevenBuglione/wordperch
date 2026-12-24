@@ -113,6 +113,18 @@ const lives = {
 };
 
 const blurbs = {
+  'The Wonderful Wizard of Oz':
+      'A cyclone lifts a farmhouse out of Kansas and sets it down in a country '
+      'of witches and talking scarecrows. Dorothy wants to go home, and '
+      'everyone she meets wants something too.',
+  'The Return of Sherlock Holmes':
+      'Thirteen more cases, set after the ones in the earlier books.',
+  'The Turn of the Screw':
+      'A young governess takes charge of two children in a lonely country '
+      'house, and begins to see people there who should not be.',
+  'Hard Times':
+      'In a mill town ruled by facts and figures, a schoolmaster raises his '
+      'children without stories and lives to see what that costs them.',
   'The Last Light':
       'The lamp at Eastness has burned every night for a hundred years. On the '
       'morning it is found cold, the keeper is missing, his supper is still on '

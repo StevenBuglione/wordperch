@@ -103,42 +103,22 @@ class GroupWash extends StatelessWidget {
 }
 
 class WriterName extends StatelessWidget {
-  const WriterName(
-    this.name,
-    this.size, {
-    this.lines,
-    this.strong = FontWeight.w600,
-    super.key,
-  });
+  const WriterName(this.name, this.size, {this.lines, super.key});
   final PersonName name;
   final double size;
   final int? lines;
-  final FontWeight strong;
 
   @override
-  Widget build(BuildContext context) {
-    TextStyle style(FontWeight weight) => type(
-      size,
-      book: true,
-      optical: true,
-      weight: weight,
-      height: 1.1,
-      tracking: -size * .014,
-      color: Tones.of(context).ink,
-    );
-    final usual = style(FontWeight.w400);
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(text: name.before, style: usual),
-          TextSpan(text: name.key, style: name.sure ? style(strong) : usual),
-          TextSpan(text: name.after, style: usual),
-        ],
-      ),
-      maxLines: lines,
-      overflow: lines == null ? null : TextOverflow.ellipsis,
-    );
-  }
+  Widget build(BuildContext context) => text(
+    name.shown,
+    size,
+    book: true,
+    optical: true,
+    height: 1.1,
+    tracking: -size * .014,
+    color: Tones.of(context).ink,
+    lines: lines,
+  );
 }
 
 class OrderLine extends StatelessWidget {
@@ -149,7 +129,7 @@ class OrderLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = Tones.of(context).ink;
-    final all = series.ordered;
+    final all = series.line;
     if (all.length > 14) {
       return PlaceLine(100 * series.read ~/ series.books.length);
     }
@@ -214,3 +194,6 @@ class ListTitle extends StatelessWidget {
 }
 
 String plural(int count, String one) => '$count $one${count == 1 ? '' : 's'}';
+
+String grouped(int count) =>
+    '$count'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');

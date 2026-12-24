@@ -4,10 +4,13 @@ import '../../domain/portrait_place.dart';
 import '../../kit.dart';
 import '../../reader/page_top.dart';
 import '../../reader/phone_chrome.dart';
+import '../../ui/eased_text.dart';
+import '../../ui/whole_words.dart';
 import 'about_sheet.dart';
 import 'author_hero.dart';
 import 'books.dart';
 import 'fact_strip.dart';
+import 'giant_rows.dart';
 import 'group_parts.dart';
 import 'groups.dart';
 import 'jackets.dart';
@@ -87,19 +90,23 @@ class FrontAuthorPage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ReachTop(
-    heading: GroupTop(author.name),
-    (context, status) => GroupWash(
-      author.next?.$2 ?? author.books.first,
-      below: _pictured(context),
-      child: ListView(
-        controller: scroll,
-        clipBehavior: Clip.none,
-        padding: EdgeInsets.only(bottom: PhoneChrome.clearanceOf(context) + 24),
-        children: [
-          AuthorOpening(author, _standing, status: status),
-          ..._sections(context),
-        ],
+  Widget build(BuildContext context) => EasedText(
+    ReachTop(
+      heading: GroupTop(author.name),
+      (context, status) => GroupWash(
+        author.next?.$2 ?? author.books.first,
+        below: _pictured(context),
+        child: ListView(
+          controller: scroll,
+          clipBehavior: Clip.none,
+          padding: EdgeInsets.only(
+            bottom: PhoneChrome.clearanceOf(context) + 24,
+          ),
+          children: [
+            AuthorOpening(author, _standing, status: status),
+            ..._sections(context),
+          ],
+        ),
       ),
     ),
   );
@@ -110,7 +117,7 @@ class FrontAuthorPage extends StatelessWidget {
     return switch (author.read) {
       0 => '$count books, none finished yet',
       final read when read == count => 'You’ve finished all $count',
-      final read => '$count books, $read finished',
+      final read => '$count books, $read\u00a0finished',
     };
   }
 }
@@ -135,7 +142,7 @@ class _NextBook extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: tall ? 12 : 18,
         children: [
-          if (!(tall && compact))
+          if (!giantText(context) && !(tall && compact))
             CoverButton(
               book,
               tall
@@ -150,23 +157,18 @@ class _NextBook extends StatelessWidget {
               children: [
                 text(why, 15, color: quietOnTint(context), tracking: -.2),
                 gap(4),
-                text(
+                WholeWords(
                   book.title,
                   compact ? 20 : 22,
+                  room: pageRoom(context, tall ? 0 : 150),
                   weight: FontWeight.w700,
                   tracking: -.5,
                   height: 1.12,
                   lines: compact && !tall ? 2 : 4,
                 ),
                 gap(6),
-                text(
-                  reading
-                      ? '${spell(book.left ?? book.minutes)} left'
-                      : spell(book.minutes),
-                  15,
-                  color: quietOnTint(context),
-                  tracking: -.2,
-                ),
+                if (book.standing case final line when line.isNotEmpty)
+                  text(line, 15, color: quietOnTint(context), tracking: -.2),
                 if (reading) ...[
                   gap(compact ? 7 : 10),
                   PlaceLine(book.percent),
@@ -194,30 +196,31 @@ class _OnlyBook extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     children: [
       gap(6),
-      CoverButton(book, small ? 236 : 336),
+      CoverButton(
+        book,
+        giantText(context)
+            ? 190
+            : small
+            ? 236
+            : 336,
+      ),
       gap(22),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: text(
+        child: WholeWords(
           book.title,
           28,
+          room: pageRoom(context, 24),
           weight: FontWeight.w700,
           tracking: -.85,
           height: 1.09,
           align: TextAlign.center,
         ),
       ),
-      gap(5),
-      text(
-        switch (book.state) {
-          Shelved.finished => 'You finished this',
-          Shelved.reading => '${spell(book.left ?? book.minutes)} left',
-          Shelved.unread => spell(book.minutes),
-        },
-        17,
-        color: quietOnTint(context),
-        tracking: -.3,
-      ),
+      if (book.standing case final line when line.isNotEmpty) ...[
+        gap(5),
+        text(line, 17, color: quietOnTint(context), tracking: -.3),
+      ],
       gap(18),
       HoldToChoose(
         label: switch (book.state) {
@@ -225,7 +228,7 @@ class _OnlyBook extends StatelessWidget {
           Shelved.reading => 'Resume',
           Shelved.unread => 'Start reading',
         },
-        width: 226,
+        width: giantText(context) ? null : 226,
       ),
     ],
   );
@@ -249,18 +252,18 @@ class SeriesStacks extends StatelessWidget {
             series.name,
             () {},
             SizedBox(
-              width: 150,
+              width: giantText(context) ? 300 : 150,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   CoverPile(series.front, 168, step: 14),
                   gap(12),
-                  text(
+                  WholeWords(
                     series.name,
                     17,
+                    room: giantText(context) ? 300 : 150,
                     weight: FontWeight.w600,
                     lines: 2,
-                    height: 1.2,
                     tracking: -.35,
                   ),
                   gap(2),
@@ -296,7 +299,16 @@ class TitledGrid extends StatelessWidget {
   final Map<FrontBook, String> notes;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => giantText(context)
+      ? Column(
+          children: [
+            for (final book in books)
+              GiantBook(book, _note(book), last: book == books.last),
+          ],
+        )
+      : _grid();
+
+  Widget _grid() => Padding(
     padding: const EdgeInsets.symmetric(horizontal: pageEdge),
     child: LayoutBuilder(
       builder: (context, box) {
@@ -320,9 +332,7 @@ class TitledGrid extends StatelessWidget {
     ),
   );
 
-  String _note(FrontBook book) =>
-      notes[book] ??
-      (book.state == Shelved.finished ? 'Finished' : spell(book.minutes));
+  String _note(FrontBook book) => notes[book] ?? book.standing;
 
   Widget _cell(BuildContext context, FrontBook book, double cell) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -335,7 +345,7 @@ class TitledGrid extends StatelessWidget {
         ),
       ),
       gap(9),
-      text(book.title, 15, lines: 3, tracking: -.2, height: 1.2),
+      WholeWords(book.title, 15, room: cell, lines: 3, tracking: -.2),
       if (_note(book) case final note when note.isNotEmpty) ...[
         gap(2),
         text(note, 13, color: quiet(context)),

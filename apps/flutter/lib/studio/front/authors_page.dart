@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/eased_text.dart';
 import 'group_parts.dart';
 import 'groups.dart';
 import 'jackets.dart';
@@ -10,12 +11,20 @@ import 'pieces.dart';
 import 'portrait.dart';
 
 class FrontAuthors extends StatelessWidget {
-  const FrontAuthors({this.scroll, this.people, super.key});
+  const FrontAuthors({this.scroll, this.people, this.shelf, super.key});
   final ScrollController? scroll;
   final List<FrontAuthor>? people;
+  final FrontShelf? shelf;
+
+  FrontShelf get _shelf => shelf ?? usualShelf;
+  List<FrontAuthor> get _many => [
+    for (final author in _shelf.many)
+      if (!_shelf.reading.contains(author)) author,
+  ];
+  List<FrontAuthor> get _paired => _many.take(_many.length ~/ 2 * 2).toList();
 
   Map<String, List<Widget>> get _letters {
-    final all = [...people ?? shelfAuthors]
+    final all = [...people ?? _shelf.people]
       ..sort(
         (a, b) =>
             a.filed.filed.toLowerCase().compareTo(b.filed.filed.toLowerCase()),
@@ -28,7 +37,12 @@ class FrontAuthors extends StatelessWidget {
       for (final letter in found.keys.toList()..sort(_lettersFirst))
         letter: [
           for (final author in found[letter]!)
-            WriterRow(author, last: author == found[letter]!.last),
+            WriterRow(
+              author,
+              last: all.length < LetteredList.enough
+                  ? author == all.last
+                  : author == found[letter]!.last,
+            ),
         ],
     };
   }
@@ -40,51 +54,62 @@ class FrontAuthors extends StatelessWidget {
       : a.compareTo(b);
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: Tones.of(context).canvas,
-    child: LetteredList(
-      heading: const GroupTop(
-        'Authors',
-        sorts: ['Last name', 'First name', 'Most books'],
-      ),
-      scroll: scroll,
-      railAfter: 300,
-      groups: _letters,
-      lead: [
-        const ListTitle('Authors', '2,358 on your shelf'),
-        const Heading('You’re reading'),
-        const _Reading(),
-        gap(38),
-        const Heading('Most on your shelf'),
-        TilePairs([for (final author in mostRead) _Many(author)]),
-        gap(22),
-      ],
-    ),
-  );
-}
-
-class _Reading extends StatelessWidget {
-  const _Reading();
-
-  @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    clipBehavior: Clip.none,
-    padding: const EdgeInsets.symmetric(horizontal: pageEdge),
-    child: IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 12,
-        children: [
-          for (final author in [linden, ...readingAuthors]) _Now(author),
+  Widget build(BuildContext context) => EasedText(
+    ColoredBox(
+      color: Tones.of(context).canvas,
+      child: LetteredList(
+        heading: const GroupTop(
+          'Authors',
+          sorts: ['Last name', 'First name', 'Most books'],
+        ),
+        scroll: scroll,
+        railAfter: 300,
+        groups: _letters,
+        lead: [
+          ListTitle('Authors', '${grouped(_shelf.authors)} on your shelf'),
+          if (_shelf.reading.isNotEmpty) ...[
+            const Heading('You’re reading'),
+            _Reading(_shelf.reading),
+            gap(38),
+          ],
+          if (_many.length > 1) ...[
+            const Heading('Most on your shelf'),
+            TilePairs([for (final author in _paired) _Many(author)]),
+          ],
+          gap(22),
         ],
       ),
     ),
   );
 }
 
+class _Reading extends StatelessWidget {
+  const _Reading(this.authors);
+  final List<FrontAuthor> authors;
+
+  @override
+  Widget build(BuildContext context) => authors.length == 1
+      ? Padding(
+          padding: const EdgeInsets.symmetric(horizontal: pageEdge),
+          child: _Now(authors.single, wide: true),
+        )
+      : SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          padding: const EdgeInsets.symmetric(horizontal: pageEdge),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [for (final author in authors) _Now(author)],
+            ),
+          ),
+        );
+}
+
 class _Now extends StatelessWidget {
-  const _Now(this.author);
+  const _Now(this.author, {this.wide = false});
+  final bool wide;
   final FrontAuthor author;
 
   @override
@@ -93,7 +118,11 @@ class _Now extends StatelessWidget {
     final face = Portraits.of(context, lives[author.name]?.portrait);
     final shown = [book, ...author.books.where((b) => b != book)].take(3);
     return SizedBox(
-      width: author.books.length > 1 ? 292 : 232,
+      width: wide
+          ? double.infinity
+          : author.books.length > 1
+          ? 292
+          : 232,
       child: Panel(
         name: '${author.name}, reading ${book.title}',
         fill: JacketScope.tint(context, book),
@@ -123,7 +152,7 @@ class _Now extends StatelessWidget {
                       text(
                         author.books.length > 1
                             ? '${author.books.length} books, '
-                                  '${author.read} finished'
+                                  '${author.read}\u00a0finished'
                             : book.title,
                         15,
                         tracking: -.2,
@@ -151,14 +180,14 @@ class _Many extends StatelessWidget {
     radius: 20,
     padding: const EdgeInsets.fromLTRB(15, 13, 13, 13),
     child: SizedBox(
-      height: tileHeight(context, 124),
+      height: giantText(context) ? 300 : tileHeight(context, 124),
       width: double.infinity,
       child: Stack(
         children: [
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              WriterName(author.filed, 20, lines: 2),
+              WriterName(author.filed, 20, lines: giantText(context) ? 3 : 2),
               gap(2),
               text(
                 plural(author.books.length, 'book'),
@@ -231,11 +260,15 @@ class WriterRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  WriterName(author.filed, 20, lines: 2),
+                  WriterName(
+                    author.filed,
+                    20,
+                    lines: giantText(context) ? 3 : 2,
+                  ),
                   text(
                     only?.title ?? _standing(author),
                     15,
-                    lines: 1,
+                    lines: giantText(context) ? 2 : 1,
                     color: quiet(context),
                     tracking: -.2,
                   ),

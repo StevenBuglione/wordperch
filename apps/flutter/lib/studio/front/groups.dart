@@ -1,5 +1,6 @@
 import '../../domain/person_name.dart';
 import 'books.dart';
+import 'first_day.dart';
 import 'lives.dart';
 
 class Volume {
@@ -8,7 +9,7 @@ class Volume {
   final num? number;
   final FrontBook? book;
   bool get finished => book?.state == Shelved.finished;
-  String get label => number == null ? '' : 'Book $number';
+  String get label => number == null ? '' : 'Book\u00a0$number';
 }
 
 class FrontSeries {
@@ -34,12 +35,10 @@ class FrontSeries {
       if (volume.number == null) volume,
   ];
   List<FrontBook> get books => [for (final volume in volumes) ?volume.book];
+  bool get numbered => ordered.isNotEmpty;
+  List<Volume> get line => numbered ? ordered : volumes;
   int get read => books.where((b) => b.state == Shelved.finished).length;
   bool get begun => books.any((b) => b.state != Shelved.unread);
-  int get left => books.fold(
-    0,
-    (sum, b) => sum + (b.state == Shelved.finished ? 0 : b.left ?? b.minutes),
-  );
 
   (String?, String)? get description {
     if (about.isNotEmpty) return (null, about);
@@ -79,10 +78,13 @@ class FrontAuthor {
     this.shared = const {},
     this.sort,
   });
-  const FrontAuthor.as(this.last, this.books, {this.sort})
-    : first = '',
-      series = const [],
-      shared = const {};
+  const FrontAuthor.as(
+    this.last,
+    this.books, {
+    this.sort,
+    this.series = const [],
+  }) : first = '',
+       shared = const {};
   final String first, last;
   final String? sort;
   final List<FrontBook> books;
@@ -306,7 +308,13 @@ const wren = FrontAuthor(
   series: [orchardBooks],
 );
 
-final mostRead = [trollope, hardy, linden, austen];
+final tolstoy = FrontAuthor('Leo', 'Tolstoy', [
+  _plain('Anna Karenina', 'Leo Tolstoy', 2090),
+  _plain('War and Peace', 'Leo Tolstoy', 3500),
+  _plain('Hadji Murat', 'Leo Tolstoy', 300),
+]);
+
+final mostRead = [trollope, hardy, austen, tolstoy];
 final readingAuthors = [
   darwin,
   const FrontAuthor('E. M.', 'Forster', [room]),
@@ -379,11 +387,7 @@ final shelfAuthors = [
   FrontAuthor.as('Thucydides', [
     _plain('The Peloponnesian War', 'Thucydides', 1190),
   ]),
-  FrontAuthor('Leo', 'Tolstoy', [
-    _plain('Anna Karenina', 'Leo Tolstoy', 2090),
-    _plain('War and Peace', 'Leo Tolstoy', 3500),
-    _plain('Hadji Murat', 'Leo Tolstoy', 300),
-  ]),
+  tolstoy,
   _one('Jean', 'Toomer', 'Cane'),
   trollope,
   _one('Ivan', 'Turgenev', 'Fathers and Sons'),
@@ -415,6 +419,31 @@ final shelfSeries = [
 
 final openSeries = [harbourNovels, orchardBooks, highPlaces];
 
+class FrontShelf {
+  const FrontShelf({
+    required this.people,
+    required this.reading,
+    required this.many,
+    required this.series,
+    required this.open,
+    this.authors = 2358,
+    this.sets,
+  });
+  final List<FrontAuthor> people, reading, many;
+  final List<FrontSeries> series, open;
+  final int authors;
+  final int? sets;
+}
+
+final usualShelf = FrontShelf(
+  people: shelfAuthors,
+  reading: [linden, ...readingAuthors],
+  many: mostRead,
+  series: shelfSeries,
+  open: openSeries,
+  sets: 338,
+);
+
 final groupBooks = <FrontBook>{
   for (final author in [
     ...mostRead,
@@ -422,6 +451,7 @@ final groupBooks = <FrontBook>{
     ...shelfAuthors,
     longName,
     bareAuthor,
+    ...firstDay.people,
   ])
     ...author.books,
   for (final series in [...openSeries, ...shelfSeries, lantern])

@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../../reader/page_top.dart';
 import '../../reader/phone_chrome.dart';
+import '../../ui/eased_text.dart';
 import '../../ui/faded_glass.dart';
 import '../../ui/riding_title.dart';
+import '../../ui/whole_words.dart';
 import '../../ui/wp_glyph.dart';
 import 'about_sheet.dart';
 import 'books.dart';
@@ -30,50 +32,52 @@ class FrontSeriesPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final route = flies ? ModalRoute.of(context)?.animation : null;
-    final page = ReachTop(
-      heading: route == null
-          ? GroupTop(series.name)
-          : FadedGlass.over(
-              route.drive(CurveTween(curve: const Interval(.45, .9))),
-              GroupTop(series.name),
+    final page = EasedText(
+      ReachTop(
+        heading: route == null
+            ? GroupTop(series.name)
+            : FadedGlass.over(
+                route.drive(CurveTween(curve: const Interval(.45, .9))),
+                GroupTop(series.name),
+              ),
+        (context, status) => GroupWash(
+          _lead,
+          child: ListView(
+            controller: scroll,
+            clipBehavior: Clip.none,
+            padding: EdgeInsets.only(
+              top: status - 36,
+              bottom: PhoneChrome.clearanceOf(context) + 24,
             ),
-      (context, status) => GroupWash(
-        _lead,
-        child: ListView(
-          controller: scroll,
-          clipBehavior: Clip.none,
-          padding: EdgeInsets.only(
-            top: status - 36,
-            bottom: PhoneChrome.clearanceOf(context) + 24,
-          ),
-          children: [
-            CoverFan(series, 178, flies: flies),
-            gap(18),
-            _Facts(series),
-            if (series.description case (final heading, final words)) ...[
-              gap(22),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: pageEdge),
-                child: AboutText(
-                  words,
-                  heading: heading,
-                  name: heading ?? 'About ${series.name}',
-                  open: () => showBlurb(
-                    context,
-                    heading ?? 'About ${series.name}',
+            children: [
+              CoverFan(series, 178, flies: flies),
+              gap(18),
+              _Facts(series),
+              if (series.description case (final heading, final words)) ...[
+                gap(22),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: pageEdge),
+                  child: AboutText(
                     words,
+                    heading: heading,
+                    name: heading ?? 'About ${series.name}',
+                    open: () => showBlurb(
+                      context,
+                      heading ?? 'About ${series.name}',
+                      words,
+                    ),
                   ),
                 ),
-              ),
+              ],
+              if (SeriesFacts.of(series) case final facts
+                  when facts.length > 1) ...[
+                gap(22),
+                FactStrip(facts),
+              ],
+              gap(26),
+              ReadingOrder(series),
             ],
-            if (SeriesFacts.of(series) case final facts
-                when facts.length > 1) ...[
-              gap(22),
-              FactStrip(facts),
-            ],
-            gap(26),
-            ReadingOrder(series),
-          ],
+          ),
         ),
       ),
     );
@@ -171,6 +175,15 @@ class _Facts extends StatelessWidget {
   const _Facts(this.series);
   final FrontSeries series;
 
+  String? _label(Volume next) {
+    if (next.book!.state == Shelved.reading) {
+      return 'Resume ${next.label}'.trim();
+    }
+    if (!series.numbered) return null;
+    if (next.number == null) return 'Read ${next.book!.title}';
+    return series.begun ? 'Continue with ${next.label}' : 'Start ${next.label}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final next = series.next;
@@ -181,9 +194,10 @@ class _Facts extends StatelessWidget {
           LargeTitle(
             Semantics(
               header: true,
-              child: text(
+              child: WholeWords(
                 series.name,
                 28,
+                room: pageRoom(context, 24),
                 weight: FontWeight.w700,
                 tracking: -.85,
                 height: 1.09,
@@ -196,17 +210,29 @@ class _Facts extends StatelessWidget {
             () {},
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 4,
-                children: [
-                  Flexible(child: text(series.author, 20, book: true)),
-                  WpGlyph(
-                    Icons.chevron_right,
-                    size: 15,
-                    color: quietOnTint(context),
-                  ),
-                ],
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: series.author),
+                    const WidgetSpan(child: SizedBox(width: 4)),
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: WpGlyph(
+                        Icons.chevron_right,
+                        size: 15,
+                        color: quietOnTint(context),
+                      ),
+                    ),
+                  ],
+                ),
+                textAlign: TextAlign.center,
+                style: type(
+                  20,
+                  book: true,
+                  optical: true,
+                  height: 1.15,
+                  color: Tones.of(context).ink,
+                ),
               ),
             ),
           ),
@@ -214,14 +240,16 @@ class _Facts extends StatelessWidget {
           if (next == null)
             text('You’ve finished every one.', 17, tracking: -.3)
           else ...[
-            HoldToChoose(
-              label: next.book!.state == Shelved.reading
-                  ? 'Resume ${next.label}'
-                  : series.begun
-                  ? 'Continue with ${next.label}'
-                  : 'Start ${next.label}',
-              width: largeText(context) ? null : 250,
-            ),
+            if (_label(next) case final label?)
+              HoldToChoose(label: label, width: largeText(context) ? null : 250)
+            else
+              text(
+                'Your library doesn’t say which comes first.',
+                15,
+                color: quietOnTint(context),
+                tracking: -.2,
+                align: TextAlign.center,
+              ),
             if (series.skipped case final gone?) ...[
               gap(10),
               text(

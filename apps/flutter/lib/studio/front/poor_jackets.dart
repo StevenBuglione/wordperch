@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'books.dart';
+import 'printed_jacket.dart';
 
 class PoorJacket {
   const PoorJacket._(this.paint);
@@ -9,6 +10,7 @@ class PoorJacket {
   static PoorJacket? of(FrontBook book) => switch (book.jacket) {
     Jacket.page => const PoorJacket._(_page),
     Jacket.clipArt => const PoorJacket._(_device),
+    Jacket.printed => PoorJacket._((c, s) => printedJacket(c, s, book)),
     Jacket.titlePage => PoorJacket._((c, s) => _titlePage(c, s, book)),
     _ => null,
   };

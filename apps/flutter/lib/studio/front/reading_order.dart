@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/whole_words.dart';
 import '../../ui/wp_glyph.dart';
 import 'about_sheet.dart';
 import 'books.dart';
 import 'cover_menu.dart';
+import 'giant_rows.dart';
 import 'groups.dart';
 import 'jackets.dart';
 import 'lives.dart';
@@ -17,6 +19,11 @@ class ReadingOrder extends StatelessWidget {
   String? _blurb(Volume volume) {
     final words = blurbs[volume.book?.title];
     return words == series.description?.$2 ? null : words;
+  }
+
+  static String? _length(Volume volume) {
+    final standing = volume.book!.standing;
+    return standing.isEmpty ? null : standing;
   }
 
   @override
@@ -36,12 +43,12 @@ class ReadingOrder extends StatelessWidget {
             earlier: i > now ? all[i - 1].label : null,
           ),
         if (series.beside.isNotEmpty) ...[
-          gap(34),
-          const Heading('Also in this series'),
+          if (series.numbered) gap(34),
+          Heading(series.numbered ? 'Also in this series' : 'Books'),
           for (final (i, volume) in series.beside.indexed)
             BookRowTile(
               volume.book!,
-              note: 'No number  ·  ${spell(volume.book!.minutes)}',
+              note: _length(volume) ?? '',
               last: i == series.beside.length - 1,
               cover: 78,
             ),
@@ -143,57 +150,56 @@ class _Step extends StatelessWidget {
     child: text('Not on your shelf', 15, color: quiet(context), tracking: -.2),
   );
 
-  Widget _book(BuildContext context, FrontBook book) => Row(
-    spacing: 14,
-    children: [
-      SizedBox(
-        width: next ? 92 : 58,
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: SeatedCover(book, next ? 134 : 84, widest: next ? 92 : 58),
-        ),
+  static String _standing(FrontBook book) => switch (book.state) {
+    Shelved.finished => [
+      ['Finished', ?book.finishedOn].join(' '),
+      ?book.rating,
+    ].join('  ·  '),
+    _ => book.standing,
+  };
+
+  Widget _book(BuildContext context, FrontBook book) => BesideOrBelow(
+    SizedBox(
+      width: next ? 92 : 58,
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: SeatedCover(book, next ? 134 : 84, widest: next ? 92 : 58),
       ),
-      Expanded(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              text(
-                book.title,
-                next ? 20 : 17,
-                weight: next ? FontWeight.w700 : FontWeight.w500,
-                tracking: next ? -.5 : -.35,
-                height: 1.18,
-                lines: 3,
-              ),
-              gap(3),
-              text(
-                switch (book.state) {
-                  Shelved.finished => [
-                    'Finished${switch (book.finishedOn) {
-                      final day? => ' $day',
-                      null => '',
-                    }}',
-                    ?book.rating,
-                  ].join('  ·  '),
-                  Shelved.reading => '${spell(book.left ?? book.minutes)} left',
-                  Shelved.unread => spell(book.minutes),
-                },
-                15,
-                color: quiet(context),
-                tracking: -.2,
-              ),
-              if (book.state == Shelved.reading) ...[
-                gap(10),
-                PlaceLine(book.percent),
-              ],
-            ],
+    ),
+    gap: giantText(context) ? 0 : 14,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          WholeWords(
+            book.title,
+            next ? 20 : 17,
+            room: pageRoom(
+              context,
+              giantText(context)
+                  ? 46
+                  : next
+                  ? 152
+                  : 118,
+            ),
+            weight: next ? FontWeight.w700 : FontWeight.w500,
+            tracking: next ? -.5 : -.35,
+            height: 1.18,
+            lines: 3,
           ),
-        ),
+          if (_standing(book) case final line when line.isNotEmpty) ...[
+            gap(3),
+            text(line, 15, color: quiet(context), tracking: -.2),
+          ],
+          if (book.state == Shelved.reading) ...[
+            gap(10),
+            PlaceLine(book.percent),
+          ],
+        ],
       ),
-    ],
+    ),
   );
 }
 

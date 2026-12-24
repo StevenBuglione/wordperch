@@ -1,17 +1,18 @@
 class PersonName {
-  const PersonName._(this.before, this.key, this.after, this.filed);
+  const PersonName._(this.shown, this.filed);
 
   factory PersonName.of(String given, {String? sort}) {
     final name = given.trim().replaceAll(RegExp(r'\s+'), ' ');
     final order = sort?.trim() ?? '';
-    if (order.isNotEmpty) return _supplied(name, order);
-    return _turned(name) ?? PersonName._('', name, '', _guess(name));
+    final turned = _turned(name);
+    if (order.isNotEmpty) return PersonName._(turned ?? name, order);
+    return turned == null
+        ? PersonName._(name, _guess(name))
+        : PersonName._(turned, name);
   }
 
-  final String before, key, after, filed;
+  final String shown, filed;
 
-  bool get sure => before.isNotEmpty || after.isNotEmpty;
-  String get shown => '$before$key$after';
   String get letter {
     final first = filed.isEmpty ? '' : filed[0].toUpperCase();
     final plain = _plain[first] ?? first;
@@ -56,27 +57,7 @@ class PersonName {
     'Ž': 'Z',
   };
 
-  static PersonName _supplied(String name, String order) {
-    final family = order.split(',').first.trim();
-    final at = name.lastIndexOf(family);
-    final end = at + family.length;
-    final whole =
-        order.contains(',') &&
-        !_joined.hasMatch(name) &&
-        at >= 0 &&
-        (at == 0 || name[at - 1] == ' ') &&
-        (end == name.length || name[end] == ' ' || name[end] == ',');
-    return whole
-        ? PersonName._(
-            name.substring(0, at),
-            family,
-            name.substring(end),
-            order,
-          )
-        : PersonName._('', name, '', order);
-  }
-
-  static PersonName? _turned(String name) {
+  static String? _turned(String name) {
     final parts = name.split(',').map((part) => part.trim()).toList();
     if (parts.length != 2 || parts.any((part) => part.isEmpty)) return null;
     final [family, first] = parts;
@@ -86,7 +67,7 @@ class PersonName {
         _suffixes.contains(first.toLowerCase())) {
       return null;
     }
-    return PersonName._('$first ', family, '', name);
+    return '$first $family';
   }
 
   static String _guess(String name) {

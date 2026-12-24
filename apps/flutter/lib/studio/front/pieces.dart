@@ -141,8 +141,8 @@ class ResumeButton extends StatelessWidget {
       _nothing,
       Container(
         width: width,
-        height: height,
-        padding: const EdgeInsets.symmetric(horizontal: 22),
+        constraints: BoxConstraints(minHeight: height),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 7),
         decoration: BoxDecoration(
           color: tones.ink,
           borderRadius: BorderRadius.circular(height),
@@ -152,15 +152,19 @@ class ResumeButton extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           spacing: 8,
           children: [
-            if (icon case final mark?) WpGlyph(mark, size: 20, color: face),
-            Text(
-              label,
-              style: type(
-                height < 44 ? 15 : 17,
-                weight: FontWeight.w600,
-                color: face,
-                tracking: -.3,
-                optical: true,
+            if (icon case final mark? when !giantText(context))
+              WpGlyph(mark, size: 20, color: face),
+            Flexible(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: type(
+                  height < 44 ? 15 : 17,
+                  weight: FontWeight.w600,
+                  color: face,
+                  tracking: -.3,
+                  optical: true,
+                ),
               ),
             ),
           ],
@@ -274,6 +278,12 @@ class BookRowTile extends StatelessWidget {
 
 bool largeText(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(10) > 14;
+
+bool giantText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(17) > 36;
+
+double pageRoom(BuildContext context, [double less = 0]) =>
+    MediaQuery.sizeOf(context).width - pageEdge * 2 - less;
 
 double tileHeight(BuildContext context, double usual) =>
     largeText(context) ? usual * 1.25 : usual;

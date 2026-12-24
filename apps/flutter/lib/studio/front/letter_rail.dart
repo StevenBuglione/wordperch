@@ -58,6 +58,10 @@ class LetteredList extends StatefulWidget {
   final double? railAfter;
   final double railTop;
 
+  static const enough = 20;
+  bool get lettered =>
+      groups.values.fold(0, (sum, rows) => sum + rows.length) >= enough;
+
   @override
   State<LetteredList> createState() => _LetteredListState();
 }
@@ -102,35 +106,38 @@ class _LetteredListState extends State<LetteredList> {
             children: [
               ...widget.lead,
               for (final MapEntry(:key, :value) in widget.groups.entries) ...[
-                KeyedSubtree(
-                  key: _marks[key] ??= GlobalKey(),
-                  child: Letter(key),
-                ),
+                if (widget.lettered)
+                  KeyedSubtree(
+                    key: _marks[key] ??= GlobalKey(),
+                    child: Letter(key),
+                  ),
                 ...value,
               ],
             ],
           ),
         ),
-        PositionedDirectional(
-          end: 0,
-          top: widget.railTop,
-          child: switch ((widget.railAfter, scroll)) {
-            (final after?, final moving?) => ScrollValue<bool>(
-              source: moving,
-              read: () => moving.positions.length == 1 && moving.offset > after,
-              child: rail,
-              builder: (_, here, child) => IgnorePointer(
-                ignoring: !here,
-                child: FadedGlass.towards(
-                  here ? 1 : 0,
-                  duration: motion(context, 180),
-                  child: child!,
+        if (widget.lettered)
+          PositionedDirectional(
+            end: 0,
+            top: widget.railTop,
+            child: switch ((widget.railAfter, scroll)) {
+              (final after?, final moving?) => ScrollValue<bool>(
+                source: moving,
+                read: () =>
+                    moving.positions.length == 1 && moving.offset > after,
+                child: rail,
+                builder: (_, here, child) => IgnorePointer(
+                  ignoring: !here,
+                  child: FadedGlass.towards(
+                    here ? 1 : 0,
+                    duration: motion(context, 180),
+                    child: child!,
+                  ),
                 ),
               ),
-            ),
-            _ => rail,
-          },
-        ),
+              _ => rail,
+            },
+          ),
       ],
     );
   }

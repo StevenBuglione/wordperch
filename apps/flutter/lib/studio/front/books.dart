@@ -1,4 +1,14 @@
-enum Jacket { art, missing, page, clipArt, titlePage, square, wide, tall }
+enum Jacket {
+  art,
+  missing,
+  page,
+  clipArt,
+  titlePage,
+  printed,
+  square,
+  wide,
+  tall,
+}
 
 enum Shelved { unread, reading, finished }
 
@@ -24,6 +34,13 @@ class FrontBook {
   final int? left;
   final Shelved state;
   bool get timed => minutes > 0;
+  String get toGo =>
+      timed ? '${spell(left ?? minutes)} left' : '$percent% read';
+  String get standing => switch (state) {
+    Shelved.finished => 'Finished',
+    Shelved.reading => toGo,
+    Shelved.unread => spell(minutes),
+  };
 }
 
 String titleOrder(String title) =>
