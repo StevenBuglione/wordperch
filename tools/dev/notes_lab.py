@@ -128,6 +128,13 @@ class Heard(Frames):
         self.raw, self.limits, self.replies, self.answer, self.said = [], [], 0, None, None
 
     def line(self, text, at):
+        """A frame this can't read ends the trial: a call or a warning could pass unseen."""
+        try:
+            self._line(text, at)
+        except Exception as why:
+            self.trial.unread(f"{type(why).__name__}: {why}")
+
+    def _line(self, text, at):
         super().line(text, at)
         try:
             frame = json.loads(text)
@@ -147,7 +154,8 @@ class Heard(Frames):
     def called_again(self, frame):
         """Whether this frame shows one more call to the provider than the start itself."""
         if self.program == "claude":
-            if (frame.get("event") or {}).get("type") == "message_start":
+            # Its first frame, ui_invalidate, has an event too, and that one is a text.
+            if frame.get("type") == "stream_event" and frame["event"].get("type") == "message_start":
                 self.replies += 1
                 return self.replies > 1
             return False
@@ -157,7 +165,12 @@ class Heard(Frames):
 
     def _answer(self, frame):
         if self.program == "claude" and frame.get("type") == "result":
-            self.answer, self.said = frame.get("structured_output"), frame.get("result")
+            self.answer, self.said = frame.get("structured_output") or self.answer, frame.get("result")
+        if self.program == "claude" and frame.get("type") == "assistant":
+            # The server may end the program on this, before it sends a result.
+            for part in frame["message"].get("content") or []:
+                if part.get("type") == "tool_use" and part.get("name") == "StructuredOutput":
+                    self.answer = part.get("input")
         item = frame.get("item") or {}
         if self.program == "codex" and frame.get("type") == "item.completed" and item.get("type") == "agent_message":
             self.said = item.get("text")
@@ -391,6 +404,10 @@ class Trial:
     def warned(self, why):
         self.end(why)
 
+    def unread(self, why):
+        self.end(f"The runner couldn't read what the program sent ({why}), so it couldn't count it")
+        self.lab.stop()
+
     def further(self, heard):
         if not self.ledger.further():
             self.end("The program went on past the requests that were approved")
@@ -460,7 +477,7 @@ class Trial:
             "answer": answer, "said": None if answer else heard and heard.said,
             "refused": code.group(0) if code else None,
             "judged": judged(session, answer, pages), "pages": pages, "rows": self.lab.rows(),
-            "limits": heard.limits if heard else [], "tokens": heard and heard.usage, "callsSeen": heard and max(heard.replies, 1),
+            "limits": heard.limits if heard else [], "tokens": heard and (heard.usage or heard.seen_usage), "callsSeen": heard and max(heard.replies, 1),
             "tools": [frame["item"].get("tool") for frame in (heard.raw if heard else [])
                       if frame.get("type") == "item.completed" and (frame.get("item") or {}).get("type") == "mcp_tool_call"],
             "seconds": round(heard.last - run["at"], 1) if heard and heard.last else None,

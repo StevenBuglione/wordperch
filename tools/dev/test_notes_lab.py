@@ -77,7 +77,10 @@ class Warnings(TestCase):
 class Counting(TestCase):
     class Trial:
         def __init__(self):
-            self.more, self.whys = 0, []
+            self.more, self.whys, self.lost = 0, [], None
+
+        def unread(self, why):
+            self.lost = why
 
         def further(self, _):
             self.more += 1
@@ -96,6 +99,16 @@ class Counting(TestCase):
         start = {"type": "stream_event", "event": {"type": "message_start", "message": {"usage": {"input_tokens": 1}}}}
         heard = self.heard("claude", start, start, start, {"type": "result", "subtype": "success", "structured_output": {"notes": []}})
         self.assertEqual((heard.trial.more, heard.answer), (2, {"notes": []}))
+
+    def test_the_first_frame_of_the_real_claude_is_read(self):
+        """It carries an event that is a text. The lab met it on December 24, 2026, and the stand-in had left it out."""
+        start = {"type": "stream_event", "event": {"type": "message_start", "message": {"usage": {"input_tokens": 2}}}}
+        told = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "StructuredOutput", "input": {"notes": []}}]}}
+        heard = self.heard("claude", {"type": "system", "subtype": "ui_invalidate", "event": "text"}, start, notice(), told)
+        self.assertEqual((heard.replies, heard.answer, len(heard.limits), heard.trial.lost), (1, {"notes": []}, 1, None))
+
+    def test_a_frame_that_cannot_be_read_ends_the_trial(self):
+        self.assertIn("AttributeError", self.heard("claude", {"type": "stream_event", "event": "text"}).trial.lost)
 
     def test_every_look_in_the_book_by_chatgpt_is_one_more(self):
         look = {"type": "item.completed", "item": {"type": "mcp_tool_call", "tool": "search_book"}}

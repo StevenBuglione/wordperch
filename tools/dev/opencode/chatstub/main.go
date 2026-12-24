@@ -316,7 +316,8 @@ func claude(args []string, in *bufio.Reader, out io.Writer) error {
 		offered = append(offered, "mcp__wordperch__"+name)
 	}
 	cwd, _ := os.Getwd()
-	say.write(object{"type": "system", "subtype": "ui_invalidate"})
+	say.write(object{"type": "system", "subtype": "ui_invalidate", "event": "standin", "uuid": "u-standin",
+		"written_at": "2026-12-23T00:00:00Z"})
 	say.write(object{"type": "system", "subtype": "init", "cwd": cwd, "tools": offered,
 		"mcp_servers": []any{object{"name": "wordperch", "status": "connected"}}, "model": say.model,
 		"permissionMode": "dontAsk", "slash_commands": []any{}, "skills": []any{}, "apiKeySource": "none",
