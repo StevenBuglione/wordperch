@@ -77,7 +77,7 @@ impl LiveTools for Writing {
 impl Sketches for Writing {
     fn pictures(&self) -> Vec<Value> {
         let drawn = self.drawn();
-        let kept = |name: &String| drawn.stage.as_ref()?.kept(name);
+        let kept = |id: &String| drawn.stage.as_ref()?.kept(id.strip_prefix("agent-")?);
         drawn.names.iter().filter_map(kept).collect()
     }
 }

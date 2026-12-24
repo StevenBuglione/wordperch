@@ -1,3 +1,4 @@
+use std::ops::Range;
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -58,7 +59,7 @@ fn fence(line: &str) -> Option<char> {
         .find(|&mark| line.chars().take_while(|&c| c == mark).count() >= 3)
 }
 
-fn gaps(text: &str) -> Vec<usize> {
+fn gaps(text: &str) -> Vec<Range<usize>> {
     let item = |line: &str| ITEM.as_ref().is_some_and(|item| item.is_match(line));
     let mut gaps = Vec::new();
     let (mut at, mut open, mut listed) = (0, None, false);
@@ -70,7 +71,7 @@ fn gaps(text: &str) -> Vec<usize> {
         } else {
             let goes_on = listed && (item(line) || line.starts_with([' ', '\t']));
             if let Some(ended) = gap.take().filter(|_| !goes_on) {
-                gaps.push(ended);
+                gaps.push(ended..at);
                 listed = false;
             }
             listed |= open.is_none() && item(line);
@@ -82,7 +83,7 @@ fn gaps(text: &str) -> Vec<usize> {
         }
         at += line.len();
     }
-    gaps.push(text.len());
+    gaps.push(gap.unwrap_or(text.len())..text.len());
     gaps
 }
 
@@ -105,9 +106,8 @@ fn split(text: &str, pictures: &mut Vec<Option<Value>>) -> Vec<Part> {
         };
         let to = gaps
             .iter()
-            .copied()
-            .find(|&gap| gap >= at)
-            .unwrap_or(bare.len())
+            .find(|gap| gap.end >= at)
+            .map_or(bare.len(), |gap| gap.start)
             .max(from);
         parts.extend(bare.get(from..to).and_then(written));
         parts.push(card(data));
@@ -180,6 +180,14 @@ mod tests {
         assert_eq!(
             laid("Mara owes Bell [p1] and knows it.\n\nThat is all.", &two[..1]),
             ["Mara owes Bell and knows it.", "<web>", "That is all."]
+        );
+        assert_eq!(
+            laid("Mara waits.\n[p1]\nBell sleeps.\n\nThat is all.", &two[..1]),
+            ["Mara waits.\n\nBell sleeps.", "<web>", "That is all."]
+        );
+        assert_eq!(
+            laid("[p1]\n\nMara owes Bell.\n\n[p2]\n", &two),
+            ["<web>", "Mara owes Bell.", "<map>"]
         );
     }
 
