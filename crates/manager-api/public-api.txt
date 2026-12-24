@@ -3,14 +3,18 @@ impl () : Watch
 impl ()::fn told (& self , _ : & Progress)
 macro manager_contract
 pub use answer :: { Answer , Change , Connection , KeptWrites , Note , Operation , Outcome , Release , Result as Answered , Service , Status , schema , } ;
-pub use problem :: { Code , Details , Exit , Problem } ;
-pub use request :: { Bundle , Install , Removal , Trust } ;
+pub use checkup :: { Before , Check , Checkup , Condition , Entry , Finding , Logs , More } ;
+pub use code :: { Code , Exit , catalogue } ;
+pub use problem :: { Details , Problem } ;
+pub use request :: { Bundle , Install , Removal , Start , Trust } ;
 pub use step :: { Kind , Progress , Step } ;
 trait Manager
 trait Manager::fn connect (& self) -> Result < Connection , Problem >
+trait Manager::fn doctor (& self , fix : bool) -> Result < Checkup , Problem >
 trait Manager::fn install (& self , request : & Install , watch : & dyn Watch) -> Result < Change , Problem >
+trait Manager::fn logs (& self , number : Option < i64 >) -> Result < Logs , Problem >
 trait Manager::fn rollback (& self , dry_run : bool , watch : & dyn Watch) -> Result < Change , Problem >
-trait Manager::fn start (& self , dry_run : bool) -> Result < Change , Problem >
+trait Manager::fn start (& self , request : Start) -> Result < Change , Problem >
 trait Manager::fn status (& self) -> Result < Status , Problem >
 trait Manager::fn stop (& self , dry_run : bool) -> Result < Change , Problem >
 trait Manager::fn uninstall (& self , removal : & Removal) -> Result < Change , Problem >

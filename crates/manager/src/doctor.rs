@@ -52,20 +52,20 @@ impl<H: Host> Installer<H> {
         if [Code::ServerStopped, Code::ServerNotReady].contains(&code) {
             return true;
         }
-        let repairs: [(Code, fn(&Self) -> Result<(), Problem>); 6] = [
-            (Code::ChangeUnfinished, |own| own.alone(&()).map(drop)),
-            (Code::ServiceMissing, Self::mend_service),
-            (Code::KeyLost, Self::find_key),
-            (Code::KeyRefused, Self::close_key),
-            (Code::BackupFailed, Self::back_up_now),
-            (Code::BackupMissing, Self::back_up_now),
-        ];
-        let repair = repairs.into_iter().find(|(known, _)| *known == code);
-        repair.is_some_and(|(_, repair)| repair(self).is_ok())
-    }
-
-    fn back_up_now(&self) -> Result<(), Problem> {
-        self.ask(&["backup", "now"]).map(drop)
+        let mended = if code == Code::ChangeUnfinished {
+            self.alone(&()).map(drop)
+        } else if code == Code::ServiceMissing {
+            self.mend_service()
+        } else if code == Code::KeyLost {
+            self.find_key()
+        } else if code == Code::KeyRefused {
+            self.close_key()
+        } else if [Code::BackupFailed, Code::BackupMissing].contains(&code) {
+            self.ask(&["backup", "now"]).map(drop)
+        } else {
+            return false;
+        };
+        mended.is_ok()
     }
 
     fn start_again(&self, at_once: bool) {
