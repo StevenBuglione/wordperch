@@ -258,6 +258,17 @@ impl Server {
         )
     }
 
+    pub(crate) fn covers_checked(&self) {
+        self.until("every cover check is done", || {
+            self.count("SELECT count(*) FROM server_job WHERE kind='cover_check' AND state IN ('queued','running')")
+                == 0
+        });
+        assert!(
+            self.count("SELECT count(*) FROM cover_check") > 0,
+            "no cover was checked"
+        );
+    }
+
     pub(crate) fn begin_refresh(&self) {
         self.database()
             .execute("UPDATE catalog_sync SET started_at=?1, finished_at=?1", [LONG_AGO])

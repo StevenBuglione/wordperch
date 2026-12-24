@@ -71,7 +71,7 @@ pub fn keep(db: &Connection, book: &Due, seen: Option<&Seen>, now: i64) -> rusql
          SELECT id,?2,?3,?4,?5,?6,?7 FROM library_copy WHERE id=?1
          ON CONFLICT(copy_id) DO UPDATE SET verdict=excluded.verdict, digest=excluded.digest, print=excluded.print,
              rules=excluded.rules, library_changed_at=excluded.library_changed_at, checked_at=excluded.checked_at,
-             borrowed=CASE WHEN digest IS excluded.digest THEN borrowed ELSE 0 END",
+             borrowed=CASE WHEN excluded.print IS NULL THEN 0 ELSE borrowed END",
     )?
     .execute(params![
         book.copy,

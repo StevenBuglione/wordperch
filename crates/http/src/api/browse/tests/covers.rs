@@ -6,10 +6,12 @@ use serde_json::{Value, json};
 use wordperch_content::cover::{Checked, Verdict};
 use wordperch_content::helper::{Helper, JobResult, Limits, Reply};
 use wordperch_folders_api::Folders as _;
+use wordperch_library_api::cover_checks::{CoverChecks as _, Due, Seen};
 use wordperch_library_api::members::Members as _;
-use wordperch_store::now;
+use wordperch_store::{Error, now};
 
 use super::linked::Linked;
+use super::stocked::{PLAIN, Stocked, Volume};
 use crate::api::{catalog_sync, cover_checks, jobs};
 use crate::{Services, Tested};
 
@@ -109,6 +111,62 @@ async fn a_sync_checks_every_cover_once_and_a_reader_brings_theirs_back() {
         .call("PUT", "me/books/unknown/cover", &ada.cookie, json!({"original": true}))
         .await;
     assert_eq!(unknown.status, 404, "{}", unknown.body);
+}
+
+#[tokio::test]
+async fn a_borrowed_cover_stays_replaced_until_a_check_has_compared_the_new_one() {
+    type Checks = <Tested as Services>::LibraryCoverChecks;
+    let volumes = [
+        ("birch", (1, "Birch"), &[(1, "Mae Linden")]),
+        ("cedar", (2, "Cedar"), &[(2, "Owen Beck")]),
+        ("maple", (3, "Maple"), &[(3, "Ada Wren")]),
+    ]
+    .map(|(id, series, writers)| Volume {
+        id,
+        series,
+        writers,
+        ..PLAIN
+    });
+    let stocked = Stocked::with(&volumes).await;
+    let store = stocked.linked.house.server.store().unwrap();
+    let keep = |copy: &str, digest: u8, print: Option<u8>| {
+        let due = Due {
+            copy: copy.into(),
+            series: String::new(),
+            chapter: String::new(),
+            changed: String::new(),
+        };
+        let checked = print.map(|shade| Checked {
+            verdict: Verdict::Cover,
+            print: vec![shade; 48],
+        });
+        let digest = vec![digest];
+        let seen = Seen { digest, checked };
+        store
+            .write(|tx| Ok::<_, Error>(Checks::keep(tx, &due, Some(&seen), now())?))
+            .unwrap();
+    };
+    let compare = || store.write(|tx| Ok::<_, Error>(Checks::find_borrowed(tx)?)).unwrap();
+    let replaced = || json!("replaced");
+    let all = || [replaced(), replaced(), replaced()];
+    let shown = || states(&stocked.linked, "books?sort=title");
+    for (at, volume) in (0..).zip(&volumes) {
+        keep(volume.id, at, Some(7));
+    }
+    assert_eq!(compare(), 3);
+    assert_eq!(shown().await, all());
+
+    keep("birch", 10, Some(7));
+    assert_eq!(shown().await, all(), "the same picture in another file");
+    keep("cedar", 11, Some(200));
+    assert_eq!(shown().await, all(), "nobody has compared the new cover yet");
+    assert_eq!(compare(), 3);
+    assert_eq!(shown().await, [Value::Null, Value::Null, Value::Null]);
+
+    keep("cedar", 12, Some(7));
+    assert_eq!(compare(), 3);
+    keep("cedar", 13, None);
+    assert_eq!(shown().await, [replaced(), Value::Null, replaced()]);
 }
 
 #[tokio::test]
