@@ -132,4 +132,46 @@ void main() {
       }
     });
   });
+
+  testWidgets('an open menu leans to the finger and stays when it lifts', (
+    tester,
+  ) async {
+    await library(tester, (tour, button) async {
+      await tester.tapAt(button);
+      await tour.settle();
+      final rest = seen(tester).single;
+      final words = tester.getRect(find.text('Author').hitTestable().last);
+      final scrolls = tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: find.byType(GrowingGlass),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position;
+      expect(scrolls.maxScrollExtent, 0);
+
+      final finger = await tester.startGesture(rest.center);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(seen(tester).single, rest);
+      await finger.moveTo(Offset(rest.center.dx, rest.bottom + 200));
+      await tour.settle();
+      final pulled = seen(tester).single;
+      expect(pulled.height, greaterThan(rest.height + 4));
+      expect(pulled.width, lessThan(rest.width - 4));
+      expect(pulled.center.dy, greaterThan(rest.center.dy + 8));
+      expect(
+        tester.getRect(find.text('Author').hitTestable().last).top,
+        greaterThan(words.top + 8),
+      );
+
+      await finger.up();
+      await tour.settle();
+      expect(seen(tester).single, rectMoreOrLessEquals(rest, epsilon: .01));
+      expect(find.text('Author').hitTestable(), findsOneWidget);
+      await tester.tapAt(_outside);
+      await tour.settle();
+      expect(find.byType(GrowingGlass), findsNothing);
+    });
+  });
 }

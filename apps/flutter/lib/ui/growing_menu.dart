@@ -6,14 +6,15 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/menu_drop.dart';
 import 'access_scope.dart';
 import 'adaptive.dart';
+import 'glass_hold.dart';
 import 'glass_ink.dart';
 import 'glass_layer.dart' show GlassBend;
 import 'glass_surface.dart';
 import 'growing_glass.dart';
 import 'haptics.dart';
+import 'menu_give.dart';
 import 'menu_motion.dart';
 import 'menu_placement.dart';
-import 'menu_pull.dart';
 import 'motion.dart';
 import 'tokens.dart';
 
@@ -128,7 +129,8 @@ class GrowingMenu extends StatefulWidget {
   State<GrowingMenu> createState() => _GrowingMenuState();
 }
 
-class _GrowingMenuState extends State<GrowingMenu> {
+class _GrowingMenuState extends State<GrowingMenu>
+    with TickerProviderStateMixin {
   final _sheet = SnapshotController();
   late DropInkPainter _ink = _inkFor(widget.animation);
   ui.Image? _icon;
@@ -137,6 +139,42 @@ class _GrowingMenuState extends State<GrowingMenu> {
   int _frame = 0;
   double _ratio = 1;
   MenuMotion? _motion;
+  final _scroll = ScrollController();
+  late final _give = MenuGive(
+    this,
+    menu: _box,
+    held: _held,
+    scrolls: () => _scroll.positions.any(
+      (at) => at.hasContentDimensions && at.maxScrollExtent > 0,
+    ),
+    still: () => _still,
+  );
+  late Listenable _moving = _movingWith(widget.animation);
+
+  Listenable _movingWith(Animation<double> animation) =>
+      Listenable.merge([animation, _give.motion]);
+
+  RenderBox? _box() => switch (context.findRenderObject()) {
+    final RenderBox box when box.hasSize => box,
+    _ => null,
+  };
+
+  Offset _held() {
+    final size = _box()?.size;
+    if (size == null || size.isEmpty) return Offset.zero;
+    final from = widget.start.button.center - size.center(Offset.zero);
+    return Offset(
+      (from.dx / (size.width / 2)).clamp(-1.0, 1.0),
+      (from.dy / (size.height / 2)).clamp(-1.0, 1.0),
+    );
+  }
+
+  RRect _carried(Size size, RRect part) => _give.rests
+      ? part
+      : RRect.fromRectAndRadius(
+          _give.carry(Offset.zero & size, part.outerRect),
+          part.tlRadius,
+        );
 
   DropInkPainter _inkFor(Animation<double> animation) => DropInkPainter(
     motion: animation,
@@ -184,6 +222,7 @@ class _GrowingMenuState extends State<GrowingMenu> {
       ..addListener(_ticked);
     final before = _ink;
     _ink = _inkFor(widget.animation);
+    _moving = _movingWith(widget.animation);
     WidgetsBinding.instance.addPostFrameCallback((_) => before.dispose());
     _turned(widget.animation.status);
   }
@@ -193,6 +232,8 @@ class _GrowingMenuState extends State<GrowingMenu> {
     widget.animation
       ..removeStatusListener(_turned)
       ..removeListener(_ticked);
+    _give.dispose();
+    _scroll.dispose();
     _ink.dispose();
     _sheet.dispose();
     _icon?.dispose();
@@ -261,31 +302,41 @@ class _GrowingMenuState extends State<GrowingMenu> {
   }
 
   @override
-  Widget build(BuildContext context) => MenuPull(
-    child: GrowingGlass.sized(
-      motion: widget.animation,
-      shape: (size) => _pose(size).body,
-      tip: (size) => _pose(size).tip,
-      melt: () => switch (context.size) {
-        final size? => _pose(size).melt,
-        null => 0,
-      },
-      frost: (size) => _pose(size).frost,
-      presence: _presence,
-      child: FadeTransition(
-        opacity: _still ? widget.animation : kAlwaysCompleteAnimation,
-        child: SnapshotWidget(
-          controller: _sheet,
-          painter: _ink,
-          mode: SnapshotMode.permissive,
-          child: ClipRSuperellipse(
-            borderRadius: BorderRadius.circular(MenuDrop.corner),
-            child: _frame >= _fills
-                ? ExcludeSemantics(
-                    excluding: !_spoken,
-                    child: OnGlass(child: widget.child),
-                  )
-                : const SizedBox(height: _room),
+  Widget build(BuildContext context) => Listener(
+    behavior: HitTestBehavior.opaque,
+    child: PrimaryScrollController(
+      controller: _scroll,
+      child: GrowingGlass.sized(
+        motion: _moving,
+        shape: (size) => _carried(size, _pose(size).body),
+        tip: (size) => switch (_pose(size).tip) {
+          final tip? => _carried(size, tip),
+          null => null,
+        },
+        melt: () => switch (context.size) {
+          final size? => _pose(size).melt,
+          null => 0,
+        },
+        frost: (size) => _pose(size).frost,
+        presence: _presence,
+        child: GlassCarry(
+          _give,
+          child: FadeTransition(
+            opacity: _still ? widget.animation : kAlwaysCompleteAnimation,
+            child: SnapshotWidget(
+              controller: _sheet,
+              painter: _ink,
+              mode: SnapshotMode.permissive,
+              child: ClipRSuperellipse(
+                borderRadius: BorderRadius.circular(MenuDrop.corner),
+                child: _frame >= _fills
+                    ? ExcludeSemantics(
+                        excluding: !_spoken,
+                        child: OnGlass(child: widget.child),
+                      )
+                    : const SizedBox(height: _room),
+              ),
+            ),
           ),
         ),
       ),

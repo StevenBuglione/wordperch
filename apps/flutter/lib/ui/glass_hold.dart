@@ -4,7 +4,25 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/glass_press.dart';
 import 'motion.dart';
 
-class GlassHold {
+abstract class GlassGive {
+  Listenable get motion;
+  bool get rests;
+  Rect place(Rect rest);
+
+  Rect carry(Rect rest, Rect part) {
+    if (rests) return part;
+    final now = place(rest);
+    final wide = now.width / rest.width, high = now.height / rest.height;
+    return Rect.fromLTWH(
+      now.left + (part.left - rest.left) * wide,
+      now.top + (part.top - rest.top) * high,
+      part.width * wide,
+      part.height * high,
+    );
+  }
+}
+
+class GlassHold extends GlassGive {
   GlassHold(TickerProvider ticker, {this.finishes = false})
     : _lift = AnimationController.unbounded(vsync: ticker),
       _across = AnimationController.unbounded(vsync: ticker),
@@ -14,11 +32,13 @@ class GlassHold {
 
   final bool finishes;
   final AnimationController _lift, _across, _down;
+  @override
   late final Listenable motion = Listenable.merge([_lift, _across, _down]);
   int? _pointer;
   bool _letGo = false;
   Offset _from = Offset.zero;
 
+  @override
   bool get rests => _lift.value == 0 && _across.value == 0 && _down.value == 0;
 
   void press(PointerDownEvent event, {required bool still}) {
@@ -57,6 +77,7 @@ class GlassHold {
     _down.spring(to.dy, feel, still: false);
   }
 
+  @override
   Rect place(Rect rest) => rests
       ? rest
       : GlassPress.place(
@@ -64,18 +85,6 @@ class GlassHold {
           lift: _lift.value,
           pull: Offset(_across.value, _down.value),
         );
-
-  Rect carry(Rect rest, Rect part) {
-    if (rests) return part;
-    final now = place(rest);
-    final wide = now.width / rest.width, high = now.height / rest.height;
-    return Rect.fromLTWH(
-      now.left + (part.left - rest.left) * wide,
-      now.top + (part.top - rest.top) * high,
-      part.width * wide,
-      part.height * high,
-    );
-  }
 
   void dispose() {
     _lift.dispose();
@@ -86,7 +95,7 @@ class GlassHold {
 
 class GlassCarry extends SingleChildRenderObjectWidget {
   const GlassCarry(this.hold, {required super.child, super.key});
-  final GlassHold hold;
+  final GlassGive hold;
 
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderCarry(hold);
@@ -99,8 +108,8 @@ class GlassCarry extends SingleChildRenderObjectWidget {
 class _RenderCarry extends RenderProxyBox {
   _RenderCarry(this._hold);
 
-  GlassHold _hold;
-  set hold(GlassHold value) {
+  GlassGive _hold;
+  set hold(GlassGive value) {
     if (value == _hold) return;
     if (attached) _hold.motion.removeListener(markNeedsPaint);
     _hold = value;
@@ -144,6 +153,17 @@ class _RenderCarry extends RenderProxyBox {
       oldLayer: layer is TransformLayer ? layer! as TransformLayer : null,
     );
   }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      _moves
+      ? result.addWithPaintTransform(
+          transform: _carried,
+          position: position,
+          hitTest: (result, position) =>
+              super.hitTestChildren(result, position: position),
+        )
+      : super.hitTestChildren(result, position: position);
 
   @override
   void applyPaintTransform(RenderBox child, Matrix4 transform) {

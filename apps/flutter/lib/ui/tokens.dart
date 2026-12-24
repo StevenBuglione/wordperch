@@ -70,6 +70,8 @@ abstract final class UiSpring {
     damping: 11.8,
   );
 
+  static const sway = SpringDescription(mass: 1, stiffness: 115, damping: 10.6);
+
   static SpringDescription _spring(int milliseconds, double bounce) =>
       SpringDescription.withDurationAndBounce(
         duration: Duration(milliseconds: milliseconds),
