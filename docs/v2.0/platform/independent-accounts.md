@@ -62,6 +62,14 @@ With nothing but the server computer, run `wordperch admin recover` and enter th
 
 Every page that makes or changes a password lets the person see it as they type. The next page shows the username, password and recovery code together and can copy each of them. The app never relies on a password manager offering to save them, because a self-hosted address can't be listed in the iPhone app's associated domains.
 
+What a password manager is given is still kept right, in the app and in the browser:
+
+- The username goes with every password: on the sign-in page, when an account is made, and when a new password is chosen, where the username is shown but can't be edited.
+- Saving is offered once, after the server has accepted the password. A refused password, or leaving the page, offers nothing.
+- An invitation, setup or recovery code is never part of it.
+
+`flutter_saved_passwords.py` checks the browser's side in Chromium and WebKit, and `saved_passwords_test.dart` the app's. Whether iOS or another password manager then shows its question can only be seen on a real iPhone.
+
 **Settings → Account → Password** chooses a new password with one of two proofs:
 
 | Who | Proof |
