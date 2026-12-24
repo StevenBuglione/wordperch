@@ -71,12 +71,10 @@ class _ServerHomeState extends State<ServerHome> with KeepsFresh<ServerHome> {
         for (final place in OwnerPlace.server)
           if (place == OwnerPlace.backups)
             PlaceRow(place, (_) => BackupsPage.open(context, api))
+          else if (place == OwnerPlace.updates)
+            ServerUpdateRow(api, () => open(place))
           else if (_shows(place))
             PlaceRow(place, open),
-        ServerUpdateRow(
-          api,
-          leading: const PreferenceIcon('updates', Icons.refresh),
-        ),
         ServerNameRow(api),
       ], indent: 62),
       PhoneGroup([PlaceRow(OwnerPlace.advanced, open)], indent: 62),

@@ -14,7 +14,6 @@ import 'backups.dart';
 import 'common.dart';
 import 'phone_style.dart';
 import 'place.dart';
-import 'server_update.dart';
 
 enum AlertCheck { looking, clear, failed }
 
@@ -111,8 +110,7 @@ class _ServerAlertsState extends State<ServerAlerts>
       case ServerFix.address:
         widget.open(OwnerPlace.address);
       case ServerFix.update:
-        final data = await widget.api.get(Operation.serverUpdate);
-        if (mounted) await showServerUpdate(context, ServerUpdate.from(data));
+        widget.open(OwnerPlace.updates);
     }
   });
 

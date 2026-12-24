@@ -12,8 +12,8 @@ final serverReview = <OwnerStep>[
     ('libraries', 'Libraries', 'adminLibraries', 'text:Replace Kavita'),
     ('plugins', 'Plugins', 'adminPlugins', 'text:Open Library'),
     ('address', 'Secure address', 'adminAddress', 'text:Just my devices'),
+    ('updates', 'Updates', 'adminUpdates', 'text:Update now'),
     ('backups', 'Backups', 'adminBackups', 'text:Back up now'),
-    ('updates', 'Updates', 'admin', 'text:Back up before you update.'),
     ('advanced', 'Advanced', 'adminAdvanced', 'row:Company sign-in and groups'),
   ]) ...[
     (

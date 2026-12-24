@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/backup_storage.dart';
 import 'package:wordperch_playground/domain/server_backups.dart';
 import 'package:wordperch_playground/domain/server_care.dart';
+import 'package:wordperch_playground/domain/server_updates.dart';
 import 'package:wordperch_playground/domain/wire_values.dart';
 
 const name = 'wordperch-20261221-030000-nightly';
@@ -222,7 +223,7 @@ void main() {
     expect(newer.install, ServerInstall.other);
     expect(
       [for (final install in ServerInstall.values) install.command != null],
-      [true, false, false],
+      [false, true, false, false],
     );
   });
 

@@ -44,6 +44,7 @@ import 'backup_pages.dart';
 import 'lock.dart';
 import 'music.dart';
 import 'phone_tour.dart';
+import 'update_pages.dart';
 import 'plugin_pages.dart';
 
 class PhonePage {
@@ -725,10 +726,10 @@ final phonePages = <PhonePage>[
   _server('Add a library', 'libraries', ['Add WordPerch']),
   _server('Invite a reader', 'readers', ['Invite a reader']),
   _server('Server name', '', ['Server name']),
-  _server('Server update', '', ['Updates']),
   _server('A backup', 'backups', ['Nightly · 1.2 GB']),
   ...backupPages,
   ...addressPages,
+  ...updatePages,
   ...pluginPages,
   _server('Messages', 'feedback'),
   _music('Music on the server', (t) => t.visit(['admin', 'music'])),

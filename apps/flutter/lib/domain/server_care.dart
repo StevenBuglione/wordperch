@@ -46,35 +46,3 @@ class ServerAlert {
       if (known.contains(row['kind'])) ServerAlert.from(row),
   ];
 }
-
-enum ServerInstall {
-  container('docker compose pull\ndocker compose up -d'),
-  nix(null),
-  other(null);
-
-  const ServerInstall(this.command);
-  final String? command;
-}
-
-class ServerUpdate {
-  ServerUpdate.from(Json data)
-    : current = data['current'] as String? ?? '',
-      latest = data['newer'] == true ? data['latest'] as String? : null,
-      checks = data['checks'] == true,
-      checkedAt = data['checkedAt'] as int?,
-      notes = _link(data['notes'] as String?),
-      install = switch (data['install']) {
-        'container' => ServerInstall.container,
-        'nix' => ServerInstall.nix,
-        _ => ServerInstall.other,
-      };
-
-  final String current;
-  final String? latest, notes;
-  final bool checks;
-  final int? checkedAt;
-  final ServerInstall install;
-
-  static String? _link(String? address) =>
-      Uri.tryParse(address ?? '')?.scheme == 'https' ? address : null;
-}

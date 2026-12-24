@@ -20,7 +20,8 @@ enum OwnerPlace {
   automations('automations'),
   customPlugins('custom-plugins'),
   music('music'),
-  address('address');
+  address('address'),
+  updates('updates');
 
   const OwnerPlace(this.path);
   final String path;
@@ -45,6 +46,7 @@ enum OwnerPlace {
     plugins,
     address,
     backups,
+    updates,
     problems,
     advanced,
   ];
@@ -184,7 +186,12 @@ enum AdminTask {
     'findBackupCopies',
     'restoreBackupCopy',
   }),
-  serverVersion(OwnerPlace.overview, {'serverUpdate'}),
+  updateServer(OwnerPlace.updates, {
+    'serverUpdate',
+    'startServerUpdate',
+    'goBackServer',
+    'chooseAutomaticUpdates',
+  }),
   alerts(OwnerPlace.overview, {'serverAlerts', 'snoozeServerAlert'}),
   rename(OwnerPlace.overview, {'adminSettings', 'updateAdminSettings'}),
   finishSetup(OwnerPlace.overview, {'setupProgress', 'changeSetup'}),

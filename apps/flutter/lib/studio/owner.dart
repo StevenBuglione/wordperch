@@ -4,6 +4,7 @@ import 'sample_address.dart';
 import 'sample_folders.dart';
 import 'sample_market.dart';
 import 'sample_plugins.dart';
+import 'sample_updates.dart';
 import 'sample_upkeep.dart';
 
 Object ownerData(String name) => switch (name) {
@@ -152,6 +153,7 @@ class SampleOwner {
     storagePlugin: () => market.need(SampleMarket.storage),
   );
   final address = SampleAddress();
+  final updates = SampleUpdates();
   String? _match;
   final _keys = <Json>[];
   static const _agentCode = 'BCDF2345';
@@ -232,6 +234,7 @@ class SampleOwner {
     }
     if (upkeep.reply(method, path) case final answer?) return answer;
     if (address.reply(method, path, input) case final answer?) return answer;
+    if (updates.reply(method, path, input) case final answer?) return answer;
     if (method == 'GET' && path == 'admin/libraries') return _shelves();
     if (method == 'GET' && path == 'admin/voice') {
       return {..._page(path), 'plugin': market.need(SampleMarket.voice)};

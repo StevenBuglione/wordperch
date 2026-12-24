@@ -46,6 +46,11 @@ const placeFiles = {
   OwnerPlace.backups: ['$admin/backups.dart'],
   OwnerPlace.problems: ['$admin/problems.dart'],
   OwnerPlace.address: ['$admin/server_address.dart'],
+  OwnerPlace.updates: [
+    '$admin/server_updates.dart',
+    '$admin/update_progress.dart',
+    '$admin/update_words.dart',
+  ],
   OwnerPlace.advanced: ['$admin/advanced.dart'],
   OwnerPlace.identity: ['$admin/identity.dart'],
   OwnerPlace.keys: ['$admin/keys.dart'],

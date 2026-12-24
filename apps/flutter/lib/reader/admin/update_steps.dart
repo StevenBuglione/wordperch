@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../domain/server_care.dart';
+import '../../domain/server_updates.dart';
 import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
@@ -36,7 +36,7 @@ class _UpdateStepsState extends State<UpdateSteps> {
     final w = context.words;
     final update = _update;
     final latest = update?.latest;
-    if (update == null || latest == null) return const SizedBox.shrink();
+    if (update == null || latest == null || update.managed) return const SizedBox.shrink();
     final command = update.install.command;
     return PhoneGroup(
       [
@@ -48,7 +48,8 @@ class _UpdateStepsState extends State<UpdateSteps> {
               text(switch (update.install) {
                 ServerInstall.container => w.updateHowContainer,
                 ServerInstall.nix => w.updateHowNix(latest),
-                ServerInstall.other => w.updateHowOther(latest),
+                ServerInstall.other ||
+                ServerInstall.managed => w.updateHowOther(latest),
               }, PhoneType.detail),
               if (command != null) ...[
                 gap(12),

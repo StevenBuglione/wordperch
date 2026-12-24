@@ -2,21 +2,17 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../domain/server_care.dart';
+import '../../domain/server_updates.dart';
 import '../i18n/language.dart';
 import '../settings/fresh.dart';
 import '../settings/phone_rows.dart';
-import 'agent_downloads.dart';
 import 'common.dart';
 import 'place.dart';
 
-Future<void> showServerUpdate(BuildContext context, ServerUpdate update) =>
-    showPanel<void>(context, ServerUpdateDetails(update));
-
 class ServerUpdateRow extends StatefulWidget {
-  const ServerUpdateRow(this.api, {this.leading, super.key});
+  const ServerUpdateRow(this.api, this.open, {super.key});
   final Api api;
-  final Widget? leading;
+  final VoidCallback open;
 
   @override
   State<ServerUpdateRow> createState() => _ServerUpdateRowState();
@@ -42,86 +38,24 @@ class _ServerUpdateRowState extends State<ServerUpdateRow>
     } on Object catch (_) {}
   }
 
+  String? _value(ReaderStrings w) => switch (_update) {
+    null => null,
+    ServerUpdate(changing: true) => w.updatesRunning,
+    ServerUpdate(:final latest?) => w.updateAvailable(latest),
+    ServerUpdate(checks: false) => w.updateOff,
+    ServerUpdate(checkedAt: null, :final current) => current,
+    _ => w.updateNone,
+  };
+
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    final update = _update;
     return PhoneRow(
       w.adminUpdates,
-      leading: widget.leading,
-      value: update == null
-          ? null
-          : update.latest != null
-          ? w.updateAvailable(update.latest)
-          : !update.checks
-          ? w.updateOff
-          : update.checkedAt == null
-          ? update.current
-          : w.updateNone,
-      valueColor: update?.latest == null ? null : Tones.of(context).accent,
-      onTap: update == null ? null : () => showServerUpdate(context, update),
-    );
-  }
-}
-
-class ServerUpdateDetails extends StatelessWidget {
-  const ServerUpdateDetails(this.update, {super.key});
-  final ServerUpdate update;
-
-  @override
-  Widget build(BuildContext context) {
-    final w = context.words;
-    final latest = update.latest;
-    final checked = dateAt(context, update.checkedAt);
-    final notes = update.notes;
-    final phone = displayOf(context).mobile;
-    final steps = [
-      if (phone) OwnerPlace.advanced.title(w),
-      OwnerPlace.settings.title(w, phone: phone),
-    ].join(' › ');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: text(
-            latest == null ? w.updateTitle : w.careUpdate(latest),
-            23,
-            bold: true,
-            phone: PhoneText.heading,
-          ),
-        ),
-        gap(18),
-        PhoneGroup(
-          [
-            PhoneRow(w.updateCurrent, value: update.current),
-            if (latest != null) PhoneRow(w.updateLatest, value: latest),
-            if (update.checks && checked != null)
-              PhoneRow(w.updateChecked, value: checked),
-          ],
-          elevated: true,
-          footer: latest != null
-              ? null
-              : update.checks
-              ? w.updateUnknown
-              : w.updateOffNote,
-        ),
-        if (latest != null)
-          PhoneGroup(
-            [
-              PhoneRow(w.updateWho, subtitle: w.updateWhere(steps)),
-              if (notes != null)
-                PhoneRow(
-                  w.updateNotes,
-                  tint: Tones.of(context).accent,
-                  disclosure: false,
-                  onTap: () => openTerms(context, notes),
-                ),
-            ],
-            elevated: true,
-            footer: w.updateBackupFirst,
-          ),
-      ],
+      leading: PreferenceIcon('updates', OwnerPlace.updates.icon),
+      value: _value(w),
+      valueColor: _update?.latest == null ? null : Tones.of(context).accent,
+      onTap: widget.open,
     );
   }
 }
