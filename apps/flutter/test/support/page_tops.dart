@@ -121,6 +121,31 @@ List<String> _throughTheClock(PageMeasure measure) {
   return [if (!cleared) 'words show through the clock'];
 }
 
+const _nearTop = 130, _nearFoot = 110, _step = 3, _across = .97;
+
+Future<List<String>> _hardEdges(PhoneTour tour) async {
+  final (:width, :height, :bytes) = await tour.pixels();
+  bool changes(int x, int y) {
+    final here = (y * width + x) * 4, above = here - width * 4;
+    var most = 0;
+    for (var i = 0; i < 3; i++) {
+      most = math.max(most, (bytes[here + i] - bytes[above + i]).abs());
+    }
+    return most >= _step;
+  }
+
+  return [
+    for (var y = 1; y < height; y++)
+      if (y < _nearTop || y > height - _nearFoot)
+        if ([
+              for (var x = 0; x < width; x++)
+                if (changes(x, y)) x,
+            ].length >
+            width * _across)
+          'the background has a hard edge across the page at $y',
+  ];
+}
+
 void checkPageTops(
   Size screen, {
   double textScale = 1,
@@ -168,6 +193,7 @@ void checkPageTops(
           }
 
           await photograph('rest');
+          found.addAll(await _hardEdges(tour));
           if (upward) await reach(top: true);
           found
             ..addAll(_covered(measure, screen, atTop: true, level: page.level))
@@ -218,7 +244,7 @@ void checkPageTops(
 final _frame = RegExp(
   r'(?<![\w.])(?:Scaffold|PreferencePage|PhoneSettingsPage|Subpage|MarketPage'
   r'|AccountPanel|_AccountPanel|ReachTop|PageTop|PhoneForm|SettingsHeading'
-  r'|UnderFloating|UnderHeading|studyPage)(?:\.\w+)?\(',
+  r'|UnderFloating|UnderHeading|studyPage|PageFrame)(?:\.\w+)?\(',
 );
 final _class = RegExp(
   r'^(?:\w+ )*class (\w+)(?:<[^{]*?>)?(?: extends State<(\w+))?',

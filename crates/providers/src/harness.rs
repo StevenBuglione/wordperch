@@ -11,8 +11,8 @@ use std::time::Duration;
 use tokio::sync::mpsc;
 use wordperch_agents::process::ContainerProcess;
 use wordperch_harness_api::{
-    Failure, Fault, Guard, Harness, Input, Launch, Loaded, Model, Operation, OperationKind, Outcome, Output, Problem,
-    Seen, Session,
+    Allowance, Failure, Fault, Guard, Harness, Input, Launch, Loaded, Model, Operation, OperationKind, Outcome, Output,
+    Problem, Seen, Session,
 };
 use wordperch_voice_api::{Line, VoiceFormat};
 use zeroize::Zeroizing;
@@ -242,6 +242,10 @@ impl Running {
 
     pub const fn ended(&self) -> bool {
         self.ended
+    }
+
+    pub fn allowance(&self) -> Option<Allowance> {
+        self.session.allowance()
     }
 
     pub async fn heard(&mut self) -> Result<Input, Failure> {

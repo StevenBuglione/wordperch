@@ -208,3 +208,7 @@ pub(super) fn output(output: wit::Output) -> api::Output {
         wit::Output::Ended(end) => api::Output::Ended(outcome(end)),
     }
 }
+
+pub(super) const fn ends(output: &wit::Output) -> bool {
+    matches!(output, wit::Output::Ended(_))
+}

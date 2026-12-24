@@ -1,18 +1,19 @@
 use wordperch_intelligence::gate::{self, Gated};
 use wordperch_intelligence::tasks::store::Tasks;
 use wordperch_providers::routes;
+use wordperch_store::Store;
 
 use super::super::support::why::{Turn, everyday_turn, why};
 use super::super::*;
 
-fn with(frame: &Value) -> String {
+pub(super) fn with(frame: &Value) -> String {
     let whole = events("claude-haiku-4-5", &grounded());
     let mut lines: Vec<String> = whole.lines().map(str::to_owned).collect();
     lines.insert(2, frame.to_string());
     lines.join("\n") + "\n"
 }
 
-async fn stopped(printed: &str) -> Turn {
+pub(super) async fn ran(printed: &str) -> (bool, Arc<Store>) {
     let world = world().await;
     world.volume("ann").await;
     world.status(true, "claude.ai");
@@ -33,7 +34,11 @@ async fn stopped(printed: &str) -> Turn {
     let call = support::store::call(&route, "explain", 0);
     let request = support::store::study_explain(&[PASSAGE]);
     let ended = gate::run_task::<Domains>(&gated, &route, call, request, false).await;
-    assert!(ended.is_err(), "{ended:?}");
+    (ended.is_ok(), store)
+}
+
+async fn stopped(printed: &str) -> Turn {
+    assert!(!ran(printed).await.0);
     everyday_turn()
 }
 
@@ -49,7 +54,7 @@ async fn the_everyday_record_says_why_claude_was_stopped_and_never_what_it_sent(
             Some("unknown_form"),
             Some("user/text"),
             Some("wordperch-claude"),
-            Some("1.1.2"),
+            Some("1.1.3"),
             Some(VERSION),
         ]
     );

@@ -10,12 +10,15 @@ class NotesDoors {
     required this.ask,
     required this.library,
     this.live,
+    this.note,
+    this.chat,
   });
   final LibrarySession session;
   final void Function(CatalogBook book, String href, String? quote) visit;
   final void Function(CatalogBook? book, String? question)? ask;
   final void Function() library;
   final LiveTalk? live;
+  final void Function(String id)? note, chat;
 
   Future<CatalogBook?> book(String id) async {
     try {

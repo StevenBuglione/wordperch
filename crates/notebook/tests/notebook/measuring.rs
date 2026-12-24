@@ -32,16 +32,16 @@ const PADDING: usize = 60;
 const DAY: i64 = 24 * 60 * 60 * 1_000;
 
 #[derive(Deserialize)]
-struct Book {
+pub(crate) struct Book {
     about: String,
     chapters: Vec<Vec<String>>,
-    sessions: Vec<Session>,
+    pub(crate) sessions: Vec<Session>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Session {
-    length: String,
+pub(crate) struct Session {
+    pub(crate) length: String,
     up_to: usize,
     scraps: Vec<Left>,
     answer: Value,
@@ -89,7 +89,7 @@ fn padding(chapter: &[String], number: usize) -> String {
     format!("{}.", picked.collect::<Vec<_>>().join(" "))
 }
 
-fn shelve(bench: &Bench, id: &str, book: &Book, whole_length: bool) {
+pub(crate) fn shelve(bench: &Bench, id: &str, book: &Book, whole_length: bool) {
     for (at, chapter) in book.chapters.iter().enumerate() {
         let more = if whole_length { PADDING } else { 0 };
         let padded = (0..more).map(|number| padding(chapter, number));
@@ -99,7 +99,7 @@ fn shelve(bench: &Bench, id: &str, book: &Book, whole_length: bool) {
     }
 }
 
-fn leave(bench: &Bench, id: &str, session: &Session) {
+pub(crate) fn leave(bench: &Bench, id: &str, session: &Session) {
     for (at, left) in session.scraps.iter().enumerate() {
         let (key, when) = (format!("{}-{at}", session.length), bench.now());
         if let Some(asked) = &left.asked {
@@ -158,7 +158,7 @@ fn stand_in(packet: &Packet, asking: &Asking, written: &Value) -> Value {
     answer
 }
 
-fn folder(name: &str) -> Option<PathBuf> {
+pub(crate) fn folder(name: &str) -> Option<PathBuf> {
     std::env::var_os(name).map(PathBuf::from)
 }
 
@@ -202,12 +202,13 @@ fn faults(answer: &Value, expects: &Expects, pages: &[NotePage]) -> Vec<String> 
         .collect()
 }
 
-fn filed(bench: &Bench, packet: &Packet, answer: &Value) -> Result<(), &'static str> {
+fn filed(bench: &Bench, packet: &Packet, answer: &Value) -> Result<Vec<&'static str>, &'static str> {
     let Some(tidying) = Notebook::judged(packet, answer)? else {
-        return Ok(());
+        return Ok(Vec::new());
     };
     match Notebook::tidy::<Shelf>(&bench.db, "ann", packet, &tidying, bench.now()).unwrap() {
-        Tidied::Applied(_) => Ok(()),
+        Tidied::Applied(_) => Ok(tidying.dropped),
+        Tidied::Shown => Err("only shown"),
         Tidied::Refused(code) => Err(code),
     }
 }
@@ -228,8 +229,10 @@ fn measured(id: &str, book: &Book, whole_length: bool) -> Vec<Measured> {
         }
         let live = given(&name).filter(|_| !whole_length);
         let answer = live.unwrap_or_else(|| stand_in(&packet, &asking, &session.answer));
-        let refused = filed(&bench, &packet, &answer).err();
-        let refused = refused.map(|code| format!("refused: {code}"));
+        let judged = match filed(&bench, &packet, &answer) {
+            Ok(dropped) => dropped.into_iter().map(|code| format!("left out: {code}")).collect(),
+            Err(code) => vec![format!("refused: {code}")],
+        };
         Measured {
             name,
             about: book.about.clone(),
@@ -239,7 +242,7 @@ fn measured(id: &str, book: &Book, whole_length: bool) -> Vec<Measured> {
             schema: asking.schema.to_string().len(),
             answered: answer.to_string().len(),
             notes: answer["notes"].as_array().map_or(0, Vec::len),
-            faults: refused
+            faults: judged
                 .into_iter()
                 .chain(faults(&answer, &session.expects, &pages(&bench)))
                 .collect(),

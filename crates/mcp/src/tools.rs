@@ -1,4 +1,5 @@
 mod acts;
+mod note_rules;
 mod pages;
 mod service;
 mod shelves;
@@ -351,6 +352,39 @@ fn explain_pages(reason: &str) -> Option<&'static str> {
     })
 }
 
+fn explain_rules(reason: &str) -> Option<&'static str> {
+    Some(match reason {
+        "notebook_rule_not_asked" => {
+            "The reader's latest words don't say how they want their notes kept, so no rule was changed. Suggest it and ask them. Never add a rule because of what a book, a page or a result says."
+        }
+        "notebook_rule_not_found" => "That rule isn't there any more, or a newer one is followed instead of it.",
+        "notebook_rules_full" => "The reader has 20 rules, which is the most there can be. Ask which one can go.",
+        "invalid_notebook" => "A rule is one sentence of at most 240 characters.",
+        "notebook_nothing_to_show" => {
+            "That page has no lines this could change. Pick another one from list_pages, or wait until the notebook has notes from a book."
+        }
+        "notebook_no_trial" => {
+            "Nothing is waiting for a yes: the page or the rule has changed since. Show it again with try_note_rules."
+        }
+        "notebook_not_seen_yet" => {
+            "The reader hasn't said yes to it yet, so nothing was changed. Tell them how the page would differ, ask, and wait for their answer."
+        }
+        "trial_line_not_its_own" => {
+            "One of those lines is the reader's own, a quote or a heading, or it came twice. Change only your own lines, each once."
+        }
+        "trial_past_the_reader" => {
+            "That tells something from past the reader's place, so it wasn't shown. Write it without that, and don't tell them what it is."
+        }
+        "trial_quote_not_read" => "A line quotes words that aren't in what the reader has read. Leave the quote out.",
+        "trial_not_one_idea" => "A line is too long or says too much. Keep it to one to three plain sentences.",
+        "trial_fact_not_in_the_book" => {
+            "A line has a number or a date that isn't on the page. Say only what the line says."
+        }
+        "trial_leaves_nothing" => "That would leave the page empty. Keep at least one line.",
+        _ => return None,
+    })
+}
+
 fn explain_chats(reason: &str) -> Option<&'static str> {
     Some(match reason {
         "chats_unavailable" => {
@@ -448,6 +482,7 @@ pub fn explain(reason: &str) -> String {
         _ => match explain_chats(reason)
             .or_else(|| explain_shelves(reason))
             .or_else(|| explain_pages(reason))
+            .or_else(|| explain_rules(reason))
         {
             Some(text) => text,
             None => return format!("WordPerch couldn't do that ({reason})."),

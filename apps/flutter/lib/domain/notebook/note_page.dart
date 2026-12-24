@@ -72,6 +72,7 @@ class NotePage {
     this.blocks = const [],
     this.links = const [],
     this.linkedFrom = const [],
+    this.shownAs,
   });
 
   factory NotePage.fromJson(Json json) => NotePage(
@@ -79,11 +80,13 @@ class NotePage {
     blocks: List.unmodifiable(items(json, 'blocks').map(PageBlock.fromJson)),
     links: List.unmodifiable(items(json, 'links').map(_link)),
     linkedFrom: List.unmodifiable(items(json, 'linkedFrom').map(_link)),
+    shownAs: json['shownAs'] as String?,
   );
 
   final PageCard card;
   final List<PageBlock> blocks;
   final List<PageLink> links, linkedFrom;
+  final String? shownAs;
 
   String get id => card.id;
   String get title => card.title;
@@ -111,6 +114,7 @@ class NotePage {
         blocks: blocks == null ? this.blocks : List.unmodifiable(blocks),
         links: links,
         linkedFrom: linkedFrom,
+        shownAs: shownAs,
       );
 
   Json toJson() => {
@@ -118,6 +122,7 @@ class NotePage {
     'blocks': [for (final block in blocks) block.toJson()],
     'links': [for (final link in links) _unlink(link)],
     'linkedFrom': [for (final link in linkedFrom) _unlink(link)],
+    'shownAs': ?shownAs,
   };
 }
 

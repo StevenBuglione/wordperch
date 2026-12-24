@@ -1,13 +1,14 @@
 use std::collections::{BTreeMap, HashSet};
 
 use rusqlite::params;
+use serde_json::Value;
 use wordperch_contract::types::NoteAuthor;
 use wordperch_notebook_api::Ports;
 use wordperch_store::{Connection, Result, Sqlite};
 
 use crate::model::{self, Block, Page, blocks, json, kept_page, written};
 use crate::plan::{Before, chapter};
-use crate::record;
+use crate::{record, way, whole};
 
 #[derive(Default)]
 struct Traces {
@@ -16,6 +17,7 @@ struct Traces {
 }
 
 struct Tidied<'a> {
+    book: &'a str,
     changes: &'a HashSet<String>,
     traces: &'a Traces,
 }
@@ -45,9 +47,16 @@ fn put_back(held: &mut [Block], change: &str, before: &Before, back: &mut Vec<St
 }
 
 impl Tidied<'_> {
+    fn met(&self, block: &Block) -> bool {
+        let field = |name: &str| block.content.fields.get(name).and_then(Value::as_str);
+        field(whole::PART) == Some(whole::MEETS) && field("book") == Some(self.book)
+    }
+
     fn wrote(&self, block: &Block) -> bool {
         block.content.author == NoteAuthor::Agent
-            && (self.changes.contains(&block.content_change) || self.traces.added.contains(&block.id))
+            && (self.met(block)
+                || self.changes.contains(&block.content_change)
+                || self.traces.added.contains(&block.id))
     }
 
     fn unwind(&self, page: &mut Page, held: &mut Vec<Block>) -> Vec<Block> {
@@ -94,6 +103,7 @@ pub(crate) fn forget_tidied<P: Ports<Sqlite>>(
     now: i64,
 ) -> Result<Vec<(String, i64)>> {
     let work = P::work(db, book)?;
+    way::forget(db, reader, &work)?;
     let newest_first = record::tidied(db, reader, &work)?;
     let changes: HashSet<String> = newest_first.iter().cloned().collect();
     let mut pages: BTreeMap<String, Traces> = BTreeMap::new();
@@ -104,9 +114,13 @@ pub(crate) fn forget_tidied<P: Ports<Sqlite>>(
             traces.steps.push((change.clone(), touch.before));
         }
     }
+    for page in record::meeting(db, reader, &work)? {
+        pages.entry(page).or_default();
+    }
     let mut touched = Vec::new();
     for (id, traces) in &pages {
         let tidied = Tidied {
+            book: &work,
             changes: &changes,
             traces,
         };

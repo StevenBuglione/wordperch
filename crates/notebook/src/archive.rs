@@ -5,13 +5,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use wordperch_contract::types::NotePageKept;
 use wordperch_notebook_api::{PAGE_LINK, Ports, Restored};
-use wordperch_store::{CachedReads as _, Connection, Error, Result, Sqlite, uuid};
+use wordperch_store::{CachedReads as _, Connection, Error, Result, Sqlite, now_millis, uuid};
 
 use crate::model::{self, Block, Page, all_pages, blocks, json, written};
 use crate::plan::{Before, chapter};
 use crate::read::same_books;
 use crate::record::{self, Did, touches};
-use crate::{check, order};
+use crate::{check, order, way};
 
 const INVALID: Error = Error::Failure("invalid_archive");
 
@@ -20,6 +20,8 @@ const INVALID: Error = Error::Failure("invalid_archive");
 struct Archive {
     pages: Vec<Kept>,
     changes: Vec<Change>,
+    #[serde(skip_serializing_if = "way::Kept::is_empty")]
+    way: way::Kept,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -83,6 +85,7 @@ pub(crate) fn export<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: Opti
     }
     changes.retain(|change| !change.pages.is_empty());
     archive.changes = changes;
+    archive.way = way::export(db, reader, only.as_deref())?;
     serde_json::to_value(archive).map_err(|_| Error::Internal("the notebook could not be exported"))
 }
 
@@ -238,6 +241,7 @@ pub(crate) fn restore(db: &Connection, reader: &str, exported: &Value) -> Result
     for change in &mut archive.changes {
         restore_change(db, reader, change, &added)?;
     }
+    way::restore(db, reader, &archive.way, now_millis())?;
     Ok(restored)
 }
 

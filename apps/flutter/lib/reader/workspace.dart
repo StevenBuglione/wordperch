@@ -1122,6 +1122,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
                       )
                     : null,
                 library: () => tab(Destination.library),
+                note: openKeptNote,
+                chat: (id) => unawaited(openChat(id)),
                 live: widget.reader.canAsk && newChatOn(context)
                     ? hub.live
                     : null,
