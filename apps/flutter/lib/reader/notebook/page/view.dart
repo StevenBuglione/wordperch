@@ -1188,7 +1188,7 @@ class NotePageViewState extends State<NotePageView>
                   ? const EdgeInsets.symmetric(horizontal: 6)
                   : EdgeInsets.fromLTRB(10, 5, switch (held.kind) {
                       LineKind.picture || LineKind.divider => 10,
-                      _ => 24,
+                      _ => _Grip.room,
                     }, 6),
               child: line,
             ),
@@ -1812,6 +1812,10 @@ class _Grip extends StatelessWidget {
   final String label;
   final ValueChanged<BuildContext> menu;
 
+  static const _bars = Size(17, 8);
+  static const _edge = 10.0;
+  static const room = 32.0;
+
   @override
   Widget build(BuildContext context) => TextFieldTapRegion(
     child: Semantics(
@@ -1826,10 +1830,11 @@ class _Grip extends StatelessWidget {
           onTap: () => menu(context),
           child: SizedBox.square(
             dimension: 44,
-            child: Center(
-              child: CustomPaint(
-                size: const Size(17, 8),
-                painter: _GripPainter(ink),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(end: _edge),
+                child: CustomPaint(size: _bars, painter: _GripPainter(ink)),
               ),
             ),
           ),
