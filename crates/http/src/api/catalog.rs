@@ -54,6 +54,7 @@ pub(super) enum Route {
     Authors { display: bool },
     Search { display: bool },
     AuthorDetail { display: bool, id: String },
+    AuthorPortrait { display: bool, id: String },
     ShelfPreview,
     Shelves { display: bool },
     Lists { display: bool },
@@ -97,7 +98,14 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
                     id: super::segment(id)?,
                 });
             }
-            let id = super::segment(rest.strip_prefix("authors/")?)?;
+            let author = rest.strip_prefix("authors/")?;
+            if let Some(id) = author.strip_suffix("/portrait") {
+                return Some(Route::AuthorPortrait {
+                    display,
+                    id: super::segment(id)?,
+                });
+            }
+            let id = super::segment(author)?;
             Route::AuthorDetail { display, id }
         }
     })
@@ -118,6 +126,10 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::AuthorDetail { display, id } => (
             Private::Before,
             browse::author_detail(api, &call.parts, display, id).await,
+        ),
+        Route::AuthorPortrait { display, id } => (
+            Private::Before,
+            browse::author_portrait(api, &call.parts, display, id).await,
         ),
         Route::ShelfPreview => (Private::Before, browse::preview(api, &mut call).await),
         Route::Shelves { display } => (Private::Before, lists::my_shelves(api, &call.parts, display).await),

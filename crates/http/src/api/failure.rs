@@ -106,6 +106,7 @@ fn missing(code: &str) -> Option<u16> {
         | "audio_ticket_invalid"
         | "series_not_found"
         | "author_not_found"
+        | "portrait_not_found"
         | "note_not_found"
         | "note_revision_not_found"
         | "suggestion_not_found"

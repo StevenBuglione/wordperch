@@ -74,7 +74,9 @@ pub use auth::{
     AccountEnrollment, AccountFinish, AccountInvitationRequest, AccountLogin, AccountRecovery, AccountRecoveryCode,
     NewPasswordRequest, OidcMethod, PasskeyChallenge, PasskeyFinish, PasskeyPassword, SignInMethods,
 };
-pub use authors::{Author, AuthorDetail, Authors};
+pub use authors::{
+    Author, AuthorBiography, AuthorDetail, AuthorPortrait, AuthorSource, AuthorSourceKind, AuthorYears, Authors,
+};
 pub use books::{
     AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab, AskTabEntriesItem,
     BookAbout, BookDetail, BookEnrichment, BookLoans, BookSeries, CatalogProgress, Challenge, ChapterDebrief,
@@ -179,7 +181,7 @@ pub use providers::ProviderDescriptor;
 pub use reader::ReaderCapabilities;
 pub use release::ServerRelease;
 pub use search::{PersonResult, PersonResultKind, SearchResults};
-pub use series::{SeriesDetail, SeriesGroup, SeriesGroupStatus, SeriesGroups};
+pub use series::{SeriesDetail, SeriesGroup, SeriesGroupStatus, SeriesGroups, SeriesSummaryOf};
 pub use setup::{ClaimRequest, SetupStatus, SetupStatusState};
 pub use showcase::Showcase;
 pub use signed_in::{

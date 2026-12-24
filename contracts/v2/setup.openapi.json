@@ -4165,6 +4165,43 @@
         }
       }
     },
+    "/api/v2/display/authors/{id}/portrait": {
+      "get": {
+        "operationId": "displayAuthorPortrait",
+        "description": "Served by WordPerch from its own copy. A reading device never contacts the source.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 275}},
+          {
+            "name": "size",
+            "in": "query",
+            "description": "small is at most 240 pixels wide, for lists; large at most 1,200. Never made larger than it is.",
+            "schema": {"type": "string", "enum": ["small", "large"], "default": "large"}
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "description": "The portrait's version. With the current one, the reply may be kept for a year.",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The author's portrait",
+            "content": {
+              "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
+              "image/png": {"schema": {"type": "string", "format": "binary"}},
+              "image/webp": {"schema": {"type": "string", "format": "binary"}}
+            }
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/books/{id}/bookmarks": {
       "get": {
         "operationId": "displayBookmarks",
@@ -9239,6 +9276,44 @@
         "x-wordperch-display": "displayAuthorDetail"
       }
     },
+    "/api/v2/authors/{id}/portrait": {
+      "get": {
+        "operationId": "readerAuthorPortrait",
+        "description": "Served by WordPerch from its own copy. A reading device never contacts the source.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 275}},
+          {
+            "name": "size",
+            "in": "query",
+            "description": "small is at most 240 pixels wide, for lists; large at most 1,200. Never made larger than it is.",
+            "schema": {"type": "string", "enum": ["small", "large"], "default": "large"}
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "description": "The portrait's version. With the current one, the reply may be kept for a year.",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The author's portrait",
+            "content": {
+              "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
+              "image/png": {"schema": {"type": "string", "format": "binary"}},
+              "image/webp": {"schema": {"type": "string", "format": "binary"}}
+            }
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayAuthorPortrait"
+      }
+    },
     "/api/v2/series": {
       "get": {
         "operationId": "readerSeries",
@@ -12899,7 +12974,25 @@
           "series": {"type": ["integer", "null"]},
           "cover": {"type": ["string", "null"], "description": "The ID of one of their books, for a cover."},
           "read": {"type": "integer"},
-          "status": {"type": "string"}
+          "status": {"type": "string"},
+          "portrait": {
+            "type": "string",
+            "description": "Present when there is a portrait. Ask for it with size=small and this as v; it changes when the picture does."
+          }
+        }
+      },
+      "AuthorBiography": {
+        "type": "object",
+        "required": ["text", "source"],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Plain text, never markup. A blank line separates paragraphs.",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "language": {"type": "string", "description": "The text's language, such as en or pt-BR, when it is known."},
+          "source": {"$ref": "#/components/schemas/AuthorSource"}
         }
       },
       "AuthorDetail": {
@@ -12911,7 +13004,67 @@
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/ShelfBook"}},
           "read": {"type": "integer", "minimum": 0},
           "reading": {"type": "integer", "minimum": 0},
-          "series": {"type": "integer", "minimum": 0}
+          "series": {"type": "integer", "minimum": 0},
+          "biography": {
+            "$ref": "#/components/schemas/AuthorBiography",
+            "description": "Left out when nothing is known."
+          },
+          "portrait": {
+            "$ref": "#/components/schemas/AuthorPortrait",
+            "description": "Left out when there is no picture that may be shown."
+          },
+          "years": {"$ref": "#/components/schemas/AuthorYears", "description": "Left out when neither year is known."}
+        }
+      },
+      "AuthorPortrait": {
+        "type": "object",
+        "required": ["version", "width", "height", "source"],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "Ask for the picture with this as v. It changes when the picture does."
+          },
+          "width": {"type": "integer", "description": "The large picture's width in pixels.", "minimum": 1},
+          "height": {"type": "integer", "description": "The large picture's height in pixels.", "minimum": 1},
+          "source": {"$ref": "#/components/schemas/AuthorSource"}
+        }
+      },
+      "AuthorSource": {
+        "type": "object",
+        "required": ["kind", "name"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "library is the reader's own library, source an outside source a plugin asked, and admin something an admin put there.",
+            "enum": ["library", "source", "admin"]
+          },
+          "name": {
+            "type": "string",
+            "description": "The source as people know it, such as Wikipedia or Kavita. Empty for admin.",
+            "maxLength": 100
+          },
+          "link": {"type": "string", "description": "The page it comes from, always https."},
+          "licence": {
+            "type": "string",
+            "description": "The licence's short name, such as CC BY-SA 4.0 or Public domain. Always there for a portrait from an outside source."
+          },
+          "licenceLink": {"type": "string", "description": "The licence's own page, always https."},
+          "creator": {
+            "type": "string",
+            "description": "Who to credit: a picture's photographer or painter. Show it wherever the picture is shown large."
+          }
+        }
+      },
+      "AuthorYears": {
+        "type": "object",
+        "required": ["source"],
+        "properties": {
+          "born": {"type": "integer", "description": "The year of birth. A year before the common era is negative."},
+          "died": {
+            "type": "integer",
+            "description": "The year of death. Left out for someone who is alive and when it isn't known."
+          },
+          "source": {"$ref": "#/components/schemas/AuthorSource"}
         }
       },
       "Authors": {
@@ -17745,10 +17898,20 @@
           "authorId": {"oneOf": [{"$ref": "#/components/schemas/ProviderId"}, {"type": "null"}]},
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/ShelfBook"}},
           "summary": {"type": ["string", "null"]},
+          "summaryOf": {
+            "type": "string",
+            "enum": ["series", "book"],
+            "description": "Whose text summary is: the series' own, or that of the book summaryBook names. Left out without a summary."
+          },
+          "summaryBook": {
+            "type": "string",
+            "description": "The ID of the book the summary belongs to: the first in the series that has one. Only when summaryOf is book."
+          },
           "genres": {"type": "array", "items": {"type": "string"}},
           "firstYear": {"type": ["integer", "null"]},
           "lastYear": {"type": ["integer", "null"]},
           "next": {"type": ["string", "null"], "description": "The book to open next."},
+          "nextSummary": {"type": "string", "description": "The description of the book in next, when it has one."},
           "read": {"type": "integer", "minimum": 0},
           "missing": {
             "type": "array",

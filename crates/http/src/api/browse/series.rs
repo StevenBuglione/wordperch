@@ -11,6 +11,7 @@ use axum::http::request::Parts;
 use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::json;
+use wordperch_contract::types::SeriesSummaryOf;
 use wordperch_library_api::catalog::query::{Query, View};
 use wordperch_library_api::catalog::states::BookState;
 use wordperch_store::{Error, now};
@@ -151,10 +152,16 @@ pub(in crate::api) struct SeriesDetail {
     pub(in crate::api) author_id: Option<String>,
     pub(in crate::api) books: Vec<ShelfBook>,
     pub(in crate::api) summary: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) summary_of: Option<SeriesSummaryOf>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) summary_book: Option<String>,
     pub(in crate::api) genres: Vec<String>,
     pub(in crate::api) first_year: Option<i32>,
     pub(in crate::api) last_year: Option<i32>,
     pub(in crate::api) next: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) next_summary: Option<String>,
     pub(in crate::api) read: i64,
     pub(in crate::api) missing: Vec<i64>,
 }
@@ -246,16 +253,24 @@ pub(super) fn series_page<S: Services>(
         }
     }
     genres.truncate(5);
+    let described = rows.iter().find(|b| b.summary.is_some());
+    let next_summary = rows
+        .iter()
+        .find(|b| Some(&b.id) == next.as_ref())
+        .and_then(|b| b.summary.clone());
     let detail = SeriesDetail {
         id: id.to_owned(),
         name: first.series_name.clone().unwrap_or_else(|| first.title.clone()),
         author: author.as_ref().map(|(_, name)| name.clone()),
         author_id: author.map(|(id, _)| id),
-        summary: rows.iter().find_map(|b| b.summary.clone()),
+        summary: described.and_then(|b| b.summary.clone()),
+        summary_of: described.map(|_| SeriesSummaryOf::Book),
+        summary_book: described.map(|b| b.id.clone()),
         genres,
         first_year: rows.iter().filter_map(|b| b.year).min(),
         last_year: rows.iter().filter_map(|b| b.year).max(),
         next,
+        next_summary,
         read: i64::try_from(books.iter().filter(|b| b.status == "finished").count()).unwrap_or(0),
         books,
         missing: Vec::new(),
