@@ -402,7 +402,7 @@ On December 22, 2026 the owner decided that WordPerch may start Antigravity's vo
 * Without a network the program couldn't pass the choice on to Google, and still didn't ask again. Whether Google's side has the choice after a call that ends early is unproven.
 * Google documents no separate voice consent for the CLI. If one appears, it's an unknown screen and voice stops there.
 
-**Where this goes beyond the interfaces Google's terms name.** The terms permit "supported interfaces" and name ACP, headless mode, MCP servers, rules and hooks as examples. They don't mention any of these:
+**Where this goes beyond the interfaces Google's terms name.** The terms permit "supported interfaces" and name ACP, headless mode, MCP servers, rules and hooks as examples. They don't mention any of these except the hooks:
 
 | What WordPerch does | Why it's needed |
 | --- | --- |
@@ -410,13 +410,48 @@ On December 22, 2026 the owner decided that WordPerch may start Antigravity's vo
 | Answers the color page and the terms page with Enter and arrow keys, as the owner chose in the app | No setting answers them, and nobody can reach the terminal. |
 | Reads the terminal's progress signal and three exact phrases from the screen | The documented status line doesn't say whether voice is on. |
 | Stands in for `parec` and `paplay`, so the sound comes from the reader's phone | The container has no sound card. |
-| Stands in for `sh`, only to receive the documented status line command | The container has no shell. |
+| Stands in for `sh`, only to answer the documented status line command and WordPerch's three hooks | The container has no shell. |
 | Marks the container's empty `/work` folder as trusted in the settings | The program would otherwise ask, and nobody can answer. |
-| Reads new lines from the program's own transcript file | It is the only text of the conversation. The status line names the file, but its fields aren't documented. |
+| Reads new lines from the program's own transcript file | It is the only text of the conversation. The status line names the file, but its fields aren't documented. In 1.5.29 it names a folder that doesn't exist, `.gemini/antigravity`, while the file is in `.gemini/antigravity-cli`. The helper looks in both. |
+| Reads one line of the program's own log, `cli.log`, before it starts voice | Nothing else says before the first question whether the hooks were loaded. |
 
-These parts use documented interfaces: the settings file, the status line, `AGY_CLI_OSC94`, MCP servers, permission rules and `GEMINI.md`. In its interactive mode the program has no switch to turn off telemetry for one run, as it has for ACP. The container's egress list leaves out the telemetry host.
+These parts use documented interfaces: the settings file, the status line, `AGY_CLI_OSC94`, MCP servers, hooks, permission rules and `GEMINI.md`. In its interactive mode the program has no switch to turn off telemetry for one run, as it has for ACP. The container's egress list leaves out the telemetry host.
 
-**Tools.** The interactive session gets the same WordPerch address, token, permission rules and book as a chat turn. `read_passage` gives it the passage on the reader's screen, so no book text is typed into the terminal. Offline, the signed-out program connected to the tools and listed them in interactive mode. Whether it calls them while talking is unproven.
+**Tools.** The interactive session gets the same WordPerch address, token, permission rules and book as a chat turn. `read_passage` gives it the passage on the reader's screen, so no book text is typed into the terminal.
+
+**Only WordPerch's tools run.** Typed chat answers each request to use a tool. A talk has nobody to answer, and in `strict` mode the program asks even for a tool that a rule allows. So a talk uses `request-review`, where the rule `mcp(wordperch/*)` is enough, and typed chat stays on `strict`. That mode would let some of the program's own tools run without asking, so the plugin adds three [hooks](https://antigravity.google/docs/hooks/):
+
+| Hook | What the helper does |
+| --- | --- |
+| Before each request to the model | Proves that hooks run, and logs `tools are guarded` once |
+| Before each tool | Allows the 27 WordPerch tools by their full names. Any other name is refused, including one nobody has heard of. The model is told to go on without it. |
+| After each tool | If a tool ran that isn't on the list, empties its result and ends the program |
+
+The program goes on with a tool when a hook fails, so WordPerch checks more than the answer:
+
+* The program's log must say that exactly one hook file was loaded in this run. Otherwise WordPerch doesn't press start.
+* If the helper can't be reached or takes over 3 seconds, the command that stands in for `sh` says no itself. The program waits 10.
+* If the transcript shows a tool call before any hook ran, the program is ended. That tool may already have run.
+* The plugin needs plugin API 2.5, so an older server, whose helper doesn't know the hooks, refuses it.
+* The rules that deny commands, files and web addresses are unchanged. They hold without a hook.
+* A prompt that appears anyway is refused with Escape, up to three times, until it's gone. Then the talk goes on. If it stays, the program is ended.
+
+When WordPerch can't hold the program to its tools, the app says so instead of "The connection dropped".
+
+On December 24, 2026 the real 1.5.29 was tried with these files in a sandbox, with no network, an invented sign-in and an invented model that asked for each tool:
+
+| Tool | Hook | Also held by |
+| --- | --- | --- |
+| WordPerch's 27 `mcp_wordperch_…` tools | Allowed. `read_passage` ran without a prompt. | Allow rule `mcp(wordperch/*)` |
+| `run_command`, in and outside its sandbox | Refused | Deny rules `command(*)`, `unsandboxed(*)` |
+| `read_file`, `write_file`, `edit_file` | Refused | The deny rules for files |
+| `search_web`, `schedule`, `manage_task`, `update_steps`, `send_message`, `invoke_subagent`, `define_subagent`, `manage_subagents`, `run_workflow`, `swarm`, `ask_question`, `list_resources`, `read_resource` | Refused | Nothing else. Some run without a prompt when the hook is missing. |
+| A tool of another MCP server | Refused | It would ask, which is refused |
+| `generate_image` | Not offered there, so not tried. Any unlisted name is refused. | Nothing else |
+
+With the hook file missing or broken, voice wasn't started and nothing was sent to the model. The model's requests came from typed questions, because voice needs Google. Whether the same holds in a spoken turn has to be seen in a call: the log then shows `tools are guarded` and `allowed mcp_wordperch_read_passage`.
+
+**When a question isn't heard.** In real calls on December 24, 2026 the program took some spoken questions for no turn at all. It has no setting for how long a silence ends a live turn. The only such length in 1.5.29 belongs to dictation. If the reader speaks and nothing comes of it for 8 seconds, the server logs `heard but no turn` and the app says "I didn't catch that. Say it again." The helper also left holes of up to 37 ms in a sentence that arrived unevenly. It now holds 80 ms of sound instead of 40, which left none with pieces up to 80 ms late. That was a real flaw, but nothing shows that it caused the missed turns.
 
 **Stopping never approves anything.** The program's permission prompts start on "Yes", so Enter allows whatever is asked for. On December 24, 2026 the real 1.5.29 was given a prompt for a shell command in a sandbox, with no network and an invented sign-in. Typing `/voice stop` and Enter approved it. Escape cancelled it, and the program then ended when it was told to quit. So the server replaces the plugin's `stop` key with Escape before the helper reads it, and drops every key but `start` that holds Enter. This also protects a program image built before the change. Two tests hold it: `no_key_after_the_start_can_confirm_what_the_program_asks` for the keys, and `TestAStopNeverApprovesAShellCommandTheProgramAsksFor` for a prompt that is open while the call ends.
 

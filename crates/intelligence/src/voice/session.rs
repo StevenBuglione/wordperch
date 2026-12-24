@@ -10,9 +10,10 @@ use wordperch_voice_api::{About, Behind, Talking};
 use acting::Acting;
 use answers::Answers;
 use calls::Asked;
+use catching::Catching;
 use helper::{Helper, Told};
 use microphone::Microphone;
-use opening::{board, conversation, end_task, offered, receipt, refused, settle, start_task};
+use opening::{NOT_ALLOWED, board, conversation, end_task, offered, receipt, refused, settle, start_task, unguarded};
 use order::Order;
 use saver::Saver;
 use thinking::Thinking;
@@ -32,6 +33,8 @@ use wordperch_intelligence_api::voice::whole;
 mod acting;
 mod answers;
 mod calls;
+mod catching;
+mod edges;
 mod frames;
 mod helper;
 mod kept;
@@ -111,6 +114,7 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
         thinks: talk.thinks,
         thinking: Thinking::new::<C>(&talk),
         microphone: Microphone::new(talk.live, talk.agent.abilities().interrupts),
+        catching: Catching::new(talk.live),
         questions: Questions::default(),
         asked: able.tools.then(Questions::default),
         answers: Answers::default(),
@@ -153,6 +157,7 @@ struct Live<'a> {
     thinks: bool,
     thinking: Thinking<'a>,
     microphone: Microphone,
+    catching: Catching,
     questions: Questions,
     asked: Option<Questions>,
     answers: Answers,
@@ -187,42 +192,6 @@ async fn finish_words(talking: &mut dyn Talking) {
 }
 
 impl Live<'_> {
-    fn connected(&self) -> Value {
-        let mut connected = json!({"type": "connected"});
-        if self.numbered {
-            connected = json!({"type": "connected", "numbered": true, "actions": self.actions.gate.offered()});
-        }
-        if self.microphone.live()
-            && let Some(fields) = connected.as_object_mut()
-        {
-            fields.insert("live".to_owned(), true.into());
-        }
-        if self.shows
-            && let Some(fields) = connected.as_object_mut()
-        {
-            fields.insert("shows".to_owned(), self.board.shows().into());
-        }
-        if self.thinks
-            && let Some(fields) = connected.as_object_mut()
-        {
-            fields.insert("thinks".to_owned(), true.into());
-        }
-        if self.saver.saves()
-            && let Some(fields) = connected.as_object_mut()
-        {
-            fields.insert("saves".to_owned(), true.into());
-        }
-        connected
-    }
-
-    fn ended(&self, reason: &str, seconds: u64) -> Value {
-        let mut ended = json!({"type": "ended", "reason": reason, "seconds": seconds});
-        if let Some(fields) = ended.as_object_mut().filter(|_| self.shows) {
-            fields.insert("turns".to_owned(), self.board.turns().into());
-        }
-        ended
-    }
-
     async fn run<C: crate::Config>(
         &mut self,
         talking: &mut dyn Talking,
@@ -242,19 +211,20 @@ impl Live<'_> {
             };
             let ending = match next {
                 Next::Frame(None) => Some("closed"),
-                Next::Frame(Some(Incoming::Binary(pcm))) if self.microphone.hears() => {
-                    talking.say(Input::Audio(pcm)).await;
+                Next::Frame(Some(Incoming::Binary(pcm))) => {
+                    self.passes(talking, pcm).await;
                     None
                 }
-                Next::Frame(Some(Incoming::Binary(_))) => None,
                 Next::Frame(Some(Incoming::Text(text))) => {
                     self.message::<C>(talking, socket, &text, &mut idle_until).await
                 }
                 Next::Told(Some(output)) => {
                     idle_until = self.patience(&output, idle_until);
+                    self.catching.told(&output, Instant::now());
                     self.forward::<C>(socket, output).await
                 }
                 Next::Called(asked) => {
+                    self.catching.moves();
                     idle_until = now() + self.limits.idle;
                     send_all(socket, self.actions.called::<C>(asked)).await
                 }
@@ -264,6 +234,7 @@ impl Live<'_> {
                     self.worked(socket, told.state).await
                 }
                 Next::Shown => {
+                    self.catching.moves();
                     self.show(socket).await;
                     None
                 }
@@ -273,9 +244,17 @@ impl Live<'_> {
             };
             self.board.tell_refused(talking).await;
             self.save::<C>(socket).await;
+            self.caught(socket).await;
             if let Some(ending) = ending {
                 return ending;
             }
+        }
+    }
+
+    async fn passes(&mut self, talking: &mut dyn Talking, pcm: Vec<u8>) {
+        if self.microphone.hears() {
+            self.catching.sent(&pcm, Instant::now());
+            talking.say(Input::Audio(pcm)).await;
         }
     }
 
@@ -298,7 +277,16 @@ impl Live<'_> {
     fn patient_for(&self, until: i64) -> Duration {
         let wait = until.min(self.microphone.closes_at()) - now();
         let wait = Duration::from_secs(wait.max(1).unsigned_abs());
-        self.saver.wakes(Instant::now()).map_or(wait, |due| due.min(wait))
+        let now = Instant::now();
+        let due = self.saver.wakes(now).into_iter().chain(self.catching.wakes(now)).min();
+        due.map_or(wait, |due| due.min(wait))
+    }
+
+    async fn caught(&mut self, socket: &impl Wire) {
+        if self.catching.missed(Instant::now()) {
+            tracing::info!(voice = self.about.provider, "heard but no turn");
+            socket.text(&json!({"type": "missed"})).await;
+        }
     }
 
     async fn save<C: crate::Config>(&mut self, socket: &impl Wire) {
@@ -375,6 +363,7 @@ impl Live<'_> {
                 self.saver.cut(answer, Instant::now());
                 self.saver.works(WorkState::Stopped);
                 self.board.stopped();
+                self.catching.silenced();
                 self.actions.gate.stopped();
                 if self.numbered {
                     socket.text(&json!({"type": "stopped", "answer": answer})).await;
@@ -559,6 +548,7 @@ impl Live<'_> {
         self.task.signal.trace().because(why(failure));
         match self.about.sign_in.as_deref() {
             Some(words) if failure.problem == Problem::SignedOut => dropped(socket, "signed_out", words).await,
+            _ if unguarded(failure) => dropped(socket, NOT_ALLOWED, &self.about.not_allowed()).await,
             _ => self.dropped(socket).await,
         }
     }

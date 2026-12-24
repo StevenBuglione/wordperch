@@ -55,6 +55,13 @@ impl About {
         format!("{}'s voice stopped. Tap Reconnect to try again.", self.name)
     }
 
+    pub fn not_allowed(&self) -> String {
+        format!(
+            "WordPerch stopped the call because it couldn't keep {} to WordPerch's own tools.",
+            self.name
+        )
+    }
+
     pub fn not_started(&self) -> String {
         format!(
             "{}'s voice can't start on this server right now. Try again later.",

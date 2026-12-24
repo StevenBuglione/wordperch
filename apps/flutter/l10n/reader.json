@@ -2315,6 +2315,14 @@
     "en": "%1$s needs you to sign in again before you can talk.",
     "es": "%1$s necesita que vuelvas a iniciar sesión antes de hablar."
   },
+  "voiceNotAllowed": {
+    "en": "WordPerch stopped the call because it couldn’t keep %1$s to WordPerch’s own tools.",
+    "es": "WordPerch detuvo la llamada porque no pudo limitar %1$s a las herramientas de WordPerch."
+  },
+  "voiceMissed": {
+    "en": "I didn’t catch that. Say it again.",
+    "es": "No te he entendido. Dilo otra vez."
+  },
   "voiceNotRecognized": {
     "en": "WordPerch didn’t recognize what %1$s showed, so it stopped the call.",
     "es": "WordPerch no reconoció lo que mostró %1$s, así que detuvo la llamada."

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use wordperch_harness_api::{ACTIONS, Conversation, Failure, Problem, Tools, VoiceFunction};
+use wordperch_harness_api::{ACTIONS, Conversation, Failure, Problem, Tools, VoiceFunction, reason};
 use wordperch_intelligence_api::voice::session::{INTERNAL, Outgoing, Wire};
 use wordperch_signals::Trace;
 use wordperch_signals::event::Outcome as Ending;
@@ -17,6 +17,8 @@ use crate::voice::board::Board;
 use crate::voice::stage::{self, Book};
 use crate::voice::{asks as asks_for, context, instructions, work};
 
+pub(super) const NOT_ALLOWED: &str = "voice_not_allowed";
+const ASKED: &str = "asked_permission";
 const NOT_RECOGNIZED: &str = "voice_not_recognized";
 const LIMIT: &str = "You've reached your AI limit for now.";
 
@@ -177,15 +179,24 @@ fn unopened(talk: &Talk, (failure, trace): (&Failure, Trace), signed_out: bool) 
     });
 }
 
+pub(super) fn unguarded(failure: &Failure) -> bool {
+    failure.problem == Problem::NotAllowed && failure.detail.as_deref().map(reason) == Some(ASKED)
+}
+
 fn denial(about: &About, failure: &Failure) -> &'static str {
     if failure.problem == Problem::Unsupported {
         NOT_RECOGNIZED
+    } else if unguarded(failure) {
+        NOT_ALLOWED
     } else {
         about.codes.unavailable
     }
 }
 
 fn unstarted(about: &About, failure: &Failure) -> String {
+    if unguarded(failure) {
+        return about.not_allowed();
+    }
     let said = failure
         .detail
         .as_deref()

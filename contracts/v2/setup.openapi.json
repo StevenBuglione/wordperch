@@ -18431,6 +18431,12 @@
         "required": ["chapter"],
         "properties": {"chapter": {"type": "integer"}}
       },
+      "VoiceMissed": {
+        "type": "object",
+        "description": "The reader said something, and the voice never took it as a turn, so no answer is coming. They can say it again. Sent only in a `live` conversation, once for each time.",
+        "required": ["type"],
+        "properties": {"type": {"type": "string", "const": "missed"}}
+      },
       "VoiceMute": {
         "type": "object",
         "description": "Stops passing the reader's speech on in a `live` conversation, until the next `listen`. The answer under way goes on, and what the reader had already said is still answered.",
@@ -18621,6 +18627,7 @@
         "oneOf": [
           {"$ref": "#/components/schemas/VoiceConnected"},
           {"$ref": "#/components/schemas/VoiceHeard"},
+          {"$ref": "#/components/schemas/VoiceMissed"},
           {"$ref": "#/components/schemas/VoiceAnswer"},
           {"$ref": "#/components/schemas/VoiceSpeaking"},
           {"$ref": "#/components/schemas/VoiceStopped"},
@@ -18643,6 +18650,7 @@
           "mapping": {
             "connected": "#/components/schemas/VoiceConnected",
             "heard": "#/components/schemas/VoiceHeard",
+            "missed": "#/components/schemas/VoiceMissed",
             "answer": "#/components/schemas/VoiceAnswer",
             "speaking": "#/components/schemas/VoiceSpeaking",
             "stopped": "#/components/schemas/VoiceStopped",

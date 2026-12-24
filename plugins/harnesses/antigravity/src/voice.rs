@@ -1,6 +1,7 @@
 use serde_json::Value;
 use wordperch_harness::terminal::{Spoken, Talker};
 
+const ASKED: (&str, &str) = ("<USER_REQUEST>", "</USER_REQUEST>");
 const EARLIER: (&str, &str) = ("<voice_call_context>", "</voice_call_context>");
 
 #[derive(Debug)]
@@ -13,7 +14,7 @@ impl Talker for Screen {
     fn spoken(line: &str) -> Option<Spoken> {
         let step: Value = serde_json::from_str(line).ok()?;
         let field = |name: &str| step.get(name).and_then(Value::as_str);
-        let said = without_context(field("text").or_else(|| field("content"))?);
+        let said = without_context(asked(field("text").or_else(|| field("content"))?));
         if said.is_empty() {
             return None;
         }
@@ -23,6 +24,12 @@ impl Talker for Screen {
             _ => None,
         }
     }
+}
+
+fn asked(text: &str) -> &str {
+    let (open, close) = ASKED;
+    let inside = text.split_once(open).map(|(_, rest)| rest);
+    inside.map_or(text, |rest| rest.rsplit_once(close).map_or(rest, |(asked, _)| asked))
 }
 
 fn without_context(text: &str) -> String {
