@@ -185,9 +185,11 @@ class OwnerSection extends StatefulWidget {
     this.poll,
     this.pollWhile,
     this.idle,
+    this.path = const {},
   });
   final Api api;
   final Operation operation;
+  final Map<String, String> path;
   final Widget Function(BuildContext c, Json data, OwnerSectionState page)
   builder;
   final Duration? poll, idle;
@@ -224,7 +226,7 @@ class OwnerSectionState extends State<OwnerSection>
     _timer?.cancel();
     final turn = ++_request;
     try {
-      final result = await api.get(widget.operation);
+      final result = await api.get(widget.operation, path: widget.path);
       if (mounted && turn == _request) {
         final same = failure == null && jsonEncode(data) == jsonEncode(result);
         if (!same) {

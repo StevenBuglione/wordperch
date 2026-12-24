@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use axum::http::{StatusCode, header};
+use axum::http::StatusCode;
 use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 use wordperch_music_api::contract::{Provider as _, SONGS, wav};
@@ -200,48 +200,4 @@ async fn what_a_source_leaves_out_is_refused_without_asking_it() {
         let refusal = world.refused(ANN, "GET", &path, &Value::Null).await;
         assert_eq!(refusal, (422, "invalid_music_request".to_owned()), "{query}");
     }
-}
-
-#[tokio::test]
-async fn the_owner_chooses_folders_inside_the_music_folder_only() {
-    let world = World::new().await;
-    let root = world.api.config.music.clone();
-    let folders = "admin/music/folders";
-    let none = world.get("owner", "admin/music").await;
-    assert_eq!((&none["reachable"], &none["folders"]), (&json!(false), &json!([])));
-    std::fs::create_dir_all(root.join("Quiet")).unwrap();
-    std::fs::create_dir_all(root.join("Loud")).unwrap();
-    std::os::unix::fs::symlink("/etc", root.join("Elsewhere")).unwrap();
-    assert_eq!(
-        world.get("owner", "admin/music").await["available"],
-        json!(["Loud", "Quiet"])
-    );
-    for directory in ["..", "../", "/etc", "Elsewhere", "Quiet/../Loud", "Missing"] {
-        let refusal = world
-            .refused("owner", "POST", folders, &json!({"directory": directory}))
-            .await;
-        assert_eq!(refusal, (422, "music_folder_unavailable".to_owned()), "{directory}");
-    }
-    let chosen = world.ok("owner", "POST", folders, &json!({"directory": "Quiet"})).await;
-    let id = chosen["folders"][0]["id"].as_str().unwrap();
-    let whole = world.refused("owner", "POST", folders, &json!({"directory": ""})).await;
-    assert_eq!(whole, (409, "music_folder_overlaps".to_owned()));
-    world.ok("owner", "POST", "admin/music/scan", &Value::Null).await;
-    for (verb, path) in [
-        ("POST", "admin/music/scan".to_owned()),
-        ("DELETE", format!("{folders}/{id}")),
-    ] {
-        assert_eq!(world.send(ANN, verb, &path, &Value::Null).await.0, 403, "{path}");
-    }
-    let after = world
-        .ok("owner", "DELETE", &format!("{folders}/{id}"), &Value::Null)
-        .await;
-    assert_eq!(after["folders"], json!([]));
-    let again = world
-        .refused("owner", "DELETE", &format!("{folders}/{id}"), &Value::Null)
-        .await;
-    assert_eq!(again, (404, "music_folder_not_found".to_owned()));
-    assert!(root.join("Quiet").is_dir());
-    let set = world.reply("owner", "GET", "admin/music", &Value::Null, &[]).await;
-    assert_eq!(set.headers().get(header::CACHE_CONTROL).unwrap(), "no-store");
 }

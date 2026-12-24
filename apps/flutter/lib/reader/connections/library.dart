@@ -112,6 +112,7 @@ class LibraryConnections extends StatelessWidget {
 String _permission(String value) => switch (value) {
   'library:read' => 'Read book titles and details in the library',
   'storage' => 'Keep its own data on your server',
+  'folders:read' => 'Read files in the folders the owner chose',
   'text:read' => 'Read passages only as far as you’ve read',
   _ when value.startsWith('network:') =>
     'Send requests to ${value.substring(8)}',

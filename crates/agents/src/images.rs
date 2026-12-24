@@ -16,6 +16,8 @@ use crate::sandbox::AGENT_USER;
 use crate::supervisor::BoxFuture;
 use crate::tar::TarEntry;
 
+mod standing;
+
 pub const PROGRAM_LABEL: &str = "dev.wordperch.harness";
 pub const VERSION_LABEL: &str = "dev.wordperch.harness.version";
 pub const REVISION_LABEL: &str = "dev.wordperch.harness.revision";
@@ -46,6 +48,10 @@ pub struct LedgerEntry {
 impl LedgerEntry {
     pub fn running(&self) -> Option<&ImageFacts> {
         self.facts.get(&self.current)
+    }
+
+    fn holds(&self, image: &str) -> bool {
+        self.current == image || self.previous.as_deref() == Some(image)
     }
 }
 
@@ -260,13 +266,6 @@ impl RecipeImages {
         self
     }
 
-    pub async fn lost(&self, program: &str) -> bool {
-        let Some(entry) = self.ledger.get(program) else {
-            return false;
-        };
-        matches!(self.runtime.image(&entry.current).await, Err(Error::Refused(_)))
-    }
-
     #[must_use]
     pub fn trusting(mut self, trusts: TrustsFn) -> Self {
         self.trusts = trusts;
@@ -388,7 +387,7 @@ impl RecipeImages {
             smoke(candidate.clone()).await
         };
         if install.cancelled() || !problems.is_empty() {
-            if entry.as_ref().and_then(|e| e.previous.as_ref()) != Some(&candidate) {
+            if entry.as_ref().is_none_or(|entry| !entry.holds(&candidate)) {
                 self.discard(&candidate).await;
             }
             return if install.cancelled() {
@@ -400,7 +399,10 @@ impl RecipeImages {
                 }
             };
         }
-        self.record(recipe, &candidate, working.as_ref(), entry.as_ref())
+        let before = working
+            .clone()
+            .or_else(|| self.left_by_its_plugin(entry.as_ref(), &candidate));
+        self.record(recipe, &candidate, before.as_ref(), entry.as_ref())
             .await
             .unwrap_or_else(|reason| ImageUpdate::Failed {
                 reasons: vec![reason],

@@ -297,6 +297,21 @@ async fn a_program_from_a_plugin_answers_after_the_owner_accepts_its_terms() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_question_says_why_the_programs_image_was_refused() {
+    let world = installed(&sha256(VENDORS_FILE)).await;
+    let mut hosting = world.hosting(wordperch_testkit::turns::OneTurn::shared()).await;
+    let provider = PluggedProvider::new(hosting.clone(), world.supplied(), Times::default());
+    provider.begin_sign_in("ann").await.unwrap();
+    let untrusted = "The image was built from a recipe this server no longer trusts";
+    hosting.verified = Arc::new(move |_| Box::pin(async move { Err(wordperch_agents::Error::refused(untrusted)) }));
+    let provider = PluggedProvider::new(hosting, world.supplied(), Times::default());
+    let failure = provider.run(question()).await.unwrap_err();
+    assert_eq!(failure.problem, Problem::Unavailable);
+    let detail = failure.detail.unwrap();
+    assert_eq!(wordperch_harness_api::reason(&detail), "image_untrusted", "{detail}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_sandbox_is_the_manifests_whatever_the_translator_wants() {
     let world = installed(&sha256(VENDORS_FILE)).await;
     let provider = world.built().await;

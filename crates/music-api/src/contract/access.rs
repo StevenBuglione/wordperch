@@ -3,7 +3,9 @@ use std::ops::Deref;
 
 use wordperch_core::db::Db;
 
-use crate::{Access, HELD_FOR, OWN, Place, Places};
+use crate::{Access, HELD_FOR, Place, Places};
+
+const FILES: &str = "music-files";
 
 fn held<T, E: Debug>(step: &str, result: Result<T, E>) -> Result<T, String> {
     result.map_err(|error| format!("{step}: {error:?}"))
@@ -19,19 +21,19 @@ where
         let readers: Vec<String> = readers.iter().map(|one| (*one).to_owned()).collect();
         held("allow", A::allow(tx, source, &readers, now))
     };
-    assert!(!allowed("ann", OWN)?, "nobody listens before the owner says so");
-    allow(OWN, &["ann"], 10)?;
-    assert!(allowed("ann", OWN)?);
-    assert!(!allowed("bob", OWN)?);
+    assert!(!allowed("ann", FILES)?, "nobody listens before the owner says so");
+    allow(FILES, &["ann"], 10)?;
+    assert!(allowed("ann", FILES)?);
+    assert!(!allowed("bob", FILES)?);
     assert!(!allowed("ann", "hello-music")?);
     allow("hello-music", &["ann", "bob"], 11)?;
-    allow(OWN, &["bob"], 12)?;
-    assert!(!allowed("ann", OWN)? && allowed("ann", "hello-music")?);
-    assert_eq!(held("listeners", A::listeners(tx, OWN))?, ["bob"]);
-    allow(OWN, &["bob", "nobody", "bob"], 13)?;
-    assert_eq!(held("listeners", A::listeners(tx, OWN))?, ["bob"]);
-    allow(OWN, &[], 14)?;
-    assert_eq!(held("listeners", A::listeners(tx, OWN))?, Vec::<String>::new());
+    allow(FILES, &["bob"], 12)?;
+    assert!(!allowed("ann", FILES)? && allowed("ann", "hello-music")?);
+    assert_eq!(held("listeners", A::listeners(tx, FILES))?, ["bob"]);
+    allow(FILES, &["bob", "nobody", "bob"], 13)?;
+    assert_eq!(held("listeners", A::listeners(tx, FILES))?, ["bob"]);
+    allow(FILES, &[], 14)?;
+    assert_eq!(held("listeners", A::listeners(tx, FILES))?, Vec::<String>::new());
     Ok(())
 }
 

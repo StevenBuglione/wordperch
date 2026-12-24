@@ -416,7 +416,7 @@ void main() {
       final source = rig.music.source!;
       await chose.use(
         source,
-        await rig.session.music.shelf.item('server', 'a-2'),
+        await rig.session.music.shelf.item('wordperch-music-files', 'a-2'),
       );
       await chose.turn(on: false);
       await rig.settle();
@@ -430,7 +430,10 @@ void main() {
       final rig = await MusicRig.open(t, step: 'choose');
       final choices = rig.session.music.choices('test');
       final source = rig.session.music.sources.first;
-      final item = await rig.session.music.shelf.item('server', 'a-1');
+      final item = await rig.session.music.shelf.item(
+        'wordperch-music-files',
+        'a-1',
+      );
       await choices.use(source, item);
       await rig.settle();
       expect((rig.output.song, rig.heard), ('t-1-0', true));
@@ -446,7 +449,7 @@ void main() {
       final desk = rig.session.music;
       desk.preview.hear(
         desk.sources.first,
-        await desk.shelf.item('server', 't-1-1'),
+        await desk.shelf.item('wordperch-music-files', 't-1-1'),
       );
       await rig.settle();
       expect(rig.outputs.first.playing, isFalse);
