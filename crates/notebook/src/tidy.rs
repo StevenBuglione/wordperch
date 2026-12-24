@@ -3,7 +3,7 @@ use wordperch_notebook_api::{KnownBlock, KnownPage, Outcome, Packet, Ports, Tidi
 use wordperch_store::{Connection, Error, Result, Sqlite};
 
 use crate::record::Weighed;
-use crate::{apply, record};
+use crate::{apply, record, way};
 
 pub(crate) mod ahead;
 mod answer;
@@ -16,10 +16,11 @@ pub(crate) mod quotes;
 mod said;
 
 pub(crate) use answer::{About, number};
-pub(crate) use ask::{asking, list, numbered, object, scrap as scrap_line};
+pub(crate) use ask::{THEIR_RULES, asking, list, numbered, object, scrap as scrap_line, theirs};
+pub(crate) use facts::Facts;
 pub(crate) use gather::{Held, known, new_scraps, operation, packet, pages as held_pages, spread_passages};
 pub(crate) use judge::scrap_source;
-pub(crate) use said::{LONGEST_NOTE, one_idea, question, title};
+pub(crate) use said::{LONGEST_NOTE, line, one_idea, question, quoted, title};
 
 pub(crate) const WORDPERCH: &str = "wordperch";
 pub(crate) const FROM: &str = "from";
@@ -27,7 +28,7 @@ pub(crate) const ANSWERS: &str = "answers";
 const MOVED_BACK: &str = "notebook_reader_moved_back";
 const CHANGED: &str = "notebook_changed";
 
-fn may_be_replaced(block: &KnownBlock) -> bool {
+pub(crate) fn may_be_replaced(block: &KnownBlock) -> bool {
     !block.by_reader && block.kind == "paragraph"
 }
 
@@ -85,7 +86,12 @@ fn applied<P: Ports<Sqlite>>(
         book: Some(&packet.book),
     };
     Ok(match apply::weighed::<P>(db, reader, &tidying.edits, weighed, now)? {
-        Outcome::Applied(applied) => Tidied::Applied(applied),
+        Outcome::Applied(applied) => {
+            for (older, newer) in &tidying.clashes {
+                way::set_aside(db, reader, older, newer)?;
+            }
+            Tidied::Applied(applied)
+        }
         Outcome::Conflict(_) => Tidied::Refused(CHANGED),
     })
 }

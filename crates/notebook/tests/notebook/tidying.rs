@@ -73,6 +73,7 @@ pub(crate) fn tidy(bench: &Bench, packet: &Packet, answer: &Value) -> Result<Not
     let tidying = Notebook::judged(packet, answer)?.unwrap();
     match Notebook::tidy::<Shelf>(&bench.db, "ann", packet, &tidying, bench.now()).unwrap() {
         Tidied::Applied(applied) => Ok(applied.change),
+        Tidied::Shown => Err("only shown"),
         Tidied::Refused(code) => Err(code),
     }
 }

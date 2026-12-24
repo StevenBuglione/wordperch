@@ -13,7 +13,7 @@ use wordperch_store::{Connection, Result, Sqlite};
 use super::{ANSWERS, FROM, WORDPERCH};
 use crate::model::{self, clip, linked, written};
 use crate::read::{self, Only};
-use crate::{fence, journal, record};
+use crate::{fence, journal, record, way};
 
 const DAY: i64 = 24 * 60 * 60 * 1_000;
 const RECENT: i64 = 21 * DAY;
@@ -87,6 +87,7 @@ pub(crate) fn packet<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str
         .collect();
     let reading = P::reading(db, reader, &work, &asked)?;
     let fresh = untold::<P>(db, told.as_ref(), &reading)?;
+    let rules = way::here::<P>(db, reader, &work)?;
     let may_ask = !waiting && !record::asked_since(db, reader, now - BETWEEN_QUESTIONS)?;
     Ok(Some(Packet {
         operation: operation(&[reader, &work], scraps.iter().map(|scrap| scrap.id.as_str()).collect()),
@@ -100,7 +101,8 @@ pub(crate) fn packet<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str
         story,
         questions,
         reading,
-        rules: None,
+        rules,
+        layout: way::layout(db, reader)?,
         may_ask,
     }))
 }

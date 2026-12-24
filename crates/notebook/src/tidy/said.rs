@@ -46,7 +46,7 @@ pub(super) fn most_notes(scraps: usize) -> usize {
     (4 + scraps / 5).min(8)
 }
 
-pub(super) fn line(text: &str) -> String {
+pub(crate) fn line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -73,7 +73,7 @@ pub(super) fn paragraphs(text: &str) -> String {
     out.join("\n\n")
 }
 
-pub(super) fn quoted(text: &str) -> impl Iterator<Item = &str> {
+pub(crate) fn quoted(text: &str) -> impl Iterator<Item = &str> {
     let marks = text.split(['"', '\u{201c}', '\u{201d}']).skip(1).step_by(2);
     marks.filter(|quote| quote.split_whitespace().count() >= WORDS_IN_A_QUOTE)
 }

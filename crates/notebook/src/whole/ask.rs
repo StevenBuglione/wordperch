@@ -6,7 +6,7 @@ use wordperch_notebook_api::{Asking, ElsewhereNote, KeptNote, Whole};
 
 use super::judge::{MOMENTS, MOST_CHANGED, MOST_MADE, MOST_MEETS, MOST_THINGS, MOST_TIES, MOST_WONDERED};
 use crate::model::clip;
-use crate::tidy::{LONGEST_NOTE, list, numbered, object, scrap_line};
+use crate::tidy::{LONGEST_NOTE, THEIR_RULES, list, numbered, object, scrap_line, theirs};
 
 const BUDGET: i64 = 9_000;
 const LINE: usize = 240;
@@ -80,10 +80,11 @@ fn prompt(whole: &Whole) -> String {
         || format!("Title: {title}"),
         |about| format!("Title: {title}\nTaken for {about} before."),
     );
-    let theirs = whole.page.iter().flat_map(|page| &page.blocks);
-    let theirs = theirs.filter(|block| block.by_reader).map(|block| block.text.as_str());
+    let own = whole.page.iter().flat_map(|page| &page.blocks);
+    let own = own.filter(|block| block.by_reader).map(|block| block.text.as_str());
     let sections = [
         ("The book", book),
+        ("How this reader likes notes kept", theirs(&whole.rules)),
         (
             "Passages from the book",
             numbered(&whole.excerpts, |at, passage| {
@@ -98,7 +99,7 @@ fn prompt(whole: &Whole) -> String {
         ("Their notes on other books", numbered(&whole.elsewhere, other)),
         (
             "Already on the page in the reader's own words. Don't say these again",
-            bullets(theirs),
+            bullets(own),
         ),
         (
             "Taken off the page by the reader. Don't say these again",
@@ -151,7 +152,12 @@ pub(crate) fn asking(whole: &Whole) -> Asking {
          {MOST_WONDERED} in wondered, {MOST_CHANGED} in changed and {MOST_MEETS} in meets. A text is at most {LONGEST_NOTE} characters."
     );
     Asking {
-        instructions: [WHO, HOW, FIELDS, &limits].join("\n\n"),
+        instructions: [WHO, HOW, FIELDS]
+            .into_iter()
+            .chain((!whole.rules.is_empty()).then_some(THEIR_RULES))
+            .chain([limits.as_str()])
+            .collect::<Vec<_>>()
+            .join("\n\n"),
         prompt: prompt(whole),
         schema: schema(),
         budget: BUDGET,

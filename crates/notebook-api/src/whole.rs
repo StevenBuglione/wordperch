@@ -1,6 +1,6 @@
 use wordperch_contract::types::NoteScrap;
 
-use crate::{Excerpt, KnownBlock, KnownPage, Place, Reading};
+use crate::{Excerpt, KeptRule, KnownBlock, KnownPage, Place, Reading};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct KeptNote {
@@ -34,4 +34,5 @@ pub struct Whole {
     pub reading: Reading,
     pub page: Option<KnownPage>,
     pub taken_out: Vec<String>,
+    pub rules: Vec<KeptRule>,
 }

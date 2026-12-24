@@ -11,7 +11,7 @@ use super::{BOOK, MEETS, PART};
 use crate::model::{Block, clip, written};
 use crate::read::{self, Only};
 use crate::tidy::{Held, held_pages, known, operation, spread_passages};
-use crate::{fence, journal, model, record};
+use crate::{fence, journal, model, record, way};
 
 const SCRAPS: usize = 120;
 const NOTES: usize = 160;
@@ -165,6 +165,7 @@ pub(crate) fn whole<P: Ports<Sqlite>>(
     }
     let reading = P::reading(db, reader, &work, &[])?;
     let excerpts = spread_passages(&reading, &scraps);
+    let rules = way::here::<P>(db, reader, &work)?;
     let taken_out = match &page {
         Some(page) => record::taken_out(db, &page.id)?,
         None => Vec::new(),
@@ -191,6 +192,7 @@ pub(crate) fn whole<P: Ports<Sqlite>>(
         reading,
         page,
         taken_out,
+        rules,
     }))
 }
 
