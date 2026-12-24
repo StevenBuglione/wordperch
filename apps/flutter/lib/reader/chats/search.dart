@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
+import '../../ui/hint_ink.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/small_title.dart';
 import '../../ui/top_row.dart';
@@ -251,11 +252,7 @@ class ChatSearchBar extends StatelessWidget {
                   filled: false,
                   border: InputBorder.none,
                   hintText: context.words.aiChatsSearch,
-                  hintStyle: type(
-                    17,
-                    color: GlassSurface.quiet(context, tone.secondary),
-                    tracking: -.2,
-                  ),
+                  hintStyle: type(17, color: hintInk(context), tracking: -.2),
                 ),
               ),
             ),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../kit.dart';
 import '../ui/glass_menu.dart';
+import '../ui/hint_ink.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -61,7 +62,10 @@ class NoteSearch extends StatelessWidget {
               filled: true,
               fillColor: ink.withValues(alpha: .06),
               isDense: true,
-              hintStyle: type(tv ? 24 : 15, color: ink.withValues(alpha: .65)),
+              hintStyle: type(
+                tv ? 24 : 15,
+                color: phone ? hintInk(context) : ink.withValues(alpha: .65),
+              ),
               prefixIcon: WpGlyph(Icons.search, size: tv ? 30 : 18),
               prefixIconConstraints: BoxConstraints(
                 minHeight: tv ? 68 : 48,

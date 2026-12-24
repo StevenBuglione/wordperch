@@ -239,6 +239,9 @@ ThemeData _phoneTheme(ThemeData theme, Tones tones) {
       ),
     ),
     splashFactory: NoSplash.splashFactory,
+    inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+      hintStyle: TextStyle(color: tones.phoneHint),
+    ),
     dividerColor: rule,
     dividerTheme: DividerThemeData(color: rule, thickness: .6, space: 1),
     listTileTheme: ListTileThemeData(
