@@ -26,6 +26,7 @@ class ListenView extends StatefulWidget {
     this.book,
     this.close,
     this.dock, {
+    required this.back,
     this.resume,
     this.bookmark,
     this.index,
@@ -37,7 +38,7 @@ class ListenView extends StatefulWidget {
   final CatalogBook book;
   final LibrarySession session;
   String get title => book.title;
-  final VoidCallback close;
+  final VoidCallback close, back;
   final ReadingDock dock;
   final Widget? bookmark, index;
   final ListenController? resume;
@@ -145,8 +146,7 @@ class _ListenView extends State<ListenView>
                 p.skip(-1),
             const SingleActivator(LogicalKeyboardKey.mediaTrackNext): () =>
                 p.skip(1),
-            const SingleActivator(LogicalKeyboardKey.escape):
-                widget.index == null ? widget.close : widget.dock.contents,
+            const SingleActivator(LogicalKeyboardKey.escape): widget.back,
             if (widget.minimize != null)
               const SingleActivator(LogicalKeyboardKey.keyM, control: true):
                   minimize,

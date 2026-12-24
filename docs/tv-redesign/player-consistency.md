@@ -53,6 +53,8 @@ One step leaves the reader from any mode, back to the book page or shelf it was 
 
 The bar is not a menu, so it doesn't take a Back first. An open Display or More menu, sheet or panel does, and the next Back leaves.
 
+What opens inside the page counts too: the choice of Page, Focus and Listen, and selected words with their tools. The last one opened closes first. Each registers with `lib/reader/open_over.dart` while it shows, and `back()` in `lib/reader/reading_page.dart` is the one rule that Back, Escape and the browser's Back all run. An open book turns off the iPhone's edge swipe, so a swipe can't skip a step. `test/back_over_a_book_test.dart` checks each of these upright and on its side.
+
 ### Phone gestures and the mini-player
 
 On a phone in either orientation, pull down through the middle of Focus or from the top of a Page to return to the screen you opened it from. In continuous reading, scroll back to the start before pulling on the text, or pull from the header without scrolling back. Horizontal page turns, active selections, zoomed pages and the Focus brightness and speed edges keep their own gestures. Finish the open Ask panel before pulling the reader down. Keep the gesture wrapper mounted across phone and tablet sizes so rotating or resizing preserves the same page underneath Ask.

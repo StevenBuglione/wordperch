@@ -38,10 +38,25 @@ class ReadingDock extends StatefulWidget {
 class _ReadingDock extends State<ReadingDock> {
   late bool choosing = widget.initiallyChoosing;
 
+  void choose(bool open) {
+    choosing = open;
+    widget.reader.openOver.show(
+      this,
+      open: open && !displayOf(context).couch,
+      close: () => setState(() => choosing = false),
+    );
+  }
+
+  @override
+  void dispose() {
+    widget.reader.openOver.forget(this);
+    super.dispose();
+  }
+
   @override
   void didUpdateWidget(ReadingDock old) {
     super.didUpdateWidget(old);
-    if (widget.resting) choosing = false;
+    if (widget.resting) choose(false);
   }
 
   @override
@@ -65,7 +80,7 @@ class _ReadingDock extends State<ReadingDock> {
         (w.settingsDisplay, Icons.text_fields, display),
     ];
     void dismiss() {
-      setState(() => choosing = false);
+      setState(() => choose(false));
       widget.close?.call();
     }
 
@@ -74,7 +89,7 @@ class _ReadingDock extends State<ReadingDock> {
         r.stopVoice?.call();
         r.pause();
       }
-      setState(() => choosing = !choosing);
+      setState(() => choose(!choosing));
       if (choosing) widget.choosing?.call();
     }
 

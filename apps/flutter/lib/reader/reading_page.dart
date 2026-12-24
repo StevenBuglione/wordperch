@@ -282,6 +282,32 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     }
   }
 
+  void back() {
+    if (_chat?.live case final live? when live.active && live.expanded) {
+      live.minimise();
+      return;
+    }
+    final r = reader, ask = askHost.currentState;
+    if (ask?.minimized != true && (ask?.dismiss() ?? false)) return;
+    if (r?.openOver.closeTopmost() ?? false) return;
+    if (ask?.dismiss() ?? false) return;
+    if (listeningIndex && r?.listening == true) {
+      dismissIndex();
+      return;
+    }
+    if (r?.cancelSeek case final cancel?) {
+      cancel();
+      return;
+    }
+    if (controls && r?.listening != true && !pageMeetsEdges(context)) {
+      hide();
+      return;
+    }
+    final observer = ReaderNavigation.of(context);
+    final finishing = close();
+    observer?.deferClose(finishing);
+  }
+
   void reveal() {
     if (mounted && !busy && !controls) setState(() => controls = true);
   }
@@ -821,29 +847,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   Widget _content(BuildContext context, ReadingSpot? saved) => PopScope(
     canPop: false,
     onPopInvokedWithResult: (popped, _) {
-      if (popped) return;
-      if (_chat?.live case final live? when live.active && live.expanded) {
-        live.minimise();
-        return;
-      }
-      if (!(askHost.currentState?.dismiss() ?? false)) {
-        if (listeningIndex && reader?.listening == true) {
-          dismissIndex();
-          return;
-        }
-        final cancel = reader?.cancelSeek;
-        if (cancel != null) {
-          cancel();
-          return;
-        }
-        if (controls && reader?.listening != true && !pageMeetsEdges(context)) {
-          hide();
-          return;
-        }
-        final observer = ReaderNavigation.of(context);
-        final finishing = close();
-        observer?.deferClose(finishing);
-      }
+      if (!popped) back();
     },
     child: Scaffold(
       resizeToAvoidBottomInset: false,
@@ -969,6 +973,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                           widget.book,
                           close,
                           dock(speaks: d.mobile),
+                          back: back,
                           index: listeningIndex
                               ? ReadingIndex(
                                   r,
@@ -1007,6 +1012,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                               widget.book,
                               places,
                               close,
+                              back: back,
                             ),
                           ),
                         ),
@@ -1184,15 +1190,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                           remoteDock: d.couch && r.focus ? dock() : null,
                           busy: busy,
                           page: pageMode ? page() : null,
-                          escape: () {
-                            if (controls && !edges) {
-                              hide();
-                              return;
-                            }
-                            if (!(askHost.currentState?.dismiss() ?? false)) {
-                              unawaited(close());
-                            }
-                          },
+                          escape: back,
                         ),
                       ),
                     );
