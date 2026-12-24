@@ -1,11 +1,19 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
+import 'package:wordperch_playground/domain/drop_split.dart';
 import 'package:wordperch_playground/reader/book_parts.dart';
+import 'package:wordperch_playground/reader/chapter_name.dart';
+import 'package:wordperch_playground/reader/corners/room.dart';
+import 'package:wordperch_playground/reader/corners/view_button.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/reader/listening_controls.dart';
 import 'package:wordperch_playground/reader/notes/suggestion_preview.dart';
+import 'package:wordperch_playground/reader/now_playing.dart';
+import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/reading_spot.dart';
 import 'package:wordperch_playground/reader/resume_strip.dart';
 
@@ -145,4 +153,35 @@ void main() {
       });
     },
   );
+
+  testWidgets('The lock screen says the chapter’s name', (tester) async {
+    final titles = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      NowPlaying.channel,
+      (call) async {
+        if (call.method == 'show') titles.add((call.arguments as Map)['title']);
+        return null;
+      },
+    );
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      final book = await tour.session.catalog.book('test');
+      await tour.show(ReadingPage(tour.session, book, null));
+      await tour.settle(40);
+      final home = CornerRoom.of(
+        tester.element(find.byType(ViewButton)),
+      ).view.center;
+      await tester.tapAt(home);
+      await tour.settle(40);
+      await tester.tapAt(DropSplit.middle(home, 1, 1));
+      await tour.settle(80);
+      final view = tester.widget<ListeningControls>(
+        find.byType(ListeningControls).first,
+      );
+      view.player.toggle();
+      await tour.settle(40);
+      expect(titles, isNotEmpty);
+      expect(titles.last, chapterLine(tour.context.words, view.player.r));
+      view.player.pause();
+    });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 }
