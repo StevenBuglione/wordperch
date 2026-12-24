@@ -120,9 +120,11 @@ def link(wp, session, source, key="synthetic-reader"):
 
 
 def books(wp, session, titles):
-    deadline = monotonic() + 12
+    # A new library's shelf fills after its first reading. That takes under two seconds, but every answer waits its turn
+    # on a busy builder. A reading that fails is tried again after 120 seconds, so this still catches one.
+    deadline = monotonic() + 60
     while True:
-        shelf = wp.request("books", session=session)[0]
+        shelf = wp.request("books", session=session, timeout=60)[0]
         rows = {b["title"]: b["id"] for b in shelf["books"]}
         if set(rows) == set(titles):
             return rows
