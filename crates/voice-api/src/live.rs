@@ -85,3 +85,6 @@ pub struct Behind {
     pub id: String,
     pub tools: Arc<dyn LiveTools>,
 }
+
+#[cfg(test)]
+mod tests;

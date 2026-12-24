@@ -142,3 +142,14 @@ pub mod backup_storage {
         },
     });
 }
+
+pub mod facts {
+    wasmtime::component::bindgen!({
+        world: "facts-host",
+        path: "../../plugins/wit",
+        exports: { default: async },
+        with: {
+            "wordperch:plugin/types": super::wordperch::plugin::types,
+        },
+    });
+}

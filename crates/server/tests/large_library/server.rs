@@ -161,6 +161,7 @@ impl Server {
             .env("WORDPERCH_CATALOG_PAGE_SIZE", PAGE.to_string())
             .env("WORDPERCH_NIGHTLY_BACKUPS", "off")
             .env("WORDPERCH_UPDATE_CHECK", "off")
+            .env("WORDPERCH_OUTSIDE_SOURCES", "off")
             .stderr(Stdio::inherit());
         for unset in [
             "WORDPERCH_PUBLIC_ORIGIN",
@@ -255,6 +256,17 @@ impl Server {
         self.count(
             "SELECT count(*) FROM server_job WHERE kind='catalog_sync' AND state IN ('queued','running','paused')",
         )
+    }
+
+    pub(crate) fn covers_checked(&self) {
+        self.until("every cover check is done", || {
+            self.count("SELECT count(*) FROM server_job WHERE kind='cover_check' AND state IN ('queued','running')")
+                == 0
+        });
+        assert!(
+            self.count("SELECT count(*) FROM cover_check") > 0,
+            "no cover was checked"
+        );
     }
 
     pub(crate) fn begin_refresh(&self) {

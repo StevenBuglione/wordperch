@@ -3,6 +3,7 @@ use workspace_hack as _;
 pub mod db;
 pub mod java;
 pub mod json;
+pub mod names;
 pub mod numeric;
 pub mod permission;
 pub mod reading;

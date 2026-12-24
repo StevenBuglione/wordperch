@@ -1,0 +1,19 @@
+[package]
+name = "wordperch-wikipedia"
+description = "The Wikipedia plugin: biographies from Wikipedia, dates from Wikidata and freely licensed portraits from Wikimedia Commons."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+wordperch-plugin.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

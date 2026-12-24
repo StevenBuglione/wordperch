@@ -206,13 +206,17 @@ pub(super) fn receive(store: &Store, at: At<'_>, id: &str, part: Part<'_>, free:
     } else {
         State::Uploading
     };
-    store.write(|tx| {
+    let arrived = store.write(|tx| {
         tx.execute(
             "UPDATE added_book SET state=?,changed_at=? WHERE id=? AND state='uploading'",
             params![state.name(), at.now, id],
         )?;
         item(tx, at, id)
-    })
+    });
+    if matches!(arrived, Err(Error::Failure("added_book_not_found"))) {
+        files::discard(at.places, id);
+    }
+    arrived
 }
 
 pub(super) fn waiting(db: &Connection) -> Result<Vec<(String, String)>> {

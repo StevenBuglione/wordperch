@@ -4947,6 +4947,26 @@
     "en": "Choose a username for %1$s. They keep their books, notes and progress.",
     "es": "Elige un nombre de usuario para %1$s. Conserva sus libros, notas y progreso."
   },
+  "readerFindFirst": {
+    "en": "First %1$s matches",
+    "es": "Primeros %1$s resultados"
+  },
+  "readerFindHint": {
+    "en": "What comes later stays hidden.",
+    "es": "Lo que viene después queda oculto."
+  },
+  "readerFindNone": {
+    "en": "“%1$s” isn’t in what you’ve read.",
+    "es": "«%1$s» no aparece en lo que has leído."
+  },
+  "readerFindRead": {
+    "en": "Search what you’ve read so far",
+    "es": "Busca en lo que has leído hasta ahora"
+  },
+  "readerFindSearching": {
+    "en": "Searching…",
+    "es": "Buscando…"
+  },
   "readersUnnamed": {
     "en": "People without a username yet: %1$d. If one of them is signed out, make them a new sign-in code here.",
     "es": "Personas que aún no tienen nombre de usuario: %1$d. Si una de ellas no tiene la sesión iniciada, crea aquí un nuevo código para ella."

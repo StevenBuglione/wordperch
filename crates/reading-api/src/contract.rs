@@ -78,6 +78,8 @@ macro_rules! reading_contract {
         $crate::reading_contract!(@check $db, $reading, $fresh,
             account::marks_queue_rate_and_finish_a_book);
         $crate::reading_contract!(@check $db, $reading, $fresh,
+            account::verdicts_are_the_readers_own_and_carry_the_last_finish);
+        $crate::reading_contract!(@check $db, $reading, $fresh,
             account::goals_change_only_from_the_revision_seen);
         $crate::reading_contract!(@check $db, $reading, $fresh,
             account::the_inbox_shows_only_what_the_reader_may_see);

@@ -1,0 +1,18 @@
+[package]
+name = "wordperch-fixture-facts-lab"
+description = "A source of facts about people and books that the server's tests answer from this computer."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wordperch-plugin.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -19,7 +19,12 @@ const withoutScreen = {
   'cancelAdminAiTask': _automatic,
   'getAdminCuratorGrants': _curators,
   'putAdminCuratorGrantsId': _curators,
+  'adminSources': _outsideSources,
+  'adminSourceSwitch': _outsideSources,
+  'adminSourcesOrder': _outsideSources,
 };
+const _outsideSources =
+    'getting a source on the Plugins page turns it on; choosing the order has no page yet (#372)';
 const _passkey =
     'no app asks for it: phones open Your server with Face ID or a fingerprint, browsers with the password';
 const _oldBuilds =

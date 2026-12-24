@@ -1,0 +1,32 @@
+{
+  "id": "fixture.facts-lab",
+  "name": "Facts Lab",
+  "version": "1.0.0",
+  "api": 2,
+  "apiMinor": 8,
+  "description": "A source of facts that the server's tests answer from this computer.",
+  "author": "WordPerch tests",
+  "permissions": ["network:127.0.0.1"],
+  "settings": [
+    { "key": "address", "label": "Address", "required": true },
+    { "key": "token", "label": "Key", "type": "SECRET" }
+  ],
+  "provides": [{ "contract": "facts", "version": 1 }],
+  "facts": {
+    "people": { "reads": ["lab"], "finds": true, "supplies": ["biography", "portrait", "years", "identifiers"] },
+    "books": {
+      "reads": ["isbn"],
+      "finds": true,
+      "supplies": ["title", "authors", "series", "description", "published", "language", "covers", "identifiers", "facts"]
+    },
+    "perMinute": 600,
+    "key": { "setting": "token", "host": "127.0.0.1", "header": "X-Lab-Key" }
+  },
+  "data": {
+    "sends": "Names of authors, titles and identifiers of books",
+    "to": "This computer",
+    "kept": "Nothing",
+    "paidBy": "NOBODY",
+    "signIn": "OWNER_KEY"
+  }
+}

@@ -3,7 +3,7 @@ import re
 
 from browser import expect, sync_playwright
 
-from flutter_reader import button, click, open_reader, reading_server
+from flutter_reader import button, click, hold_word, open_reader, reading_server
 
 
 def verify(browser, width, height):
@@ -13,7 +13,7 @@ def verify(browser, width, height):
         try:
             if width == 402:
                 # Select the second word on the first line of the phone fixture.
-                page.mouse.dblclick(85, 78)
+                hold_word(page, 85, 78)
                 click(page, "Look up")
                 expect(page.get_by_text("A lamp in a protective case.").last).to_be_visible()
                 click(page, "Save word")
@@ -33,11 +33,13 @@ def verify(browser, width, height):
             saved = [n for n in notes if n["body"] == "Mara #xray"]
             assert len(saved) == 1 and saved[0]["quote"].startswith("Mara left the old iron key")
             click(page, "Mentions")
-            expect(page.get_by_text("4 matches so far", exact=True).last).to_be_visible()
-            page.get_by_role("button", name=re.compile("^Chapter 1 Mara left")).click()
+            expect(page.get_by_text("4 matches", exact=True).last).to_be_visible()
+            page.get_by_role("button", name=re.compile("^(Chapter 1 )?Mara left")).click()
             expect(button(page, "Close search")).to_have_count(0)
+            page.wait_for_timeout(1000)
             click(page, "Close book")
-            expect(button(page, "Resume" if width < 900 else "Continue reading")).to_be_visible()
+            resume = page.get_by_role("button", name=re.compile("^Resume( The Lantern|$)")).first
+            expect(resume if width < 900 else button(page, "Continue reading")).to_be_visible()
             copy, _ = wp.request(f"books/{book}/prepare", method="POST", session=reader)
             progress, _ = wp.request(f"editions/{copy['editionId']}/progress", session=reader)
             assert progress["offset"] == saved[0]["start"] and progress["href"] == saved[0]["href"]
