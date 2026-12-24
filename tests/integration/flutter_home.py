@@ -12,7 +12,7 @@ import shutil
 
 from browser import expect, sync_playwright
 
-from flutter_reader import accessible, button, click, older_notes, playing, reading_modes, reading_server
+from flutter_reader import accessible, button, click, older_notes, reading_modes, reading_server
 
 SIZES = {
     "phone": (402, 874), "small": (360, 800), "landscape": (874, 402),
@@ -122,9 +122,9 @@ def inspect_focus(page, folder, preset, width, height, phone, *, enter, play):
         expect(mode).to_be_in_viewport()
         page.wait_for_timeout(350)
         tap(mode)
-    expect(playing(page, "Play")).to_be_in_viewport()
+    expect(button(page, "Play")).to_be_in_viewport()
     page.wait_for_timeout(650)
-    box = playing(page, "Play").bounding_box()
+    box = button(page, "Play").bounding_box()
     assert abs(box["x"] + box["width"] / 2 - width / 2) < 3, (preset, box)
     if phone and width < height:
         for name in ("Close book", "Add bookmark", "Reading mode Focus", "Playback speed, 350 wpm", "More"):
@@ -137,12 +137,12 @@ def inspect_focus(page, folder, preset, width, height, phone, *, enter, play):
             expect(page.get_by_role("slider", name=name)).to_be_in_viewport()
     page.screenshot(path=folder / f"{preset}.png")
     if play:
-        tap(playing(page, "Play"))
+        tap(button(page, "Play"))
         expect(button(page, "More")).to_have_count(0)
         page.wait_for_timeout(220)
         page.screenshot(path=folder / f"{preset}-playing.png")
         pointer(width / 2, height * .4)
-        expect(playing(page, "Play")).to_be_in_viewport()
+        expect(button(page, "Play")).to_be_in_viewport()
 
 
 def inspect(browser, folder, *, phone, details, library, reader, search, notebook, focus):
