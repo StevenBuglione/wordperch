@@ -18,9 +18,10 @@ final _texts = {
 final _stop = _texts['b']!.length ~/ 2;
 
 class _Server {
-  _Server({required this.away, this.status = 'reading'});
+  _Server({required this.away, this.status = 'reading', this.finishedAt});
   final Duration away;
   final String status;
+  final int? finishedAt;
   final saves = <Json>[];
   Json? elsewhere;
 
@@ -29,6 +30,7 @@ class _Server {
     'title': 'The Harbor',
     'library': 'Sea',
     'status': status,
+    'finishedAt': ?finishedAt,
   };
   CatalogBook get book => CatalogBook.fromJson(entry);
 
@@ -130,12 +132,17 @@ void main() {
     expect(r.offset, _stop);
   });
 
-  test('a finished book and a chosen place open just there', () async {
-    final done = await _Server(away: _days, status: 'finished').open();
-    expect((done.stopped.lookingBack, done.offset), (false, _stop));
-    final chosen = await _Server(away: _days).open('b#12');
-    expect((chosen.stopped.lookingBack, chosen.offset), (false, 12));
-  });
+  test(
+    'a finished book, a reread and a chosen place open just there',
+    () async {
+      final done = await _Server(away: _days, status: 'finished').open();
+      expect((done.stopped.lookingBack, done.offset), (false, _stop));
+      final reread = await _Server(away: _days, finishedAt: 1700000000).open();
+      expect((reread.stopped.lookingBack, reread.offset), (false, _stop));
+      final chosen = await _Server(away: _days).open('b#12');
+      expect((chosen.stopped.lookingBack, chosen.offset), (false, 12));
+    },
+  );
 
   test('nothing is saved until the reader is past the old place', () async {
     final server = _Server(away: _days);

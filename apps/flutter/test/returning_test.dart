@@ -153,10 +153,13 @@ void main() {
     });
   });
 
-  testWidgets('a book read before has no way to catch up', (tester) async {
+  testWidgets('a book read before has no mark and no way to catch up', (
+    tester,
+  ) async {
     final returns = SampleReturns(away: const Duration(days: 43), again: true);
     await returning(tester, returns, (tour, r) async {
       expect(leaf, findsNothing);
+      expect(mark, findsNothing);
       await hold(tester, tour);
       expect(find.text('Catch me up'), findsNothing);
       expect(returns.asked, isEmpty);

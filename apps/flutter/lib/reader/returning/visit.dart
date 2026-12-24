@@ -104,6 +104,7 @@ class ReturnVisit extends ChangeNotifier {
       if (_closed) return false;
       _found = found;
       _about = about;
+      if (found.again) r.stopped.unmark();
       notifyListeners();
       return true;
     } on Object catch (_) {

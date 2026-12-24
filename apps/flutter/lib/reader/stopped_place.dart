@@ -11,6 +11,7 @@ class StoppedPlace {
 
   KeptSpot? _kept;
   Checkpoint? _further;
+  bool _unmarked = false;
 
   static const apart = 400;
   static const _lettersAMinute = 1000;
@@ -24,13 +25,21 @@ class StoppedPlace {
   };
   int? within(String href) => switch (_kept) {
     final spot?
-        when spot.held && r.edition.chapters[spot.kept.chapter] == href =>
+        when spot.held &&
+            !_unmarked &&
+            r.edition.chapters[spot.kept.chapter] == href =>
       spot.kept.offset,
     _ => null,
   };
   double? get fraction {
     final at = place;
     return r.fractionAt(r.edition.chapters[at.chapter], at.offset);
+  }
+
+  void unmark() {
+    if (_unmarked) return;
+    _unmarked = true;
+    r.refresh();
   }
 
   void follow() {
@@ -63,7 +72,10 @@ class StoppedPlace {
     return ReturnToBook(
           away: DateTime.now().difference(saved),
           read: Duration(minutes: _before ~/ _lettersAMinute),
-          opening: book.percent >= 100 || book.status == 'finished'
+          opening:
+              book.percent >= 100 ||
+                  book.status == 'finished' ||
+                  book.finishedAt != null
               ? BookOpening.finished
               : BookOpening.resumed,
         ).size !=
