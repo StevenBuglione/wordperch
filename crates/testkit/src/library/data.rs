@@ -318,8 +318,8 @@ fn cover(series: i32) -> Vec<u8> {
     bytes
 }
 
-#[derive(Default)]
-struct Zip {
+#[derive(Debug, Default)]
+pub struct Zip {
     out: Vec<u8>,
     central: Vec<u8>,
     count: u16,
@@ -329,7 +329,7 @@ const DOS_TIME: u16 = 0;
 const DOS_DATE: u16 = ((2026 - 1980) << 9) | (1 << 5) | 1;
 
 impl Zip {
-    fn entry(&mut self, name: &str, content: &str) {
+    pub fn entry(&mut self, name: &str, content: &str) {
         let data = content.as_bytes();
         let crc = crc32(data);
         let size = u32::try_from(data.len()).unwrap_or(u32::MAX);
@@ -361,7 +361,8 @@ impl Zip {
         self.count += 1;
     }
 
-    fn finish(mut self) -> Vec<u8> {
+    #[must_use]
+    pub fn finish(mut self) -> Vec<u8> {
         let at = u32::try_from(self.out.len()).unwrap_or(u32::MAX);
         let length = u32::try_from(self.central.len()).unwrap_or(u32::MAX);
         self.out.append(&mut self.central);

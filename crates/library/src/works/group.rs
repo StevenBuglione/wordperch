@@ -76,6 +76,14 @@ pub(super) fn undo(db: &Connection, a: &str, b: &str) -> rusqlite::Result<()> {
     Ok(())
 }
 
+fn private(db: &Connection, work: &str) -> rusqlite::Result<bool> {
+    db.query_row_cached(
+        "SELECT EXISTS(SELECT 1 FROM private_copy WHERE work_id=?)",
+        [work],
+        |r| r.get(0),
+    )
+}
+
 pub(super) fn identify(db: &Connection, copy: &str, digest: &str, now: i64) -> Result<String> {
     let (work, source): (String, String) = db.query_row_cached(
         "SELECT work_id,connection_id FROM library_copy WHERE id=?",
@@ -83,13 +91,14 @@ pub(super) fn identify(db: &Connection, copy: &str, digest: &str, now: i64) -> R
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
     let target = canonical(db, &work)?;
-    if work != target || work != copy {
+    if work != target || work != copy || private(db, &work)? {
         return Ok(target);
     }
     let matched = db
         .prepare_cached(
             "SELECT DISTINCT COALESCE(a.work_id,e.series_id) FROM reading_edition e
-        LEFT JOIN work_alias a ON a.alias=e.series_id WHERE e.source_sha256=? LIMIT 2",
+        LEFT JOIN work_alias a ON a.alias=e.series_id WHERE e.source_sha256=?
+        AND NOT EXISTS (SELECT 1 FROM private_copy p WHERE p.work_id=e.series_id) LIMIT 2",
         )?
         .query_map([digest], |r| r.get::<_, String>(0))?
         .collect::<rusqlite::Result<Vec<_>>>()?;

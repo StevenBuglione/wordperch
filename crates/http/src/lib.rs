@@ -210,6 +210,7 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type LibraryHomeShelves: wordperch_library_api::home::shelves::Shelves<wordperch_store::Sqlite>;
     type LibraryInbox: wordperch_library_api::inbox::Inbox<wordperch_store::Sqlite>;
     type LibraryLoans: wordperch_library_api::loans::Loans<wordperch_store::Sqlite>;
+    type Adding: wordperch_folders_api::adding::Adding<wordperch_store::Sqlite>;
     type Folders: wordperch_folders_api::Folders<wordperch_store::Sqlite>;
     type LibraryMembers: wordperch_library_api::members::Members<wordperch_store::Sqlite>;
     type LibraryNotebook: wordperch_library_api::notebook::Notebook<wordperch_store::Sqlite>;
@@ -379,6 +380,7 @@ impl Services for Tested {
     type LibraryHomeShelves = wordperch_library::Library;
     type LibraryInbox = wordperch_library::Library;
     type LibraryLoans = wordperch_library::Library;
+    type Adding = wordperch_folders::Folders;
     type Folders = wordperch_folders::Folders;
     type LibraryMembers = wordperch_library::Library;
     type LibraryNotebook = wordperch_library::Library;

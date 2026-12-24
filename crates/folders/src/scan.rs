@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fs::File;
 use std::sync::Mutex;
 
-use crate::{files, index, metadata};
+use crate::{adding, files, index, metadata};
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_folders_api::{Job, Report};
 use wordperch_store::{Error, Result, Store};
@@ -191,6 +191,9 @@ fn batch(store: &Store, job: Job<'_>, budget: usize, now: i64) -> Result<Report>
 }
 
 pub(crate) fn run(store: &Store, job: Job<'_>, budget: usize, now: i64) -> Result<Report> {
+    if store.read(|db| adding::is_added(db, job.connection))? {
+        return Ok(Report::default());
+    }
     let _scan = SCAN.lock().map_err(|_| Error::Failure("scan_unavailable"))?;
     let result = batch(store, job, budget, now);
     if let Err(Error::Failure(reason)) = &result {

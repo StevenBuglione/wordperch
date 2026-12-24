@@ -61,6 +61,7 @@ impl wordperch_http::Services for Wired {
     type LibraryHomeShelves = wordperch_library::Library;
     type LibraryInbox = wordperch_library::Library;
     type LibraryLoans = wordperch_library::Library;
+    type Adding = wordperch_folders::Folders;
     type Folders = wordperch_folders::Folders;
     type LibraryMembers = wordperch_library::Library;
     type LibraryNotebook = wordperch_library::Library;

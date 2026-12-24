@@ -170,12 +170,21 @@ pub(crate) fn stored(units: &[u16]) -> String {
     utf16::from_units(units)
 }
 
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct CatalogFields {
     pub cover: Option<String>,
     pub series: Option<String>,
+    pub number: Option<f64>,
     pub isbn: Option<String>,
+    pub description: Option<String>,
+    pub date: Option<String>,
+    pub identifiers: Vec<(String, String)>,
 }
+
+pub fn position(text: &str) -> Option<f64> {
+    package::position(text)
+}
+
 pub fn catalog(path: &Path) -> Result<CatalogFields, Failure> {
     let archive = ZipFile::open(path).map_err(|e| invalid(format!("unreadable: {e}")))?;
     package::catalog(&mut Book::new(archive))

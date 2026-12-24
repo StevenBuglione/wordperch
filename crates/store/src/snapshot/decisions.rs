@@ -34,7 +34,10 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 155] = [
+const AS_IN_THE_BACKUP: [&str; 161] = [
+    "added_book",
+    "added_leftover",
+    "added_library",
     "agent_activity",
     "ai_book_hidden",
     "ai_book_policy",
@@ -52,7 +55,10 @@ const AS_IN_THE_BACKUP: [&str; 155] = [
     "automation",
     "automation_delivery",
     "automation_event",
+    "book_edit",
+    "book_identifier",
     "book_loan",
+    "book_record",
     "catalog_book",
     "catalog_progress",
     "catalog_search",

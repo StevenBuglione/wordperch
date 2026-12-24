@@ -107,10 +107,13 @@ contract::shelves::fn an_offline_grant_lasts_until_revoked_or_stale < D , L > (d
 copies::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Copy { pub id : String , pub work : String , pub series : String , pub chapter : String , pub connection : String , }
 copies::trait Copies< D : Db >
 copies::trait Copies< D : Db >::fn all (db : & D :: Conn , connection : & str) -> Result < Vec < Copy > , D :: Error >
+copies::trait Copies< D : Db >::fn alone (db : & D :: Conn , connection : & str , chapter : & str) -> Result < bool , D :: Error >
 copies::trait Copies< D : Db >::fn candidates (db : & D :: Conn , work : & str , principal : & str , edition : Option < & str >) -> Result < Vec < Copy > , D :: Error >
 copies::trait Copies< D : Db >::fn find_or_create (db : & D :: Conn , connection : & str , series : & str , chapter : & str , now : i64 , identified : impl FnOnce () -> Result < Option < String > , D :: Error > ,) -> Result < Copy , D :: Failure >
 copies::trait Copies< D : Db >::fn first_of (db : & D :: Conn , connection : & str , series : & str) -> Result < Option < Copy > , D :: Error >
+copies::trait Copies< D : Db >::fn listed (db : & D :: Conn , connection : & str , chapter : & str) -> Result < Option < (String , String) > , D :: Error >
 copies::trait Copies< D : Db >::fn of (db : & D :: Conn , connection : & str , work : & str) -> Result < Option < Copy > , D :: Error >
+copies::trait Copies< D : Db >::fn open_to_all (db : & D :: Conn , book : & str) -> Result < Option < String > , D :: Error >
 events::# [derive (Debug , Clone , Copy)] pub struct Event < 'a > { pub principal : & 'a str , pub kind : & 'a str , pub subject : & 'a str , pub book : & 'a str , pub data : & 'a str , }
 events::const BOOK_FINISHED: & str
 events::const CHAPTER_COMPLETED: & str
@@ -247,6 +250,7 @@ members::impl AdminLibraries::fn books (& self) -> Option < i64 >
 members::trait Members< D : Db >
 members::trait Members< D : Db >::fn change (db : & D :: Conn , id : & str , enabled : Option < bool > , reader_accounts : Option < bool > , now : i64 ,) -> Result < () , D :: Failure >
 members::trait Members< D : Db >::fn connect (db : & D :: Conn , name : & str , location : & str , provider : & str , installation : Option < & str > , now : i64 ,) -> Result < String , D :: Failure >
+members::trait Members< D : Db >::fn drop_private (db : & D :: Conn , id : & str) -> Result < () , D :: Failure >
 members::trait Members< D : Db >::fn libraries (db : & D :: Conn , served : bool) -> Result < AdminLibraries , D :: Error >
 members::trait Members< D : Db >::fn names (db : & D :: Conn) -> Result < Vec < (String , String) > , D :: Error >
 members::trait Members< D : Db >::fn order (db : & D :: Conn , ids : & [String] , now : i64) -> Result < () , D :: Failure >

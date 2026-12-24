@@ -1,13 +1,71 @@
-# [derive (Debug , Clone , Copy)] pub struct Job < 'a > { pub root : & 'a Path , pub connection : & 'a str , }
+# [derive (Debug , Clone , Copy)] pub struct Job < 'a > { pub root : & 'a Path , pub originals : & 'a Path , pub connection : & 'a str , }
 # [derive (Debug , Clone , Serialize , Default)] # [serde (rename_all = "camelCase")] pub struct Report { pub found : usize , pub indexed : usize , pub unchanged : usize , pub removed : usize , pub remaining : usize , pub refused : usize , }
-# [derive (Debug , Clone , Serialize , Deserialize , Default , PartialEq , Eq)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Metadata { pub title : String , pub authors : Vec < String > , pub series : Option < String > , pub language : Option < String > , pub publisher : Option < String > , pub isbn : Option < String > , pub cover : Option < String > , pub words : u64 , }
+# [derive (Debug , Clone , Serialize , Deserialize , Default , PartialEq)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Metadata { pub title : String , pub authors : Vec < String > , pub series : Option < String > , pub language : Option < String > , pub publisher : Option < String > , pub isbn : Option < String > , pub cover : Option < String > , pub words : u64 , # [serde (default , skip_serializing_if = "Option::is_none")] pub number : Option < f64 > , # [serde (default , skip_serializing_if = "Option::is_none")] pub description : Option < String > , # [serde (default , skip_serializing_if = "Option::is_none")] pub date : Option < String > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub identifiers : Vec < Identifier > , }
+# [derive (Debug , Clone , Serialize , Deserialize , PartialEq , Eq , PartialOrd , Ord , Hash)] # [serde (deny_unknown_fields)] pub struct Identifier { pub kind : String , pub value : String , }
 # [derive (Debug , Clone , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Correction { pub title : String , pub authors : Vec < String > , pub series : Option < String > , }
 # [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Entry { pub id : String , pub path : String , pub digest : String , pub metadata : Metadata , pub added_at : i64 , pub changed_at : i64 , }
 # [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Folder { pub directory : String , pub writable : bool , pub connection : Option < String > , pub failure : Option < String > , pub scanned_at : Option < i64 > , }
 # [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Incoming { pub name : String , pub stamp : String , pub bytes : u64 , }
+# [derive (Debug , Clone)] pub struct Files { pub root : std :: path :: PathBuf , pub originals : std :: path :: PathBuf , }
+adding::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Audience { Everyone , Private , }
+adding::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Reason { Unsupported , Protected , Damaged , Empty , Changed , NoSpace , Server , }
+adding::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum State { Uploading , Checking , Added , AlreadyThere , Failed , }
+adding::# [derive (Debug , Clone , Copy)] pub struct Announcement < 'a > { pub key : & 'a str , pub name : & 'a str , pub bytes : u64 , pub sha256 : Option < & 'a str > , pub audience : Audience , }
+adding::# [derive (Debug , Clone , Copy)] pub struct At < 'a > { pub places : & 'a Places , pub reader : & 'a str , pub now : i64 , }
+adding::# [derive (Debug , Clone , Copy)] pub struct Edit < 'a > { pub entry : & 'a str , pub field : & 'a str , pub value : & 'a Value , pub by : & 'a str , pub now : i64 , }
+adding::# [derive (Debug , Clone , Copy)] pub struct Part < 'a > { pub from : u64 , pub bytes : & 'a [u8] , }
+adding::# [derive (Debug , Clone , PartialEq , Default)] pub struct Details { pub identifiers : Vec < Identified > , pub fields : Vec < Field > , }
+adding::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Source { File , Person (Option < String >) , Plugin (String) , }
+adding::# [derive (Debug , Clone , PartialEq , Eq)] pub enum There { Entry (String) , Book (String) , }
+adding::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Added { pub id : String , pub key : String , pub name : String , pub bytes : u64 , pub received : u64 , pub state : State , pub reason : Option < Reason > , pub audience : Audience , pub created_at : i64 , pub entry : Option < String > , pub book : Option < String > , }
+adding::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Forgotten { pub library : String , pub books : Vec < String > , }
+adding::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Identified { pub kind : String , pub value : String , pub source : Source , }
+adding::# [derive (Debug , Clone , PartialEq)] pub struct Field { pub field : String , pub value : Value , pub source : Source , }
+adding::# [derive (Debug , Clone)] pub struct Places { pub originals : PathBuf , pub adding : PathBuf , }
+adding::const FILE_LIMIT: u64
+adding::const FORMATS: [& str ; 6]
+adding::const OPEN_LIMIT: usize
+adding::const PART_LIMIT: usize
+adding::const PRIVATE_PROVIDER: & str
+adding::const SHARED_PROVIDER: & str
+adding::impl < D : Db >Check < '_ , D > : std :: fmt :: Debug
+adding::impl < D : Db >Check < '_ , D >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+adding::impl Audience::const fn name (self) -> & 'static str
+adding::impl Audience::fn named (name : & str) -> Option < Self >
+adding::impl Reason::const fn name (self) -> & 'static str
+adding::impl Reason::const fn worth_a_retry (self) -> bool
+adding::impl Reason::fn named (name : & str) -> Option < Self >
+adding::impl State::const fn name (self) -> & 'static str
+adding::impl State::fn named (name : & str) -> Option < Self >
+adding::pub struct Check < 'a , D : Db > { pub sections : & 'a [String] , pub elsewhere : & 'a dyn Fn (& D :: Conn , & str) -> Result < Option < String > , D :: Failure > , pub library : & 'a Library < 'a , D > , }
+adding::pub type Library < 'a , D > = dyn Fn (& < D as Db > :: Conn , Audience) -> Result < String , < D as Db > :: Failure > + 'a ;
+adding::trait Adding< D : Db >
+adding::trait Adding< D : Db >::fn announce (db : & D :: Conn , at : At < '_ > , file : Announcement < '_ > , there : Option < & There > , free : u64 ,) -> Result < Added , D :: Failure >
+adding::trait Adding< D : Db >::fn check (store : & D :: Store , at : At < '_ > , id : & str , how : & Check < '_ , D >) -> Result < Added , D :: Failure >
+adding::trait Adding< D : Db >::fn details (db : & D :: Conn , entry : & str) -> Result < Details , D :: Failure >
+adding::trait Adding< D : Db >::fn edit (db : & D :: Conn , edit : Edit < '_ >) -> Result < () , D :: Failure >
+adding::trait Adding< D : Db >::fn forget (db : & D :: Conn , reader : & str , now : i64) -> Result < Option < Forgotten > , D :: Failure >
+adding::trait Adding< D : Db >::fn free (places : & Path) -> Result < u64 , D :: Failure >
+adding::trait Adding< D : Db >::fn give_up (db : & D :: Conn , at : At < '_ > , id : & str , reason : Reason) -> Result < () , D :: Failure >
+adding::trait Adding< D : Db >::fn item (db : & D :: Conn , at : At < '_ > , id : & str) -> Result < Added , D :: Failure >
+adding::trait Adding< D : Db >::fn items (db : & D :: Conn , at : At < '_ >) -> Result < Vec < Added > , D :: Failure >
+adding::trait Adding< D : Db >::fn kept (db : & D :: Conn) -> Result < HashSet < String > , D :: Failure >
+adding::trait Adding< D : Db >::fn library (db : & D :: Conn , owner : Option < & str >) -> Result < Option < String > , D :: Failure >
+adding::trait Adding< D : Db >::fn metadata (db : & D :: Conn , entry : & str) -> Result < Option < Metadata > , D :: Failure >
+adding::trait Adding< D : Db >::fn open_library (db : & D :: Conn , connection : & str , owner : Option < & str >) -> Result < () , D :: Failure >
+adding::trait Adding< D : Db >::fn own_sections (db : & D :: Conn , reader : & str) -> Result < Vec < LibrarySection > , D :: Failure >
+adding::trait Adding< D : Db >::fn receive (store : & D :: Store , at : At < '_ > , id : & str , part : Part < '_ > , free : u64) -> Result < Added , D :: Failure >
+adding::trait Adding< D : Db >::fn remove (db : & D :: Conn , at : At < '_ > , id : & str) -> Result < () , D :: Failure >
+adding::trait Adding< D : Db >::fn show_to (db : & D :: Conn , at : At < '_ > , id : & str , audience : Audience , library : & Library < '_ , D > ,) -> Result < () , D :: Failure >
+adding::trait Adding< D : Db >::fn take_back (db : & D :: Conn , entry : & str , field : & str , now : i64) -> Result < () , D :: Failure >
+adding::trait Adding< D : Db >::fn there (db : & D :: Conn , sections : & [String] , digest : & str) -> Result < Option < String > , D :: Failure >
+adding::trait Adding< D : Db >::fn tidy (store : & D :: Store , places : & Places , now : i64) -> Result < usize , D :: Failure >
+adding::trait Adding< D : Db >::fn waiting (db : & D :: Conn) -> Result < Vec < (String , String) > , D :: Failure >
 const NATIVE: & str
 const UPLOAD_LIMIT: usize
 contract::fn a_fresh_database_is_ready < D : Db , T : Folders < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug ,
+contract::fn nothing_is_added_yet < D : Db , T : Adding < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug ,
+impl Files::fn job < 'a > (& 'a self , connection : & 'a str) -> Job < 'a >
 macro folders_contract
 trait Folders< D : Db >
 trait Folders< D : Db >::fn accept (db : & D :: Conn , job : Job < '_ > , name : & str , stamp : & str) -> Result < () , D :: Failure >
@@ -23,5 +81,5 @@ trait Folders< D : Db >::fn sections (db : & D :: Conn) -> Result < Vec < Librar
 trait Folders< D : Db >::fn upload (root : & Path , name : & str , bytes : & [u8]) -> Result < () , D :: Failure >
 trait NativeProvider< D : Db >
 trait NativeProvider< D : Db >::fn listings (& self) -> Vec < SeriesListing >
-trait NativeProvider< D : Db >::fn open (db : & D :: Conn , store : std :: sync :: Arc < D :: Store > , root : std :: path :: PathBuf , principal : & str , allowed : & [LibrarySection] ,) -> Result < Self , D :: Failure >
+trait NativeProvider< D : Db >::fn open (db : & D :: Conn , store : std :: sync :: Arc < D :: Store > , files : Files , principal : & str , allowed : & [LibrarySection] ,) -> Result < Self , D :: Failure >
 trait NativeProvider< D : Db >::fn volumes (& self , series : & str) -> Vec < BookListing >
