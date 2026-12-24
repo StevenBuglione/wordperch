@@ -15,7 +15,7 @@ The rules are in `crates/core/src/reading/library_place.rs` and `kavita.rs`. `li
 
 Three cases are less exact. If the library counts another number of files than the book has here, the page is scaled to the files. If the book is one file here and the library counts more than 10 pages, it opens at that share of the text. With fewer pages, the others are taken for a cover and title pages. If a PDF's page starts aren't known, it opens at the start of the chapter that holds that share of the text.
 
-Kavita counts a comic's pages from 0, and its answer doesn't say so. A library that counts them from 1 would open one page late.
+Kavita counts a comic's pages from 0, as the [library protocol](library-protocol.md) asks. Nothing in an answer says so, so a library that counts them from 1 opens one page late.
 
 The percentage is the share of the text before the opening place, exactly as for a place saved here. A library's own percentage is a share of its pages, so a long file and a one-line title page count the same there. The two can differ by 20 points.
 
