@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/hyphen_rules.dart';
 import '../domain/text_blocks.dart';
+import '../domain/writing_direction.dart';
 import 'chapter_style.dart';
 import 'paragraph_run.dart';
 
@@ -43,6 +44,9 @@ class PageShape {
            : null;
 
   final TextBlocks blocks;
+  late final direction = WritingDirection.rightToLeft(blocks.source)
+      ? TextDirection.rtl
+      : TextDirection.ltr;
   final TextStyle style;
   final TextScaler scaler;
   final double width;
@@ -66,21 +70,46 @@ class PageShape {
   String get source => blocks.source;
 
   TextSpan original(int from, int to) =>
-      markup?.span(
-        from,
-        to,
-        style,
-        spacing.dropCaps,
-        heading: pageHeadingStyle,
-      ) ??
+      markup?.span(from, to, style, spacing.dropCaps, heading: _heading) ??
       TextSpan(text: source.substring(from, to), style: style);
+
+  final _headings = <int, TextStyle>{};
+  TextStyle _heading(TextStyle body, int level) => _headings[level] ??= () {
+    final full = pageHeadingStyle(body, level);
+    var widest = 0.0;
+    for (final block in blocks.all) {
+      if (block.kind != BlockKind.heading || block.level != level) continue;
+      final words = source.substring(block.start, block.end).split(_space);
+      for (final word in words) {
+        widest = math.max(widest, _wide(word, full));
+      }
+    }
+    final room = width - 1;
+    return widest <= room
+        ? full
+        : full.copyWith(fontSize: full.fontSize! * room / widest);
+  }();
+
+  static final _space = RegExp(r'\s+');
+
+  double _wide(String text, TextStyle style) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: direction,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
 
   late final double _blank = () {
     final big = style.copyWith(fontSize: 100, letterSpacing: 0, wordSpacing: 0);
     double wide(String text) {
       final painter = TextPainter(
         text: TextSpan(text: text, style: big),
-        textDirection: TextDirection.ltr,
+        textDirection: direction,
       )..layout();
       final width = painter.width;
       painter.dispose();
@@ -160,29 +189,42 @@ class PageShape {
     }
   }
 
-  TextPainter _paint(TextSpan span) => TextPainter(
-    text: span,
-    textDirection: TextDirection.ltr,
-    textScaler: scaler,
-  )..layout(maxWidth: width);
+  TextPainter _paint(TextSpan span) =>
+      TextPainter(text: span, textDirection: direction, textScaler: scaler)
+        ..layout(maxWidth: width);
 
   List<int> hyphens(int start, int end) {
-    if (_rules == null || start >= end) return const [];
+    if (start >= end) return const [];
     final result = <int>[];
     var index = math.max(0, blocks.indexAt(start));
     for (; index < blocks.all.length; index++) {
       final block = blocks.all[index];
       if (block.start >= end) break;
-      if (block.kind != BlockKind.prose) continue;
-      final found = _hyphens[index] ??= _breaks(block);
+      final found = _hyphens[index] ??= _breaks(
+        block,
+        free: _rules != null && block.kind == BlockKind.prose,
+      );
       result.addAll(found.sublist(lowerBound(found, start + 1)));
     }
     return result.where((at) => at <= end).toList();
   }
 
-  List<int> _breaks(TextBlock block) {
+  bool _tight(TextBlock block) {
+    final most = width / (scaler.scale(style.fontSize!) * .9);
+    return source
+        .substring(block.start, block.end)
+        .split(_space)
+        .any((word) => word.length > most);
+  }
+
+  List<int> _breaks(TextBlock block, {required bool free}) {
+    if (!free && (block.kind == BlockKind.heading || !_tight(block))) {
+      return const [];
+    }
     final accepted = <int>[];
-    final spare = scaler.scale(style.fontSize!) * (spacing.justify ? .8 : 1.7);
+    final spare = free
+        ? scaler.scale(style.fontSize!) * (spacing.justify ? .8 : 1.7)
+        : double.infinity;
     var line = 0;
     while (true) {
       final run = ParagraphRun.shaped(
@@ -213,21 +255,51 @@ class PageShape {
   ) {
     final lines = painter.computeLineMetrics();
     for (var i = from; i + 1 < lines.length; i++) {
-      final room = width - lines[i].left - lines[i].width;
-      if (room < spare) continue;
       final below = painter.getPositionForOffset(
         Offset(0, lines[i + 1].baseline - 1),
       );
       final shown = painter.getLineBoundary(below).start;
-      final word = _wordAt(block.start + run.sourceIndex(shown), block.end);
+      final start = block.start + run.sourceIndex(shown);
+      final cut = _cutWord(start, block, accepted);
+      if (cut != null) return (cut, i + 1);
+      final room = width - lines[i].left - lines[i].width;
+      if (_rules == null || room < spare) continue;
+      final word = _wordAt(start, block.end);
       if (word == null || _stacked(painter, run, block, lines, i, accepted)) {
         continue;
       }
-      final points = _rules!.points(source.substring(word.$1, word.$2));
+      final points = _rules.points(source.substring(word.$1, word.$2));
       for (final point in points.reversed) {
         if (_width(word.$1, word.$1 + point) <= room - .5) {
           return (word.$1 + point, i + 1);
         }
+      }
+    }
+    return null;
+  }
+
+  static final _letter = RegExp(r'\p{L}', unicode: true);
+
+  bool _joined(int at) =>
+      _letter.hasMatch(source[at - 1]) && _letter.hasMatch(source[at]);
+
+  int? _cutWord(int at, TextBlock block, List<int> accepted) {
+    if (at <= block.start || at >= block.end) return null;
+    if (accepted.contains(at) || !_joined(at)) return null;
+    var from = at, to = at;
+    while (from > block.start && !accepted.contains(from) && _joined(from)) {
+      from--;
+    }
+    while (to < block.end && _joined(to)) {
+      to++;
+    }
+    final points = _rules?.points(source.substring(from, to)) ?? const <int>[];
+    final places = [...points.reversed, for (var i = at - from; i > 1; i--) i];
+    for (final point in places) {
+      if (point > 0 &&
+          from + point <= at &&
+          _width(from, from + point) <= width - .5) {
+        return from + point;
       }
     }
     return null;
