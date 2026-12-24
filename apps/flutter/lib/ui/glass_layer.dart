@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
 
 import '../domain/glass_tone.dart';
 import 'backdrop_strip.dart';
@@ -38,6 +40,9 @@ class GlassShape {
       );
 }
 
+typedef Rehearsal =
+    Future<List<AsyncCallback>> Function(ui.FragmentProgram program);
+
 class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
   ShaderSource(
     this.asset, {
@@ -45,10 +50,14 @@ class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
     this.canvas = false,
     this.rehearse,
   }) : super(null);
-  final Future<void> Function(ui.FragmentProgram program)? rehearse;
+  final Rehearsal? rehearse;
   final String asset;
   final bool strips, canvas;
-  bool _asked = false;
+  final _steps = <AsyncCallback>[];
+  Future<void>? _loading, _opening, _stepping;
+  bool _asked = false, led = false;
+
+  int get left => _steps.length;
 
   bool get supported =>
       canvas ||
@@ -58,14 +67,54 @@ class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
   void prepare() {
     if (_asked || !supported) return;
     _asked = true;
-    unawaited(_load());
+    unawaited(_prepareQuietly());
   }
 
-  Future<void> _load() async {
+  Future<int> makeReady({Duration? within}) async {
+    final since = Stopwatch()..start();
+    await _open();
+    while (left > 0 && (within == null || since.elapsed < within)) {
+      await _step();
+    }
+    return left;
+  }
+
+  Future<void> _prepareQuietly() async {
+    await _load();
+    if (!kIsWeb || rehearse == null) {
+      await makeReady();
+      return;
+    }
+    await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+    await _open();
+    while (left > 0 && !led) {
+      await SchedulerBinding.instance.scheduleTask(() {}, Priority.idle);
+      if (left > 0 && !led) await _step();
+    }
+  }
+
+  Future<void> _step() => _stepping ??= _attempt(_steps.first).whenComplete(() {
+    _steps.removeAt(0);
+    _stepping = null;
+  });
+
+  Future<void> _load() => _loading ??= _attempt(
+    () async => value = await ui.FragmentProgram.fromAsset(asset),
+  );
+
+  Future<void> _open() => _opening ??= _gather();
+
+  Future<void> _gather() async {
+    if (!supported) return;
+    await _load();
+    if ((value, rehearse) case (final program?, final rehearse?)) {
+      await _attempt(() async => _steps.addAll(await rehearse(program)));
+    }
+  }
+
+  Future<void> _attempt(Future<void> Function() step) async {
     try {
-      final program = await ui.FragmentProgram.fromAsset(asset);
-      value = program;
-      await rehearse?.call(program);
+      await step();
     } on Object catch (error) {
       debugPrint('The shader $asset is unavailable. $error');
     }
