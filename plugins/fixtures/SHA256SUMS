@@ -31,5 +31,5 @@ ec2e3c3de287dd4d6bcd87822ddb18f25ccba2ebf5018b59773a13a1c2c27e18  ../s3-storage/
 5c9f022fb96c475e8b198d6b81ebccb8a2f71572c582c9d4c7204c2b1bc66289  ../harnesses/opencode/wordperch-opencode.wasm
 eadceffd37878c5df3a437e7f035f6ed1fe306c70fde1f6a767a86b2ad391b72  ../harnesses/codex/wordperch-codex.wasm
 97c58f356035c674625ce1303ff8964a1925e48baae51a7613afbc0dd9655f6f  ../harnesses/claude/wordperch-claude.wasm
-78e1af1ef88a162df3448c2298d365ee6420d3bf6271daeb7fbd32270f04b011  ../harnesses/antigravity/wordperch-antigravity.wasm
+7b5cced91bac2db25fe5ec9f9978ad4c99f3bd401a013939b2475739b497f51c  ../harnesses/antigravity/wordperch-antigravity.wasm
 49c4fe51412e17401dabc449f28f52d370f430729f863df2ff570ea073788e09  ../voice-agents/realtime/wordperch-realtime.wasm

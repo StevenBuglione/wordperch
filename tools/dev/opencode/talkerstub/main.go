@@ -9,6 +9,7 @@ package main
 
 import (
 	"bytes"
+	_ "embed"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -33,7 +34,15 @@ const (
 	sentence = 250 * time.Millisecond
 )
 
+// request is what Antigravity CLI writes for a spoken question, with made-up words: its own instructions, which name the
+// tag of the conversation twice, the conversation so far and what the program adds. The server's tests read it too.
+//
+//go:embed request.txt
+var request string
+
 type talker struct {
+	// lines is the conversation so far, as the program hands it over with every question.
+	lines            []string
 	mode, transcript string
 	// told is the transcript's place as the status names it, which may be wrong.
 	told         string
@@ -123,11 +132,37 @@ func (t *talker) version() string {
 
 func (t *talker) show(row int, text string) { fmt.Printf("\x1b[%d;1H\x1b[2K%s", row, text) }
 
-func (t *talker) step(kind, text string) {
+// hands writes a spoken question to the transcript. The program's instructions come with the first one only.
+func (t *talker) hands(words string) {
+	t.mu.Lock()
+	first := len(t.lines) == 0
+	t.lines = append(t.lines, said("user", words))
+	content := fmt.Sprintf(strings.TrimSpace(request), strings.Join(t.lines, "\n"))
+	t.mu.Unlock()
+	if !first {
+		before, rest, _ := strings.Cut(content, "<voice_instructions>")
+		_, after, _ := strings.Cut(rest, "</voice_instructions>\n")
+		content = before + after
+	}
+	t.step("USER_INPUT", content)
+}
+
+func (t *talker) replies(words string) {
+	t.mu.Lock()
+	t.lines = append(t.lines, said("talker", words))
+	t.mu.Unlock()
+	t.step("PLANNER_RESPONSE", words)
+}
+
+func said(who, words string) string {
+	return fmt.Sprintf("[%s] %s: %q", time.Now().Format(time.RFC3339), who, words)
+}
+
+func (t *talker) step(kind, content string) {
 	if t.mode == "wordless" {
 		return
 	}
-	line, _ := json.Marshal(map[string]any{"type": kind, "status": "DONE", "text": text})
+	line, _ := json.Marshal(map[string]any{"type": kind, "status": "DONE", "content": content})
 	t.write(line)
 }
 
@@ -271,7 +306,7 @@ func (t *talker) uses(tool, how string) {
 }
 
 func (t *talker) answer(tone int, asked time.Duration) {
-	t.step("USER_INPUT", fmt.Sprintf("tone %d", tone/10*10))
+	t.hands(fmt.Sprintf("tone %d", tone/10*10))
 	if t.mode == "signs-in-again" {
 		t.status("authenticating")
 	}
@@ -301,7 +336,7 @@ func (t *talker) answer(tone int, asked time.Duration) {
 	t.mu.Lock()
 	t.speaker = speaker
 	t.mu.Unlock()
-	t.step("PLANNER_RESPONSE", fmt.Sprintf("You said tone %d.", tone/10*10))
+	t.replies(fmt.Sprintf("You said tone %d.", tone/10*10))
 	rate, channels := 24000, 1
 	for _, argument := range arguments {
 		fmt.Sscanf(argument, "--rate=%d", &rate)
