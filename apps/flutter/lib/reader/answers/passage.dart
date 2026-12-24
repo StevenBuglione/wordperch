@@ -221,12 +221,7 @@ class _PassageCardState extends State<PassageCard> {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 11),
-                  child: Text(
-                    source.kind == SourceKind.chat
-                        ? words.answerMarkChat
-                        : words.placeOf(source),
-                    style: look.label,
-                  ),
+                  child: Text(words.placeOf(source), style: look.label),
                 ),
               ),
               if (widget.sources.length > 1) _next(context, look),

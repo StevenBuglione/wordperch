@@ -449,6 +449,7 @@ async fn a_conversations_prose_streams_onto_its_task() {
                     known: None,
                     passages: brief.excerpts.clone(),
                     aloud: None,
+                    drawing: None,
                 };
                 models::prose(asked, runner.chat::<Domains, _>(&choice, chat, Some(OP)).await)
             }),
@@ -508,6 +509,7 @@ async fn a_chat_without_a_book_is_answered_and_its_receipt_names_none() {
         known: None,
         passages: Vec::new(),
         aloud: None,
+        drawing: None,
     };
     let written = runner.chat::<Domains, _>(&choice, chat, Some(OP)).await.unwrap();
     assert_ne!(written.text, "");

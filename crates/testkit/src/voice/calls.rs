@@ -8,7 +8,7 @@ use wordperch_voice_api::{Behind, LiveTool, LiveTools, Talking, Unmet, VoiceAgen
 const QUIET: Duration = Duration::from_millis(150);
 
 #[derive(Debug)]
-struct NoScreen;
+pub struct NoScreen;
 
 impl LiveTools for NoScreen {
     fn offered(&self) -> Vec<LiveTool> {

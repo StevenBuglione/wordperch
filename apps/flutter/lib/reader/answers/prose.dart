@@ -517,6 +517,7 @@ class ProseSetter {
     final mark = _mark++;
     if (mark == open) _opened = group;
     return MarkSpan(
+      wide: context.words.markFor(group).length > _shortMark,
       child: Opacity(
         opacity: _shade(_at),
         child: SourceMark(
@@ -561,6 +562,8 @@ class ProseSetter {
     yield* _words(words.substring(from), style);
   }
 }
+
+const _shortMark = 9;
 
 const _blocks = {'p', 'ul', 'ol', 'blockquote', 'pre', 'table', 'hr'};
 

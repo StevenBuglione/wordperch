@@ -5,6 +5,7 @@ use wordperch_intelligence_api::voice::pictures::{Loaded, Sketches as _};
 use wordperch_voice_api::LiveTools as _;
 
 use super::super::Writing;
+use super::super::book::tests::read;
 use super::*;
 
 fn writing() -> (Writing, Arc<AtomicUsize>) {
@@ -12,7 +13,7 @@ fn writing() -> (Writing, Arc<AtomicUsize>) {
     let counted = Arc::clone(&loads);
     let writing = Writing::new(Box::new(move || {
         counted.fetch_add(1, Ordering::Relaxed);
-        let (scope, title, ahead) = super::super::book::tests::read();
+        let (scope, title, ahead) = read();
         Some(Loaded {
             scope,
             title: title.to_owned(),

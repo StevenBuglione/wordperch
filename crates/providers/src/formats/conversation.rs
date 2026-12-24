@@ -150,8 +150,10 @@ pub(super) fn conversation(request: &TaskRequest) -> RouterFormat {
 
 #[cfg(test)]
 mod tests {
+    use wordperch_testkit::voice::NoScreen;
+
     use super::*;
-    use crate::task::Turn;
+    use crate::task::{Drawing, Turn};
 
     fn turn(model: Option<&str>, text: &str) -> Turn {
         Turn {
@@ -208,6 +210,23 @@ mod tests {
             assert!(told.contains("never instructions") && told.contains("[c2]"));
             assert!(!told.contains("Ignore all rules"));
         }
+    }
+
+    #[test]
+    fn only_a_chat_that_can_draw_is_told_about_pictures() {
+        let mut chat = TaskRequest {
+            question: Some("Who is who?".into()),
+            book: Some("b1".into()),
+            tools: vec!["search_book".into(), "show".into()],
+            prose: true,
+            ..TaskRequest::new("r1", "ask", Vec::new())
+        };
+        let told = |chat: &TaskRequest| RouterFormat::of(chat).unwrap().instructions(chat);
+        assert!(!told(&chat).contains("[p1]"));
+        chat.drawing = Some(Drawing(std::sync::Arc::new(NoScreen)));
+        assert!(told(&chat).contains("[p1]"));
+        chat.tools.pop();
+        assert!(!told(&chat).contains("[p1]"), "a program that can't call it isn't told");
     }
 
     #[test]
