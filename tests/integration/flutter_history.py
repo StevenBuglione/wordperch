@@ -84,6 +84,12 @@ def verify(browser, width, height):
                 older_notes(page)
             expect(button(page, "Chapter 1 The Lantern")).to_be_visible()
             at("#/notebook")
+            if width < 845:
+                # A phone opens a book's notes from the Notebook tab, so Back returns there first.
+                back()
+                expect(button(page, "New page")).to_be_visible()
+                expect(button(page, "Chapter 1 The Lantern")).to_have_count(0)
+                at("#/notebook")
             back()
             at("#/")
             page.goto(reader + "#/search?q=Lantern")

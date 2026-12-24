@@ -1,6 +1,6 @@
 """Hide Study on a disposable server, preserving the real /ask handler."""
 from playwright.sync_api import expect, sync_playwright
-from flutter_reader import button, click, open_reader, reading_server
+from flutter_reader import button, click, older_notes, open_reader, reading_server
 
 
 def verify(engine, width, height):
@@ -21,8 +21,11 @@ def verify(engine, width, height):
         for path in ("intelligence/prepare", "study", "ask"):
             page.route("**/books/*/" + path, old_server)
         try:
-            for label in ("Close book", "Back", "Notebook", "Chapter 1 The Lantern"):
+            for label in ("Close book", "Back", "Notebook"):
                 click(page, label)
+            if width < 845:
+                older_notes(page)
+            click(page, "Chapter 1 The Lantern")
             page.get_by_role("tab", name="Explain").or_(button(page, "Explain")).first.click()
             for _ in range(40):
                 if len(requests) == 3:
