@@ -81,6 +81,23 @@ void main() {
     });
   });
 
+  testWidgets('a screen reader hears the loose page alone, and the book again '
+      'after Read on', (tester) async {
+    final heard = tester.ensureSemantics();
+    final returns = SampleReturns(away: const Duration(days: 43));
+    final page = find.semantics.byLabel(RegExp('kettle was still warm'));
+    await returning(tester, returns, (tour, r) async {
+      expect(leaf, findsOneWidget);
+      expect(find.semantics.byLabel('Before you read on'), findsOne);
+      expect(page, findsNothing);
+      await tour.tap('Read on');
+      await tour.settle(60);
+      expect(leaf, findsNothing);
+      expect(page, findsAtLeast(1));
+    });
+    heard.dispose();
+  });
+
   testWidgets('a line opens to its passage, and the passage opens the book '
       'there without moving the saved place', (tester) async {
     final returns = SampleReturns(away: const Duration(days: 43));

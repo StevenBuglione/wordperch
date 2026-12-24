@@ -1109,7 +1109,14 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     return Stack(
       fit: StackFit.expand,
       children: [
-        view,
+        ListenableBuilder(
+          listenable: Listenable.merge([_returned]),
+          builder: (context, child) => ExcludeSemantics(
+            excluding: _returned?.visit.leaf ?? false,
+            child: child,
+          ),
+          child: view,
+        ),
         CornersHost(
           widget.session,
           widget.book,
