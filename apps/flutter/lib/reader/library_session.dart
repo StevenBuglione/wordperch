@@ -167,6 +167,7 @@ class LibrarySession extends ChangeNotifier {
   Future<Map<String, BookRow>> personal(int wpm) =>
       _personal.putIfAbsent(wpm, () => shelves.homeRows(wpm));
   final readingSpot = ValueNotifier<ReadingSpot?>(null);
+  final resumeShown = ValueNotifier<String?>(null);
   bool hasOpenedBook = false, phoneResume = false;
   void Function(CatalogBook book)? readBook;
   final _pages =

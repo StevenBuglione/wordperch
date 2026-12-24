@@ -5,9 +5,28 @@ void main() {
   List<String> order(HomeRows rows, {required bool phone}) =>
       rows.arranged(phone: phone).layout.toList();
 
-  test('a phone puts what changed right after the book being read', () {
+  List<String> phone(HomeRows rows) =>
+      rows.arranged(phone: true).phoneLayout.toList();
+
+  test('a phone puts what fits this moment before the rest', () {
     final rows = HomeRows.read(null);
-    expect(order(rows, phone: true).take(3), ['catchup', 'also', 'lead']);
+    expect(phone(rows), [
+      'catchup',
+      'series',
+      'upnext',
+      'personal',
+      'borrowed',
+      'short',
+      'highlight',
+      'also',
+      'authors',
+      'because',
+      'lead',
+      'season',
+      'recent',
+      'shelf',
+      'week',
+    ]);
     expect(order(rows, phone: false), rows.layout);
   });
 
@@ -17,10 +36,15 @@ void main() {
     expect(order(rows, phone: true), isNot(contains('recent')));
     final hidden = HomeRows.read(null).show('catchup', false);
     expect(order(hidden, phone: true), isNot(contains('catchup')));
+    expect(
+      phone(HomeRows.read(null).show('upnext', false)),
+      allOf(contains('personal'), isNot(contains('upnext'))),
+    );
   });
 
   test('an order someone chose is kept', () {
     final rows = HomeRows.read(null).first('recent');
     expect(order(rows, phone: true), rows.layout);
+    expect(phone(rows).first, 'recent');
   });
 }

@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/home_shape.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
-import '../ui/cover_layout.dart';
 import '../ui/shimmer.dart';
-import 'cover_stage.dart';
 import 'device_style.dart';
+import 'front/home_opening.dart';
+import 'front/parts.dart';
 import 'i18n/language.dart';
 import 'library_notice.dart';
 import 'page_top.dart';
@@ -103,12 +103,10 @@ class _Blocks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final d = displayOf(context);
     final scaler = MediaQuery.textScalerOf(context);
     final tone = Tones.of(context);
     final fill = tone.ink.withValues(alpha: tone.isDark ? .16 : .11);
-    final edge = d.discoveryEdge;
-    final widest = d.w - edge * 2;
+    final widest = pageRoom(context);
     Widget block(double width, double height, double radius) => Container(
       width: width < widest ? width : widest,
       height: height,
@@ -117,75 +115,59 @@ class _Blocks extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius),
       ),
     );
-    Widget line(double size, double width) => SizedBox(
-      height: scaler.scale(size) * 1.21,
+    Widget line(PhoneText size, double width) => SizedBox(
+      height: scaler.scale(size.size) * 1.21,
       child: Align(
         widthFactor: 1,
-        child: block(scaler.scale(width), scaler.scale(size) * .72, 6),
+        child: block(
+          scaler.scale(width),
+          scaler.scale(size.size) * .72,
+          UiCorner.small,
+        ),
       ),
     );
-    Widget heading(double width) => Padding(
-      padding: EdgeInsets.symmetric(horizontal: edge),
-      child: Align(alignment: Alignment.centerLeft, child: line(25, width)),
-    );
-    Widget row(double gap, List<Widget> children) => SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.symmetric(horizontal: edge),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: gap,
-        children: children,
-      ),
-    );
-    final cover = d.coverHeight(context);
-    final jacket = d.shelfHeight;
-    final caption = scaler.scale(17) * 2.85 + 12;
+    final cover = HomeOpening.coverHeight(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (shape.book)
-          CoverStage(
-            art: block(cover * .7, cover, 8),
-            introduction: Column(
-              children: [line(28, 196), gap(2), line(20, 112)],
-            ),
-            progress: Padding(
-              padding: EdgeInsets.only(top: d.homeGap * .42),
-              child: line(16, 150),
-            ),
-            actions: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 11,
-              children: [block(158, 50, 25), block(50, 50, 25)],
+          Column(
+            children: [
+              gap(12),
+              block(cover * 2 / 3, cover, UiCorner.small),
+              gap(20),
+              line(PhoneText.title, 196),
+              gap(5),
+              line(PhoneText.body, 190),
+              gap(18),
+              block(210, 3, 2),
+              gap(14),
+              block(210, 50, UiCorner.floating),
+              gap(46),
+            ],
+          ),
+        for (var i = 0; i < shape.shelves; i++)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(UiEdge.page, 0, 0, 46),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                line(PhoneText.heading, i.isEven ? 184 : 162),
+                gap(14),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const NeverScrollableScrollPhysics(),
+                  child: Row(
+                    spacing: 18,
+                    children: [
+                      for (var book = 0; book < 4; book++)
+                        block(112, 168, UiCorner.small),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-        if (shape.book && shape.catchUp) ...[
-          gap(4),
-          heading(216),
-          gap(14),
-          row(10, [
-            for (final width in [110.0, 146.0, 150.0]) block(width, 48, 24),
-          ]),
-          gap(34),
-        ],
-        for (var i = 0; i < shape.shelves; i++) ...[
-          heading(i.isEven ? 204 : 182),
-          gap(12),
-          row(14, [
-            for (var book = 0; book < 3; book++)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  block(jacket * .675, jacket, 8),
-                  gap(8),
-                  line(17, 104),
-                  line(16, 78),
-                ],
-              ),
-          ]),
-          gap(caption - 8 - scaler.scale(33) * 1.21 + 31),
-        ],
       ],
     );
   }

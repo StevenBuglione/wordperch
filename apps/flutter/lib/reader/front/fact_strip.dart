@@ -4,6 +4,7 @@ import '../../data/browse.dart';
 import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../i18n/language.dart';
+import '../reading_time.dart';
 import 'parts.dart';
 import 'reading_length.dart';
 import 'series_order.dart';
@@ -22,16 +23,12 @@ FactCell? readingTimeFact(BuildContext context, List<CatalogBook> books) {
   );
   return (
     label: words.libraryReadingTime,
-    value: words.libraryHoursShort((total / 60).round()),
+    value: spelledTime(words, total, rounded: true),
     note: books.every((b) => b.status == 'unread')
         ? null
         : left == 0
         ? words.libraryAllRead
-        : words.libraryTimeLeft(
-            left < 60
-                ? words.libraryMinutesShort(left)
-                : words.libraryHoursShort((left / 60).round()),
-          ),
+        : words.libraryTimeLeft(spelledTime(words, left, rounded: true)),
   );
 }
 

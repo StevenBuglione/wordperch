@@ -24,6 +24,7 @@ class Discovery {
       catchUp = [
         for (final c in result.catchUp ?? const <wire.CatchUp>[]) c.toJson(),
       ],
+      highlight = result.highlight,
       passageChapter = result.passage?.chapter,
       passage = result.passage?.text {
     List<CatalogBook> books(List<wire.HomeBook>? rows) => [
@@ -83,6 +84,7 @@ class Discovery {
   bool get hasBooks => featured != null || groups.isNotEmpty;
   final bool canRead, offline, noLibrary;
   final List<Json> notes, catchUp;
+  final wire.HomeHighlight? highlight;
   final String? passage;
   final int? passageChapter;
   late final List<CatalogBook> upNext, titles, reading;

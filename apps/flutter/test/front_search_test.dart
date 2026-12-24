@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/front/author_page.dart';
 import 'package:wordperch_playground/reader/front/authors_list.dart';
+import 'package:wordperch_playground/reader/front/book_shelf.dart';
 import 'package:wordperch_playground/reader/front/empty_shelf.dart';
 import 'package:wordperch_playground/reader/front/search_found.dart';
 import 'package:wordperch_playground/reader/front/search_start.dart';
@@ -152,6 +153,65 @@ void main() {
           expect(tester.takeException(), isNull);
         }
       }
+    });
+  });
+
+  testWidgets('a found author shows the books, the open one first', (
+    tester,
+  ) async {
+    final shelf = [
+      for (var i = 1; i <= 8; i++)
+        FrontServer.book(
+          i,
+          status: i == 1
+              ? 'finished'
+              : i == 5
+              ? 'reading'
+              : 'unread',
+          percent: i == 5 ? 30 : 0,
+        ),
+    ];
+    final server = FrontServer(
+      shelf,
+      found: {
+        'books': <Object>[],
+        'series': <Object>[],
+        'authors': [_group('Mae Linden', read: 1)],
+      },
+    );
+    await _search(tester, server, (tour) async {
+      await _type(tester, tour, 'mae linden');
+      final titles = tester
+          .widgetList<ShelfRow>(find.byType(ShelfRow))
+          .map((row) => row.book.id);
+      expect(titles, ['5', '2', '3', '4', '6', '7']);
+      await tour.tap('All 8 books');
+      expect(find.byType(AuthorFace), findsOneWidget);
+    });
+  });
+
+  testWidgets('a found series shows its next book first', (tester) async {
+    final server = FrontServer(
+      [
+        for (var i = 1; i <= 3; i++)
+          {
+            ...FrontServer.book(i, status: i == 1 ? 'finished' : 'unread'),
+            'number': i,
+          },
+      ],
+      found: {
+        'books': <Object>[],
+        'series': [_group('The Harbour', read: 1)],
+        'authors': <Object>[],
+      },
+    );
+    await _search(tester, server, (tour) async {
+      await _type(tester, tour, 'the harbour');
+      final titles = tester
+          .widgetList<ShelfRow>(find.byType(ShelfRow))
+          .map((row) => row.book.id);
+      expect(titles, ['2', '3', '1']);
+      expect(find.textContaining('All '), findsNothing);
     });
   });
 }
