@@ -2,6 +2,7 @@ use wordperch_library_api::catalog::states::States as _;
 pub(super) mod access;
 pub(in crate::api) mod contents;
 mod copies;
+pub(in crate::api) mod covers;
 mod eviction;
 mod files;
 mod format;
@@ -51,6 +52,7 @@ pub(in crate::api) use eviction::{clear, evict};
 use format::Unread;
 
 const VERIFIED_SECONDS: i64 = 3600;
+const COVERS_AT_ONCE: usize = 4;
 const COPY_CHECK: Duration = Duration::from_secs(10);
 const CONTENT: [&str; 4] = [
     "download_denied",
@@ -90,6 +92,7 @@ pub(in crate::api) struct State {
     converting: Mutex<()>,
     evicting: tokio::sync::Mutex<()>,
     prefetching: Mutex<HashSet<String>>,
+    covering: tokio::sync::Semaphore,
     pub(in crate::api) pages: pages::Caches,
     contents: contents::Kept,
     tickets: Mutex<HashMap<String, (Reader, String, i64)>>,
@@ -113,6 +116,7 @@ impl State {
             converting: Mutex::default(),
             evicting: tokio::sync::Mutex::default(),
             prefetching: Mutex::default(),
+            covering: tokio::sync::Semaphore::new(COVERS_AT_ONCE),
             pages: pages::Caches::default(),
             contents: contents::Kept::default(),
             tickets: Mutex::default(),

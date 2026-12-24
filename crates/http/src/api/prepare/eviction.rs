@@ -57,7 +57,9 @@ pub(in crate::api) fn clear<S: Services>(
         .try_for_each(|book| S::LibraryShowcase::forget(&api.config.assets, book));
     let dirs = &api.prepare.dirs;
     let files = if leaving.file {
-        absent(&dirs.converted(leaving.digest)).and_then(|()| absent(&dirs.pages(leaving.digest)))
+        absent(&dirs.converted(leaving.digest))
+            .and_then(|()| absent(&dirs.pages(leaving.digest)))
+            .and_then(|()| absent(&dirs.whole_covers(leaving.digest)))
     } else {
         Ok(())
     };
@@ -71,6 +73,7 @@ fn let_go<S: Services>(db: &Connection, dirs: &Dirs, original: &Candidate) -> wo
     if !kept && S::LibraryOffline::evict(db, original, now())? {
         drop(std::fs::remove_file(dirs.original::<S>(&original.sha256)));
         drop(std::fs::remove_file(dirs.converted(&original.sha256)));
+        drop(absent(&dirs.whole_covers(&original.sha256)));
     }
     Ok(())
 }

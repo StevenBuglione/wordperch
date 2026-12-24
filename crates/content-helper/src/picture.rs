@@ -9,7 +9,7 @@ const LARGEST_SIDE: u32 = 16_384;
 const SMALLEST_SIDE: u32 = 32;
 const MOST_MEMORY: u64 = 256 << 20;
 
-fn upright(bytes: Vec<u8>) -> Option<DynamicImage> {
+pub(crate) fn upright(bytes: Vec<u8>) -> Option<DynamicImage> {
     let mut reader = ImageReader::new(std::io::Cursor::new(bytes))
         .with_guessed_format()
         .ok()?;
