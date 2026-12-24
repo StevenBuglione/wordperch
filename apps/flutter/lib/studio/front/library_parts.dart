@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import 'books.dart';
+import 'group_parts.dart';
+import 'groups.dart';
 import 'jackets.dart';
 import 'pieces.dart';
 
@@ -53,15 +55,21 @@ class _Tile extends StatelessWidget {
   );
 }
 
+class StackOpener extends InheritedWidget {
+  const StackOpener({required this.open, required super.child, super.key});
+  final ValueChanged<FrontSeries> open;
+
+  static ValueChanged<FrontSeries>? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<StackOpener>()?.open;
+
+  @override
+  bool updateShouldNotify(StackOpener old) => old.open != open;
+}
+
 class SeriesPiles extends StatelessWidget {
   const SeriesPiles({super.key});
 
-  static const _all = [
-    ('The Harbour Novels', '1 of 5 read', [riverGate, lastLight, blueRoom]),
-    ('The Orchard Books', '1 of 3 read', [nightOrchard, orchard, orchid]),
-    ('High Places', '1 of 4 read', [altitude, thinAir, velvet]),
-    ('The Clock Quarter', 'New to you', [watchmaker, afterRain, velvet]),
-  ];
+  static final _all = [...openSeries, brassHour];
 
   @override
   Widget build(BuildContext context) => Column(
@@ -76,20 +84,26 @@ class SeriesPiles extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           spacing: 20,
           children: [
-            for (final (name, read, books) in _all)
+            for (final series in _all)
               Press(
-                '$name, $read',
-                () {},
+                series.name,
+                () => StackOpener.of(context)?.call(series),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CoverPile(books, 156, step: 12),
+                    CoverPile(series.front, 156, step: 12, flight: series.name),
                     gap(11),
                     SizedBox(
                       width: 152,
-                      child: text(name, 15, lines: 1, tracking: -.2),
+                      child: text(series.name, 15, lines: 1, tracking: -.2),
                     ),
-                    text(read, 13, color: quiet(context)),
+                    text(
+                      series.begun
+                          ? '${series.read} of ${series.books.length} finished'
+                          : plural(series.books.length, 'book'),
+                      13,
+                      color: quiet(context),
+                    ),
                   ],
                 ),
                 radius: 8,
@@ -122,7 +136,7 @@ class AuthorRows extends StatelessWidget {
   Widget build(BuildContext context) => const Column(
     children: [
       Heading('Authors', more: true),
-      _NameRow('Mae Linden', '6', [riverGate, lastLight], book: true),
+      _NameRow('Mae Linden', '8', [riverGate, lastLight], book: true),
       _NameRow('Ada Wren', '3', [nightOrchard, orchard], book: true),
       _NameRow('Cal West', '3', [tides, fieldBook], book: true, last: true),
     ],

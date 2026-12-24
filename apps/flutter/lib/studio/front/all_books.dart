@@ -4,6 +4,7 @@ import '../../kit.dart';
 import '../../reader/page_top.dart';
 import '../../reader/phone_chrome.dart';
 import 'books.dart';
+import 'group_parts.dart';
 import 'library_page.dart';
 import 'pieces.dart';
 
@@ -68,19 +69,7 @@ class FrontAllBooks extends StatelessWidget {
           ],
         ),
       ),
-      const PositionedDirectional(end: 3, top: 150, child: _LetterRail()),
-    ],
-  );
-}
-
-class _LetterRail extends StatelessWidget {
-  const _LetterRail();
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      for (final letter in '#ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''))
-        text(letter, 11, weight: FontWeight.w600, color: gold, height: 1.36),
+      const PositionedDirectional(end: 3, top: 150, child: LetterRail()),
     ],
   );
 }

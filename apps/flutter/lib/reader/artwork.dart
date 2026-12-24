@@ -54,8 +54,9 @@ class PlainCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (displayOf(context).mobile)
+    if (displayOf(context).mobile) {
       return _BoundCover(title, author, width, cloth);
+    }
     final longest = title
         .split(' ')
         .fold<int>(1, (n, word) => word.length > n ? word.length : n);

@@ -4,23 +4,38 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/cloth_run.dart';
 import '../../domain/cover_check.dart';
 import '../../domain/cover_title.dart';
 import '../../kit.dart';
 import '../../reader/artwork.dart';
+import '../../ui/book_cloth.dart';
 import '../../ui/cover_colors.dart';
 import 'books.dart';
+import 'groups.dart';
 import 'poor_jackets.dart';
 
 class JacketFace {
-  const JacketFace(this.image, this.colors, this.check, {this.shared = false});
+  const JacketFace(
+    this.image,
+    this.colors,
+    this.check, {
+    this.shared = false,
+    this.cloth,
+  });
+  final int? cloth;
   final ui.Image? image;
   final CoverColors? colors;
   final CoverCheck? check;
   final bool shared;
 
   bool get redrawn =>
-      image == null || shared || check?.verdict != CoverVerdict.cover;
+      image == null ||
+      shared ||
+      switch (check?.verdict) {
+        CoverVerdict.blank || CoverVerdict.printedPage || null => true,
+        CoverVerdict.cover || CoverVerdict.plain => false,
+      };
   double get shape =>
       redrawn ? 2 / 3 : (image!.width / image!.height).clamp(.5, 1.6);
 }
@@ -41,13 +56,35 @@ class Jackets {
           return (await codec.getNextFrame()).image;
         }();
     final faces = <FrontBook, JacketFace>{};
-    for (final book in frontBooks) {
+    for (final book in {...frontBooks, ...groupBooks}) {
       final image = await _picture(book, asset);
       faces[book] = JacketFace(
         image,
         image == null ? null : await CoverColors.resolve(image, image),
         image == null ? null : await _check(image),
         shared: book.jacket == Jacket.clipArt,
+      );
+    }
+    final drawnTitles = [
+      for (final MapEntry(:key, :value) in faces.entries)
+        if (value.redrawn) key,
+    ];
+    List<int> along(String Function(FrontBook book) name) => [
+      for (var i = 0; i < drawnTitles.length; i++) i,
+    ]..sort((a, b) => name(drawnTitles[a]).compareTo(name(drawnTitles[b])));
+    final cloths = clothRun(
+      [for (final book in drawnTitles) coverTitle(book.title)],
+      BookCloth.kin,
+      [along((b) => '${b.author} ${b.title}'), along((b) => b.title)],
+    );
+    for (final (i, book) in drawnTitles.indexed) {
+      final face = faces[book]!;
+      faces[book] = JacketFace(
+        face.image,
+        face.colors,
+        face.check,
+        shared: face.shared,
+        cloth: cloths[i],
       );
     }
     return Jackets._(faces);
@@ -121,7 +158,7 @@ class Jackets {
 
   static Future<CoverCheck> _check(ui.Image image) async {
     final small = await drawn(
-      const Size(96, 144),
+      const Size(192, 288),
       (canvas, size) => canvas.drawImageRect(
         image,
         Offset.zero & Size(image.width + 0.0, image.height + 0.0),
@@ -133,7 +170,7 @@ class Jackets {
       format: ui.ImageByteFormat.rawStraightRgba,
     );
     small.dispose();
-    return CoverCheck.read(pixels!, 96);
+    return CoverCheck.read(pixels!, 192);
   }
 }
 
@@ -147,7 +184,11 @@ class JacketScope extends InheritedWidget {
 
   static Color tint(BuildContext context, FrontBook book) {
     final paper = Tones.of(context) == Tones.paper;
-    final hue = face(context, book).colors?.primary;
+    final mine = face(context, book);
+    final hue = switch (mine.cloth) {
+      final mark? => HSLColor.fromColor(BookCloth.at(mark).ground),
+      null => mine.colors?.primary,
+    };
     final base = hue ?? const HSLColor.fromAHSL(1, 32, .2, .5);
     final canvas = Tones.of(context).canvas;
     return paper
@@ -221,6 +262,7 @@ class SeatedCover extends StatelessWidget {
                 coverTitle(book.title),
                 size.width,
                 author: book.author,
+                cloth: face.cloth,
               )
             : RawImage(image: face.image, fit: BoxFit.fill),
       ),
@@ -228,8 +270,36 @@ class SeatedCover extends StatelessWidget {
   }
 }
 
+class FlyingCover extends StatelessWidget {
+  const FlyingCover(this.book, this.height, {this.tag, super.key});
+  final FrontBook book;
+  final double height;
+  final Object? tag;
+
+  @override
+  Widget build(BuildContext context) {
+    final cover = SeatedCover(book, height);
+    final name = tag;
+    if (name == null) return cover;
+    return Hero(
+      tag: name,
+      createRectTween: (begin, end) => RectTween(begin: begin, end: end),
+      flightShuttleBuilder: (_, _, _, _, _) =>
+          FittedBox(child: SeatedCover(book, 178)),
+      child: cover,
+    );
+  }
+}
+
 class CoverPile extends StatelessWidget {
-  const CoverPile(this.books, this.height, {this.step = 9, super.key});
+  const CoverPile(
+    this.books,
+    this.height, {
+    this.step = 9,
+    this.flight,
+    super.key,
+  });
+  final String? flight;
   final List<FrontBook> books;
   final double height, step;
 
@@ -252,7 +322,11 @@ class CoverPile extends StatelessWidget {
               start: i == 0 ? 0 : null,
               end: i == 0 ? null : step * (shown.length - 1 - i),
               bottom: 0,
-              child: SeatedCover(book, height * (1 - i * .09)),
+              child: FlyingCover(
+                book,
+                height * (1 - i * .09),
+                tag: flight == null ? null : (flight, i),
+              ),
             ),
         ],
       ),

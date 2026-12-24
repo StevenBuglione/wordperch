@@ -10,6 +10,7 @@ import 'home_sections.dart';
 import 'jackets.dart';
 import 'living_card.dart';
 import 'pieces.dart';
+import 'resume_ways.dart';
 
 enum LibrarySize { usual, tiny, empty }
 
@@ -18,8 +19,11 @@ class FrontHome extends StatelessWidget {
     this.size = LibrarySize.usual,
     this.moment = CatchUpMoment.away,
     this.scroll,
+    this.barStays = false,
+    this.second = false,
     super.key,
   });
+  final bool barStays, second;
   final LibrarySize size;
   final CatchUpMoment moment;
   final ScrollController? scroll;
@@ -32,8 +36,8 @@ class FrontHome extends StatelessWidget {
       SeatedPair([callWild, wallpaper]),
     ],
     LibrarySize.usual => [
-      const HomeOpening(riverGate),
-      const SizedBox(height: 30),
+      HomeOpening(riverGate, barStays: barStays, second: second),
+      SizedBox(height: barStays ? 20 : 30),
       LivingCard(moment),
       const SizedBox(height: 46),
       const NextInSeries(),
@@ -71,13 +75,21 @@ class FrontHome extends StatelessWidget {
 }
 
 class HomeOpening extends StatelessWidget {
-  const HomeOpening(this.book, {this.starting = false, super.key});
+  const HomeOpening(
+    this.book, {
+    this.starting = false,
+    this.barStays = false,
+    this.second = false,
+    super.key,
+  });
+  final bool barStays, second;
   final FrontBook book;
   final bool starting;
 
   @override
   Widget build(BuildContext context) {
-    final height = (displayOf(context).h * .355).clamp(220.0, 330.0);
+    final share = barStays ? .27 : .355;
+    final height = (displayOf(context).h * share).clamp(210.0, 330.0);
     final width = SeatedCover.measure(
       JacketScope.face(context, book),
       height,
@@ -85,9 +97,9 @@ class HomeOpening extends StatelessWidget {
     ).width;
     return Column(
       children: [
-        gap(12),
+        gap(barStays ? 6 : 12),
         CoverButton(book, height),
-        gap(20),
+        gap(barStays ? 14 : 20),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
           child: text(
@@ -113,17 +125,20 @@ class HomeOpening extends StatelessWidget {
             align: TextAlign.center,
           ),
         ),
-        gap(18),
+        gap(barStays ? 14 : 18),
         SizedBox(
           width: width < 210 ? 210 : width,
           child: Column(
             spacing: 14,
             children: [
               if (!starting) PlaceLine(book.percent),
-              ResumeButton(
-                starting ? 'Start reading' : 'Resume',
-                width: double.infinity,
-              ),
+              if (second)
+                const ResumeAndOther('Resume')
+              else
+                HoldToChoose(
+                  label: starting ? 'Start reading' : 'Resume',
+                  width: double.infinity,
+                ),
             ],
           ),
         ),

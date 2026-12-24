@@ -114,8 +114,10 @@ class ResumeButton extends StatelessWidget {
     this.icon = Icons.menu_book,
     this.width,
     this.height = 50,
+    this.hold,
     super.key,
   });
+  final VoidCallback? hold;
   final String label;
   final IconData? icon;
   final double? width;
@@ -156,6 +158,7 @@ class ResumeButton extends StatelessWidget {
         ),
       ),
       grow: false,
+      onLongPress: hold,
     );
   }
 }
