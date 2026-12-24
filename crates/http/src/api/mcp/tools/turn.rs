@@ -218,7 +218,8 @@ async fn run<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> 
             })
         }
         "read_conversation" => Box::pin(conversation(api, grant, &args)).await,
-        "list_pages" | "read_page" | "write_page" | "change_page" | "link_pages" | "undo_page_change" => {
+        "list_pages" | "read_page" | "write_page" | "change_page" | "link_pages" | "undo_page_change"
+        | "read_note_rules" | "change_note_rules" | "try_note_rules" | "keep_note_trial" => {
             Box::pin(pages::page_tool(api, grant, call.tool.name, &args)).await
         }
         name => Box::pin(book_tool(api, grant, name, &args)).await,

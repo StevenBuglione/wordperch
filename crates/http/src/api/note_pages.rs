@@ -22,6 +22,8 @@ use super::support::{private, private_json, query};
 use super::tidying::whole::{by_hand, offered};
 use crate::{Ports, Services};
 
+mod way;
+
 const LARGEST: usize = 4_000_000;
 
 #[derive(Debug, Clone)]
@@ -37,14 +39,16 @@ pub(super) enum Route {
     Undo(String),
     Journal(String),
     OnePage(String),
+    Way(way::Route),
 }
 
 impl Route {
     const fn writes(&self) -> bool {
-        matches!(
-            self,
-            Self::Create | Self::Delete(_) | Self::Change(_) | Self::Undo(_) | Self::OnePage(_)
-        )
+        match self {
+            Self::Create | Self::Delete(_) | Self::Change(_) | Self::Undo(_) | Self::OnePage(_) => true,
+            Self::Way(route) => route.writes(),
+            Self::Home | Self::List | Self::Page(_) | Self::History(_) | Self::Markdown(_) | Self::Journal(_) => false,
+        }
     }
 }
 
@@ -54,6 +58,9 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         return (method == Method::GET).then_some(Route::Home);
     }
     let rest = rest.strip_prefix('/')?;
+    if let Some(rest) = rest.strip_prefix("way") {
+        return way::route(method, rest).map(Route::Way);
+    }
     if let Some(change) = rest.strip_prefix("changes/") {
         let change = super::segment(change.strip_suffix("/undo")?)?;
         return (method == Method::POST).then_some(Route::Undo(change));
@@ -128,6 +135,7 @@ async fn answered<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: &Route
             Ok(ok(&personal(api, &call.parts, false, false, read).await?))
         }
         Route::OnePage(book) => one_page(api, call, book).await,
+        Route::Way(route) => way::answered(api, call, route).await,
     }
 }
 

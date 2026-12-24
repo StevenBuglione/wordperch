@@ -46,6 +46,10 @@ pub(super) struct Note {
     pub(super) scraps: Vec<String>,
     pub(super) quote: String,
     pub(super) links: Vec<String>,
+    #[serde(default)]
+    pub(super) cue: String,
+    #[serde(default)]
+    pub(super) name: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -72,6 +76,13 @@ pub(super) struct Ask {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub(super) struct Clash {
+    pub(super) older: String,
+    pub(super) newer: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct Answer {
     pub(super) about: About,
     pub(super) notes: Vec<Note>,
@@ -81,6 +92,8 @@ pub(super) struct Answer {
     pub(super) answers: Vec<Reply>,
     #[serde(default)]
     pub(super) ask: Option<Ask>,
+    #[serde(default)]
+    pub(super) clashes: Vec<Clash>,
 }
 
 pub(super) fn read(answer: &Value) -> Option<Answer> {

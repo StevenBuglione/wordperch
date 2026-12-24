@@ -33,12 +33,17 @@ fn a_providers_own(code: &str) -> Option<u16> {
 fn notebook(code: &str) -> Option<u16> {
     Some(match code {
         "notebook_written_by_reader" => 403,
-        "notebook_page_not_found" | "notebook_change_not_found" => 404,
+        "notebook_page_not_found" | "notebook_change_not_found" | "notebook_rule_not_found" | "notebook_no_trial" => {
+            404
+        }
         "notebook_changed"
         | "notebook_full"
         | "notebook_page_full"
         | "notebook_book_not_finished"
-        | "notebook_nothing_kept" => 409,
+        | "notebook_nothing_kept"
+        | "notebook_nothing_to_show"
+        | "notebook_not_seen_yet"
+        | "notebook_rules_full" => 409,
         "invalid_notebook" | "invalid_notebook_block" | "notebook_too_many_operations" | "notebook_place_required" => {
             422
         }

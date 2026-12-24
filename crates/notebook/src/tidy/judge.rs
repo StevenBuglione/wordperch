@@ -12,6 +12,7 @@ use super::facts::Facts;
 use super::quotes::{self, Found};
 use super::{replaceable, said};
 use crate::model::clip;
+use summary::summary;
 
 type Judged<T> = Result<T, &'static str>;
 
@@ -34,6 +35,8 @@ const NAMED_PAGE: usize = 110;
 
 mod questions;
 mod story;
+mod summary;
+mod their_way;
 
 struct Fit {
     at: usize,
@@ -198,7 +201,10 @@ pub(super) fn judged(packet: &Packet, answer: &Value) -> Judged<Option<Tidying>>
 
 impl Judge<'_> {
     fn never_misleads(&self, answer: &Answer) -> Judged<()> {
-        let notes = answer.notes.iter().flat_map(|note| [&note.title, &note.text]);
+        let notes = answer
+            .notes
+            .iter()
+            .flat_map(|note| [&note.title, &note.text, &note.cue, &note.name]);
         let story = answer.story.iter().flat_map(|story| [&story.title, &story.text]);
         let replies = answer.answers.iter().map(|reply| &reply.answer);
         let asked = answer.ask.iter().map(|ask| &ask.text);
@@ -475,6 +481,7 @@ impl Judge<'_> {
         let rewrites = old.filter(whole);
         sources.truncate(MOST_SOURCES);
         let mut words = Words::new("paragraph", fit.text);
+        words.fields = self.marks(note);
         words.sources = sources;
         self.write(target, words, &links, rewrites, fit.quote)
     }
@@ -510,7 +517,8 @@ impl Judge<'_> {
         let (spans, left) = linked(&words.text, &wanted);
         words.spans = spans;
         let mut last = if let Some(old) = rewrites {
-            words.fields = old.fields;
+            let marks = std::mem::replace(&mut words.fields, old.fields);
+            words.fields.extend(marks);
             self.steps.change(&target.page, &old.id, words);
             old.id
         } else {
@@ -539,6 +547,7 @@ impl Judge<'_> {
     }
 
     fn finish(self, answer: &Answer, answered: Option<&str>, told: bool, asked: bool) -> Judged<Option<Tidying>> {
+        let clashes = self.clashes(answer);
         let steps = self.steps.finish(self.first.as_deref());
         if steps.is_empty() {
             return self.dropped.first().map_or(Ok(None), |code| Err(*code));
@@ -554,6 +563,7 @@ impl Judge<'_> {
             },
         );
         Ok(Some(Tidying {
+            clashes,
             edits: Edits {
                 operation: self.packet.operation.clone(),
                 origin: NotePageChangeOrigin::Tidy,
@@ -566,29 +576,5 @@ impl Judge<'_> {
             asked,
             dropped: self.dropped,
         }))
-    }
-}
-
-fn counted(count: usize, one: &str, more: &str) -> Option<String> {
-    match count {
-        0 => None,
-        1 => Some(one.to_owned()),
-        _ => Some(more.replace('#', &count.to_string())),
-    }
-}
-
-fn summary(made: usize, added_to: usize, answered: usize, told: bool) -> String {
-    let parts = [
-        counted(made, "made a page", "made # pages"),
-        counted(added_to, "added to a page", "added to # pages"),
-        counted(answered, "answered a question", "answered # questions"),
-        told.then(|| "brought the story up to date".to_owned()),
-    ];
-    let mut parts: Vec<String> = parts.into_iter().flatten().collect();
-    let last = parts.pop().unwrap_or_else(|| "tidied your notes".to_owned());
-    if parts.is_empty() {
-        format!("WordPerch {last}.")
-    } else {
-        format!("WordPerch {} and {last}.", parts.join(", "))
     }
 }

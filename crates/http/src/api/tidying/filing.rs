@@ -13,7 +13,7 @@ use wordperch_intelligence_api::tasks::problems::{NOTES_CHANGED, NOTES_FULL, NOT
 use wordperch_intelligence_api::tasks::store::Start;
 use wordperch_intelligence_api::threads::Threads as _;
 use wordperch_jobs_api::{Queue as _, Run};
-use wordperch_notebook_api::{Asking, Notebook as _, Packet, Place, Tidied, Tidying, Whole};
+use wordperch_notebook_api::{Asking, Goal, Notebook as _, Packet, Place, Reworked, Tidied, Tidying, Trying, Whole};
 use wordperch_providers_api::task::Written;
 use wordperch_store::{Error, Result};
 
@@ -28,14 +28,26 @@ use crate::{Ports, Services};
 pub(super) const PRIVATE: &str = "intelligence_book_private";
 const CHANGED: &str = "intelligence_conflict";
 pub(super) const ON_ONE_PAGE: &str = "One page for";
+const A_RULE: &str = "Trying a rule on";
+const A_LAYOUT: &str = "Trying a layout on";
 
 pub(super) enum Work {
     Tidy(Packet),
     Whole(Whole),
+    Trial(Trying),
+}
+
+enum Judged {
+    Notes(Tidying),
+    Lines(Vec<Reworked>),
 }
 
 pub(super) fn whole_book(heading: &str) -> bool {
     heading.starts_with(ON_ONE_PAGE)
+}
+
+pub(super) fn a_trial(heading: &str) -> bool {
+    heading.starts_with(A_RULE) || heading.starts_with(A_LAYOUT)
 }
 
 impl Work {
@@ -43,6 +55,7 @@ impl Work {
         match self {
             Self::Tidy(packet) => &packet.book,
             Self::Whole(whole) => &whole.book,
+            Self::Trial(trying) => &trying.book,
         }
     }
 
@@ -50,6 +63,7 @@ impl Work {
         match self {
             Self::Tidy(packet) => &packet.operation,
             Self::Whole(whole) => &whole.operation,
+            Self::Trial(trying) => &trying.operation,
         }
     }
 
@@ -57,6 +71,7 @@ impl Work {
         match &mut self {
             Self::Tidy(packet) => packet.operation = id,
             Self::Whole(whole) => whole.operation = id,
+            Self::Trial(trying) => trying.operation = id,
         }
         self
     }
@@ -65,6 +80,13 @@ impl Work {
         match self {
             Self::Tidy(packet) => format!("{} on {}", super::TITLE, packet.title),
             Self::Whole(whole) => format!("{ON_ONE_PAGE} {}", whole.title),
+            Self::Trial(trying) => {
+                let what = match trying.goal {
+                    Goal::Rule(_) => A_RULE,
+                    Goal::Layout(_) => A_LAYOUT,
+                };
+                format!("{what} {}", trying.page.title)
+            }
         }
     }
 
@@ -72,6 +94,7 @@ impl Work {
         match self {
             Self::Tidy(packet) => &packet.title,
             Self::Whole(whole) => &whole.title,
+            Self::Trial(trying) => &trying.title,
         }
     }
 
@@ -79,6 +102,14 @@ impl Work {
         match self {
             Self::Tidy(packet) => &packet.place,
             Self::Whole(whole) => &whole.place,
+            Self::Trial(trying) => &trying.place,
+        }
+    }
+
+    fn tried(&self) -> Option<(String, i64)> {
+        match self {
+            Self::Trial(trying) => Some((trying.page.id.clone(), trying.page.revision)),
+            Self::Tidy(_) | Self::Whole(_) => None,
         }
     }
 
@@ -86,6 +117,7 @@ impl Work {
         match self {
             Self::Tidy(_) => "tidied_notes",
             Self::Whole(_) => "whole_book",
+            Self::Trial(_) => "one_page_tried",
         }
     }
 
@@ -93,20 +125,31 @@ impl Work {
         match self {
             Self::Tidy(packet) => S::Notebook::asking(packet),
             Self::Whole(whole) => S::Notebook::asking_whole(whole),
+            Self::Trial(trying) => S::Notebook::asking_trial(trying),
         }
     }
 
-    fn judged<S: Services>(&self, answer: &Value) -> std::result::Result<Option<Tidying>, &'static str> {
-        match self {
-            Self::Tidy(packet) => S::Notebook::judged(packet, answer),
-            Self::Whole(whole) => S::Notebook::judged_whole(whole, answer),
-        }
+    fn judged<S: Services>(&self, answer: &Value) -> std::result::Result<Option<Judged>, &'static str> {
+        let notes = match self {
+            Self::Tidy(packet) => S::Notebook::judged(packet, answer)?,
+            Self::Whole(whole) => S::Notebook::judged_whole(whole, answer)?,
+            Self::Trial(trying) => {
+                return S::Notebook::judged_trial(trying, answer).map(|lines| Some(Judged::Lines(lines)));
+            }
+        };
+        Ok(notes.map(Judged::Notes))
     }
 
-    fn save<S: Services>(&self, db: &Connection, reader: &str, written: &Tidying, now: i64) -> Result<Tidied> {
-        match self {
-            Self::Tidy(packet) => S::Notebook::tidy::<Ports<S>>(db, reader, packet, written, now),
-            Self::Whole(whole) => S::Notebook::save_whole::<Ports<S>>(db, reader, whole, written, now),
+    fn save<S: Services>(&self, db: &Connection, reader: &str, written: &Judged, now: i64) -> Result<Tidied> {
+        match (self, written) {
+            (Self::Tidy(packet), Judged::Notes(notes)) => S::Notebook::tidy::<Ports<S>>(db, reader, packet, notes, now),
+            (Self::Whole(whole), Judged::Notes(notes)) => {
+                S::Notebook::save_whole::<Ports<S>>(db, reader, whole, notes, now)
+            }
+            (Self::Trial(trying), Judged::Lines(lines)) => {
+                S::Notebook::save_trial::<Ports<S>>(db, reader, trying, lines, None, now)
+            }
+            _ => Err(Error::Internal("an answer was judged as something else")),
         }
     }
 }
@@ -191,10 +234,17 @@ pub(super) async fn filed<S: Services>(
         tracing::info!(code, "The model's notes could not be used");
         Error::Failure(NOTES_UNUSABLE)
     })?;
-    let Some(tidying) = judged else {
+    let Some(written) = judged else {
         return Ok(());
     };
+    if let Judged::Notes(tidying) = &written
+        && !tidying.dropped.is_empty()
+    {
+        let (count, codes) = (tidying.dropped.len(), tidying.dropped.join(" "));
+        tracing::info!(count, codes, "Some of the model's notes were left out");
+    }
     let (user, run) = (reader.to_owned(), run.cloned());
+    let tried = work.tried();
     let done = api
         .db(move |store| {
             store.write(|tx| {
@@ -209,7 +259,7 @@ pub(super) async fn filed<S: Services>(
                 if run.is_some() && !keeps_notes::<S>(tx, &user)? {
                     return Ok(Tidied::Refused(NOTES_CHANGED));
                 }
-                let tidied = work.save::<S>(tx, &user, &tidying, now * 1_000)?;
+                let tidied = work.save::<S>(tx, &user, &written, now * 1_000)?;
                 if let Some(run) = &run {
                     S::Jobs::finish(tx, run, "done", None, now)?;
                 }
@@ -221,6 +271,10 @@ pub(super) async fn filed<S: Services>(
         Tidied::Applied(applied) => {
             let pages = applied.change.pages.iter().map(|at| (at.page.clone(), at.revision));
             api.pages_changed(reader, Some(&applied.change.id), pages.collect());
+            Ok(())
+        }
+        Tidied::Shown => {
+            api.pages_changed(reader, None, tried.into_iter().collect());
             Ok(())
         }
         Tidied::Refused(code) => Err(shown(code)),

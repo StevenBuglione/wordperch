@@ -19,6 +19,7 @@ use super::{KIND, QUIET, round, spawn};
 use crate::{Ports, Services, Tested};
 
 mod limits;
+mod trial;
 mod tries;
 mod whole;
 

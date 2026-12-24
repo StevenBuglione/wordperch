@@ -31,6 +31,8 @@ mod replaying;
 mod tidying;
 #[path = "notebook/undoing.rs"]
 mod undoing;
+#[path = "notebook/way.rs"]
+mod way;
 #[path = "notebook/whole.rs"]
 mod whole;
 #[path = "notebook/wording.rs"]

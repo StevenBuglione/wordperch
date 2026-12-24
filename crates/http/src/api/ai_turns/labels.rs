@@ -62,6 +62,10 @@ pub(super) fn label<S: Services>(event: &ToolEvent) -> String {
         "change_page" => about("Writing on", "Wrote on", "your page"),
         "link_pages" => about("Linking", "Linked", "two pages"),
         "undo_page_change" => either("Undoing the last change", "Undid the last change"),
+        "read_note_rules" => about("Looking at", "Looked at", "how your notes are kept"),
+        "change_note_rules" => about("Changing", "Changed", "how your notes are kept"),
+        "try_note_rules" => about("Trying it", "Tried it", "on one of your pages"),
+        "keep_note_trial" => either("Doing what you answered", "Did what you answered"),
         PASSAGE_TOOL => about("Reading", "Read", "the passage"),
         other => S::McpTools::turn_title(other).to_owned(),
     }

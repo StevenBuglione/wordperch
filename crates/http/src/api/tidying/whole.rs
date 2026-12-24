@@ -135,7 +135,7 @@ fn under_way(tasks: &[Task], book: &str) -> Option<Task> {
     tasks.iter().find(ours).cloned()
 }
 
-fn begin<S: Services>(api: &Arc<Api<S>>, reader: &str, work: Work) -> std::result::Result<Task, Stop> {
+pub(super) fn begin<S: Services>(api: &Arc<Api<S>>, reader: &str, work: Work) -> std::result::Result<Task, Stop> {
     let tasks = Arc::clone(api.threads()?.tasks());
     let id = work.operation().to_owned();
     let handle = tasks.start(starting(reader, &id, work.book(), work.heading(), Status::Queued))?;
@@ -143,7 +143,7 @@ fn begin<S: Services>(api: &Arc<Api<S>>, reader: &str, work: Work) -> std::resul
     tokio::spawn(async move {
         let written = written(&api, &handle, &user, work);
         if let Err(error) = running.run(&handle, written).await {
-            tracing::info!(%error, "Putting a book on one page stopped");
+            tracing::info!(%error, "Writing in the notebook stopped");
         }
     });
     Ok(tasks.get(reader, &id)?.ok_or(Error::Failure("ai_task_not_found"))?)

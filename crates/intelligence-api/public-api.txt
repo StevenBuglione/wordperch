@@ -252,6 +252,9 @@ rules::names::impl NameIndex::fn kind (& self , name : & str) -> & 'static str
 rules::names::impl NameIndex::fn new (passages : & [Passage]) -> Self
 rules::page_talk::fn answers_about_writing (asked : & str , question : & str , said : & str) -> bool
 rules::page_talk::fn asks_to_write (said : & str) -> bool
+rules::page_talk::fn says_how_notes_are_kept (said : & str) -> bool
+rules::page_talk::fn says_yes (question : & str , said : & str) -> bool
+rules::page_talk::fn settles_how_notes_are_kept (asked : & str , question : & str , said : & str) -> bool
 rules::page_talk::fn writes_on_a_page (said : & str) -> bool
 rules::pages::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct ChapterSize { pub number : i32 , pub from : usize , pub size : usize , }
 rules::pages::# [derive (Debug , Clone , Default)] pub struct Pages { starts : Vec < usize > , chapters : BTreeMap < i32 , ChapterSize > , whole : usize , }

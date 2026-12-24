@@ -10,7 +10,7 @@ use crate::tidying::{first_answer, packet, scrap, session, tidy};
 
 const FINISHED: i64 = 1_800_000_500;
 
-fn whole(bench: &Bench) -> Option<Whole> {
+pub(crate) fn whole(bench: &Bench) -> Option<Whole> {
     Notebook::whole::<Shelf>(&bench.db, "ann", "tide", FINISHED).unwrap()
 }
 
@@ -43,11 +43,12 @@ fn put(bench: &Bench, whole: &Whole, answer: &Value) -> Result<NotePageChange, &
     let written = Notebook::judged_whole(whole, answer)?.ok_or("nothing")?;
     match Notebook::save_whole::<Shelf>(&bench.db, "ann", whole, &written, bench.now()).unwrap() {
         Tidied::Applied(applied) => Ok(applied.change),
+        Tidied::Shown => Err("only shown"),
         Tidied::Refused(code) => Err(code),
     }
 }
 
-fn finished() -> Bench {
+pub(crate) fn finished() -> Bench {
     let bench = session();
     bench.reach("tide", 4, 900);
     bench

@@ -24,13 +24,20 @@ macro notebook_contract
 pub use change :: { Applied , Draft , Edits , NewPage , Operation , Outcome , PageEdit , Place , Step } ;
 pub use ports :: { Asked , NotedBook , Ports , Spot } ;
 pub use tidy :: { Asking , Excerpt , KnownBlock , KnownPage , OpenQuestion , Packet , Passage , Reading , StorySoFar , Tidied , Tidying , } ;
+pub use way :: { Eyes , Goal , Keeper , KeptRule , LAYOUTS , PLAIN , Reworked , RuleWish , Trying } ;
 pub use whole :: { ElsewhereNote , KeptNote , Whole } ;
 pub use writing :: { Beside , Line , LineKind , Tweak , Wish , Writing } ;
 trait Notebook< D : Db >
+trait Notebook< D : Db >::fn add_rule < P : Ports < D > > (db : & D :: Conn , reader : & str , rule : & RuleWish , now : i64) -> Result < String , D :: Failure >
 trait Notebook< D : Db >::fn answer (db : & D :: Conn , reader : & str , applied : & Applied) -> Result < NotePageChanged , D :: Failure >
 trait Notebook< D : Db >::fn apply < P : Ports < D > > (db : & D :: Conn , reader : & str , edits : & Edits , now : i64) -> Result < Outcome , D :: Failure >
 trait Notebook< D : Db >::fn asking (packet : & Packet) -> Asking
+trait Notebook< D : Db >::fn asking_trial (trying : & Trying) -> Asking
 trait Notebook< D : Db >::fn asking_whole (whole : & Whole) -> Asking
+trait Notebook< D : Db >::fn begin_trial (db : & D :: Conn , reader : & str , trying : & Trying , now : i64) -> Result < () , D :: Failure >
+trait Notebook< D : Db >::fn begun_trial (db : & D :: Conn , reader : & str , operation : & str) -> Result < Option < (String , Goal) > , D :: Failure >
+trait Notebook< D : Db >::fn change_rule < P : Ports < D > > (db : & D :: Conn , reader : & str , id : & str , rule : & RuleWish , now : i64 ,) -> Result < () , D :: Failure >
+trait Notebook< D : Db >::fn choose_layout (db : & D :: Conn , reader : & str , layout : & str , now : i64) -> Result < () , D :: Failure >
 trait Notebook< D : Db >::fn drafted < P : Ports < D > > (db : & D :: Conn , reader : & str , writing : & Writing) -> Result < Edits , D :: Failure >
 trait Notebook< D : Db >::fn export < P : Ports < D > > (db : & D :: Conn , reader : & str , book : Option < & str >) -> Result < Value , D :: Failure >
 trait Notebook< D : Db >::fn exported_markdown < P : Ports < D > > (db : & D :: Conn , reader : & str , book : Option < & str > ,) -> Result < Vec < Markdown > , D :: Failure >
@@ -39,17 +46,25 @@ trait Notebook< D : Db >::fn history (db : & D :: Conn , reader : & str , page :
 trait Notebook< D : Db >::fn home < P : Ports < D > > (db : & D :: Conn , reader : & str , now : i64) -> Result < NotebookHome , D :: Failure >
 trait Notebook< D : Db >::fn journal < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , before : Option < & str > ,) -> Result < BookJournal , D :: Failure >
 trait Notebook< D : Db >::fn judged (packet : & Packet , answer : & Value) -> Result < Option < Tidying > , & 'static str >
+trait Notebook< D : Db >::fn judged_trial (trying : & Trying , answer : & Value) -> Result < Vec < Reworked > , & 'static str >
 trait Notebook< D : Db >::fn judged_whole (whole : & Whole , answer : & Value) -> Result < Option < Tidying > , & 'static str >
+trait Notebook< D : Db >::fn keep_trial < P : Ports < D > > (db : & D :: Conn , reader : & str , by : Keeper < '_ > , now : i64 ,) -> Result < Option < Applied > , D :: Failure >
 trait Notebook< D : Db >::fn last_written (db : & D :: Conn , reader : & str , page : Option < & str > , since : i64) -> Result < Option < String > , D :: Failure >
+trait Notebook< D : Db >::fn leave_trial (db : & D :: Conn , reader : & str) -> Result < () , D :: Failure >
 trait Notebook< D : Db >::fn markdown < P : Ports < D > > (db : & D :: Conn , reader : & str , page : & str) -> Result < Markdown , D :: Failure >
 trait Notebook< D : Db >::fn new_scraps < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , now : i64) -> Result < Vec < NoteScrap > , D :: Failure >
 trait Notebook< D : Db >::fn packet < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , now : i64) -> Result < Option < Packet > , D :: Failure >
 trait Notebook< D : Db >::fn page (db : & D :: Conn , reader : & str , page : & str) -> Result < NotePage , D :: Failure >
 trait Notebook< D : Db >::fn pages < P : Ports < D > > (db : & D :: Conn , reader : & str , search : & Search) -> Result < NotePages , D :: Failure >
 trait Notebook< D : Db >::fn readable < P : Ports < D > > (db : & D :: Conn , reader : & str , page : & str) -> Result < NotePage , D :: Failure >
+trait Notebook< D : Db >::fn remove_rule (db : & D :: Conn , reader : & str , id : & str) -> Result < () , D :: Failure >
 trait Notebook< D : Db >::fn restore (db : & D :: Conn , reader : & str , exported : & Value) -> Result < Restored , D :: Failure >
+trait Notebook< D : Db >::fn save_trial < P : Ports < D > > (db : & D :: Conn , reader : & str , trying : & Trying , lines : & [Reworked] , turn : Option < & str > , now : i64 ,) -> Result < Tidied , D :: Failure >
 trait Notebook< D : Db >::fn save_whole < P : Ports < D > > (db : & D :: Conn , reader : & str , whole : & Whole , written : & Tidying , now : i64 ,) -> Result < Tidied , D :: Failure >
 trait Notebook< D : Db >::fn scraps < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str) -> Result < Vec < NoteScrap > , D :: Failure >
 trait Notebook< D : Db >::fn tidy < P : Ports < D > > (db : & D :: Conn , reader : & str , packet : & Packet , tidying : & Tidying , now : i64 ,) -> Result < Tidied , D :: Failure >
+trait Notebook< D : Db >::fn trial_lines (trying : & Trying) -> Vec < String >
+trait Notebook< D : Db >::fn trying < P : Ports < D > > (db : & D :: Conn , reader : & str , page : & str , goal : & Goal , operation : & str ,) -> Result < Trying , D :: Failure >
 trait Notebook< D : Db >::fn undo (db : & D :: Conn , reader : & str , change : & str , now : i64) -> Result < NotePageUndone , D :: Failure >
+trait Notebook< D : Db >::fn way < P : Ports < D > > (db : & D :: Conn , reader : & str , eyes : Eyes) -> Result < NotebookWay , D :: Failure >
 trait Notebook< D : Db >::fn whole < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , finished : i64) -> Result < Option < Whole > , D :: Failure >

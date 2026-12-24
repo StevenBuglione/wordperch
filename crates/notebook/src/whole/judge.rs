@@ -385,6 +385,7 @@ impl<'a> Judge<'a> {
             considered: Vec::new(),
             about: answer.about.name().to_owned(),
             asked: false,
+            clashes: Vec::new(),
             dropped: Vec::new(),
         })
     }
