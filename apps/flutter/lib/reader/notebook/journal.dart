@@ -59,7 +59,7 @@ class _JournalPageState extends State<JournalPage> {
   final _older = <Journal>[];
   late final making = WholeMaking(shelf.session, id);
   CatalogBook? found;
-  bool reading = false;
+  bool reading = false, finished = false;
 
   String get id => widget.book.book;
   NotesShelf get shelf => widget.shelf;
@@ -69,11 +69,19 @@ class _JournalPageState extends State<JournalPage> {
     super.initState();
     unawaited(shelf.openJournal(id));
     unawaited(_find());
+    unawaited(_ended());
   }
 
   Future<void> _find() async {
     final book = await widget.doors.book(id);
     if (mounted) setState(() => found = book);
+  }
+
+  Future<void> _ended() async {
+    try {
+      final marks = await shelf.session.browse.marks(id);
+      if (mounted) setState(() => finished = marks['finished'] == true);
+    } on ApiFailure catch (_) {}
   }
 
   @override
@@ -91,8 +99,8 @@ class _JournalPageState extends State<JournalPage> {
   }
 
   int? get here {
+    if (finished) return null;
     final book = found;
-    if (book?.status == 'finished') return null;
     final spot = shelf.session.readingSpot.value;
     if (spot != null && spot.book.id == id) return spot.chapter;
     if (book == null || book.percent >= 100) return null;
