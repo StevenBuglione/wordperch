@@ -244,6 +244,8 @@ void main() {
       }
     });
 
+    var chosen = 0;
+    setUp(() => chosen = 2);
     Future<bool> leave(Object? state, _Phone phone) {
       final api = serve((_, _, _) => state, jar: jar);
       return leaveIfSignedOutRemotely(
@@ -251,6 +253,7 @@ void main() {
         store: () => store,
         files: () => files,
         door: AdminDoor(api, biometrics: phone),
+        adding: () async => chosen = 0,
       );
     }
 
@@ -260,6 +263,7 @@ void main() {
       phone.secrets[name] = 'secret';
       expect(await leave({'state': 'signed_out_remotely'}, phone), isTrue);
       expect(files.data, isEmpty);
+      expect(chosen, 0);
       expect(jsonDecode(store.data['saved.books']!), isEmpty);
       expect(phone.secrets, isEmpty);
       expect(jar.cleared, isTrue);
@@ -272,6 +276,7 @@ void main() {
         (503, 'busy'),
       ]) {
         expect(await leave(state, _Phone()), isFalse);
+        expect(chosen, 2);
       }
       expect(files.data.length, 4);
       expect(jar.cleared, isFalse);

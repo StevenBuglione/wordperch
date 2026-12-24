@@ -133,6 +133,20 @@ pub struct CatalogProgress {
     pub total: i64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[wire(description = "Why some of the reader's books may be missing for now.")]
+pub enum Arriving {
+    #[wire(description = "Its books are on their way.")]
+    #[serde(rename = "loading")]
+    Loading,
+    #[wire(description = "It didn't answer in time. The server asks again when the reader looks again.")]
+    #[serde(rename = "slow")]
+    Slow,
+    #[wire(description = "It answered with something the server can't use.")]
+    #[serde(rename = "failed")]
+    Failed,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LendInput {
@@ -318,6 +332,16 @@ pub struct Shelf {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub syncing: Option<CatalogProgress>,
+    #[wire(
+        description = "Set while a library of the reader's hasn't sent all its books yet or isn't answering, so an empty list isn't an empty library."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub arriving: Option<Arriving>,
+    #[wire(description = "The libraries `arriving` is about, by name. Left out when the reader has only one library.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub arriving_from: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

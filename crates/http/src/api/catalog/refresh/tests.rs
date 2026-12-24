@@ -84,3 +84,20 @@ fn an_old_sync_is_queued_again_once() {
     assert!(!again("third"));
     assert_eq!(library.jobs(), ["running", "second"]);
 }
+
+#[test]
+fn a_library_that_did_not_answer_may_be_asked_sooner_than_one_that_answered_wrongly() {
+    let library = Library::syncing();
+    let due_after = |failure: &str| {
+        library
+            .db
+            .execute_batch(&format!(
+                "UPDATE catalog_sync SET started_at={}, failure='{failure}'; UPDATE server_job SET state='failed';",
+                NOW - 10
+            ))
+            .unwrap();
+        due::<Tested>(&library.db, &asked()).unwrap()
+    };
+    assert!(due_after("upstream_unavailable"));
+    assert!(!due_after("upstream_contract"));
+}

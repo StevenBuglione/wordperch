@@ -1,6 +1,6 @@
 # Working on several items at once
 
-This guide lets several agents, in any coding harness, or people work in parallel without stepping on each other. It uses five tools:
+This guide lets several agents, in any coding harness, or people work in parallel without stepping on each other. It uses six tools:
 
 | Tool | What it does |
 | --- | --- |
@@ -8,6 +8,7 @@ This guide lets several agents, in any coding harness, or people work in paralle
 | [`tools/dev/task`](../../tools/dev/task) | Gives each backlog item its own worktree and branch, and can claim the issue on the board |
 | [`tools/dev/lock`](../../tools/dev/lock) | Serializes shared devices and machines across every worktree |
 | [`tools/dev/remote`](../../tools/dev/remote) | Sends a build or check to another machine in your private inventory |
+| [`tools/dev/look`](phone-screens.md) | Gives each worktree an Android phone to look at, on whichever machine has room |
 | [`tools/release/household-detached`](../../tools/release/household-detached) | Runs a household release in the background from its own clone |
 
 The rules in [AGENTS.md](../../AGENTS.md) still apply to every task: Conventional Commits, the checks for the area, and publishing each finished task to `main`.

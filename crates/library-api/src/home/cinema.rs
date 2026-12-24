@@ -1,3 +1,4 @@
+use crate::catalog::sync::Arriving;
 use crate::notebook::Entry;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -192,6 +193,10 @@ pub struct Home {
     pub highlight: Option<BroughtBack>,
     pub library_offline: bool,
     pub no_library: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub arriving: Option<Arriving>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub arriving_from: Vec<String>,
 }
 
 impl Home {

@@ -314,7 +314,13 @@ class _FrontHomeState extends State<FrontHome> {
         ),
         children: home.hasBooks
             ? [
-                if (home.offline) _offline(context),
+                if (home.offline)
+                  _offline(context)
+                else if (session.arriving case final late?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: LateLine(late),
+                  ),
                 if (home.featured case final book?)
                   HomeOpening(
                     session,
@@ -327,7 +333,7 @@ class _FrontHomeState extends State<FrontHome> {
                 for (final section in _sections(context))
                   _spacesItself(section) ? section : _spaced(section),
               ]
-            : [EmptyShelf(session)],
+            : [EmptyShelf(session, arriving: session.arriving)],
       ),
     ),
   );

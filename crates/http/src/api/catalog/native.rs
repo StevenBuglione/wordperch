@@ -62,6 +62,7 @@ pub(super) async fn open<S: Services>(
         look_at_covers(api, &reader.grant.id, &sections).await;
     }
     Ok(Upstream {
+        missed: Vec::new(),
         source: reader.clone(),
         others: Vec::new(),
         kavita: S::KavitaClient::local(snapshot),

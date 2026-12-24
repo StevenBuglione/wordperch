@@ -79,6 +79,7 @@ catalog::states::trait States< D : Db >::fn section_words (db : & D :: Conn , ed
 catalog::states::trait States< D : Db >::fn series_changed_at (db : & D :: Conn , connection : & str , series : & str) -> Result < Option < String > , D :: Error >
 catalog::states::trait States< D : Db >::fn started < S : std :: hash :: BuildHasher > (states : & HashMap < String , BookState , S > , order : & [String]) -> Vec < String >
 catalog::states::trait States< D : Db >::fn summaries (db : & D :: Conn , principal : & str , books : & [String]) -> Result < HashMap < String , Summary > , D :: Error >
+catalog::sync::# [derive (Debug , Clone , Copy , PartialEq , Eq , PartialOrd , Ord , Serialize)] # [serde (rename_all = "lowercase")] pub enum Arriving { Loading , Slow , Failed , }
 catalog::sync::# [derive (Debug , Clone , Copy)] pub struct Finish < 'a > { pub principal : & 'a str , pub connection : & 'a str , pub generation : i64 , pub restricted : bool , pub libraries : & 'a [String] , }
 catalog::sync::# [derive (Debug , Clone , PartialEq , Eq)] pub struct SyncState { pub started_at : i64 , pub finished_at : Option < i64 > , pub series_total : i64 , pub series_done : i64 , pub failure : Option < String > , pub limit : Option < AgeLimit > , }
 catalog::sync::impl SyncState::fn running (& self) -> bool
