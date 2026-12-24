@@ -9809,7 +9809,7 @@
       },
       "put": {
         "operationId": "setAdminVoice",
-        "description": "Connects a live voice service the owner runs or pays for. It takes realtime JSON events over a WebSocket. The server opens a session first, with no book and no sound, and saves nothing if that fails.",
+        "description": "Connects a live voice service the owner runs or pays for. It takes realtime JSON events over a WebSocket. The server opens a session first, with no book and no sound, and saves nothing if that fails. Answers 409 while the plugin for voice services isn't installed and on.",
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceServiceChange"}}}
@@ -9822,6 +9822,7 @@
           "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
