@@ -32,7 +32,7 @@ fn the_probe_fixture_manifest_writes_as_before() {
 
 #[test]
 fn every_rule_has_its_words() {
-    let json = r#"{"id":"Bad","name":" ","version":"1.0","api":2,"apiMinor":4,
+    let json = r#"{"id":"Bad","name":" ","version":"1.0","api":2,"apiMinor":5,
         "description":"DESCRIPTION","permissions":["storage","storage","network:localhost","events:book.read","disk"],
         "settings":[{"key":"Key","label":""},{"key":"Key","label":"ok"}]}"#
         .replace("DESCRIPTION", &"d".repeat(401));
@@ -42,7 +42,7 @@ fn every_rule_has_its_words() {
             "id must be lowercase words separated by dots or dashes",
             "name must be 1 to 60 characters",
             "version must be semantic, such as 1.2.0",
-            "built for plugin API 2.4; this server provides 2.3",
+            "built for plugin API 2.5; this server provides 2.4",
             "description is limited to 400 characters",
             "unknown permission 'network:localhost'",
             "unknown permission 'events:book.read'",
@@ -69,7 +69,7 @@ fn the_kit_refuses_unknown_missing_and_mistyped_fields() {
     assert_eq!(
         check(unknown).1.problems,
         [
-            "unknown fields 'color', 'icon'; the fields are id, name, version, api, apiMinor, description, author, permissions, settings, provides, service, data, reads, harness, voice, music, backupStorage"
+            "unknown fields 'color', 'icon'; the fields are id, name, version, api, apiMinor, description, author, permissions, settings, provides, service, data, reads, harness, voice, music, folders, backupStorage"
         ]
     );
     assert_eq!(
@@ -203,6 +203,26 @@ fn a_plugin_says_which_contract_service_and_data_it_uses() {
 }
 
 #[test]
+fn a_picked_voice_in_a_terminals_files_needs_a_newer_host() {
+    let shipped = include_str!("../../../harnesses/antigravity/plugin.json");
+    assert_eq!(problems(shipped), Vec::<String>::new());
+    let changed = |change: fn(&mut serde_json::Value)| {
+        let mut json: serde_json::Value = serde_json::from_str(shipped).unwrap();
+        change(&mut json);
+        problems(&json.to_string())
+    };
+    let older = changed(|m| m["apiMinor"] = serde_json::json!(3));
+    let needed = "$voice in harness.terminal.files needs \"apiMinor\": 4";
+    assert!(older.iter().any(|problem| problem == needed), "{older:?}");
+    let silent = changed(|m| {
+        let settings = &mut m["harness"]["terminal"]["files"][".gemini/antigravity-cli/settings.json"];
+        settings["voice"].as_object_mut().unwrap().remove("voice");
+    });
+    assert_eq!(silent.len(), 1, "{silent:?}");
+    assert!(silent[0].starts_with("harness.voices needs $voice"), "{silent:?}");
+}
+
+#[test]
 fn a_harness_names_its_program_and_messages_and_asks_for_nothing_else() {
     let manifest = |change: fn(&mut serde_json::Value)| {
         let mut json = serde_json::json!({"id": "home.assistant", "name": "Assistant", "version": "1.0.0", "api": 2,
@@ -231,6 +251,21 @@ fn a_harness_names_its_program_and_messages_and_asks_for_nothing_else() {
         }),
         Vec::<String>::new()
     );
+    let allowing = |minor: i32| {
+        manifest(match minor {
+            4 => |m| {
+                m["apiMinor"] = serde_json::json!(4);
+                m["harness"]["task"]["protocol"] =
+                    serde_json::json!({"kind": "LINES", "lines": [{"id": "$allowance"}]});
+            },
+            _ => |m| {
+                m["harness"]["task"]["protocol"] =
+                    serde_json::json!({"kind": "LINES", "lines": [{"id": "$allowance"}]});
+            },
+        })
+    };
+    assert_eq!(allowing(4), Vec::<String>::new());
+    assert_eq!(allowing(1), ["$allowance in a harness protocol needs \"apiMinor\": 4"]);
     assert_eq!(
         manifest(|m| {
             m["apiMinor"] = serde_json::json!(3);
@@ -256,7 +291,7 @@ fn a_harness_names_its_program_and_messages_and_asks_for_nothing_else() {
     assert_eq!(
         manifest(|m| m["harness"]["task"]["protocol"] = serde_json::json!({"kind": "LINES", "lines": [{"id": "$all"}]})),
         [
-            "harness.task.protocol.lines[0] has an unknown placeholder '$all'; use $text, $number, $id, $refusal, $action, $function, $toolsUrl or $toolsToken"
+            "harness.task.protocol.lines[0] has an unknown placeholder '$all'; use $text, $number, $id, $refusal, $allowance, $action, $function, $toolsUrl or $toolsToken"
         ]
     );
 }
@@ -320,7 +355,7 @@ fn a_music_plugin_can_ask_for_nothing_that_tells_what_is_read() {
     };
     let fine = json!(["network:service", "network:music.example.com", "storage"]);
     assert_eq!(changed("permissions", fine), Vec::<String>::new());
-    let refused = "a music plugin asks for 'storage' and 'network:' permissions only, and provides nothing else, because it never learns what is read";
+    let refused = "a music plugin asks for 'storage', 'folders:read' and 'network:' permissions only, and provides nothing else, because it never learns what is read";
     for permission in [
         "library:read",
         "text:read",
@@ -340,6 +375,46 @@ fn a_music_plugin_can_ask_for_nothing_that_tells_what_is_read() {
         let both = json!([{"contract": "background-music", "version": 1}, {"contract": contract, "version": 1}]);
         assert!(changed("provides", both).iter().any(|one| one == refused), "{contract}");
     }
+}
+
+#[test]
+fn folders_are_asked_for_with_the_words_the_owner_reads() {
+    let manifest = |minor: u32, permissions: &str, folders: &str| {
+        format!(
+            r#"{{"id":"my-files","name":"Files","version":"1.0.0","api":2,"apiMinor":{minor},
+            "permissions":[{permissions}],"folders":{folders}}}"#
+        )
+    };
+    let label = r#"{"label":"Photo folders","help":"Choose where your photos are."}"#;
+    assert_eq!(problems(&manifest(4, r#""folders:read""#, label)), [""; 0]);
+    for (minor, permissions, folders, told) in [
+        (
+            3,
+            r#""folders:read""#,
+            label,
+            "folders and 'folders:read' need \"apiMinor\": 4",
+        ),
+        (4, r#""storage""#, label, "folders needs the 'folders:read' permission"),
+        (
+            4,
+            r#""folders:read""#,
+            "null",
+            "'folders:read' needs a folders section that says what they are for",
+        ),
+        (
+            4,
+            r#""folders:read""#,
+            r#"{"label":" "}"#,
+            "folders.label must be 1 to 60 characters, such as Music folders",
+        ),
+    ] {
+        assert_eq!(problems(&manifest(minor, permissions, folders)), [told]);
+    }
+    let long = format!(r#"{{"label":"Photos","help":"{}"}}"#, "h".repeat(401));
+    assert_eq!(
+        problems(&manifest(4, r#""folders:read""#, &long)),
+        ["folders.help is limited to 400 characters"]
+    );
 }
 
 #[test]

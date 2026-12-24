@@ -41,6 +41,7 @@ class _DeviceCapabilitiesState extends State<DeviceCapabilities> {
                     context.words.optionsReadingAccess,
                     16,
                     bold: true,
+                    phone: PhoneText.body,
                   ),
                 ),
               ),
@@ -53,6 +54,7 @@ class _DeviceCapabilitiesState extends State<DeviceCapabilities> {
             14,
             color: muted,
             height: 1.4,
+            phone: PhoneText.second,
           ),
           Semantics(
             container: true,
@@ -86,7 +88,12 @@ class _DeviceCapabilitiesState extends State<DeviceCapabilities> {
                               Expanded(flex: 5, child: text(row.key, 15)),
                               Expanded(
                                 flex: 7,
-                                child: text(row.value, 14, color: muted),
+                                child: text(
+                                  row.value,
+                                  14,
+                                  color: muted,
+                                  phone: PhoneText.second,
+                                ),
                               ),
                             ],
                           ),
@@ -105,6 +112,7 @@ class _DeviceCapabilitiesState extends State<DeviceCapabilities> {
                     14,
                     color: muted,
                     height: 1.38,
+                    phone: PhoneText.second,
                   ),
                   gap(12),
                 ],

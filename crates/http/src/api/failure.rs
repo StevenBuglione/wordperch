@@ -24,7 +24,7 @@ fn a_providers_own(code: &str) -> Option<u16> {
         | "sign_in_setting" => 409,
         "sign_in_failed" | "sign_in_code_format" => 422,
         "busy" | "sign_in_busy" | "quota" => 429,
-        "unavailable" | "failed" => 503,
+        "unavailable" | "failed" | "not_allowed" => 503,
         _ => return None,
     })
 }
@@ -286,9 +286,9 @@ fn refused_input(code: &str) -> Option<u16> {
 
 fn music(code: &str) -> Option<u16> {
     Some(match code {
-        "music_source_not_found" | "music_folder_not_found" => 404,
-        "music_folder_overlaps" | "too_many_music_folders" => 409,
-        "music_folder_unavailable" | "invalid_music_choice" | "invalid_music_request" => 422,
+        "music_source_not_found" | "plugin_folder_not_found" => 404,
+        "plugin_folder_overlaps" | "too_many_plugin_folders" => 409,
+        "plugin_folder_unavailable" | "invalid_music_choice" | "invalid_music_request" => 422,
         _ => return None,
     })
 }

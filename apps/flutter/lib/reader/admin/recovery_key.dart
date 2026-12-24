@@ -165,6 +165,7 @@ class RecoveryKeyText extends StatelessWidget {
               text(
                 line,
                 _size,
+                phone: PhoneText.heading,
                 bold: true,
                 tracking: 4,
                 align: TextAlign.center,

@@ -138,11 +138,16 @@ impl Sandbox {
         self.place(files).await
     }
 
-    pub(super) async fn prepare_to_talk(&self, tools: ToolServer<'_>, rules: &str) -> Result<(), Failure> {
+    pub(super) async fn prepare_to_talk(
+        &self,
+        tools: ToolServer<'_>,
+        voice: Option<&str>,
+        rules: &str,
+    ) -> Result<(), Failure> {
         let Some(terminal) = self.terminal() else {
             return self.configure().await;
         };
-        let files = terminal.talking(&self.supplied.supply.files, tools, rules);
+        let files = terminal.talking(&self.supplied.supply.files, tools, voice, rules);
         self.place(files.ok_or_else(|| unavailable("can't be connected to WordPerch's tools"))?)
             .await
     }

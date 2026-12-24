@@ -153,7 +153,13 @@ class _Footnotes extends StatelessWidget {
                 onTap: () => sheet(
                   context,
                   context.words.clientFootnote,
-                  text(note.body, 18, book: true, height: 1.5),
+                  text(
+                    note.body,
+                    18,
+                    book: true,
+                    height: 1.5,
+                    phone: PhoneText.body,
+                  ),
                 ),
               ),
             ),

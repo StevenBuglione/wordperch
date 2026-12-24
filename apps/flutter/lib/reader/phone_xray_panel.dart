@@ -60,7 +60,7 @@ class PhoneXrayPanel extends StatelessWidget {
                 spacing: 8,
                 children: [
                   if (name == null)
-                    close
+                    const SizedBox(width: 44)
                   else
                     circle(
                       previous == null ? w.readerXrayBack : w.commonBack,
@@ -78,6 +78,7 @@ class PhoneXrayPanel extends StatelessWidget {
                             bold: true,
                             lines: 1,
                             tracking: -.35,
+                            phone: PhoneText.body,
                           ),
                           text(
                             previous == null
@@ -86,18 +87,24 @@ class PhoneXrayPanel extends StatelessWidget {
                             14,
                             color: tone.secondary,
                             lines: 1,
+                            phone: PhoneText.note,
                           ),
                         ],
                       ),
                     ),
                   ),
-                  if (name != null) close else const SizedBox(width: 44),
+                  close,
                 ],
               ),
             ),
             if (name == null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(22, 6, 22, 0),
+                padding: const EdgeInsets.fromLTRB(
+                  UiEdge.page,
+                  6,
+                  UiEdge.page,
+                  0,
+                ),
                 child: ReaderSegments<String>(
                   values: {
                     'page': w.settingsPage,
@@ -113,9 +120,9 @@ class PhoneXrayPanel extends StatelessWidget {
                 key: PageStorageKey((scope, name)),
                 controller: scroll,
                 padding: EdgeInsets.fromLTRB(
-                  22,
+                  UiEdge.page,
                   16,
-                  22,
+                  UiEdge.page,
                   24 + MediaQuery.paddingOf(context).bottom,
                 ),
                 child: TweenAnimationBuilder<double>(
@@ -162,7 +169,13 @@ class PhoneXrayIndex extends StatelessWidget {
         for (final group in groups.entries) ...[
           Semantics(
             header: true,
-            child: text(group.key, 19, bold: true, tracking: -.35),
+            child: text(
+              group.key,
+              19,
+              bold: true,
+              tracking: -.35,
+              phone: PhoneText.lead,
+            ),
           ),
           gap(4),
           for (final (i, entry) in group.value.indexed) ...[
@@ -204,7 +217,12 @@ class PhoneXrayIndex extends StatelessWidget {
                 children: [
                   text(name, 17, weight: FontWeight.w500, tracking: -.25),
                   gap(2),
-                  text(caption, 14, color: tone.secondary),
+                  text(
+                    caption,
+                    14,
+                    color: tone.secondary,
+                    phone: PhoneText.second,
+                  ),
                 ],
               ),
             ),

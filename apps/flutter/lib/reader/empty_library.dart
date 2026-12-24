@@ -4,6 +4,7 @@ import '../data/access.dart';
 import '../data/catalog.dart';
 import '../data/vault.dart';
 import '../data/wordperch_accounts.dart';
+import '../domain/owner_place.dart';
 import '../kit.dart';
 import '../ui/top_row.dart';
 import 'components.dart';
@@ -81,7 +82,12 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
     final edge = MediaQuery.paddingOf(context);
     return Center(
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(24, 24 + edge.top, 24, 24 + edge.bottom),
+        padding: EdgeInsets.fromLTRB(
+          onPhone(context, UiEdge.page, 24),
+          24 + edge.top,
+          onPhone(context, UiEdge.page, 24),
+          24 + edge.bottom,
+        ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 430),
           child: FutureBuilder<bool>(
@@ -104,6 +110,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                     bold: true,
                     tracking: -.6,
                     align: TextAlign.center,
+                    phone: PhoneText.page,
                   ),
                   gap(12),
                   FutureBuilder(
@@ -177,11 +184,15 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                   ],
                   if (owner) ...[
                     action(
-                      'Administration',
-                      Icons.settings_outlined,
+                      context.words.libraryAddBooks,
+                      Icons.add,
                       () => showPage<void>(
                         context,
-                        OwnerPage(widget.access, reader: true),
+                        OwnerPage(
+                          widget.access,
+                          reader: true,
+                          initial: OwnerPlace.libraries.path,
+                        ),
                         location: ReaderLocation.admin,
                       ),
                       primary: !phone,

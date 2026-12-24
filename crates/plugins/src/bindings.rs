@@ -100,6 +100,29 @@ pub mod music_destinations {
     });
 }
 
+pub mod folders {
+    wasmtime::component::bindgen!({
+        world: "folders-host",
+        path: "../../plugins/wit",
+        imports: {
+            "wordperch:plugin/records.get": trappable,
+            "wordperch:plugin/records.page": trappable,
+            "wordperch:plugin/folders.chosen": trappable,
+            "wordperch:plugin/folders.stat": trappable,
+            "wordperch:plugin/folders.report": trappable,
+            "wordperch:plugin/folders.[method]listing.skipped": trappable,
+            "wordperch:plugin/folders.[drop]listing": trappable,
+            "wordperch:plugin/folders.[method]opened.size": trappable,
+            "wordperch:plugin/folders.[drop]opened": trappable,
+            default: async | trappable,
+        },
+        with: {
+            "wordperch:plugin/folders.listing": crate::folders::Listing,
+            "wordperch:plugin/folders.opened": crate::folders::Opened,
+        },
+    });
+}
+
 pub mod backup_storage {
     wasmtime::component::bindgen!({
         world: "backup-storage-host",

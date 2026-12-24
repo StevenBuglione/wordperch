@@ -72,7 +72,7 @@ def verify():
         with pw.chromium.launch() as browser:
             page = open_sample(browser, origin, key)
             click(page, "Start reading")
-            expect(button(page, "Display")).to_be_visible(timeout=20000)
+            expect(button(page, "Reading mode")).to_be_visible(timeout=20000)
             page.keyboard.press("PageDown")
             page.wait_for_timeout(600)
             click(page, "Add bookmark")

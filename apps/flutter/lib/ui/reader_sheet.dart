@@ -6,6 +6,8 @@ import 'motion.dart';
 import 'tokens.dart';
 import 'tones.dart';
 
+const sheetBarrier = Color(0x62000000);
+
 enum SheetMotion {
   panel(335, 255),
   form(385, 290),
@@ -51,7 +53,7 @@ Future<T?> showReaderSheet<T>({
     clipBehavior: rounded ? Clip.antiAlias : Clip.none,
     barrierColor: AccessScope.opaque(context)
         ? tones.canvas.withValues(alpha: .94)
-        : barrierColor ?? const Color(0x62000000),
+        : barrierColor ?? sheetBarrier,
     backgroundColor: backgroundColor,
     sheetAnimationStyle:
         sheetAnimationStyle ??

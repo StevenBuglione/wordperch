@@ -243,7 +243,7 @@ class _CoverLight extends State<CoverLight> {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Color(0x54000000),
+                      Color(0x24000000),
                       Color(0x00000000),
                       Color(0x99000000),
                       phoneCanvas,

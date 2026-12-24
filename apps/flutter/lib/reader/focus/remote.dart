@@ -285,7 +285,12 @@ class _RemotePlayerState extends State<RemotePlayer> {
               left: 0,
               right: 0,
               child: Center(
-                child: text(w.tvReaderWpm(r.wpm), 25, color: muted),
+                child: text(
+                  w.tvReaderWpm(r.wpm),
+                  25,
+                  color: muted,
+                  phone: PhoneText.heading,
+                ),
               ),
             ),
           if (isFocus && !hidden && option('sentence') && !r.playback.sentences)

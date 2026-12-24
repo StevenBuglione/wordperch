@@ -99,7 +99,7 @@ class KeptMoments extends StatelessWidget {
                     ],
                   ),
                   grow: false,
-                  radius: 22,
+                  radius: UiCorner.group,
                 ),
               );
             },
@@ -246,7 +246,7 @@ class _KeptPagesState extends State<_KeptPages> {
             top: edge.top + 8,
             right: 16,
             child: GlassSurface(
-              radius: 22,
+              radius: UiCorner.group,
               overArtwork: true,
               child: circle(
                 context.words.composerCloseAdd,

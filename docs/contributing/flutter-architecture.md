@@ -77,6 +77,12 @@ Set `PAGE_PICTURES` to a folder to save each page at rest, scrolled and at its e
 
 A cover that is loading or missing shows the book's title on a plain cover. On a phone those words are part of the picture, so they keep their size at large text. The title beside the cover grows instead.
 
+## Answers and models on a phone
+
+- **Tables:** `AnswerText` keeps a table on a phone when its header and first row fit the width at the reader's text size. Otherwise it draws a list: the first column is a heading, and each other cell is a line labelled with its column ([`answer_table.dart`](../../apps/flutter/lib/domain/answer_table.dart)). An empty first cell continues the group above. Only the first row decides, so a table never changes shape while its answer arrives, and an unfinished table waits until that row is whole. Other displays keep the table in a sideways scroller.
+- **Models:** the first view of the model list holds up to five models: the one in use, those used lately and the first of each other service. They stay in the services' own order, so a choice never moves a row. **More from** opens everything a service has ([`model_words.dart`](../../apps/flutter/lib/domain/model_words.dart)).
+- **What a model is for:** the line under a name comes from words in the service's own description, such as "fastest" or "complex tasks". A model with no description, or with other words, shows its name alone. Don't add names of models to these rules.
+
 ## The glass
 
 Everything that floats over a page on the phone is the same material: the bar, the player, the round buttons at the top, menus and the message box. Pages use `GlassSurface`. `tool/glass.dart`, part of `tools/dev/flutter-review check`, fails when a file outside the kit blurs or bends what is behind it, so a second recipe can't appear.
@@ -123,7 +129,21 @@ The bar follows the one iPhone apps get from the system: a capsule with Home, Li
 
 ## Sizes, corners and springs
 
-The kit's numbers live in `lib/ui/tokens.dart`: `UiSize`, `UiCorner`, `UiSpring` and `UiScale`. Colors live in `lib/ui/tones.dart`, and the glass in `lib/ui/glass_look.dart`. Many pages still carry their own numbers. Take a name from the kit when you touch one.
+The kit's numbers live in `lib/ui/tokens.dart`. Colors live in `lib/ui/tones.dart`, and the glass in `lib/ui/glass_look.dart`. On a phone every page uses this one short list:
+
+| What | Names | Values |
+| --- | --- | --- |
+| Text | `PhoneText` | 34 page, 28 title, 22 heading, 20 lead, 17 body, 15 second, 13 note, 10 tab: Apple's own text styles |
+| Corners | `UiCorner` | 8 small, 12 cell, 18 card, 20 lifted, 24 group, 26 menu, 32 sheet, 40 floating |
+| Edges | `UiEdge` | 20 for a page's words, 16 for its groups |
+| Movement | `UiMotion.phone`, `UiSpring` | 140, 180, 220, 260, 320 and 420 ms, and the springs below |
+| Danger | `Tones.danger` | One red for each appearance |
+
+- `text(…, 16, phone: PhoneText.body)` gives the phone its size and leaves tablet, web and TV with theirs. `onPhone(context, UiCorner.card, 16)` does the same for any other number.
+- `motion` moves a phone in the nearest of the six lengths. Much shorter or longer times, such as a slow glow, stay as written.
+- Covers, icons, album art and letters drawn as a picture grow with their own size, so the list doesn't apply to them. Neither does text whose size the reader chose. The scenes in `lib/ui/cards` keep their own type.
+
+`test/phone_look_test.dart` opens every page in `test/support/phone_pages.dart`, scrolls through it, and names the source line of anything outside the list. Add a new page there. Its two short lists name the drawings that are left out and why.
 
 | Spring | Moves |
 | --- | --- |

@@ -65,7 +65,7 @@ It reconnects with backoff and reads the list again after each reconnect. A disc
 
 Saved conversations (#211) are threads the reader keeps on their server: `ai_thread` and `ai_message` (migration V83), deleted with the reader, with a book's data when it is forgotten, or when the reader deletes them.
 
-- **Thread:** a title (the first question until the reader renames it), a mode (ask, explain, words, xray, recap, study, notes or talk), the book, pinned, archived, and the model picked for it (`AiModelChoice`: an account's choice id and a model). The list's `preview` is the mode and the live state or the last answer, "Ask · writing". `liveTask` names the task writing an answer now.
+- **Thread:** a title ([how chats get their names](#names-and-last-lines)), a mode (ask, explain, words, xray, recap, study, notes or talk), the book, pinned, archived, and the model picked for it (`AiModelChoice`: an account's choice id and a model). The list's `preview` is the mode and the live state or [the last answer in plain words](#names-and-last-lines), "Ask · writing". `liveTask` names the task writing an answer now.
 - **Message:** the reader's (their words, and the context chips they attached: the book up to a chapter, a selection with its quote and locator) or the assistant's, as ordered parts:
   - `text`;
   - `openui`, a server-checked OpenUI Lang program;
@@ -105,6 +105,18 @@ Saved conversations (#211) are threads the reader keeps on their server: `ai_thr
 | `PUT /api/v2/me/ai/models/favorites` | `AiModelFavorites`: the starred models, at most 24. |
 
 The paired TV has the same routes under `/api/v2/display/me/ai`, and answers Ask and Explain there. In the Flutter client, [`Conversations`](../../../apps/flutter/lib/data/conversations.dart) reads the thread list, the reader's tasks and the model menu, and sends, stops, changes, picks models and deletes. `TaskFeed` keeps open threads current from the task stream, and Activity's Open goes to a task's thread.
+
+
+### Names and last lines
+
+The server names a chat by rule when the list is read, so nothing is spent on a model and older chats get good names without a migration ([`titles.rs`](../../../crates/intelligence-api/src/rules/titles.rs), [`names.rs`](../../../crates/intelligence/src/threads/names.rs)).
+
+- **From the first question:** the greeting and the filler go, and the first sentence stays, up to 44 characters. A greeting alone waits for the next question. "Explain this passage" takes the first words of the passage instead.
+- **Two alike in one book** are numbered in the order they began: "Who's who so far? (2)".
+- **A name the reader typed is never replaced.** It's stored with a space at the end, which no answer shows. A chat whose stored title is the book's own, its first question or "New conversation" was named automatically and gets a name by these rules. A chat renamed before this rule to exactly its book's title can't be told apart from those, so it is named again.
+- **Spoilers:** a name comes from a message, so it follows that message's place. If the reader goes back to before it, the list shows only a name that was there from the first question. A model is told a name only if it may read the message.
+
+The last line is the first readable sentence of the last answer, without citations or formatting. For an answer that is only data or a card, it's what the card is about, and for one that failed or never came, "No answer yet" ([`preview.rs`](../../../crates/intelligence/src/threads/preview.rs)).
 
 ## Thinking and the reader's place
 

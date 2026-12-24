@@ -126,7 +126,7 @@ def journey(browser, context, origin, size):
         expect(start).to_be_in_viewport()
     with measure("page"):
         tap(start)
-        expect(button(page, "Display")).to_be_in_viewport(timeout=15000)
+        expect(button(page, "Reading mode")).to_be_in_viewport(timeout=15000)
     page.wait_for_timeout(500)
     page.mouse.click(width / 2, height * .4)
     reading_modes(page)

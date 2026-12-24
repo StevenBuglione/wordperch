@@ -22,9 +22,7 @@ class ReadingProgress extends StatelessWidget {
     final target = minutes != null && minutes > 0;
     final short = displayOf(context).short;
     final diameter = short ? 264.0 : 314.0;
-    final accent = tone == Tones.phoneDark
-        ? const Color(0xff00a6e4)
-        : tone.accent;
+    final accent = tone.accent;
     final label = context.words.libraryInboxToday;
     final large = MediaQuery.textScalerOf(context).scale(20) > 25;
     final today = Column(
@@ -68,6 +66,7 @@ class ReadingProgress extends StatelessWidget {
                   book: true,
                   bold: true,
                   align: TextAlign.center,
+                  phone: PhoneText.heading,
                 ),
                 gap(6),
                 if (target && !large)
@@ -86,6 +85,7 @@ class ReadingProgress extends StatelessWidget {
                       18,
                       color: muted,
                       align: TextAlign.center,
+                      phone: PhoneText.body,
                     ),
                 ],
               ],
@@ -106,6 +106,7 @@ class ReadingProgress extends StatelessWidget {
                     19,
                     tracking: -.24,
                     align: TextAlign.center,
+                    phone: PhoneText.body,
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -139,6 +140,7 @@ class ReadingProgress extends StatelessWidget {
             19,
             tracking: -.25,
             align: TextAlign.center,
+            phone: PhoneText.body,
           ),
         ],
       ],

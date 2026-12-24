@@ -12,12 +12,14 @@ import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../cover_grid.dart';
+import '../cover_stage.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notebook_index.dart';
 import '../phone_chrome.dart';
 import '../shelves.dart';
 import 'phone_header.dart';
+import 'phone_start.dart';
 import 'result_list.dart';
 import 'results_model.dart';
 import 'tv_keyboard.dart';
@@ -168,9 +170,7 @@ class _LibrarySearch extends State<LibrarySearch> {
         ? libraryInset(context)
         : d.short
         ? 16.0
-        : d.w < 400
-        ? 16.0
-        : 20.0;
+        : d.discoveryEdge;
     Widget padded(Widget sliver) => profile == null
         ? sliver
         : SliverPadding(
@@ -238,9 +238,14 @@ class _LibrarySearch extends State<LibrarySearch> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                text(w.tvSearchTitle, 34, bold: true),
+                text(w.tvSearchTitle, 34, bold: true, phone: PhoneText.page),
                 gap(16),
-                text(w.tvSearchBody, 26, color: muted),
+                text(
+                  w.tvSearchBody,
+                  26,
+                  color: muted,
+                  phone: PhoneText.heading,
+                ),
                 gap(28),
                 suggestions(),
               ],
@@ -248,6 +253,18 @@ class _LibrarySearch extends State<LibrarySearch> {
           );
         }
         final past = model.recent?.items ?? [];
+        if (profile != null && !d.short) {
+          return padded(
+            PhoneSearchStart(
+              session,
+              recent: past,
+              book: book,
+              search: (term) => changed(term, now: true),
+              clear: model.clear,
+              ask: (book) => widget.ask(book, null),
+            ),
+          );
+        }
         return SliverMainAxisGroup(
           slivers: [
             if (past.isEmpty) SliverToBoxAdapter(child: suggestions()),
@@ -293,7 +310,14 @@ class _LibrarySearch extends State<LibrarySearch> {
                                 size: 18,
                                 color: muted,
                               ),
-                              Expanded(child: text(term, 16, lines: 1)),
+                              Expanded(
+                                child: text(
+                                  term,
+                                  16,
+                                  lines: 1,
+                                  phone: PhoneText.body,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -334,6 +358,7 @@ class _LibrarySearch extends State<LibrarySearch> {
                       22,
                       align: TextAlign.center,
                       bold: true,
+                      phone: PhoneText.lead,
                     ),
                     gap(8),
                     text(
@@ -341,6 +366,7 @@ class _LibrarySearch extends State<LibrarySearch> {
                       16,
                       color: muted,
                       align: TextAlign.center,
+                      phone: PhoneText.second,
                     ),
                     gap(16),
                     Center(
@@ -426,7 +452,7 @@ class _LibrarySearch extends State<LibrarySearch> {
                         controller: input,
                         autocorrect: false,
                         style: type(
-                          d.panelLayout ? 20 : 16,
+                          d.panelLayout ? 20 : onPhone(context, 17, 16),
                           color: Tones.of(context).ink,
                         ),
                         inputFormatters: [

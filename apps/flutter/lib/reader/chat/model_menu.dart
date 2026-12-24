@@ -262,6 +262,7 @@ class _ModelMenuState extends State<ModelMenu> {
                                             tv ? 22 : 14,
                                             bold: true,
                                             color: muted,
+                                            phone: PhoneText.second,
                                           ),
                                         ),
                                         if (row.note != null)

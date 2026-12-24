@@ -58,6 +58,7 @@ class UndoBar extends StatelessWidget {
                                       16,
                                       weight: FontWeight.w500,
                                       lines: 1,
+                                      phone: PhoneText.body,
                                     ),
                                   ),
                                   Press(
@@ -73,6 +74,7 @@ class UndoBar extends StatelessWidget {
                                         16,
                                         weight: FontWeight.w600,
                                         color: Tones.of(context).accent,
+                                        phone: PhoneText.body,
                                       ),
                                     ),
                                     grow: false,
@@ -94,7 +96,12 @@ class UndoBar extends StatelessWidget {
                               horizontal: 18,
                               vertical: 13,
                             ),
-                            child: text(notice, 16, align: TextAlign.center),
+                            child: text(
+                              notice,
+                              16,
+                              align: TextAlign.center,
+                              phone: PhoneText.body,
+                            ),
                           ),
                         ),
                       )

@@ -1,0 +1,28 @@
+{
+  "id": "wordperch-music-files",
+  "name": "Music files",
+  "version": "1.0.0",
+  "api": 2,
+  "apiMinor": 4,
+  "description": "Plays the music files in the folders you choose on your server. It only reads them, and sends nothing anywhere.",
+  "author": "WordPerch",
+  "permissions": ["folders:read", "storage"],
+  "provides": [{ "contract": "background-music", "version": 1 }],
+  "folders": {
+    "label": "Music folders",
+    "help": "Choose folders with MP3, M4A, FLAC, WAV, Ogg or Opus files. Playlists in them work too."
+  },
+  "music": {
+    "plays": ["STREAMS"],
+    "lists": ["ALBUMS", "PLAYLISTS", "TRACKS"],
+    "searches": true,
+    "capabilities": ["ARTWORK", "METADATA"]
+  },
+  "data": {
+    "sends": "Nothing",
+    "to": "Nowhere. Your music stays on your server",
+    "kept": "A list of your songs, on your server",
+    "paidBy": "NOBODY",
+    "signIn": "NONE"
+  }
+}

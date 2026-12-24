@@ -205,6 +205,7 @@ class _FocusSpeedState extends State<FocusSpeed> {
                             16,
                             bold: true,
                             color: highlighted ? base : white,
+                            phone: PhoneText.body,
                           ),
                         ),
                       ),

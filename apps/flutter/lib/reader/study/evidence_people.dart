@@ -79,6 +79,7 @@ class _EvidencePeopleState extends State<EvidencePeople> {
                   tv ? 25 : 16,
                   color: active ? tones.ink : muted,
                   bold: true,
+                  phone: PhoneText.body,
                 ),
                 gap(4),
                 Container(

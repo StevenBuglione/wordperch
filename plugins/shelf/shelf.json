@@ -114,6 +114,25 @@
       "sees": [
         "The titles and authors of your books, which it sends to openlibrary.org"
       ]
+    },
+    {
+      "id": "wordperch-music-files",
+      "file": "wordperch-music-files.wasm",
+      "category": "OTHER",
+      "icon": "music",
+      "name": "Music files",
+      "summary": "Play your own music while you read",
+      "gets": [
+        "Albums, playlists and songs from folders on your server",
+        "Covers and song details from your files"
+      ],
+      "know": [
+        "It plays MP3, M4A, FLAC, WAV, Ogg and Opus files.",
+        "Choose the folders here or under Music once this is installed."
+      ],
+      "sees": [
+        "The files in the folders you choose. It can't change them, and nothing leaves your server."
+      ]
     }
   ]
 }

@@ -107,10 +107,20 @@ impl Updating {
         })
     }
 
+    pub(super) fn running(&self) -> Vec<String> {
+        let held = self.held();
+        let running = held.by_program.iter().filter(|(_, one)| one.runs());
+        running.map(|(program, _)| program.clone()).collect()
+    }
+
     pub(in crate::api::marketplace) fn problem(&self, program: &str, version: &str) -> Option<String> {
         let held = self.held();
         let stopped = held.by_program.get(program).filter(|one| one.shown.to == version)?;
         stopped.problem()
+    }
+
+    pub(in crate::api::marketplace) fn last_problem(&self, program: &str) -> Option<String> {
+        self.held().by_program.get(program)?.problem()
     }
 
     pub(super) fn problem_of(&self, program: &str, row: &Row) -> Option<String> {

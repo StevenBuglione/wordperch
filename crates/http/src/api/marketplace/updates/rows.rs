@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use wordperch_contract::types::{HarnessInstall, MarketplaceProgress, PluginUpdate, PluginUpdateKind};
+use wordperch_contract::types::{HarnessInstall, MarketplaceProgress, PluginChange, PluginUpdate, PluginUpdateKind};
 use wordperch_plugins_api::market::{Connector, Decision, Market as _};
 
 use crate::Services;
@@ -32,7 +32,7 @@ fn put_off(plugin: &PluginUpdate, program: &PluginUpdate) -> bool {
 fn joined(plugin: &PluginUpdate, program: &PluginUpdate) -> PluginUpdate {
     PluginUpdate {
         asks: [plugin.asks.as_slice(), program.asks.as_slice()].concat(),
-        terms: program.terms.clone(),
+        terms: program.terms.clone().or_else(|| plugin.terms.clone()),
         automatic: plugin.automatic && program.automatic,
         rejected: plugin.rejected || program.rejected,
         later: put_off(plugin, program),
@@ -66,6 +66,26 @@ impl Row {
             plugin: Some(plugin),
             program: Some(program),
         }
+    }
+
+    pub(super) fn going_back(left: &PluginChange, runs: String) -> Self {
+        let plugin = PluginUpdate {
+            kind: left.kind,
+            id: left.id.clone(),
+            name: left.name.clone(),
+            icon: left.icon.clone(),
+            from: left.to.clone(),
+            to: left.from.clone().unwrap_or_default(),
+            registry: None,
+            permissions: Vec::new(),
+            asks: Vec::new(),
+            terms: None,
+            automatic: false,
+            rejected: false,
+            later: false,
+            progress: None,
+        };
+        Self::of_plugin(plugin, Some(runs))
     }
 
     pub(super) fn part(&self, kind: PluginUpdateKind, id: &str) -> Option<&PluginUpdate> {
@@ -107,6 +127,19 @@ pub(in crate::api::marketplace) fn underway<S: Services>(
     Some((underway.shown, progress))
 }
 
+fn only_underway<S: Services>(api: &Api<S>, programs: &Programs, program: &str) -> Option<Row> {
+    let (shown, progress) = underway(api, programs, program)?;
+    Some(Row {
+        shown: PluginUpdate {
+            progress: Some(progress),
+            ..shown
+        },
+        plugin: None,
+        program: None,
+        runs: Some(program.to_owned()),
+    })
+}
+
 pub(super) fn program_part<S: Services>(
     plugins: &Plugins<S>,
     programs: &Programs,
@@ -123,6 +156,7 @@ pub(super) fn program_part<S: Services>(
         .decision(kind, &recipe.id, &recipe.version)
         .map_err(refused)?;
     let rejected = decision == Some(Decision::Rejected);
+    let mending = programs.host.images.outlived_its_plugin(&recipe.id);
     Ok(Some(PluginUpdate {
         kind,
         id: recipe.id.clone(),
@@ -141,7 +175,7 @@ pub(super) fn program_part<S: Services>(
             Vec::new()
         },
         terms: changed.then(|| recipe.terms.clone()),
-        automatic: recipe.reviewed && !changed && !rejected,
+        automatic: !changed && (mending || (recipe.reviewed && !rejected)),
         rejected,
         later: decision == Some(Decision::Later),
         progress: phase(Some(&known)).map(|phase| items::installing(Some(phase))),
@@ -155,24 +189,15 @@ fn of_connector<S: Services>(
     connector: &Connector,
     plugin: Option<PluginUpdate>,
 ) -> Result<Option<Row>, Stop> {
-    let part = program_part(plugins, programs, connector)?;
+    let comes_with_it = plugin.is_some() && programs.host.recipes.brought_by_a_plugin(&connector.program);
+    let offered = |part: &PluginUpdate| !comes_with_it && (part.from != part.to || !part.asks.is_empty());
+    let part = program_part(plugins, programs, connector)?.filter(offered);
     let downloading = part.as_ref().and_then(|part| part.progress.clone());
     let mut row = match (plugin, part) {
         (Some(plugin), Some(program)) => Row::of_both(plugin, program),
         (Some(plugin), None) => Row::of_plugin(plugin, Some(connector.program.clone())),
         (None, Some(program)) => Row::of_program(program),
-        (None, None) => {
-            let running = underway(api, programs, &connector.program);
-            return Ok(running.map(|(shown, progress)| Row {
-                shown: PluginUpdate {
-                    progress: Some(progress),
-                    ..shown
-                },
-                plugin: None,
-                program: None,
-                runs: Some(connector.program.clone()),
-            }));
-        }
+        (None, None) => return Ok(only_underway(api, programs, &connector.program)),
     };
     let progress = if let Some((shown, progress)) = underway(api, programs, &connector.program) {
         row.shown = shown;
@@ -192,10 +217,20 @@ pub(in crate::api::marketplace) async fn read<S: Services>(
 ) -> Result<Vec<Row>, Stop> {
     let mut changed = plugins.market.updates().await.map_err(refused)?;
     let mut of_ais = Vec::new();
-    for connector in plugins.market.connectors().map_err(refused)? {
+    let connectors = plugins.market.connectors().map_err(refused)?;
+    for connector in &connectors {
         let place = changed.iter().position(|update| update.id == connector.plugin);
         let plugin = place.map(|place| changed.remove(place));
-        of_ais.extend(of_connector(api, plugins, programs, &connector, plugin)?);
+        of_ais.extend(of_connector(api, plugins, programs, connector, plugin)?);
+    }
+    let mut being_swapped = api.updating.running();
+    being_swapped.retain(|program| connectors.iter().all(|connector| connector.program != *program));
+    for program in being_swapped {
+        let Some(row) = only_underway(api, programs, &program) else {
+            continue;
+        };
+        changed.retain(|update| update.id != row.shown.id);
+        of_ais.push(row);
     }
     let plain = changed.into_iter().map(|plugin| Row::of_plugin(plugin, None));
     Ok(plain.chain(of_ais).collect())

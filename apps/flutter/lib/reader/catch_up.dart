@@ -6,6 +6,7 @@ import '../domain/study_shortcuts.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
+import 'cover_stage.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 
@@ -33,6 +34,8 @@ class CatchUp extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final tv = d.couch;
+    final phone = d.mobile && !d.short;
+    final edge = phone ? d.discoveryEdge : d.inset;
     final kinds = {
       for (final item in home.catchUp) item['kind']: item['title'] as String,
     };
@@ -65,7 +68,14 @@ class CatchUp extends StatelessWidget {
                     spacing: 8,
                     children: [
                       WpGlyph(icon, size: 18, color: Tones.of(context).accent),
-                      Expanded(child: text(title, 14, lines: 3)),
+                      Expanded(
+                        child: text(
+                          title,
+                          14,
+                          lines: 3,
+                          phone: PhoneText.second,
+                        ),
+                      ),
                       const WpGlyph(Icons.chevron_right, size: 18),
                     ],
                   ),
@@ -123,64 +133,85 @@ class CatchUp extends StatelessWidget {
         tile('notes', title, Icons.edit_note, notebook),
     ];
     if (existing.isEmpty && cards.isEmpty) return const SizedBox.shrink();
+    final links = Padding(
+      padding: EdgeInsets.fromLTRB(edge, 12, edge, 0),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final cols = box.maxWidth >= existing.length * 192 * scale
+              ? existing.length
+              : box.maxWidth >= 336 * scale
+              ? 2
+              : 1;
+          return Column(
+            spacing: 8,
+            children: [
+              for (var i = 0; i < existing.length; i += cols)
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 8,
+                    children: [
+                      for (final card in existing.skip(i).take(cols))
+                        Expanded(child: card),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+    final choices = [
+      if (cards.isNotEmpty) ...[
+        gap(tv ? 18 : 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          key: PageStorageKey('catchup-${book.id}'),
+          padding: EdgeInsets.symmetric(horizontal: edge, vertical: tv ? 7 : 2),
+          child: Row(spacing: tv ? 18 : 10, children: cards),
+        ),
+      ],
+    ];
     return Padding(
-      padding: EdgeInsets.only(top: tv ? 46 : 22, bottom: tv ? 24 : 14),
+      padding: EdgeInsets.only(
+        top: tv
+            ? 46
+            : phone
+            ? 4
+            : 22,
+        bottom: tv
+            ? 24
+            : phone
+            ? 34
+            : 14,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: d.inset),
+            padding: EdgeInsets.symmetric(horizontal: edge),
             child: Semantics(
               container: true,
               header: true,
               child: text(
                 context.words.libraryHomeSinceLastRead,
-                tv ? 30 : 18,
+                tv
+                    ? 30
+                    : phone
+                    ? 22
+                    : 18,
                 bold: true,
+                tracking: phone ? -.6 : 0,
               ),
             ),
           ),
-          if (!tv && existing.isNotEmpty)
-            Padding(
-              padding: EdgeInsets.fromLTRB(d.inset, 12, d.inset, 0),
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-                  final cols = box.maxWidth >= existing.length * 192 * scale
-                      ? existing.length
-                      : box.maxWidth >= 336 * scale
-                      ? 2
-                      : 1;
-                  return Column(
-                    spacing: 8,
-                    children: [
-                      for (var i = 0; i < existing.length; i += cols)
-                        IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: 8,
-                            children: [
-                              for (final card in existing.skip(i).take(cols))
-                                Expanded(child: card),
-                            ],
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          if (cards.isNotEmpty) ...[
-            gap(tv ? 18 : 12),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              key: PageStorageKey('catchup-${book.id}'),
-              padding: EdgeInsets.symmetric(
-                horizontal: d.inset,
-                vertical: tv ? 7 : 2,
-              ),
-              child: Row(spacing: tv ? 18 : 10, children: cards),
-            ),
+          if (phone) ...[
+            ...choices,
+            if (existing.isNotEmpty) links,
+          ] else ...[
+            if (!tv && existing.isNotEmpty) links,
+            ...choices,
           ],
         ],
       ),

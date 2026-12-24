@@ -454,7 +454,7 @@ The Flutter check passed 1,956 tests. The isolated web reader passed its Chromiu
 
 ### Passage questions on the 402 × 874 phone
 
-Open Explain selection in Studio and play **Keep a question open**. Inspect the quotation in the answer, write a follow-up, expand, shrink and minimize. Reopen the draft, use the original selection to start a linked note, save and return to the same reading position. Outside the tour, try cancelling a pull, tapping the book with an unsent question and opening Ask from the reader controls.
+On a tablet layout, open Explain selection in Studio and play **Keep a question open**. Phones open the chat instead. Inspect the quotation in the answer, write a follow-up, expand, shrink and minimize. Reopen the draft, use the original selection to start a linked note, save and return to the same reading position. Outside the tour, try cancelling a pull, tapping the book with an unsent question and opening Ask from the reader controls.
 
 The direct visual reference is the private kit’s Ask screen. Study describes continuity between the passage and the thread. Apple Music iPhone 11-Description About and 18-Queue Queue informed the sheet controls and separation of content from tools. Neither shows a passage conversation. The comparison uses the preceding reader for the thread, quotation, note and draft, and the kit reader for returning to the page. Review the book limit, model label, visible reader controls and the distinction between a quotation and a selection with a known range.
 
@@ -490,7 +490,7 @@ Studio build `9210c31f845c` replayed eight scenes including the ten writing step
 
 ### Passage voice on the 402 × 874 phone
 
-In Studio, open **Voice preview** and play **Talk about the crossing**. Check text-only answers, interruption, restoring spoken answers, a simulated question, drafting and sending a follow-up, then returning to the same passage. The cover, chapter and scope stay in view. A short downward pull can be reversed. A completed dismissal ends the session. The Studio adapter uses silent audio and marks simulated speech explicitly. No microphone or provider is involved.
+In Studio, choose a tablet layout, open **Voice preview** and play **Talk about the crossing**. Phones open the live call instead. Check text-only answers, interruption, restoring spoken answers, a simulated question, drafting and sending a follow-up, then returning to the same passage. The cover, chapter and scope stay in view. A short downward pull can be reversed. A completed dismissal ends the session. The Studio adapter uses silent audio and marks simulated speech explicitly. No microphone or provider is involved.
 
 The study kit has no exact passage voice frame. Compare the opening and transcript against the previous panel, the return against the reader frame, and the sheet motion against the Apple Music iPhone queue sequence 18. Studio build `fc06eb6faf63` replayed seven steps in Chromium and Linux WebKit with CanvasKit. Each run includes 28 motion samples. The private PhoneVoice review also includes a normal and slow recording, direct touch and keyboard input, a cancelled and completed pull, reduced motion, light, paper, opaque high contrast and double text size. Verify the stopped label, turn order and the same chapter after closing. Audio, hardware microphone permission, live interruptions, VoiceOver and device timing require separate qualification.
 
@@ -561,7 +561,7 @@ Chromium recorded 64 timed samples across 16 steps and another 16 samples across
 
 #### iPhone passage and note
 
-For #292 and #294, choose **Explain selection → Keep a question open** on the standard 402 × 874 iPhone. Add `--follow-up Passage` after Studying in the private PhoneDock viewer. Compare Page, Ask and Notebook with the Study kit. Books iPhone 21-Selection Text shows the selection treatment. Music iPhone 11-Description About and 18-Queue Queue guide the header, contrast and pull gesture. The combined Ask sheet and editor are WordPerch adaptations. The kit and Apple captures have no exact screen for this handoff.
+For #292 and #294, choose **Explain selection → Keep a question open** on a tablet layout. It ran on the 402 × 874 iPhone until phones moved to the chat in #350. Add `--follow-up Passage` after Studying in the private PhoneDock viewer. Compare Page, Ask and Notebook with the Study kit. Books iPhone 21-Selection Text shows the selection treatment. Music iPhone 11-Description About and 18-Queue Queue guide the header, contrast and pull gesture. The combined Ask sheet and editor are WordPerch adaptations. The kit and Apple captures have no exact screen for this handoff.
 
 The earlier sheet hid the selected text below an unrelated highlight. The book now moves with the sheet to uncover a lower selection while reading progress stays fixed. Check the original text against the quote in Ask and in the editor. Use the title to inspect the source or the pencil to write directly. A cited answer alone has no editing action. With a draft in progress, Close parks the question for later.
 
@@ -579,7 +579,7 @@ Append `--follow-up Jackets` to the private comparison command. The 892 position
 
 #### iPhone voice and return
 
-Use **Voice preview → Talk about the crossing** to check a seven-step silent conversation. Compare the controls, cover and pull gesture with the Apple Music iPhone queue recording 18. Compare the quote and reading position with the Study kit’s Ask and Page views. Voice is a WordPerch adaptation without a direct kit match.
+On a tablet layout, use **Voice preview → Talk about the crossing** to check a seven-step silent conversation. Compare the controls, cover and pull gesture with the Apple Music iPhone queue recording 18. Compare the quote and reading position with the Study kit’s Ask and Page views. Voice is a WordPerch adaptation without a direct kit match.
 
 For the handoff from reading, open **Explain selection**, type a follow-up and leave it unsent. Tap **Selected passage → Talk**. Check the quote under the jacket. Tap the microphone and tap the same spot to interrupt. Repeat and let the sample finish. Try a partial pull, reverse it and release, then dismiss the sheet. The original question, quote and draft should be in the same place. Minimize and reopen Ask to check again.
 
@@ -605,18 +605,17 @@ Append `--follow-up Return` after Voice in the private PhoneDock comparison. Bot
 
 #### iPhone chapter continuity
 
-For #289, #291, #292 and #294, choose **Home → Study one chapter** on the 402 × 874 iPhone. Open the standard sample with no personal credentials. Follow the river passage into Ask, Talk, X-Ray, Focus, Listen and a linked note. This is a continuous session. The original tours still let you start at individual screens.
+For #289, #291, #292 and #294, choose **Home → Study one chapter** on the 402 × 874 iPhone. Open the standard sample with no personal credentials. Follow the river passage into the chat and back, then X-Ray, Focus and Listen. This is a continuous session. The original tours still let you start at individual screens.
 
 Compare the jacket, transport and dock with the Navigation kit. The Study kit supplies the page and reading controls. Books iPhone 33-Player at 8.40–9.23 s shows the player coming up over the current page. Music iPhone 24-Live at 6.12–7.15 s and 8.53–9.20 s shows the live collapse and expansion. The source apps use different proportions. No single reference includes a question carried from a page into a listening session. For those stops, inspect the labeled earlier Studio frames and the selected text itself.
 
 | Steps | What to watch |
 | --- | --- |
-| 1–9 | The sample chapter estimate comes from the text. Compare the quote and unsent follow-up before and after the simulated voice conversation. |
-| 10–19 | Follow Mara in X-Ray. Switch to paused Focus and back. The page returns to the same chapter and offset. The outgoing text clears before the first word appears. |
-| 20–28 | Listen opens paused. The new question control appears once the player covers the old one. Start playback, minimize over Details, scroll Home, reopen the compact player and reverse the drag. |
-| 29–36 | Opening the question pauses narration. Check the original quote, save a linked note, compare the unsent draft and dismiss it. Look for Continue listening on the same shelf. |
+| 1–4 | The sample chapter estimate comes from the text. Explain opens the chat with the passage, and Back returns to the same line. |
+| 5–14 | Follow Mara in X-Ray. Switch to paused Focus and back. The page returns to the same chapter and offset. The outgoing text clears before the first word appears. |
+| 15–25 | Listen opens paused. Start playback, minimize over Details, scroll Home, reopen the compact player and reverse the drag. Pause and look for Continue listening on the same shelf. |
 
-Previously docking the player disposed the only copy of the unsent question. The active player now keeps a minimized question in memory for the same reader, connection and book. Opening it does not resend the question. Changing books or accounts, losing access or ending the session discards it. The original text must still match before a note or voice action can use the selection. Studio voice, replies and narration remain simulated.
+The next paragraphs record the earlier version, before #350 moved phones to the chat. Previously docking the player disposed the only copy of the unsent question. The active player now keeps a minimized question in memory for the same reader, connection and book. Opening it does not resend the question. Changing books or accounts, losing access or ending the session discards it. The original text must still match before a note or voice action can use the selection. Studio voice, replies and narration remain simulated.
 
 The private PhoneJourney viewer combines the initial `e1831b31792a` pass with `--follow-up Continuity` on `a080289a2996`. An interrupted capture was resumed in batches. Together the two builds cover 68 entry screens, 13 environment cases, the seven standard journeys, held pulls, cancellation and the new chapter walkthrough. Both images decoded at 1,995 positions. The 479 kit comparisons, 30 kit motion guides and 324 Apple comparisons have distinct captions. The remaining positions use earlier Studio frames or preceding steps. Decoding measures availability only.
 

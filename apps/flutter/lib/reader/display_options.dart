@@ -70,7 +70,7 @@ class DisplayOptions extends StatelessWidget {
           padding: const EdgeInsets.only(top: 12),
           child: Column(
             children: [
-              text(label, 16, color: muted),
+              text(label, 16, color: muted, phone: PhoneText.second),
               gap(4),
               Wrap(
                 spacing: 6,
@@ -103,7 +103,7 @@ class DisplayOptions extends StatelessWidget {
                 key: ValueKey(look.phoneTop),
               )
             else ...[
-              text('${r.wpm} words per minute', 18),
+              text('${r.wpm} words per minute', 18, phone: PhoneText.body),
               if (look.speeds.length > 1)
                 ReaderSlider(
                   max: (look.speeds.length - 1).toDouble(),
@@ -160,6 +160,7 @@ class DisplayOptions extends StatelessWidget {
                             19,
                             color: theme.ink,
                             book: true,
+                            phone: PhoneText.body,
                           ),
                         ),
                       ),
@@ -169,7 +170,11 @@ class DisplayOptions extends StatelessWidget {
             ),
             gap(20),
           ],
-          text('Text size · ${(look.scale * 100).round()}%', 18),
+          text(
+            'Text size · ${(look.scale * 100).round()}%',
+            18,
+            phone: PhoneText.body,
+          ),
           ReaderSlider(
             min: .5,
             max: 2,

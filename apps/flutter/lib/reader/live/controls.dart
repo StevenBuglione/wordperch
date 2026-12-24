@@ -1,20 +1,21 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
-import '../../ui/cover_tint.dart';
 import '../../ui/growing_glass.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import 'fold.dart';
 import 'glide.dart';
 import 'orb.dart';
 import 'panel_plan.dart';
+import 'seats.dart';
 import 'talk.dart';
+import 'unmute.dart';
 
 const endRed = Color(0xffe5352b);
 
@@ -29,8 +30,8 @@ typedef _Control = ({
 class LiveControls extends StatefulWidget {
   const LiveControls(
     this.talk, {
-    required this.tint,
     required this.orb,
+    required this.seats,
     required this.seat,
     required this.lift,
     required this.status,
@@ -42,9 +43,10 @@ class LiveControls extends StatefulWidget {
     super.key,
   });
   final LiveTalk talk;
-  final CoverTint tint;
-  final Rect orb, seat;
-  final double lift;
+  final Rect orb;
+  final LiveSeats seats;
+  final ValueGetter<Rect> seat;
+  final Animation<double> lift;
   final String status, voice;
   final String? problem;
   final VoidCallback? choose;
@@ -59,41 +61,59 @@ class LiveControlsState extends State<LiveControls>
     with TickerProviderStateMixin {
   late final unfold = AnimationController(vsync: this);
   late final glide = RectGlide(this, widget.orb);
-  late final way = Listenable.merge([unfold, glide]);
+  late final way = Listenable.merge([unfold, glide, widget.lift]);
+  late final _raised = widget.lift.drive(
+    CurveTween(curve: const Interval(.6, 1)),
+  );
+  late final seen = AnimationMin(unfold.drive(PanelFold.seen), _raised);
+  late final calm = AnimationMin(unfold, _raised);
   PanelPlan? _plan;
   Object? _drawn;
   List<Widget> _faces = const [];
   Timer? folding;
   bool open = false, held = false, moving = false;
   bool _asked = false, _stayed = false, _covers = false, _still = false;
+  bool _rose = false;
   int _aims = 0;
 
-  static final _spring = SpringDescription.withDurationAndBounce(
+  static final _unfolding = SpringDescription.withDurationAndBounce(
     duration: const Duration(milliseconds: 440),
   );
-  static final _leaving = CurveTween(curve: const Interval(.45, 1));
+  static final _folding = SpringDescription.withDurationAndBounce(
+    duration: const Duration(milliseconds: 360),
+  );
   static const _near = Tolerance(distance: .002, velocity: .02);
 
   LiveTalk get talk => widget.talk;
   bool get trouble => widget.problem != null;
   bool get stays => trouble || talk.muted && !talk.stage.opened;
 
-  Rect get orbNow => _still || widget.lift >= 1
+  double get lifted => widget.lift.value.clamp(0.0, 1.0);
+
+  Rect get orbNow => _still || lifted >= 1
       ? glide.value
       : MaterialRectCenterArcTween(
-          begin: widget.seat,
+          begin: widget.seat(),
           end: glide.value,
-        ).lerp(widget.lift.clamp(0, 1));
+        ).lerp(lifted);
 
   @override
   void initState() {
     super.initState();
     _covers = talk.stage.opened;
-    _introduce();
+    widget.lift.addListener(_risen);
+    _risen();
+  }
+
+  void _risen() {
+    final rose = lifted >= 1;
+    if (rose == _rose) return;
+    _rose = rose;
+    if (rose) _introduce();
   }
 
   void _introduce() {
-    if (widget.lift < 1 || !widget.foldable || talk.stage.opened) return;
+    if (!widget.foldable || talk.stage.opened) return;
     folding = Timer(const Duration(milliseconds: 450), () {
       if (mounted && !open) show();
     });
@@ -108,8 +128,7 @@ class LiveControlsState extends State<LiveControls>
   @override
   void didUpdateWidget(LiveControls oldWidget) {
     super.didUpdateWidget(oldWidget);
-    glide.aim(widget.orb, still: _still || widget.lift <= 0);
-    if (widget.lift >= 1 && oldWidget.lift < 1) _introduce();
+    glide.aim(widget.orb, still: _still || lifted <= 0);
     final covers = talk.stage.opened;
     if (!widget.foldable) {
       if (open) hide();
@@ -127,6 +146,7 @@ class LiveControlsState extends State<LiveControls>
   @override
   void dispose() {
     folding?.cancel();
+    widget.lift.removeListener(_risen);
     unfold.dispose();
     glide.dispose();
     super.dispose();
@@ -154,7 +174,7 @@ class LiveControlsState extends State<LiveControls>
         ? unfold.animateTo(to, duration: const Duration(milliseconds: 180))
         : unfold.animateWith(
             SpringSimulation(
-              _spring,
+              to == 1 ? _unfolding : _folding,
               unfold.value,
               to,
               unfold.velocity,
@@ -261,20 +281,10 @@ class LiveControlsState extends State<LiveControls>
     ),
   ];
 
-  RRect _shape() {
-    final whole = _plan?.whole;
-    final t = unfold.value;
-    if (whole == null || t <= 0) return RRect.zero;
-    if (_still) {
-      return RRect.fromRectAndRadius(whole, const Radius.circular(42));
-    }
-    final orb = orbNow;
-    final from = orb.deflate(orb.width * .06);
-    return RRect.fromRectAndRadius(
-      Rect.lerp(from, whole, t)!,
-      Radius.circular(lerpDouble(from.width / 2, 42, t)!),
-    );
-  }
+  PanelFold? get _fold => switch (_plan) {
+    final plan? => PanelFold(plan.whole, orbNow, unfold.value, still: _still),
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -297,13 +307,29 @@ class LiveControlsState extends State<LiveControls>
             ),
           ),
         if (widget.foldable || moving)
-          Positioned.fill(key: const ValueKey('panel'), child: _panel(context)),
+          Positioned.fill(
+            key: const ValueKey('panel'),
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: widget.seats.sideways ? 1.3 : 1.6,
+              child: Builder(builder: _panel),
+            ),
+          ),
         Positioned.fill(
           key: const ValueKey('orb'),
           child: ListenableBuilder(
-            listenable: glide,
+            listenable: Listenable.merge([glide, widget.lift]),
             builder: (context, _) => Stack(children: [_orb(words, orbNow)]),
           ),
+        ),
+        UnmuteHint(
+          key: const ValueKey('unmute'),
+          orb: widget.orb,
+          seats: widget.seats,
+          shown: talk.muted && widget.foldable && !open && !trouble,
+          run: () {
+            Haptics.press();
+            talk.toggleMute();
+          },
         ),
         Positioned(
           key: const ValueKey('said'),
@@ -342,9 +368,9 @@ class LiveControlsState extends State<LiveControls>
             child: Center(
               child: Opacity(
                 opacity: _still
-                    ? widget.lift.clamp(0, 1)
-                    : const Interval(0, .1).transform(widget.lift.clamp(0, 1)),
-                child: LiveOrb(talk.motion, tint: widget.tint, size: orb.width),
+                    ? lifted
+                    : const Interval(0, .1).transform(lifted),
+                child: LiveOrb(talk.motion, size: orb.width),
               ),
             ),
           ),
@@ -356,9 +382,9 @@ class LiveControlsState extends State<LiveControls>
   Widget _panel(BuildContext context) {
     final controls = _controls(context.words);
     final tone = Tones.of(context);
-    final label = type(14, tracking: -.05, height: 1.2, color: tone.ink);
+    final label = type(13, tracking: -.05, height: 1.2, color: tone.ink);
     final headline = type(
-      trouble ? 17 : 19,
+      trouble ? 17 : 20,
       weight: FontWeight.w600,
       tracking: -.4,
       height: 1.2,
@@ -368,29 +394,23 @@ class LiveControlsState extends State<LiveControls>
     final plan = _plan = PanelPlan.reuse(
       _plan,
       PanelNeeds(
-        page: MediaQuery.sizeOf(context),
+        seats: widget.seats,
         orb: widget.orb,
-        bottom: MediaQuery.viewPaddingOf(context).bottom,
         labels: [for (final control in controls) control.label],
         said: said,
         label: label,
         headline: headline,
-        detail: trouble ? 0 : 44,
+        detail: trouble ? 0 : 22 + MediaQuery.textScalerOf(context).scale(22),
         scaler: MediaQuery.textScalerOf(context),
       ),
     );
-    final shown = const Interval(.6, 1).transform(widget.lift.clamp(0, 1));
     return Visibility(
       visible: open || moving,
       maintainState: true,
       maintainAnimation: true,
       maintainSize: true,
       child: FadeTransition(
-        opacity: _still
-            ? unfold
-            : widget.foldable
-            ? AlwaysStoppedAnimation(shown)
-            : unfold.drive(_leaving),
+        opacity: _still ? calm : seen,
         child: Listener(
           onPointerDown: (_) => _hold(on: true),
           onPointerUp: (_) => _hold(on: false),
@@ -401,15 +421,9 @@ class LiveControlsState extends State<LiveControls>
               excluding: !open,
               child: GrowingGlass(
                 motion: way,
-                shape: _shape,
+                shape: () => _fold?.shape ?? RRect.zero,
                 child: Flow(
-                  delegate: _Emerging(
-                    way,
-                    unfold,
-                    () => orbNow.center,
-                    plan,
-                    still: _still,
-                  ),
+                  delegate: _Contents(way, () => _fold!, plan),
                   children: _kept(context, controls, said, label, headline),
                 ),
               ),
@@ -467,18 +481,10 @@ class LiveControlsState extends State<LiveControls>
   }
 }
 
-class _Emerging extends FlowDelegate {
-  _Emerging(
-    Listenable way,
-    this.unfold,
-    this.from,
-    this.plan, {
-    required this.still,
-  }) : super(repaint: way);
-  final Animation<double> unfold;
-  final ValueGetter<Offset> from;
+class _Contents extends FlowDelegate {
+  _Contents(Listenable way, this.fold, this.plan) : super(repaint: way);
+  final ValueGetter<PanelFold> fold;
   final PanelPlan plan;
-  final bool still;
 
   @override
   BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
@@ -486,43 +492,24 @@ class _Emerging extends FlowDelegate {
 
   @override
   void paintChildren(FlowPaintingContext context) {
-    final t = unfold.value;
-    if (t <= 0) return;
-    final source = from();
+    final now = fold();
+    if (now.t <= 0) return;
     for (var i = 0; i < context.childCount; i++) {
-      final spot = plan.spots[i];
-      if (still) {
-        context.paintChild(
-          i,
-          transform: Matrix4.translationValues(spot.left, spot.top, 0),
-        );
-        continue;
-      }
-      final (:center, :own) = plan.emerges(i, source, t);
-      final opacity = ((own - .22) / .5).clamp(0.0, 1.0);
-      if (opacity == 0) continue;
-      final size = context.getChildSize(i)!;
-      final scale = .2 + .8 * own;
-      final middle =
-          spot.topLeft +
-          size.center(Offset.zero) +
-          (source - center) * (1 - own);
+      final (:at, :scale) = now.place(plan.spots[i].topLeft);
       context.paintChild(
         i,
-        opacity: opacity,
         transform: Matrix4.identity()
-          ..translateByDouble(middle.dx, middle.dy, 0, 1)
-          ..scaleByDouble(scale, scale, 1, 1)
-          ..translateByDouble(-size.width / 2, -size.height / 2, 0, 1),
+          ..translateByDouble(at.dx, at.dy, 0, 1)
+          ..scaleByDouble(scale, scale, 1, 1),
       );
     }
   }
 
   @override
-  bool shouldRelayout(_Emerging old) => old.plan != plan;
+  bool shouldRelayout(_Contents old) => old.plan != plan;
 
   @override
-  bool shouldRepaint(_Emerging old) => old.plan != plan || old.still != still;
+  bool shouldRepaint(_Contents old) => old.plan != plan;
 }
 
 class _Button extends StatelessWidget {

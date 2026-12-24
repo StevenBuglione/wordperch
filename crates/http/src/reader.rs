@@ -15,6 +15,9 @@ use tokio_util::io::ReaderStream;
 static HASHED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[0-9a-f]{16,}\.[a-z0-9.]+$").unwrap_or_else(|_| unreachable!()));
 
+static LETTERS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^letters/[0-9a-f]{16}/[A-Za-z0-9_./-]+$").unwrap_or_else(|_| unreachable!()));
+
 type Tags = HashMap<(PathBuf, u64, u64, u64, SystemTime), String>;
 
 pub fn require_client(web: &Path, voice_trial: bool) -> Result<(), &'static str> {
@@ -97,7 +100,8 @@ impl Reader {
         let found = self.find(relative, accepts_gzip(request))?;
         let metadata = tokio::fs::metadata(&found.path).await.ok()?;
         let modified = metadata.modified().ok()?;
-        let tag = if HASHED.is_match(&found.name) || !revalidated(&found.name) {
+        let lasting = HASHED.is_match(&found.name) || LETTERS.is_match(relative);
+        let tag = if lasting || !revalidated(&found.name) {
             None
         } else {
             Some(self.tag(&found.path, &metadata, modified).await?)
@@ -105,7 +109,7 @@ impl Reader {
         let mut headers = HeaderMap::new();
         headers.insert(
             header::CACHE_CONTROL,
-            HeaderValue::from_static(cache_control(&found.name)),
+            HeaderValue::from_static(cache_control(&found.name, lasting)),
         );
         headers.insert(
             header::LAST_MODIFIED,
@@ -230,8 +234,8 @@ fn revalidated(name: &str) -> bool {
         )
 }
 
-fn cache_control(name: &str) -> &'static str {
-    if HASHED.is_match(name) {
+fn cache_control(name: &str, lasting: bool) -> &'static str {
+    if lasting {
         "max-age=31536000, public, immutable"
     } else if revalidated(name) {
         "no-cache"
@@ -282,11 +286,12 @@ mod tests {
 
     #[test]
     fn caching_and_types_follow_the_rules() {
-        assert_eq!(cache_control("index.html"), "no-cache");
-        assert_eq!(cache_control("main.dart.wasm"), "no-cache");
-        assert_eq!(cache_control("manifest.webmanifest"), "max-age=86400, public");
+        let once = |name| cache_control(name, HASHED.is_match(name));
+        assert_eq!(once("index.html"), "no-cache");
+        assert_eq!(once("main.dart.wasm"), "no-cache");
+        assert_eq!(once("manifest.webmanifest"), "max-age=86400, public");
         assert_eq!(
-            cache_control("6c56c39d16176f79727d.wasm"),
+            once("6c56c39d16176f79727d.wasm"),
             "max-age=31536000, public, immutable"
         );
         assert_eq!(content_type("NOTICES"), "application/octet-stream");
@@ -338,6 +343,27 @@ mod tests {
             "a//b",
         ] {
             assert!(reader.serve(odd, &plain).await.is_none(), "{odd}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_letter_file_is_kept_for_good_only_in_a_folder_named_after_its_contents() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path();
+        let reader = Reader::new(root.to_owned());
+        let plain = HeaderMap::new();
+        for (path, kept) in [
+            (
+                "letters/0123456789abcdef/notosansjp/v56/a_-B.7.woff2",
+                "max-age=31536000, public, immutable",
+            ),
+            ("letters/latest/notosansjp/v56/a_-B.7.woff2", "max-age=86400, public"),
+        ] {
+            std::fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+            std::fs::write(root.join(path), "letters").unwrap();
+            let sent = reader.serve(path, &plain).await.unwrap();
+            assert_eq!(sent.headers()[header::CACHE_CONTROL], kept, "{path}");
+            assert_eq!(sent.headers()[header::CONTENT_TYPE], "font/woff2");
         }
     }
 

@@ -24,6 +24,9 @@ pub const IMPORTS: &[&str] = &[
     "service",
     "media",
     "music-types",
+    "records",
+    "folders",
+    "audio-files",
     "storage-service",
 ];
 pub const EXPORTS: &[&str] = &[
@@ -330,6 +333,9 @@ mod tests {
                 "service",
                 "media",
                 "music-types",
+                "records",
+                "folders",
+                "audio-files",
                 "storage-service",
             ],
             "a new import must not read the server's diagnostics"

@@ -34,6 +34,7 @@ import 'i18n/language.dart';
 import 'market/custom_plugins_page.dart';
 import 'market/plugins_page.dart';
 import 'session_host.dart';
+import 'settings/fresh.dart';
 import 'settings/heading.dart';
 import 'settings/phone_rows.dart';
 import 'settings/route.dart';
@@ -61,6 +62,7 @@ class _OwnerPage extends State<OwnerPage> {
 
   int revision = 0;
   final edits = GroupEdits();
+  final fresh = Freshness();
   void move(OwnerPlace next) async {
     if (place == OwnerPlace.identity && !await edits.canLeave()) return;
     if (!mounted) return;
@@ -79,14 +81,14 @@ class _OwnerPage extends State<OwnerPage> {
     await Navigator.of(context).push<void>(
       SettingsDetail<void>(
         title: next.title(w, phone: phone),
-        sheet: false,
+        sheet: inSettingsSheet(context),
         reduced: MediaQuery.disableAnimationsOf(context),
         settings: RouteSettings(arguments: next.location(w, phone: phone)),
         builder: (_) =>
             OwnerPage(widget.access, reader: widget.reader, initial: next.path),
       ),
     );
-    if (mounted) recheck();
+    if (mounted) await refresh();
   }
 
   Future<void> enterCode() async {
@@ -94,7 +96,7 @@ class _OwnerPage extends State<OwnerPage> {
     await Navigator.of(context).push<void>(
       SettingsDetail<void>(
         title: title,
-        sheet: false,
+        sheet: inSettingsSheet(context),
         reduced: MediaQuery.disableAnimationsOf(context),
         settings: const RouteSettings(arguments: ReaderLocation.admin),
         builder: (page) => PhoneOwnerStyle(
@@ -125,6 +127,7 @@ class _OwnerPage extends State<OwnerPage> {
       color: place == p
           ? GlassSurface.selection(context)
           : Tones.of(context).ink,
+      phone: PhoneText.body,
     ),
     onTap: () => move(p),
   );
@@ -220,7 +223,7 @@ class _OwnerPage extends State<OwnerPage> {
       OwnerPlace.advanced => OwnerAdvanced(api, openPhone),
       OwnerPlace.automations => MetadataJobs(api),
       OwnerPlace.customPlugins => CustomPluginsBody(api),
-      OwnerPlace.music => OwnerMusic(api),
+      OwnerPlace.music => OwnerMusic(api, phone ? openPhone : move),
     };
   }
 
@@ -253,6 +256,15 @@ class _OwnerPage extends State<OwnerPage> {
     });
   }
 
+  Future<void> refresh() async {
+    try {
+      final overview = await widget.access.owner();
+      if (!mounted) return;
+      setState(() => check = Future.value(overview));
+    } on Object catch (_) {}
+    await fresh.pull();
+  }
+
   Widget signIn() => widget.access.holdsOwner
       ? adminSignInPage(widget.access, entered: recheck)
       : Notice(context.words.clientSignInAsTheOwnerToManage);
@@ -261,70 +273,65 @@ class _OwnerPage extends State<OwnerPage> {
     final w = context.words;
     final phone = displayOf(context).mobile;
     final home = place == OwnerPlace.overview;
-    void reload() async {
-      if (place == OwnerPlace.identity && !await edits.canLeave()) return;
-      if (mounted) {
-        setState(() {
-          check = widget.access.owner();
-          revision++;
-        });
-      }
-    }
-
     return PhoneOwnerStyle(
-      child: FutureBuilder(
-        future: check,
-        builder: (context, status) {
-          final guest =
-              status.connectionState == ConnectionState.done &&
-              !status.hasError &&
-              status.data == null;
-          return PhoneSettingsPage(
-            home || guest
-                ? phone
-                      ? w.phoneYourServer
-                      : w.clientAdministration
-                : phone
-                ? place.title(w, phone: true)
-                : place == OwnerPlace.settings
-                ? w.adminServerSettings
-                : place.title(w),
-            [
-              Pending(check, (overview) {
-                if (overview == null) {
-                  return signIn();
-                }
-                return Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 760),
-                    child: SizedBox(
-                      key: ValueKey((place, revision)),
-                      width: double.infinity,
-                      child: content(phoneOverview: overview),
+      child: FreshScope(
+        freshness: fresh,
+        refresh: refresh,
+        child: FutureBuilder(
+          future: check,
+          builder: (context, status) {
+            final guest =
+                status.connectionState == ConnectionState.done &&
+                !status.hasError &&
+                status.data == null;
+            return PhoneSettingsPage(
+              home || guest
+                  ? phone
+                        ? w.phoneYourServer
+                        : w.clientAdministration
+                  : phone
+                  ? place.title(w, phone: true)
+                  : place == OwnerPlace.settings
+                  ? w.adminServerSettings
+                  : place.title(w),
+              [
+                Pending(check, (overview) {
+                  if (overview == null) {
+                    return signIn();
+                  }
+                  return Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 760),
+                      child: SizedBox(
+                        key: ValueKey((place, revision)),
+                        width: double.infinity,
+                        child: content(phoneOverview: overview),
+                      ),
                     ),
-                  ),
-                );
-              }, retry: reload),
-            ],
-            leading: Navigator.canPop(context)
-                ? null
-                : home
-                ? circle(
+                  );
+                }, retry: recheck),
+              ],
+              leading: Navigator.canPop(context)
+                  ? null
+                  : home
+                  ? const SizedBox(width: 44)
+                  : circle(
+                      w.commonBack,
+                      Icons.arrow_back_ios_new,
+                      () => move(OwnerPlace.overview),
+                    ),
+              actions: [
+                if (home && !Navigator.canPop(context))
+                  circle(
                     w.clientCloseAdministration,
                     Icons.close_rounded,
                     () => SessionHost.finish(context),
-                  )
-                : circle(
-                    w.commonBack,
-                    Icons.arrow_back_ios_new,
-                    () => move(OwnerPlace.overview),
                   ),
-            actions: [
-              if (!guest) circle(w.adminRefresh, Icons.refresh, reload),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -336,7 +343,12 @@ class _OwnerPage extends State<OwnerPage> {
         if (overview == null) {
           return widget.access.holdsOwner
               ? SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(18, 34, 18, 48),
+                  padding: EdgeInsets.fromLTRB(
+                    onPhone(context, UiEdge.page, 18),
+                    34,
+                    onPhone(context, UiEdge.page, 18),
+                    48,
+                  ),
                   child: signIn(),
                 )
               : signIn();
@@ -372,9 +384,9 @@ class _OwnerPage extends State<OwnerPage> {
                       child: ListView(
                         key: ValueKey((place, revision)),
                         padding: EdgeInsets.fromLTRB(
-                          narrow ? 18 : 44,
+                          narrow ? onPhone(context, UiEdge.page, 18) : 44,
                           22,
-                          narrow ? 18 : 44,
+                          narrow ? onPhone(context, UiEdge.page, 18) : 44,
                           64,
                         ),
                         children: [
@@ -406,6 +418,7 @@ class _OwnerPage extends State<OwnerPage> {
                                                   place.title(context.words),
                                                   22,
                                                   bold: true,
+                                                  phone: PhoneText.lead,
                                                 ),
                                               ),
                                               const WpGlyph(Icons.expand_more),
@@ -419,6 +432,7 @@ class _OwnerPage extends State<OwnerPage> {
                                           place.title(context.words),
                                           34,
                                           bold: true,
+                                          phone: PhoneText.page,
                                         ),
                                       ),
                               ),

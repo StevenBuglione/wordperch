@@ -64,6 +64,15 @@ pub struct UpdateRecord {
     pub reasons: Vec<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Repair {
+    Unneeded,
+    Repaired,
+    NotAllowed,
+    Cancelled,
+    Failed(UpdateRecord),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Ask {
     Owner,
@@ -165,19 +174,49 @@ impl ImageUpdates {
     pub async fn mend(&self) {
         let _turn = self.turn.lock().await;
         for plan in (self.plans)() {
-            if self.images.lost(&plan.recipe.program).await {
-                tracing::warn!(
-                    program = plan.recipe.program,
-                    "a program's image is gone and is being rebuilt"
-                );
-                drop(self.check(&plan, (self.clock)(), Ask::Owner).await);
-            }
+            drop(self.put_right(&plan).await);
+        }
+    }
+
+    pub async fn repair(&self, program: &str) -> Repair {
+        let _turn = self.turn.lock().await;
+        match self.plan(program) {
+            Some(plan) => self.put_right(&plan).await,
+            None => Repair::NotAllowed,
+        }
+    }
+
+    async fn put_right(&self, plan: &HarnessPlan) -> Repair {
+        let (program, revision) = (plan.recipe.program.as_str(), plan.recipe.revision.as_str());
+        let untrusted = self.images.untrusted(program);
+        if !untrusted && !self.images.lost(program).await {
+            return Repair::Unneeded;
+        }
+        if untrusted && self.images.reinstate(program, revision).await.unwrap_or(false) {
+            tracing::info!(program, "a program returned to the image its plugin was approved with");
+            return Repair::Repaired;
+        }
+        if matches!(plan.source, ProgramSource::Refused(_)) {
+            return Repair::NotAllowed;
+        }
+        let why = if untrusted {
+            "built from a recipe this server no longer trusts"
+        } else {
+            "gone"
+        };
+        tracing::warn!(program, why, "a program's image can't be used and is being rebuilt");
+        match self.check(plan, (self.clock)(), Ask::Owner).await {
+            None => Repair::Cancelled,
+            Some(record) if record.outcome == Outcome::Failed => Repair::Failed(record),
+            Some(_) => Repair::Repaired,
         }
     }
 
     pub async fn update_idle(&self, program: &str) -> Option<Outcome> {
         let _turn = self.turn.lock().await;
-        self.images.current(program).await?;
+        if self.images.current(program).await.is_none() && !self.images.untrusted(program) {
+            return None;
+        }
         let installable = |plan: &HarnessPlan| !matches!(plan.source, ProgramSource::Refused(_));
         let plan = self.plan(program).filter(installable)?;
         let record = self.check(&plan, (self.clock)(), Ask::Idle).await;
@@ -274,11 +313,12 @@ impl ImageUpdates {
 
     async fn check(&self, plan: &HarnessPlan, now: SystemTime, ask: Ask) -> Option<UpdateRecord> {
         let program = plan.recipe.program.clone();
-        let busy = (self.busy)(program.clone()).await;
+        let untrusted = self.images.untrusted(&program);
+        let busy = !untrusted && (self.busy)(program.clone()).await;
         let asked = self.asked(&program, ask, busy);
         let waits =
             !asked && ask == Ask::Tick && self.only_when_allowed && self.images.current(&program).await.is_some();
-        let held = !asked && self.images.held(&program).as_ref() == Some(&plan.recipe.revision);
+        let held = !asked && !untrusted && self.images.held(&program).as_ref() == Some(&plan.recipe.revision);
         let install = if ask == Ask::Queued {
             let Some(install) = self.installs.start_queued(&program) else {
                 self.unask(&program);
@@ -308,7 +348,12 @@ impl ImageUpdates {
                 ImageUpdate::Failed { reasons, kept } => record(now, Outcome::Failed, kept, reasons),
                 ImageUpdate::Cancelled => return None,
             };
-            (now + self.interval, record)
+            let wait = if self.images.untrusted(&program) {
+                self.retry
+            } else {
+                self.interval
+            };
+            (now + wait, record)
         };
         self.due
             .lock()

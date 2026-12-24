@@ -141,8 +141,17 @@ class UsageSummary {
   final int? daily, monthly;
   final List<wire.UsageSpend> spend;
   final List<wire.UsageSummaryCostsItem> costs;
-  String get reported => [
-    for (final row in costs)
+  String get reported => _money(costs);
+  String? get paid {
+    final spent = [
+      for (final row in costs)
+        if (row.amount > 0) row,
+    ];
+    return spent.isEmpty ? null : _money(spent);
+  }
+
+  static String _money(List<wire.UsageSummaryCostsItem> rows) => [
+    for (final row in rows)
       '${row.estimated == true ? 'About ' : ''}${receiptMoney(row.amount, row.currency)}',
   ].join(', ');
   String? get limitNote {

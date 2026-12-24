@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n/language.dart';
+import '../settings/phone_disclosure.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
 import 'health.dart';
@@ -14,46 +15,41 @@ class OwnerDetails extends StatelessWidget {
   Widget build(BuildContext context) => OwnerSection(
     api,
     Operation.adminOverview,
-    (context, overview, _) => OwnerSection(api, Operation.adminSettings, (
-      context,
-      value,
-      page,
-    ) {
-      final w = context.words;
-      final count = overview['signInCovers'] as int? ?? 0;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PhoneGroup([
-            _Copyable(w.settingsServerAddress, api.server.toString()),
-            if (overview['kavitaOrigin'] case final String origin)
-              _Copyable('Kavita', origin),
-          ]),
-          UpdateSteps(api),
-          ServerHealthGroup(overview),
-          PhoneGroup(
-            [
-              PhoneToggle(
-                w.adminCoversToggle,
-                value['signInCovers'] == true,
-                (on) => page.send(
-                  Operation.updateAdminSettings,
-                  body: {'signInCovers': on},
-                ),
+    (context, overview, _) =>
+        OwnerSection(api, Operation.adminSettings, (context, value, page) {
+          final w = context.words;
+          final count = overview['signInCovers'] as int? ?? 0;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PhoneGroup([
+                _Copyable(w.settingsServerAddress, api.server.toString()),
+                if (overview['kavitaOrigin'] case final String origin)
+                  _Copyable('Kavita', origin),
+              ]),
+              UpdateSteps(api),
+              ServerHealthGroup(overview),
+              PhoneGroup(
+                [
+                  PhoneToggle(
+                    w.adminCoversToggle,
+                    value['signInCovers'] == true,
+                    (on) => page.send(
+                      Operation.updateAdminSettings,
+                      body: {'signInCovers': on},
+                    ),
+                  ),
+                ],
+                footer: count > 0
+                    ? w.adminCoversNoteCount(count)
+                    : w.adminCoversNote,
               ),
+              PhoneDisclosure(w.adminOwnerAccess, const [
+                Padding(padding: EdgeInsets.all(18), child: ownerRecovery),
+              ], footer: ownerRecoveryNote),
             ],
-            footer: count > 0
-                ? w.adminCoversNoteCount(count)
-                : w.adminCoversNote,
-          ),
-          PhoneGroup(
-            [const Padding(padding: EdgeInsets.all(18), child: ownerRecovery)],
-            title: w.adminOwnerAccess,
-            footer: ownerRecoveryNote,
-          ),
-        ],
-      );
-    }),
+          );
+        }),
   );
 }
 

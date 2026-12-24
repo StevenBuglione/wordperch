@@ -1,12 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../settings/fresh.dart';
 import '../settings/phone_rows.dart';
 import '../settings/route.dart';
 import 'decision.dart';
@@ -155,9 +156,7 @@ class OwnerToggle extends StatelessWidget {
 
 ButtonStyle? destructiveStyle(BuildContext context) =>
     displayOf(context).readerChrome
-    ? TextButton.styleFrom(
-        foregroundColor: CupertinoColors.systemRed.resolveFrom(context),
-      )
+    ? TextButton.styleFrom(foregroundColor: Tones.of(context).danger)
     : null;
 
 Future<bool> confirm(
@@ -183,9 +182,11 @@ class OwnerSection extends StatefulWidget {
     this.poll,
     this.pollWhile,
     this.idle,
+    this.path = const {},
   });
   final Api api;
   final Operation operation;
+  final Map<String, String> path;
   final Widget Function(BuildContext c, Json data, OwnerSectionState page)
   builder;
   final Duration? poll, idle;
@@ -194,7 +195,8 @@ class OwnerSection extends StatefulWidget {
   State<OwnerSection> createState() => OwnerSectionState();
 }
 
-class OwnerSectionState extends State<OwnerSection> {
+class OwnerSectionState extends State<OwnerSection>
+    with KeepsFresh<OwnerSection> {
   Api get api => widget.api;
   Timer? _timer;
   Json? data;
@@ -213,17 +215,23 @@ class OwnerSectionState extends State<OwnerSection> {
     super.dispose();
   }
 
+  @override
+  Future<void> look() => reload();
+
   Future<void> reload() async {
     if (!mounted || busy) return;
     _timer?.cancel();
     final turn = ++_request;
     try {
-      final result = await api.get(widget.operation);
+      final result = await api.get(widget.operation, path: widget.path);
       if (mounted && turn == _request) {
-        setState(() {
-          data = result;
-          failure = null;
-        });
+        final same = failure == null && jsonEncode(data) == jsonEncode(result);
+        if (!same) {
+          setState(() {
+            data = result;
+            failure = null;
+          });
+        }
       }
     } on Object catch (e) {
       if (mounted && turn == _request) {

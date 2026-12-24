@@ -350,10 +350,26 @@ The owner chose to keep the Antigravity connection in their Google Account after
 | Libraries | Seven files from Debian's `libc6` package, pinned by SHA-256. |
 | Start | `agy acp --disable-telemetry --include-default-customizations=false --sandbox` for an answer or a model list. `agy login --no-browser`, `agy login --status` and `agy logout` for the account. |
 | Settings | Written before every start: `toolPermission` strict, `useG1Credits` off, only `mcp(wordperch/*)` allowed, and deny rules for files, web, commands and unsandboxed work. |
-| Tools | By default the program loads MCP tools late, through its own `call_mcp_tool`, which would hide the tool's name from WordPerch. A plain file stands where it would write the tool schemas, because Google documents that tools then load at once. `call_mcp_tool` itself is refused, so if this is wrong, answers fail instead of running an unchecked tool. |
+| Tools | WordPerch asks for its tools to be loaded at once: `eagerMcpServers` in ACP's `session/new` for typed chat, and `eager` per tool in `mcp_config.json` for voice. A plain file stands where the program would write tool schemas, because Google documents that tools then load at once too. A tool still reached late, through the program's own `call_mcp_tool`, counts as WordPerch's only if the call names our server and a tool we offered. See [how a tool call is checked](#how-antigravitys-tool-calls-are-checked). |
 | Model | Set through ACP and confirmed before the prompt. A session in any mode but `default` is refused. |
 | Hosts | `daily-cloudcode-pa`, `aicode`, `oauth2` and `www`, all on `googleapis.com`. The telemetry host is left out. |
 | Voice | Off, and [only for the server's owner](#antigravitys-live-voice). |
+
+##### How Antigravity's tool calls are checked
+
+Over ACP the program names each call in `name`, with its input in `rawInput`. Its `title` is display text that a command can imitate, so WordPerch never reads it.
+
+- The program asks before it runs each of WordPerch's tools. WordPerch allows that one call, once, and only if it names a tool offered for this answer. The server checks the same thing again before the reply leaves, through [`$allowance`](../platform/harness-contract.md#allowing-one-of-wordperchs-tools).
+- Every other tool is denied when the program asks. The answer goes on without it.
+- A tool that isn't WordPerch's and completed anyway ends the answer. The program runs a few of its own without asking, such as `search_web`.
+- The log and the diagnostics name the tool only if it is in the fixed list of the program's own tools. Anything else is `other`.
+- The reader is told that the model tried something WordPerch doesn't allow, and can ask again.
+
+Tools that load up front share a limit, and the program drops what doesn't fit without saying so. Others measured about 58 KB in 1.5.25, and 16 KB in 1.5.12. A chat's tools take about 13 KB, and the picture tools a spoken conversation adds take 11 KB. Two tests keep them under 14 KB and 12 KB.
+
+CLI 1.5.29 ignores the permission rules in `settings.json` over ACP; [1.5.30 fixes that](https://antigravity.google/changelog). Until the pinned program is updated, the answer to each request and the container are what keep its own tools out of a typed chat.
+
+These forms come from public recordings of CLI 1.5.27 and 1.6.1, replayed with made-up words in `crates/plugins/tests/antigravity_forms.rs`. Plugin 1.1.1 ended every one of those answers and 1.1.2 completes them. They haven't been recorded from 1.5.29 on a WordPerch server.
 
 #### Antigravity's live voice
 
@@ -367,10 +383,12 @@ On December 22, 2026 the owner decided that WordPerch may start Antigravity's vo
 
 **How WordPerch does it.** The unmodified program runs in the reader's container under a small [helper](../../../tools/dev/opencode/terminal), which gives it a terminal and a sound device. The helper stands on the program's `PATH` as `parec` and `paplay`, the standard Linux sound tools the program starts by itself. The program talks to Google itself, with its own sign-in. WordPerch never reads that sign-in or calls Google's voice service. The server and the helper hold no Antigravity code: the command, the program's words, the file names and the version are in the plugin's [`terminal`](../platform/harness-contract.md#a-program-that-talks-only-in-its-terminal) section.
 
+**Choosing the voice.** Google names nine voices: Fola, Arlo, Cleo, Finn, Gero, Lora, Neno, Olin and Tari. Fola is the default and the only one [Google describes](https://antigravity.google/docs/voice-mode/). WordPerch writes the picked one as `voice.voice` in the program's settings file before each conversation, the key in Google's [documentation](https://antigravity.google/docs/settings/) and [settings schema](https://antigravity.google/schemas/v1/settings.json). Without a pick that is Fola. Changing the voice in a call reopens the call with the same conversation, as it does for ChatGPT. The program can't read a sample aloud, so its voices have no play button. That the pinned version speaks in the picked voice is unproven until the owner makes a call.
+
 **Who may use it.** The server enforces this, not the screen.
 
-* It is off by default and separate from Antigravity chat. The owner turns it on under **AI programs and services › Live voice** in their server settings, after agreeing to the four points in the manifest. The first says that their voice goes to Google and that the words are saved in their chat. That is the only agreement: picking Antigravity afterwards in **Settings › AI & voice › Voice** selects it at once, with no second question.
-* The reader account that turned it on is the only one that can talk. Every other reader and administrator is refused. Turning it off, or signing out, ends a conversation that is running.
+* It is off by default and separate from Antigravity chat. Once the owner has connected Antigravity, **Settings › AI & voice › Voice** and the **Voice** page of a call list it as off, with **Turn on**. That shows the four points from the manifest and asks for agreement. If the owner's administrator session has ended, the phone asks for Face ID or the password, as **Your server** does. Then the voice choices open. The switch under **AI programs and services › Live voice** does the same and is where it's turned off. The first says that their voice goes to Google and that the words are saved in their chat. That is the only agreement: picking Antigravity afterwards in **Settings › AI & voice › Voice** selects it at once, with no second question.
+* The reader account that turned it on is the only one that can talk. Every other reader and administrator is refused, and isn't shown it. While it's off, it's listed only for an administrator whose own Antigravity account is connected. Turning it off, or signing out, ends a conversation that is running.
 * WordPerch has no stronger record of who owns the server than its administrator sessions. The first administrator to turn it on therefore holds it until it's turned off. If the ChatGPT operator is set, only that reader can turn it on.
 * One account has one conversation at a time, and chat waits until it ends.
 

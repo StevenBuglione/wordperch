@@ -127,7 +127,7 @@ class StageFootnote extends StatelessWidget {
             child: tap == null
                 ? line
                 : GlassSurface(
-                    radius: 22,
+                    radius: UiCorner.group,
                     overArtwork: true,
                     child: Press(
                       undo && told == note ? '$note ${words.voiceUndo}' : note,
@@ -143,7 +143,7 @@ class StageFootnote extends StatelessWidget {
                         ),
                       ),
                       grow: false,
-                      radius: 22,
+                      radius: UiCorner.group,
                     ),
                   ),
           ),
@@ -182,7 +182,7 @@ class StageChoices extends StatelessWidget {
                   )
                 else
                   GlassSurface(
-                    radius: 23,
+                    radius: UiCorner.group,
                     child: Press(
                       choice.text,
                       () {
@@ -197,7 +197,7 @@ class StageChoices extends StatelessWidget {
                         child: Text(choice.text, style: look.detail(look.ink)),
                       ),
                       grow: false,
-                      radius: 23,
+                      radius: UiCorner.group,
                     ),
                   ),
             ],
@@ -220,7 +220,7 @@ class DeedChoices extends StatelessWidget {
     if (deed == null) return const SizedBox.shrink();
     final words = context.words;
     Widget choice(String label, {required bool yes}) => GlassSurface(
-      radius: 23,
+      radius: UiCorner.group,
       child: Press(
         label,
         () {
@@ -237,7 +237,7 @@ class DeedChoices extends StatelessWidget {
           ),
         ),
         grow: false,
-        radius: 23,
+        radius: UiCorner.group,
       ),
     );
     return Padding(

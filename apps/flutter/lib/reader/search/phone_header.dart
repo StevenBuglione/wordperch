@@ -52,7 +52,7 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
     final tones = Tones.of(context);
     final display = displayOf(context);
     final short = display.short;
-    final size = short || display.w < 400 ? 18.0 : 19.0;
+    final size = short ? 18.0 : 17.0;
     final w = context.words;
     return TextField(
       controller: widget.controller,
@@ -86,7 +86,7 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
             : tones.ink.withValues(alpha: .086),
         prefixIcon: WpGlyph(
           Icons.search,
-          size: short ? 22 : 25,
+          size: short ? 22 : 20,
           color: tones.ink,
         ),
         prefixIconConstraints: const BoxConstraints(
@@ -104,9 +104,9 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
             : null,
         contentPadding: EdgeInsetsDirectional.fromSTEB(
           0,
-          short ? (editing ? 12 : 19) : 21,
+          short ? (editing ? 12 : 19) : 11,
           14,
-          short ? (editing ? 12 : 19) : 21,
+          short ? (editing ? 12 : 19) : 11,
         ),
         border: const OutlineInputBorder(
           borderSide: BorderSide.none,
@@ -177,7 +177,7 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
                 widget.inset,
                 8,
                 widget.inset,
-                short ? (keyboard ? 12 : 24) : 26 - 12 * progress,
+                short ? (keyboard ? 12 : 24) : 20 - 8 * progress,
               ),
               child: TextFieldTapRegion(
                 child: Row(
@@ -196,6 +196,7 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
                     ),
                     if (!short && progress > 0)
                       ClipRect(
+                        clipBehavior: progress < 1 ? Clip.hardEdge : Clip.none,
                         child: Align(
                           alignment: AlignmentDirectional.centerEnd,
                           widthFactor: progress,
@@ -212,7 +213,6 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
                                   Icons.close_rounded,
                                   widget.back,
                                   flat: true,
-                                  size: 56,
                                 ),
                               ),
                             ),

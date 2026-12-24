@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/server_care.dart';
 import '../i18n/language.dart';
+import '../settings/fresh.dart';
 import '../settings/phone_rows.dart';
 import 'agent_downloads.dart';
 import 'common.dart';
@@ -21,7 +22,8 @@ class ServerUpdateRow extends StatefulWidget {
   State<ServerUpdateRow> createState() => _ServerUpdateRowState();
 }
 
-class _ServerUpdateRowState extends State<ServerUpdateRow> {
+class _ServerUpdateRowState extends State<ServerUpdateRow>
+    with KeepsFresh<ServerUpdateRow> {
   ServerUpdate? _update;
 
   @override
@@ -29,6 +31,9 @@ class _ServerUpdateRowState extends State<ServerUpdateRow> {
     super.initState();
     unawaited(_look());
   }
+
+  @override
+  Future<void> look() => _look();
 
   Future<void> _look() async {
     try {
@@ -83,6 +88,7 @@ class ServerUpdateDetails extends StatelessWidget {
             latest == null ? w.updateTitle : w.careUpdate(latest),
             23,
             bold: true,
+            phone: PhoneText.heading,
           ),
         ),
         gap(18),

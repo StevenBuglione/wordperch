@@ -53,7 +53,12 @@ class _Results extends State<ResultList> {
   Widget heading(String title) => Semantics(
     header: true,
     child: displayOf(context).mobile
-        ? text(title, 22, weight: FontWeight.w600, tracking: -.6)
+        ? text(
+            title,
+            displayOf(context).short ? 20 : 22,
+            bold: true,
+            tracking: -.6,
+          )
         : text(title, tv ? 24 : 15, bold: true, color: muted),
   );
   Widget column(List<Widget> children) => Column(
@@ -204,7 +209,13 @@ class _Results extends State<ResultList> {
                         spacing: 8,
                         children: [
                           BookCover(widget.session, book, width * 1.45),
-                          text(book.title, 24, bold: true, lines: 1),
+                          text(
+                            book.title,
+                            24,
+                            bold: true,
+                            lines: 1,
+                            phone: PhoneText.heading,
+                          ),
                           text(
                             book.percent > 0
                                 ? '${book.percent}%'
@@ -212,6 +223,7 @@ class _Results extends State<ResultList> {
                             22,
                             color: muted,
                             lines: 1,
+                            phone: PhoneText.lead,
                           ),
                         ],
                       ),
@@ -258,9 +270,10 @@ class _Results extends State<ResultList> {
               : (canAsk ? w.librarySearchShorterAsk : w.librarySearchShorter),
           16,
           color: muted,
+          phone: PhoneText.second,
         )
       else if (near == null)
-        text(w.tvSearchTryShorter, 26, color: muted),
+        text(w.tvSearchTryShorter, 26, color: muted, phone: PhoneText.heading),
       if (near != null)
         Align(
           alignment: Alignment.centerLeft,
@@ -395,18 +408,24 @@ class _SearchScope extends StatelessWidget {
               duration: motion(context, 180),
               curve: Curves.easeOut,
               decoration: BoxDecoration(
-                color: selected
+                color: !selected
+                    ? Colors.transparent
+                    : tone == Tones.contrast
                     ? GlassSurface.selection(context)
-                    : Colors.transparent,
+                    : tone.ink.withValues(alpha: tone.isDark ? .17 : .1),
                 borderRadius: BorderRadius.circular(30),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               child: text(
                 title,
-                18,
-                tracking: -.4,
+                17,
+                tracking: -.3,
                 weight: selected ? FontWeight.w600 : FontWeight.w500,
-                color: selected ? tone.canvas : tone.ink,
+                color: selected && tone == Tones.contrast
+                    ? tone.canvas
+                    : selected
+                    ? tone.ink
+                    : tone.secondary,
               ),
             ),
           ),

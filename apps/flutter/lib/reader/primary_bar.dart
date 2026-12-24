@@ -177,7 +177,7 @@ class AccountBadge extends StatelessWidget {
     final portrait = AccountPortrait(name, size);
     Widget badge(int count) => Semantics(
       container: true,
-      value: count > 0 ? context.words.libraryInboxNew(count, count) : null,
+      value: count > 0 ? context.words.accountBadgeNew(count) : null,
       child: Press(
         context.words.settingsAccount,
         open,

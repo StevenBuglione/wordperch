@@ -1,5 +1,6 @@
 mod answer;
 mod listening;
+mod pace;
 mod socket;
 mod talk;
 mod why;
@@ -20,7 +21,7 @@ use crate::providers::lines::{Lines, Stop};
 pub use answer::{Answer, Listener, Quiet, account, answer, listed};
 pub use listening::Listening;
 pub use talk::Talk;
-pub use why::{form, supply, why};
+pub use why::{form, supply, warn_of_the_image, why};
 
 pub const MOST_LINE: usize = 1 << 20;
 const WAITING: usize = 64;
@@ -157,7 +158,9 @@ impl Running {
         tokio::spawn(pump(Arc::clone(&program.process), send));
         let guard = Guard::new(protocol.clone(), prompt);
         let guard = match &operation {
-            Operation::Task(task) => guard.with_tools(&task.tools.url, &task.tools.token),
+            Operation::Task(task) => guard
+                .with_tools(&task.tools.url, &task.tools.token)
+                .offering(&task.tools.server, &task.tools.names),
             Operation::Conversation(talk) => guard
                 .with_tools(&talk.tools.url, &talk.tools.token)
                 .with_functions(talk.functions.iter().map(|tool| tool.parameters.as_str())),

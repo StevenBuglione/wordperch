@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/wp_glyph.dart';
 
 class ChatHeading extends StatelessWidget {
@@ -14,7 +15,13 @@ class ChatHeading extends StatelessWidget {
     if (go == null) {
       return Semantics(
         header: true,
-        child: text(label, 25, bold: true, tracking: -.6),
+        child: text(
+          label,
+          25,
+          bold: true,
+          tracking: -.6,
+          phone: PhoneText.heading,
+        ),
       );
     }
     final tone = Tones.of(context);
@@ -48,7 +55,12 @@ class ChatHeading extends StatelessWidget {
                     ),
                   ],
                 ),
-                style: type(25, bold: true, tracking: -.6, color: tone.ink),
+                style: type(
+                  onPhone(context, 22, 25),
+                  bold: true,
+                  tracking: -.6,
+                  color: tone.ink,
+                ),
               ),
             ),
           ),

@@ -186,7 +186,24 @@ ThemeData _phoneTheme(ThemeData theme, Tones tones) {
   const pill = StadiumBorder();
   const inset = EdgeInsets.symmetric(horizontal: 22, vertical: 12);
   final rule = tones.ink.withValues(alpha: tones == Tones.contrast ? .55 : .14);
+  final words = theme.textTheme;
   return theme.copyWith(
+    colorScheme: theme.colorScheme.copyWith(error: tones.danger),
+    textTheme: words.copyWith(
+      headlineSmall: words.headlineSmall?.copyWith(fontSize: 22),
+      titleLarge: words.titleLarge?.copyWith(fontSize: 20),
+      titleMedium: words.titleMedium?.copyWith(fontSize: 17),
+      bodyLarge: words.bodyLarge?.copyWith(fontSize: 17),
+      bodyMedium: words.bodyMedium?.copyWith(fontSize: 15),
+      bodySmall: words.bodySmall?.copyWith(fontSize: 13),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(UiCorner.sheet),
+        ),
+      ),
+    ),
     splashFactory: NoSplash.splashFactory,
     dividerColor: rule,
     dividerTheme: DividerThemeData(color: rule, thickness: .6, space: 1),

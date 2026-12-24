@@ -4,6 +4,7 @@ abstract final class UiMotion {
   static const focusScroll = 170;
   static const press = 140;
   static const pageTurn = 210;
+  static const phone = [140, 180, 220, 260, 320, 420];
 }
 
 abstract final class UiScale {
@@ -23,10 +24,34 @@ abstract final class UiSize {
   static const tvSheet = 880.0;
 }
 
+abstract final class UiEdge {
+  static const page = 20.0;
+  static const group = 16.0;
+}
+
+enum PhoneText {
+  page(34),
+  title(28),
+  heading(22),
+  lead(20),
+  body(17),
+  second(15),
+  note(13),
+  tab(10);
+
+  const PhoneText(this.size);
+  final double size;
+}
+
 abstract final class UiCorner {
+  static const small = 8.0;
+  static const cell = 12.0;
+  static const card = 18.0;
+  static const group = 24.0;
   static const menu = 26.0;
   static const sheet = 32.0;
   static const lifted = 20.0;
+  static const floating = 40.0;
 }
 
 abstract final class UiSpring {

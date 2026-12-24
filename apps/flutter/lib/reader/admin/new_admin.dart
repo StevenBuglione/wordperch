@@ -117,6 +117,7 @@ class _NewAdminState extends State<NewAdmin> {
                   26,
                   bold: true,
                   align: TextAlign.center,
+                  phone: PhoneText.heading,
                 ),
               ),
             ),

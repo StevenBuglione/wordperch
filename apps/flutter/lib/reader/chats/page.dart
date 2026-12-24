@@ -238,6 +238,7 @@ class ChatsPageState extends State<ChatsPage> {
             18,
             align: TextAlign.center,
             color: Tones.of(context).coverCaption,
+            phone: PhoneText.body,
           ),
           Press(
             context.words.commonTryAgain,

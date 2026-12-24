@@ -160,6 +160,7 @@ class _XrayPerson extends State<XrayPerson> {
           16,
           color: tone.secondary,
           align: widget.panel ? TextAlign.center : TextAlign.start,
+          phone: PhoneText.second,
         ),
         gap(12),
         if (confirmation != null)
@@ -187,12 +188,19 @@ class _XrayPerson extends State<XrayPerson> {
                 ].whereType<String>())
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
-                    child: text(line, 18, book: true, height: 1.45),
+                    child: text(
+                      line,
+                      18,
+                      book: true,
+                      height: 1.45,
+                      phone: PhoneText.body,
+                    ),
                   ),
                 text(
                   'From your reading · ${offer?['model']}',
                   14,
                   color: muted,
+                  phone: PhoneText.second,
                 ),
               ] else if (notice != null)
                 text(notice!, 15, color: muted)
@@ -384,7 +392,14 @@ class _Counts extends StatelessWidget {
                   ),
                   SizedBox(
                     height: 20,
-                    child: FittedBox(child: text('${i + 1}', 12, color: muted)),
+                    child: FittedBox(
+                      child: text(
+                        '${i + 1}',
+                        12,
+                        color: muted,
+                        phone: PhoneText.note,
+                      ),
+                    ),
                   ),
                 ],
               ),

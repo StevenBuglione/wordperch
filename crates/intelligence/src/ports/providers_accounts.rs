@@ -18,6 +18,10 @@ impl wordperch_intelligence_api::providers::accounts::Accounts<wordperch_store::
         Accounts::owner_voices(self)
     }
     #[inline]
+    async fn waiting_owner_voices(&self, reader: &str, owns: bool) -> wordperch_store::Result<Vec<OwnerVoice>> {
+        Accounts::waiting_owner_voices(self, reader, owns).await
+    }
+    #[inline]
     fn allow_owner_voice(&self, id: &str, reader: &str, agreed: &str) -> wordperch_store::Result<()> {
         Accounts::allow_owner_voice(self, id, reader, agreed)
     }

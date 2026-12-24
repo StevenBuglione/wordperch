@@ -302,6 +302,8 @@ impl Handle {
         }
         if call.state == ToolState::Running {
             self.signal.used_tool();
+        } else {
+            self.signal.tool_ended();
         }
         let mut shown = short(call);
         if let Some(tasks) = self.tasks.upgrade() {

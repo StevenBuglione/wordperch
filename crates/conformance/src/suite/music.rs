@@ -9,9 +9,11 @@ use crate::client::{As, Client, Reply};
 use crate::json::Lookup as _;
 
 const ADMIN: &str = "/api/v2/admin/music";
-const FOLDERS: &str = "/api/v2/admin/music/folders";
+const FOLDERS: &str = "/api/v2/admin/plugins/wordperch-music-files/folders";
+const LOOK: &str = "/api/v2/admin/plugins/wordperch-music-files/look";
+const FILES: &str = "wordperch-music-files";
 const MINE: &str = "/api/v2/me/music";
-const OWN: &str = "/api/v2/me/music/server";
+const OWN: &str = "/api/v2/me/music/wordperch-music-files";
 const REMOTE: &str = "/api/v2/me/music/hello-remote";
 const TONES: usize = 6;
 
@@ -22,7 +24,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             run: refusals,
         },
         Scenario {
-            name: "a reader hears the owner's own files from any point",
+            name: "a reader hears the files in the owner's folders from any point",
             run: own_files,
         },
         Scenario {
@@ -36,11 +38,33 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
+fn quietly<'a>(cx: &Context<'a>, client: &'a Client) -> Context<'a> {
+    Context {
+        client,
+        ..Context::new(cx.client, cx.descriptor, cx.server, cx.state, cx.shared, cx.scenario)
+    }
+}
+
 fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
+    let client = cx.client.unrecorded()?;
+    let quiet = quietly(cx, &client);
+    let none = client.get(As::Cookie(&owner(cx)), ADMIN)?.expect(200)?;
+    ensure!(
+        *none.json()? == json!({"sources": []}),
+        "music without a plugin: {}",
+        none.json()?
+    );
+    install(&quiet, FILES, FILES, &["folders:read", "storage"])?;
+    let done = refused_without_the_owner(cx);
+    remove(&quiet, FILES)?;
+    done
+}
+
+fn refused_without_the_owner(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = owner(cx);
     let owner = As::Cookie(&owner);
     let readers = json!({"readers": []});
-    let access = format!("{ADMIN}/sources/server/readers");
+    let access = format!("{ADMIN}/sources/{FILES}/readers");
     for who in [As::Nobody, cx.reader()] {
         refused(&cx.client.get(who, ADMIN)?, 403, "owner_required")?;
         refused(
@@ -53,14 +77,15 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
             403,
             "owner_required",
         )?;
+        refused(&cx.client.get(who, FOLDERS)?, 403, "owner_required")?;
         refused(
-            &cx.client.send(Method::POST, who, &format!("{ADMIN}/scan"), None, &[])?,
+            &cx.client.send(Method::POST, who, LOOK, None, &[])?,
             403,
             "owner_required",
         )?;
         refused(&cx.client.put(who, &access, &readers)?, 403, "owner_required")?;
     }
-    let shown = cx.client.get(owner, ADMIN)?.expect(200)?;
+    let shown = cx.client.get(owner, FOLDERS)?.expect(200)?;
     ensure!(
         *shown.json()?.at("available") == json!(["Private", "Sound"]),
         "a link was offered as a folder: {}",
@@ -70,13 +95,13 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         refused(
             &cx.client.post(owner, FOLDERS, &json!({"directory": directory}))?,
             422,
-            "music_folder_unavailable",
+            "plugin_folder_unavailable",
         )?;
     }
     refused(
         &cx.client.delete(owner, &format!("{FOLDERS}/missing"))?,
         404,
-        "music_folder_not_found",
+        "plugin_folder_not_found",
     )?;
     refused(
         &cx.client
@@ -121,23 +146,29 @@ impl<'a> Listener<'a> {
 
     fn with_files(&self) -> anyhow::Result<String> {
         let owner = As::Cookie(&self.owner);
+        install(
+            &quietly(self.cx, &self.client),
+            FILES,
+            FILES,
+            &["folders:read", "storage"],
+        )?;
         let added = self.client.post(owner, FOLDERS, &json!({"directory": "Sound"}))?;
         let folder = text(added.expect(200)?.json()?.at("folders").at(0), "id")?;
-        self.client.wait_for(owner, ADMIN, 60, |reply| {
+        self.client.wait_for(owner, FOLDERS, 60, |reply| {
             reply.json().is_ok_and(|shown| {
                 let folder = shown.at("folders").at(0);
-                folder.at("tracks") == TONES && folder.at("waiting") == 0 && folder.at("playlists") == 1
+                folder.at("ready") == TONES && folder.at("waiting") == 0 && !folder.at("lookedAt").is_null()
             })
         })?;
-        self.may("server", &[&self.me])?;
+        self.may(FILES, &[&self.me])?;
         Ok(folder)
     }
 
     fn removes(&self, folder: &str) -> anyhow::Result<()> {
-        self.may("server", &[])?;
+        self.may(FILES, &[])?;
         let path = format!("{FOLDERS}/{folder}");
         self.client.delete(As::Cookie(&self.owner), &path)?.expect(200)?;
-        Ok(())
+        remove(&quietly(self.cx, &self.client), FILES)
     }
 
     fn get(&self, path: &str) -> anyhow::Result<Reply> {
@@ -162,12 +193,12 @@ fn length(reply: &Reply) -> usize {
 fn own_files(cx: &Context<'_>) -> anyhow::Result<()> {
     let listener = Listener::new(cx)?;
     let folder = listener.with_files()?;
-    let shown = listener.client.get(As::Cookie(&listener.owner), ADMIN)?.expect(200)?;
+    let shown = listener.client.get(As::Cookie(&listener.owner), FOLDERS)?.expect(200)?;
     let shown = shown.json()?.at("folders").at(0).clone();
-    ensure!(shown.at("unplayable") == 2 && shown.at("skipped") == 1, "{shown}");
+    ensure!(shown.at("unreadable") == 2, "{shown}");
     listed(&listener)?;
     streamed(&listener)?;
-    listener.may("server", &[])?;
+    listener.may(FILES, &[])?;
     refused(
         &listener.get(&format!("{OWN}/items?view=tracks"))?,
         404,
@@ -290,7 +321,7 @@ fn chosen(cx: &Context<'_>) -> anyhow::Result<()> {
     );
     let evening = listener.items("view=playlists")?;
     let item = text(evening.first().context("no playlist")?, "id")?;
-    let pick = json!({"on": true, "set": "music", "source": "server", "item": item, "edition": edition});
+    let pick = json!({"on": true, "set": "music", "source": FILES, "item": item, "edition": edition});
     put(&pick)?.expect(200)?;
     let quiet = json!({"set": "none", "edition": edition, "chapters": [href]});
     let kept = put(&quiet)?.expect(200)?;
@@ -335,10 +366,7 @@ fn elsewhere(cx: &Context<'_>) -> anyhow::Result<()> {
     let service = runtime.block_on(MusicService::start())?;
     let listener = Listener::new(cx)?;
     let settings = json!({"values": {"service.address": service.address(), "service.key": KEY}});
-    let quiet = Context {
-        client: &listener.client,
-        ..Context::new(cx.client, cx.descriptor, cx.server, cx.state, cx.shared, cx.scenario)
-    };
+    let quiet = quietly(cx, &listener.client);
     install(&quiet, "hello-remote", "hello-remote", &["network:service"])?;
     listener
         .client

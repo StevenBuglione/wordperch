@@ -11,7 +11,10 @@ a quote, what caused what, or when things happen, draw one picture with show. Dr
 you've found what it needs, so it's up while the answer is spoken. Leave it out for small talk and one-word answers. Then \
 keep the same picture and change it as you go on. passage is for the book's own words, edge for where people or moments \
 are in the book, ties for who or what is joined to what, place for a chart of a place, count for a number that grows. \
-Point at the part you're talking about. Use ask when the reader should guess first. Copy every quote exactly from the \
+When the reader asks to see something, the picture shows exactly that: each of the things they \
+named, such as every house, and how they are joined, and never something else in its place, such as the page they are on. \
+Look up what you haven't read yet before you draw it. If the book hasn't told it so far, say so and draw nothing. Write \
+titles, details and labels in the language you're answering in. Point at the part you're talking about. Use ask when the reader should guess first. Copy every quote exactly from the \
 book. Say nothing in a picture that the reader hasn't read. Your spoken answer stands on its own: never mention the \
 picture, its tools or that you're drawing.";
 

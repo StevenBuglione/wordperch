@@ -100,6 +100,7 @@ class _NoteAnswerState extends State<NoteAnswer> {
                     tv ? 37 : 25,
                     book: true,
                     bold: true,
+                    phone: PhoneText.heading,
                   ),
                 ),
                 if (a.written)

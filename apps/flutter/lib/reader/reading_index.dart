@@ -179,6 +179,7 @@ class _ReadingIndexState extends State<ReadingIndex> {
                       weight: FontWeight.w700,
                       tracking: -.6,
                       lines: 2,
+                      phone: PhoneText.heading,
                     ),
                   ),
                 ),
@@ -202,6 +203,12 @@ class _ReadingIndexState extends State<ReadingIndex> {
       initialChildSize: start,
       maxChildSize: .98,
       builder: (context, scroll) {
+        final close = circle(
+          words.commonClose,
+          Icons.close,
+          () => select(null),
+          size: portrait ? 48 : 44,
+        );
         return Material(
           color: tones.raised,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
@@ -215,12 +222,7 @@ class _ReadingIndexState extends State<ReadingIndex> {
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Row(
                     children: [
-                      circle(
-                        words.commonClose,
-                        Icons.close,
-                        () => select(null),
-                        size: portrait ? 48 : 44,
-                      ),
+                      if (d.mobile) const SizedBox(width: 44) else close,
                       Expanded(
                         child: Semantics(
                           header: true,
@@ -238,12 +240,16 @@ class _ReadingIndexState extends State<ReadingIndex> {
                                 14,
                                 color: tones.secondary,
                                 lines: 1,
+                                phone: PhoneText.note,
                               ),
                             ],
                           ),
                         ),
                       ),
-                      SizedBox(width: portrait ? 48 : 44),
+                      if (d.mobile)
+                        close
+                      else
+                        SizedBox(width: portrait ? 48 : 44),
                     ],
                   ),
                 ),
@@ -267,6 +273,12 @@ class _Chapters extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.words;
     final tones = Tones.of(context);
+    final phone = displayOf(context).mobile;
+    final tick = WpGlyph(
+      Icons.check_circle_outline,
+      size: 18,
+      color: tones.secondary,
+    );
     final chapters = reader.edition.chapters;
     final lookup = {
       for (final section in reader.sections) section['href']: section,
@@ -301,7 +313,10 @@ class _Chapters extends StatelessWidget {
               () => select((i, 0)),
               Container(
                 decoration: current
-                    ? pane(radius: 15, fill: tones.control)
+                    ? pane(
+                        radius: onPhone(context, UiCorner.cell, 15),
+                        fill: tones.control,
+                      )
                     : null,
                 padding: const EdgeInsets.symmetric(horizontal: 18),
                 child: DecoratedBox(
@@ -329,12 +344,7 @@ class _Chapters extends StatelessWidget {
                           weight: current ? FontWeight.w600 : FontWeight.w400,
                         ),
                       ),
-                      if (complete)
-                        WpGlyph(
-                          Icons.check_circle_outline,
-                          size: 18,
-                          color: tones.secondary,
-                        ),
+                      if (complete && !phone) tick,
                       if (time.isNotEmpty)
                         ConstrainedBox(
                           constraints: BoxConstraints(
@@ -347,11 +357,12 @@ class _Chapters extends StatelessWidget {
                             lines: 1,
                           ),
                         ),
+                      if (complete && phone) tick,
                     ],
                   ),
                 ),
               ),
-              radius: 15,
+              radius: onPhone(context, UiCorner.cell, 15),
               grow: false,
             ),
           ),
@@ -396,6 +407,7 @@ class _Bookmarks extends StatelessWidget {
                   23,
                   book: true,
                   align: TextAlign.center,
+                  phone: PhoneText.lead,
                 ),
                 gap(6),
                 text(
@@ -403,6 +415,7 @@ class _Bookmarks extends StatelessWidget {
                   16,
                   color: tones.secondary,
                   align: TextAlign.center,
+                  phone: PhoneText.second,
                 ),
               ],
             ),
@@ -427,8 +440,15 @@ class _Bookmarks extends StatelessWidget {
             i < 0 ? w.clientEarlierEdition : w.libraryChapter(i + 1),
             14,
             color: tones.secondary,
+            phone: PhoneText.second,
           ),
-          subtitle: text(mark.excerpt, 18, book: true, lines: 3),
+          subtitle: text(
+            mark.excerpt,
+            18,
+            book: true,
+            lines: 3,
+            phone: PhoneText.body,
+          ),
           onTap: i < 0 ? null : () => select((i, mark.offset)),
         );
       },

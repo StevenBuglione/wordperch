@@ -45,7 +45,9 @@ class PhoneQuizLength extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 5,
           children: [
-            Flexible(child: text(label, 16, color: tint)),
+            Flexible(
+              child: text(label, 16, color: tint, phone: PhoneText.body),
+            ),
             WpGlyph(Icons.expand_more, size: 18, color: tint),
           ],
         ),
@@ -234,6 +236,7 @@ class _PhoneFeedbackState extends State<PhoneFeedback> {
               22,
               tracking: -.45,
               bold: true,
+              phone: PhoneText.lead,
             ),
           ),
           PhoneReason(widget.question, widget.source, widget.read),
@@ -274,7 +277,16 @@ class PhoneReason extends StatelessWidget {
         if (showWhy) ...[gap(7), text(why, 17, height: 1.4)],
         if (showQuote) ...[
           gap(16),
-          PassageInset(text(quote, 19, book: true, height: 1.32, lines: 4)),
+          PassageInset(
+            text(
+              quote,
+              19,
+              book: true,
+              height: 1.32,
+              lines: 4,
+              phone: PhoneText.body,
+            ),
+          ),
         ],
         Align(
           alignment: AlignmentDirectional.centerStart,

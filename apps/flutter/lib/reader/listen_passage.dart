@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/text_anchor.dart';
 import '../kit.dart';
+import '../ui/adaptive.dart';
 import 'listen_controller.dart';
 
 class ListenPassage extends StatelessWidget {
@@ -31,7 +32,7 @@ class ListenPassage extends StatelessWidget {
                 : length > 190
                 ? 46
                 : 58)
-          : 24,
+          : onPhone(context, 22, 24),
       book: true,
       height: couch ? 1.35 : 1.52,
     );

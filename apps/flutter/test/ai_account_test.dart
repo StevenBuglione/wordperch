@@ -68,6 +68,10 @@ void main() {
       aiProblem('provider_agreement_required'),
       contains('agree to it in Settings'),
     );
+    expect(
+      aiProblem('provider_not_allowed'),
+      contains('this answer was stopped. Try again'),
+    );
     expect(aiProblem('provider_adults_only'), contains('18 or older'));
   });
 }

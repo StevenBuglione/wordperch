@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../data/api.dart';
 import '../reader/voice/deeds.dart';
+import 'sample_owner_voice.dart';
 
 const _harborVoices = [
   ('tide', 'Tide', 'Warm and unhurried', 'en'),
@@ -40,6 +41,10 @@ Json _agent(
 };
 
 class SampleTalk {
+  SampleTalk({bool ownersVoice = false}) {
+    if (ownersVoice) agents.add(ownerVoice.agent);
+  }
+  final ownerVoice = SampleOwnerVoice();
   final agents = <Json>[
     _agent(
       'home',
@@ -110,7 +115,7 @@ class SampleTalk {
             : http.Response.bytes(List.filled(144000, 0), 200);
       }
       final change = jsonDecode(body) as Json;
-      agent['allowed'] = change['allowed'];
+      if (agent['typed'] == true) agent['allowed'] = change['allowed'];
       agent['voice'] = change['voice'];
       if (change['chosen'] == true) {
         chosen = id;

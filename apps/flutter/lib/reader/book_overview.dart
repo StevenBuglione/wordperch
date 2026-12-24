@@ -103,7 +103,8 @@ class BeforeReading extends StatelessWidget {
           bold: true,
         ),
         gap(2),
-        if (note.isNotEmpty) text(note, d.couch ? 18 : 12, color: muted),
+        if (note.isNotEmpty)
+          text(note, d.couch ? 18 : 12, color: muted, phone: PhoneText.note),
       ],
     );
     final metrics = [

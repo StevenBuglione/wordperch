@@ -114,6 +114,7 @@ class _Debrief extends State<Debrief> {
             lines: 6,
             book: true,
             height: 1.45,
+            phone: PhoneText.lead,
           ),
           gap(short ? 8 : 16),
           Wrap(
@@ -133,6 +134,7 @@ class _Debrief extends State<Debrief> {
                         context.words.libraryFilterSaved,
                         16,
                         weight: FontWeight.w500,
+                        phone: PhoneText.body,
                       ),
                     ),
                   )
@@ -229,6 +231,7 @@ class _Debrief extends State<Debrief> {
                           27,
                           bold: true,
                           tracking: -.8,
+                          phone: PhoneText.title,
                         ),
                         if (met.isNotEmpty) ...[
                           gap(8),
@@ -258,7 +261,7 @@ class _Debrief extends State<Debrief> {
                       padding: flowInsets(
                         context,
                         EdgeInsets.symmetric(
-                          horizontal: 18,
+                          horizontal: onPhone(context, UiEdge.page, 18),
                           vertical: d.short ? 8 : 18,
                         ),
                       ),
@@ -275,12 +278,15 @@ class _Debrief extends State<Debrief> {
                             tv ? 34 : 22,
                             book: true,
                             lines: 2,
+                            phone: PhoneText.lead,
                           ),
                         gap(d.short ? 6 : 18),
                         if (!phone && met.isNotEmpty) ...[
                           Text(
                             context.words.studyDebriefMet(met.join(', ')),
-                            style: TextStyle(fontSize: tv ? 24 : 16),
+                            style: TextStyle(
+                              fontSize: tv ? 24 : onPhone(context, 17, 16),
+                            ),
                           ),
                           gap(d.short ? 8 : 14),
                         ],
@@ -289,6 +295,7 @@ class _Debrief extends State<Debrief> {
                             context.words.studyChapterComplete,
                             tv ? 40 : 24,
                             book: true,
+                            phone: PhoneText.heading,
                           ),
                           gap(20),
                         ],

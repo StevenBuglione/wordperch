@@ -104,7 +104,7 @@ fn the_agent_was_asked_as_the_reader(world: &World) {
     assert!(!told.contains(BRIEF) && told.contains("follow them"));
     assert_eq!(
         params("thread/start")[0]["baseInstructions"],
-        voice::work(true, true, None, Some(BRIEF))
+        voice::work((true, true), "en", None, Some(BRIEF))
     );
     let command = world
         .engine

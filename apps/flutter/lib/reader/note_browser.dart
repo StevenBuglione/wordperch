@@ -181,7 +181,12 @@ class NoteBrowser extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            text(books ? w.notesAllBooks : w.notesShow, 22, bold: true),
+            text(
+              books ? w.notesAllBooks : w.notesShow,
+              22,
+              bold: true,
+              phone: PhoneText.lead,
+            ),
             gap(12),
             if (books) ...[
               ListTile(
@@ -216,7 +221,12 @@ class NoteBrowser extends StatelessWidget {
                   ),
               if (index.catalog.tags.isNotEmpty) ...[
                 gap(12),
-                text(w.notesTagsEverywhere, 16, bold: true),
+                text(
+                  w.notesTagsEverywhere,
+                  16,
+                  bold: true,
+                  phone: PhoneText.body,
+                ),
                 gap(10),
                 Wrap(
                   spacing: 10,
@@ -331,9 +341,15 @@ class NoteBrowser extends StatelessWidget {
                     w.notesReviewsWaiting(reviews, reviews),
                     tv ? 23 : 14,
                     color: muted,
+                    phone: PhoneText.second,
                   ),
                 if (waiting > 0)
-                  text(w.notesNotesWaiting(waiting, waiting), 14, color: muted),
+                  text(
+                    w.notesNotesWaiting(waiting, waiting),
+                    14,
+                    color: muted,
+                    phone: PhoneText.second,
+                  ),
                 ?leading,
               ],
             ),

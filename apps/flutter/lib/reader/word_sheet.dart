@@ -11,8 +11,9 @@ import '../domain/text_anchor.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'book_search.dart';
-import 'chat/reader_pane.dart';
 import 'components.dart';
+import 'composer/book_chat.dart';
+import 'composer/open_book.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'reading_session.dart';
@@ -45,11 +46,12 @@ Future<void> showWord(
     case 'saved':
       toast(context, 'Saved ${word.text} to Notebook');
     case 'ask':
-      await askFromReading(
+      await askInBook(
         context,
         session,
         book,
-        'What does “${word.text}” mean here?',
+        question: context.words.readerAskWordHere(word.text),
+        passage: _around(r, word),
       );
     case 'jump':
       await jumpTo(
@@ -59,6 +61,16 @@ Future<void> showWord(
         result.start!,
       );
   }
+}
+
+PagePassage? _around(ReadingSession r, PickedWord word) {
+  final range = wordAt(r.text, word.range.start)?.sentence;
+  final quote = range == null
+      ? null
+      : anchorQuote(r.text, range.start, range.end);
+  return range == null || quote == null
+      ? null
+      : (href: r.href, range: range, quote: quote);
 }
 
 class _Word extends StatefulWidget {
@@ -156,6 +168,7 @@ class _WordState extends State<_Word> {
                 bold: true,
                 book: true,
                 lines: 2,
+                phone: PhoneText.heading,
               ),
             ),
             circle(
@@ -196,7 +209,10 @@ class _WordState extends State<_Word> {
         ),
         gap(14),
         if (error != null)
-          Semantics(liveRegion: true, child: text(error!, 16, color: muted)),
+          Semantics(
+            liveRegion: true,
+            child: text(error!, 16, color: muted, phone: PhoneText.second),
+          ),
         if (tab == 1)
           _translation()
         else if (data == null && error == null)
@@ -235,9 +251,9 @@ class _WordState extends State<_Word> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       if (data['partOfSpeech'] case final String part)
-        text(part, 14, color: muted),
+        text(part, 14, color: muted, phone: PhoneText.second),
       if (data['definition'] case final String meaning) ...[
-        text(meaning, 19, book: true, height: 1.45),
+        text(meaning, 19, book: true, height: 1.45, phone: PhoneText.body),
         gap(8),
         text(
           data['definedBy'] == 'dictionary'
@@ -254,6 +270,7 @@ class _WordState extends State<_Word> {
                   : 'No definition for this word.'),
           16,
           color: muted,
+          phone: PhoneText.second,
         ),
     ],
   );
@@ -269,10 +286,16 @@ class _WordState extends State<_Word> {
             : '${data['count']} mentions · First in chapter ${data['firstChapter']}',
         16,
         color: muted,
+        phone: PhoneText.second,
       ),
       for (final m in items(data, 'moments'))
         ListTile(
-          title: text('Chapter ${m['chapter']}', 14, color: muted),
+          title: text(
+            'Chapter ${m['chapter']}',
+            14,
+            color: muted,
+            phone: PhoneText.second,
+          ),
           subtitle: text(m['quote'] as String, 17, book: true, height: 1.42),
           onTap: () =>
               done('jump', href: m['href'] as String, start: m['start'] as int),
@@ -299,7 +322,13 @@ class _WordState extends State<_Word> {
                 ),
                 gap(6),
                 if (data['translation'] case final String label) ...[
-                  text(label, 22, book: true, bold: true),
+                  text(
+                    label,
+                    22,
+                    book: true,
+                    bold: true,
+                    phone: PhoneText.lead,
+                  ),
                   if (data['sentenceTranslation'] case final String sentence)
                     text(sentence, 17, book: true, height: 1.4),
                   gap(8),
@@ -324,7 +353,12 @@ class _WordState extends State<_Word> {
           },
         )
       else
-        text(context.words.readerWordPickLanguage, 16, color: muted),
+        text(
+          context.words.readerWordPickLanguage,
+          16,
+          color: muted,
+          phone: PhoneText.second,
+        ),
       gap(12),
       TextField(
         controller: languageSearch,

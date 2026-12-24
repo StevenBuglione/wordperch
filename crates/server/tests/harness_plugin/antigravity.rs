@@ -37,6 +37,7 @@ pub(super) struct Account {
     revoked: bool,
     drops: bool,
     tool: Option<String>,
+    unasked: bool,
     pub(super) first: First,
     running: BTreeMap<String, Agy>,
 }
@@ -74,6 +75,7 @@ impl Program for FakeAgy {
                 let agy = Agy {
                     signed_in: account.signed_in.contains(&whose) && !account.revoked,
                     tool: account.tool.clone(),
+                    unasked: account.unasked,
                     ..Agy::default()
                 };
                 account.running.insert(whose, agy);
@@ -141,7 +143,7 @@ pub(super) async fn antigravity() -> Antigravity {
         .unwrap();
     }
     let wasm = package("harnesses/antigravity/wordperch-antigravity.wasm");
-    let info = lab.host.install(wasm).await.unwrap();
+    let info = Box::pin(lab.host.install(wasm)).await.unwrap();
     let runs = info.runs.unwrap();
     assert_eq!(runs.hosts.len(), 4, "{:?}", runs.hosts);
     let host = Installed::new(Some(lab.host.clone()));
@@ -260,11 +262,18 @@ async fn a_chat_answers_with_wordperchs_tools_and_the_chosen_model() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_tool_that_is_not_wordperchs_ends_the_answer() {
+async fn a_tool_that_is_not_wordperchs_is_denied_and_ends_the_answer_only_if_it_ran() {
     let agy = Antigravity::signed_in().await;
     for tool in ["run_command", "delete_everything"] {
         agy.program.account().tool = Some(tool.into());
-        assert_eq!(agy.problem().await, Problem::Failed, "{tool}");
+        agy.program.account().unasked = false;
+        let answer = agy.provider.run(question()).await.unwrap();
+        let Draft::Prose { text, .. } = answer.draft else {
+            panic!("{:?}", answer.draft);
+        };
+        assert_eq!(text, ANSWER, "{tool}");
+        agy.program.account().unasked = true;
+        assert_eq!(agy.problem().await, Problem::NotAllowed, "{tool}");
     }
 }
 
@@ -287,6 +296,34 @@ async fn a_revoked_or_signed_out_account_asks_for_a_sign_in() {
     agy.program.account().signed_in.clear();
     assert_eq!(agy.provider.status("ann").await.unwrap(), AccountStatus::SignedOut);
     assert_eq!(agy.problem().await, Problem::SignedOut);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn each_part_of_the_wait_for_an_answer_is_timed() {
+    let agy = Antigravity::signed_in().await;
+    let trace = wordperch_signals::Trace::fresh();
+    let begun = std::time::Instant::now();
+    trace.clone().scope(agy.provider.run(question())).await.unwrap();
+    let pace = trace.pace();
+    let parts = [pace.checks, pace.container, pace.program, pace.session, pace.model];
+    let parts = parts.into_iter().map(Option::unwrap);
+    assert!(parts.sum::<Duration>() <= begun.elapsed(), "{pace:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_word_reaches_the_reader_while_the_program_is_still_writing() {
+    let agy = Antigravity::signed_in().await;
+    let (told, mut words) = tokio::sync::mpsc::unbounded_channel();
+    let mut request = question();
+    request.prose = true;
+    request.question = Some(HOLD.into());
+    request.on_text = Arc::new(move |piece| drop(told.send(piece.to_owned())));
+    let provider = agy.provider.clone();
+    let running = tokio::spawn(async move { provider.run(request).await });
+    let first = tokio::time::timeout(Duration::from_secs(20), words.recv()).await;
+    assert_eq!(first.unwrap().unwrap(), "By ");
+    assert!(!running.is_finished());
+    running.abort();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

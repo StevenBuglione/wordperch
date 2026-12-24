@@ -16,6 +16,7 @@ use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
 
+const UNREADY: &str = "Its program has to be prepared again before it can answer.";
 pub(super) const NO_SANDBOX: &str = "This server can't run AI programs yet. Its sandbox isn't available.";
 const STEPS: [MarketplaceStepName; 5] = [
     MarketplaceStepName::Plugin,
@@ -56,8 +57,13 @@ impl Known<'_> {
         self.installed() && !self.current()
     }
 
+    fn sound(&self) -> bool {
+        let image = self.harness.and_then(|harness| harness.image.as_ref());
+        image.is_some_and(|image| image.verified)
+    }
+
     fn current(&self) -> bool {
-        self.version().as_deref() == Some(self.recipe.version.as_str())
+        self.sound() && self.version().as_deref() == Some(self.recipe.version.as_str())
     }
 }
 
@@ -87,6 +93,11 @@ impl Programs {
             let idle = known.harness.is_some_and(|harness| harness.installing.is_none());
             idle && known.current()
         })
+    }
+
+    pub(super) fn left_behind(&self, program: &str) -> bool {
+        self.known(program)
+            .is_some_and(|known| known.installed() && !known.sound())
     }
 
     pub(super) fn placed_by_owner(&self, program: &str) -> bool {
@@ -199,7 +210,7 @@ fn overlay<S: Services>(
     }
     let phase = known.harness.and_then(|harness| harness.installing.as_ref());
     let running = setup.is_some_and(|setup| setup.state == SetupState::Running);
-    if running || (phase.is_some() && !known.installed()) {
+    if running || (phase.is_some() && !known.sound()) {
         item.state = MarketplaceState::Installing;
         item.progress = Some(installing(phase));
     } else if !programs.sandboxed() {
@@ -209,6 +220,11 @@ fn overlay<S: Services>(
         let problem = setup.and_then(|setup| setup.problem.clone());
         item.state = MarketplaceState::Stopped;
         item.progress = Some(stopped(problem));
+    } else if !known.sound() {
+        let problem = setup.and_then(|setup| setup.problem.clone());
+        let problem = problem.or_else(|| api.updating.last_problem(program));
+        item.state = MarketplaceState::Stopped;
+        item.progress = Some(stopped(problem.or_else(|| Some(UNREADY.to_owned()))));
     } else if item.state == MarketplaceState::Update && item.problem.is_none() {
         item.problem = api.updating.problem(program, &item.version);
     }

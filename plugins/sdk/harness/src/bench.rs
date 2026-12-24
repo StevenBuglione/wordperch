@@ -28,7 +28,9 @@ impl<T: Translator> Bench<T> {
     pub fn with(protocol: Protocol, prompt: String, operation: Operation) -> Self {
         let guard = Guard::new(protocol, prompt);
         let guard = match &operation {
-            Operation::Task(task) => guard.with_tools(&task.tools.url, &task.tools.token),
+            Operation::Task(task) => guard
+                .with_tools(&task.tools.url, &task.tools.token)
+                .offering(&task.tools.server, &task.tools.names),
             Operation::Conversation(talk) => guard
                 .with_tools(&talk.tools.url, &talk.tools.token)
                 .with_functions(talk.functions.iter().map(|tool| tool.parameters.as_str())),

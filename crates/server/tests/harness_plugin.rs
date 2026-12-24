@@ -11,6 +11,8 @@ mod common;
 #[expect(dead_code, reason = "the tests use the program's answers, not its main function")]
 #[path = "../../../plugins/samples/hello-agent/examples/hello-agent.rs"]
 mod hello_agent;
+#[path = "harness_plugin/real_containers.rs"]
+mod real_containers;
 #[path = "../../../plugins/harnesses/antigravity/src/stand_in.rs"]
 mod stand_in;
 
@@ -294,6 +296,21 @@ async fn a_program_from_a_plugin_answers_after_the_owner_accepts_its_terms() {
 
     assert_eq!(provider.disconnect("ann").await.unwrap(), Disconnection::Removed);
     assert_eq!(provider.status("ann").await.unwrap(), AccountStatus::SignedOut);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_question_says_why_the_programs_image_was_refused() {
+    let world = installed(&sha256(VENDORS_FILE)).await;
+    let mut hosting = world.hosting(wordperch_testkit::turns::OneTurn::shared()).await;
+    let provider = PluggedProvider::new(hosting.clone(), world.supplied(), Times::default());
+    provider.begin_sign_in("ann").await.unwrap();
+    let untrusted = "The image was built from a recipe this server no longer trusts";
+    hosting.verified = Arc::new(move |_| Box::pin(async move { Err(wordperch_agents::Error::refused(untrusted)) }));
+    let provider = PluggedProvider::new(hosting, world.supplied(), Times::default());
+    let failure = provider.run(question()).await.unwrap_err();
+    assert_eq!(failure.problem, Problem::Unavailable);
+    let detail = failure.detail.unwrap();
+    assert_eq!(wordperch_harness_api::reason(&detail), "image_untrusted", "{detail}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

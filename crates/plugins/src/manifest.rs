@@ -22,12 +22,12 @@ pub use backup::{BackupStorageSpec, FOLDER as BACKUP_FOLDER, StorageSigning, Tur
 pub use music::{MusicCapability, MusicControl, MusicList, MusicPlays, MusicSpec};
 
 pub use declared::{
-    AGENT_HARNESS, BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DataUse, Declared, KeyHeader, KeyUse, Payer, Provided,
-    READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT, network_host,
+    AGENT_HARNESS, BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DataUse, Declared, FOLDERS, FoldersSpec, KeyHeader,
+    KeyUse, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT, network_host,
 };
 
 pub const API_MAJOR: i32 = 2;
-pub const API_MINOR: i32 = 3;
+pub const API_MINOR: i32 = 4;
 
 pub const ID_PATTERN: &str = r"[a-z][a-z0-9-]{1,39}(\.[a-z][a-z0-9-]{0,39}){0,4}";
 pub const VERSION_PATTERN: &str = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?";
@@ -41,7 +41,7 @@ pub const NETWORK_PREFIX: &str = "network:";
 pub const EVENTS_PREFIX: &str = "events:";
 pub const PROVIDE: &str = "library:provide";
 pub const MODIFY: &str = "library:write";
-pub const KNOWN: &[&str] = &[STORAGE, LIBRARY_READ, TEXT_READ, PROVIDE, MODIFY, SERVICE];
+pub const KNOWN: &[&str] = &[STORAGE, LIBRARY_READ, TEXT_READ, PROVIDE, MODIFY, SERVICE, FOLDERS];
 
 pub const EVENT_KINDS: &[&str] = &[
     "book.finished",
@@ -96,6 +96,8 @@ pub struct Manifest {
     pub voice: Option<VoiceSpec>,
     #[serde(default)]
     pub music: Option<MusicSpec>,
+    #[serde(default)]
+    pub folders: Option<FoldersSpec>,
     #[serde(default)]
     pub backup_storage: Option<BackupStorageSpec>,
     #[serde(default)]
@@ -201,6 +203,7 @@ impl Manifest {
             harness: self.harness.as_ref(),
             voice: self.voice.as_ref(),
             music: self.music.as_ref(),
+            folders: self.folders.as_ref(),
             backup_storage: self.backup_storage.as_ref(),
             settings,
         }
@@ -263,8 +266,8 @@ mod tests {
                 "setting keys repeat",
             ]
         );
-        let minor = manifest(r#"{"id":"ab","name":"n","version":"1.0.0","api":2,"apiMinor":4}"#);
-        assert_eq!(minor.problems(), ["built for plugin API 2.4; this server provides 2.3"]);
+        let minor = manifest(r#"{"id":"ab","name":"n","version":"1.0.0","api":2,"apiMinor":5}"#);
+        assert_eq!(minor.problems(), ["built for plugin API 2.5; this server provides 2.4"]);
     }
 
     #[test]

@@ -217,6 +217,7 @@ class _ChaptersPageState extends State<ChaptersPage> {
                           selecting ? w.commonDone : w.musicSelect,
                           16,
                           weight: FontWeight.w500,
+                          phone: PhoneText.body,
                         ),
                       ),
                     ),
