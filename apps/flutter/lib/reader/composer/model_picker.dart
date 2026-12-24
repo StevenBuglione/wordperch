@@ -7,6 +7,7 @@ import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/haptics.dart';
+import '../../ui/hint_ink.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'desk.dart';
@@ -322,7 +323,7 @@ class _PickerState extends State<_Picker> {
         enabledBorder: InputBorder.none,
         focusedBorder: InputBorder.none,
         hintText: context.words.composerFindModel,
-        hintStyle: type(17, color: Tones.of(context).secondary),
+        hintStyle: type(17, color: hintInk(context)),
       ),
     ),
   );
