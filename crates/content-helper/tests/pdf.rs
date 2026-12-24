@@ -273,3 +273,50 @@ fn pages_are_drawn_at_the_layout_sizes() {
     assert_eq!((drawn.width, drawn.height), (480, 621));
     assert!(fs::read(&scan).unwrap().starts_with(&[0xFF, 0xD8, 0xFF]));
 }
+
+#[test]
+fn a_pdfs_bookmarks_give_names_and_depth_at_every_level() {
+    let path = fixtures().join("contents/nested.pdf");
+    let helper = helper(Limits::default());
+    let book = pdf::read(&helper, &path).unwrap();
+    let places: Vec<(String, usize)> = book.layout.pages.iter().map(|p| (p.href.clone(), p.offset)).collect();
+    let marks = pdf::marks(&helper, &path).unwrap();
+    let read = wordperch_content::contents::Contents::paged(&places, marks);
+    let rows: Vec<(&str, u8, &str)> = read
+        .entries()
+        .iter()
+        .map(|e| (e.title.as_str(), e.depth, e.href.as_str()))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("Part One", 0, "pdf-pages-0001-0004"),
+            ("Salt", 1, "pdf-pages-0001-0004"),
+            ("The knot", 2, "pdf-pages-0001-0004"),
+            ("Rope", 1, "pdf-pages-0001-0004"),
+            ("Part Two", 0, "pdf-pages-0005-0006"),
+            ("Night Watch", 1, "pdf-pages-0005-0006"),
+        ]
+    );
+    assert_eq!(
+        read.name_of("pdf-pages-0005-0006").map(|e| e.title.as_str()),
+        Some("Part Two")
+    );
+    let offsets: Vec<usize> = read.entries().iter().map(|e| e.offset).collect();
+    assert_eq!(offsets[2], places[1].1);
+    assert_eq!(offsets[3], places[2].1);
+}
+
+#[test]
+fn a_comics_named_pages_are_read() {
+    let marks = wordperch_content::comic::marks(&helper(Limits::default()), &fixtures().join("contents/bookmarks.cbz"));
+    let named: Vec<(Option<usize>, String)> = marks.unwrap().into_iter().map(|m| (m.page, m.title)).collect();
+    assert_eq!(
+        named,
+        [
+            (Some(1), "The Bell".to_owned()),
+            (Some(3), "The Tern".to_owned()),
+            (Some(90), "Past the end".to_owned())
+        ]
+    );
+}

@@ -3,6 +3,7 @@ use std::io::Write as _;
 use std::path::Path;
 
 use pdfium_render::prelude::*;
+use wordperch_content::contents::{MAX_ENTRIES, PageMark};
 use wordperch_content::helper::{JobResult, PDFIUM_ENV, Reply};
 use wordperch_content::pdf::standard::{Standard, standard};
 use wordperch_content::pdf::strip::{self, Glyph, GlyphPage};
@@ -10,6 +11,8 @@ use wordperch_content::pdf::{self as model, DrawnPage, MAX_OUTLINE, MAX_PAGES, O
 use wordperch_core::numeric::Saturate;
 
 const BUILT_LIBRARY: Option<&str> = option_env!("WORDPERCH_PDFIUM_LIBRARY");
+
+const MARK_TITLE: usize = 1000;
 
 pub(crate) const UNAVAILABLE: &str = "pdfium_unavailable";
 
@@ -150,6 +153,36 @@ pub(crate) fn words(path: &Path, page: u32) -> Reply {
     })
 }
 
+pub(crate) fn marks(path: &Path) -> Reply {
+    with_document(path, |document| {
+        let mut marks: Vec<PageMark> = Vec::new();
+        let mut stack = vec![(document.bookmarks().root(), None)];
+        while let Some((bookmark, parent)) = stack.pop() {
+            let Some(bookmark) = bookmark else { continue };
+            if marks.len() >= MAX_ENTRIES {
+                break;
+            }
+            stack.push((bookmark.next_sibling(), parent));
+            stack.push((bookmark.first_child(), Some(marks.len())));
+            marks.push(PageMark {
+                title: bookmark.title().unwrap_or_default().chars().take(MARK_TITLE).collect(),
+                parent,
+                page: target_page(&bookmark),
+            });
+        }
+        Ok(JobResult::PdfOutline { marks })
+    })
+}
+
+fn target_page(bookmark: &PdfBookmark<'_>) -> Option<usize> {
+    let page = bookmark.destination().and_then(|d| d.page_index().ok()).or_else(|| {
+        let action = bookmark.action()?;
+        let local = action.as_local_destination_action()?;
+        local.destination().ok()?.page_index().ok()
+    })?;
+    usize::try_from(page).ok()
+}
+
 fn outline(document: &PdfDocument<'_>) -> Vec<OutlineEntry> {
     let mut entries = Vec::new();
     let mut next = document.bookmarks().root();
@@ -157,14 +190,9 @@ fn outline(document: &PdfDocument<'_>) -> Vec<OutlineEntry> {
         if entries.len() >= MAX_OUTLINE {
             break;
         }
-        let page = bookmark.destination().and_then(|d| d.page_index().ok()).or_else(|| {
-            let action = bookmark.action()?;
-            let local = action.as_local_destination_action()?;
-            local.destination().ok()?.page_index().ok()
-        });
         entries.push(OutlineEntry {
             title: bookmark.title(),
-            page: page.map(i64::from),
+            page: target_page(&bookmark).and_then(|page| i64::try_from(page).ok()),
         });
         next = bookmark.next_sibling();
     }
