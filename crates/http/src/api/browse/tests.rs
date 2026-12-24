@@ -1,3 +1,5 @@
+mod linked;
+
 use super::rank::{first_max, most};
 use super::*;
 
