@@ -7,6 +7,8 @@ use wordperch_harness_api::Terminal;
 const PASSING: [&str; 1] = ["authenticating"];
 const LASTS: Duration = Duration::from_secs(15);
 const NEVER_READY: [&str; 4] = ["unknown_page", "no_status", "not_started", "not_listening"];
+const CHANGED: &str = "changed_page";
+const MOST_LOOKS: usize = 12;
 const LONGEST_NAME: usize = 32;
 const MOST_STEPS: usize = 60;
 const REFUSED: &str = "refused";
@@ -14,10 +16,14 @@ const READER_SOUND: &str = "first sound from the reader";
 const PROGRAM_SOUND: &str = "first sound from the program";
 const WORDS: &str = "first words written";
 
-const SENTENCES: [(&str, &str); 6] = [
+const SENTENCES: [(&str, &str); 7] = [
     ("Voice is not available for this account or plan.", "account_or_plan"),
     ("Voice is not available in your location.", "location"),
     ("Live mode isn't available in this session.", "live_mode_unavailable"),
+    (
+        "Live mode needs the CLI's in-process language server.",
+        "no_language_server",
+    ),
     ("Couldn't open the microphone", "microphone"),
     ("Couldn't open the speaker", "speaker"),
     (
@@ -26,8 +32,18 @@ const SENTENCES: [(&str, &str); 6] = [
     ),
 ];
 
-pub fn with_known_refusals(terminal: &Terminal) -> Terminal {
+fn unframed(button: &str) -> &str {
+    let inside = button.strip_prefix('[').and_then(|rest| rest.strip_suffix(']'));
+    inside.map(str::trim).filter(|word| !word.is_empty()).unwrap_or(button)
+}
+
+pub fn as_the_helper_reads(terminal: &Terminal) -> Terminal {
     let mut terminal = terminal.clone();
+    for checkbox in terminal.pages.iter_mut().filter_map(|page| page.checkbox.as_mut()) {
+        for button in std::iter::once(&mut checkbox.button).chain(&mut checkbox.others) {
+            *button = unframed(button).to_owned();
+        }
+    }
     let refused = &mut terminal.phrases.refused;
     for (sentence, _) in SENTENCES {
         if !refused.iter().any(|known| known == sentence) {
@@ -72,6 +88,11 @@ fn plain(name: &str) -> &str {
         .bytes()
         .all(|b| b.is_ascii_alphabetic() || matches!(b, b'_' | b'-'));
     if fits && letters { name } else { "unnamed" }
+}
+
+fn names(words: &str) -> String {
+    let words = words.split([' ', ':']).filter(|word| !word.is_empty());
+    words.take(MOST_LOOKS).map(plain).collect::<Vec<_>>().join(" ")
 }
 
 fn refusal(sentence: &str) -> &'static str {
@@ -122,6 +143,7 @@ impl Watch {
                     held.until = Instant::now() + LASTS;
                 }
             }
+            "looked" => return None,
             "voice" if event.on => self.talking = true,
             "voice" => return self.lasted().or(Some(line)),
             "failed" if NEVER_READY.contains(&event.why.as_str()) => return self.lasted().or(Some(line)),
@@ -163,6 +185,8 @@ impl Watch {
             "speaking" if event.on => return self.once(PROGRAM_SOUND),
             "transcript" => return self.once(WORDS),
             "failed" if event.why == REFUSED => format!("failed refused {}", refusal(&event.line)),
+            "failed" if event.why == CHANGED => format!("failed {CHANGED} {}", names(&event.line)),
+            "looked" => format!("after {}", names(&event.line)),
             "failed" => format!("failed {}", plain(&event.why)),
             _ => return None,
         })
@@ -273,6 +297,8 @@ mod tests {
             json!({"event": "state", "state": "tool_use"}),
             json!({"event": "failed", "why": "refused", "line": "Voice is not available in your location."}),
             json!({"event": "failed", "why": "refused", "line": "Ada"}),
+            json!({"event": "looked", "line": "down: box-changed other-gone reader@example.com"}),
+            json!({"event": "failed", "why": "changed_page", "line": "terms: focus"}),
         ] {
             steps.extend(watch.step(&serde_json::from_value(event).unwrap()));
         }
@@ -290,13 +316,40 @@ mod tests {
                 "first sound from the program",
                 "failed refused location",
                 "failed refused other_words",
+                "after down box-changed other-gone unnamed",
+                "failed changed_page terms focus",
             ]
         );
     }
 
+    #[tokio::test]
+    async fn how_a_page_looked_is_for_the_log_alone() {
+        let looked = json!({"event": "looked", "line": "down: button-gone"}).to_string();
+        assert_eq!(watch().sees(looked), None);
+    }
+
+    #[test]
+    fn a_button_is_looked_for_by_its_word_because_the_focus_takes_its_brackets() {
+        let pages = as_the_helper_reads(&terminal()).pages;
+        let [checkbox] = pages
+            .iter()
+            .filter_map(|page| page.checkbox.as_ref())
+            .collect::<Vec<_>>()[..]
+        else {
+            panic!("{pages:?}")
+        };
+        assert_eq!(
+            (checkbox.button.as_str(), checkbox.others.as_slice()),
+            ("Done", &["Previous".to_owned()][..])
+        );
+        for (button, word) in [("[ OK ]", "OK"), ("Send", "Send"), ("[]", "[]"), ("[Open", "[Open")] {
+            assert_eq!(unframed(button), word);
+        }
+    }
+
     #[test]
     fn known_refusals_join_the_plugins_own_once() {
-        let phrases = with_known_refusals(&terminal()).phrases.refused;
+        let phrases = as_the_helper_reads(&terminal()).phrases.refused;
         assert_eq!(phrases.len(), SENTENCES.len());
         assert!(
             SENTENCES

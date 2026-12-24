@@ -75,6 +75,12 @@ func describe(text string) (Description, error) {
 		if err := page.check(); err != nil {
 			return d, err
 		}
+		if page.Box != nil {
+			page.Box.Button = unframed(page.Box.Button)
+			for i, other := range page.Box.Others {
+				page.Box.Others[i] = unframed(other)
+			}
+		}
 	}
 	for _, tool := range slices.Concat(d.Record, d.Play) {
 		if tool == statusTool || tool != filepath.Base(tool) || tool == "." {

@@ -58,6 +58,11 @@ pub(super) fn started(description: &str, first: First) -> Transcript {
     assert_eq!(told["version"], "1.5.29");
     assert_eq!(told["keys"], json!({"start": "/voice live\r", "stop": "/voice stop\r"}));
     assert_eq!(told["pages"][1]["name"], "terms");
+    let box_of_terms = &told["pages"][1]["box"];
+    assert_eq!(
+        (&box_of_terms["button"], &box_of_terms["others"]),
+        (&json!("Done"), &json!(["Previous"]))
+    );
     assert!(told["answer"].is_boolean(), "only a reader's own answer starts it");
     let refusals = told["phrases"]["refused"].as_array().unwrap();
     assert!(refusals.contains(&json!("Voice is not available for this account or plan.")));

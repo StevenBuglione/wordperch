@@ -397,7 +397,9 @@ On December 22, 2026 the owner decided that WordPerch may start Antigravity's vo
 * WordPerch keeps the program's default color.
 * The second page has "help improve Antigravity" **ticked** in advance. WordPerch asks the owner in the app instead, with the switch off, and links to Google's terms and privacy policy. It then makes the page match that answer. See [how it checks the page](../platform/harness-contract.md#a-question-the-vendor-asks).
 * The choice applies everywhere the owner uses Antigravity, and the app says so beside the switch. If the page doesn't appear, the account already has an answer, and the app says it's managed in their Google Antigravity settings.
-* Only the ticked page has been seen. How it looks unticked, how a selected button looks and what comes after it are unknown. If they differ from what WordPerch expects, voice doesn't start.
+* Both pages were recorded on December 24, 2026 from the real 1.5.29 in a sandbox, with no network and an invented sign-in. An empty box is `[ ]`. A selected button loses its brackets, turns to reverse colors and gets a `>` in front. After **Done** the program goes straight to its prompt and reports `idle`. A second start shows neither page.
+* Live mode also depends on settings Google sends after the sign-in. Without a network the program always answers "Live mode isn't available in this session." The first real call has to show whether the settings arrive before WordPerch types the command.
+* Without a network the program couldn't pass the choice on to Google, and still didn't ask again. Whether Google's side has the choice after a call that ends early is unproven.
 * Google documents no separate voice consent for the CLI. If one appears, it's an unknown screen and voice stops there.
 
 **Where this goes beyond the interfaces Google's terms name.** The terms permit "supported interfaces" and name ACP, headless mode, MCP servers, rules and hooks as examples. They don't mention any of these:
