@@ -61,18 +61,19 @@ void drawTextSize(SymbolPen pen) =>
     pen.add(decodeVector([interAa]), ink: SymbolInk.solid, weight: .1);
 
 void drawAsk(SymbolPen pen) => pen.trace(
-  'M12 4C16.9 4 20.4 7.1 20.4 11.1S16.9 18.2 12 18.2'
-  'C11.1 18.2 10.2 18.1 9.4 17.9C8.2 18.9 6.8 19.6 5.3 19.8'
-  'C4.8 19.9 4.6 19.4 4.9 19C5.5 18.2 5.8 17.3 5.9 16.2'
-  'C4.5 14.9 3.6 13.1 3.6 11.1C3.6 7.1 7.1 4 12 4Z',
+  'M12 3.4C17.4 3.4 21.2 6.8 21.2 11.2S17.4 19 12 19'
+  'C11 19 10 18.9 9.1 18.6C7.8 19.7 6.3 20.4 4.7 20.7'
+  'C4.1 20.8 3.9 20.3 4.2 19.8C4.9 18.9 5.2 18 5.3 16.8'
+  'C3.7 15.4 2.8 13.4 2.8 11.2C2.8 6.8 6.6 3.4 12 3.4Z',
 );
 
-void drawTalk(SymbolPen pen) => pen
-  ..line(4.4, 10.4, 4.4, 13.6)
-  ..line(8.2, 7.2, 8.2, 16.8)
-  ..line(12, 4.4, 12, 19.6)
-  ..line(15.8, 8.4, 15.8, 15.6)
-  ..line(19.6, 10.4, 19.6, 13.6);
+void drawTalk(SymbolPen pen) {
+  drawAsk(pen);
+  pen
+    ..line(8, 10.1, 8, 12.3)
+    ..line(12, 7.9, 12, 14.5)
+    ..line(16, 10.1, 16, 12.3);
+}
 
 void _notesBeside(SymbolPen pen, double from) => pen
   ..line(from, 7, 20.8, 7)
@@ -192,9 +193,16 @@ void drawSentenceAhead(SymbolPen pen) => _sentence(pen, -1);
 void _sentence(SymbolPen pen, int way) {
   double x(double at) => 12 - way * at;
   pen
-    ..line(x(7.8), 7, x(-7.8), 7)
-    ..line(x(7.4), 15.4, x(-7.8), 15.4)
-    ..shape([(x(4), 11.6, 0), (x(7.8), 15.4, .3), (x(4), 19.2, 0)], open: true);
+    ..line(x(7.8), 18.4, x(-7.8), 18.4)
+    ..trace(
+      'M${x(-7.6)} 13.6C${x(-7.6)} 9 ${x(-4.4)} 5.8 ${x(0)} 5.8'
+      'C${x(3.6)} 5.8 ${x(6.4)} 8.2 ${x(7.4)} 12.6',
+    )
+    ..shape([
+      (x(8.8), 8.4, 0),
+      (x(7.4), 12.6, .3),
+      (x(3.5), 10.7, 0),
+    ], open: true);
 }
 
 void drawSpeed(SymbolPen pen) => pen

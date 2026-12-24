@@ -33,18 +33,29 @@ void drawLight(SymbolPen pen) {
 }
 
 void drawMatch(SymbolPen pen) => pen
-  ..ring(12, 12, 8.3)
-  ..trace('M12 3.7A8.3 8.3 0 0 1 12 20.3Z', ink: SymbolInk.flat);
+  ..box(5.8, 2.8, 18.2, 21.2, 3.2)
+  ..ring(12, 12, 3.2)
+  ..trace('M12 8.8A3.2 3.2 0 0 1 12 15.2Z', ink: SymbolInk.flat);
 
-void drawTurnSlide(SymbolPen pen) => pen
-  ..box(7.2, 4.2, 16.8, 19.8, 2.4)
-  ..line(3.2, 6.6, 3.2, 17.4)
-  ..line(20.8, 6.6, 20.8, 17.4);
+void _page(SymbolPen pen) => pen.box(5.4, 3.2, 18.6, 20.8, 2.8);
 
-void drawTurnScroll(SymbolPen pen) => pen
-  ..box(5.2, 7.2, 18.8, 16.8, 2.4)
-  ..line(7.6, 3.2, 16.4, 3.2)
-  ..line(7.6, 20.8, 16.4, 20.8);
+void _bothWays(SymbolPen pen, double reach) {
+  pen.line(12 - reach, 12, 12 + reach, 12);
+  for (final way in const [-1, 1]) {
+    final tip = 12 + way * (reach + .2), back = tip - way * 2.2;
+    pen.shape([(back, 9.8, 0), (tip, 12, .3), (back, 14.2, 0)], open: true);
+  }
+}
+
+void drawTurnSlide(SymbolPen pen) {
+  _page(pen);
+  _bothWays(pen, 3.7);
+}
+
+void drawTurnScroll(SymbolPen pen) {
+  _page(pen);
+  pen.turned(90, 12, 12, () => _bothWays(pen, 5.1));
+}
 
 void drawTurnCurl(SymbolPen pen) => pen
   ..trace(
