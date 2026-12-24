@@ -59,7 +59,11 @@ class PageControls extends StatelessWidget {
   final VoidCallback? ask, talk, about, notebook;
   final Widget child;
 
-  Future<void> more(BuildContext context, {bool hasBookmark = false}) async {
+  Future<void> more(
+    BuildContext context,
+    BuildContext anchor, {
+    bool hasBookmark = false,
+  }) async {
     final words = context.words;
     final saved = places.here(r) != null;
     final d = displayOf(context);
@@ -101,7 +105,7 @@ class PageControls extends StatelessWidget {
           () => unawaited(
             music.on
                 ? showMusicCard(
-                    context,
+                    anchor,
                     music,
                     origin: AlignmentDirectional.topEnd,
                   )
@@ -114,7 +118,7 @@ class PageControls extends StatelessWidget {
     ];
     final choice = d.readerChrome
         ? await showGlassMenu<int>(
-            context,
+            anchor,
             dismiss: MaterialLocalizations.of(context).modalBarrierDismissLabel,
             items: [
               for (final (i, item) in options.indexed) ...[
@@ -162,7 +166,7 @@ class PageControls extends StatelessWidget {
       hide: hide,
       back: back,
       bookmark: BookmarkButton(places, r),
-      more: (anchor) => more(anchor, hasBookmark: true),
+      more: (anchor) => more(context, anchor, hasBookmark: true),
       dock: (progress, {required resting}) => ReadingDock(
         r,
         contents: () => open(contents),
@@ -494,7 +498,7 @@ class PageControls extends StatelessWidget {
                               child: pageButton(
                                 words.readerChromeMore,
                                 PageIcon.ellipsis,
-                                () => more(anchor, hasBookmark: true),
+                                () => more(context, anchor, hasBookmark: true),
                                 tint: tint,
                               ),
                             ),
@@ -510,7 +514,7 @@ class PageControls extends StatelessWidget {
                             builder: (anchor) => pageButton(
                               words.readerChromeMore,
                               PageIcon.ellipsis,
-                              () => more(anchor),
+                              () => more(context, anchor),
                             ),
                           ),
                         ],

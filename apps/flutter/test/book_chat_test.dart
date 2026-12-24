@@ -108,7 +108,7 @@ void main() {
   }
 
   Future<void> tapPage(PhoneTour tour) async {
-    await tour.tester.tapAt(const Offset(200, 430));
+    await tour.tester.tapAt(tour.tester.getCenter(find.byType(ReadingPage)));
     await tour.settle();
   }
 
@@ -199,6 +199,35 @@ void main() {
       expect(reader.word, word);
     });
   });
+
+  for (final (name, screen) in [('upright', upright), ('sideways', sideways)]) {
+    testWidgets('X-Ray leads to a passage and to the chat, $name', (
+      tester,
+    ) async {
+      await reading(tester, screen: screen, (tour, reader) async {
+        var resting = screen == sideways;
+        Future<void> openMara() async {
+          if (resting) await tapPage(tour);
+          resting = true;
+          await tour.tap('More');
+          await tour.tap('X-Ray');
+          await tour.tap('Mara');
+        }
+
+        await openMara();
+        await tour.tap('Ask');
+        await tour.settle();
+        expect(find.byType(ChatRoute), findsOneWidget);
+        await tour.tap('Back');
+        await tour.settle();
+        expect(reader.citedRange, isNull);
+        await openMara();
+        await tour.tap('Chapter 1');
+        await tour.settle();
+        expect(reader.citedRange, isNotNull);
+      });
+    });
+  }
 
   testWidgets('Listening opens the chat and comes back', (tester) async {
     await reading(tester, (tour, reader) async {
