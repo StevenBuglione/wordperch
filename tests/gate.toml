@@ -122,6 +122,7 @@ files = [
   "tests/integration/flutter_receipt.py",
   "tests/integration/flutter_review.py",
   "tests/integration/flutter_saved.py",
+  "tests/integration/flutter_screen.py",
   "tests/integration/flutter_setup.py",
   "tests/integration/flutter_shell_update.py",
   "tests/integration/flutter_shelves.py",
