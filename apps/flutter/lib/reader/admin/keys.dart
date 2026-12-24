@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../i18n/language.dart';
 import '../settings/phone_choice.dart';
+import 'agent_access.dart';
 import 'common.dart';
 import 'receipt.dart';
 
 class OwnerKeys extends StatefulWidget {
-  const OwnerKeys(this.api, {super.key});
+  const OwnerKeys(this.api, {this.takeAgentCode, super.key});
   final Api api;
+  final String? Function()? takeAgentCode;
   @override
   State<OwnerKeys> createState() => _OwnerKeysState();
 }
@@ -69,6 +71,11 @@ class _OwnerKeysState extends State<OwnerKeys> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        AgentEntry(
+          widget.api,
+          takeCode: widget.takeAgentCode,
+          approved: page.reload,
+        ),
         panel([
           text(context.words.clientNewAdministratorKey, 17, bold: true),
           Text(context.words.clientThisKeyGrantsServerAdministratorAccessKeep),

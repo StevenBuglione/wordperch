@@ -296,6 +296,7 @@ impl<H: Host> Installer<H> {
             expires_at: connection.expires_at,
             phone: connection.phone,
             qr: None,
+            code: None,
         })
     }
 

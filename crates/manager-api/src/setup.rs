@@ -92,9 +92,11 @@ pub struct Need {
     #[schemars(description = "Whether the phone app can read the link. If not, it opens in a browser.")]
     pub phone: bool,
     #[schemars(
-        description = "The link as a QR code in lines of text, for a fixed-width font. Missing when the phone app can't read it."
+        description = "The link as a QR code in lines of text, for a fixed-width font. Missing when a phone can't use it."
     )]
     pub qr: Option<String>,
+    #[schemars(description = "What the person can type in the app instead of opening the link.")]
+    pub code: Option<String>,
 }
 
 impl fmt::Debug for Need {

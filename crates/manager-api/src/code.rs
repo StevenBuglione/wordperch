@@ -233,6 +233,16 @@ codes! {
         cause: "Name a folder that you can read and that is apart from WordPerch's own. WordPerch only reads it.", fix: Some("wordperch setup --books <folder>") }
     AddressRefused { Arguments, retry: false, person: false,
         cause: "It must start with https:// and hold only a name and perhaps a port, such as https://books.example.com.", fix: Some("wordperch setup --address <https address>") }
+    AgentNotConnected { NotReadyForIt, retry: false, person: true,
+        cause: "An admin of that server has to approve this agent first, in the app.", fix: Some("wordperch agent connect <https address>") }
+    AgentUnanswered { NotReadyForIt, retry: true, person: true,
+        cause: "Nobody approved the agent within ten minutes, so the link stopped working. Ask for a new one when the admin is there.", fix: Some("wordperch agent connect <https address>") }
+    AgentRefused { NotReadyForIt, retry: false, person: true,
+        cause: "An admin turned the agent away. Talk to them before you ask again.", fix: None }
+    AgentAccessEnded { NotReadyForIt, retry: false, person: true,
+        cause: "Its time is over, or an admin removed it. An admin has to approve the agent again.", fix: Some("wordperch agent connect <https address>") }
+    AgentCallRefused { NotReadyForIt, retry: false, person: false,
+        cause: "The server refused the request or couldn't do it. An agent can manage the server, but never opens anyone's notes, chats or books.", fix: None }
     EntryMissing { Arguments, retry: false, person: false,
         cause: "The server's records have no problem with that number. They are kept for a limited time.", fix: Some("wordperch logs") }
     RecordUnreadable { Unexpected, retry: false, person: true,

@@ -1,5 +1,6 @@
 use workspace_hack as _;
 
+mod agent;
 mod back;
 pub mod bundle;
 mod connect;
@@ -33,6 +34,7 @@ use wordperch_manager_api::{
     Start, Status, Trust, Watch,
 };
 
+pub use agent::Elsewhere;
 pub use health::{Expected, Reach};
 pub use host::{Host, Run, System};
 pub use keys::read_key;

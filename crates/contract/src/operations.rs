@@ -6,6 +6,7 @@ use crate::contract::{
 
 mod admin;
 mod admin_access;
+mod agent_requests;
 mod assistant;
 mod auth;
 mod authors;
@@ -65,6 +66,7 @@ const PATHS: &[&[PathItem]] = &[
     metadata::PATHS,
     auth::PATHS,
     pairings::PATHS,
+    agent_requests::PATHS,
     display::session::PATHS,
     display::browse::PATHS,
     display::bookmarks::PATHS,

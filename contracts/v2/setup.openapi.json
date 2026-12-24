@@ -3823,6 +3823,117 @@
         "x-wordperch-display": "same"
       }
     },
+    "/api/v2/agent-requests": {
+      "post": {
+        "operationId": "askForAgentAccess",
+        "description": "An AI agent on another computer asks to look after this server (#344). It gets nothing until an admin approves the code in the app, within ten minutes.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentAsk"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "The code an admin approves, and the proof only the agent holds",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentOffer"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/agent-requests/{id}/exchange": {
+      "post": {
+        "operationId": "exchangeAgentAccess",
+        "description": "Gives the agent its key once an admin approved it. Answers 409 while nobody has decided and 403 when an admin refused. The key is given once.",
+        "security": [],
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentExchange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The key and its secret, shown once",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiKeyCreated"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/agent-requests/review": {
+      "post": {
+        "operationId": "reviewAgentAccess",
+        "description": "Which agent is asking with this code.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentCode"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The agent that asks",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentRequest"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/agent-requests/{id}/approve": {
+      "post": {
+        "operationId": "approveAgentAccess",
+        "description": "Lets the agent manage the server for the days given. It gets one of the server's own API keys, which any admin can revoke at once. That key never reads anyone's notes, chats or books.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentApproval"}}}
+        },
+        "responses": {
+          "204": {"description": "Approved"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/agent-requests/{id}/refuse": {
+      "post": {
+        "operationId": "refuseAgentAccess",
+        "description": "Turns the agent away. It learns that it was refused and gets nothing.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentCode"}}}
+        },
+        "responses": {
+          "204": {"description": "Refused"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/session": {
       "get": {
         "operationId": "readTvSharedPlayback",
@@ -11279,6 +11390,31 @@
           "at": {"type": "integer", "format": "int64"}
         }
       },
+      "AgentApproval": {
+        "type": "object",
+        "required": ["code", "expiresInDays"],
+        "properties": {
+          "code": {"type": "string", "pattern": "^[23456789BCDFGHJKMNPQRSTVWXYZ]{8}$"},
+          "expiresInDays": {"type": "integer", "minimum": 1, "maximum": 90}
+        }
+      },
+      "AgentAsk": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "What the admin sees, such as Agent on study",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        }
+      },
+      "AgentCode": {
+        "type": "object",
+        "required": ["code"],
+        "properties": {"code": {"type": "string", "pattern": "^[23456789BCDFGHJKMNPQRSTVWXYZ]{8}$"}}
+      },
       "AgentDownloadApproval": {
         "type": "object",
         "additionalProperties": false,
@@ -11291,6 +11427,11 @@
             "maxLength": 300
           }
         }
+      },
+      "AgentExchange": {
+        "type": "object",
+        "required": ["proof"],
+        "properties": {"proof": {"type": "string", "minLength": 43, "maxLength": 43}}
       },
       "AgentImage": {
         "type": "object",
@@ -11313,6 +11454,16 @@
             "description": "The checksum the vendor publishes for the unmodified program: its SHA-256, or its SHA-512"
           },
           "verified": {"type": "boolean"}
+        }
+      },
+      "AgentOffer": {
+        "type": "object",
+        "required": ["id", "code", "proof", "expiresAt"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "code": {"type": "string", "description": "Eight letters and digits an admin scans or types in the app"},
+          "proof": {"type": "string", "description": "Held by the agent alone, to fetch its key"},
+          "expiresAt": {"type": "integer"}
         }
       },
       "AgentRecipe": {
@@ -11427,6 +11578,15 @@
             "description": "Null while only the recipes bundled with the server are used"
           },
           "programs": {"type": "array", "items": {"$ref": "#/components/schemas/AgentRecipe"}}
+        }
+      },
+      "AgentRequest": {
+        "type": "object",
+        "required": ["id", "name", "expiresAt"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string"},
+          "expiresAt": {"type": "integer"}
         }
       },
       "AgentRun": {

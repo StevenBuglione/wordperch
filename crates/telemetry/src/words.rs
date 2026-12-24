@@ -97,7 +97,7 @@ fn place(route: &str) -> &'static str {
         ("voice", _) => "Live voice",
         ("speech", _) => "Reading aloud",
         ("music", _) => "Music",
-        ("auth" | "setup" | "pairings" | "sign-in" | "session", _) => "Signing in",
+        ("auth" | "setup" | "pairings" | "agent-requests" | "sign-in" | "session", _) => "Signing in",
         ("admin", _) => "A page of Your server",
         ("reader", _) => "Loading the web reader",
         _ => "A request to your server",

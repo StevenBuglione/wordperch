@@ -1222,6 +1222,58 @@ final class AgentActivity {
   };
 }
 
+final class AgentApproval {
+  const AgentApproval({
+    required this.code,
+    required this.expiresInDays,
+  });
+
+  factory AgentApproval.fromJson(Json json) => AgentApproval(
+    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
+    expiresInDays: switch (json['expiresInDays']) { final v? => (v as num).toInt(), _ => throw const FormatException('expiresInDays') },
+  );
+
+  final String code;
+  final int expiresInDays;
+
+  Json toJson() => {
+    'code': code,
+    'expiresInDays': expiresInDays,
+  };
+}
+
+final class AgentAsk {
+  const AgentAsk({
+    required this.name_,
+  });
+
+  factory AgentAsk.fromJson(Json json) => AgentAsk(
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+  );
+
+  final String name_;
+
+  Json toJson() => {
+    'name': name_,
+  };
+}
+
+final class AgentCode {
+  const AgentCode({
+    required this.code,
+  });
+
+  factory AgentCode.fromJson(Json json) => AgentCode(
+    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
+  );
+
+  final String code;
+
+  Json toJson() => {
+    'code': code,
+  };
+}
+
 final class AgentDownloadApproval {
   const AgentDownloadApproval({
     required this.approved,
@@ -1239,6 +1291,22 @@ final class AgentDownloadApproval {
   Json toJson() => {
     'approved': approved,
     'terms': terms,
+  };
+}
+
+final class AgentExchange {
+  const AgentExchange({
+    required this.proof,
+  });
+
+  factory AgentExchange.fromJson(Json json) => AgentExchange(
+    proof: switch (json['proof']) { final v? => v as String, _ => throw const FormatException('proof') },
+  );
+
+  final String proof;
+
+  Json toJson() => {
+    'proof': proof,
   };
 }
 
@@ -1271,6 +1339,34 @@ final class AgentImage {
     'revision': revision == null ? null : revision!,
     'programSha256': programSha256 == null ? null : programSha256!,
     'verified': verified,
+  };
+}
+
+final class AgentOffer {
+  const AgentOffer({
+    required this.id,
+    required this.code,
+    required this.proof,
+    required this.expiresAt,
+  });
+
+  factory AgentOffer.fromJson(Json json) => AgentOffer(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
+    proof: switch (json['proof']) { final v? => v as String, _ => throw const FormatException('proof') },
+    expiresAt: switch (json['expiresAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('expiresAt') },
+  );
+
+  final String id;
+  final String code;
+  final String proof;
+  final int expiresAt;
+
+  Json toJson() => {
+    'id': id,
+    'code': code,
+    'proof': proof,
+    'expiresAt': expiresAt,
   };
 }
 
@@ -1444,6 +1540,30 @@ final class AgentRecipes {
   Json toJson() => {
     'registry': registry == null ? null : registry!.toJson(),
     'programs': [for (final e in programs) e.toJson()],
+  };
+}
+
+final class AgentRequest {
+  const AgentRequest({
+    required this.id,
+    required this.name_,
+    required this.expiresAt,
+  });
+
+  factory AgentRequest.fromJson(Json json) => AgentRequest(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    expiresAt: switch (json['expiresAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('expiresAt') },
+  );
+
+  final String id;
+  final String name_;
+  final int expiresAt;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+    'expiresAt': expiresAt,
   };
 }
 

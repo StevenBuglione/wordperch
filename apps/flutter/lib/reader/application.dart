@@ -54,6 +54,7 @@ class ReaderApplication extends StatefulWidget {
     this.navigate,
     this.invitation,
     this.takePair,
+    this.takeAgent,
     this.takeHandoff,
     this.startPath = const [],
     this.history,
@@ -68,7 +69,7 @@ class ReaderApplication extends StatefulWidget {
   final PerchDirector? perch;
   final Api api;
   final String? invitation, signInCode, setupCode;
-  final String? Function()? takePair;
+  final String? Function()? takePair, takeAgent;
   final SignInLink? Function()? takeHandoff;
   final List<String> startPath;
   final BrowserHistory? history;
@@ -397,6 +398,7 @@ class _ReaderApplication extends State<ReaderApplication> {
                         initial: link,
                         takeHandoff: widget.browser ? widget.takeHandoff : null,
                         takePair: widget.browser ? widget.takePair : null,
+                        takeAgent: widget.browser ? widget.takeAgent : null,
                       ),
                     ),
                   ),

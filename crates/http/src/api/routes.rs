@@ -3,10 +3,10 @@ use axum::http::Method;
 use super::access::Manner;
 use super::table::{intelligence, pages, segment};
 use super::{
-    Api, account, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant, automations,
-    backups, books, catalog, copies, covers, detail, diagnostics, home, jobs, library_setup, limit, marketplace, mcp,
-    metadata, music, opds, owner, plugins, push, readers, reading, reading_apps, signed_in, speech, study, study_ops,
-    updates, voice,
+    Api, account, admin_access, agent_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask,
+    assistant, automations, backups, books, catalog, copies, covers, detail, diagnostics, home, jobs, library_setup,
+    limit, marketplace, mcp, metadata, music, opds, owner, plugins, push, readers, reading, reading_apps, signed_in,
+    speech, study, study_ops, updates, voice,
 };
 use crate::Services;
 
@@ -15,6 +15,7 @@ pub(super) enum Route {
     Setup(Setup),
     Devices(Devices),
     Keys(Keys),
+    AgentAccess(agent_access::Route),
     SignIn(SignIn),
     SignedIn(signed_in::Route),
     AdminAccess(admin_access::Route),
@@ -126,6 +127,7 @@ impl Route {
         match self {
             Self::Assisted(Assisted::StudyOps(route)) => route.paired(),
             Self::Devices(route) => route.paired(),
+            Self::AgentAccess(_) => true,
             Self::Setup(_)
             | Self::Keys(_)
             | Self::SignIn(_)
@@ -247,6 +249,11 @@ impl<S: Services> Api<S> {
         }
         if let Some(route) = fixed(method, local) {
             return Some(route);
+        }
+        if *method == Method::POST
+            && let Some(route) = agent_access::route(local)
+        {
+            return Some(Route::AgentAccess(route));
         }
         if let Some(route) = signed_in::route(method, local) {
             return Some(Route::SignedIn(route));

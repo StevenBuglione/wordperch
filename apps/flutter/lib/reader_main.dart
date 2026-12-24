@@ -2,6 +2,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
 
+import 'data/agent_link.dart';
 import 'data/api.dart';
 import 'data/location.dart';
 import 'data/reader_link.dart';
@@ -32,6 +33,18 @@ Future<void> startReader({Widget Function(Widget)? wrap}) async {
         : web.window.localStorage.setItem(pending, v),
     clock: () => DateTime.now().millisecondsSinceEpoch ~/ 1000,
   );
+  const waiting = 'wordperch.agent.pending';
+  final agents = AgentLink(
+    PairLink(
+      read: () => web.window.localStorage.getItem(waiting),
+      write: (v) => v == null
+          ? web.window.localStorage.removeItem(waiting)
+          : web.window.localStorage.setItem(waiting, v),
+      clock: () => DateTime.now().millisecondsSinceEpoch ~/ 1000,
+    ),
+  );
+  final asking = Uri.tryParse(here.fragment)?.path == '/agent';
+  final letsIn = agents.receive(here.toString());
   final result = here.queryParameters['signin'];
   final scan = here.queryParameters['pair'];
   final terms =
@@ -55,6 +68,7 @@ Future<void> startReader({Widget Function(Widget)? wrap}) async {
       scan != null ||
       result != null ||
       setupCode != null ||
+      asking ||
       terms ||
       hasProviderLink) {
     web.window.history.replaceState(
@@ -64,7 +78,7 @@ Future<void> startReader({Widget Function(Widget)? wrap}) async {
           ? '${here.path}#/settings/devices'
           : pendingSignIn != null
           ? '${here.path}#/settings/intelligence'
-          : invitation == null && scan == null
+          : invitation == null && scan == null && !asking
           ? '${here.path}${ReaderLocation.parse(here.fragment).public.hash}'
           : '${here.path}#/',
     );
@@ -84,6 +98,7 @@ Future<void> startReader({Widget Function(Widget)? wrap}) async {
     signInCode: result,
     setupCode: setupCode,
     takePair: review ? link.take : null,
+    takeAgent: letsIn ? agents.take : null,
     takeHandoff: takeHandoff,
     startPath: review
         ? const ['settings', 'devices']
@@ -91,7 +106,7 @@ Future<void> startReader({Widget Function(Widget)? wrap}) async {
         ? const ['settings', 'intelligence']
         : terms
         ? const ['settings', 'openrouter']
-        : invitation == null
+        : invitation == null && !asking
         ? ReaderLocation.parse(here.fragment).parts
         : const [],
     invitation: invitation,

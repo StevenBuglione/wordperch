@@ -6,6 +6,7 @@
 mod access;
 mod account;
 mod admin_access;
+mod agent_access;
 mod agents;
 mod ai;
 mod ai_accounts;
@@ -157,6 +158,7 @@ pub struct Api<S: Services> {
     routes: fallback::Tree,
     store: OnceLock<Arc<Store>>,
     pairing: limit::Bucket,
+    agent_requests: wordperch_accounts_api::agent_requests::AgentRequests,
     sign_in: limit::Bucket,
     admin_access: limit::Bucket,
     devices_seen: signed_in::Seen,
@@ -213,6 +215,7 @@ impl<S: Services> Api<S> {
             store: OnceLock::new(),
             served: AtomicBool::new(false),
             pairing: limit::Bucket::new(180, 60),
+            agent_requests: wordperch_accounts_api::agent_requests::AgentRequests::default(),
             sign_in: limit::Bucket::new(15, 60),
             admin_access: limit::Bucket::new(30, 60),
             devices_seen: signed_in::Seen::default(),

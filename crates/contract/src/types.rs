@@ -1,4 +1,5 @@
 mod admin;
+mod agent_requests;
 mod assistant;
 mod auth;
 mod authors;
@@ -66,6 +67,7 @@ pub use admin::{
     WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem, WorkMatchesLinksItemLink,
     WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
 };
+pub use agent_requests::{AgentApproval, AgentAsk, AgentCode, AgentExchange, AgentOffer, AgentRequest};
 pub use assistant::{
     AssistantActionReceipt, AssistantCandidateOption, AssistantCitation, AssistantTurnRequest, AssistantTurnResponse,
 };

@@ -910,6 +910,29 @@ final class ApiCalls {
     return _decode(() => DisplayDevice.fromJson(_json(reply) as Json));
   }
 
+  Future<AgentOffer> askForAgentAccess({required AgentAsk body, String? reader}) async {
+    final reply = await api.call(Operation.askForAgentAccess, body: body.toJson(), reader: reader);
+    return _decode(() => AgentOffer.fromJson(_json(reply) as Json));
+  }
+
+  Future<ApiKeyCreated> exchangeAgentAccess({required String id, required AgentExchange body, String? reader}) async {
+    final reply = await api.call(Operation.exchangeAgentAccess, path: {'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => ApiKeyCreated.fromJson(_json(reply) as Json));
+  }
+
+  Future<AgentRequest> reviewAgentAccess({required AgentCode body, String? reader}) async {
+    final reply = await api.call(Operation.reviewAgentAccess, body: body.toJson(), reader: reader);
+    return _decode(() => AgentRequest.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> approveAgentAccess({required String id, required AgentApproval body, String? reader}) async {
+    await api.call(Operation.approveAgentAccess, path: {'id': id}, body: body.toJson(), reader: reader);
+  }
+
+  Future<void> refuseAgentAccess({required String id, required AgentCode body, String? reader}) async {
+    await api.call(Operation.refuseAgentAccess, path: {'id': id}, body: body.toJson(), reader: reader);
+  }
+
   Future<SharedSnapshot> readTvSharedPlayback({String? reader}) async {
     final reply = await api.call(Operation.readTvSharedPlayback, reader: reader);
     return _decode(() => SharedSnapshot.fromJson(_json(reply) as Json));
@@ -2676,6 +2699,9 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.requestDisplayPairing, 201) => DisplayCode.fromJson(json as Json),
     (Operation.reviewDisplayPairing, 200) => DisplayCandidate.fromJson(json as Json),
     (Operation.exchangeDisplayPairing, 200) => DisplayDevice.fromJson(json as Json),
+    (Operation.askForAgentAccess, 201) => AgentOffer.fromJson(json as Json),
+    (Operation.exchangeAgentAccess, 200) => ApiKeyCreated.fromJson(json as Json),
+    (Operation.reviewAgentAccess, 200) => AgentRequest.fromJson(json as Json),
     (Operation.readTvSharedPlayback, 200) => SharedSnapshot.fromJson(json as Json),
     (Operation.readTvSharedText, 200) => SharedText.fromJson(json as Json),
     (Operation.commandTvSharedPlayback, 200) => SharedReply.fromJson(json as Json),

@@ -167,6 +167,11 @@ pub(crate) enum Command {
         #[command(flatten)]
         plan: Plan,
     },
+    #[command(about = "Let an AI agent on this computer look after a WordPerch server elsewhere")]
+    Agent {
+        #[command(subcommand)]
+        work: AgentWork,
+    },
     #[command(about = "Print instructions for an AI agent that looks after this server")]
     Skill,
     #[command(about = "Print the JSON Schema of every --json answer")]
@@ -187,6 +192,39 @@ pub(crate) enum Command {
     },
     #[command(external_subcommand)]
     Own(Vec<OsString>),
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum AgentWork {
+    #[command(about = "Ask an admin of the server to approve this agent, with a link and a QR code")]
+    Connect {
+        #[arg(value_name = "URL", help = "The server's address, such as https://books.example.com")]
+        address: String,
+        #[arg(
+            long,
+            value_name = "NAME",
+            help = "The name the admin sees, this computer's unless you choose one"
+        )]
+        name: Option<String>,
+        #[arg(long, help = "Don't wait for the admin. Give the link and stop")]
+        no_wait: bool,
+    },
+    #[command(about = "Send one request to the server's own API, as the approved agent")]
+    Call {
+        #[arg(value_name = "URL", help = "The server's address")]
+        address: String,
+        #[arg(value_name = "METHOD", help = "GET, POST, PUT, PATCH or DELETE")]
+        method: String,
+        #[arg(value_name = "PATH", help = "The path, such as /api/v2/admin/overview")]
+        path: String,
+        #[arg(long, value_name = "JSON", help = "What to send, as JSON")]
+        body: Option<String>,
+    },
+    #[command(about = "Delete this computer's access to the server")]
+    Forget {
+        #[arg(value_name = "URL", help = "The server's address")]
+        address: String,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -222,6 +260,7 @@ impl Command {
         match self {
             Self::Setup(_) => "setup",
             Self::Skill => "skill",
+            Self::Agent { .. } => "agent",
             Self::Install { .. } => "install",
             Self::Update { .. } => "update",
             Self::Rollback { .. } => "rollback",

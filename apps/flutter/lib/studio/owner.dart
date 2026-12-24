@@ -150,6 +150,8 @@ class SampleOwner {
   final upkeep = SampleUpkeep();
   String? _match;
   final _keys = <Json>[];
+  static const _agentCode = 'BCDF2345';
+  bool _agentAnswered = false;
   final _pages = <String, Object>{};
   Object _read(String path) => _pages.putIfAbsent(path, () => ownerData(path));
   Json _page(String path) => _read(path) as Json;
@@ -242,6 +244,23 @@ class SampleOwner {
         'username': username,
         'expiresAt': _now + 3600,
       };
+    }
+    if (path == 'admin/agent-requests/review' && method == 'POST') {
+      return input['code'] == _agentCode && !_agentAnswered
+          ? {'id': 'agent-1', 'name': 'Agent on study', 'expiresAt': _now + 600}
+          : null;
+    }
+    if (path.startsWith('admin/agent-requests/agent-1/') && method == 'POST') {
+      _agentAnswered = true;
+      if (path.endsWith('/approve')) {
+        _keys.add({
+          'id': 'key-${++_number}',
+          'label': 'Agent on study',
+          'hint': 'DEMO-$_number',
+          'expiresAt': _now + (input['expiresInDays'] as int) * 86400,
+        });
+      }
+      return {};
     }
     if (path == 'admin/keys' && method == 'POST') {
       final days = input['expiresInDays'] as int?;

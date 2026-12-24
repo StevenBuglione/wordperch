@@ -1,5 +1,6 @@
 use workspace_hack as _;
 
+mod agent;
 mod args;
 mod guided;
 mod picture;
@@ -117,6 +118,7 @@ fn run(line: Line) -> Result<Said, Problem> {
             state.person = state.person.as_ref().map(tell::with_code);
             Said::Answer(Box::new(Answered::Setup(state)))
         }
+        Command::Agent { work } => Said::Answer(Box::new(agent::run(work, &teller)?)),
         Command::Skill => Said::Text(skill::text()),
         Command::Status => Said::Answer(Box::new(Answered::Status(manager()?.status()?))),
         Command::Connect => Said::Answer(Box::new(Answered::Connection(manager()?.connect()?))),

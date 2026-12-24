@@ -21,7 +21,7 @@ path = "src/main.rs"
 clap.workspace = true
 # The picture of the setup link (#344). Only its encoder: no image formats.
 qrcode = { version = "0.14", default-features = false }
-rustix = { version = "1.1.6", features = ["termios"] }
+rustix = { version = "1.1.6", features = ["system", "termios"] }
 serde_json.workspace = true
 wordperch-manager = { path = "../manager" }
 wordperch-manager-api = { path = "../manager-api" }

@@ -58,13 +58,20 @@ fn bar(progress: &Progress) -> String {
 
 pub(crate) fn with_code(need: &Need) -> Need {
     Need {
-        qr: need
-            .phone
-            .then(|| Picture::of(&need.link))
-            .flatten()
-            .map(|picture| picture.text()),
+        qr: need.phone.then(|| drawn(&need.link)).flatten(),
         ..need.clone()
     }
+}
+
+pub(crate) fn for_admin(need: &Need) -> Need {
+    Need {
+        qr: drawn(&need.link),
+        ..need.clone()
+    }
+}
+
+fn drawn(link: &str) -> Option<String> {
+    Picture::of(link).map(|picture| picture.text())
 }
 
 impl Watch for Teller {
@@ -82,22 +89,33 @@ impl Watch for Teller {
     }
 }
 
-impl Guide for Teller {
-    fn needs(&self, need: &Need) {
+impl Teller {
+    pub(crate) fn asks_admin(&self, need: &Need) {
+        self.person(
+            &for_admin(need),
+            "Waiting for an admin. You can stop this with Ctrl+C and run it again.",
+        );
+    }
+
+    fn person(&self, need: &Need, waiting: &str) {
         self.finish();
         let mut out = io::stderr();
         if self.json {
-            let asked = Asked {
-                person: with_code(need),
-            };
+            let asked = Asked { person: need.clone() };
             drop(writeln!(out, "{}", serde_json::to_string(&asked).unwrap_or_default()));
         } else {
             drop(words::need(&mut out, need, words::window(&io::stderr())));
-            drop(writeln!(
-                out,
-                "\nWaiting for you. You can stop this with Ctrl+C and continue later with wordperch setup.\n"
-            ));
+            drop(writeln!(out, "\n{waiting}\n"));
         }
+    }
+}
+
+impl Guide for Teller {
+    fn needs(&self, need: &Need) {
+        self.person(
+            &with_code(need),
+            "Waiting for you. You can stop this with Ctrl+C and continue later with wordperch setup.",
+        );
     }
 
     fn books(&self, found: &Shelves) -> Option<Books> {

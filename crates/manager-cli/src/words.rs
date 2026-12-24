@@ -2,11 +2,13 @@ use std::io::{self, IsTerminal, Write};
 use std::os::fd::AsFd;
 
 use wordperch_manager_api::{
-    Answered, Change, Checkup, Condition, Connection, Entry, Logs, Need, Note, Outcome, PartState, Problem, Release,
-    Service, SetupState, Shelves, Status,
+    AgentAccess, Answered, Change, Checkup, Condition, Connection, Entry, Logs, Need, Note, Outcome, PartState,
+    Problem, Release, Service, SetupState, Shelves, Status,
 };
 
 use crate::picture::Picture;
+
+const IN_THE_APP: &str = "Scan this in the WordPerch app";
 
 fn version(release: Option<&Release>) -> String {
     release.map_or_else(|| "WordPerch".to_owned(), Release::words)
@@ -116,12 +118,12 @@ pub(crate) fn window(screen: &(impl IsTerminal + AsFd)) -> Window {
 }
 
 fn connection(out: &mut dyn Write, made: &Connection, window: Window) -> io::Result<()> {
-    code_and_link(out, &made.link, made.phone, window)?;
+    code_and_link(out, &made.link, made.phone.then_some(IN_THE_APP), window)?;
     notes(out, &made.notes)
 }
 
-fn code_and_link(out: &mut dyn Write, link: &str, phone: bool, window: Window) -> io::Result<()> {
-    if phone
+fn code_and_link(out: &mut dyn Write, link: &str, scan: Option<&str>, window: Window) -> io::Result<()> {
+    if let Some(scan) = scan
         && let Window::Columns(columns) = window
         && let Some(picture) = Picture::of(link)
     {
@@ -133,7 +135,7 @@ fn code_and_link(out: &mut dyn Write, link: &str, phone: bool, window: Window) -
             )?;
         } else {
             writeln!(out, "{}", picture.drawn())?;
-            writeln!(out, "Scan this in the WordPerch app, or open the link in a browser:")?;
+            writeln!(out, "{scan}, or open the link in a browser:")?;
         }
     }
     writeln!(out, "  {link}")
@@ -141,7 +143,18 @@ fn code_and_link(out: &mut dyn Write, link: &str, phone: bool, window: Window) -
 
 pub(crate) fn need(out: &mut dyn Write, need: &Need, window: Window) -> io::Result<()> {
     writeln!(out, "{}\n", need.reason)?;
-    code_and_link(out, &need.link, need.phone, window)?;
+    let scan = match (need.phone, &need.code) {
+        (true, _) => Some(IN_THE_APP),
+        (false, Some(_)) => Some("Scan this with the admin's phone"),
+        (false, None) => None,
+    };
+    code_and_link(out, &need.link, scan, window)?;
+    if let Some(code) = &need.code {
+        writeln!(
+            out,
+            "\nOr type this code in the app, in Your server under API keys:\n  {code}"
+        )?;
+    }
     if need.holds_code {
         writeln!(out, "\nThe link works once, for 15 minutes.")?;
     }
@@ -288,12 +301,42 @@ fn entry(out: &mut dyn Write, found: &Entry) -> io::Result<()> {
     Ok(())
 }
 
+fn agent(out: &mut dyn Write, access: &AgentAccess, window: Window) -> io::Result<()> {
+    if let Some(person) = &access.person {
+        return need(out, person, window);
+    }
+    writeln!(out, "{} can look after {}.", access.name, access.server)?;
+    if let Some(ends) = access.ends_at {
+        writeln!(out, "The access ends in {}.", days_until(ends))?;
+    }
+    writeln!(out, "An admin can remove it at any time in the app, under API keys.")
+}
+
+fn days_until(ends: i64) -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(i64::MAX));
+    match ends.saturating_sub(now).max(0) / 86_400 {
+        0 => "less than a day".to_owned(),
+        1 => "1 day".to_owned(),
+        days => format!("{days} days"),
+    }
+}
+
 pub(crate) fn answer(out: &mut dyn Write, answered: &Answered) -> io::Result<()> {
     match answered {
         Answered::Status(found) => status(out, found),
         Answered::Setup(state) => setup(out, state, window(&io::stdout())),
         Answered::Change(done) => change(out, done),
         Answered::Connection(made) => connection(out, made, window(&io::stdout())),
+        Answered::Agent(access) => agent(out, access, window(&io::stdout())),
+        Answered::Reply(answer) => writeln!(out, "{:#}", answer.reply),
+        Answered::Forgotten(gone) if gone.forgotten => writeln!(
+            out,
+            "This computer's access to {} is deleted. An admin can also remove it in the app, under API keys.",
+            gone.server
+        ),
+        Answered::Forgotten(gone) => writeln!(out, "This computer has no access to {}.", gone.server),
         Answered::Checkup(found) => checkup(out, found),
         Answered::Logs(found) => logs(out, found),
     }

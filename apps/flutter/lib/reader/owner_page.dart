@@ -211,7 +211,10 @@ class _OwnerPage extends State<OwnerPage> {
                 children: [PluginsBody(api, custom: false), OwnerPlugins(api)],
               ),
       OwnerPlace.jobs => OwnerJobs(api),
-      OwnerPlace.keys => OwnerKeys(api),
+      OwnerPlace.keys => OwnerKeys(
+        api,
+        takeAgentCode: widget.access.takeAgentCode,
+      ),
       OwnerPlace.settings when phone => OwnerDetails(api),
       OwnerPlace.settings => OwnerSettings(api),
       OwnerPlace.feedback => OwnerFeedback(api),

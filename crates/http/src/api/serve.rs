@@ -7,11 +7,11 @@ use std::sync::Arc;
 use super::routes::{Assisted, Devices, Keys, Library, Linked, Route, Setup, SignIn};
 use super::table::admits;
 use super::{
-    Api, access, account, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant,
-    automations, backups, books, catalog, compress, copies, covers, detail, diagnostics, display, home, jobs, keys,
-    library_setup, limit, marketplace, mcp, metadata, music, new_password, oidc, opds, owner, plugins, push, readers,
-    reading, reading_apps, script_keys, sessions, setup, setup_progress, sign_in, signed_in, speech, study, study_ops,
-    updates, voice,
+    Api, access, account, admin_access, agent_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask,
+    assistant, automations, backups, books, catalog, compress, copies, covers, detail, diagnostics, display, home,
+    jobs, keys, library_setup, limit, marketplace, mcp, metadata, music, new_password, oidc, opds, owner, plugins,
+    push, readers, reading, reading_apps, script_keys, sessions, setup, setup_progress, sign_in, signed_in, speech,
+    study, study_ops, updates, voice,
 };
 use crate::Services;
 
@@ -80,6 +80,7 @@ impl<S: Services> Api<S> {
             Route::Setup(route) => Box::pin(self.setup(request, route)).await,
             Route::Devices(route) => Ok(Box::pin(self.devices(request, route)).await),
             Route::Keys(route) => Ok(Box::pin(self.keys(request, route)).await),
+            Route::AgentAccess(route) => Ok(Box::pin(agent_access::serve(self, request, route)).await),
             Route::SignIn(route) => Ok(Box::pin(self.sign_in(request, route)).await),
             Route::SignedIn(route) => Ok(Box::pin(signed_in::serve(self, request, route)).await),
             Route::AdminAccess(route) => Ok(Box::pin(admin_access::serve(self, request, route)).await),

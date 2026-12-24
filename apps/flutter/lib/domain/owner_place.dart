@@ -195,6 +195,9 @@ enum AdminTask {
     'adminApiKeysList',
     'adminApiKeyCreate',
     'adminApiKeyRevoke',
+    'reviewAgentAccess',
+    'approveAgentAccess',
+    'refuseAgentAccess',
   }),
   aiPrograms(OwnerPlace.intelligence, {
     'adminAgentRuntime',

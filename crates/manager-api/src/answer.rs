@@ -3,6 +3,7 @@ use std::fmt;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::agent::{AgentAccess, Forgotten, ServerReply};
 use crate::checkup::{Checkup, Logs};
 use crate::problem::Problem;
 use crate::setup::{Need, SetupFile, SetupState};
@@ -143,6 +144,9 @@ pub enum Result {
     Status(Status),
     Setup(SetupState),
     Connection(Connection),
+    Agent(AgentAccess),
+    Reply(ServerReply),
+    Forgotten(Forgotten),
     Checkup(Checkup),
     Logs(Logs),
     Change(Change),

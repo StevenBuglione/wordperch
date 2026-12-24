@@ -17,7 +17,7 @@ fn option(option: &Arg) -> String {
     format!("- `{}`: {help}.", words.join(" "))
 }
 
-fn command(command: &Command) -> String {
+fn command(parent: &str, command: &Command) -> String {
     let about = command.get_about().map_or_else(String::new, ToString::to_string);
     let options: Vec<String> = command
         .get_arguments()
@@ -25,11 +25,15 @@ fn command(command: &Command) -> String {
         .map(option)
         .collect();
     let text = format!(
-        "### `wordperch {}`\n\n{about}.\n\n{}",
+        "### `{parent} {}`\n\n{about}.\n\n{}",
         command.get_name(),
         options.join("\n")
     );
-    text.trim_end().to_owned()
+    let within = format!("{parent} {}", command.get_name());
+    std::iter::once(text.trim_end().to_owned())
+        .chain(command.get_subcommands().map(|inner| self::command(&within, inner)))
+        .collect::<Vec<_>>()
+        .join("\n\n")
 }
 
 fn commands() -> String {
@@ -37,7 +41,7 @@ fn commands() -> String {
     let shown: Vec<String> = line
         .get_subcommands()
         .filter(|command| !command.is_hide_set())
-        .map(command)
+        .map(|shown| command("wordperch", shown))
         .collect();
     shown.join("\n\n")
 }
@@ -92,7 +96,8 @@ mod tests {
             let words = words
                 .replace("<bundle>", "x.tar")
                 .replace("<folder>", "/books")
-                .replace("<number>", "7");
+                .replace("<number>", "7")
+                .replace("<https address>", "https://books.example.com");
             let line = Line::try_parse_from(std::iter::once("wordperch").chain(words.split_whitespace()));
             assert!(line.is_ok(), "{words}");
         }

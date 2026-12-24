@@ -1,5 +1,6 @@
 use workspace_hack as _;
 
+mod agent;
 mod answer;
 mod checkup;
 mod code;
@@ -10,6 +11,7 @@ mod request;
 mod setup;
 mod step;
 
+pub use agent::{Agent, AgentAccess, Call, Connect, Forgotten, ServerReply};
 pub use answer::{
     Answer, Asked, Change, Connection, KeptWrites, Note, Operation, Outcome, Release, Result as Answered, Service,
     Status, schema,
