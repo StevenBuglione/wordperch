@@ -7,8 +7,10 @@ import '../../data/diagnostics/reports.dart';
 import '../../data/voice_agents.dart';
 import '../../data/voice_receipts.dart';
 import '../../domain/reader_citation.dart';
+import '../../domain/screen_rest.dart';
 import '../../domain/stage_event.dart';
 import '../../domain/thinking.dart';
+import '../awake.dart';
 import '../composer/desk.dart';
 import '../composer/extras.dart';
 import '../i18n/language.dart';
@@ -211,7 +213,15 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     asking = offer.allowed == false;
     if (asking) choice = VoiceChoice(voices!);
     WidgetsBinding.instance.addObserver(this);
-    final entry = _entry = OverlayEntry(builder: (_) => LiveStage(this));
+    final entry = _entry = OverlayEntry(
+      builder: (_) => StaysAwake(
+        watch: this,
+        need: () => on.value && expanded && phase != LivePhase.ended
+            ? ScreenNeed.throughout
+            : null,
+        child: LiveStage(this),
+      ),
+    );
     Overlay.of(context, rootOverlay: true).insert(entry);
     if (!asking) unawaited(_open(offer));
     notifyListeners();
