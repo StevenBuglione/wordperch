@@ -18,6 +18,11 @@ import '../../kit.dart';
 import '../../ui/cover_tint.dart';
 import '../../ui/faded_glass.dart';
 import '../../ui/wp_glyph.dart';
+import '../answers/answer.dart';
+import '../answers/look.dart';
+import '../answers/passage.dart';
+import '../answers/prose.dart';
+import '../answers/waiting.dart';
 import '../chat/answer_text.dart';
 import '../chats/dock_line.dart';
 import '../chats/words.dart' show chatDay;
@@ -57,7 +62,7 @@ class _TurnsState extends State<Turns> {
   GlobalKey? arriving;
   double travel = 0;
   String? landing;
-  bool waited = false;
+  bool waited = false, reading = false;
   bool byHand = false;
   late bool pinned = desk.answering;
   late final away = ValueNotifier(desk.spot > 420);
@@ -80,6 +85,7 @@ class _TurnsState extends State<Turns> {
   void _sent() {
     final fresh = arriving == null;
     pinned = true;
+    reading = false;
     arriving ??= GlobalKey();
     if (fresh && !MediaQuery.disableAnimationsOf(context)) {
       scroll.enters(arriving!);
@@ -111,7 +117,7 @@ class _TurnsState extends State<Turns> {
   });
 
   void _far(double at) =>
-      away.value = at > 420 || at > 40 && scroll.gained > 40;
+      away.value = at > 420 || !reading && at > 40 && scroll.gained > 40;
 
   void _toggle(GlobalKey row, int answer, {required bool working}) {
     final at = (row, answer);
@@ -275,6 +281,10 @@ class _TurnsState extends State<Turns> {
       toggle: ({required working}) =>
           _toggle(turn.key, answer, working: working),
       begins: scroll.hold,
+      grows: (opens) {
+        reading = true;
+        scroll.toggles(turn.key, opens: opens, seen: true, working: false);
+      },
     );
   }
 
@@ -313,26 +323,30 @@ class _TurnsState extends State<Turns> {
                 box.maxHeight - widget.top - 14 - bottom,
               );
               scroll.within(room);
-              return Align(
-                alignment: Alignment.topCenter,
-                child: ListView.builder(
-                  controller: scroll,
-                  reverse: true,
-                  shrinkWrap: true,
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: EdgeInsets.fromLTRB(20, top, 20, bottom),
-                  itemCount: turns.length,
-                  findChildIndexCallback: (key) {
-                    final at = turns.indexWhere((turn) => turn.key == key);
-                    return at < 0 ? null : at;
-                  },
-                  itemBuilder: (_, i) => _turn(
-                    turns[i],
-                    room: i == 0 && pinned ? room : 0,
-                    out: i == 0 && unsent ? out : null,
-                    live: i == 0 && waiting ? (task: live) : null,
-                    waiting: waiting,
+              return AnswerRoom(
+                top: top,
+                bottom: bottom,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ListView.builder(
+                    controller: scroll,
+                    reverse: true,
+                    shrinkWrap: true,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: EdgeInsets.fromLTRB(20, top, 20, bottom),
+                    itemCount: turns.length,
+                    findChildIndexCallback: (key) {
+                      final at = turns.indexWhere((turn) => turn.key == key);
+                      return at < 0 ? null : at;
+                    },
+                    itemBuilder: (_, i) => _turn(
+                      turns[i],
+                      room: i == 0 && pinned ? room : 0,
+                      out: i == 0 && unsent ? out : null,
+                      live: i == 0 && waiting ? (task: live) : null,
+                      waiting: waiting,
+                    ),
                   ),
                 ),
               );
@@ -550,8 +564,10 @@ class _Reply extends StatefulWidget {
     required this.open,
     required this.toggle,
     required this.begins,
+    required this.grows,
     super.key,
   });
+  final ValueChanged<bool> grows;
   final ChatDesk desk;
   final int at;
   final Json? message;
@@ -594,7 +610,11 @@ class _ReplyState extends State<_Reply> with SingleTickerProviderStateMixin {
   void advance(Duration now) {
     final seconds = math.max(0, (now - last).inMicroseconds) / 1e6;
     last = now;
-    final goal = full.length;
+    final goal =
+        full.length +
+        (full.isNotEmpty && AnswerLook.on(context)
+            ? AnswerProse.trail.ceil()
+            : 0);
     if (shown >= goal) return;
     final before = shown.floor();
     shown = math.min(
@@ -626,6 +646,10 @@ class _ReplyState extends State<_Reply> with SingleTickerProviderStateMixin {
     return whole.substring(0, math.max(0, space));
   }
 
+  Widget _scoped(Widget line, {required bool waiting}) => AnswerLook.on(context)
+      ? WaitingScope(widget.desk, line, waiting: waiting)
+      : line;
+
   String? _instead(Thinking thinking) {
     final words = context.words;
     final desk = widget.desk, feed = this.feed;
@@ -633,6 +657,13 @@ class _ReplyState extends State<_Reply> with SingleTickerProviderStateMixin {
       return words.composerReconnecting;
     }
     final task = feed?.state.tasks[widget.task];
+    if (AnswerLook.on(context) && thinking.empty) {
+      if (task == null) return words.answerSending;
+      if (items(task, 'steps').isEmpty && task['status'] != 'queued') {
+        final model = desk.chat.selected?.label;
+        if (model != null) return words.answerReadsQuestion(model);
+      }
+    }
     if (task == null || !taskRunning(task)) return null;
     if (task['status'] == 'queued') {
       final free = (task['provider'] as Json?)?['free'] == true;
@@ -674,18 +705,33 @@ class _ReplyState extends State<_Reply> with SingleTickerProviderStateMixin {
           if (leads)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: ThinkingLead(
-                thinking,
-                key: ValueKey('thinking-${widget.at}'),
-                open: widget.open,
-                toggle: () => widget.toggle(working: thinking.working),
-                instead: thinking.working ? _instead(thinking) : null,
-                chapter: message == null
-                    ? widget.desk.chapter
-                    : (message['scope'] as Json?)?['upToChapter'] as int?,
+              child: _scoped(
+                waiting: message == null && body.isEmpty,
+                ThinkingLead(
+                  thinking,
+                  key: ValueKey('thinking-${widget.at}'),
+                  open: widget.open,
+                  toggle: () => widget.toggle(working: thinking.working),
+                  instead: thinking.working ? _instead(thinking) : null,
+                  chapter: message == null
+                      ? widget.desk.chapter
+                      : (message['scope'] as Json?)?['upToChapter'] as int?,
+                ),
               ),
             ),
-          if (message != null)
+          if (message != null && AnswerLook.on(context))
+            ClearAnswer(
+              widget.desk,
+              message,
+              last: widget.last,
+              before: widget.before,
+              colors: widget.colors,
+              led: leads,
+              stopped: thinking.stopped,
+              grows: widget.grows,
+              place: AnswerPlaces.of(context),
+            )
+          else if (message != null)
             Answer(
               widget.desk,
               message,
@@ -706,7 +752,15 @@ class _ReplyState extends State<_Reply> with SingleTickerProviderStateMixin {
                 clipBehavior: Clip.none,
                 child: SizedBox(
                   width: double.infinity,
-                  child: AnswerText(body, 20, book: true, arriving: true),
+                  child: AnswerLook.on(context)
+                      ? AnswerProse(
+                          body,
+                          arriving: true,
+                          ahead: MediaQuery.disableAnimationsOf(context)
+                              ? double.infinity
+                              : math.max(0, shown - body.length),
+                        )
+                      : AnswerText(body, 20, book: true, arriving: true),
                 ),
               ),
             ),
