@@ -52,16 +52,25 @@ catalog::search::trait Search< D : Db >::fn nearest_spelling (query : & str , na
 catalog::search::trait Search< D : Db >::fn view_authors_matching (this : & View , db : & D :: Conn , text : & str) -> Result < Vec < Author > , D :: Error >
 catalog::search::trait Search< D : Db >::fn view_names (this : & View , db : & D :: Conn) -> Result < Vec < String > , D :: Error >
 catalog::states::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Position { pub percent : i32 , pub chapter : Option < i32 > , pub chapters : i32 , pub minutes_left : i32 , pub minutes : i32 , pub words_left : i32 , pub words : i32 , }
-catalog::states::# [derive (Debug , Clone , PartialEq , Eq)] pub struct BookState { pub status : & 'static str , pub percent : i32 , pub recency : i64 , }
+catalog::states::# [derive (Debug , Clone , Copy)] pub struct LivePlace < 'a > { pub connection : & 'a str , pub place : & 'a ProgressLocator , }
+catalog::states::# [derive (Debug , Clone , PartialEq , Eq)] pub struct BookState { pub status : & 'static str , pub percent : i32 , pub recency : i64 , pub started_in : Option < String > , pub estimate : bool , }
+catalog::states::# [derive (Debug , Clone , PartialEq , Eq)] pub struct LibraryProgress { pub library : String , pub percent : i32 , pub finished : bool , pub at : i64 , pub found : Option < Located > , }
+catalog::states::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Located { pub place : ReadPlace , pub reach : i64 , pub position : Position , }
 catalog::states::# [derive (Debug , Clone , PartialEq , Eq)] pub struct SectionWords { pub href : String , pub length : i64 , pub words : i64 , }
 catalog::states::# [derive (Debug , Clone)] pub struct Summary { pub edition : String , pub author : Option < String > , pub href : Option < String > , pub percent : i32 , pub checkpoint : bool , pub position : Position , pub recency : i64 , pub offset : i32 , pub saved_at : i64 , }
 catalog::states::const CHAPTER_MIN_CHARS: i64
+catalog::states::impl LibraryProgress::fn estimate (& self) -> bool
+catalog::states::impl LibraryProgress::fn started_in (& self) -> Option < String >
 catalog::states::pub type OrderedStates = (HashMap < String , BookState > , Vec < String >) ;
 catalog::states::trait States< D : Db >
+catalog::states::trait States< D : Db >::fn keep_library_place (db : & D :: Conn , principal : & str , book : & str , chapter : & str , live : LivePlace < '_ > ,) -> Result < () , D :: Error >
+catalog::states::trait States< D : Db >::fn keep_only_chapter (db : & D :: Conn , connection : & str , book : & str , chapter : & str) -> Result < () , D :: Error >
+catalog::states::trait States< D : Db >::fn library_progress (db : & D :: Conn , principal : & str , book : & str , edition : Option < & str > , live : Option < LivePlace < '_ > > ,) -> Result < Option < LibraryProgress > , D :: Error >
 catalog::states::trait States< D : Db >::fn minutes_for (chars : i64) -> i32
+catalog::states::trait States< D : Db >::fn only_chapter (db : & D :: Conn , connection : & str , book : & str) -> Result < Option < String > , D :: Error >
 catalog::states::trait States< D : Db >::fn position (db : & D :: Conn , edition : & str , href : Option < & str > , offset : i32) -> Result < Position , D :: Error >
-catalog::states::trait States< D : Db >::fn reading_states (db : & D :: Conn , principal : & str , connection : & str) -> Result < HashMap < String , BookState > , D :: Error >
-catalog::states::trait States< D : Db >::fn reading_states_ordered (db : & D :: Conn , principal : & str , connection : & str) -> Result < OrderedStates , D :: Error >
+catalog::states::trait States< D : Db >::fn reading_states (db : & D :: Conn , principal : & str) -> Result < HashMap < String , BookState > , D :: Error >
+catalog::states::trait States< D : Db >::fn reading_states_ordered (db : & D :: Conn , principal : & str) -> Result < OrderedStates , D :: Error >
 catalog::states::trait States< D : Db >::fn section_words (db : & D :: Conn , edition : & str) -> Result < Vec < SectionWords > , D :: Error >
 catalog::states::trait States< D : Db >::fn series_changed_at (db : & D :: Conn , connection : & str , series : & str) -> Result < Option < String > , D :: Error >
 catalog::states::trait States< D : Db >::fn started < S : std :: hash :: BuildHasher > (states : & HashMap < String , BookState , S > , order : & [String]) -> Vec < String >
@@ -165,15 +174,15 @@ home::books::trait Books< D : Db >::fn kavita_progress (db : & D :: Conn , princ
 home::books::trait Books< D : Db >::fn newest_series (db : & D :: Conn , view : & View , limit : i64 , only : Option < & [String] > ,) -> Result < Vec < (Series , Option < String >) > , D :: Error >
 home::calendar::# [derive (Debug , Clone , PartialEq , Eq)] pub struct OwnerDate { pub id : String , pub title : String , pub starts : Date , pub ends : Date , pub words : Vec < String > , }
 home::cinema::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Position { pub percent : i32 , pub chapter : Option < i32 > , pub chapters : i32 , pub minutes_left : i32 , pub minutes : i32 , pub words_left : i32 , pub words : i32 , }
-home::cinema::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Book { pub id : String , pub title : String , pub library : String , pub author : Option < String > , pub edition_id : Option < String > , pub section_href : Option < String > , pub progress_percent : i32 , pub cover_path : String , pub chapter : Option < i32 > , pub chapters : Option < i32 > , pub minutes_left : Option < i32 > , pub minutes : Option < i32 > , pub words_left : Option < i32 > , pub words : Option < i32 > , pub loan : Option < Loan > , pub note : Option < String > , # [serde (skip)] pub offset : i32 , # [serde (skip_serializing_if = "Option::is_none")] pub chapter_title : Option < String > , }
+home::cinema::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Book { pub id : String , pub title : String , pub library : String , pub author : Option < String > , pub edition_id : Option < String > , pub section_href : Option < String > , pub progress_percent : i32 , pub cover_path : String , pub chapter : Option < i32 > , pub chapters : Option < i32 > , pub minutes_left : Option < i32 > , pub minutes : Option < i32 > , pub words_left : Option < i32 > , pub words : Option < i32 > , pub loan : Option < Loan > , pub note : Option < String > , # [serde (skip)] pub offset : i32 , # [serde (skip_serializing_if = "Option::is_none")] pub chapter_title : Option < String > , # [serde (skip_serializing_if = "Option::is_none")] pub started_in : Option < String > , # [serde (skip_serializing_if = "std::ops::Not::not")] pub estimate : bool , }
 home::cinema::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Loan { pub id : String , pub lender : String , pub due_at : i64 , pub can_renew : bool , }
 home::cinema::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct CatchUp { pub kind : & 'static str , pub title : String , pub body : String , }
 home::cinema::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Passage { pub text : String , pub chapter : Option < i32 > , }
 home::cinema::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Shelf { pub id : & 'static str , pub title : String , pub why : Option < String > , pub theme : Option < String > , pub accent : Option < String > , pub lead : bool , pub books : Vec < Book > , }
 home::cinema::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Summary { pub edition : String , pub author : Option < String > , pub href : Option < String > , pub percent : i32 , pub checkpoint : bool , pub position : Position , pub recency : i64 , pub offset : i32 , pub saved_at : i64 , }
 home::cinema::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Home { pub device_name : Option < String > , pub reader_name : String , pub can_read : bool , pub featured : Option < Book > , pub books : Vec < Book > , pub notes : Vec < Entry > , pub presentation : Option < () > , pub reading : Vec < Book > , pub up_next : Vec < Book > , pub catch_up : Vec < CatchUp > , pub passage : Option < Passage > , pub shelves : Vec < Shelf > , pub library_offline : bool , pub no_library : bool , # [serde (skip_serializing_if = "Option::is_none")] pub arriving : Option < Arriving > , # [serde (skip_serializing_if = "Vec::is_empty")] pub arriving_from : Vec < String > , }
-home::cinema::impl Book::fn at (self , href : String , at : & Position) -> Self
 home::cinema::impl Book::fn cinema (id : & str , title : & str , library : & str , summary : Option < & Summary > , cover_path : String) -> Self
+home::cinema::impl Book::fn from_library (self , progress : LibraryProgress) -> Self
 home::cinema::trait Cinema< D : Db >
 home::cinema::trait Cinema< D : Db >::fn clip (text : & str , max : usize) -> String
 home::cinema::trait Cinema< D : Db >::fn passage_at (db : & D :: Conn , edition : & str , href : & str , offset : i32) -> Result < Option < String > , D :: Error >

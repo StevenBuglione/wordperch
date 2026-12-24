@@ -151,6 +151,10 @@ pub(super) struct ShelfBook {
     number: Option<JavaDouble>,
     year: Option<i32>,
     pub(super) status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    started_in: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    estimate: bool,
 }
 
 #[derive(Serialize)]
@@ -215,6 +219,8 @@ pub(super) fn shelf_book(book: &Book, libraries: &[(String, String)], state: Opt
         number: book.number.map(JavaDouble),
         year: book.year,
         status: state.map_or("unread", |s| s.status),
+        started_in: state.and_then(|s| s.started_in.clone()),
+        estimate: state.is_some_and(|s| s.estimate),
     }
 }
 
@@ -423,7 +429,7 @@ pub(super) async fn preview<S: Services>(
                 if !S::AccountsReader::still_current(db, &g, &c, now())? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                let states = S::LibraryCatalogStates::reading_states(db, &g.id, &c)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &g.id)?;
                 let (reading, finished) = split(&states);
                 let base = Query {
                     limit: 6,

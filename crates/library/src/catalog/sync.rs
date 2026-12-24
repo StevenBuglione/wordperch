@@ -174,6 +174,7 @@ pub fn store_listed(
         "INSERT INTO catalog_progress(principal_id, connection_id, upstream_series, upstream_chapter, pages_read, last_read_at)
          VALUES(?,?,?,'0',?,?)
          ON CONFLICT(principal_id, connection_id, upstream_series, upstream_chapter) DO UPDATE SET
+             anchor=CASE WHEN pages_read=excluded.pages_read THEN anchor END,
              pages_read=excluded.pages_read, last_read_at=excluded.last_read_at",
     )?;
     let mut stale = Vec::new();

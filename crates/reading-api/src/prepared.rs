@@ -39,6 +39,8 @@ pub trait Prepared<D: Db> {
         version: &str,
         contents: &Contents<'_>,
     ) -> Result<String, D::Failure>;
+    fn has_pages(db: &D::Conn, edition: &str) -> Result<bool, D::Failure>;
+    fn keep_pages(db: &D::Conn, edition: &str, starts: &[(String, usize)]) -> Result<(), D::Failure>;
     fn carry_over(db: &D::Conn, principal: &str, book: &str, edition: &str, now: i64) -> Result<i32, D::Failure>;
     fn carry_places(db: &D::Conn, principal: &str, book: &str, edition: &str) -> Result<Carried, D::Failure>;
 }

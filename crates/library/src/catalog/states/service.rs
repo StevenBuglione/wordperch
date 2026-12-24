@@ -1,4 +1,5 @@
-use super::{BookState, Connection, HashMap, Position, SectionWords, Summary};
+use super::library_place;
+use super::{BookState, Connection, HashMap, LibraryProgress, LivePlace, Position, SectionWords, Summary};
 use wordperch_store::Sqlite;
 
 impl wordperch_library_api::catalog::states::States<Sqlite> for crate::Library {
@@ -28,12 +29,40 @@ impl wordperch_library_api::catalog::states::States<Sqlite> for crate::Library {
     }
 
     #[inline]
-    fn reading_states(
+    fn library_progress(
         db: &Connection,
         principal: &str,
-        connection: &str,
-    ) -> rusqlite::Result<HashMap<String, BookState>> {
-        super::reading_states(db, principal, connection)
+        book: &str,
+        edition: Option<&str>,
+        live: Option<LivePlace<'_>>,
+    ) -> rusqlite::Result<Option<LibraryProgress>> {
+        library_place::library_progress(db, principal, book, edition, live)
+    }
+
+    #[inline]
+    fn only_chapter(db: &Connection, connection: &str, book: &str) -> rusqlite::Result<Option<String>> {
+        library_place::only_chapter(db, connection, book)
+    }
+
+    #[inline]
+    fn keep_only_chapter(db: &Connection, connection: &str, book: &str, chapter: &str) -> rusqlite::Result<()> {
+        library_place::keep_only_chapter(db, connection, book, chapter)
+    }
+
+    #[inline]
+    fn keep_library_place(
+        db: &Connection,
+        principal: &str,
+        book: &str,
+        chapter: &str,
+        live: LivePlace<'_>,
+    ) -> rusqlite::Result<()> {
+        library_place::keep_library_place(db, principal, book, chapter, live)
+    }
+
+    #[inline]
+    fn reading_states(db: &Connection, principal: &str) -> rusqlite::Result<HashMap<String, BookState>> {
+        super::reading_states(db, principal)
     }
 
     #[inline]
@@ -45,8 +74,7 @@ impl wordperch_library_api::catalog::states::States<Sqlite> for crate::Library {
     fn reading_states_ordered(
         db: &Connection,
         principal: &str,
-        connection: &str,
     ) -> rusqlite::Result<(HashMap<String, BookState>, Vec<String>)> {
-        super::reading_states_ordered(db, principal, connection)
+        super::reading_states_ordered(db, principal)
     }
 }

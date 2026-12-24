@@ -1,6 +1,6 @@
 use super::{
-    Checkpoint, CheckpointRequest, Connection, KavitaProgress, ProgressLocator, RecoveryCode, RecoveryPreview, Result,
-    Saved, Stopped, TvSave, kavita,
+    Checkpoint, CheckpointRequest, Connection, LivePlace, Opening, RecoveryCode, RecoveryPreview, Result, Saved,
+    Stopped, TvSave,
 };
 use wordperch_store::Sqlite;
 
@@ -50,30 +50,8 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     }
 
     #[inline]
-    fn opening(
-        db: &Connection,
-        user: &str,
-        edition: &str,
-        connection: &str,
-        live: Option<&ProgressLocator>,
-    ) -> Result<Option<Checkpoint>> {
-        super::opening::<L>(db, user, edition, connection, live)
-    }
-
-    #[inline]
-    fn opening_place(
-        db: &Connection,
-        user: &str,
-        edition: &str,
-        connection: &str,
-        live: Option<&ProgressLocator>,
-    ) -> Result<Option<kavita::ReadPlace>> {
-        super::opening_place::<L>(db, user, edition, connection, live)
-    }
-
-    #[inline]
-    fn kavita_progress(db: &Connection, user: &str, connection: &str, book: &str) -> Result<Option<KavitaProgress>> {
-        super::kavita_progress::<L>(db, user, connection, book)
+    fn opening(db: &Connection, user: &str, edition: &str, live: Option<LivePlace<'_>>) -> Result<Option<Opening>> {
+        super::opening::<L>(db, user, edition, live)
     }
 
     #[inline]

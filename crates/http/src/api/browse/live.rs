@@ -320,6 +320,8 @@ fn cards<S: Services>(
                 number: None,
                 year: None,
                 status: "unread",
+                started_in: None,
+                estimate: false,
                 id,
             }
         })

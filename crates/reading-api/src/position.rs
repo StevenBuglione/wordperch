@@ -1,9 +1,7 @@
 use wordperch_core::db::Db;
 use wordperch_core::reading::checkpoint::Checkpoint;
 use wordperch_core::reading::checkpoint::CheckpointRequest;
-use wordperch_core::reading::kavita;
-use wordperch_core::reading::kavita::KavitaProgress;
-use wordperch_core::reading::kavita::ProgressLocator;
+use wordperch_library_api::catalog::states::LivePlace;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Saved {
@@ -40,6 +38,22 @@ pub struct Stopped {
     pub at: i64,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LibraryOffer {
+    pub library: String,
+    pub href: String,
+    pub offset: i32,
+    pub percent: i32,
+    pub at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Opening {
+    pub place: Checkpoint,
+    pub estimate: bool,
+    pub library: Option<LibraryOffer>,
+}
+
 pub trait Position<D: Db> {
     fn stopped(db: &D::Conn, since: i64, quiet_from: i64) -> Result<Vec<Stopped>, D::Failure>;
     fn checkpoint(db: &D::Conn, user: &str, edition: &str) -> Result<Option<Checkpoint>, D::Failure>;
@@ -59,22 +73,8 @@ pub trait Position<D: Db> {
         db: &D::Conn,
         user: &str,
         edition: &str,
-        connection: &str,
-        live: Option<&ProgressLocator>,
-    ) -> Result<Option<Checkpoint>, D::Failure>;
-    fn opening_place(
-        db: &D::Conn,
-        user: &str,
-        edition: &str,
-        connection: &str,
-        live: Option<&ProgressLocator>,
-    ) -> Result<Option<kavita::ReadPlace>, D::Failure>;
-    fn kavita_progress(
-        db: &D::Conn,
-        user: &str,
-        connection: &str,
-        book: &str,
-    ) -> Result<Option<KavitaProgress>, D::Failure>;
+        live: Option<LivePlace<'_>>,
+    ) -> Result<Option<Opening>, D::Failure>;
     fn export_recovery(
         db: &D::Conn,
         reader: &str,

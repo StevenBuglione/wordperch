@@ -1,5 +1,5 @@
 {
-  "rule": "kavitaTime, kavitaPlace, latestPlace, furthestPlace, anchorOffset, kavitaPlaceFrom and openedCheckpoint (library/KavitaPlace.kt)",
+  "rule": "kavitaTime, kavitaPlace, furthestPlace, anchorOffset, kavitaPlaceFrom and openingCheckpoint (library/KavitaPlace.kt)",
   "kavitaTime": [
     {
       "value": null,
@@ -382,7 +382,6 @@
       ],
       "ours": null,
       "theirs": null,
-      "latest": null,
       "furthest": null
     },
     {
@@ -399,12 +398,6 @@
         "whole": false
       },
       "theirs": null,
-      "latest": {
-        "href": "c2.xhtml",
-        "offset": 40,
-        "at": 100,
-        "whole": false
-      },
       "furthest": {
         "href": "c2.xhtml",
         "offset": 40,
@@ -426,12 +419,6 @@
         "at": 100,
         "whole": false
       },
-      "latest": {
-        "href": "c2.xhtml",
-        "offset": 40,
-        "at": 100,
-        "whole": false
-      },
       "furthest": {
         "href": "c2.xhtml",
         "offset": 40,
@@ -456,12 +443,6 @@
         "href": "c2.xhtml",
         "offset": 0,
         "at": 900,
-        "whole": false
-      },
-      "latest": {
-        "href": "c2.xhtml",
-        "offset": 40,
-        "at": 100,
         "whole": false
       },
       "furthest": {
@@ -490,12 +471,6 @@
         "at": 900,
         "whole": true
       },
-      "latest": {
-        "href": "c2.xhtml",
-        "offset": 40,
-        "at": 100,
-        "whole": false
-      },
       "furthest": {
         "href": "c2.xhtml",
         "offset": 0,
@@ -522,12 +497,6 @@
         "at": 900,
         "whole": false
       },
-      "latest": {
-        "href": "c3.xhtml",
-        "offset": 0,
-        "at": 900,
-        "whole": false
-      },
       "furthest": {
         "href": "c3.xhtml",
         "offset": 0,
@@ -551,12 +520,6 @@
       "theirs": {
         "href": "c3.xhtml",
         "offset": 0,
-        "at": 100,
-        "whole": false
-      },
-      "latest": {
-        "href": "c2.xhtml",
-        "offset": 40,
         "at": 100,
         "whole": false
       },
@@ -586,12 +549,6 @@
         "at": 50,
         "whole": false
       },
-      "latest": {
-        "href": "c2.xhtml",
-        "offset": 40,
-        "at": 100,
-        "whole": false
-      },
       "furthest": {
         "href": "c2.xhtml",
         "offset": 40,
@@ -613,12 +570,6 @@
         "whole": false
       },
       "theirs": {
-        "href": "c1.xhtml",
-        "offset": 0,
-        "at": 101,
-        "whole": false
-      },
-      "latest": {
         "href": "c1.xhtml",
         "offset": 0,
         "at": 101,
@@ -650,12 +601,6 @@
         "at": 1,
         "whole": true
       },
-      "latest": {
-        "href": "c2.xhtml",
-        "offset": 40,
-        "at": 100,
-        "whole": false
-      },
       "furthest": {
         "href": "c4.xhtml",
         "offset": 0,
@@ -682,12 +627,6 @@
         "at": 1,
         "whole": false
       },
-      "latest": {
-        "href": "gone.xhtml",
-        "offset": 9,
-        "at": 500,
-        "whole": false
-      },
       "furthest": {
         "href": "c1.xhtml",
         "offset": 0,
@@ -709,12 +648,6 @@
         "whole": false
       },
       "theirs": {
-        "href": "gone.xhtml",
-        "offset": 0,
-        "at": 501,
-        "whole": false
-      },
-      "latest": {
         "href": "gone.xhtml",
         "offset": 0,
         "at": 501,
@@ -744,12 +677,6 @@
         "href": "c2.xhtml",
         "offset": 41,
         "at": 4,
-        "whole": false
-      },
-      "latest": {
-        "href": "c2.xhtml",
-        "offset": 40,
-        "at": 5,
         "whole": false
       },
       "furthest": {
@@ -1002,7 +929,7 @@
       }
     },
     {
-      "why": "Kavita's is newer",
+      "why": "Kavita's is newer: ours stays",
       "sections": [
         {
           "href": "c1.xhtml",
@@ -1046,11 +973,11 @@
           "whole": false
         },
         "checkpoint": {
-          "href": "c3.xhtml",
-          "offset": 0,
+          "href": "c2.xhtml",
+          "offset": 7,
           "revision": 3,
-          "savedBy": null,
-          "savedAt": null
+          "savedBy": "Pixel",
+          "savedAt": 1000
         }
       }
     },
@@ -1260,11 +1187,11 @@
           "whole": false
         },
         "checkpoint": {
-          "href": "c3.xhtml",
-          "offset": 0,
+          "href": "c2.xhtml",
+          "offset": 7,
           "revision": 3,
-          "savedBy": null,
-          "savedAt": null
+          "savedBy": "Pixel",
+          "savedAt": 1000
         }
       }
     },
@@ -1564,11 +1491,11 @@
           "whole": true
         },
         "checkpoint": {
-          "href": "c4.xhtml",
-          "offset": 0,
+          "href": "c2.xhtml",
+          "offset": 7,
           "revision": 3,
-          "savedBy": null,
-          "savedAt": null
+          "savedBy": "Pixel",
+          "savedAt": 1000
         }
       }
     },

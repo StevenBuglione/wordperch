@@ -164,13 +164,6 @@ fn order(hrefs: &[String], place: &ReadPlace) -> (i64, i32) {
     (index, if place.whole { i32::MAX } else { place.offset })
 }
 
-pub fn latest_place(ours: Option<ReadPlace>, theirs: Option<ReadPlace>) -> Option<ReadPlace> {
-    match (ours, theirs) {
-        (Some(ours), Some(theirs)) if ours.href == theirs.href || theirs.at <= ours.at => Some(ours),
-        (ours, theirs) => theirs.or(ours),
-    }
-}
-
 pub fn furthest_place(hrefs: &[String], ours: Option<ReadPlace>, theirs: Option<ReadPlace>) -> Option<ReadPlace> {
     match (ours, theirs) {
         (ours, None) => ours,

@@ -105,7 +105,7 @@ fn catalog_results<S: Services>(
     libraries: &[(String, String)],
     q: String,
 ) -> rusqlite::Result<(Results, Vec<String>)> {
-    let (states, order) = S::LibraryCatalogStates::reading_states_ordered(db, principal, connection)?;
+    let (states, order) = S::LibraryCatalogStates::reading_states_ordered(db, principal)?;
     let matched = S::LibraryCatalogQuery::fts_query(&q, Some("series writers"));
     let mut series = series_groups::<S>(db, connection, view, &states, matched.as_deref())?;
     series.truncate(8);
