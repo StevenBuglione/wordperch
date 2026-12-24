@@ -1,16 +1,16 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 use wordperch_contract::types::{NotePageChangeOrigin, NoteScrap, NoteSource};
 use wordperch_core::utf16;
-use wordperch_notebook_api::{Edits, KnownBlock, KnownPage, OpenQuestion, Packet, Passage, StorySoFar, Tidying};
+use wordperch_notebook_api::{Edits, KnownBlock, KnownPage, Packet, Passage, StorySoFar, Tidying};
 
 use super::ahead::Ahead;
-use super::answer::{self, About, Answer, Ask, Kind, Note, Reply, Story, number};
+use super::answer::{self, Answer, Kind, Note, number};
 use super::draft::{Steps, Target, Words, linked};
 use super::facts::Facts;
 use super::quotes::{self, Found};
-use super::{ANSWERS, FROM, WORDPERCH, replaceable, said};
+use super::{replaceable, said};
 use crate::model::clip;
 
 type Judged<T> = Result<T, &'static str>;
@@ -30,6 +30,10 @@ const MOST_NOTES: usize = 60;
 const MOST_LINKS: usize = 8;
 const MOST_SOURCES: usize = 20;
 const NAMED: usize = 160;
+const NAMED_PAGE: usize = 110;
+
+mod questions;
+mod story;
 
 struct Fit {
     at: usize,
@@ -37,6 +41,19 @@ struct Fit {
     sources: Vec<NoteSource>,
     quote: Option<Found>,
     old: Option<KnownBlock>,
+    wondered: Option<usize>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+enum Asked {
+    Before(usize),
+    Now(usize),
+}
+
+struct Settled {
+    scrap: usize,
+    answer: String,
+    found: Found,
 }
 
 struct Judge<'a> {
@@ -53,8 +70,10 @@ struct Judge<'a> {
     dropped: Vec<&'static str>,
     first: Option<String>,
     made: usize,
-    settled: usize,
+    answers: usize,
     added_to: HashSet<String>,
+    wondered: HashSet<usize>,
+    waiting: Vec<Settled>,
 }
 
 fn known(packet: &Packet) -> impl Iterator<Item = &str> {
@@ -143,8 +162,10 @@ pub(super) fn judged(packet: &Packet, answer: &Value) -> Judged<Option<Tidying>>
         dropped: Vec::new(),
         first: None,
         made: 0,
-        settled: 0,
+        answers: 0,
         added_to: HashSet::new(),
+        wondered: HashSet::new(),
+        waiting: Vec::new(),
     };
     judge.never_misleads(&answer)?;
     let answered = judge.answers(&answer.answers)?;
@@ -310,6 +331,35 @@ impl Judge<'_> {
     }
 
     fn fit(&mut self, at: usize, note: &Note) -> Judged<Fit> {
+        let asks = note.kind == Kind::Question;
+        let theirs = if asks { self.wondered(note)? } else { None };
+        let (wondered, text) = if let Some((scrap, question)) = theirs {
+            (Some(scrap), question)
+        } else {
+            (None, self.told(note)?)
+        };
+        let mut sources = self.sources(note)?;
+        sources.truncate(MOST_SOURCES - 1);
+        let marked = wondered.and_then(|scrap| self.packet.scraps.get(scrap));
+        let quote = match (self.quote(&note.quote)?, marked) {
+            (None, Some(scrap)) => self.quote(&scrap.quote).unwrap_or(None),
+            (quote, _) => quote,
+        };
+        let old = self.replaced(note)?;
+        if wondered.is_some_and(|scrap| !self.wondered.insert(scrap)) {
+            return Err(QUESTION);
+        }
+        Ok(Fit {
+            at,
+            text,
+            sources,
+            quote,
+            old,
+            wondered,
+        })
+    }
+
+    fn told(&self, note: &Note) -> Judged<String> {
         if !said::one_idea(&note.text) {
             return Err(IDEA);
         }
@@ -323,20 +373,7 @@ impl Judge<'_> {
         } else {
             self.facts.numbers_are_known(&text)
         };
-        if !true_to_the_book {
-            return Err(FACT);
-        }
-        let mut sources = self.sources(note)?;
-        sources.truncate(MOST_SOURCES - 1);
-        let quote = self.quote(&note.quote)?;
-        let old = self.replaced(note)?;
-        Ok(Fit {
-            at,
-            text,
-            sources,
-            quote,
-            old,
-        })
+        if true_to_the_book { Ok(text) } else { Err(FACT) }
     }
 
     fn notes(&mut self, notes: &[Note]) -> Judged<()> {
@@ -358,6 +395,9 @@ impl Judge<'_> {
             if let Some(note) = notes.get(fit.at) {
                 self.note(note, fit, &target)?;
             }
+        }
+        for settled in std::mem::take(&mut self.waiting) {
+            self.settled(settled)?;
         }
         Ok(())
     }
@@ -396,7 +436,27 @@ impl Judge<'_> {
         self.everyone.iter().filter(wanted).cloned().collect()
     }
 
-    fn note(&mut self, note: &Note, fit: Fit, target: &Target) -> Judged<()> {
+    fn note(&mut self, note: &Note, mut fit: Fit, target: &Target) -> Judged<()> {
+        if note.kind == Kind::Question {
+            return self.asked(note, fit, target);
+        }
+        let retold = self.retold(note, &fit.text);
+        if let Some((scrap, question, rest)) = retold {
+            self.wondered.insert(scrap);
+            self.open(&target.page);
+            let named = self.named_in(&question);
+            let words = self.their_words(scrap, question, None);
+            if rest.is_empty() {
+                return self.write(target, words, &named, None, fit.quote);
+            }
+            fit.text = rest;
+            self.paragraph(note, fit, target)?;
+            return self.write(target, words, &named, None, None);
+        }
+        self.paragraph(note, fit, target)
+    }
+
+    fn paragraph(&mut self, note: &Note, fit: Fit, target: &Target) -> Judged<()> {
         let mut links = self.links(note, &fit.text);
         let (mut sources, old) = (fit.sources, fit.old);
         self.open(&target.page);
@@ -410,12 +470,7 @@ impl Judge<'_> {
             |old: &KnownBlock| sources.len() <= MOST_SOURCES && old.links.iter().all(|page| self.held(page).is_some());
         let rewrites = old.filter(whole);
         sources.truncate(MOST_SOURCES);
-        let kind = if note.kind == Kind::Question {
-            "prompt"
-        } else {
-            "paragraph"
-        };
-        let mut words = Words::new(kind, fit.text);
+        let mut words = Words::new("paragraph", fit.text);
         words.sources = sources;
         self.write(target, words, &links, rewrites, fit.quote)
     }
@@ -479,134 +534,12 @@ impl Judge<'_> {
         Ok(())
     }
 
-    fn story(&mut self, story: &Story, about: About) -> Judged<bool> {
-        if utf16::is_blank(&story.text) {
-            return Ok(false);
-        }
-        if !said::story(&story.text) {
-            self.drop(IDEA);
-            return Ok(false);
-        }
-        if !self.facts.numbers_are_known(&story.text) {
-            self.drop(FACT);
-            return Ok(false);
-        }
-        let people = self
-            .everyone
-            .iter()
-            .filter(|target| self.persons.contains(&target.page));
-        let mut words = Words::new("paragraph", said::paragraphs(&story.text));
-        words.spans = linked(&words.text, &people.collect::<Vec<_>>()).0;
-        match &self.packet.story {
-            StorySoFar::OutOfReach => return Err(UNREADABLE),
-            StorySoFar::Untold => {
-                let target = Target::new(new_id()?, story_title(&story.title, about));
-                self.steps.make(&target, "story", &self.packet.book);
-                self.steps.add(&target.page, &new_id()?, words, None);
-            }
-            StorySoFar::Ours { page, block } => {
-                words.fields.clone_from(&block.fields);
-                words.sources.clone_from(&block.sources);
-                self.steps.open(&page.id, page.revision);
-                self.steps.change(&page.id, &block.id, words);
-            }
-            StorySoFar::Theirs { page } => {
-                self.steps.open(&page.id, page.revision);
-                self.steps.add(&page.id, &new_id()?, words, None);
-            }
-        }
-        Ok(true)
-    }
-
-    fn answers(&mut self, replies: &[Reply]) -> Judged<Option<String>> {
-        let mut first: HashMap<usize, String> = HashMap::new();
-        for reply in replies {
-            let packet = self.packet;
-            let asked = number(&reply.question, 'q').and_then(|at| Some((at, packet.questions.get(at)?)));
-            let Some((at, question)) = asked.filter(|(at, _)| !first.contains_key(at)) else {
-                self.drop(QUESTION);
-                continue;
-            };
-            if !said::one_idea(&reply.answer) {
-                self.drop(IDEA);
-                continue;
-            }
-            let Some(found) = self.quote(&reply.quote)? else {
-                self.drop(QUOTE);
-                continue;
-            };
-            if !self.facts.numbers_are_known(&reply.answer) {
-                self.drop(FACT);
-                continue;
-            }
-            first.insert(at, question.block.text.clone());
-            self.settled += 1;
-            self.answered(question, said::line(&reply.answer), &found)?;
-        }
-        Ok(first
-            .into_iter()
-            .min_by_key(|(at, _)| *at)
-            .map(|(_, question)| question))
-    }
-
-    fn answered(&mut self, question: &OpenQuestion, text: String, found: &Found) -> Judged<()> {
-        self.steps.open(&question.page, question.revision);
-        if self.first.is_none() {
-            self.first = Some(question.page.clone());
-        }
-        let (block, source) = (&question.block, self.passage(found));
-        if block.by_reader {
-            let mut words = Words::new("paragraph", text);
-            words.fields.insert(ANSWERS.to_owned(), json!(block.id));
-            words.sources = vec![source];
-            self.steps.add(&question.page, &new_id()?, words, Some(&block.id));
-            return Ok(());
-        }
-        let mut words = Words::new("prompt", block.text.clone());
-        words.fields.clone_from(&block.fields);
-        words.fields.insert("answer".to_owned(), json!(text));
-        words.sources.clone_from(&block.sources);
-        words.sources.truncate(MOST_SOURCES - 1);
-        words.sources.push(source);
-        self.steps.change(&question.page, &block.id, words);
-        Ok(())
-    }
-
-    fn ask(&mut self, ask: &Ask) -> Judged<bool> {
-        if utf16::is_blank(&ask.text) {
-            return Ok(false);
-        }
-        if !self.packet.may_ask {
-            return Err(UNREADABLE);
-        }
-        let text = said::line(&ask.text);
-        let fault = if !said::short_question(&text) {
-            Some(IDEA)
-        } else if !self.facts.a_question_is_true(&text) {
-            Some(FACT)
-        } else {
-            None
-        };
-        let target = match (fault, self.target(&ask.page)) {
-            (Some(code), _) | (None, Err(code)) => {
-                self.drop(code);
-                return Ok(false);
-            }
-            (None, Ok(target)) => target,
-        };
-        self.open(&target.page);
-        let mut words = Words::new("prompt", text);
-        words.fields.insert(FROM.to_owned(), json!(WORDPERCH));
-        self.steps.add(&target.page, &new_id()?, words, None);
-        Ok(true)
-    }
-
     fn finish(self, answer: &Answer, answered: Option<&str>, told: bool, asked: bool) -> Judged<Option<Tidying>> {
         let steps = self.steps.finish(self.first.as_deref());
         if steps.is_empty() {
             return self.dropped.first().map_or(Ok(None), |code| Err(*code));
         }
-        let summary = summary(self.made, self.added_to.len(), self.settled, told);
+        let summary = summary(self.made, self.added_to.len(), self.answers, told);
         let notice = answered.map_or_else(
             || summary.clone(),
             |question| {
@@ -629,21 +562,6 @@ impl Judge<'_> {
             asked,
             dropped: self.dropped,
         }))
-    }
-}
-
-fn story_title(title: &str, about: About) -> String {
-    let ours = match about {
-        About::Fiction => "The story so far",
-        About::Nonfiction => "The argument so far",
-    };
-    let english = ["The story so far", "The argument so far"]
-        .iter()
-        .any(|known| same(known, title));
-    if english || !said::title(title) {
-        ours.to_owned()
-    } else {
-        said::line(title)
     }
 }
 

@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use wordperch_core::utf16;
 
 pub(super) const LONGEST_NOTE: usize = 420;
@@ -8,6 +10,20 @@ const SENTENCES: usize = 4;
 const SENTENCES_IN_A_PARAGRAPH: usize = 4;
 const SENTENCES_KEPT_TOGETHER: usize = 3;
 const WORDS_IN_A_QUOTE: usize = 3;
+const RETELLINGS: [&str; 12] = [
+    "you asked",
+    "you also asked",
+    "you then asked",
+    "you wondered",
+    "you also wondered",
+    "you wonder",
+    "preguntaste",
+    "tambi\u{e9}n preguntaste",
+    "te preguntaste",
+    "tambi\u{e9}n te preguntaste",
+    "te preguntas",
+    "tambi\u{e9}n te preguntas",
+];
 
 fn ends(c: char) -> bool {
     matches!(c, '.' | '!' | '?' | '\u{3002}' | '\u{ff01}' | '\u{ff1f}')
@@ -60,6 +76,43 @@ pub(super) fn paragraphs(text: &str) -> String {
 pub(super) fn quoted(text: &str) -> impl Iterator<Item = &str> {
     let marks = text.split(['"', '\u{201c}', '\u{201d}']).skip(1).step_by(2);
     marks.filter(|quote| quote.split_whitespace().count() >= WORDS_IN_A_QUOTE)
+}
+
+pub(super) fn asks_something(text: &str) -> bool {
+    text.trim().ends_with(asks)
+}
+
+pub(super) fn shared_words(one: &str, other: &str) -> usize {
+    let words = |text: &str| -> HashSet<String> {
+        let words = text
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty());
+        words.map(str::to_lowercase).collect()
+    };
+    words(one).intersection(&words(other)).count()
+}
+
+fn retells_a_question(sentence: &str) -> bool {
+    let sentence = sentence.to_lowercase();
+    RETELLINGS.iter().any(|start| {
+        let rest = sentence.strip_prefix(start);
+        rest.is_some_and(|rest| rest.starts_with(|c: char| !c.is_alphanumeric()))
+    })
+}
+
+pub(super) fn without_a_retold_question(text: &str) -> Option<String> {
+    let (mut sentences, mut words) = (Vec::new(), Vec::new());
+    for word in text.split_whitespace() {
+        words.push(word);
+        if closes(word) {
+            sentences.push(words.join(" "));
+            words.clear();
+        }
+    }
+    sentences.push(words.join(" "));
+    let told = sentences.len();
+    sentences.retain(|sentence| !retells_a_question(sentence));
+    (sentences.len() < told).then(|| line(&sentences.join(" ")))
 }
 
 fn listed(text: &str) -> bool {
@@ -138,6 +191,19 @@ mod tests {
     fn words_in_double_quotes_are_somebodys_and_a_single_word_is_not() {
         let text = "You wrote \"he made it all up\" beside the word \u{201c}ink\u{201d}.";
         assert_eq!(quoted(text).collect::<Vec<_>>(), ["he made it all up"]);
+    }
+
+    #[test]
+    fn only_the_sentence_that_retells_a_question_is_taken_out() {
+        let text = "You wrote \"So brave.\" when Pell spoke. You also asked why she gives it to him.";
+        let left = without_a_retold_question(text);
+        assert_eq!(left.as_deref(), Some("You wrote \"So brave.\" when Pell spoke."));
+        let whole = without_a_retold_question("You asked whether Ines goes back, and marked her at the slip.");
+        assert_eq!(whole.as_deref(), Some(""));
+        assert_eq!(
+            without_a_retold_question("Ines asks about cellars. You see it work."),
+            None
+        );
     }
 
     #[test]

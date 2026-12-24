@@ -1,0 +1,174 @@
+{
+ "session": "the-salt-road-long",
+ "left": [
+  "long"
+ ],
+ "pages": {
+  "p1": {
+   "title": "Pell",
+   "kind": "person"
+  },
+  "p2": {
+   "title": "The meeting in the net loft",
+   "kind": "idea"
+  },
+  "p3": {
+   "title": "Tove",
+   "kind": "person"
+  },
+  "p4": {
+   "title": "The wall is drowned from behind",
+   "kind": "idea"
+  },
+  "p5": {
+   "title": "Ines Calder",
+   "kind": "person"
+  },
+  "p7": {
+   "title": "The wall breathes",
+   "kind": "idea"
+  }
+ },
+ "questions": {},
+ "answer": {
+  "about": "fiction",
+  "notes": [
+   {
+    "page": "p2",
+    "title": "",
+    "kind": "idea",
+    "text": "You read Hanne's words as being about the meeting, and her advice to start with the water as how to get people to listen. Every one of the forty had last heard Ines say 'leave'.",
+    "replaces": "",
+    "scraps": [
+     "s2",
+     "s3",
+     "s10"
+    ],
+    "quote": "You told us the last thing first.",
+    "links": []
+   },
+   {
+    "page": "p4",
+    "title": "",
+    "kind": "idea",
+    "text": "You marked 'Not a wall but a drain', and after three families went back to their nets, more than forty kept digging. When the spring came through you wrote 'Beautiful.'",
+    "replaces": "",
+    "scraps": [
+     "s1",
+     "s12",
+     "s16",
+     "s20",
+     "s21"
+    ],
+    "quote": "Not a wall but a drain",
+    "links": [
+     "p4"
+    ]
+   },
+   {
+    "page": "",
+    "title": "Asking rather than explaining",
+    "kind": "idea",
+    "text": "You see Ines stop explaining and start asking. She takes no paper and asks about potatoes, floors and wells, and in the end the village draws the hill's water for her.",
+    "replaces": "",
+    "scraps": [
+     "s4",
+     "s5",
+     "s11"
+    ],
+    "quote": "she took no paper",
+    "links": [
+     "p5"
+    ]
+   },
+   {
+    "page": "p3",
+    "title": "",
+    "kind": "person",
+    "text": "You wrote \"I had to put the book down here.\" Tove says the floor under their father's chair dropped the winter he died, and he thought it was grief. He then asked Ines where she wanted him to dig.",
+    "replaces": "",
+    "scraps": [
+     "s6",
+     "s7",
+     "s8",
+     "s9"
+    ],
+    "quote": "He had actually thought a floor could do that.",
+    "links": [
+     "p3"
+    ]
+   },
+   {
+    "page": "p3",
+    "title": "",
+    "kind": "person",
+    "text": "Tove sang when he thought nobody was near, and kept every letter Ines sent without answering one. You wrote \"Both of them have the same trouble.\"",
+    "replaces": "",
+    "scraps": [
+     "s17",
+     "s18",
+     "s19"
+    ],
+    "quote": "because he had not known how to begin",
+    "links": [
+     "p3",
+     "p5"
+    ]
+   },
+   {
+    "page": "p1",
+    "title": "",
+    "kind": "person",
+    "text": "You wrote \"So brave.\" when Pell read out the nine false years, and \"Forgiveness without a word.\" when Hanne gave him her shovel. You also asked why she gives it to him.",
+    "replaces": "",
+    "scraps": [
+     "s13",
+     "s14",
+     "s15",
+     "s26"
+    ],
+    "quote": "Then he asked if there was a spare shovel.",
+    "links": [
+     "p1",
+     "q2"
+    ]
+   },
+   {
+    "page": "p7",
+    "title": "",
+    "kind": "idea",
+    "text": "You wrote \"Pell was right after all.\" when the wall was said to need somebody to walk on it, which echoes Pell's earlier words that a wall wants company.",
+    "replaces": "",
+    "scraps": [
+     "s22",
+     "s23"
+    ],
+    "quote": "It would always need somebody to walk on it.",
+    "links": [
+     "p7",
+     "p1"
+    ]
+   },
+   {
+    "page": "p5",
+    "title": "",
+    "kind": "person",
+    "text": "You asked whether Ines is going to go back to the city, and you marked her standing at the slip without deciding.",
+    "replaces": "",
+    "scraps": [
+     "s24",
+     "s25"
+    ],
+    "quote": "stood for a while without deciding",
+    "links": [
+     "p5"
+    ]
+   }
+  ],
+  "story": {
+   "title": "",
+   "text": "Ines Calder returns to Marrow after eleven years, sent by the city to say the sea wall will not hold another winter. Her brother Tove greets her coolly, and the warden Pell keeps a tide book whose last nine years were invented. At the net-loft meeting she opens with 'leave', and Tove answers for Marrow, closing ranks against her.\n\nWalking the wall she feels it breathe, and finds wet stones on the dry side at the ninth post, so she concludes the hill is drowning it. Pell admits he stopped measuring nine years ago after seeing the spring shift. Hanne tells her to start with the water, so Ines goes door to door asking about cellars until the village draws the hill's water for her. Tove shows that the floor under their father's chair dropped the winter he died.\n\nForty people dig a drain, and on the thirty-first day they reach the old spring. Pell reads out his false years, asks for a shovel, and Hanne gives him hers. Ines stands at the slip with the leather case, without deciding."
+  },
+  "answers": []
+ }
+}

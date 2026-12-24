@@ -49,7 +49,7 @@ pub(crate) fn note(page: &str, title: &str, kind: &str, text: &str, scraps: &[&s
         "quote": "", "links": []})
 }
 
-fn with(mut note: Value, field: &str, value: Value) -> Value {
+pub(crate) fn with(mut note: Value, field: &str, value: Value) -> Value {
     note[field] = value;
     note
 }
@@ -324,13 +324,13 @@ fn and_good_ones(answer: &Value) -> Value {
     mixed
 }
 
-fn line(packet: &Packet, words: &str) -> String {
+pub(crate) fn line(packet: &Packet, words: &str) -> String {
     let prompt = Notebook::asking(packet).prompt;
     let line = prompt.lines().find(|line| line.contains(words)).unwrap();
     line.split_whitespace().next().unwrap().to_owned()
 }
 
-fn dropped(packet: &Packet, answer: &Value) -> Vec<&'static str> {
+pub(crate) fn dropped(packet: &Packet, answer: &Value) -> Vec<&'static str> {
     Notebook::judged(packet, answer).unwrap().unwrap().dropped
 }
 
@@ -400,81 +400,6 @@ fn a_long_answer_keeps_its_first_few_notes() {
 }
 
 #[test]
-fn a_question_that_gets_a_number_or_a_name_wrong_is_not_asked() {
-    for text in ["Would you wait six nights for a boat?", "Would you wait as Agnes does?"] {
-        let bench = session();
-        let packet = packet(&bench).unwrap();
-        let mut answer = first_answer();
-        answer["ask"]["text"] = text.into();
-        assert_eq!(dropped(&packet, &answer), ["tidy_fact_not_in_the_book"], "{text}");
-        tidy(&bench, &packet, &answer).unwrap();
-        let pages = pages(&bench);
-        assert!(titled(&pages, "Mara").blocks.iter().all(|block| block.kind != "prompt"));
-    }
-}
-
-#[test]
-fn a_person_a_note_names_is_linked_by_the_name_the_book_uses() {
-    let bench = session();
-    let packet = packet(&bench).unwrap();
-    let answer = json!({"about": "fiction", "notes": [
-        note("", "Old Tobias", "person", "He talks about the storm.", &["s2"]),
-        note("", "The missing rope", "idea", "The storm took the rope, says Tobias. The old rope is gone.", &["s2"]),
-    ]});
-    tidy(&bench, &packet, &answer).unwrap();
-    let pages = pages(&bench);
-    let rope = titled(&pages, "The missing rope");
-    assert_eq!(rope.links.len(), 1);
-    assert_eq!(rope.links[0].page, titled(&pages, "Old Tobias").page.id);
-    let linked = rope.blocks[0].spans.as_ref().unwrap();
-    assert_eq!((linked[0].end, linked[1].end), (30, 36), "the name itself is the link");
-}
-
-#[test]
-fn only_a_line_that_may_be_replaced_has_a_number() {
-    let bench = session();
-    tidy(&bench, &packet(&bench).unwrap(), &first_answer()).unwrap();
-    next_session(&bench);
-    let packet = packet(&bench).unwrap();
-    let prompt = Notebook::asking(&packet).prompt;
-    assert!(prompt.contains("  (the book) a promise was a promise"));
-    assert!(prompt.contains("  (question) Why did her brother leave?"));
-    let number = line(&packet, "Mara guessing");
-    let page = packet
-        .pages
-        .iter()
-        .position(|page| page.title == "The missing rope")
-        .unwrap();
-    let better = note(
-        &format!("p{}", page + 1),
-        "",
-        "idea",
-        "He left on purpose, rope or no rope.",
-        &["s1"],
-    );
-    let answer = json!({"about": "fiction", "notes": [with(better, "replaces", json!(number))]});
-    tidy(&bench, &packet, &answer).unwrap();
-    let pages = pages(&bench);
-    let rope = titled(&pages, "The missing rope");
-    assert_eq!(rope.blocks[0].text, "He left on purpose, rope or no rope.");
-}
-
-#[test]
-fn the_story_is_named_for_the_kind_of_book_and_read_in_paragraphs() {
-    let bench = session();
-    let packet = packet(&bench).unwrap();
-    let answer = json!({"about": "nonfiction", "notes": [], "story": {"title": "The story so far",
-        "text": "Mara lit the lamp. She waited.\n\nThe storm took the rope, says Tobias."}});
-    tidy(&bench, &packet, &answer).unwrap();
-    let pages = pages(&bench);
-    let story = titled(&pages, "The argument so far");
-    assert_eq!(
-        story.blocks[0].text,
-        "Mara lit the lamp. She waited.\n\nThe storm took the rope, says Tobias."
-    );
-}
-
-#[test]
 fn the_readers_own_words_stay_as_they_are_whatever_the_model_asks_for() {
     let bench = session();
     let mine = json!({"id": "mine", "kind": "paragraph", "text": "The lamp is grief."});
@@ -511,29 +436,6 @@ fn the_readers_own_words_stay_as_they_are_whatever_the_model_asks_for() {
         "an answer under the reader's question closes it"
     );
     assert_eq!((change.changed, change.removed, change.moved), (0, 0, 0));
-}
-
-#[test]
-fn a_story_the_reader_rewrote_is_added_to_and_not_replaced() {
-    let bench = session();
-    tidy(&bench, &packet(&bench).unwrap(), &first_answer()).unwrap();
-    let story = titled(&pages(&bench), "The story so far").clone();
-    let mine = json!({"type": "change", "block": story.blocks[0].id, "text": "Mara waits. That is all."});
-    bench.edit(&story.page.id, &[mine]);
-    next_session(&bench);
-    let packet = packet(&bench).unwrap();
-    assert!(matches!(packet.story, StorySoFar::Theirs { .. }));
-    let answer = json!({"about": "fiction", "notes": [],
-        "story": {"title": "", "text": "Then a letter told her he had gone on purpose."}});
-    tidy(&bench, &packet, &answer).unwrap();
-    let texts = bench.texts(&story.page.id);
-    assert_eq!(
-        texts,
-        [
-            "Mara waits. That is all.",
-            "Then a letter told her he had gone on purpose."
-        ]
-    );
 }
 
 #[test]
