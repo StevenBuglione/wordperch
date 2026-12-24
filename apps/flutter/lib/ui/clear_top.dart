@@ -24,6 +24,40 @@ class TopBarShown extends InheritedWidget {
   bool updateShouldNotify(TopBarShown old) => old.amount != amount;
 }
 
+class SystemBlur extends InheritedWidget {
+  const SystemBlur(this.drawn, {required super.child, super.key});
+  final bool drawn;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SystemBlur>()?.drawn ?? false;
+
+  static const reach = 16.0;
+
+  static double room(BuildContext context) =>
+      of(context) && View.of(context).padding.top > 0 ? reach : 0;
+
+  @override
+  bool updateShouldNotify(SystemBlur old) => old.drawn != drawn;
+}
+
+class BelowSystemBlur extends StatelessWidget {
+  const BelowSystemBlur({required this.child, super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final screen = MediaQuery.of(context);
+    final lower = EdgeInsets.only(top: SystemBlur.room(context));
+    return MediaQuery(
+      data: screen.copyWith(
+        padding: screen.padding + lower,
+        viewPadding: screen.viewPadding + lower,
+      ),
+      child: child,
+    );
+  }
+}
+
 class ClearTop extends StatefulWidget {
   const ClearTop({
     required this.clock,
@@ -35,9 +69,11 @@ class ClearTop extends StatefulWidget {
   final bool enabled;
   final Widget child;
 
+  static bool canBlur = _SoftLayer.source.supported;
+
   static double status(BuildContext context) {
     final view = View.of(context);
-    return view.padding.top / view.devicePixelRatio;
+    return view.padding.top / view.devicePixelRatio + SystemBlur.room(context);
   }
 
   @override
@@ -69,13 +105,15 @@ class _ClearTopState extends State<ClearTop> {
           child: _Fade(
             above: _above,
             shown: TopBarShown.of(context),
-            until: widget.clock,
+            until: widget.clock - SystemBlur.room(context),
             solid: AccessScope.opaque(context),
             paper: Tones.of(context) == Tones.paper,
             still: MediaQuery.maybeDisableAnimationsOf(context) ?? false,
             ground: GroundSheet.of(context),
-            status: ClearTop.status(context),
+            status: ClearTop.status(context) - SystemBlur.room(context),
             enabled: widget.enabled && ClearTop.status(context) > 0,
+            blurred: !SystemBlur.of(context),
+            alone: !ClearTop.canBlur && !SystemBlur.of(context),
             child: widget.child,
           ),
         ),
@@ -97,13 +135,15 @@ class _Fade extends SingleChildRenderObjectWidget {
     required this.still,
     required this.ground,
     required this.enabled,
+    required this.blurred,
+    required this.alone,
     required this.status,
     super.child,
   });
   final ValueNotifier<double> above;
   final Animation<double> shown;
   final double until, status;
-  final bool solid, paper, still, enabled;
+  final bool solid, paper, still, enabled, blurred, alone;
   final GroundView? ground;
 
   @override
@@ -139,6 +179,8 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     if (old.paper != value.paper) _calm();
     if (old.until != value.until ||
         old.solid != value.solid ||
+        old.blurred != value.blurred ||
+        old.alone != value.alone ||
         old.paper != value.paper) {
       markNeedsPaint();
     }
@@ -192,7 +234,9 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     }
     final area = MatrixUtils.transformRect(place, _bar(TopVeil.bar));
     final page = view.greyUnder(area)?.page ?? _rest;
-    if (_style.paper) _pale = TopVeil.paler(pale: _pale, mean: page);
+    if (_style.paper) {
+      _pale = _style.alone || TopVeil.paler(pale: _pale, mean: page);
+    }
     _mean.aim = page;
     _light.aim = _pale ? 1 : 0;
   }
@@ -253,11 +297,14 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
       return super.paint(context, offset);
     }
     final solid = _style.solid;
-    final tone = solid
-        ? const TopVeil(hide: 1, dim: 0)
-        : _style.paper
+    final shared = _style.paper
         ? TopVeil.day(_light.value)
         : TopVeil.night(_mean.value);
+    final tone = solid
+        ? const TopVeil(hide: 1, dim: 0)
+        : _style.alone
+        ? shared.withoutBlur
+        : shared;
     final until = offset.dy + _style.until;
     final fade = (layer as _FadeLayer?) ?? _FadeLayer();
     layer = fade
@@ -281,7 +328,9 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
       _soft.layer = null;
       return;
     }
-    if (_SoftLayer.source.value case final program?) {
+    if (!_style.blurred) {
+      _soft.layer = null;
+    } else if (_SoftLayer.source.value case final program?) {
       final soft = _soft.layer ??= _SoftLayer(program);
       soft
         ..area = _bar(TopVeil.softBelow).shift(offset)

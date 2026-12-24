@@ -9,6 +9,7 @@ class PhoneClock {
   bool _hidden = false, _done = false;
 
   static final hidden = ValueNotifier(false);
+  static bool canHide = !kIsWeb;
 
   void hide(bool next) {
     if (next == _hidden) return;

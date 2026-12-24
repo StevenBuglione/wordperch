@@ -1,10 +1,12 @@
+import 'dart:math' as math;
+
 class TopVeil {
   const TopVeil({required this.hide, required this.dim});
   final double hide, dim;
 
   static const below = 88.0, bar = 54.0, softBelow = 58.0;
   static const waits = 6.0, arrives = 16.0;
-  static const blur = 1.85;
+  static const blur = 1.85, alone = .95;
   static const turns = 220 / 255, turnsBack = 148 / 255;
 
   static bool paler({required bool pale, required double mean}) =>
@@ -34,6 +36,8 @@ class TopVeil {
 
   static TopVeil day(double pale) =>
       TopVeil(hide: .86 * pale, dim: .258 - .243 * pale);
+
+  TopVeil get withoutBlur => TopVeil(hide: math.max(hide, alone), dim: dim);
 
   static double arrived(double above) {
     final share = ((above - waits) / (arrives - waits)).clamp(0.0, 1.0);
