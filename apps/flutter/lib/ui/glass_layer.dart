@@ -10,6 +10,7 @@ import 'package:flutter/widgets.dart';
 import '../domain/glass_tone.dart';
 import 'backdrop_strip.dart';
 import 'glass_look.dart';
+import 'rehearses.dart' if (dart.library.js_interop) 'rehearses_web.dart';
 
 class GlassShape {
   const GlassShape(
@@ -50,6 +51,7 @@ class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
     this.canvas = false,
     this.rehearse,
   }) : super(null);
+  static bool rehearses = rehearsesShaders;
   final Rehearsal? rehearse;
   final String asset;
   final bool strips, canvas;
@@ -107,6 +109,7 @@ class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
   Future<void> _gather() async {
     if (!supported) return;
     await _load();
+    if (!rehearses) return;
     if ((value, rehearse) case (final program?, final rehearse?)) {
       await _attempt(() async => _steps.addAll(await rehearse(program)));
     }
