@@ -137,23 +137,31 @@ class ShelfRow extends StatelessWidget {
     this.book,
     this.open, {
     this.last = false,
+    this.standing,
     super.key,
   });
   final LibrarySession session;
   final CatalogBook book;
   final BookAction open;
   final bool last;
+  final String? standing;
 
   @override
   Widget build(BuildContext context) {
-    final standing = book.status == 'reading'
-        ? '${book.percent}%'
-        : bookStanding(context, book);
+    final standing =
+        this.standing ??
+        (book.status == 'reading'
+            ? '${book.percent}%'
+            : bookStanding(context, book));
     final large = largeText(context);
     return CoverPress(
       session,
       book,
-      [book.title, ?book.author, ?bookStanding(context, book)].join(', '),
+      [
+        book.title,
+        ?book.author,
+        ?this.standing ?? bookStanding(context, book),
+      ].join(', '),
       () => open(book),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),

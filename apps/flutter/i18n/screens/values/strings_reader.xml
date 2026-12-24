@@ -2,9 +2,6 @@
 <!-- The reader's interface (#139): Page, Focus, Listen, comics, PDFs and X-Ray. English is the source; see docs/contributing/translations.md. Books' own text is never here. -->
 <resources>
     <!-- ChapterEnd: durations, the progress line and the end of a chapter -->
-    <string name="reader_duration_minutes">%1$d min</string>
-    <string name="reader_duration_hours">%1$d h</string>
-    <string name="reader_duration_hours_minutes">%1$d h %2$d m</string>
     <string name="reader_chapter_share">%1$d%</string>
     <string name="reader_chapter_share_under_a_minute">%1$d% · Under a minute left in chapter</string>
     <string name="reader_chapter_share_minutes_left">%1$d% · %2$d min left in chapter</string>

@@ -57,7 +57,7 @@ class WholeWords extends StatelessWidget {
     return fit == 1
         ? _at(size, tracking)
         : MediaQuery.withNoTextScaling(
-            child: _at(scaled * fit, tracking * fit),
+            child: _at(scaled * fit, tracking * scaled / size * fit),
           );
   }
 }
