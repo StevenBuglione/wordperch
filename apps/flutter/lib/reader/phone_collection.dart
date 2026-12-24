@@ -75,7 +75,7 @@ bool compactByline(BuildContext context, CollectionDetail group) {
   final title = TextPainter(
     text: TextSpan(
       text: group.name,
-      style: type(20, book: true, weight: FontWeight.w700),
+      style: type(17, weight: FontWeight.w600),
     ),
     textScaler: MediaQuery.textScalerOf(context),
     textDirection: Directionality.of(context),
@@ -140,9 +140,8 @@ class PhoneCollectionHeading extends StatelessWidget {
                     : series
                     ? 28
                     : 34,
-                book: portrait,
                 weight: FontWeight.w700,
-                tracking: portrait ? -.4 : -.95,
+                tracking: portrait ? -.85 : -.95,
                 align: alignment,
               ),
             ),

@@ -34,16 +34,25 @@ class TopRow extends StatelessWidget {
     gap: gap,
     leading: leading,
     trailing: trailing,
-    large: RidingTitle(
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Semantics(
-          header: true,
-          child: PhoneTitle(title, landscape: landscape),
-        ),
-      ),
-    ),
-    title: SettledTitle(TitleCapsule(title, shrinks: true)),
+    large: leading != null
+        ? null
+        : RidingTitle(
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Semantics(
+                header: true,
+                child: PhoneTitle(title, landscape: landscape),
+              ),
+            ),
+          ),
+    title: leading == null
+        ? SettledTitle(TitleCapsule(title, shrinks: true))
+        : Semantics(
+            header: true,
+            child: StayingTitle(
+              text(title, 17, weight: FontWeight.w600, lines: 1, optical: true),
+            ),
+          ),
   );
 }
 

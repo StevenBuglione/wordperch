@@ -50,10 +50,11 @@ void main() {
     expect(shown.last, Brightness.light);
   });
 
-  testWidgets('a page inside Settings leaves a clock that can be read', (
+  testWidgets('the page behind Settings stays behind the clock', (
     tester,
   ) async {
     final shown = <Brightness>[];
+    const behind = ValueKey('behind');
     final keeper = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MediaQuery(
@@ -68,7 +69,7 @@ void main() {
             show: shown.add,
             child: child!,
           ),
-          home: const ToneGround(Colors.white),
+          home: const ToneGround(Colors.white, key: behind),
         ),
       ),
     );
@@ -81,6 +82,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(shown.last, Brightness.light);
+    expect(shown.last, Brightness.dark);
+    expect(find.byKey(behind), findsOneWidget);
   });
 }

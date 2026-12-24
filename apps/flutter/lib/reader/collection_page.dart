@@ -194,7 +194,7 @@ class _CollectionPage extends State<CollectionPage> {
                     child: text(
                       context.words.libraryBooks,
                       26,
-                      book: true,
+                      book: !displayOf(context).mobile,
                       bold: true,
                       phone: PhoneText.heading,
                     ),
@@ -476,6 +476,7 @@ class _CollectionPage extends State<CollectionPage> {
                 ]
               : null,
           scrolledUnderElevation: 0,
+          clipBehavior: Clip.none,
           backgroundColor: Colors.transparent,
           title: portrait
               ? FutureBuilder(
@@ -492,10 +493,12 @@ class _CollectionPage extends State<CollectionPage> {
                     return text(
                       group.name,
                       22,
-                      book: true,
-                      weight: FontWeight.w700,
+                      book: !displayOf(context).mobile,
+                      weight: displayOf(context).mobile
+                          ? FontWeight.w600
+                          : FontWeight.w700,
                       lines: 1,
-                      phone: PhoneText.lead,
+                      phone: PhoneText.body,
                     );
                   },
                 )

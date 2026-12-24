@@ -197,7 +197,10 @@ class _RemoteScreen extends State<RemoteScreen> {
                     text(
                       state.book.title,
                       32,
-                      book: true,
+                      book: !displayOf(context).mobile,
+                      weight: displayOf(context).mobile
+                          ? FontWeight.w700
+                          : FontWeight.w400,
                       align: immersive ? TextAlign.center : null,
                       phone: PhoneText.title,
                     ),
