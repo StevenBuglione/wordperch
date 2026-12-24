@@ -569,10 +569,16 @@ class _PageBody extends State<PageBody> {
                         width: b.maxWidth,
                         turn: turn,
                       ),
-                    if (selected != null && !selected.isCollapsed)
+                    if (selected != null &&
+                        !selected.isCollapsed &&
+                        (tools.isNotEmpty || !pageMeetsEdges(context)))
                       PickedTools(
                         tools: tools,
                         ink: ink,
+                        paper: PageTone.of(
+                          context,
+                          r,
+                        ).palette(context).background,
                         margins: EdgeInsets.fromLTRB(side, above, side, below),
                         placed: d.mobile && !d.short
                             ? passageAlignment(
