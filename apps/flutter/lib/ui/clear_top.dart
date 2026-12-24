@@ -364,7 +364,7 @@ class _FadeLayer extends ShaderMaskLayer {
 
 class _SoftLayer extends BackdropShaderLayer {
   _SoftLayer(super.program);
-  static final source = ShaderSource('shaders/veil.frag');
+  static final source = ShaderSource('shaders/veil.frag', strips: true);
   static void prepare() => source.prepare();
 
   late Rect area;
