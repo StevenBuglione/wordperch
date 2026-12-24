@@ -48,8 +48,8 @@ class _PerchEntranceState extends State<PerchEntrance> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.director,
     builder: (context, _) {
-      final director = widget.director, t = director.clock;
-      final since = t - director.wrongAt;
+      final director = widget.director, t = director.words;
+      final since = director.clock - director.wrongAt;
       final shake = widget.shakes && since < .6
           ? math.sin(since * 32) * 9 * math.exp(-since * 6)
           : 0.0;
@@ -122,7 +122,7 @@ class _PerchNameState extends State<PerchName> {
     child: ListenableBuilder(
       listenable: widget.director,
       builder: (context, _) =>
-          widget.director.finished ? settled : _at(widget.director.clock),
+          widget.director.finished ? settled : _at(widget.director.words),
     ),
   );
 }

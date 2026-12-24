@@ -58,6 +58,7 @@ edition::trait Edition< D : Db >::fn resource_lengths (db : & D :: Conn , editio
 edition::trait Edition< D : Db >::fn section (db : & D :: Conn , edition : & str , href : & str) -> Result < Section , D :: Failure >
 edition::trait Edition< D : Db >::fn series (db : & D :: Conn , edition : & str) -> Result < Option < String > , D :: Failure >
 edition::trait Edition< D : Db >::fn series_digests (db : & D :: Conn , series : & str) -> Result < Vec < String > , D :: Failure >
+edition::trait Edition< D : Db >::fn series_with (db : & D :: Conn , digest : & str) -> Result < Vec < String > , D :: Failure >
 edition::trait Edition< D : Db >::fn source (db : & D :: Conn , edition : & str) -> Result < Option < (String , String) > , D :: Failure >
 evidence::# [derive (Debug , Clone , Copy)] pub struct Start < 'a > { pub href : & 'a str , pub offset : i32 , pub base_revision : i32 , }
 evidence::# [derive (Debug , Clone , Copy)] pub struct Writer < 'a > { pub user : & 'a str , pub session : & 'a [u8] , pub edition : & 'a str , }
@@ -97,6 +98,7 @@ feedback::trait Feedback< D : Db >::fn send (db : & D :: Conn , principal : & st
 forget::trait Forget< D : Db >
 forget::trait Forget< D : Db >::fn delete_profile (db : & D :: Conn , principal : & str) -> Result < () , D :: Failure >
 forget::trait Forget< D : Db >::fn forget_book (db : & D :: Conn , principal : & str , book : & str) -> Result < () , D :: Failure >
+forget::trait Forget< D : Db >::fn forget_text (db : & D :: Conn , book : & str) -> Result < () , D :: Failure >
 inbox::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Item { pub id : String , pub kind : String , pub title : String , pub body : String , pub book_id : Option < String > , pub at : i64 , pub unread : bool , pub waits_for : Option < i32 > , pub device_id : Option < String > , }
 inbox::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Inbox { pub items : Vec < Item > , pub unread : usize , }
 inbox::pub type Visible < 'a , E > = dyn FnMut (& [String]) -> Result < HashSet < String > , E > + 'a ;

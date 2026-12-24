@@ -107,9 +107,16 @@ async fn delete_profile<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result
     forget_study(api, &reader, None).await?;
     personal(api, parts, false, true, |db, grant, _| {
         S::AccountsAdminTrust::may_leave(db, &grant.id)?;
-        S::ReadingForget::delete_profile(db, &grant.id)
+        let books = super::adding::forget::<S>(db, &grant.id, wordperch_store::now())?;
+        S::ReadingForget::delete_profile(db, &grant.id)?;
+        for book in &books {
+            S::ReadingForget::forget_text(db, book)?;
+        }
+        Ok(())
     })
     .await?;
+    api.folders.clear();
+    super::adding::tidy(api).await;
     api.forget_records(Forget::Reader(reader)).await;
     let origin = parts
         .headers

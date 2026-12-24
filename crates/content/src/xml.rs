@@ -140,6 +140,10 @@ impl<'a, 'input> Xml<'a, 'input> {
         self.restore(value)
     }
 
+    pub fn attribute_ns(&self, node: Node<'_, '_>, namespace: &str, name: &str) -> String {
+        self.restore(node.attribute((namespace, name)).unwrap_or_default())
+    }
+
     pub fn text_content(&self, node: Node<'_, '_>) -> String {
         let text: String = node
             .descendants()

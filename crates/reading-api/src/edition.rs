@@ -60,6 +60,7 @@ pub struct Section {
 pub trait Edition<D: Db> {
     fn source(db: &D::Conn, edition: &str) -> Result<Option<(String, String)>, D::Failure>;
     fn series(db: &D::Conn, edition: &str) -> Result<Option<String>, D::Failure>;
+    fn series_with(db: &D::Conn, digest: &str) -> Result<Vec<String>, D::Failure>;
     fn series_digests(db: &D::Conn, series: &str) -> Result<Vec<String>, D::Failure>;
     fn fields(db: &D::Conn, edition: &str) -> Result<Option<String>, D::Failure>;
     fn resource_lengths(db: &D::Conn, edition: &str) -> Result<Vec<(String, i32)>, D::Failure>;

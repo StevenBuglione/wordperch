@@ -64,5 +64,6 @@ pub trait Members<D: Db> {
         now: i64,
     ) -> Result<(), D::Failure>;
     fn remove(db: &D::Conn, id: &str, now: i64) -> Result<(), D::Failure>;
+    fn drop_private(db: &D::Conn, id: &str) -> Result<(), D::Failure>;
     fn unlink_account(db: &D::Conn, reader: &str, key: &str, now: i64) -> Result<(), D::Failure>;
 }

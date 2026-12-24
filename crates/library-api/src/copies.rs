@@ -13,6 +13,9 @@ pub trait Copies<D: Db> {
     fn candidates(db: &D::Conn, work: &str, principal: &str, edition: Option<&str>) -> Result<Vec<Copy>, D::Error>;
     fn of(db: &D::Conn, connection: &str, work: &str) -> Result<Option<Copy>, D::Error>;
     fn all(db: &D::Conn, connection: &str) -> Result<Vec<Copy>, D::Error>;
+    fn listed(db: &D::Conn, connection: &str, chapter: &str) -> Result<Option<(String, String)>, D::Error>;
+    fn open_to_all(db: &D::Conn, book: &str) -> Result<Option<String>, D::Error>;
+    fn alone(db: &D::Conn, connection: &str, chapter: &str) -> Result<bool, D::Error>;
     fn first_of(db: &D::Conn, connection: &str, series: &str) -> Result<Option<Copy>, D::Error>;
     fn find_or_create(
         db: &D::Conn,

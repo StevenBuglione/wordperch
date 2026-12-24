@@ -9,6 +9,7 @@ WordPerch brings a household’s Kavita library to the screens people read on. E
 | Area | Current approach | Next verification |
 | --- | --- | --- |
 | [Reading experience](../tv-redesign/ux-lockdown-handoff.md) | One Flutter UI across touch, keyboard and remote, the browser reader included. | Check real touch, directional focus, screen readers and reduced motion on target devices. |
+| [Opening of the web reader](platform/web-opening.md) | The bird and its book while the web app loads: a picture in the page, scenes drawn in a worker, and warm-up in quiet moments (#386). | Safari on a real iPhone. |
 | [WordPerch accounts](platform/independent-accounts.md) | Invitations, recovery, local credentials, browser passkeys and linked OIDC. | Test keychains and handoff on target devices. |
 | [Roles and permissions](platform/permissions.md) | One account with an Admin or Reader role, decided by Cedar policies in one check. | A look at the role choice on a real phone. |
 | [Phone app lock](platform/app-lock.md) | An optional password, Face ID or fingerprint before the phone app opens. | Test Face ID, Touch ID, fingerprints and the app switcher on real phones. |
@@ -26,6 +27,7 @@ WordPerch brings a household’s Kavita library to the screens people read on. E
 | [Reading aloud](platform/reading-aloud.md) | Listen can use a speech service the owner connects by address, or a plugin (#309). Readers agree first, and private books are never sent. | Check playback on real devices. |
 | [Background music](platform/background-music.md) | The server streams the owner's own music files, or a plugin's, to readers the owner chose, and keeps each reader's music for a book and its chapters (#113). | Design the phone screens with the owner, then check playback on real devices. |
 | [Plugin UI as data](platform/plugin-ui.md) | Plugins add settings pages, a card on a book's Details and an entry in the reader's More menu as data from a closed catalog. The apps draw it with the kit; every action runs on the server, so nothing runs on a device. | Store rules for each slot with #105. |
+| [Books people add themselves](platform/added-books.md) | Readers and admins add book files from the app. The server keeps them in a library of its own, private or for everyone, and in every backup (#374). | Fit books into series and authors, look details up, and build the phone screens. |
 | [Settings on a phone](platform/phone-settings.md) | One page of settings, with Your server for admins (#318). The map of where each earlier page went. | Review tablets, the web and TV. |
 | [Credential vault](platform/credential-vault.md) | Each reader's library accounts and AI keys are sealed on the server under a key of their own, wrapped by the installation key. Clients get a handle and a state, never a value. | Let #172 and #101 read and write their slots. |
 | [Operations](WP-10-OPERATIONS.md) | Build from source and run the local Docker Compose checks. Preserve state, assets and the encryption key. | Rehearse upgrades, rollback and private ingress on the target host. |

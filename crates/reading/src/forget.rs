@@ -283,6 +283,34 @@ fn record_withdrawn_keys(db: &Connection, principal: &str) -> rusqlite::Result<(
     Ok(())
 }
 
+pub fn forget_text(db: &Connection, book: &str) -> Result<()> {
+    let editions = db
+        .prepare_cached("SELECT id FROM reading_edition WHERE series_id=?")?
+        .query_map([book], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for edition in &editions {
+        db.execute_batch("SAVEPOINT forget_text")?;
+        match drop_text(db, edition) {
+            Ok(()) => db.execute_batch("RELEASE forget_text")?,
+            Err(error) => {
+                db.execute_batch("ROLLBACK TO forget_text; RELEASE forget_text")?;
+                if error.sqlite_error_code() != Some(rusqlite::ErrorCode::ConstraintViolation) {
+                    return Err(error.into());
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn drop_text(db: &Connection, edition: &str) -> rusqlite::Result<()> {
+    db.execute("DELETE FROM reading_block WHERE edition_id=?", [edition])?;
+    db.execute("DELETE FROM reading_resource WHERE edition_id=?", [edition])?;
+    db.execute("DELETE FROM edition_metadata WHERE edition_id=?", [edition])?;
+    db.execute("DELETE FROM reading_edition WHERE id=?", [edition])?;
+    Ok(())
+}
+
 pub fn delete_profile(db: &Connection, principal: &str) -> Result<()> {
     db.execute_batch("PRAGMA defer_foreign_keys=ON")?;
     remove_legacy_receipts(db, principal, None)?;
