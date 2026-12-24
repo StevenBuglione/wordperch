@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/reader/held_bar.dart';
-import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/ui/glass_surface.dart';
 
 import 'support/evening.dart';
@@ -17,9 +16,9 @@ void main() {
   double shown(WidgetTester tester) =>
       GlassFade.of(tester.element(find.byType(HeldBar).first));
 
-  Future<void> says(PhoneTour tour, LibrarySession session, String? book) {
-    session.resumeShown.value = book;
-    return tour.settle(24);
+  Future<void> go(PhoneTour tour, String tab) async {
+    await tour.tap(tab);
+    await tour.settle(24);
   }
 
   Future<void> photograph(PhoneTour tour, String name) async {
@@ -29,33 +28,66 @@ void main() {
     await tour.photograph('$folder/$name.png');
   }
 
-  testWidgets('the bar steps aside for its own book on Home', (tester) async {
+  testWidgets('the bar steps aside while Resume is on screen', (tester) async {
     await evening(tester, (evening) async {
       final tour = evening.tour;
       await tester.binding.handlePopRoute();
-      await tour.settle(20);
-      final session = tour.session;
-      final book = session.readingSpot.value!.book.id;
-      final place = tester.getRect(bar);
-      await photograph(tour, 'bar-there');
-
-      await says(tour, session, 'another book');
-      expect(bar, findsOneWidget);
-
-      session.resumeShown.value = book;
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 130));
-      expect(shown(tester), inExclusiveRange(0, 1));
-      await tour.settle(24);
+      await tour.settle(40);
+      expect(find.text('Resume').hitTestable(), findsOneWidget);
       expect(bar, findsNothing);
-      await photograph(tour, 'bar-aside');
+      await photograph(tour, 'home-resume');
 
-      await tour.tap('Library');
+      await go(tour, 'Library');
+      expect(bar, findsOneWidget);
+      await photograph(tour, 'library-bar');
+      await go(tour, 'Home');
+      expect(bar, findsNothing);
+
+      final finger = await tester.startGesture(const Offset(200, 600));
+      for (var i = 0; i < 38; i++) {
+        await finger.moveBy(const Offset(0, -18));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await finger.up();
+      await tour.settle(60);
+      expect(bar, findsOneWidget);
+      await photograph(tour, 'home-scrolled');
+    });
+  });
+
+  testWidgets('it fades away as Home comes back', (tester) async {
+    await evening(tester, (evening) async {
+      final tour = evening.tour;
+      await tester.binding.handlePopRoute();
+      await tour.settle(40);
+      await go(tour, 'Library');
+      expect(shown(tester), 1);
+      await tester.tap(find.text('Home').hitTestable().last);
+      final seen = <double>[];
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        seen.add(shown(tester));
+      }
+      expect(seen.last, 0);
+      final falling = [...seen]..sort((a, b) => b.compareTo(a));
+      expect(seen, orderedEquals(falling));
+      expect(seen.where((part) => part > 0 && part < 1).length, greaterThan(8));
+    });
+  });
+
+  testWidgets('it stays for another book than the one Resume opens', (
+    tester,
+  ) async {
+    await evening(tester, (evening) async {
+      final tour = evening.tour;
+      await tester.binding.handlePopRoute();
+      await tour.settle(40);
+      final shows = tour.session.resumeShown;
+      expect(shows.value, tour.session.readingSpot.value!.book.id);
+      expect(bar, findsNothing);
+      shows.value = 'another book';
       await tour.settle(24);
       expect(bar, findsOneWidget);
-      await tour.tap('Home');
-      await says(tour, session, null);
-      expect(tester.getRect(bar), place);
     });
   });
 
@@ -65,19 +97,14 @@ void main() {
     await evening(tester, (evening) async {
       final tour = evening.tour;
       await keepListening(tour);
-      final session = tour.session;
-      await says(tour, session, tour.book.id);
-      expect(bar, findsNothing);
-      await says(tour, session, null);
       await tour.tap('Play');
-      await says(tour, session, tour.book.id);
+      await go(tour, 'Home');
+      expect(tour.session.resumeShown.value, isNotNull);
       expect(bar, findsOneWidget);
-      await photograph(tour, 'bar-playing');
+      await photograph(tour, 'home-playing');
       await tour.tap('Pause');
       await tour.settle(24);
       expect(bar, findsNothing);
-      await says(tour, session, null);
-      expect(bar, findsOneWidget);
     });
   });
 }

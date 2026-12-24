@@ -130,6 +130,8 @@ void main() {
         await tour.settle(30);
         await tester.binding.handlePopRoute();
         await tour.settle(30);
+        await tour.tap('Library');
+        await tour.settle(24);
         await tour.loadPictures();
         await hold(tour, 'read-$tone');
       });
