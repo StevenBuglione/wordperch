@@ -51,6 +51,39 @@ void main() {
     });
   });
 
+  testWidgets('whichever row is tapped first is the only one that runs', (
+    tester,
+  ) async {
+    await held(tester, ValueNotifier(_own), (tour, page) async {
+      final catchUp = tester.getCenter(find.text('Catch me up'));
+      final about = tester.getCenter(find.text('About the book'));
+      await tester.tapAt(about);
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(page.opened, hasLength(1));
+      expect(card, findsOneWidget);
+      await tester.tapAt(catchUp);
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(page.caughtUp, isEmpty);
+      await tour.settle(12);
+      expect(card, findsNothing);
+
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byType(HeldBar)),
+      );
+      await tester.pump(const Duration(milliseconds: 520));
+      await finger.up();
+      await tour.settle(12);
+      await tester.tapAt(catchUp);
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(page.caughtUp, [_own]);
+      expect(card, findsOneWidget);
+      await tester.tapAt(about);
+      await tour.settle(12);
+      expect(page.opened, hasLength(1));
+      expect(card, findsNothing);
+    });
+  });
+
   for (final scale in [1.0, 1.35]) {
     testWidgets('a sentence that arrives late moves nothing at $scale', (
       tester,
