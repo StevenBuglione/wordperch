@@ -81,7 +81,6 @@ struct Verified {
     text_version: String,
 }
 
-#[derive(Debug)]
 pub(in crate::api) struct State {
     pub(in crate::api) dirs: Dirs,
     pub(in crate::api) helper: Option<Helper>,
@@ -94,6 +93,12 @@ pub(in crate::api) struct State {
     pub(in crate::api) pages: pages::Caches,
     contents: contents::Kept,
     tickets: Mutex<HashMap<String, (Reader, String, i64)>>,
+}
+
+impl std::fmt::Debug for State {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("State").finish_non_exhaustive()
+    }
 }
 
 impl State {
@@ -573,4 +578,17 @@ pub(in crate::api) fn start<S: Services>(api: &Arc<Api<S>>) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::State;
+
+    #[test]
+    fn printing_the_prepared_books_never_shows_a_download_ticket() {
+        let state = State::new(std::path::PathBuf::from("staging"));
+        for printed in [format!("{state:?}"), format!("{state:#?}")] {
+            assert!(!printed.contains("tickets"), "{printed}");
+        }
+    }
 }

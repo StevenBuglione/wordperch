@@ -46,13 +46,19 @@ pub struct AgentTokenChange {
     pub allow_changes: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentTokenCreated {
     pub token: AgentToken,
     #[wire(description = "Shown once; never stored or returned again")]
     #[wire(pattern = "^wpa_[A-Za-z0-9_-]{43}$")]
     pub secret: String,
+}
+
+impl std::fmt::Debug for AgentTokenCreated {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AgentTokenCreated").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

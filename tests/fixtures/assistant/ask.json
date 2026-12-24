@@ -24702,7 +24702,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:56dab27965dbfd89264a4090eb82d3abfbe2a1ae701013d1e8c3c5379f08c37e"
+        "thread": "sha256:b56748909a312683f9f1026630326c44db9eb8e9f8bddd60150e8860b55b490a"
        },
        "brief": "sha256:dfc5bf7e9fe5e40703f19d91b4876ac01aba67997df20021f02b802a4d3b2a80"
       },
@@ -24731,7 +24731,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:9ebc38de7539ba989530fa8678543eef634c3534ae028595abaf6d302e2f4159",
+       "answer": "sha256:c88c83d7ad8220331e05ebc35a56e55968fc2adacf99111dfcf384e35859b99e",
        "brief": "sha256:dfc5bf7e9fe5e40703f19d91b4876ac01aba67997df20021f02b802a4d3b2a80"
       }
      ]
@@ -25014,7 +25014,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:56dab27965dbfd89264a4090eb82d3abfbe2a1ae701013d1e8c3c5379f08c37e"
+        "thread": "sha256:b56748909a312683f9f1026630326c44db9eb8e9f8bddd60150e8860b55b490a"
        },
        "brief": "sha256:dfc5bf7e9fe5e40703f19d91b4876ac01aba67997df20021f02b802a4d3b2a80"
       },
@@ -25043,7 +25043,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:d5bc7d2dad20441a25e832944f244fae75a4e7bad86b579b7809154afdedfb89",
+       "answer": "sha256:2470ce9f5450904c0c7a115aebd1e50ddb31a62d4915aefb9edbe64d1e1557bd",
        "brief": "sha256:dfc5bf7e9fe5e40703f19d91b4876ac01aba67997df20021f02b802a4d3b2a80"
       }
      ]
@@ -26359,7 +26359,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:c8d3a93b7a1aff54e1a3cf40a215ea73fc11eea7aec1ae16208abd2fba8ac1b1"
+        "thread": "sha256:67528780d76337c815551250f1fbc6c52a40e9865f18d1c7b4ca16eaadfeffc5"
        },
        "brief": "sha256:21d49fd6b88bafb9dc91b4780b3e6d6b980b230f8da49db68624b3393f61cb01"
       },
@@ -26388,7 +26388,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:99b5adb35e0101caa7e26ca64b49594b3d872854da8a4b9eea3571daedf23e8f",
+       "answer": "sha256:0fa994f5c0f6bc8deecb6f80a587f47d917880d6da3d484ae0eda156396e4756",
        "brief": "sha256:21d49fd6b88bafb9dc91b4780b3e6d6b980b230f8da49db68624b3393f61cb01"
       }
      ]
@@ -26673,7 +26673,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:56dab27965dbfd89264a4090eb82d3abfbe2a1ae701013d1e8c3c5379f08c37e"
+        "thread": "sha256:b56748909a312683f9f1026630326c44db9eb8e9f8bddd60150e8860b55b490a"
        },
        "brief": "sha256:dfc5bf7e9fe5e40703f19d91b4876ac01aba67997df20021f02b802a4d3b2a80"
       },
@@ -26702,7 +26702,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:69740bb8e5e44653c1ba1ca0953dc8f620ba62455c13c4f9e5e77c654152eb08",
+       "answer": "sha256:10127eb862fca9ac1da2e23c3194f25631fce6f5e174413c39aade20e78fc98e",
        "brief": "sha256:dfc5bf7e9fe5e40703f19d91b4876ac01aba67997df20021f02b802a4d3b2a80"
       }
      ]
@@ -26955,7 +26955,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:56dab27965dbfd89264a4090eb82d3abfbe2a1ae701013d1e8c3c5379f08c37e"
+        "thread": "sha256:b56748909a312683f9f1026630326c44db9eb8e9f8bddd60150e8860b55b490a"
        },
        "brief": "sha256:85c477567281f8dd7ea3cc2188126df22a500267be143f5773879fbac83dc718"
       },
@@ -26984,7 +26984,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:d84a706e7a404a5b647ac2f854a329745f6f183a1e1a1e8092d2d24c05c738ee",
+       "answer": "sha256:d16ee4c60850fbcc8cb350d04140c0c9d318197f660e6d19e082f0849a36ec1b",
        "brief": "sha256:85c477567281f8dd7ea3cc2188126df22a500267be143f5773879fbac83dc718"
       }
      ]
@@ -27229,7 +27229,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:a651822d0a248c5bf7565f78e21826bd23089ddb7b7856c9a14f33c4ac9caf0c"
+        "thread": "sha256:c007fb1f8534e8754271f7ec521cc54173b9f0140533a62baf20a0607af03439"
        },
        "brief": "sha256:09f8a90f4ebd3d517d0bf52519cce63b500742ede611a48a2a97e872c4e45817"
       },
@@ -27258,7 +27258,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:42e86c7fc2d0299aabc99c808624be6b53487b56e6ba54c7682f285a1952c083",
+       "answer": "sha256:637e0e7e784491ff2f9c40eab5edc619b26e0675ef1cdaaf5611893906260dba",
        "brief": "sha256:09f8a90f4ebd3d517d0bf52519cce63b500742ede611a48a2a97e872c4e45817"
       }
      ]
@@ -27730,7 +27730,7 @@
         },
         "prose": "The answer, as the book tells it. It goes on [1] and again [1].\n\n**Why** it matters.",
         "reasoning": null,
-        "thread": "sha256:bd87abe27e3e723d3f19c292b1a51f94f6a4b244021e2c6cb57bbff69fcb15ee"
+        "thread": "sha256:12bad8289195716fec115c510675b88bc5081cf17c056611e2d3eb28d94863f8"
        },
        "brief": "sha256:d62b81403cce5365d154614dcbf420fbf309e6ff820b7eac3dad5afc9edc6025"
       },
@@ -28415,7 +28415,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:c8d3a93b7a1aff54e1a3cf40a215ea73fc11eea7aec1ae16208abd2fba8ac1b1"
+        "thread": "sha256:67528780d76337c815551250f1fbc6c52a40e9865f18d1c7b4ca16eaadfeffc5"
        },
        "brief": "sha256:21d49fd6b88bafb9dc91b4780b3e6d6b980b230f8da49db68624b3393f61cb01"
       },
@@ -28444,7 +28444,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:007a1775f1f642825847bc839cfb3408a7738db988dabf48fcc16799b104fb01",
+       "answer": "sha256:798ba7a384d11584872da4017b202a0a62ebfda0ec0b8063ad1de6bab738dad5",
        "brief": "sha256:21d49fd6b88bafb9dc91b4780b3e6d6b980b230f8da49db68624b3393f61cb01"
       }
      ]
@@ -29678,7 +29678,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:c8d3a93b7a1aff54e1a3cf40a215ea73fc11eea7aec1ae16208abd2fba8ac1b1"
+        "thread": "sha256:67528780d76337c815551250f1fbc6c52a40e9865f18d1c7b4ca16eaadfeffc5"
        },
        "brief": "sha256:21d49fd6b88bafb9dc91b4780b3e6d6b980b230f8da49db68624b3393f61cb01"
       },
@@ -29707,7 +29707,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:fef882860dbbbd03e5e1128ceb2d0ed2fe2c95888efcc87e672c69d866155515",
+       "answer": "sha256:71f8a8df811b748eb6b8aedc45f14746c8b34a678fdec2b9ffb3f6fde7d32e23",
        "brief": "sha256:21d49fd6b88bafb9dc91b4780b3e6d6b980b230f8da49db68624b3393f61cb01"
       }
      ]
@@ -30148,7 +30148,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:56dab27965dbfd89264a4090eb82d3abfbe2a1ae701013d1e8c3c5379f08c37e"
+        "thread": "sha256:b56748909a312683f9f1026630326c44db9eb8e9f8bddd60150e8860b55b490a"
        },
        "brief": "sha256:85c477567281f8dd7ea3cc2188126df22a500267be143f5773879fbac83dc718"
       },
@@ -30177,7 +30177,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:9bba727b8bcb7bc596319d5867fba755173f036f92e5e5ca8aeed47619cf56ad",
+       "answer": "sha256:5212dc02c5e891a845b3a1bb1ff8e69d7369f22ded92216ed817c5a090ac1da7",
        "brief": "sha256:85c477567281f8dd7ea3cc2188126df22a500267be143f5773879fbac83dc718"
       }
      ]
@@ -30462,7 +30462,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:a651822d0a248c5bf7565f78e21826bd23089ddb7b7856c9a14f33c4ac9caf0c"
+        "thread": "sha256:c007fb1f8534e8754271f7ec521cc54173b9f0140533a62baf20a0607af03439"
        },
        "brief": "sha256:09f8a90f4ebd3d517d0bf52519cce63b500742ede611a48a2a97e872c4e45817"
       },
@@ -30491,7 +30491,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:60c1600f82105d0897c0ea71d5d89dadbee9b94446d3b05c743a7793880f2f96",
+       "answer": "sha256:eb79057e4678797aaaa2700c42ab189d18709ed29ce22f3f8d95fc67018f96f6",
        "brief": "sha256:09f8a90f4ebd3d517d0bf52519cce63b500742ede611a48a2a97e872c4e45817"
       }
      ]
@@ -30745,9 +30745,9 @@
           {
            "chapter": 1,
            "label": "Chapter 1",
-           "quote": "Stay close,” said Mara.",
+           "quote": "“Stay close,” said Mara.",
            "href": "c1.xhtml",
-           "start": 119,
+           "start": 118,
            "end": 142
           },
           {
@@ -30782,7 +30782,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:75b927f62f9843604a1523314eaf3f096489a6be78c5fcca6d8a92da3d3b1e6f"
+        "thread": "sha256:34a6ecb416f3d74b87dd31435305deaceefa7dbf089c6c2877c6967b6996fa0e"
        },
        "brief": "sha256:8933ecb3089248a95d36e615d5741f54735ad1d9c36ee5dbfa55640ed2c3d8f3"
       },
@@ -30811,7 +30811,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:ff1a4524ec2c4ec7a4442064af092df0936dedc013c652545ebe7c76599ad62f",
+       "answer": "sha256:df2b4c44ed584a7219cacad51287e5cbec0e143903ccfeef4b0614e8a382d3f0",
        "brief": "sha256:8933ecb3089248a95d36e615d5741f54735ad1d9c36ee5dbfa55640ed2c3d8f3"
       }
      ]
@@ -31096,7 +31096,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:e178b46e57f521ff9465100e0996894ee111433bbb373b5d1a276fd5b582d199"
+        "thread": "sha256:867a5846184f4af3310d5e8ec063c2b4fd5aa33754dac558bdc5a98833985ea4"
        },
        "brief": "sha256:dbbbde243208bef5eca3cd29157e9a09dddf2b0c5d93388eef3a4053317dc802"
       },
@@ -31125,7 +31125,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:8f0b570af926834421f3b6258d6fb71641c63655f6f455ae565f394f5eb69b99",
+       "answer": "sha256:0178773a6e17b12ac2ad1b94abcb7d0c0b58d7a0c0db429fded70a67c3caa795",
        "brief": "sha256:dbbbde243208bef5eca3cd29157e9a09dddf2b0c5d93388eef3a4053317dc802"
       }
      ]
@@ -31400,7 +31400,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:0f4d121e2bfe8efaf0e91a5a2fcadb96acb4d15d11ce16011547e377755def43"
+        "thread": "sha256:24dbf2077651dedb387f430bcbb3e46ca346817ef1570d9c953d54f938520499"
        },
        "brief": "sha256:b8cc4c174921f7b73eb14f3bafef1ab298334088d059886f735e13e16fc1cdb0"
       },
@@ -31429,7 +31429,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:ec5a2f7bb0d281e03362f616cad6c385e6a154011226ba875e351ca7bf42739a",
+       "answer": "sha256:c016584c8ce2792c34e250786c6477f68ccf8d9cb1fe7e1d5630c4f5a31c65f6",
        "brief": "sha256:b8cc4c174921f7b73eb14f3bafef1ab298334088d059886f735e13e16fc1cdb0"
       }
      ]
@@ -31690,7 +31690,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:0f4d121e2bfe8efaf0e91a5a2fcadb96acb4d15d11ce16011547e377755def43"
+        "thread": "sha256:24dbf2077651dedb387f430bcbb3e46ca346817ef1570d9c953d54f938520499"
        },
        "brief": "sha256:b8cc4c174921f7b73eb14f3bafef1ab298334088d059886f735e13e16fc1cdb0"
       },
@@ -31719,7 +31719,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:ecbeca193274e70558c73dbdff0fb6d9c2633493fe0c2ca4c148d57622efffda",
+       "answer": "sha256:c112958235792fceb5c82f08fd438223c0dfe53cc37fc1e674970ae40b7e9bab",
        "brief": "sha256:b8cc4c174921f7b73eb14f3bafef1ab298334088d059886f735e13e16fc1cdb0"
       }
      ]
@@ -31981,9 +31981,9 @@
           {
            "chapter": 1,
            "label": "Chapter 1",
-           "quote": "Stay close,” said Mara.",
+           "quote": "“Stay close,” said Mara.",
            "href": "c1.xhtml",
-           "start": 119,
+           "start": 118,
            "end": 142
           },
           {
@@ -32018,7 +32018,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:75b927f62f9843604a1523314eaf3f096489a6be78c5fcca6d8a92da3d3b1e6f"
+        "thread": "sha256:34a6ecb416f3d74b87dd31435305deaceefa7dbf089c6c2877c6967b6996fa0e"
        },
        "brief": "sha256:0d1088864908e4a9ff5c2c13a4c8688ddbb2a8ff570c2a617330995cc37d31f6"
       },
@@ -32047,7 +32047,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:b14ecf93c8184c23caa6ac952df3f31a2b1cc10565be812540966e6cfe6c2dba",
+       "answer": "sha256:cac94670303c87897ce6226ebbb9aae0061f172bd92a0c72e4419cda61a1a857",
        "brief": "sha256:0d1088864908e4a9ff5c2c13a4c8688ddbb2a8ff570c2a617330995cc37d31f6"
       }
      ]
@@ -32295,7 +32295,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2] and again [2].\n\n**Why** it matters.",
         "reasoning": null,
-        "thread": "sha256:779695f27b8d3b506258abbeac01d8fda0ae5d2e95073fe24ee029bf683aba90"
+        "thread": "sha256:51d34c28f9c37957605ed806f1c12d0edc0b8986fe477f6e880badbab09f8250"
        },
        "brief": "sha256:322a96b4ad4de13a8034cd4b2ad3bb18e722e63b3f238d28ac6a052738e5e9d7"
       },
@@ -32324,7 +32324,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:aa45ab4a61afffa36f7961966e095d28db476d5a2478700d359c81f691a1f947",
+       "answer": "sha256:68dc6e4cdb99eba95b96154a2036ee802d3a7bc299956cb2b3beeb9cea4ca483",
        "brief": "sha256:322a96b4ad4de13a8034cd4b2ad3bb18e722e63b3f238d28ac6a052738e5e9d7"
       }
      ]
@@ -32642,7 +32642,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:ee697f61ddf63823688b258776e66bb51976b67433a10b7b9ab0108735453f49"
+        "thread": "sha256:1d2d98726059380279b447b207aafafd6ca1fdd2622c3f45fd0b4759b3d0c765"
        },
        "brief": "sha256:8c40fbbc4a2b80fad0a0f0b2268eb5d46fd402048e9dfe9eacf7b8fcc5a036e0"
       },
@@ -32671,7 +32671,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:f4f3a2ca7a63a9290625989525303a9c9d4f094a6f950debf1c0145a400a6cbf",
+       "answer": "sha256:69f05ff85bac4fa810dfec3fd28f5a61daec8b742434e21a29ab9598423002e2",
        "brief": "sha256:8c40fbbc4a2b80fad0a0f0b2268eb5d46fd402048e9dfe9eacf7b8fcc5a036e0"
       }
      ]
@@ -32925,7 +32925,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:4f6c6f67be0bb8403c31313180fdb10bb9e6462c110587665dd2a0d623feb387"
+        "thread": "sha256:7998e0ab43a923993d17fa51dad248e9e1152f1d3d7404f3ea4e9bde136dd0d2"
        },
        "brief": "sha256:c7b3f16e340c746f70e74dc9e39294f1f808af985067fe4c33bca315c032de65"
       },
@@ -32954,7 +32954,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:8bf65424fbae0b6031f0e7b5eae17a22c6223e695dbd979ec3ee15933b705079",
+       "answer": "sha256:ed139011c76d93a1ccd0bc4582ffc458992dece408639faaa8a474030a948c74",
        "brief": "sha256:c7b3f16e340c746f70e74dc9e39294f1f808af985067fe4c33bca315c032de65"
       }
      ]
@@ -33370,7 +33370,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:56dab27965dbfd89264a4090eb82d3abfbe2a1ae701013d1e8c3c5379f08c37e"
+        "thread": "sha256:b56748909a312683f9f1026630326c44db9eb8e9f8bddd60150e8860b55b490a"
        },
        "brief": "sha256:dfc5bf7e9fe5e40703f19d91b4876ac01aba67997df20021f02b802a4d3b2a80"
       },
@@ -33399,7 +33399,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:55dfe4debae69d0958a3d824276db30df42efdf8700fb39b295a488084074a58",
+       "answer": "sha256:86ce39f779a6a5032a07bb3d8d353f816f25d30cc3a78c2dcb7cbb3a8a35fa4c",
        "brief": "sha256:dfc5bf7e9fe5e40703f19d91b4876ac01aba67997df20021f02b802a4d3b2a80"
       }
      ]
@@ -33644,7 +33644,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:a651822d0a248c5bf7565f78e21826bd23089ddb7b7856c9a14f33c4ac9caf0c"
+        "thread": "sha256:c007fb1f8534e8754271f7ec521cc54173b9f0140533a62baf20a0607af03439"
        },
        "brief": "sha256:09f8a90f4ebd3d517d0bf52519cce63b500742ede611a48a2a97e872c4e45817"
       },
@@ -33673,7 +33673,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:4877bd4216f9a331c9a2c5b9e963b59d11d70b0dfd2c97e8ffbb0cc3700b2ff0",
+       "answer": "sha256:900e28e29618351ab626bf96cead46bac6c394e13cb5f02af36937d664a026c7",
        "brief": "sha256:09f8a90f4ebd3d517d0bf52519cce63b500742ede611a48a2a97e872c4e45817"
       }
      ]
@@ -33956,7 +33956,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:56dab27965dbfd89264a4090eb82d3abfbe2a1ae701013d1e8c3c5379f08c37e"
+        "thread": "sha256:b56748909a312683f9f1026630326c44db9eb8e9f8bddd60150e8860b55b490a"
        },
        "brief": "sha256:dfc5bf7e9fe5e40703f19d91b4876ac01aba67997df20021f02b802a4d3b2a80"
       },
@@ -33985,7 +33985,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:3b3c6f5459a0b3dafc124c12b0c7109375e736c33dce9b852404fbcd1228ea95",
+       "answer": "sha256:05921036a9f00d6e24df74e74a6b998935eef9c7c83edc51537811b0bf659868",
        "brief": "sha256:dfc5bf7e9fe5e40703f19d91b4876ac01aba67997df20021f02b802a4d3b2a80"
       }
      ]
@@ -34789,7 +34789,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:4e2b30063c1d3b93e9d1f765fbea0e40ad5c34d6ecd31feb0004bd73439ed6fe"
+        "thread": "sha256:9c34732be7ed95f39525e7453e3feb702039357dda30568e88c5021f787b0c27"
        },
        "brief": "sha256:1cb504b45e0dfeb245b6d682359e14985b9d91006bfba82854e0418dea50e43c"
       },
@@ -34818,7 +34818,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:64d6efa338ce9a5ce7aac7ab041e5867fedb8f91e6cb647923d0fd24a9ba0968",
+       "answer": "sha256:597d1f62c46cde95635f1252535c4b7c8ee753b746c67426dfce70c5abfde24e",
        "brief": "sha256:1cb504b45e0dfeb245b6d682359e14985b9d91006bfba82854e0418dea50e43c"
       }
      ]
@@ -35591,7 +35591,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:ee697f61ddf63823688b258776e66bb51976b67433a10b7b9ab0108735453f49"
+        "thread": "sha256:1d2d98726059380279b447b207aafafd6ca1fdd2622c3f45fd0b4759b3d0c765"
        },
        "brief": "sha256:8c40fbbc4a2b80fad0a0f0b2268eb5d46fd402048e9dfe9eacf7b8fcc5a036e0"
       },
@@ -35620,7 +35620,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:d14410143f9be2574be97ebb465f80f573532e89dd19554dd0bbd307abd8f194",
+       "answer": "sha256:8b96264b9b6278dd1f9b57230b56d7ca97dacfa088083e43f473f14a448ec40f",
        "brief": "sha256:8c40fbbc4a2b80fad0a0f0b2268eb5d46fd402048e9dfe9eacf7b8fcc5a036e0"
       }
      ]
@@ -35985,9 +35985,9 @@
           {
            "chapter": 1,
            "label": "Chapter 1",
-           "quote": "Stay close,” said Mara.",
+           "quote": "“Stay close,” said Mara.",
            "href": "c1.xhtml",
-           "start": 119,
+           "start": 118,
            "end": 142
           },
           {
@@ -36022,7 +36022,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:75b927f62f9843604a1523314eaf3f096489a6be78c5fcca6d8a92da3d3b1e6f"
+        "thread": "sha256:34a6ecb416f3d74b87dd31435305deaceefa7dbf089c6c2877c6967b6996fa0e"
        },
        "brief": "sha256:0d1088864908e4a9ff5c2c13a4c8688ddbb2a8ff570c2a617330995cc37d31f6"
       },
@@ -36051,7 +36051,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:493d4263c361c3c34b0b6997200fa5fe1bf2de8aaeeeb27ef558a297706ce57d",
+       "answer": "sha256:41aa56f36cfca2d83795e2b17e76093b6191523c98aa203b926f6721aa183cdf",
        "brief": "sha256:0d1088864908e4a9ff5c2c13a4c8688ddbb2a8ff570c2a617330995cc37d31f6"
       }
      ]
@@ -36330,7 +36330,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:ee697f61ddf63823688b258776e66bb51976b67433a10b7b9ab0108735453f49"
+        "thread": "sha256:1d2d98726059380279b447b207aafafd6ca1fdd2622c3f45fd0b4759b3d0c765"
        },
        "brief": "sha256:8c40fbbc4a2b80fad0a0f0b2268eb5d46fd402048e9dfe9eacf7b8fcc5a036e0"
       },
@@ -36359,7 +36359,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:3ea7219940b964921ea34feef4023db584b7d0675d4d5926661f7f75ed6b57eb",
+       "answer": "sha256:2f08e29ce2378aac22b071846a1219d3f992e1782f1dc3dafea95f068bc70a0a",
        "brief": "sha256:8c40fbbc4a2b80fad0a0f0b2268eb5d46fd402048e9dfe9eacf7b8fcc5a036e0"
       }
      ]
@@ -36733,7 +36733,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2] and again [2].\n\n**Why** it matters.",
         "reasoning": null,
-        "thread": "sha256:779695f27b8d3b506258abbeac01d8fda0ae5d2e95073fe24ee029bf683aba90"
+        "thread": "sha256:51d34c28f9c37957605ed806f1c12d0edc0b8986fe477f6e880badbab09f8250"
        },
        "brief": "sha256:322a96b4ad4de13a8034cd4b2ad3bb18e722e63b3f238d28ac6a052738e5e9d7"
       },
@@ -36762,7 +36762,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:a47bc1807ea94357e270b05ad31e267cec86658eb68067faa34fb7bfe0e7f235",
+       "answer": "sha256:00cafdd692503accc5590c0a1b97b4a093492b11673e72fbea8ae34d752bcf5a",
        "brief": "sha256:322a96b4ad4de13a8034cd4b2ad3bb18e722e63b3f238d28ac6a052738e5e9d7"
       }
      ]
@@ -37120,7 +37120,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:8669b217c2a97b2ec27bc74e4d206dbdde7c6f2d211b284a6a7537790e3b8517"
+        "thread": "sha256:0381c17b8d74d27b8ccc01f0ca7e2cc1b3c51a242b660df0a345b7000afa35d5"
        },
        "brief": "sha256:51abfc79913f89049c65c91e057afcaaba806d5fc19d92d76290b78cf20d3af7"
       },
@@ -37149,7 +37149,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:bbac73e17f70112df75df66f62e8fac3084e21f3aa128feda0806bf618630f4d",
+       "answer": "sha256:06f0d57f38d2eef6b695c028e75a8f8082ded12944987c1ac172dc7a378d9284",
        "brief": "sha256:51abfc79913f89049c65c91e057afcaaba806d5fc19d92d76290b78cf20d3af7"
       }
      ]
@@ -37517,7 +37517,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:4e2b30063c1d3b93e9d1f765fbea0e40ad5c34d6ecd31feb0004bd73439ed6fe"
+        "thread": "sha256:9c34732be7ed95f39525e7453e3feb702039357dda30568e88c5021f787b0c27"
        },
        "brief": "sha256:1cb504b45e0dfeb245b6d682359e14985b9d91006bfba82854e0418dea50e43c"
       },
@@ -37546,7 +37546,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:ee31a76f674be7abedd1855ad11137e349f247c12d6b45e8149187d1950e9a4f",
+       "answer": "sha256:080685c39dc99063a8ab5164dec14d09e4af942312ecc6839e035936ee547847",
        "brief": "sha256:1cb504b45e0dfeb245b6d682359e14985b9d91006bfba82854e0418dea50e43c"
       }
      ]
@@ -37860,7 +37860,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:ee697f61ddf63823688b258776e66bb51976b67433a10b7b9ab0108735453f49"
+        "thread": "sha256:1d2d98726059380279b447b207aafafd6ca1fdd2622c3f45fd0b4759b3d0c765"
        },
        "brief": "sha256:8c40fbbc4a2b80fad0a0f0b2268eb5d46fd402048e9dfe9eacf7b8fcc5a036e0"
       },
@@ -37889,7 +37889,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:0fafd8a0ab5f5c3231f5f15c205e9c945b6698e677d917e3bc6c7efd44166250",
+       "answer": "sha256:8d2b75479ad049c6e3ed51682a059b64cf0bd890f1366abcc0612c11b39ca015",
        "brief": "sha256:8c40fbbc4a2b80fad0a0f0b2268eb5d46fd402048e9dfe9eacf7b8fcc5a036e0"
       }
      ]
@@ -38183,7 +38183,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:8669b217c2a97b2ec27bc74e4d206dbdde7c6f2d211b284a6a7537790e3b8517"
+        "thread": "sha256:0381c17b8d74d27b8ccc01f0ca7e2cc1b3c51a242b660df0a345b7000afa35d5"
        },
        "brief": "sha256:51abfc79913f89049c65c91e057afcaaba806d5fc19d92d76290b78cf20d3af7"
       },
@@ -38212,7 +38212,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:9f07c72943ea54d6ba5a8223c9da8c0516a876e0f0769589046d1377ccac28d1",
+       "answer": "sha256:fbb7aaa2304b324ba5fec4f86f79e77f804c4083fa420e9b66febec84f7269a9",
        "brief": "sha256:51abfc79913f89049c65c91e057afcaaba806d5fc19d92d76290b78cf20d3af7"
       }
      ]
@@ -38503,7 +38503,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:8669b217c2a97b2ec27bc74e4d206dbdde7c6f2d211b284a6a7537790e3b8517"
+        "thread": "sha256:0381c17b8d74d27b8ccc01f0ca7e2cc1b3c51a242b660df0a345b7000afa35d5"
        },
        "brief": "sha256:51abfc79913f89049c65c91e057afcaaba806d5fc19d92d76290b78cf20d3af7"
       },
@@ -38532,7 +38532,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:c6f829616a97f2443b2f1fb08feb4439d54b772042c41c58e4c6644e27a0b848",
+       "answer": "sha256:8040151ce371bf6c5f4dfe7809ab5c2f7a80d31e0031eef428c707b5a00aebe7",
        "brief": "sha256:51abfc79913f89049c65c91e057afcaaba806d5fc19d92d76290b78cf20d3af7"
       }
      ]
@@ -38828,7 +38828,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:4e2b30063c1d3b93e9d1f765fbea0e40ad5c34d6ecd31feb0004bd73439ed6fe"
+        "thread": "sha256:9c34732be7ed95f39525e7453e3feb702039357dda30568e88c5021f787b0c27"
        },
        "brief": "sha256:1cb504b45e0dfeb245b6d682359e14985b9d91006bfba82854e0418dea50e43c"
       },
@@ -38857,7 +38857,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:28b12a76ba0922a7f15e16f39de7c30f09610f7dff9986eb3e57e8c797c4d7c9",
+       "answer": "sha256:9cc198467e871d986f2b1aaf29673f7b72e62240a92cd88e70f83fb03196e6f2",
        "brief": "sha256:1cb504b45e0dfeb245b6d682359e14985b9d91006bfba82854e0418dea50e43c"
       }
      ]
@@ -39321,9 +39321,9 @@
           {
            "chapter": 1,
            "label": "Chapter 1",
-           "quote": "Stay close,” said Mara.",
+           "quote": "“Stay close,” said Mara.",
            "href": "c1.xhtml",
-           "start": 119,
+           "start": 118,
            "end": 142
           },
           {
@@ -39358,7 +39358,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:75b927f62f9843604a1523314eaf3f096489a6be78c5fcca6d8a92da3d3b1e6f"
+        "thread": "sha256:34a6ecb416f3d74b87dd31435305deaceefa7dbf089c6c2877c6967b6996fa0e"
        },
        "brief": "sha256:8933ecb3089248a95d36e615d5741f54735ad1d9c36ee5dbfa55640ed2c3d8f3"
       },
@@ -39387,7 +39387,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:7e778a6fe35574458a509cbfd6b4c33e9d5f202625afbd8292db129da0da6564",
+       "answer": "sha256:f8182d8d18de6c675957fdf729d9e37b09b13d7cea1dc85030c7ee8f16204a09",
        "brief": "sha256:8933ecb3089248a95d36e615d5741f54735ad1d9c36ee5dbfa55640ed2c3d8f3"
       }
      ]
@@ -39839,7 +39839,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:ee697f61ddf63823688b258776e66bb51976b67433a10b7b9ab0108735453f49"
+        "thread": "sha256:1d2d98726059380279b447b207aafafd6ca1fdd2622c3f45fd0b4759b3d0c765"
        },
        "brief": "sha256:8c40fbbc4a2b80fad0a0f0b2268eb5d46fd402048e9dfe9eacf7b8fcc5a036e0"
       },
@@ -39868,7 +39868,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:d7e8e058584a0e72e358df0a3d6902e45ba097ebbdb6c4dba37c9156d6892d5e",
+       "answer": "sha256:bac7013f40326032d2224bdea7f18e8ebaf6fbf93aa86132bd55efe998547f14",
        "brief": "sha256:8c40fbbc4a2b80fad0a0f0b2268eb5d46fd402048e9dfe9eacf7b8fcc5a036e0"
       }
      ]
@@ -40252,7 +40252,7 @@
         },
         "prose": "The answer, as the book tells it. It goes on [1] and again [1].\n\n**Why** it matters.",
         "reasoning": null,
-        "thread": "sha256:91b99ff465f1fc68a4900c8f42463afa8a2aaf8a0af4f0fb0e41bc3e706e4c1f"
+        "thread": "sha256:4cbd2f33b5fe22aa7c3764c750e7bca76b6712fc74038f1f5037040205826981"
        },
        "brief": "sha256:64af6783935a7fc7d7c5175e1e73d41c1eb4bde7093307bd6885d1a810465412"
       },
@@ -40601,7 +40601,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:ee697f61ddf63823688b258776e66bb51976b67433a10b7b9ab0108735453f49"
+        "thread": "sha256:1d2d98726059380279b447b207aafafd6ca1fdd2622c3f45fd0b4759b3d0c765"
        },
        "brief": "sha256:8c40fbbc4a2b80fad0a0f0b2268eb5d46fd402048e9dfe9eacf7b8fcc5a036e0"
       },
@@ -40630,7 +40630,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:78facc9d465385754f655bbab028f8e5aa4df4650031160aa80b31404a78a4e4",
+       "answer": "sha256:5404d3f0063eefbdcf683f8329d8b998b5f23f547c35dbea5fecd105bbffad11",
        "brief": "sha256:8c40fbbc4a2b80fad0a0f0b2268eb5d46fd402048e9dfe9eacf7b8fcc5a036e0"
       }
      ]
@@ -41126,7 +41126,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:ee697f61ddf63823688b258776e66bb51976b67433a10b7b9ab0108735453f49"
+        "thread": "sha256:1d2d98726059380279b447b207aafafd6ca1fdd2622c3f45fd0b4759b3d0c765"
        },
        "brief": "sha256:8c40fbbc4a2b80fad0a0f0b2268eb5d46fd402048e9dfe9eacf7b8fcc5a036e0"
       },
@@ -41155,7 +41155,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:e90391c419ee226525ea82dba010935dc2053c6a1d67559d11eb91339294f7f1",
+       "answer": "sha256:754fe7df4526316d0ec6f26a34c3fc001d0b41ce048346ea7bf4dfb5d34a8056",
        "brief": "sha256:8c40fbbc4a2b80fad0a0f0b2268eb5d46fd402048e9dfe9eacf7b8fcc5a036e0"
       }
      ]
@@ -41592,7 +41592,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:ee697f61ddf63823688b258776e66bb51976b67433a10b7b9ab0108735453f49"
+        "thread": "sha256:1d2d98726059380279b447b207aafafd6ca1fdd2622c3f45fd0b4759b3d0c765"
        },
        "brief": "sha256:8c40fbbc4a2b80fad0a0f0b2268eb5d46fd402048e9dfe9eacf7b8fcc5a036e0"
       },
@@ -41621,7 +41621,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:7ace03085e243fc158d61d829743cbcfa7c8202c33e0029964b288066d79c97a",
+       "answer": "sha256:f27f72d6c5ddaa7c5212106a557266262fed3f25eeb4d558a16cf86a317882f9",
        "brief": "sha256:8c40fbbc4a2b80fad0a0f0b2268eb5d46fd402048e9dfe9eacf7b8fcc5a036e0"
       }
      ]
@@ -41919,7 +41919,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:8669b217c2a97b2ec27bc74e4d206dbdde7c6f2d211b284a6a7537790e3b8517"
+        "thread": "sha256:0381c17b8d74d27b8ccc01f0ca7e2cc1b3c51a242b660df0a345b7000afa35d5"
        },
        "brief": "sha256:51abfc79913f89049c65c91e057afcaaba806d5fc19d92d76290b78cf20d3af7"
       },
@@ -41948,7 +41948,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:58db1f94017a780dcc22118b10323895cc3c7d63d45c6f2f13bc4eda46ac52d0",
+       "answer": "sha256:475506ca099f9d86a4310fb4b8e01aaaaa3dac01bb44617c751e48f7042e918d",
        "brief": "sha256:51abfc79913f89049c65c91e057afcaaba806d5fc19d92d76290b78cf20d3af7"
       }
      ]
@@ -42238,7 +42238,7 @@
         },
         "prose": "The answer, as the book tells it [1]. It goes on [2][3] and again [2].\n\n**Why** it matters [3].",
         "reasoning": null,
-        "thread": "sha256:ee697f61ddf63823688b258776e66bb51976b67433a10b7b9ab0108735453f49"
+        "thread": "sha256:1d2d98726059380279b447b207aafafd6ca1fdd2622c3f45fd0b4759b3d0c765"
        },
        "brief": "sha256:8c40fbbc4a2b80fad0a0f0b2268eb5d46fd402048e9dfe9eacf7b8fcc5a036e0"
       },
@@ -42267,7 +42267,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:4fdd041d726669d381249e06161c2ee39067b0d35963a768735acf708f01b821",
+       "answer": "sha256:25e94e881890aae7197c813d018d96877f57352ff7c6fa7011a08653da16a297",
        "brief": "sha256:8c40fbbc4a2b80fad0a0f0b2268eb5d46fd402048e9dfe9eacf7b8fcc5a036e0"
       }
      ]
@@ -51315,7 +51315,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:69b20a4de6aa8e9bf16be536ced0e850918c8a0eacf1233de41ed2f92f02879c",
+       "answer": "sha256:6ea2b2745b941546c6c9de7277a337ca306b1663398ebdb35822490fe7981b3c",
        "brief": "sha256:d9f8ee369f1f4f30e165c2767c9a02d755e880e466211175c4033de0ac34222d"
       },
       {
@@ -51477,7 +51477,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:cc6b1615fca07f8092e461114e52047a6679263be10c0e889b20d323e7eeab2a",
+       "answer": "sha256:788fe98fc8a59932327e4e73e24c6fcb786c5fb730956978e94a8d6ad7aee6b4",
        "brief": "sha256:d9f8ee369f1f4f30e165c2767c9a02d755e880e466211175c4033de0ac34222d"
       },
       {
@@ -51505,7 +51505,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:4df126c0e43f3cc6afd9b63f5eafa678f813e1c409bdda3357e4dcd10c616585",
+       "answer": "sha256:6077f31f5d2d55be0fd1ae3f8b8e832904954d71910c3965d03904958cea409a",
        "brief": "sha256:d9f8ee369f1f4f30e165c2767c9a02d755e880e466211175c4033de0ac34222d"
       }
      ]
@@ -51644,7 +51644,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:c8bf517a06c5a43dcd901532d42933f83a42080f912e275284209cbfbff08c6a",
+       "answer": "sha256:aaaa5887b716d50bc0654863d03e790c263a02d013eba8e6836e410b414dd1b5",
        "brief": "sha256:083f26d8dfd7bad9547c36082bd3b82cbcad1afe169294180bac88757f5541ad"
       },
       {
@@ -51672,7 +51672,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:e5b1b1ad0749c022755729800118decaab1b84e2e9ee1422216273e2d77bf1a4",
+       "answer": "sha256:fc5872ee54b94c1c839ad70d74d31493e6970f9e1b2c1d2099aad6e74189e0e7",
        "brief": "sha256:083f26d8dfd7bad9547c36082bd3b82cbcad1afe169294180bac88757f5541ad"
       }
      ]
@@ -52441,7 +52441,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:0dc42d9594dcd54f6c599a629d3e750a854291459ce311e52c69dcbb99ac2ae8",
+       "answer": "sha256:62df1f4f967a0ff6705c06e0d6fc1b7bc30381fa244d56ef127d112e51d7d82f",
        "brief": "sha256:d9f8ee369f1f4f30e165c2767c9a02d755e880e466211175c4033de0ac34222d"
       },
       {
@@ -52469,7 +52469,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:efb0dff1a5d17863808dd795d48a7b6278b600ff405ff0e886e0b346ae02a3e3",
+       "answer": "sha256:cb350c6d5ad3b602b3d2e6fbb23be42903ed6a3a2288c8ffe2c915adeb69dfcd",
        "brief": "sha256:d9f8ee369f1f4f30e165c2767c9a02d755e880e466211175c4033de0ac34222d"
       }
      ]
@@ -52700,7 +52700,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:5d0fc2da1d93f7ed52bda234b7e2a4f6b65b664404acb110bc7e6f40ad01c2a8",
+       "answer": "sha256:fcb241fde811f9141466a2a795eccfa223d867780396a1b1bc7ab15962302952",
        "brief": "sha256:e65f0c40aae5825cf8b4e5ecf34d4cb77680fe1a835a5d837462d5479390216b"
       },
       {
@@ -52728,7 +52728,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:62b4c7b98821adc7b53e1a1d73037393657e61c3ece7b8b44219da733fe95cff",
+       "answer": "sha256:beda2e1006a6563bce04198e7d4333d7b3aa501e275678236c38346bc313d5b0",
        "brief": "sha256:e65f0c40aae5825cf8b4e5ecf34d4cb77680fe1a835a5d837462d5479390216b"
       }
      ]
@@ -53394,7 +53394,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:713e0fbca847434e67ca789028e9cec59408b1a91ae989052b5686f706e018a3",
+       "answer": "sha256:b04dfa87e763dceaf98472f31d0a82f04f1f237c8f88315242eef5372e0e6158",
        "brief": "sha256:62d1fd18567ffb9375de427879f0428a677bf46348289d9dc6b4ae959b5b0b53"
       },
       {
@@ -53422,7 +53422,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:d84787d2500d77e5184b279a04e15dcb01d32034f9df2d47462c1faf2068cda2",
+       "answer": "sha256:0c49699e64756c7c5bd2c0b0a18a0559188c24e7f36e69716d0945523537d1ff",
        "brief": "sha256:62d1fd18567ffb9375de427879f0428a677bf46348289d9dc6b4ae959b5b0b53"
       }
      ]
@@ -53626,7 +53626,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:6ef657a98f56704553ffd931edcd69ebf97352966761ada35ce7f1040d650f85",
+       "answer": "sha256:f080dc6fb6b3103bbd66e6aea01a851a30c27952f8092f2ab34f27a61740b4b6",
        "brief": "sha256:d816d7b337167265f3e15333ee347c9b667cb4d0b8af72a800d45b71e3d3eb22"
       },
       {
@@ -54059,7 +54059,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:645922483842320e0e1b01526493f62c4e721e64e04b2dbc08504caf6afcaefa",
+       "answer": "sha256:ab9a36c63b7ff36889a1a0f22cd1f7d5823298882000aab1452eb03a0c4a573f",
        "brief": "sha256:40ed8e9b583e8eb775f7f6a6f559c443642a09739c83348369d36e1211918316"
       },
       {
@@ -54087,7 +54087,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:0461334413798e26f836cd7eeb05ee19150686336989130090c19eb698d332a7",
+       "answer": "sha256:85c3837c2aa9230ef4ff2ee3853dff77fa183faae4b2ace1038d0a0d4c43e78d",
        "brief": "sha256:40ed8e9b583e8eb775f7f6a6f559c443642a09739c83348369d36e1211918316"
       }
      ]
@@ -54438,7 +54438,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:10d10aed5f052c5ff71fb02ce16763f5091579d46ddbaa0480347d058ef006a1",
+       "answer": "sha256:2e8749e4a65c38c719fde1a48e5d3addc8672c70d51f398a2dd03983855c5688",
        "brief": "sha256:669c758e1a3b3f5838d0c56ba7c6d0587f5f208b9dc669bcfc01e744d2c6360b"
       },
       {
@@ -54466,7 +54466,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:b7972a8ebc5d66d8b879a99c87b19ca4aaac35bc7a613ece9586b83045c6997f",
+       "answer": "sha256:914069d1c06b02785bc943e25b4729d69cb07dee5aef74e96d96120f9e775b94",
        "brief": "sha256:669c758e1a3b3f5838d0c56ba7c6d0587f5f208b9dc669bcfc01e744d2c6360b"
       }
      ]
@@ -54645,7 +54645,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:191ff9f560aecb6d40f317dea5b24d9f0d2dd4103bfec2472647742c0172cc04",
+       "answer": "sha256:5aea10fb60285a89510d811f9ef72261a7df150aa7c223e311d5100bbed7e928",
        "brief": "sha256:74f8f5970b581306d90ca8b093b6a00f382b447d617add2a8db52fd56f20b857"
       },
       {
@@ -57798,7 +57798,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:771682f8666bcf9b8a559293488eab605a39c20f8e8ac002de3508d96ed00038",
+       "answer": "sha256:e29d30fd13a53426318ffe653ce7a85e0d2c78109bed6f321ed49a1b31dde405",
        "brief": "sha256:cb6d7b7e9d3cf38f35f5c5622ddac4760a3614ecde3a680f3032989d24ad2300"
       },
       {
@@ -57978,7 +57978,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:e3b8cf499135d9141db063b1e8b490ddb70bc152ab2ea8696f1deef3c379e80e",
+       "answer": "sha256:6b0748b833b1aa47cec57d5c236e831b459034d1c8542d9e93fa6472fb3f9733",
        "brief": "sha256:cb6d7b7e9d3cf38f35f5c5622ddac4760a3614ecde3a680f3032989d24ad2300"
       },
       {
@@ -58006,7 +58006,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:f4df449fc3f46a2cf7579339b9b7fea93fadd1e920d92ec95e0ef889adc159e9",
+       "answer": "sha256:c20344e6a1606e5f71739eba8d1097117f6f33dc6eefb9e4077ba7458382c876",
        "brief": "sha256:cb6d7b7e9d3cf38f35f5c5622ddac4760a3614ecde3a680f3032989d24ad2300"
       }
      ]
@@ -58131,7 +58131,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:f1d91eff1a8d2ff0faa148c8b682c8d7b07b507e0a61d0e7a90e6b44f089b4f5",
+       "answer": "sha256:e1894a8d8351597452f65f8776af637420473302fed1c0bdabe4d90cc3ee14ac",
        "brief": "sha256:2e5c4362f44149606b98bfc8ad0fc87a507f1429352906c7a2b96168e95ee0b1"
       },
       {
@@ -58727,7 +58727,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:d2f3125313b7fec436777f5f789ded8f518a79c2ddbdd3221db7d10176da5ac4",
+       "answer": "sha256:eaa084decb5ad663b228e806d7902e7da53720eae318ba860290b19127c2a637",
        "brief": "sha256:cb6d7b7e9d3cf38f35f5c5622ddac4760a3614ecde3a680f3032989d24ad2300"
       },
       {
@@ -58909,7 +58909,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:ac656946656a4d5327cb514a2f44eabe21f24ab560be67d8cdc24f68429fc132",
+       "answer": "sha256:6c8a119a45230dff01d1a5da1ff305bee25ff81a88a5a97e08f13b6c8d62c511",
        "brief": "sha256:cb6d7b7e9d3cf38f35f5c5622ddac4760a3614ecde3a680f3032989d24ad2300"
       },
       {
@@ -58937,7 +58937,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:f3ebd956d49c56f874858bee18746accaff60b9f2922aaf95f9d3de682d61c80",
+       "answer": "sha256:c3678a53c080729dfdda4c0c47eab18ed3660014c64a8da8cb3e20755e03dd32",
        "brief": "sha256:cb6d7b7e9d3cf38f35f5c5622ddac4760a3614ecde3a680f3032989d24ad2300"
       }
      ]
@@ -59147,7 +59147,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:b7da578933017f1deb812092b41430699dfe019358674639d27389004d1488d4",
+       "answer": "sha256:86dbcc3575959448aefa3847297a634322eecf1ddaea8704b8304a0eda7a63a4",
        "brief": "sha256:4a0e9d4150362649e5314958fe645cf4b0d92655574b36139c0ec59bbc736a8f"
       },
       {
@@ -59496,7 +59496,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:53c8ad1b6d6dcb8fd3421b525760b7132c6d89d441db622ffb44b3de9fec14ac",
+       "answer": "sha256:c20f1e5b8d8fd801d14b0fc59e26c01acec1ad0f39302182915799243e3accb6",
        "brief": "sha256:6653a99b0a5b9c56a60820b62cff099ad6310ac020d81467e464adf588884b7d"
       },
       {
@@ -60093,7 +60093,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:0096dcdc817a7f8b34cdc2844f0c500a403080134a37471d0926a46bd121fcb3",
+       "answer": "sha256:ff7321eff1871d4fc8803e136f37762f12740d00d8a7110a01595b742c88d1bd",
        "brief": "sha256:66d76f8f4f99fd3de908bad7f8f7391e706c9a89a7b55b9ec429ba8dbbfaa100"
       },
       {
@@ -60272,7 +60272,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:3690ac0d3cac618be0886af6926b3845603a66aeb373a1610035744112572f04",
+       "answer": "sha256:d29160c8e84cd9811a6c3bbc2edb6ea4f0bb8fd9f678b115a001cad31b70e7dc",
        "brief": "sha256:66d76f8f4f99fd3de908bad7f8f7391e706c9a89a7b55b9ec429ba8dbbfaa100"
       },
       {
@@ -60300,7 +60300,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:5e77171c5851da50778731164a65c38c6f47f63ad13b2bf954ae6ed3198bebf4",
+       "answer": "sha256:f54d53d94dc5da3f01a8cc075dbcb310ef9b923390e5ab7218cba9cf0e2df641",
        "brief": "sha256:66d76f8f4f99fd3de908bad7f8f7391e706c9a89a7b55b9ec429ba8dbbfaa100"
       }
      ]
@@ -60693,7 +60693,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:761fbe7eed79ed2d1daadc6d7bcc69b8c1942cf946fffad527254555201c3b56",
+       "answer": "sha256:dff8577efb8f544be1277573d7391e36407ca4b9fd6730ba8b50aa3008bf5116",
        "brief": "sha256:cb6d7b7e9d3cf38f35f5c5622ddac4760a3614ecde3a680f3032989d24ad2300"
       },
       {
@@ -60721,7 +60721,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:02a1b24f0845c357e721961de94ae142ab8f3c9d3c9e21b76d63f53674814cde",
+       "answer": "sha256:704614fe2380f0655be3cd66364f72c61bd705cc263ea2bb6f8c9760771d3163",
        "brief": "sha256:cb6d7b7e9d3cf38f35f5c5622ddac4760a3614ecde3a680f3032989d24ad2300"
       }
      ]
@@ -63373,7 +63373,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:0078f9e7260cd01ef4c97701291543c67d755fbe6a210096483e1899cd3a432f",
+       "answer": "sha256:80c9215457b28acdd9b3e38136bed6e3726e67b634591d90f684b081b95ddb54",
        "brief": "sha256:9123f82c53a4e634f0374ec8651dae5bbf5a3798021cb6f30e4b2b8d70787b7a"
       },
       {
@@ -63401,7 +63401,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:e1b1400071ff95af97ec1c6813976851f51944fc89c7ed481d221056aa201986",
+       "answer": "sha256:652a7b4af5bd84fd02d54dd3eb85e8de494c20e13df68d3c59951c08af164874",
        "brief": "sha256:9123f82c53a4e634f0374ec8651dae5bbf5a3798021cb6f30e4b2b8d70787b7a"
       }
      ]
@@ -63535,7 +63535,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:2b42fac8b0d132fd105eb24cd319f7e34075e5f7f237c9c732b710972b672721",
+       "answer": "sha256:a935edee80eab3d9bece5f06b596142cd5a21ff21519806b50624a59dca15b2e",
        "brief": "sha256:9123f82c53a4e634f0374ec8651dae5bbf5a3798021cb6f30e4b2b8d70787b7a"
       },
       {
@@ -63563,7 +63563,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:9466cc86328be3d2d631afbcac4829fcc862bafb2d77218a6637cd3f9598a299",
+       "answer": "sha256:8834316902b2c80091b57d3949073076c589de44b19b9c74464c134d73941d90",
        "brief": "sha256:9123f82c53a4e634f0374ec8651dae5bbf5a3798021cb6f30e4b2b8d70787b7a"
       }
      ]
@@ -63681,7 +63681,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:9a74da17efc40df5b48afe30461fa69c0ef6165faf8fff0fd5f13db0e4038757",
+       "answer": "sha256:78e5f6800fb82b4072dedb2917bab7d3a06dfc0b95564fabf97a038f8d7f922c",
        "brief": "sha256:91350e10d86d0ed9b54b35b3add1b582936c7230204b3ac24c6abeee6e33222a"
       },
       {
@@ -63709,7 +63709,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:cf325a955af90bcd03cfac7b8778bf208b0f10ae68769de7ba5a5cc202b10cdd",
+       "answer": "sha256:40efc76645c28677fce599476afcc81ff2716a800b3191f9ffe7e9565fc36fe1",
        "brief": "sha256:91350e10d86d0ed9b54b35b3add1b582936c7230204b3ac24c6abeee6e33222a"
       }
      ]
@@ -64257,7 +64257,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:6351bd09c9f2fba12a06980e81d28eaab53d5f4dac0c4607373375bd4cceb90d",
+       "answer": "sha256:0a1f6a920de5e2a977d31d1a471954c80c036e71969f3f8e57c682e5e1d21957",
        "brief": "sha256:9123f82c53a4e634f0374ec8651dae5bbf5a3798021cb6f30e4b2b8d70787b7a"
       },
       {
@@ -64285,7 +64285,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:2c10b9a6f1d94ab5113e7b91a7d39973f2b9a93e13a402ca54bd53fe5cda21eb",
+       "answer": "sha256:987082cbba1154600436a89eacbce3e2f8e8b9d0d4daf47bba94667997d70811",
        "brief": "sha256:9123f82c53a4e634f0374ec8651dae5bbf5a3798021cb6f30e4b2b8d70787b7a"
       }
      ]
@@ -64421,7 +64421,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:7db5a1d32866c7e41a5b136375f93fc68b1f2bc632d38f9b84116a89bc0dfb0c",
+       "answer": "sha256:6e579f97ec3a4b2fe3b2b67dc415ad8c5f86be7d7fc9ef1af70ce50c131a7d65",
        "brief": "sha256:9123f82c53a4e634f0374ec8651dae5bbf5a3798021cb6f30e4b2b8d70787b7a"
       },
       {
@@ -64449,7 +64449,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:ef77498e00b57f800cf364b74a193a231b35d23133e1fd2c9b59015cd4d5b193",
+       "answer": "sha256:51b8c7868f0d7766b01fdd50d4449ac0bde3531f68bd8d5b92f7d44bb90ec1fc",
        "brief": "sha256:9123f82c53a4e634f0374ec8651dae5bbf5a3798021cb6f30e4b2b8d70787b7a"
       }
      ]
@@ -64820,7 +64820,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:c77e8948d9a772a5a3fa71d1c02356f25a794099904fcb30c448501605ec554a",
+       "answer": "sha256:13a8012e3486fcb4df353472a7db571ee9b41888acf14e610e9248cad4c38354",
        "brief": "sha256:6e9d4efb0909cf16c939b4003329954e12afc5eeb04094006cac7610286dd976"
       },
       {
@@ -64848,7 +64848,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:704b8aa3758c5805d4e737977be8803d4b4dc115c5a7fbaf248ccd8b515367b8",
+       "answer": "sha256:31463c3b9b3a2b689725ff09bd04af7bc62930ee5ac08c8c2df75e0fd54ff213",
        "brief": "sha256:6e9d4efb0909cf16c939b4003329954e12afc5eeb04094006cac7610286dd976"
       }
      ]
@@ -65071,7 +65071,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:1b154e096fe09dbab48af9cd1d374d7057e8d4d02f1a0e0b68dac73a8d59709f",
+       "answer": "sha256:189198b0fb48c78489d2e4c62d9d150a68d2a8d3c72787e8e5bae8d93ae77b7b",
        "brief": "sha256:6e9d4efb0909cf16c939b4003329954e12afc5eeb04094006cac7610286dd976"
       },
       {
@@ -65099,7 +65099,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:937c834f5c9d385355c1d1c5f331281f55f2390eb65809fb1d0db639d5dc37ca",
+       "answer": "sha256:726409f4a194f421f4c6930b9abf69fe227f8925160c046f82cd8fd56c8cf710",
        "brief": "sha256:6e9d4efb0909cf16c939b4003329954e12afc5eeb04094006cac7610286dd976"
       }
      ]
@@ -65207,7 +65207,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:a23c571cfcf133e72749e670ee277dd5ddd3e8ad0932c840632c18c14c9e84cf",
+       "answer": "sha256:a80495c70ab7c9603bc4506414510858018dbd9ae31e43cb7380cd62b8f9ca8c",
        "brief": "sha256:6e9d4efb0909cf16c939b4003329954e12afc5eeb04094006cac7610286dd976"
       },
       {
@@ -65372,7 +65372,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:0903c2f340f97a4a1aa4282ba8db4f57d95f4c813968513b4e8d88e775578215",
+       "answer": "sha256:ff20bae21db16507d7eb106f3854b419887a4fecbfc24def5c69c8881e3be9ad",
        "brief": "sha256:6e9d4efb0909cf16c939b4003329954e12afc5eeb04094006cac7610286dd976"
       },
       {
@@ -65400,7 +65400,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:22fb847ced7ba4a6842ff477f5b548e2083f311a819069bb4da724fd00cb7e10",
+       "answer": "sha256:cc8a4747974a14d0064bee10145d39e8f5bc377f5dd6001204b78f47510e5ab4",
        "brief": "sha256:6e9d4efb0909cf16c939b4003329954e12afc5eeb04094006cac7610286dd976"
       }
      ]
@@ -65672,7 +65672,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:ff7a2fa8e3aecfac4afa1f2f0fdeb9a3fa63ec15dea7c8688882a021fb3f47bd",
+       "answer": "sha256:be9972a9d6af35ad4a1b50c8d4201f26980fba22cb67aa475ab4b12dd8c3d52e",
        "brief": "sha256:6e9d4efb0909cf16c939b4003329954e12afc5eeb04094006cac7610286dd976"
       },
       {
@@ -65821,7 +65821,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:4521e99d1f6dac183c366ed8242879b42902790ce68d1210469d410bd577d964",
+       "answer": "sha256:25ec0383e98056bd079627a0026eba1923b7dd70b4844eaa74aa0a1c8dde0bfa",
        "brief": "sha256:a4e5bcec9350da5ca3e8716dc1e52bea0ea53e89575fbfa2097ded5d33bf6a23"
       },
       {
@@ -65849,7 +65849,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:18347d78928a4cb993708eb88f844b143e205663d12982e2e99fa8093006e5e1",
+       "answer": "sha256:2358c0eccb13e0db759340c2362ec84a44ca56837914171193ef1b132c13ab9a",
        "brief": "sha256:a4e5bcec9350da5ca3e8716dc1e52bea0ea53e89575fbfa2097ded5d33bf6a23"
       }
      ]
@@ -68774,7 +68774,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:ce1958351da1d50c8b729560e90c3abb1b3c53d1edcfcaad8b83948532acd20e",
+       "answer": "sha256:3a17dc4a7568d413bf6421a54fc9d094402578e75f4f06d16c1754af46ffbc75",
        "brief": "sha256:0c23443a9bf01d37cb04e5c2e191cf488d6df8212334940914212a97b281d200"
       },
       {
@@ -68802,7 +68802,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:5df191850d0928bfb3a5e11d2f91cf39366427b2944c5fba15c363432bc6dd5c",
+       "answer": "sha256:76af8d081d195aa9517db2a251e66c1c9705be0f2ae652b731e27d6add54633c",
        "brief": "sha256:0c23443a9bf01d37cb04e5c2e191cf488d6df8212334940914212a97b281d200"
       }
      ]
@@ -68936,7 +68936,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:2b99e36de4cb2e12f4780cb33e7b2bad109d7bedaf5fabb22be146910c315d15",
+       "answer": "sha256:3c6c929b6d3bf401284be2a57ca2ec4bfebc38d49969fecb0acd4b3c37f3a186",
        "brief": "sha256:0c23443a9bf01d37cb04e5c2e191cf488d6df8212334940914212a97b281d200"
       },
       {
@@ -68964,7 +68964,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:4ce9843af5b4260ddcb37f1982f393c6d51c7ebe1671c0f08f344961f68ecc94",
+       "answer": "sha256:bf02bd9b9cbf7cfdf4efed219cdb1d169143ea62d6c2604e788059f5ac043b4f",
        "brief": "sha256:0c23443a9bf01d37cb04e5c2e191cf488d6df8212334940914212a97b281d200"
       }
      ]
@@ -69089,7 +69089,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:89552a89c1856b1538963e10bc72a25915805aa7328df0a4a534cdc22e0f9896",
+       "answer": "sha256:8e7ca3836e7ea1d61444fb9dd9216c7a0f875bc0bd47d5dac35c75953e704797",
        "brief": "sha256:06f651c03fa44786bafee98bf51df479adbc29fc687b8ab520569fa6da2618b5"
       },
       {
@@ -69117,7 +69117,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:97eb0623088abd25707f56780ed84a9839df8f3f6f9d24d80ba802f188f4a007",
+       "answer": "sha256:822b21a7cde80684c6440e8e221618c41f7c9dbb9707953e54d8acc25078a4c2",
        "brief": "sha256:06f651c03fa44786bafee98bf51df479adbc29fc687b8ab520569fa6da2618b5"
       }
      ]
@@ -69654,7 +69654,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:e21a9201a9a9fd9fb68665afde75b0c2743af6aecb3b2932cdd99a321b8605de",
+       "answer": "sha256:906af5d9f6076757bd821c328420486a33162c5efcf0e642b2520573551f46d1",
        "brief": "sha256:43b1b27b8c84105fce76826561bd1c372d7c8005a3f300591c301b8072474ad6"
       },
       {
@@ -69818,7 +69818,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:75738d3b78ebf56b5e3d7d49acce4cb4826a5d82a350cff0fd83d369fb704c95",
+       "answer": "sha256:5bf26cac686d9ec9b694fd3e3673ba05046f731189c25d02f7e4080a3697f606",
        "brief": "sha256:0c23443a9bf01d37cb04e5c2e191cf488d6df8212334940914212a97b281d200"
       },
       {
@@ -69846,7 +69846,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:7213c40d8178971d1f258273bb6561990637c365ea687b190b354227e9bbadcd",
+       "answer": "sha256:c6ade3ab2ddc6ef17bacbd748707286532964a166fa948109ad1194926c83329",
        "brief": "sha256:0c23443a9bf01d37cb04e5c2e191cf488d6df8212334940914212a97b281d200"
       }
      ]
@@ -70159,7 +70159,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:efa0caed7f14a9ee6f4f73798a67b4b7cd1ccff095ae295f13e16355b394e8b9",
+       "answer": "sha256:2cf4b5227d09fe10b609ececb291f091e1ac7009b6fdfdd4a0d358883672e528",
        "brief": "sha256:6ff099fb606890087582a5ae36a602f2acd08e995614489b86d3c4b84c300bfc"
       },
       {
@@ -70187,7 +70187,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:9ae7feb97445ac15931a535e166a2811816e27e0d06b27c84e1b542f6921b5c0",
+       "answer": "sha256:f636042c04445d0a2750c943a5d77a77f9e6fa5f2b92b49fb3d236779528014a",
        "brief": "sha256:6ff099fb606890087582a5ae36a602f2acd08e995614489b86d3c4b84c300bfc"
       }
      ]
@@ -70350,7 +70350,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:812fb418caf27583b3f935f9128e65d539e5b068c72f2439416392a94a2fd9dd",
+       "answer": "sha256:d9357e3add30a9b81101dd98f20bac8685e515f3fa5abee84df236b8a128b794",
        "brief": "sha256:111dcf543b4967d2da452bec0c8c494366594d07b58f23f80872ffff73c1c5ab"
       },
       {
@@ -71171,7 +71171,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:8082bfb5d2688ca6c8c2075cb1f20ea923a712bb1ced9a760fc059f9f3123592",
+       "answer": "sha256:1b027cecdb9bdaf7a4459d705aba0b9a98fa357d3a73c5b61093e9bc3deefc97",
        "brief": "sha256:06f651c03fa44786bafee98bf51df479adbc29fc687b8ab520569fa6da2618b5"
       },
       {
@@ -71199,7 +71199,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:0b7a5f9cb1f1f204d94db7aa99ae62dcdc6d30ea1f12c383aa4daf469aaf9c84",
+       "answer": "sha256:459253f80fd7a69a88db0b4a8302ae18456ac433fd59fe02a2ed10009b9134b4",
        "brief": "sha256:06f651c03fa44786bafee98bf51df479adbc29fc687b8ab520569fa6da2618b5"
       }
      ]
@@ -71386,7 +71386,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:bb353a5d149903df34bd53ea84f6c1833b8829d951434e8982eb78d0447aa293",
+       "answer": "sha256:5c27f362e31fcd07d5e6da3bb97836aab1198c686755d353982c7632e6cf7b3a",
        "brief": "sha256:5bf5a957ad4a7fcec58083192085c4626e29a6de46b3f9ac8554c654e0450ede"
       },
       {
@@ -74608,7 +74608,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:21c5e3f6cba527713ad715817edb521183d30e088dcc672ce8b31918898f8a03",
+       "answer": "sha256:7c424279be925011b8738196974f2f504f2271dfba040237267f0fdaca174b29",
        "brief": "sha256:09544e5c3bb4d803f794618879afe091d22df9f735ef662c7ce37f7aefb7b621"
       },
       {
@@ -74636,7 +74636,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:8ba62581b031070677e8308416e19c0a41d00e43a35de679770a653661df5731",
+       "answer": "sha256:a2b6b3e110e64af3b8de0cb72aff43a4b1953284fcda536fd0af77ed41e5ce19",
        "brief": "sha256:09544e5c3bb4d803f794618879afe091d22df9f735ef662c7ce37f7aefb7b621"
       }
      ]
@@ -75816,7 +75816,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:be5c3598ab9fdfac3ecb8187829653bd1a2fcec65fd25b294288acdf3a5f3bf4",
+       "answer": "sha256:d90b24df9c1a52445c0de729d1cd31704c53f38c08d6cc216f8eb2d1243fe276",
        "brief": "sha256:0e6e1f5589a8a23c6d76a1b94522ed11c4e1d4ed93059442113a9fd61040c91f"
       },
       {
@@ -75964,7 +75964,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:bfc708f43942104688ca61c76012e0f776fd2b544039ddd2a0ed1f47e8118050",
+       "answer": "sha256:e0bb1a30bcd1dcc0790c335535fccafa24c69c48dd963950526bf9c6eff6279d",
        "brief": "sha256:80b744ff98e1086fc8072e9d088d948ebbd7ad79c5440aa9a8357d66419746ef"
       },
       {
@@ -75992,7 +75992,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:1b542dfbc7632b6813631c4ae1ccf0fa58a13f19a505f8c335beced07111a0fa",
+       "answer": "sha256:e4c5902711de5983cf0010cbafd115a6b740a6a5b6e2e36cb6afa552aa99e914",
        "brief": "sha256:80b744ff98e1086fc8072e9d088d948ebbd7ad79c5440aa9a8357d66419746ef"
       }
      ]
@@ -76385,7 +76385,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:b9b53eac5e9edcc63fe693f202f13d2933e166ca016c77e808a4f5e611ee7f4d",
+       "answer": "sha256:90f5d62dcc6f4c2537b40b860a5e75161d01e825d73f20fb1f7918bf1d9ff2e6",
        "brief": "sha256:0e6e1f5589a8a23c6d76a1b94522ed11c4e1d4ed93059442113a9fd61040c91f"
       },
       {
@@ -76598,7 +76598,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:544455aa55d922d6aa24729be79707f009706ce4fa6fca9f805e362b5563030d",
+       "answer": "sha256:287df3e1d4425b63c5a38fcb802cbeb748a210573a87859ba5e09a0b0cbe307a",
        "brief": "sha256:f8ca6804de3c7ff8a4ff383c4bfafea0ef96ef8391d00daae613b340eb28ba9d"
       },
       {
@@ -76626,7 +76626,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:e7785ff08325dda4d0792afdacd74e9a1a47653d5496eba2b5f82b5a894fd0f6",
+       "answer": "sha256:cee0b21f2d4e8a2d84e9e5a43e72d0dd4684cf9b183b15835625880286d10538",
        "brief": "sha256:f8ca6804de3c7ff8a4ff383c4bfafea0ef96ef8391d00daae613b340eb28ba9d"
       }
      ]
@@ -77002,7 +77002,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:6629f45fd3ea74952ffdba2206beaa3796a5aeb80f5e2afee3631371ed5745f9",
+       "answer": "sha256:6f6767a191d57ce58f2e445b35075a3f881092b37c482d2a8e1ec3173d227a78",
        "brief": "sha256:0e6e1f5589a8a23c6d76a1b94522ed11c4e1d4ed93059442113a9fd61040c91f"
       },
       {
@@ -77196,7 +77196,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:019dec4301d5d2ba5fcaecd68c6cf2c38ddb59c6778b878f99a4ad59801492bb",
+       "answer": "sha256:fb2334b121d3da4e0de95950f470219606c1eb26b9922dbd2dc4b6a93555decd",
        "brief": "sha256:80b744ff98e1086fc8072e9d088d948ebbd7ad79c5440aa9a8357d66419746ef"
       },
       {
@@ -77224,7 +77224,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:b6381e9df60bb0a98ada43bdc5fe90a712e497d2b9cc2dc9b553a5eb8b82a2e0",
+       "answer": "sha256:fc81d4c9f7ac0ca854c91a6410d7bbb785668221fd618fade4ec05655601dc9a",
        "brief": "sha256:80b744ff98e1086fc8072e9d088d948ebbd7ad79c5440aa9a8357d66419746ef"
       }
      ]
@@ -80135,7 +80135,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:89c9861efeb3fbf303c532f622f5a5c43f084a09c848f3c9d32443e07d6051fe",
+       "answer": "sha256:e930a934050dbf4d8aed112569a5e9a49937946a41ba0ae4202a6e6d9cbdf2db",
        "brief": "sha256:94a3b4276b8477e90513bccc8a88d6ffd8113a73009f6268707652800272d061"
       },
       {
@@ -80315,7 +80315,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:60f1765475811aae78bf659f69333e60f8776106b8add23bf0639b0c210c0a04",
+       "answer": "sha256:b4ccb303b6137672d3ef19b57b9e034ad82c9ac57d6c6f3b404f846c15f42529",
        "brief": "sha256:94a3b4276b8477e90513bccc8a88d6ffd8113a73009f6268707652800272d061"
       },
       {
@@ -80343,7 +80343,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:5d0769a99772f19aac59e84d20c740781a7b3b5157323245cce4211715717612",
+       "answer": "sha256:ea9bf161f288d91b5929477971f7d3ab8959ae1b8f8222a4ff864ad4c7d09add",
        "brief": "sha256:94a3b4276b8477e90513bccc8a88d6ffd8113a73009f6268707652800272d061"
       }
      ]
@@ -81041,7 +81041,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:d7d369d8b322f5644b76773015d433ab665e1f563655783730a0c2f15eb28087",
+       "answer": "sha256:c2e98239b8ae250ec64eaf0c7a4d883a2b3154aa54f0aca023e36c9936376ccc",
        "brief": "sha256:1e8996da0802320606392db4c0d7940ec3dd4c46fc7985bd6b6aed19f2aa64cb"
       },
       {
@@ -81069,7 +81069,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:c159de50a51804b11713167bb36610a1a0d73e47faf018eb244a684388d611e3",
+       "answer": "sha256:afc6005fc4e9def209c6e533ab967b0ff597224a52a813741afb2f536c915bf7",
        "brief": "sha256:1e8996da0802320606392db4c0d7940ec3dd4c46fc7985bd6b6aed19f2aa64cb"
       }
      ]
@@ -81223,7 +81223,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:4c955dc9e5fe217a6862f9ea4e2fee4db6926551d25264f9c849cf46de7ecd79",
+       "answer": "sha256:13d2ce682cdefa417fdb87a3fe561aa37429621f1c5421663e32c3172b429829",
        "brief": "sha256:94a3b4276b8477e90513bccc8a88d6ffd8113a73009f6268707652800272d061"
       },
       {
@@ -81251,7 +81251,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:70dba73bb2a7f6cd14d0139978672acacc45fef58d687d23a282ef37a8ce1d9b",
+       "answer": "sha256:e32563e33857464dba0e7a0d7a0ac46cf5caac8e2c77d6df7b04557e293e195f",
        "brief": "sha256:94a3b4276b8477e90513bccc8a88d6ffd8113a73009f6268707652800272d061"
       }
      ]
@@ -81411,7 +81411,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:d1680d9f781913e5f436eba8e519adb62a8194699749bee320b71c08b6feb1a7",
+       "answer": "sha256:6e2379fce86cfd604c79a46a8d2d263f8be338ff6cb47e9a99d4b9a5360fca85",
        "brief": "sha256:dea4d919079721dca2a186712aa202c97ba502db5eba30f874d31f700c508489"
       },
       {
@@ -81439,7 +81439,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:4199615192cf0211b790e8bc1b9e293942727173a81cfd86c265798fc1d618cd",
+       "answer": "sha256:e47fa725e3d01ca388f84258d8317a3a9071f4ad5f3ad9aa5664cd4e2cf5e038",
        "brief": "sha256:dea4d919079721dca2a186712aa202c97ba502db5eba30f874d31f700c508489"
       }
      ]
@@ -81690,7 +81690,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:faa0e87fb83a08bf8a946f889cda86353dec2d37b26f89cf1c49102f6ed3a7d2",
+       "answer": "sha256:a3aab7fc4088c22f3e83f92a2ace83a8102f7c5aa90c105a9540766e3552307a",
        "brief": "sha256:dea4d919079721dca2a186712aa202c97ba502db5eba30f874d31f700c508489"
       },
       {
@@ -81718,7 +81718,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:f881d8b39e8c40d533e31f9675857ffc70b7c5b510a1a4d4840f534238c0f469",
+       "answer": "sha256:cee1a22ff02c5ad8547d27a53fa99d2e7b5c1e5cf9fcaf2f5b072ed47c72ff2b",
        "brief": "sha256:dea4d919079721dca2a186712aa202c97ba502db5eba30f874d31f700c508489"
       }
      ]
@@ -81905,7 +81905,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:f03ffcc173172741fdbfb9ef6ff0374fc835b46092cbc7556eeb97f317899777",
+       "answer": "sha256:00e791a2975f7c6088f15edc64e7c6f6d3314b46be353a25a2c9220b7117c398",
        "brief": "sha256:22964835c12e557a347813f865aab272ef46f69e40cc29880a151a90a0af9104"
       },
       {
@@ -81933,7 +81933,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:c5931eb84b19260f7949599871c699f7cf67914c95a3f380945c466a850c31ea",
+       "answer": "sha256:876c65c88f821762b6ebc1d5517cf6976a1324efe807e621219935bc9f44fcfd",
        "brief": "sha256:22964835c12e557a347813f865aab272ef46f69e40cc29880a151a90a0af9104"
       }
      ]
@@ -82124,7 +82124,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:81d13fb7252a72cca5af1e11e2f50605cfbad0e45051004a06b66c4dbc2aab5b",
+       "answer": "sha256:ba54b62e0e51ffee343821b362a282964d364b8841542047e5befdbff262cd97",
        "brief": "sha256:dea4d919079721dca2a186712aa202c97ba502db5eba30f874d31f700c508489"
       },
       {
@@ -82152,7 +82152,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:100ce505c80654a251b1e29c17e5591b3428feceef19e7b6dd52079b19c43698",
+       "answer": "sha256:1343f5e743c4ae7c8fe9f8fa60cafe1656eb2e8af33f1526c057120047787956",
        "brief": "sha256:dea4d919079721dca2a186712aa202c97ba502db5eba30f874d31f700c508489"
       }
      ]
@@ -82276,7 +82276,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:78c0132d4b761d1eabdeb516db3c763c6bb909231145dcc6aeb25a547997a1d6",
+       "answer": "sha256:46688142668db916cc0ee6c4b4412fbdc35439fac6ffe25d32b1a877422fd162",
        "brief": "sha256:aaa049e3852551b1fa2691ab7ebbbd933c0ee40f4d08770650b43c53fc0e4a96"
       },
       {
@@ -82486,7 +82486,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:fcfcdf4aa0cf73ea0573e62e54622caf4d18b415b37bcb4faead960d748c39cf",
+       "answer": "sha256:9fb0dcc563f1918afa8c85b3676c3ccc38bfc8101bee4d1901bda19577eaf2e3",
        "brief": "sha256:07606f5876b50250c78b156ca8f8aaf90d531f6a4c129c3e93277159c5e8e00e"
       },
       {
@@ -82632,7 +82632,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:a0a5d656b485a010a452cbd08c71f06b6400b7864612a3b2ca145ac441698471",
+       "answer": "sha256:a21d1856603300b3094c366dd5935ce77a01ef61172588308a2ab40b33949cea",
        "brief": "sha256:dea4d919079721dca2a186712aa202c97ba502db5eba30f874d31f700c508489"
       },
       {
@@ -82660,7 +82660,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:ae951a11535738336cd1c751774feffc020375f09f0460fd3c4eaa6a5c981e68",
+       "answer": "sha256:a903c530db11d0af963d12228b1b75f8efdff1825dc530105b8163b2eec96ba1",
        "brief": "sha256:dea4d919079721dca2a186712aa202c97ba502db5eba30f874d31f700c508489"
       }
      ]
@@ -82783,7 +82783,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:20b228813d84da9fad2e8553fab7534ac4c76ac07df019f7b26dbb1ced202ea8",
+       "answer": "sha256:9e6b73240aac7cc30524ad67b4c2d0156d4e345b65d822d8c11eb2dca6259598",
        "brief": "sha256:a90e07ff40dedacb17e34afcfd0f34253e652bb709573dc9d25cd7246cd005a1"
       },
       {
@@ -82937,7 +82937,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:c7b8aa81aed6227de4690e229aeec205dfb9857e96178b9c20f91aa5e7c9fb2f",
+       "answer": "sha256:157f536adde8745eb6f65d7ac6dbce49f26113453c0305195d808eb9c06f9684",
        "brief": "sha256:383f5538d261bc7bab7554f5a2ffcd0bd41c96ef4d9639c0b8571ee7987741b2"
       },
       {
@@ -83101,7 +83101,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:2d96f26f0c73f6af1f7e01bd88168d222c29a8d16f579b02bc6c22e8edb015c1",
+       "answer": "sha256:d6d40872148329360deaa33fcba4fe8d2f25abbb927511ede70114ea991879e8",
        "brief": "sha256:22964835c12e557a347813f865aab272ef46f69e40cc29880a151a90a0af9104"
       },
       {
@@ -83129,7 +83129,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:a55739b14eadffca8cf7b65d8c7e24e5c49ce935c9dc309f51d55079f9e7e577",
+       "answer": "sha256:ba8fa67e9668301cdf57d80f29d787effe877ec654684f4fb79cc38dd1a35a54",
        "brief": "sha256:22964835c12e557a347813f865aab272ef46f69e40cc29880a151a90a0af9104"
       }
      ]
@@ -86847,7 +86847,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:6afad29fd2843eb2f10dedc366cd6f921a36dcf721f02e4f9b012b9c8aab3bdb",
+       "answer": "sha256:b3a4789e7fdbb66481a9a17b5e4833d1f3c04bcb3d0f32862bfc149e4f992191",
        "brief": "sha256:8a3ac01813a080113052bcf6711912744e9acbdc4eeab9bf48ef6515bf330be4"
       },
       {
@@ -87066,7 +87066,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:f48c5ed67d2b220f23e1acfabcc89c77cdb33765c556a701fd0dbbab42cc2436",
+       "answer": "sha256:88e292ecc08712456c7c21eedff590d4e3c949be0879d09d70fcdd86afd950bc",
        "brief": "sha256:367642d367c47954eca8240d644b4bdb0ae37d5fc9d887da87a71d724b31b9d7"
       },
       {
@@ -87094,7 +87094,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:9e0d5aa34388021dc0a7b1037862de09614525c7706b7cd87d9101f7107933cf",
+       "answer": "sha256:7fc08a604fc024534224470160928cec2b4fcae0d2b8a02663347740464a379e",
        "brief": "sha256:367642d367c47954eca8240d644b4bdb0ae37d5fc9d887da87a71d724b31b9d7"
       }
      ]
@@ -87418,7 +87418,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:6e35a439ca276ae4fe3c073c02d91e0dad5e932c9edecbf8297719e816498acd",
+       "answer": "sha256:f46ee82048f5ca90cf6a68ac368738dcc51d84447813cb3b414238c862da070e",
        "brief": "sha256:8a3ac01813a080113052bcf6711912744e9acbdc4eeab9bf48ef6515bf330be4"
       },
       {
@@ -87446,7 +87446,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:4cdcf3ac871803ddcd5f5c995f333c3eafd27f562e2aebcb03f696dd1b282496",
+       "answer": "sha256:f230c0961d6f512ffdbdd729c9184aca7858e80d70fe42d09221f9ef795d8407",
        "brief": "sha256:8a3ac01813a080113052bcf6711912744e9acbdc4eeab9bf48ef6515bf330be4"
       }
      ]
@@ -87580,7 +87580,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:e11c9514882ab5c71c0342e74b3e26955c8bca1f14918087e285ed48e7bed04b",
+       "answer": "sha256:52199078d350dc4d60e6539f73b1372a3bda51a9305370e4663c07e90a156065",
        "brief": "sha256:367642d367c47954eca8240d644b4bdb0ae37d5fc9d887da87a71d724b31b9d7"
       },
       {
@@ -87784,7 +87784,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:7b99905fc37a119c4e64a6725dc8c8a18974d3a5f1ade54d67ac27a27d17d5f3",
+       "answer": "sha256:449bde2940f1b1b92eab76f2d66767ddbc1854e616d767bdc3c6a0b053d647a0",
        "brief": "sha256:798a39973e38cd772c34130b798b71bf2319ddc9797a1c3a03a67ae73fc61cfe"
       },
       {
@@ -87812,7 +87812,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:97f2bebcd0aef0e712cc619592636ea3fc65e4b746064de62d3c4321598d068a",
+       "answer": "sha256:36fb361a1403117f4e348a52ba4362b508a0bdb83ca96f1096884f00309ecd72",
        "brief": "sha256:798a39973e38cd772c34130b798b71bf2319ddc9797a1c3a03a67ae73fc61cfe"
       }
      ]
@@ -87957,7 +87957,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:f6d48e57de0d89e2b78a12c680fc14ec21e9e600ff2a0c58e170e68f4d1ea924",
+       "answer": "sha256:f3b98a4fdf1c5716c8d2fee0ca2b071c030c46c3d2ed1fbb02f08e40a9499367",
        "brief": "sha256:db1808a2f0b506a2568174d38eae12de495a22942e457f656cb291b12018b19e"
       },
       {
@@ -87985,7 +87985,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:ebcb29223f106f32d5cb163448131c3c25c07f74bb7fa21028610d2ac02b6f70",
+       "answer": "sha256:4b18d700c1db62a341aeb58e609df7cf986e8a22e23fd577ac9b0e84babc15d8",
        "brief": "sha256:db1808a2f0b506a2568174d38eae12de495a22942e457f656cb291b12018b19e"
       }
      ]
@@ -88167,7 +88167,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:19b97f1f8aac9111edaed8bcecd2c2078cd2a6dd74fb8b255b28d56d2c534047",
+       "answer": "sha256:58c12c82f539ad42dcb3f044c780951ec20b3723ef15a65ce06dddbef81cb7a2",
        "brief": "sha256:f2669374408cc9ad3339dd2e7c35c39d3b562e6683cdce004edb4872c0681ca7"
       },
       {
@@ -88195,7 +88195,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:76822214f26677b2d75e1eb4ce3a11e53247213e5982c256800faba841cd2517",
+       "answer": "sha256:3559f436c718df6241f08615fb28442c4013c2c74f768aeb70735087c411793d",
        "brief": "sha256:f2669374408cc9ad3339dd2e7c35c39d3b562e6683cdce004edb4872c0681ca7"
       }
      ]
@@ -88646,7 +88646,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:a082ce184ff24419e43f77ffd1db38cc7ce65a7f4179581dafa35c4f92e2f40f",
+       "answer": "sha256:695868a7ed76c59bdc7aa4df5890bcebf1e6fbbf319e5df25dfc19e7c42ab3af",
        "brief": "sha256:db1808a2f0b506a2568174d38eae12de495a22942e457f656cb291b12018b19e"
       },
       {
@@ -88674,7 +88674,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:94a342ff4512183263daa5bd7c59f1a4e05d51a85ff9d302b76d818e8017cddc",
+       "answer": "sha256:37c5565788940f687330fa701dc0cafb89827d6689e620b09eb0368cdc566ce8",
        "brief": "sha256:db1808a2f0b506a2568174d38eae12de495a22942e457f656cb291b12018b19e"
       }
      ]
@@ -91703,7 +91703,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:e4dbc0568c3fa03f0dbbe06581023f66363de2642295d386a2b2b6771ed4f1ec",
+       "answer": "sha256:756cad3fbcb618941561f84f58bff02ce5971fc5540d88fdc0da42ae0e533260",
        "brief": "sha256:6d86d58404eefdacf3c9776e7ef47e4d0466cc6aefafbf1d758f1b1e285745a7"
       },
       {
@@ -91871,7 +91871,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:699902d0f0807a8228271b8b781853a1573eae27d6ea031c1cf7e152610da229",
+       "answer": "sha256:fa73aa83ceb5185028d47d0c4d272b0a92068a6dab91eaba9f2aa331f4a4ad7f",
        "brief": "sha256:6d86d58404eefdacf3c9776e7ef47e4d0466cc6aefafbf1d758f1b1e285745a7"
       },
       {
@@ -91899,7 +91899,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:1a43c2298a8114893aac9fc3dd2488b1e6d03d1e4432393d91e7f9693cdc3e32",
+       "answer": "sha256:1e71714aa3696dde5359d081552d3738fae844f4469eba65dabe2807775ae95c",
        "brief": "sha256:6d86d58404eefdacf3c9776e7ef47e4d0466cc6aefafbf1d758f1b1e285745a7"
       }
      ]
@@ -92017,7 +92017,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:f5ae6d1b4b69a8360ccea84cfc399c149a1c79673f389ce3a7c3393df1f4e539",
+       "answer": "sha256:c24c3faed5a80d5d5cfeaeddbdb7f7083cd3f61e1c18827c68c97c30beca7e61",
        "brief": "sha256:bf3b32e44ae7fc0935143638e848d54cc785abf1df6a239fbf310f92180a0359"
       },
       {
@@ -92045,7 +92045,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:8b552b4579da2f15ac0206bb3f704e7c7fe1851fd4a250e2bdc4cbeac3f58c14",
+       "answer": "sha256:ab43a85113fb8c73a0a140dd0bb6ce7b207555503ca7835c44b4678ddb9046ac",
        "brief": "sha256:bf3b32e44ae7fc0935143638e848d54cc785abf1df6a239fbf310f92180a0359"
       }
      ]
@@ -92586,7 +92586,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:b4899ca2068a27896e7834d05138c8485330c0e67ece7c5219948973583ef090",
+       "answer": "sha256:47dde434743273303b5d39b7ef2615578e52a61932c681e1693011d60b9d8d56",
        "brief": "sha256:6d86d58404eefdacf3c9776e7ef47e4d0466cc6aefafbf1d758f1b1e285745a7"
       },
       {
@@ -92756,7 +92756,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:813fb217dbc7f2ae5e30ddb9432d1611784d438b60367ea68321fc3c0f794d70",
+       "answer": "sha256:a189f05d227453680e7901e82f453e3fc1156f0b84845592a91f1f548b09b335",
        "brief": "sha256:6d86d58404eefdacf3c9776e7ef47e4d0466cc6aefafbf1d758f1b1e285745a7"
       },
       {
@@ -92784,7 +92784,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:05dc4ffb68392226987f8c0add382bfa3c48f4a4ffc13715b457a9e8b6eafb72",
+       "answer": "sha256:ac6afb100fe00bd4d8a23b7afcaa771dde1beae41daa91aac1de7b4e9c8d8404",
        "brief": "sha256:6d86d58404eefdacf3c9776e7ef47e4d0466cc6aefafbf1d758f1b1e285745a7"
       }
      ]
@@ -93219,7 +93219,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:987ab11c42e947ae5ad62253908d68d57797dc642df7b3186edf8623a67b6d82",
+       "answer": "sha256:1b4f7c2d67890f040f3fd345bcd06d1d1f9abc473726fa40e0fce123a976253b",
        "brief": "sha256:8396be15cd5d81a2ff452bebeb0002fdbec7ff5ca014be38075a52315215017f"
       },
       {
@@ -93247,7 +93247,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:226b8cb88e922bfb4e3f8457decef0d57d27083e2b2fd7db0ef008b60a3ad854",
+       "answer": "sha256:b7b28ce768d726c3a0c4e208d714188668fc75de687a04110d9aeee94eb07368",
        "brief": "sha256:8396be15cd5d81a2ff452bebeb0002fdbec7ff5ca014be38075a52315215017f"
       }
      ]
@@ -93415,7 +93415,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:9a9861d6948961b468c94bd905a38b2693ace9cd88cc404a2cb5d2298e6c3d88",
+       "answer": "sha256:d86588024fd018dc7907097ef57c42b5013320a92259a498b599e5cd99bad74b",
        "brief": "sha256:8396be15cd5d81a2ff452bebeb0002fdbec7ff5ca014be38075a52315215017f"
       },
       {
@@ -93443,7 +93443,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:171dd669431465e078c7317882d780cef620ca69dfa6be7fdea17fe8b21d54c9",
+       "answer": "sha256:ea465798a6ef7767c89d36fefebe95f68b28458aca2ca0eae160faefb645c525",
        "brief": "sha256:8396be15cd5d81a2ff452bebeb0002fdbec7ff5ca014be38075a52315215017f"
       }
      ]
@@ -94099,7 +94099,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:0aac717700d324ccc31b424e270fc31a5bb6caebe00009c777010b39f53b9e1a",
+       "answer": "sha256:d56d772dd2b8be933834bdb0c3a43bb4e6a590bf71157e8c5e8cf9bb1b502024",
        "brief": "sha256:8396be15cd5d81a2ff452bebeb0002fdbec7ff5ca014be38075a52315215017f"
       },
       {
@@ -94127,7 +94127,7 @@
       {
        "text": "Before [12] and after [2,2] then [0].",
        "reasoning": "r",
-       "answer": "sha256:876a53a86a76f1c4d03a49010c52027acad65f3baf173327aec70bbf366a0442",
+       "answer": "sha256:9fb2fe97ec140fe5ff597380b76d47333b6b053fe6386e09f26e28c48cedb4f2",
        "brief": "sha256:8396be15cd5d81a2ff452bebeb0002fdbec7ff5ca014be38075a52315215017f"
       }
      ]
@@ -94334,7 +94334,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:9d9605b19f1ee6139d0846aa723b625dd61eb7bd0c7ecf533220fa983c6fec4b",
+       "answer": "sha256:182e5209f062358f5de60196968913774be970faa5f34de637ad6123c80c5795",
        "brief": "sha256:2b3d76316c09130ddf62d25ac5800809e09ff4d0a4aefa8cbec47f0fec7a9343"
       },
       {
@@ -94492,7 +94492,7 @@
       {
        "text": "The answer, as the book tells it [2]. It goes on [1, 3] and again [1] [42].\n\n**Why** it matters [3].",
        "reasoning": "",
-       "answer": "sha256:5d6df9d8d794c40e3701c9654b37a57015c69ad8485f1e0c44f43e39aeda4e9f",
+       "answer": "sha256:cf01d1c8a34d4f5247e5873114789ab26f4baba536db6115b2c26cf569c492d1",
        "brief": "sha256:6d86d58404eefdacf3c9776e7ef47e4d0466cc6aefafbf1d758f1b1e285745a7"
       },
       {
@@ -94520,7 +94520,7 @@
       {
        "text": "Only [1]",
        "reasoning": "r",
-       "answer": "sha256:0a67c10d1ac54577e2f939eab504c7b913fc92b9bf43f5fc6f02f0d97daf9379",
+       "answer": "sha256:7da50a5c1a051e11604842584a57581522dd09c3e97027c8f1964e879a6632a4",
        "brief": "sha256:6d86d58404eefdacf3c9776e7ef47e4d0466cc6aefafbf1d758f1b1e285745a7"
       }
      ]
