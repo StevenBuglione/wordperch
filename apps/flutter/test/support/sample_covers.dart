@@ -9,9 +9,32 @@ typedef Painted = void Function(Canvas canvas, math.Random dice);
 
 const _size = Size(600, 900);
 const _words = [
-  'harbour', 'the', 'lantern', 'of', 'a', 'winter', 'stone', 'and', 'river',
-  'under', 'she', 'letters', 'north', 'in', 'evening', 'garden', 'was', 'to',
-  'quiet', 'glass', 'mountain', 'he', 'had', 'field', 'salt', 'orchard', //
+  'harbour',
+  'the',
+  'lantern',
+  'of',
+  'a',
+  'winter',
+  'stone',
+  'and',
+  'river',
+  'under',
+  'she',
+  'letters',
+  'north',
+  'in',
+  'evening',
+  'garden',
+  'was',
+  'to',
+  'quiet',
+  'glass',
+  'mountain',
+  'he',
+  'had',
+  'field',
+  'salt',
+  'orchard',
 ];
 
 abstract final class SampleCovers {
@@ -76,7 +99,14 @@ abstract final class SampleCovers {
       final (scale, lift) = how == 'pale' ? (.22, 198.0) : (1.0, 0.0);
       final row = [.3 * scale, .59 * scale, .11 * scale, 0.0, lift];
       paint.colorFilter = ColorFilter.matrix([
-        ...row, ...row, ...row, 0, 0, 0, 1, 0, //
+        ...row,
+        ...row,
+        ...row,
+        0,
+        0,
+        0,
+        1,
+        0,
       ]);
     }
     final to = Offset.zero & _size;
