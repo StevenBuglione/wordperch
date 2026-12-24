@@ -121,7 +121,7 @@ class PageLayout {
           geometry.bottom >= geometry.position(offset) + size.height * 1.5) {
         return true;
       }
-      geometry._extend();
+      geometry.extend();
     } else {
       if (_breaks.last > offset || _breaks.last == source.length) return true;
       _breaks.add(_next(_breaks.last));
@@ -346,7 +346,9 @@ class ChapterGeometry {
   bool get complete =>
       _parts.isNotEmpty && _parts.last.end == layout.source.length;
   double get bottom => _parts.lastOrNull?.bottom ?? 0;
-  void _extend() {
+  int get count => _parts.length;
+
+  void extend() {
     final start = _parts.lastOrNull?.end ?? 0;
     final page = layout.page(start);
     final lead = layout.leadOf(start), base = bottom + lead;
@@ -357,14 +359,14 @@ class ChapterGeometry {
   ChapterPart? part(int index) {
     if (index < 0) return null;
     while (_parts.length <= index && !complete) {
-      _extend();
+      extend();
     }
     return index < _parts.length ? _parts[index] : null;
   }
 
   int indexAt(int offset) {
     while (!complete && (_parts.isEmpty || _parts.last.end <= offset)) {
-      _extend();
+      extend();
     }
     return _parts
         .lastIndexWhere((v) => v.start <= offset)
@@ -411,7 +413,7 @@ class ChapterGeometry {
   ReadRange visible(double start, double height) {
     final end = start + height;
     while (!complete && bottom <= end) {
-      _extend();
+      extend();
     }
     final first = _floor((v) => v.top <= start + .5) - 1;
     final after = _floor((v) => v.top < end - .5);

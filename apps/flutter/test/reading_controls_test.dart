@@ -2,7 +2,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wordperch_playground/reader/chapter_scroll.dart';
+import 'package:wordperch_playground/reader/book_scroll.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/ui/clear_top.dart';
@@ -263,7 +263,7 @@ void main() {
     tester,
   ) async {
     await _Reading.open(tester, 'scroll', (reading) async {
-      expect(find.byType(ChapterScroll), findsOneWidget);
+      expect(find.byType(BookScroll), findsOneWidget);
       await tester.tap(_named('More').hitTestable());
       await reading.tour.settle();
       await tester.tap(_named('Themes & Settings').hitTestable());

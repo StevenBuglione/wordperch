@@ -39,3 +39,11 @@ int outlineAt(List<OutlineEntry> entries, int section, int offset) {
 bool _after(OutlineEntry entry, int section, int offset) =>
     entry.section > section ||
     entry.section == section && entry.offset > offset;
+
+final _numbered = RegExp(
+  r'^(chapter|cap[ií]tulo|part|parte|book|libro)\b|^(\d+|[ivxlc]+)\s*[.:)–—-]',
+  caseSensitive: false,
+);
+
+bool saysItsNumber(String name, int number) =>
+    _numbered.hasMatch(name) || RegExp('\\b$number\\b').hasMatch(name);

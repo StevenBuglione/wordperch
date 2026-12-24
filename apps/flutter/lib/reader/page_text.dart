@@ -1,14 +1,36 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/text_anchor.dart';
-import '../ui/adaptive.dart';
 import 'chapter_surface.dart';
+import 'components.dart';
+import 'i18n/language.dart';
 import 'page_layout.dart';
 import 'paragraph_run.dart';
 import 'passage_tools.dart';
 import 'reading_session.dart';
+
+Future<void> copyPassage(
+  BuildContext context,
+  String source,
+  ReadRange? picked,
+  int from,
+  int to,
+) async {
+  if (picked == null || picked.start < from || picked.end > to) return;
+  if (!validOffsets(source, picked.start, picked.end)) return;
+  try {
+    await Clipboard.setData(
+      ClipboardData(text: source.substring(picked.start, picked.end)),
+    );
+  } on PlatformException {
+    if (context.mounted) {
+      toast(context, context.words.clientSelectTheTextToCopyIt);
+    }
+  }
+}
 
 class PageWriting {
   const PageWriting({
@@ -27,6 +49,20 @@ class PageWriting {
   final ValueChanged<TextSelection> selected;
   final List<PassageAction> Function(TextSelection selection) actions;
   final Future<void> Function(int from, int to) copy;
+
+  PageWriting elsewhere(VoidCallback adopt) => PageWriting(
+    question: null,
+    ink: ink,
+    selecting: false,
+    tapped: tapped,
+    selected: (selection) {
+      if (selection.isCollapsed) return;
+      adopt();
+      selected(selection);
+    },
+    actions: actions,
+    copy: copy,
+  );
 }
 
 class PageText extends StatelessWidget {
@@ -38,6 +74,7 @@ class PageText extends StatelessWidget {
     this.base = 0,
     this.href,
     this.writing,
+    this.named,
     super.key,
   });
   final ReadingSession r;
@@ -45,6 +82,7 @@ class PageText extends StatelessWidget {
   final int start, end, base;
   final String? href;
   final PageWriting? writing;
+  final Map<CustomSemanticsAction, VoidCallback>? named;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -67,6 +105,7 @@ class PageText extends StatelessWidget {
     final visual = layout.run(from, to), held = writing;
     final readable = Semantics(
       container: true,
+      customSemanticsActions: named,
       hint: layout.markup?.highlighted(
         from,
         to,

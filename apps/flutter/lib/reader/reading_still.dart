@@ -50,7 +50,7 @@ class ReadingStill extends StatefulWidget {
             : pageHeadingHeight(context)) -
         pageBottomInset(
           context,
-          paged: chapter.look.paged,
+          paged: pagesTurn(context, chapter.look),
           safeBottom: viewport.padding.bottom,
         );
     final r = ReadingSession.still(session.api, session.reader.id, chapter);

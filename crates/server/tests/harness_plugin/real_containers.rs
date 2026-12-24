@@ -15,8 +15,8 @@ use wordperch_agents::runtime::{AgentRuntime, ImageBuild, Installation};
 use wordperch_agents::service::Engines;
 use wordperch_agents::sha256;
 use wordperch_agents::tar::TarEntry;
-use wordperch_intelligence::providers::plugged::{PluggedProvider, Times};
-use wordperch_intelligence::providers::{AccountProvider as _, Draft};
+use wordperch_providers::plugged::{PluggedProvider, Times};
+use wordperch_providers::{AccountProvider as _, Draft};
 use wordperch_signals::Trace;
 use wordperch_signals::pace::Pace;
 

@@ -14,6 +14,7 @@ import '../focus/palette.dart';
 import '../focus/profile.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../page_room.dart';
 import '../page_tone.dart';
 import '../reading_session.dart';
 import 'controls.dart';
@@ -285,7 +286,7 @@ class _ThemesSheetState extends State<ThemesSheet> {
   }
 
   Widget _turn(BuildContext context) {
-    final w = context.words, now = edit.look.turn;
+    final w = context.words, now = pageTurnOf(context, edit.look);
     String name(PageTurn turn) => switch (turn) {
       PageTurn.slide => w.readerTurnSlide,
       PageTurn.curl => w.readerTurnCurl,

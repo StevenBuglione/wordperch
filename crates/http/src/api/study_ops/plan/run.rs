@@ -10,11 +10,11 @@ use wordperch_intelligence_api::study::operations::Ticket as _;
 use wordperch_intelligence_api::study::store::StoreCalls as _;
 
 use rusqlite::Connection;
-use wordperch_intelligence_api::providers::task as gate_task;
 use wordperch_intelligence_api::rules::ask::study_sources;
 use wordperch_intelligence_api::rules::study::{Progress, StudyDraft, StudyHistory, StudyPage, build_study_page};
 use wordperch_intelligence_api::study::compose;
 use wordperch_intelligence_api::tasks::problems::UNUSABLE;
+use wordperch_providers_api::task as gate_task;
 
 use wordperch_store::{Error, Result, now};
 
