@@ -1,19 +1,38 @@
+use workspace_hack as _;
+
 pub mod accounts;
+pub mod catalog;
 pub mod codes;
 pub mod codex;
+#[cfg(feature = "contract")]
+pub mod contract;
+pub mod gate;
 pub mod readers;
 pub mod routes;
 pub mod task;
 pub mod turns;
+pub mod why;
 
 use std::borrow::Cow;
 use std::future::Future;
 use std::pin::Pin;
 
+use wordperch_core::db::Db;
+
 pub use codes::code;
 
 pub type Text = Cow<'static, str>;
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+pub const READER_PAYS: &str = "program-account";
+pub const OWNER_PAYS: &str = "program-shared";
+
+pub trait Hosts<D: Db>: Sized + Send + Sync + 'static {
+    type Accounts: accounts::Accounts<D, Self>;
+    type AccountRoute: routes::AccountRoute<D, Self> + gate::Account<D>;
+    type CodexProvider: codex::CodexProvider<D, Self>;
+    type ReaderProviders: readers::ReaderProviders<D, Self>;
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Disconnection {
@@ -45,7 +64,7 @@ pub trait AccountProvider: Send + Sync {
         &'a self,
         _reader: &'a str,
         _reference: &'a str,
-    ) -> BoxFuture<'a, Result<Option<crate::gate::Usage>, Failure>> {
+    ) -> BoxFuture<'a, Result<Option<gate::Usage>, Failure>> {
         Box::pin(async { Ok(None) })
     }
 }

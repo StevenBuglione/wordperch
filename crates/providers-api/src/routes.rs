@@ -11,12 +11,16 @@ use std::future::Future;
 use std::sync::Arc;
 use wordperch_core::db::Db;
 
-pub trait AccountRoute<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
-    fn entry(&self) -> &crate::accounts::Entry<D, I>;
+pub const ACCOUNT_PREFIX: &str = "account:";
+
+pub trait AccountRoute<D: Db, P: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
+    fn entry(&self) -> &crate::accounts::Entry<D, P>;
     fn chooses_model(&self) -> bool;
+    fn model(&self) -> &str;
+    fn accepts(&self, reader: &str, model: &str) -> bool;
     fn id(&self) -> &str;
     fn choice_id(&self) -> String;
-    fn connections(&self) -> &Arc<I::ReaderProviders>;
+    fn connections(&self) -> &Arc<P::ReaderProviders>;
     fn declaration(&self) -> &Declaration;
     fn tasks(&self) -> Vec<String>;
     fn learn_models(&self, reader: &str) -> impl Future<Output = ()> + Send;

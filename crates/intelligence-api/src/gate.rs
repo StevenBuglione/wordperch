@@ -1,36 +1,14 @@
 use crate::Hosts;
-use crate::tasks::model::TaskProvider;
 use crate::tasks::store::Link;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use wordperch_core::db::Db;
-use wordperch_providers_api::task::{TaskRequest, TaskResult};
+pub use wordperch_providers_api::gate::{Account, Outcome, Receipt, Route, Usage};
 pub mod ledger;
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Usage {
-    pub input_units: Option<i64>,
-    pub output_units: Option<i64>,
-    pub cost: Option<i64>,
-    pub currency: Option<String>,
-    pub estimated: bool,
-    pub reference: Option<String>,
-    pub model: Option<String>,
-}
 
 pub const DAY: i64 = 86_400;
 pub const MONTH: i64 = 30 * DAY;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Route {
-    pub id: String,
-    pub charge: String,
-    pub paid: bool,
-    pub free_terms: bool,
-    pub provider: TaskProvider,
-    pub recipient: String,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Choice {
@@ -75,21 +53,7 @@ pub fn run_refusal(account: Option<&str>) -> &'static str {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Outcome {
-    Finished(Usage),
-    Rejected(Usage),
-    Reconciled(Usage),
-    Refused,
-    Unsent,
-    Unknown,
-}
-
-pub trait Receipt<D: Db, I: Hosts<D>>: Send + Sync {
-    fn sending(&self) -> Pin<Box<dyn Future<Output = Result<(), D::Failure>> + Send + '_>>;
-    fn ceiling(&self) -> Option<i64>;
-    fn reference(&self, id: &str);
-    fn settle(&self, outcome: Outcome);
+pub trait Held<D: Db, I: Hosts<D>>: Receipt<D> {
     fn task(&self) -> &Arc<I::Handle>;
 }
 
@@ -100,15 +64,6 @@ pub trait Library<D: Db>: Send + Sync {
         book: &'a str,
     ) -> Pin<Box<dyn Future<Output = Result<String, D::Failure>> + Send + 'a>>;
     fn evidence(&self, db: &D::Conn) -> Result<(), D::Failure>;
-}
-
-pub trait Account<D: Db, I: Hosts<D>>: Send + Sync {
-    fn run<'a>(
-        &'a self,
-        reader: &'a str,
-        request: TaskRequest,
-        receipt: &'a dyn Receipt<D, I>,
-    ) -> Pin<Box<dyn Future<Output = Result<TaskResult, D::Failure>> + Send + 'a>>;
 }
 
 pub struct Gated<'a, D: Db, I: Hosts<D>> {

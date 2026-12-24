@@ -4,7 +4,7 @@ use std::sync::Arc;
 use wordperch_core::db::Db;
 use wordperch_voice_api::VoiceAgent;
 
-pub trait Accounts<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
+pub trait Accounts<D: Db, P: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
     fn voices(&self) -> impl Future<Output = Vec<Arc<dyn VoiceAgent>>> + Send;
     fn owner_voices(&self) -> Result<Vec<OwnerVoice>, D::Failure>;
     fn allow_owner_voice(&self, id: &str, reader: &str, agreed: &str) -> Result<(), D::Failure>;
@@ -18,9 +18,9 @@ pub trait Accounts<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 
         version: &str,
         choice: bool,
     ) -> Result<(), D::Failure>;
-    fn entries(&self) -> Result<Vec<Entry<D, I>>, D::Failure>;
-    fn routes(&self) -> Result<Vec<Arc<I::AccountRoute>>, D::Failure>;
-    fn get(&self, id: &str) -> Result<Entry<D, I>, D::Failure>;
+    fn entries(&self) -> Result<Vec<Entry<D, P>>, D::Failure>;
+    fn routes(&self) -> Result<Vec<Arc<P::AccountRoute>>, D::Failure>;
+    fn get(&self, id: &str) -> Result<Entry<D, P>, D::Failure>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,11 +56,11 @@ pub struct Asked {
 
 pub type NotForFn = Arc<dyn Fn(&str) -> Option<&'static str> + Send + Sync>;
 
-pub struct Entry<D: Db, I: Hosts<D>> {
+pub struct Entry<D: Db, P: Hosts<D>> {
     pub id: Text,
     pub label: Text,
     pub domain: Text,
-    pub connections: Arc<I::ReaderProviders>,
+    pub connections: Arc<P::ReaderProviders>,
     pub method: &'static str,
     pub slot: Option<wordperch_accounts_api::vault::Slot>,
     pub not_for: NotForFn,
@@ -69,7 +69,7 @@ pub struct Entry<D: Db, I: Hosts<D>> {
     pub data_handling: Option<Text>,
 }
 
-impl<D: Db, I: Hosts<D>> Clone for Entry<D, I> {
+impl<D: Db, P: Hosts<D>> Clone for Entry<D, P> {
     fn clone(&self) -> Self {
         Self {
             id: self.id.clone(),
@@ -86,7 +86,7 @@ impl<D: Db, I: Hosts<D>> Clone for Entry<D, I> {
     }
 }
 
-impl<D: Db, I: Hosts<D>> std::fmt::Debug for Entry<D, I> {
+impl<D: Db, P: Hosts<D>> std::fmt::Debug for Entry<D, P> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "Entry({})", self.id)
     }

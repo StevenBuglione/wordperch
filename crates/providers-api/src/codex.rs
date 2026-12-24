@@ -24,7 +24,7 @@ impl Default for Times {
     }
 }
 
-pub trait CodexProvider<D: Db, I: Hosts<D>>: Clone + Send + Sync + Sized + std::fmt::Debug + 'static {
+pub trait CodexProvider<D: Db, P: Hosts<D>>: Clone + Send + Sync + Sized + std::fmt::Debug + 'static {
     fn status<'a>(
         &'a self,
         reader: &'a str,

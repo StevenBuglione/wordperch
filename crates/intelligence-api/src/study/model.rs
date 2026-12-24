@@ -52,7 +52,7 @@ pub fn lines(items: Vec<StudyItem>) -> StudyDraft {
 pub trait ModelCalls<D: Db, I: Hosts<D>> {
     fn written<C: Config<D>>(
         gated: &Gated<'_, D, I>,
-        account: &dyn Account<D, I>,
+        account: &dyn Account<D>,
         call: Call,
         task: TaskRequest,
     ) -> impl Future<Output = Result<StudyDraft, D::Failure>> + Send;

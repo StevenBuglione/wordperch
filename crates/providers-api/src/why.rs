@@ -74,7 +74,7 @@ pub fn why(failure: &Failure) -> Why {
     }
 }
 
-pub(super) fn note(failure: &Failure) {
+pub fn note(failure: &Failure) {
     if let Some(trace) = current() {
         trace.because(why(failure));
     }

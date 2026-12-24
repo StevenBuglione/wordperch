@@ -50,7 +50,7 @@ pub enum Agreement {
     Given,
 }
 
-pub trait ReaderProviders<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
+pub trait ReaderProviders<D: Db, P: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
     fn declaration(&self) -> &Declaration;
     fn disclosure(&self) -> Option<&Disclosure>;
     fn agreement(&self, reader: &str) -> Result<Agreement, D::Failure>;

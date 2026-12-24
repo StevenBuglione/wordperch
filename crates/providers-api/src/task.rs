@@ -8,6 +8,7 @@ use super::turns::{TURN_SECONDS, ToolFn, Turn as ToolTurn};
 use super::{Failure, Problem};
 use crate::gate::Usage;
 
+pub const KNOWN: &str = "What the reader's chats about this book already settled";
 const AFTER_THE_TURN: u64 = 15;
 
 pub type TextFn = Arc<dyn Fn(&str) + Send + Sync>;
