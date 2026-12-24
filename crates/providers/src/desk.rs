@@ -5,11 +5,10 @@ use wordperch_agents::bridge::{Bridges, PORT};
 use wordperch_agents::host::NO_ENGINE;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_harness_api::{ToolServer, Tools};
-use wordperch_providers_api::turns::{SERVER, ToolFn, Turn, Turns, Used};
+use wordperch_providers_api::turns::{SERVER, ToolFn, Turn, Turns, Used, short};
 
 use super::task::TaskRequest;
 use wordperch_intelligence_api::tasks::model::Part;
-use wordperch_intelligence_api::tasks::store::short;
 use wordperch_intelligence_api::tasks::wire::{Mode, text};
 
 #[derive(Clone)]

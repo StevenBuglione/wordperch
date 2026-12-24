@@ -8,7 +8,7 @@ use wordperch_voice_api::{
     Talking, VoiceAgent, VoiceFormat,
 };
 
-use crate::Intelligence;
+use crate::Providers;
 use crate::harness::Talk;
 
 pub const SERVER: &str = "server";
@@ -130,7 +130,7 @@ fn about(id: &str, name: String, destination: String, kept: Option<String>, paye
     }
 }
 
-impl Connect for Intelligence {
+impl Connect for Providers {
     fn connect(chosen: &Chosen, key: Option<&str>, format: &VoiceFormat) -> Result<Arc<dyn VoiceAgent>, String> {
         let service = Service::new(&Entered {
             address: &chosen.address,

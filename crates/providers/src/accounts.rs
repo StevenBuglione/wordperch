@@ -16,7 +16,8 @@ use super::readers::{ExplainFn, OperatorFn, PrecheckFn, ReaderProviders};
 use super::router::{self, AeadFn, Decimal, OpenRouter, Retention, RouterRoute};
 use super::routes::{self, AccountRoute};
 use super::{Failure, Problem, Text};
-use crate::settings::{self, ReaderOpenCode};
+use crate::settings::{self, ReaderOpenCode, Settings};
+use wordperch_intelligence_api::preferences::Preferences;
 
 mod questions;
 mod voices;
@@ -41,6 +42,7 @@ pub struct Wiring {
     pub openrouter_api: String,
     pub relay: ImageFn,
     pub keys: super::keys::Keys,
+    pub settings: Settings,
 }
 
 impl std::fmt::Debug for Wiring {
@@ -49,20 +51,20 @@ impl std::fmt::Debug for Wiring {
     }
 }
 
-fn permitted(db: &rusqlite::Connection, all: Vec<Entry>) -> wordperch_store::Result<Vec<Entry>> {
+fn permitted(settings: Settings, db: &rusqlite::Connection, all: Vec<Entry>) -> wordperch_store::Result<Vec<Entry>> {
     let mut kept = Vec::new();
     for entry in all {
-        if allowed(db, &entry.id)? {
+        if allowed(settings, db, &entry.id)? {
             kept.push(entry);
         }
     }
     Ok(kept)
 }
 
-pub fn allowed(db: &rusqlite::Connection, id: &str) -> wordperch_store::Result<bool> {
+pub fn allowed(settings: Settings, db: &rusqlite::Connection, id: &str) -> wordperch_store::Result<bool> {
     Ok(match id {
-        "claude" => settings::value(db, "ai.claude_readers")?.as_deref() == Some("true"),
-        "codex" => settings::codex_operator(db)?.is_some(),
+        "claude" => (settings.claude_readers)(db)?,
+        "codex" => (settings.codex_operator)(db)?.is_some(),
         _ => true,
     })
 }
@@ -176,16 +178,17 @@ pub fn codex(wiring: &Wiring) -> Entry {
 }
 
 fn codex_entry(wiring: &Wiring) -> (Entry, CodexProvider) {
-    let vault = Vault::new(Arc::clone(&wiring.store), Arc::clone(&wiring.aead), wiring.keys);
+    let vault = Vault::new(
+        Arc::clone(&wiring.store),
+        Arc::clone(&wiring.aead),
+        wiring.keys,
+        wiring.settings,
+    );
     let provider = CodexProvider::new(wiring.hosting.clone(), vault, None, super::codex::Times::default());
     let store = Arc::clone(&wiring.store);
-    let operator: OperatorFn = Arc::new(move |reader: &str| {
-        store
-            .read(settings::codex_operator)
-            .ok()
-            .flatten()
-            .is_some_and(|o| o == reader)
-    });
+    let kept = wiring.settings.codex_operator;
+    let operator: OperatorFn =
+        Arc::new(move |reader: &str| store.read(kept).ok().flatten().is_some_and(|o| o == reader));
     let check = Arc::clone(&operator);
     let connections = ReaderProviders::new(Arc::new(provider.clone()))
         .operator(operator)
@@ -270,6 +273,7 @@ pub fn readers_open_code(wiring: &Wiring, named: Option<&RouterRoute>) -> Entry 
         api: wiring.openrouter_api.clone(),
         named: named.cloned(),
         store: Arc::clone(&wiring.store),
+        settings: wiring.settings,
     };
     let first = routes.owner().free_model;
     let first = if settings::is_free_model(&first) {
@@ -315,10 +319,7 @@ pub fn readers_open_code(wiring: &Wiring, named: Option<&RouterRoute>) -> Entry 
     }
 }
 
-fn refusal(
-    owner: &ReaderOpenCode,
-    preferences: &wordperch_intelligence_api::preferences::Preferences,
-) -> Option<&'static str> {
+fn refusal(owner: &ReaderOpenCode, preferences: &Preferences) -> Option<&'static str> {
     if !preferences.open_router_free_only {
         None
     } else if preferences.open_router_free_accepted_at.is_none() {
@@ -330,10 +331,7 @@ fn refusal(
     }
 }
 
-fn free_model_for(
-    owner: &ReaderOpenCode,
-    preferences: &wordperch_intelligence_api::preferences::Preferences,
-) -> Option<String> {
+fn free_model_for(owner: &ReaderOpenCode, preferences: &Preferences) -> Option<String> {
     if !preferences.open_router_free_only {
         return None;
     }
@@ -350,6 +348,7 @@ struct Routes {
     api: String,
     named: Option<RouterRoute>,
     store: Arc<Store>,
+    settings: Settings,
 }
 
 impl Routes {
@@ -360,21 +359,21 @@ impl Routes {
                 free_model: route.model.clone(),
                 fixed: true,
             },
-            None => self.store.read(settings::reader_open_code).unwrap_or(ReaderOpenCode {
-                on: false,
-                free_model: settings::DEFAULT_FREE_MODEL.to_owned(),
-                fixed: false,
-            }),
+            None => self
+                .store
+                .read(self.settings.reader_open_code)
+                .unwrap_or(ReaderOpenCode {
+                    on: false,
+                    free_model: settings::DEFAULT_FREE_MODEL.to_owned(),
+                    fixed: false,
+                }),
         }
     }
 
-    fn preferences(&self, reader: &str) -> wordperch_intelligence_api::preferences::Preferences {
+    fn preferences(&self, reader: &str) -> Preferences {
         self.store
-            .read(|db| wordperch_intelligence_api::preferences::read(db, reader))
-            .map_or_else(
-                |_| wordperch_intelligence_api::preferences::Preferences::default(),
-                |stored| stored.settings,
-            )
+            .read(|db| (self.settings.preferences)(db, reader))
+            .map_or_else(|_| Preferences::default(), |stored| stored.settings)
     }
 
     fn router(&self, route: RouterRoute, free_only: bool) -> OpenRouter {
@@ -528,7 +527,7 @@ impl Accounts {
         if self.lists_openrouter || !self.connected("openrouter") {
             return Ok(entries);
         }
-        let choice = self.wiring.store.read(settings::reader_open_code)?;
+        let choice = self.wiring.store.read(self.wiring.settings.reader_open_code)?;
         let mut owner = self.owner.lock().unwrap_or_else(PoisonError::into_inner);
         let fresh = owner.as_ref().is_none_or(|(held, _)| *held != choice);
         if fresh {
@@ -542,7 +541,12 @@ impl Accounts {
 
     pub fn entries(&self) -> wordperch_store::Result<Vec<Entry>> {
         let all = self.all()?;
-        self.wiring.store.read(|db| permitted(db, all))
+        self.wiring.store.read(|db| permitted(self.wiring.settings, db, all))
+    }
+
+    fn free_model(&self) -> wordperch_store::Result<String> {
+        let chosen = self.wiring.store.read(self.wiring.settings.reader_open_code)?;
+        Ok(chosen.free_model)
     }
 
     pub fn routes(&self) -> wordperch_store::Result<Vec<Arc<AccountRoute>>> {
@@ -560,7 +564,7 @@ impl Accounts {
                 "openrouter" => {
                     let model = match &self.named {
                         Some(model) => model.clone(),
-                        None => self.wiring.store.read(settings::reader_open_code)?.free_model,
+                        None => self.free_model()?,
                     };
                     routes::open_router(entry, model)
                 }

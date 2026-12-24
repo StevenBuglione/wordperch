@@ -6,8 +6,8 @@ use tokio::task::JoinHandle;
 use wordperch_harness_api::{Conversation, Failure, Input, Loaded, Operation, Outcome, Output, Problem};
 use wordperch_voice_api::{Line, VoiceFormat};
 
-use super::why::note;
 use super::{Program, Running};
+use wordperch_providers_api::why::note;
 
 const WORDS: usize = 64;
 const ANSWERS: usize = 32;

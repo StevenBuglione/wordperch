@@ -59,7 +59,7 @@ impl Accounts {
         self.wiring.store.write(|tx| {
             let owner = match settings::program_voice(tx, id)? {
                 Some(owner) => Some(owner),
-                None => settings::codex_operator(tx)?,
+                None => (self.wiring.settings.codex_operator)(tx)?,
             };
             if owner.is_some_and(|owner| owner != reader) {
                 return Err(Error::Failure(OWNER_ONLY));

@@ -24,8 +24,7 @@ pub use supply::{recipe, supplied};
 use rooms::Rooms;
 use sandbox::Sandbox;
 
-pub const READER_PAYS: &str = "program-account";
-pub const OWNER_PAYS: &str = "program-shared";
+pub use wordperch_providers_api::{OWNER_PAYS, READER_PAYS};
 
 #[derive(Debug, Clone, Copy)]
 pub struct Times {

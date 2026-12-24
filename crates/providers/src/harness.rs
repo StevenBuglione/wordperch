@@ -2,7 +2,6 @@ mod answer;
 mod listening;
 mod socket;
 mod talk;
-mod why;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -20,7 +19,7 @@ use crate::lines::{Lines, Stop};
 pub use answer::{Answer, Listener, Quiet, account, answer, listed};
 pub use listening::Listening;
 pub use talk::Talk;
-pub use why::{form, supply, warn_of_the_image, why};
+pub use wordperch_providers_api::why::{form, supply, warn_of_the_image, why};
 
 pub const MOST_LINE: usize = 1 << 20;
 const WAITING: usize = 64;

@@ -5,8 +5,8 @@ use wordperch_harness_api::{
     AccountState, Failure, Input, Loaded, Model, Operation, Outcome, Output, Problem, Task, Usage,
 };
 
-use super::why::note;
 use super::{Program, Running};
+use wordperch_providers_api::why::note;
 
 const MOST_OUTPUT: usize = 4 << 20;
 const LOOK: Duration = Duration::from_millis(200);

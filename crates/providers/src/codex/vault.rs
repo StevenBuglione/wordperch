@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use super::super::keys::Keys;
+use crate::settings::Settings;
 use wordperch_accounts_api::vault::CODEX;
 use wordperch_crypto::tink::Aead;
 use wordperch_store::Store;
@@ -15,6 +16,7 @@ pub struct Vault {
     store: Arc<Store>,
     aead: AeadFn,
     keys: Keys,
+    settings: Settings,
 }
 
 impl std::fmt::Debug for Vault {
@@ -33,8 +35,13 @@ fn reason(error: &Error) -> String {
 }
 
 impl Vault {
-    pub fn new(store: Arc<Store>, aead: AeadFn, keys: Keys) -> Self {
-        Self { store, aead, keys }
+    pub fn new(store: Arc<Store>, aead: AeadFn, keys: Keys, settings: Settings) -> Self {
+        Self {
+            store,
+            aead,
+            keys,
+            settings,
+        }
     }
 
     async fn blocking<T: Send + 'static>(
@@ -129,7 +136,8 @@ impl Vault {
 
     pub(super) async fn voice(&self, reader: &str) -> Result<Option<Refusal>, Error> {
         let reader = reader.to_owned();
-        self.blocking(move |store, _| store.read(|db| super::voice::refusal(db, &reader)))
+        let settings = self.settings;
+        self.blocking(move |store, _| store.read(|db| super::voice::refusal(settings, db, &reader)))
             .await
     }
 

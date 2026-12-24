@@ -1,3 +1,5 @@
+use workspace_hack as _;
+
 pub mod accounts;
 pub mod agreements;
 pub mod check;
@@ -5,6 +7,7 @@ pub mod claude;
 pub mod codex;
 pub mod desk;
 pub mod formats;
+pub mod harness;
 pub mod hosting;
 pub mod keys;
 pub mod lines;
@@ -12,11 +15,15 @@ pub mod opencode;
 mod pattern;
 pub mod plans;
 pub mod plugged;
+mod ports;
 pub mod questions;
 pub mod readers;
+pub mod remote;
 pub mod router;
 pub mod routes;
+pub mod settings;
 mod turn_taking;
+pub mod wiring;
 
 pub use wordperch_providers_api::task;
 
@@ -28,6 +35,9 @@ pub use wordperch_providers_api::code;
 pub use wordperch_providers_api::{AccountProvider, BoxFuture, Disconnection, SignIn};
 pub use wordperch_providers_api::{AccountStatus, Surface};
 pub use wordperch_providers_api::{Declaration, Text};
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Providers;
 
 pub(crate) fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write as _;

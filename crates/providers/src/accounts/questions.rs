@@ -25,7 +25,7 @@ impl Accounts {
         self.wiring.store.read(|db| {
             let holder = match settings::program_voice(db, id)? {
                 Some(holder) => Some(holder),
-                None => settings::codex_operator(db)?,
+                None => (self.wiring.settings.codex_operator)(db)?,
             };
             let theirs = holder.map_or(owner, |holder| holder == reader);
             if !theirs {

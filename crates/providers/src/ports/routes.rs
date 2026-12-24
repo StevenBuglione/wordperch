@@ -4,11 +4,11 @@ use crate::routes::AccountRoute;
 use crate::task::TaskRequest;
 use crate::task::TaskResult;
 use std::sync::Arc;
-use wordperch_intelligence_api::tasks::model::TaskProvider;
 use wordperch_providers_api::catalog::Model;
 use wordperch_providers_api::catalog::ModelOption;
 use wordperch_providers_api::gate;
 use wordperch_providers_api::gate::Receipt;
+use wordperch_providers_api::gate::TaskProvider;
 use wordperch_store::Result;
 
 impl wordperch_providers_api::routes::AccountRoute<wordperch_store::Sqlite, crate::Providers> for AccountRoute {
@@ -19,6 +19,14 @@ impl wordperch_providers_api::routes::AccountRoute<wordperch_store::Sqlite, crat
     #[inline]
     fn chooses_model(&self) -> bool {
         self.chooses_model
+    }
+    #[inline]
+    fn model(&self) -> &str {
+        &self.model
+    }
+    #[inline]
+    fn accepts(&self, reader: &str, model: &str) -> bool {
+        AccountRoute::accepts(self, reader, model)
     }
     #[inline]
     fn id(&self) -> &str {

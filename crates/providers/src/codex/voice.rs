@@ -16,7 +16,7 @@ use super::{CodexFailure, CodexProvider, PROVIDER, Step, failure};
 use crate::accounts::CODEX_NOT_FOR_YOU;
 use crate::desk::{Connected, sharing};
 use crate::harness::Talk;
-use crate::settings;
+use crate::settings::Settings;
 use crate::{AccountProvider as _, AccountStatus, Failure, Problem};
 
 const REPLY: Duration = Duration::from_secs(30);
@@ -97,7 +97,7 @@ fn shared(failure: Failure) -> harness::Failure {
     harness::Failure::new(problem, failure.detail.unwrap_or_default())
 }
 
-pub fn refusal(db: &Connection, reader: &str) -> wordperch_store::Result<Option<Refusal>> {
+pub fn refusal(settings: Settings, db: &Connection, reader: &str) -> wordperch_store::Result<Option<Refusal>> {
     let refused = |obstacle, code, words: &str| {
         Some(Refusal {
             obstacle,
@@ -105,10 +105,10 @@ pub fn refusal(db: &Connection, reader: &str) -> wordperch_store::Result<Option<
             words: words.to_owned(),
         })
     };
-    if settings::codex_operator(db)?.as_deref() != Some(reader) {
+    if (settings.codex_operator)(db)?.as_deref() != Some(reader) {
         return Ok(refused(Obstacle::NotForYou, "codex_operator_only", CODEX_NOT_FOR_YOU));
     }
-    if settings::codex_voice(db)?.as_deref() != Some(reader) {
+    if (settings.codex_voice)(db)?.as_deref() != Some(reader) {
         return Ok(refused(Obstacle::Off, "codex_voice_off", OFF));
     }
     Ok(None)
