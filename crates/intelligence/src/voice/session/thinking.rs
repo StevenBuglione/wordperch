@@ -1,14 +1,13 @@
-use std::sync::Arc;
 
 use wordperch_harness_api::Thinking as Form;
-use wordperch_store::Store;
 
 use super::Talk;
 use crate::gate::Guard;
+use crate::tasks::store::Tasks;
 
 const MOST_SAID: usize = 24;
 
-type Begin = fn(&Arc<Store>, &str, Option<&str>, Vec<String>) -> Guard;
+type Begin = fn(&Tasks, &str, Option<&str>, Vec<String>) -> Guard;
 
 pub(super) struct Thinking<'a> {
     talk: &'a Talk,
@@ -56,8 +55,7 @@ impl<'a> Thinking<'a> {
         }
         let guard = self.guard.get_or_insert_with(|| {
             let (reader, book) = (&self.talk.reader, self.talk.book.as_deref());
-            (self.begin)(self.talk.tasks.store(), reader, book, self.said.clone())
-                .answered_by(self.talk.model.as_deref())
+            (self.begin)(&self.talk.tasks, reader, book, self.said.clone()).answered_by(self.talk.model.as_deref())
         });
         let said = guard.push(text);
         if last { said + &guard.pause() } else { said }
