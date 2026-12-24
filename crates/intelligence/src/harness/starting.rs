@@ -8,6 +8,10 @@ const PASSING: [&str; 1] = ["authenticating"];
 const LASTS: Duration = Duration::from_secs(15);
 const SETTLES: Duration = Duration::from_secs(3);
 const PRESS: &str = r#"{"do":"press""#;
+const START: &str = "start";
+const STOP: &str = "stop";
+const ESCAPE: &str = "\u{1b}";
+const CONFIRMS: [char; 2] = ['\r', '\n'];
 const NEVER_READY: [&str; 4] = ["unknown_page", "no_status", "not_started", "not_listening"];
 const CHANGED: &str = "changed_page";
 const MOST_LOOKS: usize = 12;
@@ -39,8 +43,16 @@ fn unframed(button: &str) -> &str {
     inside.map(str::trim).filter(|word| !word.is_empty()).unwrap_or(button)
 }
 
+fn keys_that_approve_nothing(terminal: &mut Terminal) {
+    terminal
+        .keys
+        .retain(|name, typed| name == START || !typed.contains(CONFIRMS));
+    terminal.keys.insert(STOP.to_owned(), ESCAPE.to_owned());
+}
+
 pub fn as_the_helper_reads(terminal: &Terminal) -> Terminal {
     let mut terminal = terminal.clone();
+    keys_that_approve_nothing(&mut terminal);
     for checkbox in terminal.pages.iter_mut().filter_map(|page| page.checkbox.as_mut()) {
         for button in std::iter::once(&mut checkbox.button).chain(&mut checkbox.others) {
             *button = unframed(button).to_owned();
@@ -351,6 +363,20 @@ mod tests {
         for (button, word) in [("[ OK ]", "OK"), ("Send", "Send"), ("[]", "[]"), ("[Open", "[Open")] {
             assert_eq!(unframed(button), word);
         }
+    }
+
+    #[test]
+    fn no_key_after_the_start_can_confirm_what_the_program_asks() {
+        let mut terminal = terminal();
+        assert_eq!(terminal.keys.get(STOP).map(String::as_str), Some("/voice stop\r"));
+        terminal.keys.insert("talkOver".into(), "/voice duplex on\r".into());
+        terminal.keys.insert("quiet".into(), "m".into());
+        let keys = as_the_helper_reads(&terminal).keys;
+        let told: Vec<_> = keys
+            .iter()
+            .map(|(name, typed)| (name.as_str(), typed.as_str()))
+            .collect();
+        assert_eq!(told, [("quiet", "m"), ("start", "/voice live\r"), ("stop", "\u{1b}")]);
     }
 
     #[test]
