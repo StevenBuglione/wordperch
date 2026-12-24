@@ -310,7 +310,7 @@ Future<T?> showGlassPopover<T>(
                 ),
                 animation,
                 builder,
-                covers: source != null,
+                source: source,
               ),
             ],
           );
@@ -327,10 +327,10 @@ class GlassMenuPanel extends StatefulWidget {
     this.width,
     this.animation,
     this.builder, {
-    this.covers = false,
+    this.source,
     super.key,
   });
-  final bool covers;
+  final MenuSource? source;
   final Animation<double> animation;
   final WidgetBuilder builder;
   final Rect trigger;
@@ -394,13 +394,13 @@ class _PanelState extends State<GlassMenuPanel> {
         width: widget.width,
         progress: phone ? null : animation,
         start: start,
-        covers: widget.covers,
+        covers: widget.source != null,
       ),
       child: phone
           ? GrowingMenu(
               widget.animation,
               start,
-              merged: widget.covers,
+              source: widget.source,
               child: choices,
             )
           : GlassMenuReveal(animation, child: choices),

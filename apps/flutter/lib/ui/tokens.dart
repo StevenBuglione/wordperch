@@ -60,8 +60,6 @@ abstract final class UiSpring {
   static final slide = _spring(340, .18);
   static final press = _spring(240, 0);
   static final follow = _spring(120, 0);
-  static final grow = _spring(314, .25);
-  static final shrink = _spring(340, .15);
   static final lower = _spring(260, 0);
   static final sheet = _spring(440, 0);
   static const touch = SpringDescription(mass: 1, stiffness: 568, damping: 30);

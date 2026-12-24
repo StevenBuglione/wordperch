@@ -26,8 +26,6 @@ class SpringCurve extends Curve {
   SpringCurve(SpringDescription feel) : _way = SpringSimulation(feel, 0, 1, 0);
   final SpringSimulation _way;
 
-  static final grow = SpringCurve(UiSpring.grow);
-  static final shrink = SpringCurve(UiSpring.shrink);
   static final lower = SpringCurve(UiSpring.lower);
   static final sheet = SpringCurve(UiSpring.sheet);
 
@@ -46,21 +44,6 @@ class SpringCurve extends Curve {
   @override
   double transformInternal(double t) =>
       _way.x(t * time.inMicroseconds / Duration.microsecondsPerSecond);
-}
-
-class MenuGrowth extends CurvedAnimation {
-  MenuGrowth(Animation<double> menu)
-    : super(
-        parent: menu,
-        curve: SpringCurve.grow,
-        reverseCurve: SpringCurve.shrink.flipped,
-      );
-
-  bool get closing => parent.status == AnimationStatus.reverse;
-  bool get home => closing && value <= .02;
-  double get button => closing
-      ? (1 - value / .1).clamp(0, 1)
-      : (1 - parent.value / .25).clamp(0, 1);
 }
 
 extension SpringTo on AnimationController {

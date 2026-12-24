@@ -10,9 +10,9 @@ import 'backdrop_strip.dart';
 import 'glass_look.dart';
 
 class GlassShape {
-  const GlassShape(this.box, this.radius, {this.presence = 1});
+  const GlassShape(this.box, this.radius, {this.presence = 1, this.frost = 1});
   final Rect box;
-  final double radius, presence;
+  final double radius, presence, frost;
 
   (double, double) get corner {
     if (radius <= 0) return (0, 2);
@@ -30,13 +30,16 @@ class GlassShape {
 }
 
 class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
-  ShaderSource(this.asset, {this.strips = false}) : super(null);
+  ShaderSource(this.asset, {this.strips = false, this.canvas = false})
+    : super(null);
   final String asset;
-  final bool strips;
+  final bool strips, canvas;
   bool _asked = false;
 
   bool get supported =>
-      ui.ImageFilter.isShaderFilterSupported || strips && StripLayer.used;
+      canvas ||
+      ui.ImageFilter.isShaderFilterSupported ||
+      strips && StripLayer.used;
 
   void prepare() {
     if (_asked || !supported) return;
@@ -258,7 +261,10 @@ class BentGlassLayer extends BackdropShaderLayer {
     var most = 0.0;
     for (final shape in shapes) {
       final share = GlassTone.largeness(shape.box.shortestSide);
-      most = math.max(most, GlassTone.blurOf(look.small, look.large, share));
+      most = math.max(
+        most,
+        shape.frost * GlassTone.blurOf(look.small, look.large, share),
+      );
     }
     return most;
   }

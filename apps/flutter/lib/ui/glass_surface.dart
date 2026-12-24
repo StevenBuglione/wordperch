@@ -1,11 +1,13 @@
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
 import 'adaptive.dart';
 import 'glass_hold.dart';
+import 'glass_ink.dart';
 import 'glass_pane.dart';
 import 'ground_sheet.dart';
-import 'motion.dart';
 import 'tones.dart';
 
 export 'glass_pane.dart' show GlassGroup;
@@ -40,6 +42,7 @@ class GlassSurface extends StatefulWidget {
 abstract interface class MenuSource {
   Rect placeIn(RenderBox overlay);
   void become(Animation<double> menu, Future<void> gone);
+  ui.Image? face(double ratio);
 
   static MenuSource? of(BuildContext trigger) {
     final above = trigger.findAncestorStateOfType<_GlassSurfaceState>();
@@ -69,7 +72,8 @@ class _GlassSurfaceState extends State<GlassSurface>
   final _light = ValueNotifier<GlassTouch?>(null);
   GlassHold? _held;
   int? _pointer;
-  MenuGrowth? _menu;
+  Animation<double>? _menu;
+  final _sheet = GlobalKey();
   bool _glass = false;
 
   bool get _small => _glass && MenuSource.fits(context.size);
@@ -86,10 +90,10 @@ class _GlassSurfaceState extends State<GlassSurface>
   @override
   void become(Animation<double> menu, Future<void> gone) {
     _leave();
-    final growth = MenuGrowth(menu)..addStatusListener(_returned);
-    setState(() => _menu = growth);
+    menu.addStatusListener(_returned);
+    setState(() => _menu = menu);
     gone.whenComplete(() {
-      if (mounted && _menu == growth) setState(_leave);
+      if (mounted && _menu == menu) setState(_leave);
     }).ignore();
   }
 
@@ -98,11 +102,16 @@ class _GlassSurfaceState extends State<GlassSurface>
   }
 
   void _leave() {
-    _menu
-      ?..removeStatusListener(_returned)
-      ..dispose();
+    _menu?.removeStatusListener(_returned);
     _menu = null;
   }
+
+  @override
+  ui.Image? face(double ratio) =>
+      switch (_sheet.currentContext?.findRenderObject()) {
+        final RenderInkSheet sheet => sheet.copy(ratio),
+        _ => null,
+      };
 
   void _end(PointerEvent event) {
     if (_pointer != event.pointer) return;
@@ -156,14 +165,26 @@ class _GlassSurfaceState extends State<GlassSurface>
     final still = MediaQuery.disableAnimationsOf(context);
     Widget inside = ClipRSuperellipse(
       borderRadius: corners,
-      child: phone ? Groundless(child: widget.child) : widget.child,
+      child: phone
+          ? InkSheet(
+              key: _sheet,
+              child: Groundless(child: widget.child),
+            )
+          : widget.child,
     );
     if (amount < 1) inside = Opacity(opacity: amount, child: inside);
     final menu = _menu;
     inside = AnimatedBuilder(
       animation: menu ?? kAlwaysCompleteAnimation,
       child: inside,
-      builder: (_, child) => Opacity(opacity: menu?.button ?? 1, child: child),
+      builder: (_, child) => Opacity(
+        opacity: menu == null
+            ? 1
+            : still
+            ? 1 - menu.value
+            : 0,
+        child: child,
+      ),
     );
     return GlassPane(
       shapes: (size) {
@@ -176,9 +197,7 @@ class _GlassSurfaceState extends State<GlassSurface>
       presence: () => menu == null
           ? amount
           : still
-          ? amount * (1 - menu.parent.value)
-          : menu.home
-          ? amount
+          ? amount * (1 - menu.value)
           : 0,
       touch: _light,
       child: OnGlass(

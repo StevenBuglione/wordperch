@@ -150,6 +150,7 @@ class _RenderGround extends RenderProxyBox {
             MatrixUtils.transformRect(place, shape.box),
             shape.radius * scale,
             presence: shape.presence,
+            frost: shape.frost,
           ),
         );
       }
@@ -252,6 +253,7 @@ class RenderGlass extends RenderProxyBox {
             shape.box,
             shape.radius.clamp(0, shape.box.shortestSide / 2),
             presence: shape.presence * presence,
+            frost: shape.frost,
           ),
     ];
   }

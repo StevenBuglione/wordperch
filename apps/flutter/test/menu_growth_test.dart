@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/phone_book_panel.dart';
 import 'package:wordperch_playground/ui/glass_pane.dart';
 import 'package:wordperch_playground/ui/growing_glass.dart';
+import 'package:wordperch_playground/ui/motion.dart';
 
 import 'support/phone_tour.dart';
 
@@ -127,8 +128,37 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await menu(tester, (tour, glass, taps) async {
       final from = glass();
-      await tour.settle();
+      final menu = find.byType(GrowingGlass);
+      final pane = tester.widget<GlassPane>(
+        find.descendant(of: menu, matching: find.byType(GlassPane)).first,
+      );
+      final words = find
+          .descendant(of: menu, matching: find.byType(FadeTransition))
+          .first;
+      double shown() => tester.widget<FadeTransition>(words).opacity.value;
+      await tester.pump(crossfade ~/ 2);
+      expect(shown(), closeTo(.5, .1));
+      expect(pane.presence!(), shown());
       expect(glass(), from);
+      expect(
+        tester
+            .widget<SnapshotWidget>(
+              find.descendant(of: menu, matching: find.byType(SnapshotWidget)),
+            )
+            .controller
+            .allowSnapshotting,
+        isFalse,
+      );
+      await tour.settle();
+      expect(shown(), 1);
+      expect(glass(), from);
+      await tester.tapAt(const Offset(40, 700));
+      await tester.pump();
+      await tester.pump(crossfade ~/ 2);
+      expect(shown(), closeTo(.5, .1));
+      expect(glass(), from);
+      await tour.settle();
+      expect(menu, findsNothing);
     });
   });
 }
