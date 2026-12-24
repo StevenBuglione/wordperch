@@ -68,6 +68,8 @@ def click(page, name):
     if name in ("Display", "X-Ray", "Talk", "Contents", "Ask") and not target.count() and button(page, "More").count():
         button(page, "More").click()
         page.wait_for_timeout(350)
+        if name == "Display":
+            target = button(page, "Themes & Settings")
     target.click()
     page.wait_for_timeout(350)
 
@@ -225,7 +227,7 @@ def verify():
         first = open_reader(chromium, wp.origin, 402, 874, errors)
         second = open_reader(webkit, wp.origin, 1194, 834, errors)
         click(first, "Display")
-        click(first, "Sepia")
+        click(first, "Parchment")
         click(first, "Close")
         first.keyboard.press("PageDown")
         first.wait_for_timeout(400)
@@ -279,7 +281,10 @@ def verify():
             click(page, "Back")
             click(page, "Library")
             expect(button(page, "The Lantern")).to_be_visible()
-            expect(page.get_by_role("progressbar", name=re.compile(r"\d+% read"))).to_be_attached()
+            if page == first:
+                expect(page.get_by_role("button", name=re.compile(r"^The Lantern, \d+% read$"))).to_be_visible()
+            else:
+                expect(page.get_by_role("progressbar", name=re.compile(r"\d+% read"))).to_be_attached()
             click(page, "Chats")
             if page != first:
                 draft = page.get_by_role("textbox", name="Ask anything about your books")
