@@ -68,6 +68,11 @@ The command, the server's admin pages and this page take their problems from one
 | `server_check_failed` | The installed version couldn't look at its own settings and data, or is older than this check. | `journalctl --user -u wordperch.service -n 50` | Yes | No | 7 |
 | `books_refused` | Name a folder that you can read and that is apart from WordPerch's own. WordPerch only reads it. | `wordperch setup --books <folder>` | No | No | 4 |
 | `address_refused` | It must start with https:// and hold only a name and perhaps a port, such as https://books.example.com. | `wordperch setup --address <https address>` | No | No | 2 |
+| `agent_not_connected` | An admin of that server has to approve this agent first, in the app. | `wordperch agent connect <https address>` | No | Yes | 4 |
+| `agent_unanswered` | Nobody approved the agent within ten minutes, so the link stopped working. Ask for a new one when the admin is there. | `wordperch agent connect <https address>` | Yes | Yes | 4 |
+| `agent_refused` | An admin turned the agent away. Talk to them before you ask again. |  | No | Yes | 4 |
+| `agent_access_ended` | Its time is over, or an admin removed it. An admin has to approve the agent again. | `wordperch agent connect <https address>` | No | Yes | 4 |
+| `agent_call_refused` | The server refused the request or couldn't do it. An agent can manage the server, but never opens anyone's notes, chats or books. |  | No | No | 4 |
 | `entry_missing` | The server's records have no problem with that number. They are kept for a limited time. | `wordperch logs` | No | No | 2 |
 | `record_unreadable` | The installation's own records are damaged or were made by a newer manager. |  | No | Yes | 1 |
 | `failed` | Something on this computer refused a step WordPerch needs. |  | Yes | No | 1 |

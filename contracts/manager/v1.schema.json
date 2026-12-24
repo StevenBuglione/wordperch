@@ -69,6 +69,15 @@
           "$ref": "#/$defs/Connection"
         },
         {
+          "$ref": "#/$defs/AgentAccess"
+        },
+        {
+          "$ref": "#/$defs/ServerReply"
+        },
+        {
+          "$ref": "#/$defs/Forgotten"
+        },
+        {
           "$ref": "#/$defs/Checkup"
         },
         {
@@ -377,6 +386,11 @@
         "server_check_failed",
         "books_refused",
         "address_refused",
+        "agent_not_connected",
+        "agent_unanswered",
+        "agent_refused",
+        "agent_access_ended",
+        "agent_call_refused",
         "entry_missing",
         "record_unreadable",
         "failed"
@@ -620,7 +634,14 @@
             "string",
             "null"
           ],
-          "description": "The link as a QR code in lines of text, for a fixed-width font. Missing when the phone app can't read it."
+          "description": "The link as a QR code in lines of text, for a fixed-width font. Missing when a phone can't use it."
+        },
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What the person can type in the app instead of opening the link."
         }
       },
       "required": [
@@ -702,6 +723,82 @@
         "needsOwner",
         "phone",
         "notes"
+      ]
+    },
+    "AgentAccess": {
+      "type": "object",
+      "properties": {
+        "server": {
+          "type": "string",
+          "description": "The server this access is for."
+        },
+        "name": {
+          "type": "string",
+          "description": "What the admin sees in the app."
+        },
+        "approved": {
+          "type": "boolean",
+          "description": "Whether an admin has approved it."
+        },
+        "endsAt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64",
+          "description": "When the access ends, in Unix seconds. An admin can end it sooner."
+        },
+        "person": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Need"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a person has to do now."
+        }
+      },
+      "required": [
+        "server",
+        "name",
+        "approved"
+      ]
+    },
+    "ServerReply": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0,
+          "maximum": 65535,
+          "description": "The HTTP status the server answered with."
+        },
+        "reply": {
+          "description": "What the server answered, as its own API describes it. Null when it sent nothing."
+        }
+      },
+      "required": [
+        "status",
+        "reply"
+      ]
+    },
+    "Forgotten": {
+      "type": "object",
+      "properties": {
+        "server": {
+          "type": "string"
+        },
+        "forgotten": {
+          "type": "boolean",
+          "description": "Whether this computer held access to that server."
+        }
+      },
+      "required": [
+        "server",
+        "forgotten"
       ]
     },
     "Checkup": {

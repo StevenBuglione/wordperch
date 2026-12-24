@@ -189,7 +189,7 @@ impl Elsewhere {
         remove_file(&self.file(server)).map_err(|error| failed("remove the agent's access", &error))
     }
 
-    fn still_works(&self, talk: &Talk, held: &Held) -> Result<bool, Problem> {
+    fn still_works(talk: &Talk, held: &Held) -> Result<bool, Problem> {
         let Some(key) = &held.key else { return Ok(false) };
         if key.ends_at.is_some_and(|ends| ends <= now()) {
             return Ok(false);
@@ -234,7 +234,7 @@ impl Agent for Elsewhere {
         let name = named(&request.name)?;
         let talk = Talk::with(&server)?;
         let mut held = match self.held(&server)? {
-            Some(held) if self.still_works(&talk, &held)? => return Ok(shown(&held, None)),
+            Some(held) if Self::still_works(&talk, &held)? => return Ok(shown(&held, None)),
             Some(held) if held.asked.is_some() => held,
             _ => self.ask(&talk, &server, name)?,
         };
@@ -245,10 +245,9 @@ impl Agent for Elsewhere {
             }
             if held.asked.as_ref().is_none_or(|asked| asked.expires_at <= now()) {
                 self.drop_file(&server)?;
-                if told {
-                    return Err(Self::unanswered(&server));
-                }
-                held = self.ask(&talk, &server, name)?;
+                held = (!told)
+                    .then(|| self.ask(&talk, &server, name))
+                    .ok_or_else(|| Self::unanswered(&server))??;
             }
             let need = held.asked.as_ref().map(|asked| Self::need(&server, asked));
             if !request.waits {
@@ -284,7 +283,7 @@ impl Agent for Elsewhere {
                 Code::AgentCallRefused,
                 format!(
                     "{server} answered {status}{}.",
-                    reply.code().map(|code| format!(" {code}")).unwrap_or_default()
+                    reply.code().map_or_default(|code| format!(" {code}"))
                 ),
             )),
         }
