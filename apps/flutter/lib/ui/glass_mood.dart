@@ -1,57 +1,75 @@
-import 'dart:math' as math;
-
 import '../domain/glass_tone.dart';
+import '../domain/settling.dart';
+import 'glass_look.dart';
 
 class GlassMood {
-  GlassMood({required double rest, required this.pale})
-    : mean = rest,
-      seen = rest,
-      _aim = rest,
-      _sight = rest,
-      paleness = pale ? 1 : 0;
+  GlassMood(this.look)
+    : pale = look.pale,
+      _page = look.rest,
+      _seen = look.rest,
+      ink = Settling(look.pale ? 1 : 0),
+      _small = [
+        for (final part
+            in look
+                .toneOf(
+                  mean: look.rest,
+                  seen: look.rest,
+                  pale: look.pale,
+                  large: false,
+                )
+                .parts)
+          Settling(part),
+      ];
 
-  static const settling = .09, turningTime = .3;
-
-  double mean, seen, paleness;
+  final GlassLook look;
+  final Settling ink;
+  final List<Settling> _small;
   bool pale;
-  double _aim, _sight;
+  double _page, _seen;
   var _met = false;
 
-  void see(double grey, {double? veiled, GlassSwitch? turning}) {
-    _aim = grey;
-    _sight = veiled ?? grey;
-    if (turning != null) pale = turning.next(pale: pale, mean: grey);
-    if (_met) return;
+  void see(double page, double seen) {
+    final met = _met;
     _met = true;
-    _arrive();
+    _page = page;
+    _seen = seen;
+    pale = look.turning.next(pale: pale, mean: page);
+    ink.aim = pale ? 1 : 0;
+    final wanted = look
+        .toneOf(mean: page, seen: seen, pale: pale, large: false)
+        .parts;
+    for (var i = 0; i < wanted.length; i++) {
+      _small[i].aim = wanted[i];
+    }
+    if (!met) _all((part) => part.arrive());
   }
 
-  void _arrive() {
-    mean = _aim;
-    seen = _sight;
-    paleness = pale ? 1 : 0;
+  void _all(void Function(Settling part) act) {
+    act(ink);
+    _small.forEach(act);
   }
 
   bool step(Duration since, {required bool still}) {
-    final wanted = pale ? 1.0 : 0.0;
-    if (mean == _aim && seen == _sight && paleness == wanted) return false;
-    if (still) {
-      _arrive();
-      return true;
-    }
+    if (ink.settled && _small.every((part) => part.settled)) return false;
     final seconds = since.inMicroseconds.clamp(0, 50000) / 1e6;
-    final share = 1 - math.exp(-seconds / settling);
-    double near(double from, double to) {
-      final next = from + (to - from) * share;
-      return (next - to).abs() < .003 ? to : next;
-    }
-
-    mean = near(mean, _aim);
-    seen = near(seen, _sight);
-    final by = seconds / turningTime;
-    paleness = pale ? math.min(1, paleness + by) : math.max(0, paleness - by);
+    _all((part) => still ? part.arrive() : part.step(seconds));
     return true;
   }
 
-  double get shown => paleness * paleness * (3 - 2 * paleness);
+  GlassTone toneFor(double shortestSide) {
+    final share = GlassTone.largeness(shortestSide);
+    GlassTone small() =>
+        GlassTone.fromParts([for (final part in _small) part.value]);
+    if (share <= 0) return small();
+    final large = look.toneOf(
+      mean: _page,
+      seen: _seen,
+      pale: look.pale,
+      large: true,
+    );
+    return share >= 1 ? large : GlassTone.mix(small(), large, share);
+  }
+
+  bool paleFor(double shortestSide) =>
+      GlassTone.largeness(shortestSide) > .5 ? look.pale : ink.value > .5;
 }

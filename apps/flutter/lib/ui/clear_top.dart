@@ -3,10 +3,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../domain/settling.dart';
 import '../domain/top_veil.dart';
 import 'access_scope.dart';
 import 'glass_layer.dart';
-import 'glass_mood.dart';
 import 'ground.dart';
 import 'ground_sheet.dart';
 import 'tones.dart';
@@ -113,12 +113,18 @@ class _Fade extends SingleChildRenderObjectWidget {
 }
 
 class _RenderFade extends RenderProxyBox implements GroundWatcher {
-  _RenderFade(this._above, this._style) : _mood = _resting(_style.paper);
+  _RenderFade(this._above, this._style) {
+    _calm();
+  }
   final ValueNotifier<double> _above;
   static const _nightRest = .083, _dayRest = .945;
 
-  static GlassMood _resting(bool paper) =>
-      GlassMood(rest: paper ? _dayRest : _nightRest, pale: paper);
+  void _calm() {
+    _pale = _style.paper;
+    _mean = Settling(_rest);
+    _light = Settling(_pale ? 1 : 0);
+    _looked = null;
+  }
 
   _Fade _style;
   set style(_Fade value) {
@@ -126,7 +132,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     if (attached) _listen(false);
     _style = value;
     if (attached) _listen(true);
-    if (old.paper != value.paper) _mood = _resting(value.paper);
+    if (old.paper != value.paper) _calm();
     if (old.until != value.until ||
         old.solid != value.solid ||
         old.paper != value.paper) {
@@ -135,7 +141,8 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     _changed();
   }
 
-  GlassMood _mood;
+  late Settling _mean, _light;
+  late bool _pale;
   double _strength = 0;
   Duration? _looked;
   final _soft = LayerHandle<_SoftLayer>();
@@ -164,22 +171,25 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
   void look(GroundView view, Duration now) {
     final sheet = view.box;
     if (!attached || !hasSize || sheet == null || _style.solid) return;
-    if (_strength == 0) {
-      _mood = _resting(_style.paper);
-      _looked = null;
-      return;
-    }
-    final since = _looked == null ? Duration.zero : now - _looked!;
-    _looked = now;
+    if (_strength == 0) return _calm();
     final area = MatrixUtils.transformRect(
       getTransformTo(sheet),
       Rect.fromLTWH(0, 0, size.width, _style.until + TopVeil.bar),
     );
-    _mood.see(
-      view.greyUnder(area)?.page ?? _rest,
-      turning: _style.paper ? TopVeil.turning : null,
-    );
-    if (_mood.step(since, still: _style.still)) markNeedsPaint();
+    final page = view.greyUnder(area)?.page ?? _rest;
+    if (_style.paper) _pale = TopVeil.turning.next(pale: _pale, mean: page);
+    _mean.aim = page;
+    _light.aim = _pale ? 1 : 0;
+    final before = _looked;
+    _looked = now;
+    if (_mean.settled && _light.settled) return;
+    final since = before == null ? 0 : (now - before).inMicroseconds;
+    for (final part in [_mean, _light]) {
+      before == null || _style.still
+          ? part.arrive()
+          : part.step(since.clamp(0, 50000) / 1e6);
+    }
+    markNeedsPaint();
   }
 
   @override
@@ -215,8 +225,8 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     final tone = solid
         ? const TopVeil(hide: 1, dim: 0)
         : _style.paper
-        ? TopVeil.day(_mood.shown)
-        : TopVeil.night(_mood.mean);
+        ? TopVeil.day(_light.value)
+        : TopVeil.night(_mean.value);
     final until = offset.dy + _style.until;
     final fade = (layer as _FadeLayer?) ?? _FadeLayer();
     layer = fade
@@ -232,7 +242,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
           tone: tone,
           strength: _strength,
           page: _rest,
-          paleness: _mood.paleness,
+          paleness: _light.value,
         ),
       );
     context.pushLayer(fade, super.paint, offset);

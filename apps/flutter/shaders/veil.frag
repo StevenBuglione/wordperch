@@ -10,26 +10,28 @@ uniform sampler2D uBehind;
 out vec4 fragColor;
 
 const float TURN = 2.39996323;
-const int TAPS = 20;
+const int TAPS = 48;
+
+vec4 behind(vec2 spot) {
+  vec2 uv = clamp(spot / uSize, vec2(0.0), vec2(1.0));
+#ifdef IMPELLER_TARGET_OPENGLES
+  uv.y = 1.0 - uv.y;
+#endif
+  return texture(uBehind, uv);
+}
 
 void main() {
   vec2 at = FlutterFragCoord().xy;
-  float down = at.y / uPlace.x - uPlace.y;
-  float blur = uPlace.z * (1.0 - smoothstep(0.0, uPlace.w, down));
-  vec4 kept = texture(uBehind, at / uSize);
-  if (blur < 0.05) {
-    fragColor = kept;
-    return;
-  }
-  float reach = blur * 2.4 * uPlace.x;
-  float turn = fract(52.9829189 * fract(dot(at, vec2(0.06711056, 0.00583715)))) * 6.2831853;
-  vec4 sum = kept;
+  float down = max(0.0, at.y / uPlace.x - uPlace.y) / uPlace.w;
+  float reach = uPlace.z * max(0.0, 1.0 - pow(down, 2.6)) * 2.64 * uPlace.x;
+  vec4 sum = behind(at);
   float total = 1.0;
+  float turn = 0.0;
   for (int i = 0; i < TAPS; i++) {
-    float out_ = sqrt((float(i) + 0.5) / float(TAPS));
-    float weight = exp(-2.88 * out_ * out_);
-    vec2 spot = at + reach * out_ * vec2(cos(turn), sin(turn));
-    sum += texture(uBehind, clamp(spot / uSize, vec2(0.0), vec2(1.0))) * weight;
+    float away = sqrt((float(i) + 0.5) / float(TAPS));
+    float weight = exp(-2.88 * away * away);
+    vec2 spot = at + reach * away * vec2(cos(turn), sin(turn));
+    sum += behind(spot) * weight;
     total += weight;
     turn += TURN;
   }

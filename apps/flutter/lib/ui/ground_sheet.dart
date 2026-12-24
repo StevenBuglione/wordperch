@@ -38,8 +38,8 @@ class GroundView {
     if (seen is! _RenderSheet) return null;
     final part = area.intersect(Offset.zero & seen.size);
     if (part.width <= 0 || part.height <= 0) return null;
-    final across = (part.width / 34).round().clamp(2, 10);
-    final down = (part.height / 28).round().clamp(2, 6);
+    final across = (part.width / 18).round().clamp(3, 20);
+    final down = (part.height / 18).round().clamp(3, 7);
     var total = 0.0, veiled = 0.0, count = 0;
     for (var x = 0; x < across; x++) {
       for (var y = 0; y < down; y++) {

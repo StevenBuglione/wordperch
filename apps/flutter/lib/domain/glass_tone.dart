@@ -11,6 +11,18 @@ class GlassTone {
 
   final double body, gain, color, blur, rim, shine, shade;
 
+  factory GlassTone.fromParts(List<double> parts) => GlassTone(
+    body: parts[0],
+    gain: parts[1],
+    color: parts[2],
+    blur: parts[3],
+    rim: parts[4],
+    shine: parts[5],
+    shade: parts[6],
+  );
+
+  List<double> get parts => [body, gain, color, blur, rim, shine, shade];
+
   static const solidNight = GlassTone(
     body: 20 / 255,
     gain: 0,
@@ -32,16 +44,13 @@ class GlassTone {
 
   static GlassTone behind(
     double mean, {
-    required double pale,
-    required double large,
-  }) {
-    final light = mean.clamp(0.0, 1.0);
-    GlassTone small() => mix(_smallNight.at(light), _smallDay.at(light), pale);
-    GlassTone wide() => mix(_largeNight.at(light), _largeDay.at(light), pale);
-    if (large <= 0) return small();
-    if (large >= 1) return wide();
-    return mix(small(), wide(), large);
-  }
+    required bool pale,
+    required bool large,
+  }) =>
+      (large
+              ? (pale ? _largeDay : _largeNight)
+              : (pale ? _smallDay : _smallNight))
+          .at(mean.clamp(0.0, 1.0));
 
   GlassTone through(double hidden) => GlassTone(
     body: body + gain * hidden,
@@ -53,27 +62,28 @@ class GlassTone {
     shade: shade,
   );
 
-  static GlassTone contrasted(double mean, {required double pale}) => mix(
-    GlassTone(
-      body: (20 + 5 * mean) / 255,
+  static GlassTone contrasted(
+    double mean, {
+    required bool pale,
+    required bool large,
+  }) {
+    final solid = pale ? solidDay : solidNight;
+    final (low, high) = switch ((pale, large)) {
+      (false, false) => (20.0, 25.0),
+      (true, false) => (235.0, 249.0),
+      (false, true) => (9.0, 76.0),
+      (true, true) => (230.0, 248.0),
+    };
+    return GlassTone(
+      body: (low + (high - low) * mean) / 255,
       gain: 0,
       color: .12,
       blur: 2.5,
-      rim: solidNight.rim,
-      shine: solidNight.shine,
-      shade: solidNight.shade,
-    ),
-    GlassTone(
-      body: (235 + 14 * mean) / 255,
-      gain: 0,
-      color: .12,
-      blur: 2.5,
-      rim: solidDay.rim,
-      shine: solidDay.shine,
-      shade: solidDay.shade,
-    ),
-    pale,
-  );
+      rim: solid.rim,
+      shine: solid.shine,
+      shade: solid.shade,
+    );
+  }
 
   static GlassTone mix(GlassTone a, GlassTone b, double share) {
     if (share <= 0) return a;
@@ -107,7 +117,7 @@ class GlassSwitch {
   final double rises, falls;
 
   static const night = GlassSwitch(rises: 220 / 255, falls: 148 / 255);
-  static const day = GlassSwitch(rises: 112 / 255, falls: 60 / 255);
+  static const day = GlassSwitch(rises: 124 / 255, falls: 52 / 255);
 
   bool next({required bool pale, required double mean}) =>
       pale ? mean > falls : mean > rises;
@@ -164,7 +174,8 @@ const _smallNight = _Rule(
   flat: [
     (0, 19),
     (24, 25),
-    (48, 34),
+    (56, 37),
+    (64, 42),
     (72, 50),
     (80, 57),
     (96, 70),
@@ -187,6 +198,8 @@ const _smallNight = _Rule(
 const _smallDay = _Rule(
   flat: [
     (0, 152),
+    (56, 171),
+    (64, 174),
     (72, 179),
     (96, 188),
     (112, 196),

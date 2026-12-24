@@ -149,19 +149,19 @@ class GlassLook {
 
   GlassTone toneOf({
     required double mean,
-    required double paleness,
-    double? seen,
-    required double shortestSide,
+    required double seen,
+    required bool pale,
+    required bool large,
   }) => switch (phone) {
-    PhoneGlass.contrasted => GlassTone.contrasted(mean, pale: paleness),
-    PhoneGlass.solid => pale ? GlassTone.solidDay : GlassTone.solidNight,
+    PhoneGlass.contrasted => GlassTone.contrasted(
+      mean,
+      pale: pale,
+      large: large,
+    ),
+    PhoneGlass.solid => this.pale ? GlassTone.solidDay : GlassTone.solidNight,
     PhoneGlass.nightLens => _nightLensTone,
     PhoneGlass.dayLens => _dayLensTone,
-    _ => GlassTone.behind(
-      mean,
-      pale: paleness,
-      large: GlassTone.largeness(shortestSide),
-    ).through(mean - (seen ?? mean)),
+    _ => GlassTone.behind(mean, pale: pale, large: large).through(mean - seen),
   };
 
   Rect reach(Rect shapes) {

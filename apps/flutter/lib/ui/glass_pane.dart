@@ -247,7 +247,7 @@ class RenderGlass extends RenderProxyBox implements GroundWatcher {
 
   GlassMood _mood(int i) {
     while (_moods.length <= i) {
-      _moods.add(GlassMood(rest: _look.rest, pale: _look.pale));
+      _moods.add(GlassMood(_look));
     }
     return _moods[i];
   }
@@ -268,19 +268,15 @@ class RenderGlass extends RenderProxyBox implements GroundWatcher {
         if (shape.box.shortestSide <= .5) continue;
         final area = MatrixUtils.transformRect(place, shape.box);
         final grey = view.greyUnder(area);
-        _mood(i).see(
-          grey?.page ?? _look.rest,
-          veiled: grey?.seen,
-          turning: GlassTone.largeness(shape.box.shortestSide) > .5
-              ? null
-              : _look.turning,
-        );
+        _mood(i).see(grey?.page ?? _look.rest, grey?.seen ?? _look.rest);
       }
     }
     var changed = false;
     for (final (i, mood) in _moods.indexed) {
       if (mood.step(since, still: _still)) changed = true;
-      if (i < _inks.length) _inks[i].value = mood.paleness > .5;
+      if (i < _inks.length && i < shapes.length) {
+        _inks[i].value = mood.paleFor(shapes[i].box.shortestSide);
+      }
     }
     if (changed) markNeedsPaint();
   }
@@ -295,19 +291,11 @@ class RenderGlass extends RenderProxyBox implements GroundWatcher {
             shape.box,
             shape.radius.clamp(0, shape.box.shortestSide / 2),
             presence: shape.presence * presence,
-            tone: _look.phone == null ? null : _tone(i, shape),
+            tone: _look.phone == null
+                ? null
+                : _mood(i).toneFor(shape.box.shortestSide),
           ),
     ];
-  }
-
-  GlassTone _tone(int i, GlassShape shape) {
-    final mood = _mood(i);
-    return _look.toneOf(
-      mean: mood.mean,
-      seen: mood.seen,
-      paleness: mood.shown,
-      shortestSide: shape.box.shortestSide,
-    );
   }
 
   void _listen(bool on) {

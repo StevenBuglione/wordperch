@@ -4,10 +4,10 @@ class TopVeil {
   const TopVeil({required this.hide, required this.dim});
   final double hide, dim;
 
-  static const below = 88.0, bar = 54.0, softBelow = 61.0;
+  static const below = 88.0, bar = 54.0, softBelow = 58.0;
   static const waits = 6.0, arrives = 16.0;
-  static const blur = 2.0;
-  static const turning = GlassSwitch(rises: 190 / 255, falls: 150 / 255);
+  static const blur = 1.85;
+  static const turning = GlassSwitch.night;
   static const curve = <(double, double)>[
     (0, 1),
     (4, .985),

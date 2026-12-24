@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 
 import '../domain/glass_tone.dart';
 import 'glass_look.dart';
+import 'glass_mood.dart';
 
 class GlassShape {
   const GlassShape(this.box, this.radius, {this.presence = 1, this.tone});
@@ -201,12 +202,7 @@ class BentGlassLayer extends BackdropShaderLayer {
     });
     final tones = [
       for (final shape in shapes)
-        shape.tone ??
-            look.toneOf(
-              mean: look.rest,
-              paleness: look.pale ? 1 : 0,
-              shortestSide: shape.box.shortestSide,
-            ),
+        shape.tone ?? GlassMood(look).toneFor(shape.box.shortestSide),
     ];
     each((shape) {
       final tone = tones[shapes.indexOf(shape)];
