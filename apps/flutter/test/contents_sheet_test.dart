@@ -1,12 +1,16 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/api.dart' show Json;
 import 'package:wordperch_playground/data/bookmarks.dart';
 import 'package:wordperch_playground/data/notes.dart';
 import 'package:wordperch_playground/reader/annotation_editor.dart';
+import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/contents/panel.dart';
 import 'package:wordperch_playground/reader/contents/rows.dart';
 import 'package:wordperch_playground/reader/contents/sheet.dart';
+import 'package:wordperch_playground/reader/debrief.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
@@ -59,6 +63,7 @@ Future<void> _read(
   Future<void> Function(_Reading read) body, {
   SampleNovel? novel,
   int many = 0,
+  Json? debrief,
 }) async {
   final deleted = <String>[];
   final book = novel ?? SampleNovel();
@@ -121,17 +126,19 @@ Future<void> _read(
     screen: const Size(402, 874),
     novel: book,
     settings: const {'reader.turn': 'slide', 'reader.layout': 'pages'},
-    replies: _Deletes(deleted),
+    replies: _Deletes(deleted, debrief),
   );
 }
 
 class _Deletes extends MapBaseReplies {
-  _Deletes(this.seen);
+  _Deletes(this.seen, this.debrief);
+  final Json? debrief;
   final List<String> seen;
 
   @override
   Object? operator [](Object? key) {
     final path = key! as String;
+    if (path.endsWith('/debrief')) return debrief;
     if (!path.startsWith('DELETE ')) return null;
     seen.add(path);
     return () => null as http.Response?;
@@ -422,5 +429,107 @@ void main() {
       expect(find.semantics.byLabel(RegExp('Current chapter')), findsNothing);
     });
     handle.dispose();
+  });
+
+  testWidgets('Other news carries out a delete that could still be undone', (
+    tester,
+  ) async {
+    await _read(tester, (read) async {
+      await read.contents('Highlights');
+      await read.hold(_tide);
+      await read.tour.tap('Delete');
+      expect(read.deleted, isEmpty);
+      toast(tester.element(find.byType(ContentsSheet)), 'Your place changed.');
+      await read.tour.settle(20);
+      expect(find.text('Undo'), findsNothing);
+      expect(read.deleted, hasLength(1));
+      expect(_rows(tester), isNot(contains(_tide)));
+    });
+  });
+
+  group('Look back', () {
+    Future<void> press(_Reading read, int row, {int wait = 40}) async {
+      final finger = await read.tester.startGesture(
+        read.tester.getCenter(find.byType(ChapterRow).at(row)),
+      );
+      await read.tour.settle(wait);
+      await finger.up();
+      await read.tour.settle(10);
+    }
+
+    testWidgets('A finished chapter is looked back on, and the sheet waits', (
+      tester,
+    ) async {
+      await _read(tester, (read) async {
+        read.r.completed.addAll({'a', 'b'});
+        await read.contents();
+        await press(read, 1);
+        expect(find.text('Look back'), findsOne);
+        await read.tour.tap('Look back');
+        await read.tour.settle(40);
+        expect(tester.widget<Debrief>(find.byType(Debrief)).chapter, 2);
+        final sheet = tester.state(
+          find.byType(ContentsSheet, skipOffstage: false),
+        );
+        await tester.binding.handlePopRoute();
+        await read.tour.settle(40);
+        expect(find.byType(Debrief), findsNothing);
+        expect(tester.state(find.byType(ContentsSheet)), sheet);
+      });
+    });
+
+    testWidgets('A passage in it opens on the page', (tester) async {
+      await _read(tester, (read) async {
+        read.r.completed.add('b');
+        await read.contents();
+        await press(read, 1);
+        await read.tour.tap('Look back');
+        await read.tour.settle(40);
+        await read.tour.tap('Read it');
+        await read.tour.settle(60);
+        expect(find.byType(ContentsSheet), findsNothing);
+        expect(read.r.section, 0);
+      });
+    });
+
+    testWidgets('An unread chapter never offers it', (tester) async {
+      await _read(tester, (read) async {
+        read.r.completed.add('a');
+        await read.contents();
+        await press(read, 2);
+        expect(find.text('Read from here'), findsOne);
+        expect(find.text('Look back'), findsNothing);
+      });
+    });
+
+    testWidgets('Nor does one with nothing to show', (tester) async {
+      await _read(tester, (read) async {
+        read.r.completed.add('b');
+        await read.contents();
+        await press(read, 1);
+        expect(find.text('Read from here'), findsOne);
+        expect(find.text('Look back'), findsNothing);
+      }, debrief: const {'moments': <Object>[], 'met': <Object>[]});
+    });
+
+    testWidgets('A screen reader has it by name', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _read(tester, (read) async {
+        read.r.completed.add('b');
+        await read.contents();
+        List<String?> named(int row) => [
+          for (final id
+              in tester
+                      .getSemantics(find.byType(ChapterRow).at(row))
+                      .getSemanticsData()
+                      .customSemanticsActionIds ??
+                  const <int>[])
+            CustomSemanticsAction.getAction(id)?.label,
+        ];
+        expect(named(1), ['Read from here', 'Listen from here', 'Look back']);
+        expect(named(2), ['Read from here', 'Listen from here']);
+      });
+      handle.dispose();
+    });
   });
 }

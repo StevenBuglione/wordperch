@@ -98,7 +98,7 @@ class _PrintedReader extends State<PrintedReader> {
     controller.highlights,
     (index, range) => run(() async {
       await controller.highlight(index, range);
-      if (mounted) toast(context, context.words.readerHighlighted);
+      if (mounted) toastUnseen(context, context.words.readerHighlighted);
     }),
     key: ValueKey(i),
     preview: phone(c) ? previews.remember : null,

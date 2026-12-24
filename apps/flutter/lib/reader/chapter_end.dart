@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/api.dart';
 import '../data/catalog.dart';
+import '../domain/wire_values.dart';
 import '../kit.dart';
 import 'components.dart';
 import 'debrief.dart';
@@ -158,6 +158,30 @@ class _ChapterEnd extends State<ChapterEnd> {
   }
 }
 
+Future<(String, int)?> showReview(
+  BuildContext context,
+  LibrarySession session,
+  CatalogBook book,
+  int number,
+) => showPage<(String, int)>(
+  context,
+  Builder(
+    builder: (c) => Debrief(
+      session,
+      book,
+      number,
+      (href, offset) => Navigator.pop(c, (href, offset)),
+    ),
+  ),
+  location: ReaderLocation(['debrief', book.id, '$number'], 'Chapter $number'),
+);
+
+Future<bool> hasReview(LibrarySession session, CatalogBook book, int number) =>
+    session.browse
+        .debrief(book.id, number)
+        .then((found) => items(found, 'moments').isNotEmpty)
+        .onError<Object>((_, _) => false);
+
 Future<void> lookBack(
   BuildContext context,
   LibrarySession session,
@@ -165,22 +189,7 @@ Future<void> lookBack(
   ReadingSession r,
   int number,
 ) async {
-  final target = await showPage<(String, int)>(
-    context,
-    Builder(
-      builder: (c) => Debrief(
-        session,
-        book,
-        number,
-        (href, offset) => Navigator.pop(c, (href, offset)),
-      ),
-    ),
-    location: ReaderLocation([
-      'debrief',
-      book.id,
-      '$number',
-    ], 'Chapter $number'),
-  );
+  final target = await showReview(context, session, book, number);
   if (!context.mounted || target == null) return;
   try {
     final index = r.edition.chapters.indexOf(target.$1);

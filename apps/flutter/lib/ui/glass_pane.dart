@@ -47,17 +47,19 @@ class GlassPane extends SingleChildRenderObjectWidget {
   void updateRenderObject(BuildContext context, RenderGlass renderObject) =>
       _fill(context, renderObject);
 
-  void _fill(BuildContext context, RenderGlass glass) => glass.update(
-    look: look ?? GlassLook.of(context),
-    cluster: apart ? null : GlassGroup._of(context),
-    backdrop: apart ? null : BackdropGroup.of(context)?.backdropKey,
-    shapes: shapes,
-    melt: melt,
-    presence: presence,
-    motion: motion,
-    touch: touch,
-    mark: mark,
-  );
+  void _fill(BuildContext context, RenderGlass glass) => glass
+    ..host = context
+    ..update(
+      look: look ?? GlassLook.of(context),
+      cluster: apart ? null : GlassGroup._of(context),
+      backdrop: apart ? null : BackdropGroup.of(context)?.backdropKey,
+      shapes: shapes,
+      melt: melt,
+      presence: presence,
+      motion: motion,
+      touch: touch,
+      mark: mark,
+    );
 }
 
 class GlassGroup extends StatefulWidget {
@@ -207,6 +209,9 @@ class _RenderGround extends RenderProxyBox {
 
 class RenderGlass extends RenderProxyBox {
   RenderGlass(this._look, this._cluster);
+  static final _standing = <RenderGlass>{};
+  static Iterable<RenderGlass> get standing => _standing;
+  late BuildContext host;
   GlassLook _look;
   late List<GlassShape> Function(Size) _shapes;
   double Function()? _melt, _presence;
@@ -287,11 +292,13 @@ class RenderGlass extends RenderProxyBox {
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
+    _standing.add(this);
     _listen(true);
   }
 
   @override
   void detach() {
+    _standing.remove(this);
     _listen(false);
     super.detach();
   }

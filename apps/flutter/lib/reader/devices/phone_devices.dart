@@ -79,7 +79,7 @@ class _PhoneDevices extends State<PhoneDevices> {
         ok: w.devicesSignOutOthersDo,
       );
       if (!done || !mounted) return;
-      toast(context, w.devicesSignedOutOthers);
+      toastUnseen(context, w.devicesSignedOutOthers);
       refresh();
       return;
     } else {
@@ -96,7 +96,7 @@ class _PhoneDevices extends State<PhoneDevices> {
     setState(() => busy = true);
     try {
       await service.signOutOthers();
-      if (mounted) toast(context, w.devicesSignedOutOthers);
+      if (mounted) toastUnseen(context, w.devicesSignedOutOthers);
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     }
