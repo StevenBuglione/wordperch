@@ -8,7 +8,7 @@ use super::hosting::Hosting;
 use super::task::{Draft, TaskRequest, TaskResult};
 use super::{AccountProvider, AccountStatus, BoxFuture, Declaration, Disconnection, Failure, Problem, SignIn};
 use crate::harness::Listening;
-use wordperch_harness_api::{AccountState, Model, OperationKind};
+use wordperch_harness_api::{AccountState, Allowance, Model, OperationKind};
 use wordperch_providers_api::gate::{Plan, Usage};
 
 mod catalog;
@@ -313,7 +313,7 @@ impl Inner {
             [passage] if plain && valid_passage(passage) => passage,
             _ => return self.write(&program, model, (&request, &format), desk).await,
         };
-        let answer = explain(&program, &self.times, model, passage, desk)
+        let (answer, allowance) = explain(&program, &self.times, model, passage, desk)
             .await
             .map_err(|f| failure(&f, Problem::Failed))?;
         Ok(TaskResult {
@@ -321,8 +321,18 @@ impl Inner {
                 meaning: answer.meaning,
                 evidence: answer.evidence,
             },
-            usage: Usage::default(),
+            usage: Usage {
+                plan: allowance.map(share),
+                ..Usage::default()
+            },
         })
+    }
+}
+
+const fn share(allowance: Allowance) -> Plan {
+    Plan {
+        used: allowance.used,
+        resets_at: allowance.resets_at,
     }
 }
 
@@ -375,10 +385,7 @@ impl Inner {
                 input_units: units(answered.usage.input_units),
                 output_units: units(answered.usage.output_units),
                 model: answered.usage.model,
-                plan: answered.allowance.map(|plan| Plan {
-                    used: plan.used,
-                    resets_at: plan.resets_at,
-                }),
+                plan: answered.allowance.map(share),
                 ..Usage::default()
             },
         })

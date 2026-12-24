@@ -555,6 +555,8 @@ tasks::model::impl AdminTasks::fn wire (& self , mode : Mode) -> Value
 tasks::model::impl ModelChoice : Wire
 tasks::model::impl ModelChoice::fn account (account : impl Into < String >) -> Self
 tasks::model::impl ModelChoice::fn wire (& self , mode : Mode) -> Value
+tasks::model::impl Plan : Wire
+tasks::model::impl Plan::fn wire (& self , mode : Mode) -> Value
 tasks::model::impl Queue : Wire
 tasks::model::impl Queue::fn wire (& self , mode : Mode) -> Value
 tasks::model::impl Refusal : Wire
@@ -587,7 +589,7 @@ tasks::model::message::impl ToolCall : Wire
 tasks::model::message::impl ToolCall::fn wire (& self , mode : Mode) -> Value
 tasks::model::pub use message :: { Action , Message , Part } ;
 tasks::model::pub use thread :: { Context , Event , Scope , SendResult , Thread , ThreadPage , Threads } ;
-tasks::model::pub use wordperch_providers_api :: gate :: TaskProvider ;
+tasks::model::pub use wordperch_providers_api :: gate :: { Plan , TaskProvider } ;
 tasks::model::pub use wordperch_providers_api :: turns :: { ToolCall , ToolState } ;
 tasks::model::thread::# [derive (Debug , Clone , Default , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Scope { # [serde (default)] pub up_to_chapter : Option < i32 > , }
 tasks::model::thread::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Threads { pub threads : Vec < Thread > , }
@@ -733,7 +735,7 @@ usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn readers < C : Config < D
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn reconcilable (db : & D :: Conn , reader : & str , id : & str) -> Result < Option < (String , String) > , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn resolve (db : & D :: Conn , reader : & str , id : & str , not_charged : bool) -> Result < Receipt , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn resting < C : Config < D > > (db : & D :: Conn , reader : & str , now : i64) -> Result < Option < Resting > , D :: Failure >
-usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn set_aside (db : & D :: Conn , reader : & str , book : & str) -> Result < Option < i64 > , D :: Failure >
+usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn set_aside (db : & D :: Conn , reader : & str , book : & str , heading : & str) -> Result < Option < i64 > , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn set_privacy (db : & D :: Conn , reader : & str , book : & str , change : & Privacy) -> Result < Privacy , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn summary < C : Config < D > > (db : & D :: Conn , reader : & str , now : i64) -> Result < Summary , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn usage (db : & D :: Conn , reader : & str , now : i64) -> Result < Vec < Receipt > , D :: Failure >

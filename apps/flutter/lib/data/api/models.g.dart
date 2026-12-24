@@ -2701,6 +2701,26 @@ final class AiPart {
   };
 }
 
+final class AiPlanUse {
+  const AiPlanUse({
+    required this.used,
+    this.resetsAt,
+  });
+
+  factory AiPlanUse.fromJson(Json json) => AiPlanUse(
+    used: switch (json['used']) { final v? => (v as num).toInt(), _ => throw const FormatException('used') },
+    resetsAt: switch (json['resetsAt']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final int used;
+  final int? resetsAt;
+
+  Json toJson() => {
+    'used': used,
+    if (resetsAt != null) 'resetsAt': resetsAt!,
+  };
+}
+
 enum AiQuestionState {
   waiting('waiting'),
   given('given'),
@@ -3518,6 +3538,7 @@ final class AiTaskProvider {
     this.model,
     this.via,
     this.free = false,
+    this.plan,
   });
 
   factory AiTaskProvider.fromJson(Json json) => AiTaskProvider(
@@ -3528,6 +3549,7 @@ final class AiTaskProvider {
     model: switch (json['model']) { null => null, final v => v as String },
     via: switch (json['via']) { null => null, final v => v as String },
     free: switch (json['free']) { null => false, final v => v as bool },
+    plan: switch (json['plan']) { null => null, final v => AiPlanUse.fromJson(v as Json) },
   );
 
   final String id;
@@ -3537,6 +3559,7 @@ final class AiTaskProvider {
   final String? model;
   final String? via;
   final bool free;
+  final AiPlanUse? plan;
 
   Json toJson() => {
     'id': id,
@@ -3546,6 +3569,7 @@ final class AiTaskProvider {
     if (model != null) 'model': model!,
     if (via != null) 'via': via!,
     'free': free,
+    if (plan != null) 'plan': plan!.toJson(),
   };
 }
 

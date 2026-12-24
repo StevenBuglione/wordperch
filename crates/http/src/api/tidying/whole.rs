@@ -160,5 +160,5 @@ async fn written<S: Services>(api: &Arc<Api<S>>, handle: &Arc<Handle<S>>, reader
         choice: &choice,
         now: now(),
     };
-    filed(api, handle, None, reader, filing).await
+    Box::pin(filed(api, handle, None, reader, filing)).await
 }

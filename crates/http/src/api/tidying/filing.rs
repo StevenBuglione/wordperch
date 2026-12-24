@@ -229,7 +229,8 @@ pub(super) async fn filed<S: Services>(
     filing: Filing<'_, S>,
 ) -> Result<()> {
     let Filing { work, choice, now } = filing;
-    let answer = turns::unless_asked(api, reader, asked(api, handle, reader, &work, choice)).await?;
+    let asking = Box::pin(asked(api, handle, reader, &work, choice));
+    let answer = turns::unless_asked(api, reader, asking).await?;
     let judged = work.judged::<S>(&answer).map_err(|code| {
         tracing::info!(code, "The model's notes could not be used");
         Error::Failure(NOTES_UNUSABLE)

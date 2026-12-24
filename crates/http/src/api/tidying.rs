@@ -50,14 +50,14 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
 
 async fn round<S: Services>(api: &Arc<Api<S>>, now: i64) -> Result<()> {
     api.db(move |store| offer::<S>(store, now)).await?;
-    worked(api, SHARE, now).await?;
+    Box::pin(worked(api, SHARE, now)).await?;
     api.db(move |store| whole::offer::<S>(store, now)).await?;
-    worked(api, whole::SHARE, now).await
+    Box::pin(worked(api, whole::SHARE, now)).await
 }
 
 async fn worked<S: Services>(api: &Arc<Api<S>>, share: Share<'static>, now: i64) -> Result<()> {
     while let Some(run) = claimed(api, share, now).await? {
-        let ended = match tidied(api, &run, share.kind, now).await {
+        let ended = match Box::pin(tidied(api, &run, share.kind, now)).await {
             Ok(()) => ("done", None),
             Err(error) => {
                 tracing::warn!(%error, "Tidying notes stopped");
@@ -231,7 +231,7 @@ async fn tidied<S: Services>(api: &Arc<Api<S>>, run: &Run, kind: &str, now: i64)
     let _alone = api.tidying.alone.lock().await;
     let ended = async {
         let work = if kind == whole::KIND {
-            whole::ready(api, run, now).await?
+            Box::pin(whole::ready(api, run, now)).await?
         } else {
             let (user, about) = (reader.to_owned(), book.to_owned());
             let packet = api.db(move |store| prepared::<S>(store, &user, &about, now)).await?;
@@ -266,7 +266,7 @@ async fn tidied<S: Services>(api: &Arc<Api<S>>, run: &Run, kind: &str, now: i64)
         };
         let work = async {
             allowed(api, reader, now).await?;
-            filed(api, &handle, Some(run), reader, filing).await
+            Box::pin(filed(api, &handle, Some(run), reader, filing)).await
         };
         threads.tasks().run(&handle, work).await
     };
@@ -352,7 +352,7 @@ async fn tried_again<S: Services>(
         choice: &choice,
         now: at,
     };
-    filed(api, handle, None, reader, filing).await
+    Box::pin(filed(api, handle, None, reader, filing)).await
 }
 
 #[cfg(test)]

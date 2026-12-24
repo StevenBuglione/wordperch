@@ -4,11 +4,6 @@ use serde_json::Value;
 
 use bindings::exports::wordperch::plugin::plan::{Allowance, Guest};
 
-#[expect(
-    clippy::mem_forget,
-    clippy::same_length_and_capacity,
-    reason = "wit-bindgen generates this code"
-)]
 mod bindings {
     wit_bindgen::generate!({
         world: "harness-plan",
@@ -31,7 +26,12 @@ impl Guest for Plan {
 }
 
 #[cfg(target_arch = "wasm32")]
-bindings::export!(Plan with_types_in bindings);
+#[expect(unsafe_code, reason = "wit-bindgen generates this code")]
+mod component {
+    use super::{Plan, bindings};
+
+    bindings::export!(Plan with_types_in bindings);
+}
 
 fn allowance(limit: &Value) -> Option<Allowance> {
     let share = limit.get("utilization")?.as_f64().filter(|share| *share >= 0.0)?;

@@ -30,6 +30,6 @@ ec2e3c3de287dd4d6bcd87822ddb18f25ccba2ebf5018b59773a13a1c2c27e18  ../s3-storage/
 ebbc15e2064edb84cf44cc06e0449ffc2d5925b17048b8d349a4e43fbd93b5fa  ../music-files/wordperch-music-files.wasm
 5c9f022fb96c475e8b198d6b81ebccb8a2f71572c582c9d4c7204c2b1bc66289  ../harnesses/opencode/wordperch-opencode.wasm
 0982eb58bff9652f6be41364833c37bd314f9ef2157f3d61488db20cd238c8b3  ../harnesses/codex/wordperch-codex.wasm
-97c58f356035c674625ce1303ff8964a1925e48baae51a7613afbc0dd9655f6f  ../harnesses/claude/wordperch-claude.wasm
+d00f20914a8c4bc1e7eb29dbf3202b0835fcbbdcd6d47c99b3a76b7c4e7abd83  ../harnesses/claude/wordperch-claude.wasm
 3713c2f9738dedee111983e8faf02952ff1f92331c74b1b0b6638f242526cb6f  ../harnesses/antigravity/wordperch-antigravity.wasm
 a4a055964435328ad7588b49f0cba53e8eb4523f3e70736777028ec2a0b3afc5  ../voice-agents/realtime/wordperch-realtime.wasm

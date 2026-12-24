@@ -12766,6 +12766,18 @@
           "retryable": {"type": "boolean"}
         }
       },
+      "AiPlanUse": {
+        "type": "object",
+        "description": "How much of the account's plan was used when this answer ended, as its program said.",
+        "required": ["used"],
+        "properties": {
+          "used": {"type": "integer", "description": "Percent of the fullest limit.", "minimum": 0, "maximum": 100},
+          "resetsAt": {
+            "type": ["integer", "null"],
+            "description": "When that limit starts over, in seconds since 1970."
+          }
+        }
+      },
       "AiQuestion": {
         "type": "object",
         "required": ["version", "vendor", "points", "links", "label", "about", "reach", "state"],
@@ -13071,7 +13083,8 @@
           },
           "model": {"type": ["string", "null"]},
           "via": {"type": ["string", "null"], "description": "The program that carries the requests, such as OpenCode."},
-          "free": {"type": "boolean", "description": "A free model, shown as \"Free · OpenRouter\".", "default": false}
+          "free": {"type": "boolean", "description": "A free model, shown as \"Free · OpenRouter\".", "default": false},
+          "plan": {"$ref": "#/components/schemas/AiPlanUse", "description": "Only for a program that says."}
         }
       },
       "AiTasks": {
