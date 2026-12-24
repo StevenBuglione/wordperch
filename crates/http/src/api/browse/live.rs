@@ -322,28 +322,16 @@ fn cards<S: Services>(
         .zip(ids)
         .map(|(row, id)| {
             let summary = known.get(&id);
+            let library = libraries
+                .iter()
+                .find(|(section, _)| *section == row.section)
+                .map_or_else(String::new, |(_, name)| name.clone());
             ShelfBook {
-                title: row.name.clone(),
-                library: libraries
-                    .iter()
-                    .find(|(section, _)| *section == row.section)
-                    .map_or_else(String::new, |(_, name)| name.clone()),
                 author: summary
                     .and_then(|s| s.author.clone())
                     .or_else(|| writers.get(&row.id).cloned().flatten()),
                 progress_percent: summary.map_or(0, |s| s.percent),
-                series: None,
-                series_id: None,
-                number: None,
-                year: None,
-                status: "unread",
-                words: None,
-                rating: None,
-                finished_at: None,
-                cover_state: None,
-                authors: Vec::new(),
-                first_published: None,
-                id,
+                ..ShelfBook::named(id, row.name.clone(), library)
             }
         })
         .collect())

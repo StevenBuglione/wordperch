@@ -11,13 +11,13 @@ use axum::extract::Request;
 use axum::http::Method;
 use axum::http::request::Parts;
 use axum::response::Response;
-use serde::Serialize;
 use serde_json::json;
 use wordperch_store::Error;
 
 use super::Api;
 use super::account::{Call, Private, Stop, early, finish, ok, token, trusted, untrusted};
 use super::book::{any_copy, with_book};
+use super::browse::{ShelfBook, add_own_facts};
 use super::catalog::{Reader, reader};
 use super::prepare;
 use crate::Services;
@@ -75,21 +75,6 @@ async fn signed_in<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool)
     reader(api, token, display).await
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Shelf {
-    id: String,
-    title: String,
-    library: String,
-    author: Option<String>,
-    progress_percent: i32,
-    series: Option<String>,
-    series_id: Option<String>,
-    number: Option<f64>,
-    year: Option<i32>,
-    status: &'static str,
-}
-
 async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, false).await?;
     let own = any_copy(api, &reader, &book).await?;
@@ -98,26 +83,19 @@ async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> R
         own.upstream.source.connection.clone(),
         book.clone(),
     );
-    let (author, state) = api
+    let book = ShelfBook::named(book, own.title.clone(), own.label());
+    let known = api
         .db(move |store| {
             store.read(|db| {
-                let author = S::LibraryCatalogQuery::book(db, &c, &b)?.and_then(|l| l.author().map(str::to_owned));
-                Ok((author, S::LibraryCatalogStates::reading_states(db, &p, &c)?.remove(&b)))
+                let found = S::LibraryCatalogQuery::book(db, &c, &b)?;
+                let state = S::LibraryCatalogStates::reading_states(db, &p, &c)?.remove(&b);
+                let mut known = book.known(found.as_ref(), state.as_ref());
+                add_own_facts::<S>(db, &p, std::slice::from_mut(&mut known))?;
+                Ok(known)
             })
         })
         .await?;
-    Ok(ok(&Shelf {
-        library: own.label(),
-        id: book,
-        title: own.title,
-        author,
-        progress_percent: state.as_ref().map_or(0, |s| s.percent),
-        series: None,
-        series_id: None,
-        number: None,
-        year: None,
-        status: state.map_or("unread", |s| s.status),
-    }))
+    Ok(ok(&known))
 }
 
 async fn detail<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, book: String) -> Result<Response, Stop> {

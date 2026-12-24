@@ -228,6 +228,39 @@ struct AgentBook<'a> {
 }
 
 impl ShelfBook {
+    pub(super) fn named(id: String, title: String, library: String) -> Self {
+        Self {
+            id,
+            title,
+            library,
+            author: None,
+            progress_percent: 0,
+            series: None,
+            series_id: None,
+            number: None,
+            year: None,
+            status: "unread",
+            words: None,
+            rating: None,
+            finished_at: None,
+            cover_state: None,
+            authors: Vec::new(),
+            first_published: None,
+        }
+    }
+
+    pub(super) fn known(mut self, book: Option<&Book>, state: Option<&BookState>) -> Self {
+        if let Some(book) = book {
+            self.author = book.author().map(str::to_owned);
+            self.words = Some(book.word_count).filter(|words| *words > 0);
+            self.authors = book_authors(&book.writers);
+        }
+        if let Some(state) = state {
+            self.progress_percent = state.percent;
+            self.status = state.status;
+        }
+        self
+    }
     pub(super) fn agent(&self) -> String {
         let book = AgentBook {
             id: &self.id,
