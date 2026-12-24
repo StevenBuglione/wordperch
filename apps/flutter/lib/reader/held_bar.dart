@@ -37,16 +37,35 @@ class HeldBar extends StatefulWidget {
     required this.choose,
     this.carriesCover = false,
     super.key,
-  });
+  }) : grows = HeldGrowth.up,
+       margin = EdgeInsets.zero,
+       shown = null;
+
+  const HeldBar.below(
+    this.facts, {
+    required this.row,
+    required this.bar,
+    required this.open,
+    required this.choose,
+    this.margin = EdgeInsets.zero,
+    this.shown,
+    super.key,
+  }) : grows = HeldGrowth.down,
+       inset = 0,
+       lifted = null,
+       carriesCover = false;
 
   final HeldBook facts;
   final double inset;
   final Widget row;
   final Widget Function(VoidCallback choices) bar;
-  final Widget Function(HeldLift lift) lifted;
+  final Widget Function(HeldLift lift)? lifted;
   final ValueChanged<Rect?> open;
   final ValueChanged<HeldMove> choose;
   final bool carriesCover;
+  final HeldGrowth grows;
+  final EdgeInsets margin;
+  final ValueChanged<VoidCallback?>? shown;
 
   @override
   State<HeldBar> createState() => HeldBarState();
@@ -70,6 +89,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
   ReaderNavigation? _covered;
 
   bool get _still => MediaQuery.disableAnimationsOf(context);
+  bool get _down => widget.grows == HeldGrowth.down;
   Size get _screen => MediaQuery.sizeOf(Navigator.of(context).context);
 
   @override
@@ -90,7 +110,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
         _ => null,
       };
 
-  void _down(PointerDownEvent event) {
+  void _touch(PointerDownEvent event) {
     if (_pointer != null || _up || _still) return;
     _pointer = event.pointer;
     _touched = event.position;
@@ -127,11 +147,12 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
   void show() {
     if (_up || ModalRoute.isCurrentOf(context) != true) return;
     final box = context.findRenderObject()! as RenderBox;
-    _bar = box.localToGlobal(Offset.zero) & box.size;
+    _bar = widget.margin.deflateRect(box.localToGlobal(Offset.zero) & box.size);
     _waits?.cancel();
     if (displayOf(context).mobile) Haptics.open();
     _covered = ReaderNavigation.of(context)?..cover(close);
     _portal.show();
+    widget.shown?.call(close);
     setState(() {
       _up = true;
       _closing = false;
@@ -177,6 +198,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     _covered?.cover(null);
     _covered = null;
     _portal.hide();
+    widget.shown?.call(null);
     setState(() {
       _up = false;
       _closing = false;
@@ -192,6 +214,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     final slide = _slide;
     if (slide == null || _closing || _leaving) return;
     slide.move(touch.globalPosition);
+    if (_down) return;
     final edge = _place(_head)?.bottom;
     if (!slide.sliding || edge == null) return;
     final travel = edge - touch.globalPosition.dy;
@@ -223,23 +246,25 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     _pull.spring(0, UiSpring.lower, still: _still);
   }
 
+  double get _height => _down ? _bar.height : PortraitDock.height;
+
+  double get _fold => (_place(_sheet)?.height ?? 300) - _height;
+
   void _dragged(DragUpdateDetails drag) {
     if (_closing || _leaving) return;
-    _travel -= drag.delta.dy;
+    _travel -= drag.delta.dy * widget.grows.sign;
     if (_still) return;
-    _pull.value = math.max(0, _travel);
-    final room = (_place(_sheet)?.height ?? 300) - PortraitDock.height;
-    _open.value = 1 + math.min(0, _travel) / room;
+    if (!_down) _pull.value = math.max(0, _travel);
+    _open.value = 1 + math.min(0, _travel) / _fold;
   }
 
   void _dropped(DragEndDetails drag) {
     if (_closing || _leaving) return;
-    final speed = drag.primaryVelocity ?? 0;
+    final speed = (drag.primaryVelocity ?? 0) * widget.grows.sign;
     if (_travel < 0 && (speed > 260 || (speed > -120 && _travel <= -36))) {
-      final room = (_place(_sheet)?.height ?? 300) - PortraitDock.height;
-      return _close(-speed / room);
+      return _close(-speed / _fold);
     }
-    if (_travel < 0) {
+    if (_travel < 0 || _down) {
       _travel = 0;
       return _open.spring(1, UiSpring.fold, still: _still);
     }
@@ -248,7 +273,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
 
   Future<void> _enter() async {
     if (_closing || _leaving || !_up) return;
-    if (!_still) {
+    if (!_still && !_down) {
       _leaving = true;
       final left = 1 - _pull.value / HeldShape.whole;
       if (left > 0) {
@@ -278,7 +303,9 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
 
   void _choose(HeldMove move) {
     if (_closing || _leaving) return;
-    if (move.way == widget.facts.way) return unawaited(_enter());
+    if (move.way == widget.facts.way || (_down && move == HeldMove.about)) {
+      return unawaited(_enter());
+    }
     _close();
     widget.choose(move);
   }
@@ -291,12 +318,13 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
       });
     }
     return GestureDetector(
+      behavior: _down ? HitTestBehavior.opaque : null,
       excludeFromSemantics: true,
       onLongPressStart: _held,
       onLongPressMoveUpdate: _slid,
       onLongPressEnd: _letGo,
       child: Listener(
-        onPointerDown: _down,
+        onPointerDown: _touch,
         onPointerMove: _moved,
         onPointerUp: _lifted,
         onPointerCancel: _lifted,
@@ -306,7 +334,10 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
           child: AnimatedBuilder(
             animation: _swell,
             builder: (context, bar) => Transform.translate(
-              offset: Offset(0, -HeldShape.raised * _swell.value),
+              offset: Offset(
+                0,
+                -HeldShape.raised * _swell.value * widget.grows.sign,
+              ),
               child: Transform.scale(
                 scale: 1 + HeldShape.grown * _swell.value,
                 child: bar,
@@ -316,7 +347,10 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
               excluding: _up,
               child: HeroMode(
                 enabled: !_up,
-                child: GlassFade(_up ? 0 : 1, child: widget.bar(show)),
+                child: GlassFade(
+                  _up ? 0 : GlassFade.of(context),
+                  child: widget.bar(show),
+                ),
               ),
             ),
           ),
@@ -335,43 +369,46 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     return IgnorePointer(
       ignoring: _closing || _leaving,
       child: GlassGroup.leave(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            ModalBarrier(
-              onDismiss: close,
-              semanticsLabel: context.words.commonClose,
-            ),
-            Positioned(
-              left: edge,
-              right: edge,
-              bottom: screen.height - _bar.bottom,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: _bar.bottom - safe.top - 8,
-                ),
-                child: _card(context),
+        child: GlassFade(
+          1,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ModalBarrier(
+                onDismiss: close,
+                semanticsLabel: context.words.commonClose,
               ),
-            ),
-            Positioned.fill(
-              child: IgnorePointer(
-                child: AnimatedBuilder(
-                  animation: _motion,
-                  builder: (context, _) => _over(context, screen),
+              Positioned(
+                left: edge,
+                right: edge,
+                top: _down ? _bar.top : null,
+                bottom: _down ? null : screen.height - _bar.bottom,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: widget.grows.room(_bar, screen, safe),
+                  ),
+                  child: _card(context),
                 ),
               ),
-            ),
-          ],
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: _motion,
+                    builder: (context, _) => _over(context, screen),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Rect _localBar(Size size) => _bar.shift(
-    Offset((size.width - _screen.width) / 2, size.height - _bar.bottom),
-  );
+  Rect _localBar(Size size) => widget.grows.bar(_bar, size, _screen);
 
-  Rect _localDock(Size size) => HeldShape.dock(_localBar(size), _swell.value);
+  Rect _localDock(Size size) =>
+      HeldShape.dock(_localBar(size), _swell.value, widget.grows);
 
   RRect _shape(Size size) {
     final full = Offset.zero & size;
@@ -433,7 +470,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
                       widget.facts,
                       head: _head,
                       shown: _open,
-                      across: _still ? 0 : _across,
+                      across: _still || _down ? 0 : _across,
                       settle: (at) => _still
                           ? Offset.zero
                           : -_rise(_place(_sheet)?.size ?? Size.zero, 1 - at),
@@ -442,7 +479,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
                     ),
                   ),
                   if (!_still) _ghost(context),
-                  _cover(context),
+                  if (!_down) _cover(context),
                 ],
               ),
             ),
@@ -453,8 +490,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
   );
 
   Offset _rise(Size card, double by) =>
-      Offset(0, (HeldCardSize.head + PortraitDock.height) / 2 - card.height) *
-      by;
+      Offset(0, widget.grows.rise(card, _height, HeldCardSize.head)) * by;
 
   double get _across =>
       (HeldCardSize.words - (widget.inset + 35 * .675 + 10)) *
@@ -467,7 +503,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
           child: HeroMode(
             enabled: false,
             child: CustomSingleChildLayout(
-              delegate: _Placed(
+              delegate: HeldPlaced(
                 _motion,
                 (size) => _localBar(size).shift(_rise(size, _open.value)),
               ),
@@ -500,7 +536,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     return Positioned.fill(
       child: IgnorePointer(
         child: CustomSingleChildLayout(
-          delegate: _Placed(
+          delegate: HeldPlaced(
             Listenable.merge([_motion, _scroll]),
             (size) => _jacket(
               size,
@@ -525,14 +561,17 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
 
   Widget _over(BuildContext context, Size screen) {
     final card = _place(_sheet);
-    if (card == null || _pull.value <= 0) return const SizedBox.shrink();
+    final lifted = widget.lifted;
+    if (card == null || lifted == null || _pull.value <= 0) {
+      return const SizedBox.shrink();
+    }
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final lift = HeldShape.lifted(card, screen, _pull.value);
     return Stack(
       children: [
         Positioned.fromRect(
           rect: lift.frame,
-          child: widget.lifted((
+          child: lifted((
             frame: lift.frame,
             jacket: _jacket(
               card.size,
@@ -546,19 +585,4 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
       ],
     );
   }
-}
-
-class _Placed extends SingleChildLayoutDelegate {
-  const _Placed(Listenable motion, this.place) : super(relayout: motion);
-  final Rect Function(Size size) place;
-
-  @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      BoxConstraints.tight(place(constraints.biggest).size);
-
-  @override
-  Offset getPositionForChild(Size size, Size childSize) => place(size).topLeft;
-
-  @override
-  bool shouldRelayout(_Placed old) => true;
 }

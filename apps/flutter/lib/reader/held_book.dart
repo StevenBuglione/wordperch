@@ -29,7 +29,16 @@ class HeldBook {
     this.detail, {
     required this.moves,
     this.changes,
-  });
+  }) : lines = null;
+
+  const HeldBook.reading(
+    this.session,
+    this.book,
+    this.way, {
+    required List<String> Function(ReaderStrings words) this.lines,
+    required Listenable this.changes,
+  }) : detail = null,
+       moves = const {HeldMove.about, HeldMove.contents};
 
   factory HeldBook.spot(
     LibrarySession session,
@@ -74,9 +83,13 @@ class HeldBook {
   final LibrarySession session;
   final CatalogBook book;
   final ReadingWay way;
-  final String Function(ReaderStrings words) detail;
+  final String Function(ReaderStrings words)? detail;
+  final List<String> Function(ReaderStrings words)? lines;
   final Set<HeldMove> moves;
   final Listenable? changes;
+
+  List<String> told(ReaderStrings words) =>
+      lines?.call(words) ?? [?detail?.call(words)];
 
   static Set<HeldMove> _moves(LibrarySession session) =>
       {...HeldMove.values}..removeAll({if (session.offline) HeldMove.bookmark});
