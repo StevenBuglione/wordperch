@@ -201,7 +201,10 @@ impl<'a> Judge<'a> {
         }
         let own = said.split(' ').count() >= OWN_WORDS && from.theirs.iter().any(|theirs| theirs.contains(&said));
         let mut words = Words::new(kind, text);
-        words.fields = BTreeMap::from([(PART.to_owned(), json!(part))]);
+        words.fields = BTreeMap::from([
+            (PART.to_owned(), json!(part)),
+            ("kept".to_owned(), json!(self.whole.kept)),
+        ]);
         if own {
             words.fields.insert("own".to_owned(), json!(true));
         }

@@ -2600,6 +2600,11 @@ final class ApiCalls {
     return _decode(() => BookJournal.fromJson(_json(reply) as Json));
   }
 
+  Future<AiTask> putReaderBookOnOnePage({required String book, required OnePageRequest body, String? reader}) async {
+    final reply = await api.call(Operation.putReaderBookOnOnePage, path: {'book': book}, body: body.toJson(), reader: reader);
+    return _decode(() => AiTask.fromJson(_json(reply) as Json));
+  }
+
   Future<PluginViews> pluginViews({required String slot, String? book, String? href, String? reader}) async {
     final reply = await api.call(Operation.pluginViews, query: {'slot': slot, 'book': ?book, 'href': ?href}, reader: reader);
     return _decode(() => PluginViews.fromJson(_json(reply) as Json));
@@ -3064,6 +3069,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.changeNotePage, 200) => NotePageChanged.fromJson(json as Json),
     (Operation.undoNotePageChange, 200) => NotePageUndone.fromJson(json as Json),
     (Operation.readerBookJournal, 200) => BookJournal.fromJson(json as Json),
+    (Operation.putReaderBookOnOnePage, 200) => AiTask.fromJson(json as Json),
     (Operation.pluginViews, 200) => PluginViews.fromJson(json as Json),
     (Operation.pluginViewAction, 200) => PluginViewOut.fromJson(json as Json),
     (Operation.pluginEndpointGet, 200) => json,

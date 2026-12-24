@@ -12,7 +12,7 @@ pub use changes::{
     NotePageChange, NotePageChangeOrigin, NotePageChanged, NotePageConflict, NotePageHistory, NotePageKept,
     NotePageTouched, NotePageUndone,
 };
-pub use journal::{BookJournal, NoteQuestion, NoteScrap, NotebookBook, NotebookHome, NotebookInsight};
+pub use journal::{BookJournal, NoteQuestion, NoteScrap, NotebookBook, NotebookHome, NotebookInsight, OnePageRequest};
 pub use operations::{
     NoteChangeBlock, NoteInsertBlock, NoteMoveBlock, NoteOperation, NotePageEdit, NoteRemoveBlock, NoteSetLayout,
     NoteSetTitle,

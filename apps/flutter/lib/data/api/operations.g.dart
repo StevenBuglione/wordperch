@@ -537,6 +537,7 @@ enum Operation {
   notePageMarkdown('GET', '/api/v2/me/notebook/pages/{page}/markdown'),
   undoNotePageChange('POST', '/api/v2/me/notebook/changes/{change}/undo'),
   readerBookJournal('GET', '/api/v2/me/notebook/books/{book}'),
+  putReaderBookOnOnePage('POST', '/api/v2/me/notebook/books/{book}/one-page'),
   pluginViews('GET', '/api/v2/plugin-views'),
   pluginViewAction('POST', '/api/v2/plugin-views/{id}/{view}/actions'),
   pluginEndpointGet('GET', '/api/v2/plugins/{id}/api/{path}'),

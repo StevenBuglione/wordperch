@@ -22,8 +22,8 @@ impl wordperch_intelligence_api::usage::UsageCalls<wordperch_store::Sqlite, crat
         crate::usage::resting::<C>(db, reader, now)
     }
     #[inline]
-    fn set_aside(db: &Connection, reader: &str, book: &str) -> Result<Option<i64>> {
-        crate::usage::set_aside(db, reader, book)
+    fn set_aside(db: &Connection, reader: &str, book: &str, heading: &str) -> Result<Option<i64>> {
+        crate::usage::set_aside(db, reader, book, heading)
     }
     #[inline]
     fn postponed(problem: &str) -> bool {

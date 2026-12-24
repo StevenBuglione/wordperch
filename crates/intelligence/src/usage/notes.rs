@@ -81,12 +81,12 @@ pub fn resting<C: crate::Config>(db: &Connection, reader: &str, now: i64) -> Res
     Ok(near.then_some(Resting::Plan))
 }
 
-pub fn set_aside(db: &Connection, reader: &str, book: &str) -> Result<Option<i64>> {
+pub fn set_aside(db: &Connection, reader: &str, book: &str, heading: &str) -> Result<Option<i64>> {
     let last: Option<(Option<String>, Option<i64>)> = db
         .query_row(
-            "SELECT problem,finished_at FROM ai_task WHERE principal_id=? AND kind='tidy' AND book_id=?
+            "SELECT problem,finished_at FROM ai_task WHERE principal_id=? AND kind='tidy' AND book_id=? AND instr(title,?)=1
              ORDER BY started_at DESC,rowid DESC LIMIT 1",
-            [reader, book],
+            [reader, book, heading],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()?;

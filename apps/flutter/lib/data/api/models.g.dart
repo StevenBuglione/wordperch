@@ -5685,6 +5685,7 @@ final class BookJournal {
     required this.scraps,
     required this.scrapCount,
     this.next,
+    this.canMakeOnePage,
   });
 
   factory BookJournal.fromJson(Json json) => BookJournal(
@@ -5696,6 +5697,7 @@ final class BookJournal {
     scraps: switch (json['scraps']) { final v? => [for (final e in v as List) NoteScrap.fromJson(e as Json)], _ => throw const FormatException('scraps') },
     scrapCount: switch (json['scrapCount']) { final v? => (v as num).toInt(), _ => throw const FormatException('scrapCount') },
     next: switch (json['next']) { null => null, final v => v as String },
+    canMakeOnePage: switch (json['canMakeOnePage']) { null => null, final v => v as bool },
   );
 
   final String book;
@@ -5706,6 +5708,7 @@ final class BookJournal {
   final List<NoteScrap> scraps;
   final int scrapCount;
   final String? next;
+  final bool? canMakeOnePage;
 
   Json toJson() => {
     'book': book,
@@ -5716,6 +5719,7 @@ final class BookJournal {
     'scraps': [for (final e in scraps) e.toJson()],
     'scrapCount': scrapCount,
     if (next != null) 'next': next!,
+    if (canMakeOnePage != null) 'canMakeOnePage': canMakeOnePage!,
   };
 }
 
@@ -13046,6 +13050,22 @@ final class OidcMethod {
 
   Json toJson() => {
     'name': name_,
+  };
+}
+
+final class OnePageRequest {
+  const OnePageRequest({
+    required this.operationId,
+  });
+
+  factory OnePageRequest.fromJson(Json json) => OnePageRequest(
+    operationId: switch (json['operationId']) { final v? => v as String, _ => throw const FormatException('operationId') },
+  );
+
+  final String operationId;
+
+  Json toJson() => {
+    'operationId': operationId,
   };
 }
 

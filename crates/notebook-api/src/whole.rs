@@ -18,6 +18,7 @@ pub struct Whole {
     pub title: String,
     pub place: Place,
     pub about: Option<String>,
+    pub kept: usize,
     pub scraps: Vec<NoteScrap>,
     pub notes: Vec<KeptNote>,
     pub excerpts: Vec<Excerpt>,
