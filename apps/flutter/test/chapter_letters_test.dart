@@ -24,7 +24,7 @@ http.Response _json(Object value) => http.Response(
   headers: {'content-type': 'application/json'},
 );
 
-Api _server() {
+Api _server({Future<void>? styles}) {
   final blocks = [
     for (final (spine, href) in _texts.keys.indexed)
       {
@@ -52,6 +52,7 @@ Api _server() {
       }
       if (path.endsWith('/progress')) return http.Response('', 204);
       if (path.endsWith('/markup')) {
+        await styles;
         final href = request.url.queryParameters['href'];
         return _json({
           'href': href,
@@ -96,15 +97,17 @@ void main() {
       moving: () => false,
       showing: () => false,
       add: (family, _) async => added.add(family),
-      patience: const Duration(milliseconds: 50),
       pause: const Duration(milliseconds: 5),
     );
     addTearDown(() => LateLetters.here = null);
   });
-  Future<ReadingSession> open({bool closes = true}) async {
-    final session = await DeviceStorage(
-      {},
-    ).isolate(() => ReadingSession.open(_server(), 'ann', 'harbor', 'a'));
+  Future<ReadingSession> open({
+    bool closes = true,
+    Future<void>? styles,
+  }) async {
+    final session = await DeviceStorage({}).isolate(
+      () => ReadingSession.open(_server(styles: styles), 'ann', 'harbor', 'a'),
+    );
     if (closes) addTearDown(session.dispose);
     return session;
   }
@@ -115,14 +118,30 @@ void main() {
     }
   }
 
-  test('a chapter is styled once its italics are there', () async {
+  test('a chapter shows with its styles and its italics', () async {
     shelf.italic.complete(ByteData(1));
     final session = await open();
-    session.addListener(() {
-      if (session.markup != null) expect(added, contains('Newsreader'));
-    });
-    await styled(session);
+    expect(session.markup!.leaning, isTrue);
     expect(added, ['Newsreader']);
+    final shown = <(String, bool)>[];
+    session.addListener(
+      () => shown.add((session.text, session.markup != null)),
+    );
+    await session.load(2, 0);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(shown.map((s) => s.$1), contains(_texts['c']));
+    expect(shown.where((s) => !s.$2), isEmpty);
+  });
+
+  test('a chapter never waits long for its styles', () async {
+    shelf.italic.complete(ByteData(1));
+    final styles = Completer<void>();
+    final session = await open(styles: styles.future);
+    expect(session.text, _texts['a']);
+    expect(session.markup, isNull);
+    styles.complete();
+    await styled(session);
+    expect(session.markup!.leaning, isTrue);
   });
 
   test('italics that come late wait for the next chapter', () async {

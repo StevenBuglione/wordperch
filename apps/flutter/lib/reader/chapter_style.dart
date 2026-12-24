@@ -13,6 +13,8 @@ typedef InlineNote = ({int start, int end, String body});
 class ChapterStyle {
   static bool leans(Map<String, dynamic> mark) =>
       mark['kind'] == 'em' || mark['kind'] == 'epigraph';
+  bool get leaning =>
+      styles.any((mark) => mark.kind == 'em' || mark.kind == 'epigraph');
   ChapterStyle(
     this.source,
     List<Json> input, {
@@ -126,6 +128,7 @@ class ChapterStyle {
     TextStyle base,
     bool dropCaps, {
     TextStyle? titleStyle,
+    TextStyle Function(TextStyle body, int level)? heading,
   }) {
     final inside = styles
         .where(
@@ -152,6 +155,7 @@ class ChapterStyle {
       for (final mark in inside) {
         if (mark.end <= a || mark.start >= b) continue;
         style = switch (mark.kind) {
+          'heading' when heading != null => heading(style, mark.level),
           'heading' when mark.level == 1 && titleStyle != null => style.merge(
             titleStyle,
           ),

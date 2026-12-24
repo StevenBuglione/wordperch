@@ -51,6 +51,7 @@ fn run(job: Job) -> Reply {
         },
         Job::Pdfium => pdf::probe(),
         Job::PdfRead { path } => pdf::read(&path),
+        Job::PdfOutline { path } => pdf::marks(&path),
         Job::PdfWords { path, page } => pdf::words(&path, page),
         Job::PdfRender {
             path,
@@ -93,6 +94,7 @@ fn serve() -> Result<Reply, String> {
         | Job::Limits
         | Job::Pdfium
         | Job::PdfRead { .. }
+        | Job::PdfOutline { .. }
         | Job::PdfWords { .. }
         | Job::PdfRender { .. } => "invalid_pdf",
     };

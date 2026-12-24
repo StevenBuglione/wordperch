@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
+import '../../ui/hold_menu.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../notes/hold.dart';
 
 final _tag = RegExp(
   r'(^|[^\p{L}\p{N}_&])#[\p{L}\p{N}][\p{L}\p{N}_-]{0,39}',
@@ -52,6 +56,60 @@ class _Passage extends State<Passage> {
     final tags = (row['tags'] as List? ?? []).cast<String>();
     final ink = focused ? Colors.black : white;
     final soft = focused ? Colors.black87 : muted;
+    final face = Padding(
+      padding: EdgeInsets.all(tv ? 20 : 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          text(
+            [
+              row['bookTitle'],
+              if (row['chapter'] != null) 'Chapter ${row['chapter']}',
+              date,
+            ].join('  ·  '),
+            tv ? 22 : 14,
+            lines: 1,
+            color: soft,
+            phone: PhoneText.note,
+          ),
+          gap(8),
+          Container(
+            decoration: BoxDecoration(
+              border: Border(left: BorderSide(width: 3, color: soft)),
+            ),
+            padding: const EdgeInsets.only(left: 14),
+            child: text(
+              (row['quote'] as String).trim(),
+              tv ? 28 : 18,
+              book: true,
+              lines: 5,
+              height: 1.32,
+              color: ink,
+              phone: PhoneText.body,
+            ),
+          ),
+          if (body.isNotEmpty) ...[
+            gap(7),
+            text(body, tv ? 23 : 15, lines: 4, height: 1.4, color: soft),
+          ],
+          if (widget.open == null) ...[
+            gap(7),
+            text(
+              context.words.notesHighlightsWaiting,
+              tv ? 21 : 14,
+              color: soft,
+              phone: PhoneText.second,
+            ),
+          ],
+        ],
+      ),
+    );
+    final quote = (row['quote'] as String).trim();
+    VoidCallback? hold(BuildContext words) => displayOf(context).mobile
+        ? () => unawaited(
+            holdPassage(words, quote, open: widget.open, lifted: face),
+          )
+        : null;
     return Material(
       color: focused ? Colors.white : Colors.transparent,
       borderRadius: BorderRadius.circular(tv ? 24 : 18),
@@ -59,65 +117,18 @@ class _Passage extends State<Passage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            button: widget.open != null,
-            container: true,
-            child: InkWell(
-              onTap: widget.open,
-              autofocus: widget.autofocus,
-              onFocusChange: (v) => setState(() => focused = v),
-              child: Padding(
-                padding: EdgeInsets.all(tv ? 20 : 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    text(
-                      [
-                        row['bookTitle'],
-                        if (row['chapter'] != null) 'Chapter ${row['chapter']}',
-                        date,
-                      ].join('  ·  '),
-                      tv ? 22 : 14,
-                      lines: 1,
-                      color: soft,
-                      phone: PhoneText.note,
-                    ),
-                    gap(8),
-                    Container(
-                      decoration: BoxDecoration(
-                        border: Border(left: BorderSide(width: 3, color: soft)),
-                      ),
-                      padding: const EdgeInsets.only(left: 14),
-                      child: text(
-                        (row['quote'] as String).trim(),
-                        tv ? 28 : 18,
-                        book: true,
-                        lines: 5,
-                        height: 1.32,
-                        color: ink,
-                        phone: PhoneText.body,
-                      ),
-                    ),
-                    if (body.isNotEmpty) ...[
-                      gap(7),
-                      text(
-                        body,
-                        tv ? 23 : 15,
-                        lines: 4,
-                        height: 1.4,
-                        color: soft,
-                      ),
-                    ],
-                    if (widget.open == null) ...[
-                      gap(7),
-                      text(
-                        context.words.notesHighlightsWaiting,
-                        tv ? 21 : 14,
-                        color: soft,
-                        phone: PhoneText.second,
-                      ),
-                    ],
-                  ],
+          Builder(
+            builder: (words) => Semantics(
+              button: widget.open != null,
+              container: true,
+              onLongPress: hold(words),
+              child: HoldMenu(
+                open: hold(words),
+                child: InkWell(
+                  onTap: widget.open,
+                  autofocus: widget.autofocus,
+                  onFocusChange: (v) => setState(() => focused = v),
+                  child: face,
                 ),
               ),
             ),

@@ -15,6 +15,7 @@ import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/studio/chat_preview/server.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
+import 'package:wordperch_playground/ui/glass_surface.dart';
 
 import 'support/phone_tour.dart';
 
@@ -333,4 +334,39 @@ void main() {
       });
     });
   });
+
+  for (final keyboard in [0.0, 336.0]) {
+    testWidgets('Keeping an answer says so just above the message box, '
+        'keyboard at $keyboard', (tester) async {
+      await answered(tester, 'recap', (tour, desk) async {
+        if (keyboard > 0) {
+          await tester.tap(find.byType(EditableText).last);
+          tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+          addTearDown(tester.view.resetViewInsets);
+          await tour.settle(30);
+        }
+        final keep = find.byType(KeepAnswer).hitTestable();
+        expect(keep, findsWidgets);
+        await tester.tap(keep.last);
+        await tour.settle(20);
+        final notice = tester.getRect(
+          find
+              .ancestor(
+                of: find.text('In your notebook'),
+                matching: find.byType(GlassSurface),
+              )
+              .first,
+        );
+        final box = tester.getRect(
+          find
+              .ancestor(
+                of: find.byType(EditableText).last,
+                matching: find.byType(GlassSurface),
+              )
+              .first,
+        );
+        expect(box.top - notice.bottom, inInclusiveRange(4, 24));
+      });
+    });
+  }
 }

@@ -121,6 +121,7 @@ void main() {
 
   group('letters that arrive after the opening', () {
     const slanted = 'assets/newsreader-italic.ttf';
+    const brief = Duration(milliseconds: 60);
     late List<String> added;
     late bool moving, showing;
     LateLetters letters(_Shelf shelf) => LateLetters(
@@ -128,7 +129,6 @@ void main() {
       moving: () => moving,
       showing: () => showing,
       add: (family, bytes) async => added.add(family),
-      patience: const Duration(milliseconds: 60),
       pause: const Duration(milliseconds: 5),
     );
     setUp(() {
@@ -140,7 +140,7 @@ void main() {
       final shelf = _Shelf(named: [for (final face in lateFaces) face.asset]);
       final late = letters(shelf);
       await late.bring();
-      expect(await late.before('Newsreader'), isTrue);
+      expect(await late.before('Newsreader', within: brief), isTrue);
       expect(shelf.asked, isEmpty);
       expect(added, isEmpty);
     });
@@ -164,7 +164,7 @@ void main() {
     test('a chapter with italics takes only the ones it needs', () async {
       final shelf = _Shelf();
       final late = letters(shelf);
-      expect(await late.before('Newsreader'), isTrue);
+      expect(await late.before('Newsreader', within: brief), isTrue);
       expect(shelf.asked, [slanted]);
       expect(added, ['Newsreader']);
       await late.bring();
@@ -174,25 +174,25 @@ void main() {
     test('a slow connection never holds a chapter back for long', () async {
       final shelf = _Shelf()..waits[slanted] = Completer<ByteData>();
       final late = letters(shelf);
-      expect(await late.before('Newsreader'), isFalse);
+      expect(await late.before('Newsreader', within: brief), isFalse);
       expect(added, isEmpty);
       shelf.waits[slanted]!.complete(ByteData(1));
-      expect(await late.before('Newsreader'), isTrue);
+      expect(await late.before('Newsreader', within: brief), isTrue);
     });
 
     test('a page that is still turning keeps its letters', () async {
       moving = true;
       final late = letters(_Shelf());
-      expect(await late.before('Newsreader'), isFalse);
+      expect(await late.before('Newsreader', within: brief), isFalse);
       expect(added, isEmpty);
     });
 
     test('a failed download is asked for again', () async {
       final shelf = _Shelf()..offline = true;
       final late = letters(shelf);
-      expect(await late.before('Newsreader'), isFalse);
+      expect(await late.before('Newsreader', within: brief), isFalse);
       shelf.offline = false;
-      expect(await late.before('Newsreader'), isTrue);
+      expect(await late.before('Newsreader', within: brief), isTrue);
       expect(shelf.asked, [slanted, slanted]);
     });
   });

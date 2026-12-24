@@ -93,7 +93,7 @@ class _TwoTonguesState extends State<TwoTongues> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
-        Haptics.select();
+        Haptics.press();
         setState(
           () => flipped.contains(id) ? flipped.remove(id) : flipped.add(id),
         );
@@ -140,7 +140,7 @@ class _TwoTonguesState extends State<TwoTongues> {
           final n = (next * total).round();
           if (n != count) {
             count = n;
-            Haptics.select();
+            Haptics.selection();
           }
           flipped.clear();
           widget.move(next);

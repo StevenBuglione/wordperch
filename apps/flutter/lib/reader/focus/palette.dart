@@ -110,16 +110,18 @@ class PhoneFocusStyle extends InheritedWidget {
   const PhoneFocusStyle(
     this.profile,
     this.paint, {
+    this.covered = 0,
     required super.child,
     super.key,
   });
+  final double covered;
   final FocusProfile profile;
   final FocusPaint paint;
   static PhoneFocusStyle? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PhoneFocusStyle>();
   @override
   bool updateShouldNotify(PhoneFocusStyle old) =>
-      old.paint != paint || old.profile != profile;
+      old.paint != paint || old.profile != profile || old.covered != covered;
 }
 
 class ExtraDim extends StatelessWidget {

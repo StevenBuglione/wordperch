@@ -143,7 +143,7 @@ Run `tests/integration/flutter_home.py --details --screens <new-directory>` with
 
 ## Finishing a chapter or book
 
-The last page exposes the existing completion and Look back controls. Only the server can credit a chapter. A seek never establishes coverage. Focus and Listen submit observed reading separately from the last saved position. Opening a chapter review requests the current reader’s moments from the server. Saving a moment retains its source and retries use the same note ID. Recap, Quiz and passage questions open a draft only when Intelligence is available.
+On a tablet, desktop web and TV, the last page of a chapter has the completion and Look back controls. On a phone the chapter simply ends, turning past it asks the server to count it, and only the end of the book has a page with Finish the book. Only the server can credit a chapter. A seek never establishes coverage. Focus and Listen submit observed reading separately from the last saved position. Opening a chapter review requests the current reader’s moments from the server. Saving a moment retains its source and retries use the same note ID. Recap, Quiz and passage questions open a draft only when Intelligence is available.
 
 `#/finished/<book>` reads an existing mark. Only explicit finish actions write it. Run `python3 tests/integration/flutter_finish.py` for the release browser checks, including a rating, read-only reload and a landscape review with the action footer still visible. The widget suite also exercises a rejected completion, a paired display and an account without Intelligence.
 
@@ -417,13 +417,15 @@ built `FontManifest.json`, and `lib/data/late_letters.dart` brings them later.
   a chapter with italics opens.
 - **Without a jump.** New letters lay the text out again. They join only while nothing moves and no slanted or code words
   are on screen (`lib/reader/letters_shown.dart`).
-- **Slow connections.** A chapter waits up to 0.7 seconds for its italics. After that it keeps slanted upright letters,
-  and the true ones join with the next chapter or when the book closes.
+- **Slow connections.** A chapter's text and styles are asked for together and shown together. The text waits half a second
+  at most for its styles and italics. After that the italics are slanted upright letters, and the true ones join with a
+  chapter that has none, a chapter opened from Contents, or when the book closes.
 - **Line height.** An italic or code word never moves its line. JetBrains Mono is taller than Inter, so `codeType` sets a
   lower line height for it. `test/letters_test.dart` checks each size in use.
 - **Check.** `tests/integration/flutter_letters.py` watches them arrive in Chromium and WebKit, on a slow connection too.
 
-A page break depends on these letters. Anything that stores measured pages must include the letters in its key.
+A page break depends on these letters, so `BookPages` keeps the letters in the key of its saved page counts. The counts are
+measured again when the letters change. A reading place is a position in the text, so it stays on the same word.
 
 ## Reader fonts
 

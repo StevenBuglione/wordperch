@@ -75,7 +75,7 @@ class _PhoneSetupState extends State<PhoneSetup> {
   }
 
   Future<void> finished(SetupPart part, {bool skip = false}) async {
-    Haptics.select();
+    Haptics.set();
     if (skip) {
       await session.move('skip', part == SetupPart.ai ? 'ai' : 'invite');
     } else if (part == SetupPart.books) {

@@ -71,7 +71,7 @@ class _KeepAnswerState extends State<KeepAnswer> {
   );
 
   void _keep() {
-    Haptics.select();
+    Haptics.selection();
     if (kept != null) return _tell();
     unawaited(
       _working(() async {

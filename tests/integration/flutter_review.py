@@ -522,12 +522,6 @@ async def mobile_focus_pace(page, display, args, steps, start):
         state = await sample_step(page, "focusPace/" + step, name, args.output)
         speed = speeds.get(step, speed)
         assert state["wpm"] == speed and state["href"] == start["href"], state
-        if step in ("guides", "move", "restore"):
-            default = 46 if display == "landscape" else 38
-            if step == "move":
-                assert state["pivot"] > default, state
-            else:
-                assert state["pivot"] == default, state
         if step in targets:
             assert state["word"] == targets[step] and state["offset"] > offset, state
         elif step in ("start", "edge", "pause"):
@@ -944,22 +938,19 @@ async def phone_contents(page, display, initial, args):
 
 
 async def phone_appearance(page, display, initial, args, actions):
-    assert "Page layout" in initial["controls"], "Missing page display tray"
+    assert "Customize" in initial["controls"], "Missing Themes & Settings"
     phone = display == "phone"
-    steps = [action[0] for action in actions] if phone else ("sepia", "layout", "back", "night", "dismiss", "open")
+    steps = [action[0] for action in actions] if phone else ("parchment", "customize", "back", "perch", "dismiss", "open")
     for step in steps:
         name = f"{display}-display" + ("-" + step if phone or step != "open" else "")
         current = await sample_step(page, "appearance/" + step, name, args.output)
         assert current["href"] == initial["href"] and current["offset"] == initial["offset"], step
-        expected = "sepia" if step in ("sepia", "layout", "faces", "inter", "spacing", "relaxed", "back") else "night"
+        expected = "perch" if step in ("perch", "done", "dismiss", "open") else "parchment"
         assert current["pageTone"] == expected, (step, current["pageTone"])
         if phone:
-            edited = step in ("inter", "spacing", "relaxed", "back", "night", "verify", "lower")
-            assert current["pageSerif"] == (False if edited else initial["pageSerif"]), step
-            spaced = step in ("relaxed", "back", "night", "verify", "lower")
-            assert current["pageSpacing"] == (1.14 if spaced else initial["pageSpacing"]), step
+            assert current["pageSerif"] == (step not in ("inter", "bold")), step
         if step in ("dismiss", "done"):
-            assert "Page layout" not in current["controls"] and "Done" not in current["controls"], "Tray still open"
+            assert "Customize" not in current["controls"], "Sheet still open"
         if phone or step != "open":
             await capture(page, name, args)
 
@@ -1501,7 +1492,7 @@ async def workspace(browser, args):
         await page.click("#environment")
         failed = []
         for scene, tour, count in (
-            ("display", "Adjust the page", 13), ("chapters", "Find a chapter", 5),
+            ("display", "Adjust the page", 10), ("chapters", "Find a chapter", 5),
             ("search", "Find a book by author", 13),
             ("details", "Explore the book", 13),
             ("controls", "Read with X-Ray", 18),

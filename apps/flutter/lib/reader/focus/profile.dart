@@ -22,6 +22,14 @@ class FocusProfile extends ChangeNotifier with WidgetsBindingObserver {
   bool fontUnavailable = false;
   Timer? _pending;
   bool _closed = false;
+  double _covered = 0;
+  double get covered => _covered;
+  set covered(double height) {
+    if (_closed || (height - _covered).abs() < .5) return;
+    _covered = height;
+    notifyListeners();
+  }
+
   int _fontRevision = 0;
 
   Future<void> _restore() async {

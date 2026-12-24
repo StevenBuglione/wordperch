@@ -41,7 +41,7 @@ class Hearth extends StatelessWidget {
           builder: (context, box) => GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapUp: (d) {
-              Haptics.press();
+              Haptics.selection();
               choose(
                 (d.localPosition.dx / box.maxWidth * voices.length)
                     .floor()

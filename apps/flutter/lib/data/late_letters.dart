@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 typedef LateFace = ({String family, String asset});
@@ -14,13 +15,12 @@ const lateFaces = <LateFace>[
 Future<void> _addFace(String family, ByteData bytes) =>
     (FontLoader(family)..addFont(Future.value(bytes))).load();
 
-class LateLetters {
+class LateLetters extends ChangeNotifier {
   LateLetters({
     required this.moving,
     required this.showing,
     AssetBundle? bundle,
     this.add = _addFace,
-    this.patience = const Duration(milliseconds: 700),
     this.pause = const Duration(seconds: 1),
   }) : bundle = bundle ?? rootBundle;
 
@@ -29,11 +29,12 @@ class LateLetters {
   final AssetBundle bundle;
   final bool Function() moving, showing;
   final Future<void> Function(String family, ByteData bytes) add;
-  final Duration patience, pause;
+  final Duration pause;
   final _bytes = <LateFace, Future<ByteData>>{};
   final _added = <LateFace, Future<void>>{};
   final _done = <LateFace>{};
   Future<List<LateFace>>? _missing;
+  List<LateFace>? _absent;
   int _kept = 0;
 
   Future<List<LateFace>> get missing => _missing ??= _findMissing();
@@ -47,10 +48,13 @@ class LateLetters {
           for (final font in (family as Map)['fonts'] as List)
             (font as Map)['asset'],
       };
-      return [
+      final absent = [
         for (final face in lateFaces)
           if (!known.contains(face.asset)) face,
       ];
+      _absent = absent;
+      if (absent.length < lateFaces.length) notifyListeners();
+      return absent;
     } on Object {
       _missing = null;
       rethrow;
@@ -79,6 +83,7 @@ class LateLetters {
     }
     unawaited(_bytes.remove(face));
     _done.add(face);
+    notifyListeners();
   }
 
   Future<void> bring() async {
@@ -104,16 +109,23 @@ class LateLetters {
     }
   }
 
-  Future<bool> before(String family) async {
+  bool has(String family) =>
+      _absent?.every((f) => f.family != family || _done.contains(f)) ?? false;
+
+  Future<bool> before(
+    String family, {
+    Duration within = const Duration(milliseconds: 500),
+  }) async {
+    if (within <= Duration.zero) return has(family);
     final over = Stopwatch()..start();
     try {
-      final faces = await missing.timeout(patience);
+      final faces = await missing.timeout(within);
       final face = faces.where((face) => face.family == family).firstOrNull;
       if (face == null || _done.contains(face)) return true;
-      final left = patience - over.elapsed;
+      final left = within - over.elapsed;
       await _fetch(face).timeout(left.isNegative ? Duration.zero : left);
       while (moving()) {
-        if (over.elapsed >= patience) return false;
+        if (over.elapsed >= within) return false;
         await Future<void>.delayed(const Duration(milliseconds: 30));
       }
       await _join(face);

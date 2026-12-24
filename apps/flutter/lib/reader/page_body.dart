@@ -1,30 +1,30 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/word_lookup.dart';
+import '../domain/page_zones.dart';
 import '../domain/text_anchor.dart';
-import '../kit.dart';
 import '../ui/clear_top.dart';
+import 'book_scroll.dart';
+import 'book_turner.dart';
 import 'chapter_scroll.dart';
-import 'chapter_surface.dart';
 import 'chat/phone_passage.dart';
 import 'components.dart';
 import 'display_options.dart';
 import 'hyphenation.dart';
 import 'i18n/language.dart';
 import 'page_format.dart';
-import 'page_heading.dart';
 import 'page_layout.dart';
 import 'page_room.dart';
+import 'page_text.dart';
 import 'page_turn.dart';
 import 'passage_tools.dart';
+import 'picked_tools.dart';
 import 'player_pull.dart';
 import 'reading_session.dart';
-
-const _measuredLines = StrutStyle(fontSize: 1, height: 1);
 
 class PageBody extends StatefulWidget {
   const PageBody(
@@ -39,8 +39,10 @@ class PageBody extends StatefulWidget {
     this.ask,
     this.highlight,
     required this.end,
+    this.endOf,
     super.key,
   });
+  final Widget? Function(int section)? endOf;
   final bool still, barsShown;
   final VoidCallback? reveal, turned;
   final String? linkedPassage;
@@ -93,9 +95,44 @@ class _PageBody extends State<PageBody> {
   Timer? _visible, _pendingTap;
   double? tapX;
   double touchStart = 0, touchEnd = 0;
+  final _turner = GlobalKey<BookTurnerState>();
+  bool get _turns => _turner.currentState != null;
+
+  void _ended() {
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (c) => Dialog(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 940),
+            child: widget.end,
+          ),
+        ),
+      ),
+    );
+  }
+
+  final _flow = GlobalKey<BookScrollState>();
+
+  void adopt(int section) {
+    _flow.currentState?.adopt(section);
+    selectedPage = (widget.reader.href, 0, widget.reader.text.length);
+  }
+
+  bool _dismissing = false;
+
   void tap(bool continuous, void Function(bool) turn) {
     _pendingTap?.cancel();
-    final x = tapX;
+    if (_turns && _dismissing) return;
+    final x = tapX, edge = x != null && (x < .22 || x > .78);
+    if (_turns && x != null) {
+      final zone = PageZone.at(
+        x,
+        mirrored: layout?.direction == TextDirection.rtl,
+      );
+      if (zone != PageZone.middle) return turn(zone == PageZone.next);
+    }
     _pendingTap = Timer(const Duration(milliseconds: 300), () {
       if (!mounted ||
           widget.reader.focus ||
@@ -103,10 +140,7 @@ class _PageBody extends State<PageBody> {
           ModalRoute.of(context)?.isCurrent != true) {
         return;
       }
-      if (!continuous &&
-          !widget.barsShown &&
-          x != null &&
-          (x < .22 || x > .78)) {
+      if (!_turns && !continuous && !widget.barsShown && edge) {
         turn(x > .78);
       } else {
         widget.reveal?.call();
@@ -136,23 +170,6 @@ class _PageBody extends State<PageBody> {
     });
   }
 
-  Future<void> copy(int from, int to, int base) async {
-    final value = selection;
-    if (value == null || !value.isValid || value.isCollapsed) return;
-    final start = base + value.start, end = base + value.end;
-    final source = widget.reader.text;
-    if (start < from || end > to || !validOffsets(source, start, end)) return;
-    try {
-      await Clipboard.setData(
-        ClipboardData(text: source.substring(start, end)),
-      );
-    } on PlatformException {
-      if (mounted) {
-        toast(context, context.words.clientSelectTheTextToCopyIt);
-      }
-    }
-  }
-
   @override
   void dispose() {
     _pendingTap?.cancel();
@@ -164,26 +181,40 @@ class _PageBody extends State<PageBody> {
   @override
   Widget build(BuildContext context) {
     final r = widget.reader, d = displayOf(context);
-    final look = r.look, ink = PageTone.of(r).palette(context).ink;
+    final ink = PageTone.of(r).palette(context).ink;
     final question = PhoneQuestionSlot.passageOf(context, r.href, r.text);
     final format = PageFormat(context, r);
     final continuous = format.continuous, columns = format.columns;
     final gutter = format.gutter;
-    final room = continuous ? PageRoom.of(context) : null;
+    final room = PageRoom.of(context);
     final above = room?.top ?? 0, below = room?.foot ?? 0;
+    final turns =
+        room != null &&
+        !continuous &&
+        columns == 1 &&
+        !widget.still &&
+        widget.endOf != null;
+    final flows =
+        room != null && continuous && !widget.still && widget.endOf != null;
     return Center(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: format.maxWidth),
+        constraints: BoxConstraints(
+          maxWidth: turns ? double.infinity : format.maxWidth,
+        ),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: format.inset),
+          padding: EdgeInsets.symmetric(horizontal: turns ? 0 : format.inset),
           child: LayoutBuilder(
             builder: (c, b) {
               final height = b.maxHeight - above - below;
-              if (height < 50 || b.maxWidth < 30) {
+              final wide = turns
+                  ? math.min(b.maxWidth, format.maxWidth) - 2 * format.inset
+                  : b.maxWidth;
+              final side = (b.maxWidth - wide) / 2;
+              if (height < 50 || wide < 30) {
                 return const SizedBox.shrink();
               }
               final size = Size(
-                (b.maxWidth - (columns - 1) * gutter) / columns,
+                (wide - (columns - 1) * gutter) / columns,
                 height,
               );
               final current = format.resolve(
@@ -196,6 +227,15 @@ class _PageBody extends State<PageBody> {
                 if (current.autoHyphens && current.hyphens.isEmpty) {
                   unawaited(_hyphenate(current));
                 }
+              }
+              if (current.shape != null && !widget.still) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted || layout != current) return;
+                  r.numbered.follow(current);
+                  if (turns || flows) {
+                    unawaited(r.beside.follow(current, flowing: flows));
+                  }
+                });
               }
               final page = current.page(r.offset, columns: columns);
               final selectionBase = continuous ? 0 : page.start;
@@ -210,6 +250,9 @@ class _PageBody extends State<PageBody> {
               }
               if (!continuous) expose(r, (start: page.start, end: page.end));
               void turn(bool next) {
+                if (_turner.currentState case final turner? when turns) {
+                  return turner.turn(next: next);
+                }
                 widget.turned?.call();
                 if (selection != null) setState(() => selection = null);
                 if (next) {
@@ -251,6 +294,13 @@ class _PageBody extends State<PageBody> {
                 ));
               }
 
+              ReadRange? picks() => switch (selection) {
+                final s? when s.isValid && !s.isCollapsed => (
+                  start: selectionBase + s.start,
+                  end: selectionBase + s.end,
+                ),
+                _ => null,
+              };
               final selected = selection;
               final pickedWord = picked(selected);
               void annotate() {
@@ -339,126 +389,59 @@ class _PageBody extends State<PageBody> {
               final tools = kIsWeb && !d.couch
                   ? actions(selected)
                   : const <PassageAction>[];
-              Widget textSurface(int start, int end) => SizedBox(
-                width: double.infinity,
-                child: ClipRect(
-                  child: ChapterSurface(
-                    reader: r,
-                    layout: current,
-                    start: start,
-                    end: end,
-                    buildText: (from, to) {
-                      final visual = current.run(from, to);
-                      TextSelection relative(TextSelection s) => !s.isValid
-                          ? s
-                          : s.copyWith(
-                              baseOffset:
-                                  visual.sourceIndex(s.baseOffset) +
-                                  from -
-                                  selectionBase,
-                              extentOffset:
-                                  visual.sourceIndex(s.extentOffset) +
-                                  from -
-                                  selectionBase,
-                            );
-                      final hint = r.markup?.highlighted(
-                        from,
-                        to,
-                        full: r.look.enabled('detail'),
-                      );
-                      final passage = SelectableText.rich(
-                        question == null ||
-                                question.start >= to ||
-                                question.end <= from
-                            ? visual.span
-                            : visual.emphasize(
-                                (question.start - from).clamp(0, to - from),
-                                (question.end - from).clamp(0, to - from),
-                                ink.computeLuminance() > .5
-                                    ? const Color(0xff64b5ff)
-                                    : const Color(0xff0055b6),
-                              ),
-                        key: ValueKey((r.href, from, to)),
-                        scrollPhysics:
-                            d.mobile && selection?.isCollapsed != false
-                            ? const NeverScrollableScrollPhysics()
-                            : null,
-                        semanticsLabel: kIsWeb || visual.remapped
-                            ? r.text.substring(from, to)
-                            : null,
-                        style: current.style,
-                        strutStyle: _measuredLines,
-                        textAlign: look.justify
-                            ? TextAlign.justify
-                            : TextAlign.start,
-                        onTap: d.couch ? null : () => tap(continuous, turn),
-                        onSelectionChanged: (s, _) {
-                          if (!s.isCollapsed) {
-                            _pendingTap?.cancel();
-                          }
-                          if (mounted) {
-                            setState(() => selection = relative(s));
-                          }
-                        },
-                        contextMenuBuilder: (context, state) =>
-                            AdaptiveTextSelectionToolbar.buttonItems(
-                              anchors: state.contextMenuAnchors,
-                              buttonItems: [
-                                if (!kIsWeb)
-                                  for (final (label, _, run) in actions(
-                                    relative(state.textEditingValue.selection),
-                                  ))
-                                    ContextMenuButtonItem(
-                                      label: label,
-                                      onPressed: () {
-                                        state.hideToolbar();
-                                        run();
-                                      },
-                                    ),
-                                for (final item in state.contextMenuButtonItems)
-                                  if (visual.remapped &&
-                                      item.type == ContextMenuButtonType.copy)
-                                    ContextMenuButtonItem(
-                                      type: ContextMenuButtonType.copy,
-                                      onPressed: () {
-                                        state.hideToolbar();
-                                        unawaited(
-                                          copy(from, to, selectionBase),
-                                        );
-                                      },
-                                    )
-                                  else
-                                    item,
-                              ],
-                            ),
-                      );
-                      final readable = Semantics(
-                        container: true,
-                        hint: hint,
-                        child: passage,
-                      );
-                      if (!kIsWeb && !visual.remapped) return readable;
-                      return CallbackShortcuts(
-                        bindings: {
-                          const SingleActivator(
-                            LogicalKeyboardKey.keyC,
-                            control: true,
-                          ): () =>
-                              copy(from, to, selectionBase),
-                          const SingleActivator(
-                            LogicalKeyboardKey.keyC,
-                            meta: true,
-                          ): () =>
-                              copy(from, to, selectionBase),
-                        },
-                        child: readable,
-                      );
-                    },
-                  ),
+              final writing = PageWriting(
+                question: question,
+                ink: ink,
+                selecting: selection?.isCollapsed == false,
+                tapped: d.couch ? null : () => tap(continuous, turn),
+                selected: (s) {
+                  if (!s.isCollapsed) _pendingTap?.cancel();
+                  if (mounted) setState(() => selection = s);
+                },
+                actions: actions,
+                copy: (from, to) =>
+                    copyPassage(context, r.text, picks(), from, to),
+              );
+              Widget passage(
+                int section,
+                PageLayout layout,
+                int start,
+                int end,
+              ) => ReaderPullRegion(
+                enabled: selection?.isCollapsed != false,
+                child: PageText(
+                  r,
+                  layout,
+                  start: start,
+                  end: end,
+                  href: r.edition.chapters[section],
+                  writing: section == r.section
+                      ? writing
+                      : writing.elsewhere(() => adopt(section)),
                 ),
               );
+              void scrolled(ReadRange range, bool moved) {
+                if (selection case final s?
+                    when s.end <= range.start || s.start >= range.end) {
+                  setState(() => selection = null);
+                }
+                if (moved && r.offset != range.start) r.seek(range.start);
+                expose(r, range);
+              }
+
+              final linked =
+                  d.mobile &&
+                  (r.returningToWord ||
+                      widget.linkedPassage == '${r.href}#${r.offset}');
               Widget render(int start, int end) {
-                final surface = textSurface(start, end);
+                final surface = PageText(
+                  r,
+                  current,
+                  start: start,
+                  end: end,
+                  base: selectionBase,
+                  writing: writing,
+                );
                 if (!d.mobile) return surface;
                 return ReaderPullRegion(
                   enabled: selection?.isCollapsed != false,
@@ -486,62 +469,41 @@ class _PageBody extends State<PageBody> {
               final tailContent = d.couch
                   ? const SizedBox(height: 200)
                   : KeyedSubtree(key: _tail, child: widget.end);
-              final surface = continuous
+              final surface = flows
+                  ? BookScroll(
+                      r,
+                      current,
+                      room,
+                      key: _flow,
+                      text: passage,
+                      endOf: widget.endOf!,
+                      changed: scrolled,
+                      selecting: selection?.isCollapsed == false,
+                      showContext: linked,
+                    )
+                  : continuous
                   ? ChapterScroll(
                       current,
                       r.offset,
                       render,
                       tailContent,
-                      (range, moved) {
-                        final highlighted = selection;
-                        if (highlighted != null &&
-                            (highlighted.end <= range.start ||
-                                highlighted.start >= range.end)) {
-                          setState(() => selection = null);
-                        }
-                        if (moved && r.offset != range.start) {
-                          r.seek(range.start);
-                        }
-                        expose(r, range);
-                      },
+                      scrolled,
                       key: ValueKey((r.href, current)),
                       room: room,
                       selection: question,
-                      showContext:
-                          d.mobile &&
-                          (r.returningToWord ||
-                              widget.linkedPassage == '${r.href}#${r.offset}'),
+                      showContext: linked,
                       remote: d.couch ? (fn) => r.turnPage = fn : null,
-                      endReached: d.couch
-                          ? () {
-                              if (ModalRoute.of(context)?.isCurrent != true) {
-                                return;
-                              }
-                              unawaited(
-                                showDialog<void>(
-                                  context: context,
-                                  builder: (c) => Dialog(
-                                    child: ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        maxWidth: 940,
-                                      ),
-                                      child: widget.end,
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }
-                          : null,
+                      endReached: d.couch ? _ended : null,
                     )
                   : spread();
               Widget pageSurface = continuous
                   ? ClearTop(
                       enabled: room != null,
-                      clock: above - pageHeadingHeight(context),
+                      clock: MediaQuery.paddingOf(context).top,
                       child: surface,
                     )
                   : surface;
-              if (!continuous && page.end == r.text.length) {
+              if (!continuous && !turns && page.end == r.text.length) {
                 pageSurface = SingleChildScrollView(
                   key: ValueKey((r.href, page.start)),
                   primary: false,
@@ -557,14 +519,32 @@ class _PageBody extends State<PageBody> {
                 );
               }
               if (!d.couch) {
-                if (!continuous) {
-                  pageSurface = PageFade(
-                    key: ValueKey((r.href, current)),
-                    start: page.start,
-                    child: pageSurface,
+                if (turns) {
+                  pageSurface = BookTurner(
+                    r,
+                    current,
+                    key: _turner,
+                    writing: writing,
+                    endOf: widget.endOf!,
+                    margins: EdgeInsets.fromLTRB(side, above, side, below),
+                    enabled: selection?.isCollapsed != false,
+                    started: () {
+                      widget.turned?.call();
+                      if (selection != null) letGo();
+                    },
+                  );
+                } else if (!continuous) {
+                  pageSurface = Padding(
+                    padding: EdgeInsets.fromLTRB(side, above, side, below),
+                    child: PageFade(
+                      key: ValueKey((r.href, current)),
+                      start: page.start,
+                      child: pageSurface,
+                    ),
                   );
                 }
-                final canSwipe = !continuous && selection?.isCollapsed != false;
+                final canSwipe =
+                    !continuous && !turns && selection?.isCollapsed != false;
                 return Stack(
                   fit: StackFit.expand,
                   children: [
@@ -573,6 +553,7 @@ class _PageBody extends State<PageBody> {
                         tapX = e.position.dx / d.w;
                         touchStart = touchEnd = e.localPosition.dy;
                         _pendingTap?.cancel();
+                        _dismissing = selection?.isCollapsed == false;
                       },
                       onPointerMove: (e) => touchEnd = e.localPosition.dy,
                       child: GestureDetector(
@@ -588,42 +569,23 @@ class _PageBody extends State<PageBody> {
                         width: b.maxWidth,
                         turn: turn,
                       ),
-                    if (tools.isNotEmpty)
-                      Padding(
-                        padding: EdgeInsets.only(top: above, bottom: below),
-                        child: Align(
-                          alignment: d.mobile && !d.short
-                              ? passageAlignment(
-                                  touchStart - above,
-                                  touchEnd - above,
-                                  height,
-                                )
-                              : Alignment.bottomCenter,
-                          child: PassageTools(tools, ink, letGo),
-                        ),
-                      )
-                    else if (selected != null && !selected.isCollapsed)
-                      Padding(
-                        padding: EdgeInsets.only(top: above, bottom: below),
-                        child: Align(
-                          alignment: Alignment.bottomCenter,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (pickedWord != null)
-                                circle(
-                                  context.words.clientLookUp,
-                                  Icons.menu_book_outlined,
-                                  () => widget.lookup!(pickedWord),
-                                ),
-                              action(
-                                context.words.clientAddNote,
-                                Icons.edit_note,
-                                annotate,
-                              ),
-                            ],
-                          ),
-                        ),
+                    if (selected != null && !selected.isCollapsed)
+                      PickedTools(
+                        tools: tools,
+                        ink: ink,
+                        margins: EdgeInsets.fromLTRB(side, above, side, below),
+                        placed: d.mobile && !d.short
+                            ? passageAlignment(
+                                touchStart - above,
+                                touchEnd - above,
+                                height,
+                              )
+                            : Alignment.bottomCenter,
+                        close: letGo,
+                        note: annotate,
+                        lookUp: pickedWord == null
+                            ? null
+                            : () => widget.lookup!(pickedWord),
                       ),
                   ],
                 );

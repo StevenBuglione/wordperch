@@ -1,14 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/reading_settings.dart';
+import '../domain/hyphen_rules.dart';
 import 'components.dart';
 import 'hyphenation.dart';
 import 'page_layout.dart';
+import 'page_room.dart';
+import 'page_shape.dart';
 import 'page_type.dart';
 import 'reading_session.dart';
 
 class PageFormat {
   PageFormat(BuildContext context, this.r) {
     final d = displayOf(context), look = r.look;
+    final turns = pagesTurn(context, look);
     paragraphGap =
         look.paragraphGap ??
         (d.couch
@@ -16,8 +21,8 @@ class PageFormat {
             : d.mobile
             ? .9
             : .82);
-    continuous = d.couch || !look.paged;
-    columns = !d.couch && look.paged && d.w >= 980 && look.columns == 2 ? 2 : 1;
+    continuous = d.couch || !turns;
+    columns = !d.couch && turns && d.w >= 980 && look.columns == 2 ? 2 : 1;
     final tabletSpread =
         columns == 2 && d.sidePanels && look.get('margins') == null;
     const columnWidth = 525.0, outerMargin = 98.0;
@@ -31,6 +36,7 @@ class PageFormat {
         ? d.inset
         : look.pageMargin(d.mobile).clamp(8.0, d.w * .22);
     style = pageTextStyle(context, r);
+    spacing = pageMeetsEdges(context) ? pageSpacing(r.look) : null;
     title = d.readerChrome
         ? chapterTitleStyle(style, tablet: d.panelLayout)
         : null;
@@ -46,13 +52,14 @@ class PageFormat {
   late final int columns;
   late final TextStyle style;
   late final TextStyle? title;
+  late final PageSpacing? spacing;
   late final TextScaler scaler;
 
   PageLayout resolve(Size size, {List<int>? breaks}) {
     final look = r.look;
     final old = r.pages.current;
     old?.refreshHighlights(r.markup);
-    final auto = androidHyphenation && look.hyphens;
+    final auto = spacing == null && androidHyphenation && look.hyphens;
     final reset =
         old == null ||
         old.autoHyphens != auto ||
@@ -65,6 +72,7 @@ class PageFormat {
         old.justify != look.justify ||
         old.gap != paragraphGap ||
         old.indent != look.indent ||
+        old.shape?.spacing != spacing ||
         old.source != r.text;
 
     if (!reset && breaks == null) return old;
@@ -81,6 +89,29 @@ class PageFormat {
       indent: look.indent,
       autoHyphens: auto,
       hyphens: reset ? const [] : breaks ?? const [],
+      shape: _shape(size),
+    );
+  }
+
+  PageShape? _shape(Size size) {
+    final chosen = spacing;
+    if (chosen == null) return null;
+    return PageShape(
+      source: r.text,
+      style: style,
+      scaler: scaler,
+      width: size.width - 1,
+      spacing: chosen,
+      markup: r.markup,
+      language: HyphenLanguage.of(r.text),
     );
   }
 }
+
+PageSpacing pageSpacing(ReadingSettings look) => (
+  gap: look.paragraphGap ?? 0,
+  indent: look.get('indent') == null ? 1.42 : look.indent,
+  dropCaps: look.get('dropCaps') == 'on',
+  hyphens: look.get('hyphens') != 'off',
+  justify: look.justify,
+);

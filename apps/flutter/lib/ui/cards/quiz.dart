@@ -104,7 +104,7 @@ class Quiz extends StatelessWidget {
                     waiting: picked == i && !settled,
                     tap: picked < 0
                         ? () {
-                            Haptics.press();
+                            Haptics.set();
                             pick(i);
                           }
                         : null,

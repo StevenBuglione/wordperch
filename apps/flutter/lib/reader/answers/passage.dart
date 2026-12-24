@@ -195,7 +195,7 @@ class _PassageCardState extends State<PassageCard> {
   int at = 0;
 
   void _turn() {
-    Haptics.select();
+    Haptics.selection();
     setState(() => at = (at + 1) % widget.sources.length);
   }
 
