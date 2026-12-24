@@ -9,7 +9,14 @@ class SmallTitle extends StatelessWidget {
   final bool shrinks;
 
   Widget get _words => BarTitle(
-    text(title, 17, weight: FontWeight.w600, lines: 1, optical: true),
+    text(
+      title,
+      17,
+      weight: FontWeight.w600,
+      lines: 1,
+      optical: true,
+      align: TextAlign.center,
+    ),
   );
 
   @override

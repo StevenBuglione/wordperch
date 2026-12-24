@@ -45,16 +45,27 @@ Future<void> _bars(PhoneTour tour) async {
   await tour.settle();
 }
 
-Rect _title(WidgetTester tester) => placeOf(
-  find
+Rect _title(WidgetTester tester) {
+  final small = find
       .byType(SmallTitle)
       .evaluate()
       .singleWhere(
         (e) =>
             (ModalRoute.of(e)?.isCurrent ?? true) &&
             !e.findAncestorWidgetOfExactType<ExcludeSemantics>()!.excluding,
-      ),
-)!;
+      );
+  final words = tester.renderObject<RenderParagraph>(
+    find.descendant(
+      of: find.byElementPredicate((e) => e == small),
+      matching: find.byType(RichText),
+    ),
+  );
+  final length = words.text.toPlainText().length;
+  return words
+      .getBoxesForSelection(TextSelection(baseOffset: 0, extentOffset: length))
+      .map((box) => box.toRect().shift(words.localToGlobal(Offset.zero)))
+      .reduce((a, b) => a.expandToInclude(b));
+}
 
 int _glassUnderHalfFades(WidgetTester tester) {
   var found = 0;
