@@ -6,7 +6,7 @@ import '../domain/menu_drop.dart';
 import '../domain/menu_run.dart';
 
 class MenuMotion {
-  MenuMotion({required this.joined, MenuMotion? caught})
+  MenuMotion({required this.joined, this.plain = false, MenuMotion? caught})
     : _closes = joined
           ? const DropRun(MenuDrop.closes)
           : const DropRun(MenuDrop.opens, back: true) {
@@ -14,12 +14,12 @@ class MenuMotion {
     if (before == null) return;
     _run = before;
     taken = true;
-    _seen = 1;
-    caught!.left = true;
+    _seen = caught!.presence;
+    caught.left = true;
   }
 
   static const _opens = DropRun(MenuDrop.opens);
-  final bool joined;
+  final bool joined, plain;
   final DropRun _closes;
   DropRun _run = _opens;
   double _from = 0, _to = 1;
@@ -30,7 +30,7 @@ class MenuMotion {
   (DropRun, double, bool)? _at;
   DropPose? _drawn;
 
-  static const _appears = 58.0;
+  static const _appears = 58.0, _thins = 120.0, _gone = 240.0;
 
   double get _ms {
     if (_from == _to) return _run.lasts;
@@ -53,8 +53,11 @@ class MenuMotion {
   bool get writes => !left && _run.writes(_ms);
 
   double get presence => _to == 1
-      ? math.max(_seen, math.min(1, _ms / _appears))
-      : _seen * math.min(1, 2 * (1 - _ms / _run.lasts));
+      ? _seen + (1 - _seen) * math.min(1, _ms / _appears)
+      : _seen *
+            (plain && joined
+                ? ((_gone - _ms) / (_gone - _thins)).clamp(0.0, 1.0)
+                : math.min(1, 2 * (1 - _ms / _run.lasts)));
 
   DropRun _turned(DropRun next) =>
       place == null ? next : _run.turned(next, _ms, place!);

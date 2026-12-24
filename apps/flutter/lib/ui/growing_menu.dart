@@ -15,6 +15,7 @@ import 'haptics.dart';
 import 'menu_give.dart';
 import 'menu_motion.dart';
 import 'menu_placement.dart';
+import 'menu_source.dart';
 import 'motion.dart';
 import 'tokens.dart';
 
@@ -74,6 +75,7 @@ MenuRoute<T> menuRoute<T>(
         ? MenuMotion(
             joined:
                 !AccessScope.opaque(context) && GlassBend.ready.value != null,
+            plain: source?.plain ?? false,
             caught: before?.closing ?? false ? before : null,
           )
         : null,
@@ -264,7 +266,7 @@ class _GrowingMenuState extends State<GrowingMenu>
   Rect _button(Size size) {
     const seed = UiSize.iconButton;
     final button = widget.start.button;
-    if (MenuSource.fits(button.size)) return button;
+    if (widget.source != null || MenuSource.fits(button.size)) return button;
     final half = math.min(seed, button.shortestSide) / 2;
     final inner = button.deflate(half);
     final middle = size.center(Offset.zero);
@@ -297,7 +299,7 @@ class _GrowingMenuState extends State<GrowingMenu>
     final shown = widget.animation.value;
     if (_still) return shown;
     if (_motion?.left ?? false) return 0;
-    if (widget.source != null) return 1;
+    if (widget.source?.plain == false) return 1;
     return _motion?.presence ?? shown;
   }
 
