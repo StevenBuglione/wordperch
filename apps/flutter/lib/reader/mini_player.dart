@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import '../ui/phone_transport.dart';
 import 'artwork.dart';
+import 'chapter_name.dart';
 import 'components.dart';
 import 'held_bar.dart';
 import 'held_book.dart';
@@ -161,7 +162,7 @@ class MiniPlayer extends ShelfPlayer {
                                     1.35)
                                   Flexible(
                                     child: text(
-                                      w.libraryChapter(p.r.section + 1),
+                                      chapterLine(w, p.r) ?? '',
                                       tv
                                           ? 19
                                           : d.short
