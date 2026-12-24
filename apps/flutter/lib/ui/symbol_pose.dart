@@ -144,10 +144,10 @@ final _poses = <WpSymbol, SymbolPose>{
   ),
   WpSymbol.more: SymbolPose(
     strands: [
-      for (final x in const [5.5, 18.5])
+      for (final x in const [3.45, 20.55])
         for (final lean in const [-.01, .01])
-          _bar(x, 12 + lean, x + .01, 12, 2),
-      _bar(11.99, 12, 12.01, 12, 2),
+          _bar(x, 12 + lean, x + .01, 12, 2.95),
+      _bar(11.99, 12, 12.01, 12, 2.95),
     ],
   ),
   WpSymbol.close: SymbolPose(

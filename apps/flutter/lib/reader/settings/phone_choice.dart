@@ -37,7 +37,7 @@ class PhoneChoice<T> extends StatelessWidget {
     trailing: local
         ? WpGlyph(
             Icons.unfold_more,
-            size: 18,
+            size: MenuLook.picks,
             color: Tones.of(context).secondary,
           )
         : null,

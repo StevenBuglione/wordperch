@@ -32,13 +32,17 @@ fn found(verdict: Verdict) -> Reply {
     }
 }
 
-async fn checked(ada: &Linked) {
+async fn listed(ada: &Linked) {
     let server = &ada.house.server;
     jobs::recover(server).await;
     catalog_sync::spawn(server);
     cover_checks::spawn(server);
     let books = ada.house.call("GET", "books", &ada.cookie, Value::Null).await;
     assert_eq!(books.status, 200, "{}", books.body);
+}
+
+async fn checked(ada: &Linked) {
+    listed(ada).await;
     ended(ada, 1).await;
 }
 
@@ -178,6 +182,25 @@ async fn a_cover_nobody_can_read_as_a_picture_stays() {
     let ada = Linked::checked_by(Some(answering(folder.path(), &failed))).await;
     checked(&ada).await;
     assert_eq!(ada.house.count("SELECT count(*) FROM cover_check"), ada.synced());
+    assert!(states(&ada, "books").await.iter().all(Value::is_null));
+}
+
+#[tokio::test]
+async fn a_check_that_cannot_look_at_covers_fails_and_judges_none() {
+    let folder = tempfile::tempdir().unwrap();
+    let missing = Helper::new(folder.path().join("missing"), Limits::default());
+    let ada = Linked::checked_by(Some(missing)).await;
+    listed(&ada).await;
+    let failed = "SELECT count(*) FROM server_job WHERE kind='cover_check' AND state='failed'
+                  AND failure='unexpected_error'";
+    for _ in 0..300 {
+        if ada.house.count(failed) == 1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(ada.house.count(failed), 1);
+    assert_eq!(ada.house.count("SELECT count(*) FROM cover_check"), 0);
     assert!(states(&ada, "books").await.iter().all(Value::is_null));
 }
 
