@@ -129,3 +129,15 @@ pub(super) fn bind(db: &Connection, copy: &str, edition: &str) -> rusqlite::Resu
     )?;
     Ok(())
 }
+
+pub(crate) fn put_together(db: &Connection, later: &str, first: &str) -> rusqlite::Result<bool> {
+    if later == first || blocked(db, later, first)? {
+        return Ok(false);
+    }
+    combine(db, later, first)?;
+    Ok(true)
+}
+
+pub(crate) fn take_apart(db: &Connection, later: &str, first: &str) -> rusqlite::Result<()> {
+    undo(db, later, first)
+}

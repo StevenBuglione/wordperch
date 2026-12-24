@@ -1,12 +1,14 @@
 mod author;
 mod book;
 mod numbers;
+mod placing;
 mod series;
 #[cfg(test)]
 mod tests;
 mod title;
 
 use std::cmp::Reverse;
+use std::collections::BTreeSet;
 
 pub use wordperch_library_api::fitting::{
     About, Candidate, Fit, Fitting, Joined, Known, NewBook, Numbers, Question, Refused, Renamed, Shelf, ShelfBook,
@@ -91,6 +93,8 @@ fn settle(mut found: Vec<Candidate>) -> Verdict {
     found.sort_by(|a, b| {
         (Reverse(a.score), Reverse(a.books), &a.name, &a.id).cmp(&(Reverse(b.score), Reverse(b.books), &b.name, &b.id))
     });
+    let mut seen = BTreeSet::new();
+    found.retain(|candidate| seen.insert(candidate.id.clone()));
     let next = found.get(1).map_or(0, |second| second.score);
     match found.first() {
         None => Verdict::New,
