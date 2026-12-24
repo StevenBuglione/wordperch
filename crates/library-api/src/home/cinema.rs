@@ -120,7 +120,7 @@ impl Book {
             chapters: Some(at.chapters),
             minutes_left: Some(at.minutes_left),
             minutes: Some(at.minutes),
-            words_left: Some(at.words_left).filter(|_| at.words > 0),
+            words_left: (at.words > 0).then_some(at.words_left),
             words: Some(at.words),
             chapter_words_left: at.chapter_words_left,
             progress_percent: at.percent.clamp(1, 99),

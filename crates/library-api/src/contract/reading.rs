@@ -365,7 +365,7 @@ where
     bring(0, Some(&one.id))?;
     bring(0, Some(&two.id))?;
     assert_eq!(kept(0)?, Some(Some(one.clone())), "the day keeps its first");
-    assert_eq!(older(later, 59)?, [two.clone()]);
+    assert_eq!(older(later, 59)?, std::slice::from_ref(two));
     assert_eq!(older(later, DAYS_UNTIL_OLDER)?, first);
     bring(1, None)?;
     assert_eq!(kept(1)?, Some(None));
