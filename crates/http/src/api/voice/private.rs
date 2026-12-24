@@ -5,7 +5,6 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use wordperch_accounts_api::admin_trust::AdminTrust as _;
 use wordperch_accounts_api::reader::Reader as _;
-use wordperch_permissions_api::Permission;
 use wordperch_contract::types::{OwnerVoice, OwnerVoiceChange};
 use wordperch_intelligence_api::providers::accounts::{Accounts as _, OwnerVoice as Voice};
 use wordperch_permissions_api::Permission;
