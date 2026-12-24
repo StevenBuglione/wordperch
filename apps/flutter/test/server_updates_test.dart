@@ -191,12 +191,22 @@ void main() {
             findsOneWidget,
           );
           expect(find.byType(TextField), findsNothing);
-          expect(find.byTooltip('Back'), findsWidgets);
+          expect(find.bySemanticsLabel('Back'), findsWidgets);
         }
       },
       screen: const Size(402, 874),
       state: 'account',
     );
+  });
+
+  testWidgets('the way back for someone who runs the server stays in Help', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, (tour) async {
+      await tour.visit(['settings']);
+      await tour.steps(['Help', 'I run this server']);
+      expect(find.byType(TextField), findsOneWidget);
+    }, screen: const Size(402, 874), state: 'account');
   });
 
   testWidgets('one switch turns updates at night off', (tester) async {
