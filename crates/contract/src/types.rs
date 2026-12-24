@@ -161,11 +161,12 @@ pub use music::{
 };
 pub use note_drafts::NoteDrafts;
 pub use note_pages::{
-    BookJournal, NoteAuthor, NoteBlock, NoteBlockInput, NoteChangeBlock, NoteInsertBlock, NoteMoveBlock, NoteOperation,
-    NotePage, NotePageCard, NotePageChange, NotePageChangeOrigin, NotePageChanged, NotePageConflict, NotePageEdit,
-    NotePageHistory, NotePageInput, NotePageKept, NotePageLink, NotePageTouched, NotePageUndone, NotePages,
-    NoteQuestion, NoteRemoveBlock, NoteScrap, NoteSetLayout, NoteSetTitle, NoteSource, NoteSpan, NotebookBook,
-    NotebookHome, NotebookInsight, OnePageRequest,
+    BookJournal, NewerNoteRule, NoteAuthor, NoteBlock, NoteBlockInput, NoteChangeBlock, NoteInsertBlock, NoteMoveBlock,
+    NoteOperation, NotePage, NotePageCard, NotePageChange, NotePageChangeOrigin, NotePageChanged, NotePageConflict,
+    NotePageEdit, NotePageHistory, NotePageInput, NotePageKept, NotePageLink, NotePageTouched, NotePageUndone,
+    NotePages, NoteQuestion, NoteRemoveBlock, NoteRule, NoteRuleInput, NoteScrap, NoteSetLayout, NoteSetTitle,
+    NoteSource, NoteSpan, NoteTrial, NoteTrialKept, NoteTrialRequest, NotebookBook, NotebookHome, NotebookInsight,
+    NotebookLayoutInput, NotebookWay, OnePageRequest,
 };
 pub use notebook::{CardGrade, CardReview, DisplayCinemaNote, NotebookPage};
 pub use notes::{

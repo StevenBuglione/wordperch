@@ -14,15 +14,18 @@ mod read;
 mod record;
 mod tidy;
 mod undo;
+mod way;
 mod whole;
 mod writing;
 
 use serde_json::Value;
 use wordperch_contract::types::{
     BookJournal, NotePage, NotePageChanged, NotePageHistory, NotePageUndone, NotePages, NoteScrap, NotebookHome,
+    NotebookWay,
 };
 use wordperch_notebook_api::{
-    Applied, Asking, Edits, Markdown, Outcome, Packet, Ports, Restored, Search, Tidied, Tidying, Whole, Writing,
+    Applied, Asking, Edits, Eyes, Goal, Keeper, Markdown, Outcome, Packet, Ports, Restored, Reworked, RuleWish, Search,
+    Tidied, Tidying, Trying, Whole, Writing,
 };
 use wordperch_store::{Connection, Result, Sqlite};
 
@@ -155,6 +158,79 @@ impl wordperch_notebook_api::Notebook<Sqlite> for Notebook {
         now: i64,
     ) -> Result<Tidied> {
         whole::save::<P>(db, reader, whole, written, now)
+    }
+
+    #[inline]
+    fn way<P: Ports<Sqlite>>(db: &Connection, reader: &str, eyes: Eyes) -> Result<NotebookWay> {
+        way::way::<P>(db, reader, eyes)
+    }
+
+    #[inline]
+    fn choose_layout(db: &Connection, reader: &str, layout: &str, now: i64) -> Result<()> {
+        way::choose(db, reader, layout, now)
+    }
+
+    #[inline]
+    fn add_rule<P: Ports<Sqlite>>(db: &Connection, reader: &str, rule: &RuleWish, now: i64) -> Result<String> {
+        way::add::<P>(db, reader, rule, now)
+    }
+
+    #[inline]
+    fn change_rule<P: Ports<Sqlite>>(db: &Connection, reader: &str, id: &str, rule: &RuleWish, now: i64) -> Result<()> {
+        way::change::<P>(db, reader, id, rule, now)
+    }
+
+    #[inline]
+    fn remove_rule(db: &Connection, reader: &str, id: &str) -> Result<()> {
+        way::remove(db, reader, id)
+    }
+
+    #[inline]
+    fn trying<P: Ports<Sqlite>>(
+        db: &Connection,
+        reader: &str,
+        page: &str,
+        goal: &Goal,
+        operation: &str,
+    ) -> Result<Trying> {
+        way::trying::<P>(db, reader, page, goal, operation)
+    }
+
+    #[inline]
+    fn asking_trial(trying: &Trying) -> Asking {
+        way::asking(trying)
+    }
+
+    #[inline]
+    fn judged_trial(trying: &Trying, answer: &Value) -> std::result::Result<Vec<Reworked>, &'static str> {
+        way::judged(trying, answer)
+    }
+
+    #[inline]
+    fn save_trial<P: Ports<Sqlite>>(
+        db: &Connection,
+        reader: &str,
+        trying: &Trying,
+        lines: &[Reworked],
+        turn: Option<&str>,
+        now: i64,
+    ) -> Result<Tidied> {
+        way::save::<P>(db, reader, trying, lines, turn, now)
+    }
+
+    #[inline]
+    fn keep_trial<P: Ports<Sqlite>>(
+        db: &Connection,
+        reader: &str,
+        by: Keeper<'_>,
+        now: i64,
+    ) -> Result<Option<Applied>> {
+        way::keep::<P>(db, reader, by, now)
+    }
+
+    #[inline]
+    fn leave_trial(db: &Connection, reader: &str) -> Result<()> {
+        way::leave(db, reader)
     }
 
     #[inline]

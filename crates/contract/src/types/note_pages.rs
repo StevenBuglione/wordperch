@@ -7,6 +7,7 @@ use crate::wire::{Value, Wire};
 mod changes;
 mod journal;
 mod operations;
+mod way;
 
 pub use changes::{
     NotePageChange, NotePageChangeOrigin, NotePageChanged, NotePageConflict, NotePageHistory, NotePageKept,
@@ -16,6 +17,10 @@ pub use journal::{BookJournal, NoteQuestion, NoteScrap, NotebookBook, NotebookHo
 pub use operations::{
     NoteChangeBlock, NoteInsertBlock, NoteMoveBlock, NoteOperation, NotePageEdit, NoteRemoveBlock, NoteSetLayout,
     NoteSetTitle,
+};
+pub use way::{
+    NewerNoteRule, NoteRule, NoteRuleInput, NoteTrial, NoteTrialKept, NoteTrialRequest, NotebookLayoutInput,
+    NotebookWay,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
@@ -84,6 +89,12 @@ pub struct NotePage {
     pub links: Vec<NotePageLink>,
     #[wire(description = "The blocks of other pages that link here, up to 100, the most recently changed page first.")]
     pub linked_from: Vec<NotePageLink>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "The layout the reader chose for every page, when this one has none of its own: questions or cards. Absent for plain."
+    )]
+    pub shown_as: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -170,7 +181,7 @@ pub struct NoteBlock {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(
         optional,
-        description = "heading: level. checklist: checked. passage: chapter. link and character: id, the page linked to. table: cells, rows of text. prompt: answer. picture: what draws it."
+        description = "heading: level. checklist: checked. passage: chapter. link and character: id, the page linked to. table: cells, rows of text. prompt: answer. picture: what draws it. A paragraph may have cue, the question it answers, and name, a few words for it."
     )]
     pub fields: Option<BTreeMap<String, Value>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -249,4 +260,5 @@ pub(super) fn register(registry: &mut crate::wire::Registry) {
     registry.include::<BookJournal>();
     registry.include::<NotebookHome>();
     registry.include::<NotePageConflict>();
+    registry.include::<NotebookWay>();
 }

@@ -208,6 +208,7 @@ fn filed(bench: &Bench, packet: &Packet, answer: &Value) -> Result<Vec<&'static 
     };
     match Notebook::tidy::<Shelf>(&bench.db, "ann", packet, &tidying, bench.now()).unwrap() {
         Tidied::Applied(_) => Ok(tidying.dropped),
+        Tidied::Shown => Err("only shown"),
         Tidied::Refused(code) => Err(code),
     }
 }

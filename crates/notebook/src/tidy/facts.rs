@@ -127,7 +127,7 @@ fn names(text: &str) -> Vec<String> {
     found
 }
 
-pub(super) struct Facts {
+pub(crate) struct Facts {
     chapters: u64,
     counted: HashSet<Counted>,
     values: HashSet<u64>,
@@ -136,7 +136,7 @@ pub(super) struct Facts {
 }
 
 impl Facts {
-    pub(super) fn new<'a>(known: impl Iterator<Item = &'a str>, chapters: u64) -> Self {
+    pub(crate) fn new<'a>(known: impl Iterator<Item = &'a str>, chapters: u64) -> Self {
         let mut facts = Self {
             chapters,
             counted: HashSet::new(),
@@ -156,7 +156,7 @@ impl Facts {
         facts
     }
 
-    pub(super) fn names_in(&self, title: &str) -> Vec<String> {
+    pub(crate) fn names_in(&self, title: &str) -> Vec<String> {
         let words = title.split(|c: char| !c.is_alphanumeric());
         words
             .filter(|word| raised(word) && word.chars().count() >= SHORTEST_NAME)
@@ -165,14 +165,14 @@ impl Facts {
             .collect()
     }
 
-    pub(super) fn numbers_are_known(&self, text: &str) -> bool {
+    pub(crate) fn numbers_are_known(&self, text: &str) -> bool {
         counted(text).iter().all(|said| {
             let value = said.counted.value;
             self.values.contains(&value) || (said.digits && (1..=self.chapters).contains(&value))
         })
     }
 
-    pub(super) fn a_question_is_true(&self, text: &str) -> bool {
+    pub(crate) fn a_question_is_true(&self, text: &str) -> bool {
         let numbers = counted(text).into_iter().all(|Said { counted: found, .. }| {
             if found.what.is_empty() {
                 self.values.contains(&found.value)
