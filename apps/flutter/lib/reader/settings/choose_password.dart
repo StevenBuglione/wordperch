@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/access.dart';
@@ -14,6 +13,7 @@ import '../devices/approval_prompt.dart';
 import '../devices/words.dart';
 import '../i18n/language.dart';
 import '../password_field.dart';
+import '../phone_sign_in.dart';
 import '../setup/problem.dart';
 import '../setup/recovery_receipt.dart';
 import '../setup/step_page.dart';
@@ -45,11 +45,12 @@ class ChoosePasswordPage extends StatefulWidget {
 
 class _ChoosePasswordPageState extends State<ChoosePasswordPage> {
   late final door = AdminDoor(widget.access.api);
+  late final name = TextEditingController(text: widget.username);
   final current = TextEditingController(), password = TextEditingController();
   AdminAccess? standing;
   BiometricKind kind = BiometricKind.none;
   String? problem, recovery;
-  bool loading = true, busy = false, here = false;
+  bool loading = true, busy = false, here = false, proven = false;
 
   @override
   void initState() {
@@ -59,6 +60,7 @@ class _ChoosePasswordPageState extends State<ChoosePasswordPage> {
 
   @override
   void dispose() {
+    name.dispose();
     current.dispose();
     password.dispose();
     super.dispose();
@@ -113,7 +115,9 @@ class _ChoosePasswordPageState extends State<ChoosePasswordPage> {
           DoorResult.notTrusted,
         }.contains(result?.outcome);
     if (result?.code != null) {
-      TextInput.finishAutofillContext();
+      setState(() => proven = true);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
       Haptics.commit();
     }
     setState(() {
@@ -186,9 +190,16 @@ class _ChoosePasswordPageState extends State<ChoosePasswordPage> {
         if (loading)
           const Center(child: CircularProgressIndicator.adaptive())
         else
-          AutofillGroup(
-            onDisposeAction: AutofillContextAction.cancel,
+          LoginFields(
+            proven: proven,
             child: PhoneGroup([
+              TextField(
+                controller: name,
+                readOnly: true,
+                canRequestFocus: false,
+                autofillHints: const [AutofillHints.username],
+                decoration: phoneCredential(context, w.settingsUsername),
+              ),
               if (!here)
                 PasswordField(
                   current,

@@ -113,6 +113,18 @@ class Access {
       api.address(Operation.startOidcSignIn, query: {'intent': 'sign-in'});
 }
 
+Future<String?> libraryName(Api api) async {
+  try {
+    final name = (await api.get(Operation.showcase))['name'];
+    return name is String && name.trim().isNotEmpty ? name.trim() : null;
+  } on ApiFailure {
+    return null;
+  }
+}
+
+String serverPlace(Uri server) =>
+    '${server.authority}${server.path == '/' ? '' : server.path}';
+
 enum OwnerEntry { entered, refused, unissued, limited, malformed }
 
 final _serverCode = RegExp(r'(?<![\w-])[\w-]{43}(?![\w-])');

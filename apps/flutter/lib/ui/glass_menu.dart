@@ -234,6 +234,7 @@ Future<T?> showGlassPopover<T>(
   required WidgetBuilder builder,
   Rect? fallbackAnchor,
   double horizontalMargin = 0,
+  bool dims = true,
 }) {
   final anchor = context.findRenderObject()! as RenderBox;
   final navigator = Navigator.of(context);
@@ -251,7 +252,9 @@ Future<T?> showGlassPopover<T>(
     useRootNavigator: false,
     barrierLabel: dismiss,
     barrierDismissible: true,
-    barrierColor: AccessScope.opaque(context)
+    barrierColor: !dims
+        ? Colors.transparent
+        : AccessScope.opaque(context)
         ? Colors.black54
         : origin.y > 0
         ? Colors.black12

@@ -8,11 +8,11 @@ import '../../data/reader_link.dart';
 import '../../data/setup.dart';
 import '../../data/wordperch_accounts.dart';
 import '../../domain/account_rules.dart';
-import '../../kit.dart';
 import '../../ui/scan_code.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../perch/look.dart';
 import '../phone_sign_in.dart';
 import '../settings/phone_rows.dart';
 import 'problem.dart';
@@ -128,14 +128,17 @@ class _PeopleStepState extends State<PeopleStep> {
       onSecondary: widget.later,
       children: [
         PhoneGroup([
-          TextField(
-            controller: name,
-            enabled: !busy,
-            autocorrect: false,
-            textInputAction: TextInputAction.go,
-            decoration: phoneCredential(context, w.settingsUsername),
-            onChanged: (_) => setState(() => problem = null),
-            onSubmitted: (_) => invite(),
+          FieldName(
+            w.settingsUsername,
+            TextField(
+              controller: name,
+              enabled: !busy,
+              autocorrect: false,
+              textInputAction: TextInputAction.go,
+              decoration: phoneCredential(context, w.settingsUsername),
+              onChanged: (_) => setState(() => problem = null),
+              onSubmitted: (_) => invite(),
+            ),
           ),
         ], footer: w.setupPhonePeopleNameNote),
       ],
@@ -172,7 +175,7 @@ class _PeopleStepState extends State<PeopleStep> {
             trailing: WpGlyph(
               Icons.content_copy,
               size: 21,
-              color: Tones.of(context).accent,
+              color: PerchLook.accent(context),
             ),
             onTap: () => copy(url),
           ),

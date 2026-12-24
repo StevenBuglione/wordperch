@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/admin_door.dart';
@@ -59,7 +58,7 @@ class _NewAccountPageState extends State<NewAccountPage> {
   late final name = TextEditingController(text: suggestedUsername(widget.name));
   final password = TextEditingController();
   String? problem, recovery;
-  bool busy = false, ended = false;
+  bool busy = false, ended = false, proven = false;
 
   @override
   void dispose() {
@@ -119,7 +118,9 @@ class _NewAccountPageState extends State<NewAccountPage> {
     if (!mounted) return;
     if (already) return leave(NewAccountResult.made);
     if (code != null) {
-      TextInput.finishAutofillContext();
+      setState(() => proven = true);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
       Haptics.commit();
     }
     setState(() {
@@ -183,8 +184,8 @@ class _NewAccountPageState extends State<NewAccountPage> {
           : null,
       onSecondary: () => leave(NewAccountResult.later),
       children: [
-        AutofillGroup(
-          onDisposeAction: AutofillContextAction.cancel,
+        LoginFields(
+          proven: proven,
           child: PhoneGroup([
             TextField(
               controller: name,

@@ -14,6 +14,7 @@ import '../ui/wp_glyph.dart';
 import 'account_enrollment.dart';
 import 'components.dart';
 import 'i18n/language.dart';
+import 'perch/look.dart';
 import 'setup/phone_setup.dart';
 import 'setup/problem.dart';
 
@@ -30,12 +31,13 @@ class SetupPage extends StatefulWidget {
     this.later,
     this.changeServer,
     this.code,
+    this.begun = false,
     super.key,
   });
   final VoidCallback? later, changeServer;
   final String? code;
   final Access access;
-  final bool reading;
+  final bool reading, begun;
   final ValueChanged<ReaderIdentity?> done;
   final VoidCallback openAdmin;
   final VoidCallback? onCancelRecovery;
@@ -74,12 +76,15 @@ class _SetupPageState extends State<SetupPage> {
     child: phoneSetup(context, widget.access)
         ? ListenableBuilder(
             listenable: state,
-            builder: (_, _) => PhoneSetup(
-              state,
-              done: widget.done,
-              later: widget.later,
-              openAdmin: widget.openAdmin,
-              changeServer: widget.changeServer,
+            builder: (_, _) => PerchLook(
+              child: PhoneSetup(
+                state,
+                begun: widget.begun,
+                done: widget.done,
+                later: widget.later,
+                openAdmin: widget.openAdmin,
+                changeServer: widget.changeServer,
+              ),
             ),
           )
         : _page(context),

@@ -11,12 +11,16 @@ import '../kit.dart';
 import 'account_enrollment.dart';
 import 'components.dart';
 import 'cover_wall.dart';
+import 'device_style.dart';
 import 'i18n/language.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
-import 'phone_sign_in.dart';
+import 'password_field.dart' show LoginFields;
+import 'perch/account_step.dart';
+import 'perch/director.dart';
+import 'perch/look.dart';
+import 'perch/page.dart';
 import 'session_host.dart';
 import 'settings/heading.dart';
-import 'settings/phone_rows.dart';
 import 'settings/version.dart';
 import 'setup_page.dart';
 import 'sign_in_help.dart';
@@ -31,7 +35,9 @@ class AccessPage extends StatefulWidget {
     this.invitation,
     this.changeServer,
     this.resumeSetup,
+    required this.perch,
   });
+  final PerchDirector perch;
   final VoidCallback? changeServer, resumeSetup;
   final Access access;
   final Entrance entry;
@@ -48,10 +54,13 @@ class _AccessPage extends State<AccessPage> {
     entry.oidc ?? 'your identity provider',
   );
   final name = TextEditingController(), password = TextEditingController();
-  bool busy = false;
+  final perched = GlobalKey<PerchPageState>();
+  String? library;
+  bool busy = false, proven = false;
   @override
   void initState() {
     super.initState();
+    unawaited(recognise());
     if (accountCode(widget.invitation) case final code?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -68,6 +77,13 @@ class _AccessPage extends State<AccessPage> {
     super.dispose();
   }
 
+  Future<void> recognise() async {
+    final found = await libraryName(widget.access.api);
+    if (!mounted || found == null) return;
+    setState(() => library = found);
+    StyleScope.of(context)?.settings.nameServer(found);
+  }
+
   Future<void> submit({bool passkey = false}) async {
     if (busy) return;
     FocusScope.of(context).unfocus();
@@ -80,7 +96,14 @@ class _AccessPage extends State<AccessPage> {
       final reader = passkey
           ? await accounts.passkeySignIn()
           : await accounts.signIn(name.text, password.text);
-      if (mounted) widget.open(reader);
+      if (!mounted) return;
+      if (!passkey) {
+        setState(() => proven = true);
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+      }
+      perched.currentState?.bow();
+      widget.open(reader);
     } on Object catch (e) {
       if (mounted) {
         final w = context.words;
@@ -91,6 +114,7 @@ class _AccessPage extends State<AccessPage> {
             _ => humanError(e),
           },
         );
+        widget.perch.refuse();
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -127,9 +151,7 @@ class _AccessPage extends State<AccessPage> {
       SetupPage(
         widget.access,
         reading: false,
-        onCancelRecovery: portraitSignIn(context)
-            ? () => cancelled = true
-            : null,
+        onCancelRecovery: perchSignIn(context) ? () => cancelled = true : null,
         done: (reader) => SessionHost.finish(context, reader),
         openAdmin: () => showPage<void>(
           context,
@@ -146,22 +168,50 @@ class _AccessPage extends State<AccessPage> {
   Widget build(BuildContext context) {
     final w = context.words;
     final provider = entry.oidc;
+    if (perchSignIn(context)) {
+      return PerchAccountStep(
+        widget.perch,
+        page: perched,
+        name: name,
+        password: password,
+        library:
+            library ??
+            StyleScope.of(context)?.settings.knownServerName ??
+            w.phoneYourServer,
+        address: serverPlace(widget.access.api.server),
+        busy: busy,
+        problem: problem,
+        proven: proven,
+        submit: submit,
+        changeServer: widget.changeServer,
+        invitation: () => unawaited(enroll(EnrollmentKind.invitation)),
+        help: () => unawaited(help()),
+        provider: provider == null || widget.navigate == null
+            ? null
+            : (
+                w.setupSigninContinueWith(provider),
+                () => widget.navigate!(widget.access.provider),
+              ),
+        others: [
+          if (widget.resumeSetup case final resume?)
+            (w.setupContinueSetup, resume),
+          if (WordPerchAccounts(widget.access.api).passkeys)
+            (w.signInPasskey, () => submit(passkey: true)),
+          if (entry.admin) (w.phoneYourServer, () => unawaited(openServer())),
+        ],
+      );
+    }
     final width = MediaQuery.sizeOf(context).width;
     final short = MediaQuery.sizeOf(context).height < 540;
     final split = short && width >= 660;
-    final phone = portraitSignIn(context);
-    InputDecoration field(String title) => phone
-        ? phoneCredential(context, title)
-        : InputDecoration(labelText: title);
+    InputDecoration field(String title) => InputDecoration(labelText: title);
     final secondary = width < 600
         ? TextButton.styleFrom(
             minimumSize: const Size(88, 44),
-            splashFactory: phone ? NoSplash.splashFactory : null,
-            overlayColor: phone ? Tones.of(context).secondary : null,
             padding: const EdgeInsets.symmetric(vertical: 9),
             visualDensity: VisualDensity.standard,
             foregroundColor: Tones.of(context).accent,
-            textStyle: type(phone ? 17 : 16, weight: FontWeight.w500),
+            textStyle: type(16, weight: FontWeight.w500),
           )
         : null;
     Widget link(String label, VoidCallback run) => TextButton(
@@ -182,21 +232,13 @@ class _AccessPage extends State<AccessPage> {
                 ? 32
                 : 36,
             tracking: -1,
-            weight: phone ? FontWeight.w700 : FontWeight.w600,
-            height: phone ? 1.13 : 1.26,
+            weight: FontWeight.w600,
           ),
         ),
-        gap(
-          short
-              ? 9
-              : phone
-              ? 8
-              : 18,
-        ),
+        gap(short ? 9 : 18),
         SignInServer(
           widget.access.api.server.authority,
           compact: split || width < 380,
-          inline: phone,
           busy: busy,
           change: widget.changeServer,
         ),
@@ -212,7 +254,7 @@ class _AccessPage extends State<AccessPage> {
         autofillHints: const [AutofillHints.username],
         decoration: field(w.settingsUsername),
       ),
-      if (!phone) gap(short ? 9 : 14),
+      gap(short ? 9 : 14),
       TextField(
         controller: password,
         enabled: !busy,
@@ -228,12 +270,8 @@ class _AccessPage extends State<AccessPage> {
     final fields = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (phone)
-          PhoneGroup(credentials)
-        else ...[
-          ...credentials,
-          gap(short ? 9 : 16),
-        ],
+        ...credentials,
+        gap(short ? 9 : 16),
         if (problem case final message?)
           Semantics(
             liveRegion: true,
@@ -242,9 +280,7 @@ class _AccessPage extends State<AccessPage> {
               child: text(message, 16, color: Tones.of(context).notice),
             ),
           ),
-        if (phone)
-          PhoneSignInButton(busy: busy, submit: submit)
-        else if (busy)
+        if (busy)
           const Center(child: CircularProgressIndicator.adaptive())
         else
           action(w.optionsAccountSignIn, null, submit, primary: true),
@@ -262,9 +298,7 @@ class _AccessPage extends State<AccessPage> {
             ),
           ),
         ],
-        gap(phone ? 9 : 4),
-        if (widget.resumeSetup case final resume? when phone)
-          link(w.setupContinueSetup, resume),
+        gap(4),
         if (WordPerchAccounts(widget.access.api).passkeys)
           link(w.signInPasskey, () => submit(passkey: true)),
         link(w.clientIHaveAnInvitation, () {
@@ -274,14 +308,6 @@ class _AccessPage extends State<AccessPage> {
         if (entry.admin) link(w.phoneYourServer, () => unawaited(openServer())),
       ],
     );
-    if (phone) {
-      return CoverWall(
-        widget.access.api,
-        PhoneSignIn(heading: heading, fields: fields),
-        artHeight:
-            PhoneSignIn.topInset(context) + MediaQuery.paddingOf(context).top,
-      );
-    }
     return CoverWall(
       widget.access.api,
       Center(
@@ -302,7 +328,8 @@ class _AccessPage extends State<AccessPage> {
               radius: 32,
               child: Padding(
                 padding: EdgeInsets.all(short ? 16 : 24),
-                child: AutofillGroup(
+                child: LoginFields(
+                  proven: proven,
                   child: split
                       ? Row(
                           crossAxisAlignment: CrossAxisAlignment.start,

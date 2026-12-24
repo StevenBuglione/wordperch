@@ -1439,6 +1439,10 @@
     "en": "Books will appear here when they’re added to your library.",
     "es": "Los libros aparecerán aquí cuando se añadan a tu biblioteca."
   },
+  "accessReadyAddBooks": {
+    "en": "Your account is ready. Add books to start reading.",
+    "es": "Tu cuenta está lista. Añade libros para empezar a leer."
+  },
   "rsvpThemes": {
     "en": "Themes & Settings",
     "es": "Temas y ajustes"
@@ -3615,10 +3619,6 @@
     "en": "Version",
     "es": "Versión"
   },
-  "marketRunsOn": {
-    "en": "Runs on %1$s’s program, version %2$s",
-    "es": "Funciona con el programa de %1$s, versión %2$s"
-  },
   "marketDownloadingOf": {
     "en": "Downloading: %1$s of %2$s MB",
     "es": "Descargando: %1$s de %2$s MB"
@@ -3914,6 +3914,18 @@
   "devicesHandhelds": {
     "en": "Phones and tablets",
     "es": "Teléfonos y tabletas"
+  },
+  "devicesConnectPhone": {
+    "en": "Connect a phone",
+    "es": "Conectar un teléfono"
+  },
+  "devicesConnectPhoneCode": {
+    "en": "QR code with this server's address",
+    "es": "Código QR con la dirección de este servidor"
+  },
+  "devicesConnectPhoneNote": {
+    "en": "On the other phone, open WordPerch, tap Scan QR code and sign in. You can also scan it with the camera to read in the browser.",
+    "es": "En el otro teléfono, abre WordPerch, toca Escanear código QR e inicia sesión. También puedes escanearlo con la cámara para leer en el navegador."
   },
   "devicesTvs": {
     "en": "TVs",
@@ -4988,8 +5000,8 @@
     "es": "Acepta tu invitación"
   },
   "joinAbout": {
-    "en": "Enter the username and code you were sent, then choose a password.",
-    "es": "Escribe el nombre de usuario y el código que recibiste, y elige una contraseña."
+    "en": "Enter the code and username you were sent, then choose a password.",
+    "es": "Escribe el código y el nombre de usuario que recibiste, y elige una contraseña."
   },
   "joinCode": {
     "en": "Invitation code",
@@ -5008,8 +5020,8 @@
     "es": "Usa tu código"
   },
   "returnAbout": {
-    "en": "Enter the username and code from your admin, then choose a password. Your notes and reading progress are still here.",
-    "es": "Escribe el nombre de usuario y el código de tu administrador, y elige una contraseña. Tus notas y tu progreso de lectura siguen aquí."
+    "en": "Enter the code and username from your admin, then choose a password. Your notes and reading progress are still here.",
+    "es": "Escribe el código y el nombre de usuario de tu administrador, y elige una contraseña. Tus notas y tu progreso de lectura siguen aquí."
   },
   "returnCode": {
     "en": "One-time code",
@@ -5127,6 +5139,10 @@
     "en": "On the sign-in page, choose “Can’t sign in?”, then “Use a code from the admin”.",
     "es": "En la página de inicio de sesión, elige «¿No puedes iniciar sesión?» y luego «Usar un código del administrador»."
   },
+  "readerInviteHow": {
+    "en": "On the sign-in page, choose “I have an invitation” and enter this username and code.",
+    "es": "En la página de inicio de sesión, elige «Tengo una invitación» y escribe este nombre de usuario y el código."
+  },
   "readerCodeOnce": {
     "en": "Share it privately. It works once, for one hour.",
     "es": "Compártelo en privado. Funciona una vez, durante una hora."
@@ -5134,6 +5150,82 @@
   "readerInviteTitle": {
     "en": "Invite a reader",
     "es": "Invitar a un lector"
+  },
+  "currentPassword": {
+    "en": "Current password",
+    "es": "Contraseña actual"
+  },
+  "passwordShow": {
+    "en": "Show password",
+    "es": "Mostrar contraseña"
+  },
+  "passwordHide": {
+    "en": "Hide password",
+    "es": "Ocultar contraseña"
+  },
+  "passwordCopy": {
+    "en": "Copy password",
+    "es": "Copiar contraseña"
+  },
+  "recoveryCopy": {
+    "en": "Copy recovery code",
+    "es": "Copiar código de recuperación"
+  },
+  "saveCopyAll": {
+    "en": "Copy everything",
+    "es": "Copiar todo"
+  },
+  "choosePasswordTitle": {
+    "en": "Choose a new password",
+    "es": "Elige una contraseña nueva"
+  },
+  "choosePasswordAbout": {
+    "en": "You stay signed in here. Your other devices and TVs are signed out, and any passkeys are removed.",
+    "es": "Tu sesión sigue abierta aquí. Se cierra en tus otros dispositivos y televisores, y se quitan las llaves de acceso que tengas."
+  },
+  "choosePasswordPasskeys": {
+    "en": "You stay signed in here. Your other devices and TVs are signed out, and your passkeys are removed.",
+    "es": "Tu sesión sigue abierta aquí. Se cierra en tus otros dispositivos y televisores, y se quitan tus llaves de acceso."
+  },
+  "choosePasswordWith": {
+    "en": "Continue with %1$s",
+    "es": "Continuar con %1$s"
+  },
+  "choosePasswordSave": {
+    "en": "Change password",
+    "es": "Cambiar contraseña"
+  },
+  "choosePasswordKnown": {
+    "en": "Use your current password",
+    "es": "Usar tu contraseña actual"
+  },
+  "choosePasswordUnproven": {
+    "en": "This phone couldn’t confirm it’s you. Use your current password.",
+    "es": "Este teléfono no pudo confirmar que eres tú. Usa tu contraseña actual."
+  },
+  "forgottenPassword": {
+    "en": "Forgot your password?",
+    "es": "¿Olvidaste tu contraseña?"
+  },
+  "forgottenRecovery": {
+    "en": "Use your recovery code",
+    "es": "Usar tu código de recuperación"
+  },
+  "forgottenRecoveryNote": {
+    "en": "The one you saved with your password",
+    "es": "El que guardaste con tu contraseña"
+  },
+  "forgottenCode": {
+    "en": "Use a code from the admin",
+    "es": "Usar un código del administrador"
+  },
+  "forgottenCodeNote": {
+    "en": "They can make one for you",
+    "es": "Puede crear uno para ti"
+  },
+  "forgottenAdmin": {
+    "en": "A phone that opens Your server with Face ID or a fingerprint can choose a new password without the old one.",
+    "es": "Un teléfono que abre Tu servidor con Face ID o una huella puede elegir una contraseña nueva sin la anterior."
   },
   "diagnosticsProblems": {
     "en": "Problems",
@@ -5479,84 +5571,120 @@
     "en": "%1$s can’t sign in yet. Give them a sign-in code first.",
     "es": "%1$s aún no puede iniciar sesión. Dale primero un código de acceso."
   },
-  "currentPassword": {
-    "en": "Current password",
-    "es": "Contraseña actual"
+  "marketRunsOn": {
+    "en": "Runs on %1$s’s program, version %2$s",
+    "es": "Funciona con el programa de %1$s, versión %2$s"
   },
-  "passwordShow": {
-    "en": "Show password",
-    "es": "Mostrar contraseña"
+  "perchConnect": {
+    "en": "Connect",
+    "es": "Conectar"
   },
-  "passwordHide": {
-    "en": "Hide password",
-    "es": "Ocultar contraseña"
+  "perchDifferentServer": {
+    "en": "Use a different server",
+    "es": "Usar otro servidor"
   },
-  "passwordCopy": {
-    "en": "Copy password",
-    "es": "Copiar contraseña"
+  "perchFreshBegin": {
+    "en": "Set up this server",
+    "es": "Configurar este servidor"
   },
-  "recoveryCopy": {
-    "en": "Copy recovery code",
-    "es": "Copiar código de recuperación"
+  "perchFreshBooks": {
+    "en": "Add your books",
+    "es": "Añade tus libros"
   },
-  "saveCopyAll": {
-    "en": "Copy everything",
-    "es": "Copiar todo"
+  "perchFreshPeople": {
+    "en": "Invite people",
+    "es": "Invita a otras personas"
   },
-  "choosePasswordTitle": {
-    "en": "Choose a new password",
-    "es": "Elige una contraseña nueva"
+  "perchFreshTitle": {
+    "en": "This server is new. Let’s set it up.",
+    "es": "Este servidor es nuevo. Vamos a configurarlo."
   },
-  "choosePasswordAbout": {
-    "en": "You stay signed in here. Your other devices and TVs are signed out, and any passkeys are removed.",
-    "es": "Tu sesión sigue abierta aquí. Se cierra en tus otros dispositivos y televisores, y se quitan las llaves de acceso que tengas."
+  "perchFreshWait": {
+    "en": "Can wait",
+    "es": "Puede esperar"
   },
-  "choosePasswordPasskeys": {
-    "en": "You stay signed in here. Your other devices and TVs are signed out, and your passkeys are removed.",
-    "es": "Tu sesión sigue abierta aquí. Se cierra en tus otros dispositivos y televisores, y se quitan tus llaves de acceso."
+  "perchPicture": {
+    "en": "A white bird standing on an open golden book",
+    "es": "Un pájaro blanco posado sobre un libro dorado abierto"
   },
-  "choosePasswordWith": {
-    "en": "Continue with %1$s",
-    "es": "Continuar con %1$s"
+  "perchScan": {
+    "en": "Scan QR code",
+    "es": "Escanear código QR"
   },
-  "choosePasswordSave": {
-    "en": "Change password",
-    "es": "Cambiar contraseña"
+  "perchScanAim": {
+    "en": "Point your camera at the code your WordPerch server shows.",
+    "es": "Apunta la cámara al código que muestra tu servidor de WordPerch."
   },
-  "choosePasswordKnown": {
-    "en": "Use your current password",
-    "es": "Usar tu contraseña actual"
+  "perchScanChecking": {
+    "en": "Checking the code…",
+    "es": "Comprobando el código…"
   },
-  "choosePasswordUnproven": {
-    "en": "This phone couldn’t confirm it’s you. Use your current password.",
-    "es": "Este teléfono no pudo confirmar que eres tú. Usa tu contraseña actual."
+  "perchScanFound": {
+    "en": "Found %1$s",
+    "es": "Encontramos %1$s"
   },
-  "forgottenPassword": {
-    "en": "Forgot your password?",
-    "es": "¿Olvidaste tu contraseña?"
+  "perchScanFoundInvitation": {
+    "en": "Found your invitation",
+    "es": "Encontramos tu invitación"
   },
-  "forgottenRecovery": {
-    "en": "Use your recovery code",
-    "es": "Usar tu código de recuperación"
+  "perchScanFoundNew": {
+    "en": "Found a new server",
+    "es": "Encontramos un servidor nuevo"
   },
-  "forgottenRecoveryNote": {
-    "en": "The one you saved with your password",
-    "es": "El que guardaste con tu contraseña"
+  "perchScanFoundServer": {
+    "en": "Found your server",
+    "es": "Encontramos tu servidor"
   },
-  "forgottenCode": {
-    "en": "Use a code from the admin",
-    "es": "Usar un código del administrador"
+  "perchScanMissing": {
+    "en": "The camera isn’t available right now. Try again, or enter the address instead.",
+    "es": "La cámara no está disponible en este momento. Inténtalo de nuevo o escribe la dirección."
   },
-  "forgottenCodeNote": {
-    "en": "They can make one for you",
-    "es": "Puede crear uno para ti"
+  "perchScanPlain": {
+    "en": "This code’s address isn’t secure. WordPerch needs one that starts with https://.",
+    "es": "La dirección de este código no es segura. WordPerch necesita una que empiece por https://."
   },
-  "forgottenAdmin": {
-    "en": "A phone that opens Your server with Face ID or a fingerprint can choose a new password without the old one.",
-    "es": "Un teléfono que abre Tu servidor con Face ID o una huella puede elegir una contraseña nueva sin la anterior."
+  "perchScanRefused": {
+    "en": "WordPerch can’t use the camera. Allow it in Settings, or enter the address instead.",
+    "es": "WordPerch no puede usar la cámara. Permítelo en Ajustes o escribe la dirección."
   },
-  "readerInviteHow": {
-    "en": "On the sign-in page, choose “I have an invitation” and enter this username and code.",
-    "es": "En la página de inicio de sesión, elige «Tengo una invitación» y escribe este nombre de usuario y el código."
+  "perchScanSettings": {
+    "en": "Open Settings",
+    "es": "Abrir Ajustes"
+  },
+  "perchScanTyped": {
+    "en": "Enter the address instead",
+    "es": "Escribir la dirección"
+  },
+  "perchScanWrong": {
+    "en": "This code can’t add a server. Look for the one WordPerch shows.",
+    "es": "Este código no sirve para añadir un servidor. Busca el que muestra WordPerch."
+  },
+  "perchServerButton": {
+    "en": "%1$s, your server",
+    "es": "%1$s, tu servidor"
+  },
+  "perchServerHint": {
+    "en": "The address you use to open WordPerch in a browser. An invitation link works too.",
+    "es": "La dirección que usas para abrir WordPerch en un navegador. También sirve un enlace de invitación."
+  },
+  "perchWhere": {
+    "en": "Where do I find this?",
+    "es": "¿Dónde la encuentro?"
+  },
+  "perchWhereInvited": {
+    "en": "Someone invited you",
+    "es": "Alguien te ha invitado"
+  },
+  "perchWhereInvitedNote": {
+    "en": "Ask them for an invitation link, then paste the whole link here.",
+    "es": "Pídele un enlace de invitación y pega aquí el enlace completo."
+  },
+  "perchWhereOwner": {
+    "en": "You run the server",
+    "es": "El servidor es tuyo"
+  },
+  "perchWhereOwnerNote": {
+    "en": "Open WordPerch in a browser and copy the address at the top. It looks like books.example.com.",
+    "es": "Abre WordPerch en un navegador y copia la dirección de arriba. Se parece a books.example.com."
   }
 }

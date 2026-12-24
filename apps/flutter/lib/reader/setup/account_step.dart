@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/setup.dart';
@@ -8,6 +7,7 @@ import '../../data/wordperch_accounts.dart';
 import '../../domain/account_rules.dart';
 import '../i18n/language.dart';
 import '../password_field.dart';
+import '../perch/look.dart';
 import '../phone_sign_in.dart';
 import '../settings/phone_rows.dart';
 import 'problem.dart';
@@ -31,7 +31,7 @@ class _AccountStepState extends State<AccountStep> {
   late final accounts = WordPerchAccounts(widget.session.api);
   final name = TextEditingController(), password = TextEditingController();
   String? problem, recovery;
-  bool busy = false;
+  bool busy = false, proven = false;
 
   @override
   void dispose() {
@@ -60,7 +60,9 @@ class _AccountStepState extends State<AccountStep> {
       final invitation = await accounts.invite(username);
       final code = await accounts.enroll(username, password.text, invitation);
       if (!mounted) return;
-      TextInput.finishAutofillContext();
+      setState(() => proven = true);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
       setState(() => recovery = code);
     } on Object catch (error) {
       if (mounted) {
@@ -94,17 +96,20 @@ class _AccountStepState extends State<AccountStep> {
       secondary: w.setupPhoneLater,
       onSecondary: widget.later,
       children: [
-        AutofillGroup(
-          onDisposeAction: AutofillContextAction.cancel,
+        LoginFields(
+          proven: proven,
           child: PhoneGroup([
-            TextField(
-              controller: name,
-              enabled: !busy,
-              autocorrect: false,
-              autofillHints: const [AutofillHints.newUsername],
-              textInputAction: TextInputAction.next,
-              decoration: phoneCredential(context, w.settingsUsername),
-              onChanged: (_) => setState(() => problem = null),
+            FieldName(
+              w.settingsUsername,
+              TextField(
+                controller: name,
+                enabled: !busy,
+                autocorrect: false,
+                autofillHints: const [AutofillHints.username],
+                textInputAction: TextInputAction.next,
+                decoration: phoneCredential(context, w.settingsUsername),
+                onChanged: (_) => setState(() => problem = null),
+              ),
             ),
             PasswordField(
               password,

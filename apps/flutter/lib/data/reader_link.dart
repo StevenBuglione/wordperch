@@ -1,15 +1,18 @@
 import 'api.dart';
 
-Uri readerLink(Api api, {Map<String, String>? query, String? fragment}) =>
-    api.server.replace(
+Uri readerPage(Uri server, {Map<String, String>? query, String? fragment}) =>
+    server.replace(
       pathSegments: [
-        ...api.server.pathSegments.where((e) => e.isNotEmpty),
+        ...server.pathSegments.where((e) => e.isNotEmpty),
         'reader',
         '',
       ],
       queryParameters: query,
       fragment: fragment,
     );
+
+Uri readerLink(Api api, {Map<String, String>? query, String? fragment}) =>
+    readerPage(api.server, query: query, fragment: fragment);
 
 String invitationUrl(Api api, String code) =>
     readerLink(api, query: {'invite': code}).toString();

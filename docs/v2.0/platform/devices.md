@@ -4,6 +4,8 @@
 
 Settings → Devices lists every phone, tablet, browser and TV signed in to a reading account. A reader can rename one, send it a test notification or sign it out. An owner can link that account and open **Your server** without a terminal code.
 
+On a phone, **Connect a phone** on the same page shows the server's address as a code. **Scan QR code** in the app reads it and goes to the sign-in page. The phone's camera opens the web reader. The code holds only the address, so it signs nobody in.
+
 ## What the server keeps
 
 `session_device` holds one row for each reader sign-in: a device id, a type, the name the device gave, the name its reader chose, when it signed in and when it was last used. A TV keeps its last use in `display_device`. No address and no location is stored anywhere.
