@@ -86,6 +86,7 @@ class ClearAnswer extends StatelessWidget {
     final task = desk.chat.feed?.state.tasks[message['task']];
     final problem = problemText(message, task);
     final pieces = _pieces;
+    final quiet = led && stopped;
     final place = doorsOf(context, desk);
     return WholeAnswer(
       Padding(
@@ -94,10 +95,11 @@ class ClearAnswer extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (pieces.isNotEmpty) _words(context, pieces, sources, place),
-            if (problem != null && !(led && stopped))
+            if (problem != null && !(quiet && (pieces.isNotEmpty || !last)))
               AnswerProblem(
-                problem,
+                quiet ? null : problem,
                 alone: pieces.isEmpty,
+                last: last,
                 retry: before == null
                     ? null
                     : () => unawaited(desk.send(words: before)),
@@ -197,12 +199,13 @@ class AnswerProblem extends StatelessWidget {
   const AnswerProblem(
     this.problem, {
     required this.alone,
+    required this.last,
     required this.retry,
     required this.desk,
     super.key,
   });
-  final String problem;
-  final bool alone;
+  final String? problem;
+  final bool alone, last;
   final VoidCallback? retry;
   final ChatDesk desk;
 
@@ -239,23 +242,34 @@ class AnswerProblem extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Semantics(liveRegion: true, child: Text(problem, style: look.body)),
-          gap(14),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              if (retry case final again?)
-                act(words.composerTryAgain, again, strong: true),
-              Builder(
-                builder: (button) => act(
-                  words.answerOtherModel,
-                  () => unawaited(chooseAnother(button, desk, retry: retry)),
-                  strong: false,
-                ),
-              ),
-            ],
-          ),
+          if (problem case final said?)
+            Semantics(liveRegion: true, child: Text(said, style: look.body)),
+          if (last) ...[
+            gap(problem == null ? 6 : 14),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                if (retry case final again?)
+                  act(
+                    problem == null
+                        ? words.composerAskAgain
+                        : words.composerTryAgain,
+                    again,
+                    strong: problem != null,
+                  ),
+                if (problem != null)
+                  Builder(
+                    builder: (button) => act(
+                      words.answerOtherModel,
+                      () =>
+                          unawaited(chooseAnother(button, desk, retry: retry)),
+                      strong: false,
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );

@@ -187,6 +187,20 @@ void main() {
     });
   });
 
+  testWidgets('a reference opens at once with Reduce Motion', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await answered(tester, 'recap', (tour, desk) async {
+      await tester.tap(find.byType(SourceMark).last);
+      await tour.settle();
+      expect(find.text('Open page'), findsOneWidget);
+      await tour.tapStarting('Next passage');
+      expect(find.textContaining('Far off, in the direction'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   testWidgets('a table keeps its shape while longer rows arrive', (
     tester,
   ) async {

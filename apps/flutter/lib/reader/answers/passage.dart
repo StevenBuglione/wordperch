@@ -12,6 +12,7 @@ import '../i18n/language.dart';
 import 'doors.dart';
 import 'look.dart';
 import 'marks.dart';
+import 'resizes.dart';
 
 class AnswerRoom extends InheritedWidget {
   const AnswerRoom({
@@ -233,11 +234,9 @@ class _PassageCardState extends State<PassageCard> {
           ),
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 8),
-            child: AnimatedSize(
-              duration: motion(context, 300),
+            child: Resizes(
               curve: passageOpens,
-              alignment: Alignment.topLeft,
-              child: SizedBox(
+              SizedBox(
                 width: double.infinity,
                 child: source.kind == SourceKind.book
                     ? _page(source, look)

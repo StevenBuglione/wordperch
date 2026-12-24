@@ -248,7 +248,7 @@ void main() {
       await chat.pass(6000);
       expect(chat.line, 'Thought for 5 s · Read chapter 1');
       expect(chat.words('The model didn’t answer'), findsOneWidget);
-      expect(find.text('Ask again'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
       await chat.open();
       expect(find.text('Read chapter 1'), findsOneWidget);
     });

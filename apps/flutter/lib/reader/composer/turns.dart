@@ -19,6 +19,7 @@ import '../../ui/keyboard_drag.dart';
 import '../answers/answer.dart';
 import '../answers/passage.dart';
 import '../answers/prose.dart';
+import '../answers/resizes.dart';
 import '../answers/waiting.dart';
 import '../chats/dock_line.dart';
 import '../chats/words.dart' show chatDay;
@@ -723,12 +724,11 @@ class _ReplyState extends State<_Reply> with SingleTickerProviderStateMixin {
           else if (body.isNotEmpty)
             Padding(
               padding: EdgeInsets.only(top: leads ? 4 : 14),
-              child: AnimatedSize(
-                duration: motion(context, 180),
+              child: Resizes(
                 curve: curve,
-                alignment: Alignment.topLeft,
-                clipBehavior: Clip.none,
-                child: SizedBox(
+                milliseconds: 180,
+                clip: Clip.none,
+                SizedBox(
                   width: double.infinity,
                   child: AnswerProse(
                     body,
