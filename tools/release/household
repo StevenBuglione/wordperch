@@ -493,6 +493,16 @@ def readonly(data):
     return closing(sqlite3.connect((data / DB).as_uri() + "?mode=ro", uri=True, timeout=15))
 
 
+def newest_schema(db):
+    return db.execute("SELECT version FROM flyway_schema_history WHERE success = 1 "
+                      "ORDER BY installed_rank DESC LIMIT 1").fetchone()[0]
+
+
+def schema_of(data):
+    with readonly(data) as db:
+        return newest_schema(db)
+
+
 def inspect(data, before=None, *, rehearsal=False):
     require((data / "key.tink").stat().st_size > 0, "Missing installation key")
     with readonly(data) as db:
@@ -546,8 +556,7 @@ def inspect(data, before=None, *, rehearsal=False):
                     prior = db.execute(f"SELECT count(*) FROM previous.{table}").fetchone()[0] if table in tables else 0
                     require(db.execute(f"SELECT count(*) FROM main.{table}").fetchone()[0] == prior,
                             f"Upgrade added policy rows in {table}. Review the migration.")
-        return db.execute("SELECT version FROM flyway_schema_history WHERE success = 1 "
-                          "ORDER BY installed_rank DESC LIMIT 1").fetchone()[0]
+        return newest_schema(db)
 
 
 def size_of(tree):
@@ -1007,16 +1016,24 @@ def promote(number):
 
 def rollback():
     """Selects the build the active one replaced, as the snapshot taken just before the switch records it, and checks
-    it the way an update does. The data stays as it is; restore returns it to that snapshot as well."""
+    it the way an update does. The data stays as it is; restore returns it to that snapshot as well. When the active
+    build changed the database's schema, only restore can go back, and this says so before anything stops."""
     active = CURRENT.resolve(strict=True)
     number = int(active.name)
     before = sorted(SNAPS.glob(f"before-{number}-*"))
     require(before, f"No snapshot records the build that build {number} replaced. Use restore with a snapshot.")
     snapshot = before[-1]
-    target = snapshot_release(json.loads((snapshot / "manifest.json").read_text()))
+    taken = json.loads((snapshot / "manifest.json").read_text())
+    target = snapshot_release(taken)
     require(target != active, f"Build {number} replaced itself; nothing to roll back to")
     require_launcher(target)
     previous = int(target.name)
+    # A server refuses a database a newer one has migrated, so only the snapshot brings that build back.
+    require(taken["schema"] == schema_of(LIVE),
+            f"Build {number} changed how the data is stored, and build {previous} can't read it. Nothing was changed. "
+            f"To go back to build {previous}, restore the backup from just before the update: "
+            f"tools/release/household restore {snapshot.name}. Anything added since then, such as notes, chats and "
+            "reading progress, won't be there afterwards. It is kept in a separate folder, not deleted.")
     require_space(1)
     service("stop")
     try:

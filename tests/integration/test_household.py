@@ -561,6 +561,29 @@ print({str(store)!r})
         with self.assertRaisesRegex(RuntimeError, "No snapshot records"):
             rollback()
 
+    def test_rollback_across_a_schema_change_stops_nothing_and_names_the_backup_to_restore(self):
+        with patch.dict(self.h["promote"].__globals__, service=lambda _: None, ready=lambda: None,
+                        rehearse=lambda *_: None), patch("builtins.print"):
+            self.h["promote"](201)
+        with closing(sqlite3.connect(self.db)) as conn:
+            conn.execute("insert into flyway_schema_history values(2, '43', 1)")
+            conn.commit()
+        held, backups = self.db.read_bytes(), sorted((self.root / "backups").iterdir())
+        before, = (self.root / "backups").glob("before-201-*")
+        calls = []
+        with patch.dict(self.h["rollback"].__globals__, service=calls.append), \
+                self.assertRaises(RuntimeError) as refused:
+            self.h["rollback"]()
+        self.assertIn("Nothing was changed", str(refused.exception))
+        self.assertIn(f"tools/release/household restore {before.name}", str(refused.exception))
+        self.assertEqual([], calls)
+        self.assertEqual("201", (self.root / "current").resolve().name)
+        self.assertEqual((held, backups), (self.db.read_bytes(), sorted((self.root / "backups").iterdir())))
+        with patch.dict(self.h["restore"].__globals__, service=calls.append, ready=lambda: None), patch("builtins.print"):
+            self.h["restore"](before.name)
+        self.assertEqual("200", (self.root / "current").resolve().name)
+        self.assertEqual("42", self.h["schema_of"](self.root / "data"))
+
     def test_a_full_disk_never_switches_builds_or_publishes_a_partial_snapshot(self):
         calls = []
         live = self.db.read_bytes()
