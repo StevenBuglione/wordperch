@@ -1,6 +1,5 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use wordperch_accounts_api::household::Household as _;
 use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::catalog::states::States as _;
 use wordperch_library_api::catalog::sync::Sync as _;
@@ -25,8 +24,6 @@ use super::{Ask, AuthorRow, CURSOR_SECONDS, MAX_CURSOR, SeriesGroup, Shelf, Shel
 use crate::Services;
 
 const WRITER_MILLIS: i64 = 6 * 60 * 60 * 1000;
-const CATALOG_TOTAL: &str = "catalog_total";
-
 fn invalid() -> Stop {
     Stop::Fail(Error::Failure("invalid_catalog_cursor"))
 }
@@ -151,9 +148,6 @@ pub(super) async fn kavita_shelf<S: Services>(
     let books = api
         .db(move |store| store.write(|tx| cards::<S>(tx, &r, &rows, &libraries, &writers)))
         .await?;
-    if let Some(total) = total.filter(|_| ask.author.is_none() && ask.query.is_empty() && cursor.is_none()) {
-        remember_total(api, total).await;
-    }
     let next_cursor = if listed.more && page < 1000 {
         let next = At {
             page: page + 1,
@@ -331,23 +325,6 @@ fn cards<S: Services>(
             }
         })
         .collect())
-}
-
-async fn remember_total<S: Services>(api: &Arc<Api<S>>, total: i32) {
-    let kept = api
-        .db(move |store| {
-            store.write(|tx| {
-                let known = S::AccountsHousehold::setting(tx, CATALOG_TOTAL)?;
-                if known.and_then(|v| v.parse::<i32>().ok()) != Some(total) {
-                    S::AccountsHousehold::set_setting(tx, CATALOG_TOTAL, &total.to_string())?;
-                }
-                Ok(())
-            })
-        })
-        .await;
-    if let Err(error) = kept {
-        tracing::debug!(%error, "The library's size was not kept");
-    }
 }
 
 pub(super) async fn authors<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<Vec<AuthorRow>, Stop> {

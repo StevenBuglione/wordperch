@@ -71,6 +71,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
   final lines = <VoiceLine>[];
   String hearing = '';
   String? refusal;
+  String? get signedOut => refusal == 'signed_out' ? agent.account : null;
   Acted? acted;
   Set<String> _offered = const {};
   bool spoken = true, playing = false;

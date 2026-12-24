@@ -207,6 +207,25 @@ void main() {
     expect(talk.status(w), contains("can't hold"));
     expect(wire().incoming.isClosed, isTrue);
   });
+  testWidgets('a signed-out voice says so and leads to its account', (t) async {
+    talk = Conversation(
+      () async {
+        sockets.add(Socket());
+        return wire();
+      },
+      audio,
+      VoiceAgentInfo.fromJson({
+        ...voiceNamed('Far voice', id: 'far').toJson(),
+        'account': 'far-account',
+      }),
+    );
+    await talk.start(at);
+    expect(talk.signedOut, isNull);
+    wire().say({'type': 'denied', 'code': 'signed_out', 'reason': 'Connect'});
+    await t.pump();
+    expect(talk.status(w), contains('Far voice needs you to sign in again'));
+    expect(talk.signedOut, 'far-account');
+  });
   testWidgets('only explicit reconnect reopens, text mode never plays', (
     t,
   ) async {

@@ -353,6 +353,36 @@ func TestASignedOutProgramSaysSoAndNothingIsTyped(t *testing.T) {
 	}
 }
 
+func TestReadingASavedSignInAtTheStartIsWaitedFor(t *testing.T) {
+	t.Parallel()
+	c := dialWith(t, hasty, "signs-in", description())
+	c.begin()
+	c.say(440, short)
+	isTone(t, c.answer(), 440)
+	states := []string{}
+	for _, e := range c.all {
+		if e.Event == "state" {
+			states = append(states, e.State)
+		}
+	}
+	if !slices.Equal(states, []string{"initializing", "authenticating", "idle"}) {
+		t.Errorf("states %v", states)
+	}
+}
+
+func TestSigningInAgainDuringATalkDoesNotEndIt(t *testing.T) {
+	t.Parallel()
+	c := dialWith(t, hasty, "signs-in-again", description())
+	c.begin()
+	for _, frequency := range []int{440, 700} {
+		c.say(frequency, short)
+		isTone(t, c.answer(), frequency)
+	}
+	if slices.ContainsFunc(c.all, is("failed")) || !slices.ContainsFunc(c.all, func(e Event) bool { return e.State == "authenticating" }) {
+		t.Error("the talk was ended, or the state was not reported")
+	}
+}
+
 func TestACrashEndsTheConversationWithItsCode(t *testing.T) {
 	t.Parallel()
 	c := dial(t, "crashes", description())

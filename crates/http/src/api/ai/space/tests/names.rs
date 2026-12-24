@@ -208,3 +208,20 @@ async fn a_preview_is_never_data_or_an_error() {
     world.ask(ANN, &thread, "Who rang?", vec![Step::Nothing]).await;
     assert_eq!(listed(&world, &thread).await.1, "Ask · No answer yet");
 }
+
+#[tokio::test]
+async fn naming_a_chat_asks_no_model() {
+    let world = World::new();
+    world.read(ANN, "e1", "one", 4_000);
+    legacy(&world, "a", PEOPLE, "Mara and Jory.");
+    world.old_chat(ANN, "b", "Hey, so who lit the lamp?", "Mara did.");
+    assert_eq!(listed(&world, "a").await.0, "Who’s who so far?");
+    assert_eq!(listed(&world, "b").await.0, "Who lit the lamp?");
+    assert_eq!(world.requests(), 0, "older chats are named from what was asked");
+    let thread = world.chat(ANN).await;
+    world
+        .ask(ANN, &thread, "Hey, so who rang the bell?", vec![say(&["Jory did."])])
+        .await;
+    assert_eq!(listed(&world, &thread).await.0, "Who rang the bell?");
+    assert_eq!(world.requests(), 1, "only the question itself reaches the model");
+}
