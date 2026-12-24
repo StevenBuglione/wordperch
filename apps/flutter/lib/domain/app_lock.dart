@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'chat_draft.dart';
+import 'wire_values.dart' show Json;
+
 enum LockPhase { off, unlocked, locked }
 
 class AppLock {
@@ -217,12 +220,18 @@ class LockRecord {
 }
 
 class UnsentWork {
-  const UnsentWork({this.notes = 0, this.cards = 0, this.places = 0});
-  final int notes, cards, places;
-  bool get isEmpty => notes == 0 && cards == 0 && places == 0;
+  const UnsentWork({
+    this.notes = 0,
+    this.pages = 0,
+    this.chats = 0,
+    this.cards = 0,
+    this.places = 0,
+  });
+  final int notes, pages, chats, cards, places;
+  bool get isEmpty => notes + pages + chats + cards + places == 0;
 
   static UnsentWork count(Map<String, String> stored) {
-    var notes = 0, cards = 0, places = 0;
+    var notes = 0, pages = 0, chats = 0, cards = 0, places = 0;
     for (final MapEntry(:key, :value) in stored.entries) {
       final items = _items(value);
       if (key == 'saved.books') {
@@ -233,9 +242,33 @@ class UnsentWork {
         cards += items.length;
       } else if (key.startsWith('notes.waiting')) {
         notes += items.length;
+      } else if (key.startsWith('notebook.unsent')) {
+        pages += items.length;
+      } else if (key == 'chat.drafts') {
+        chats += _chats(value);
       }
     }
-    return UnsentWork(notes: notes, cards: cards, places: places);
+    return UnsentWork(
+      notes: notes,
+      pages: pages,
+      chats: chats,
+      cards: cards,
+      places: places,
+    );
+  }
+
+  static int _chats(String value) {
+    try {
+      if (jsonDecode(value) case final Json drafts) {
+        return drafts.values.where((saved) {
+          final draft = ChatDraft.fromJson(saved);
+          return draft == null || draft.unsent || draft.queue.isNotEmpty;
+        }).length;
+      }
+    } on FormatException {
+      return 1;
+    }
+    return 1;
   }
 
   static List<Object?> _items(String value) {
