@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/server_care.dart';
 import '../i18n/language.dart';
+import '../server/director.dart';
+import '../server/live_tile.dart';
+import '../server/settings_list.dart';
 import '../settings/fresh.dart';
 import '../settings/phone_rows.dart';
 import 'agent_downloads.dart';
@@ -14,9 +17,9 @@ Future<void> showServerUpdate(BuildContext context, ServerUpdate update) =>
     showPanel<void>(context, ServerUpdateDetails(update));
 
 class ServerUpdateRow extends StatefulWidget {
-  const ServerUpdateRow(this.api, {this.leading, super.key});
+  const ServerUpdateRow(this.api, {this.clock, super.key});
   final Api api;
-  final Widget? leading;
+  final HomeDirector? clock;
 
   @override
   State<ServerUpdateRow> createState() => _ServerUpdateRowState();
@@ -46,9 +49,15 @@ class _ServerUpdateRowState extends State<ServerUpdateRow>
   Widget build(BuildContext context) {
     final w = context.words;
     final update = _update;
-    return PhoneRow(
+    final newer = update?.latest != null;
+    return SettingsLine(
       w.adminUpdates,
-      leading: widget.leading,
+      badge: newer ? 1 : 0,
+      leading: LiveTile(
+        ServerPlace.updates,
+        clock: widget.clock,
+        mark: newer ? TileMark.letter : TileMark.none,
+      ),
       value: update == null
           ? null
           : update.latest != null
@@ -58,8 +67,7 @@ class _ServerUpdateRowState extends State<ServerUpdateRow>
           : update.checkedAt == null
           ? update.current
           : w.updateNone,
-      valueColor: update?.latest == null ? null : Tones.of(context).accent,
-      onTap: update == null ? null : () => showServerUpdate(context, update),
+      open: update == null ? null : () => showServerUpdate(context, update),
     );
   }
 }

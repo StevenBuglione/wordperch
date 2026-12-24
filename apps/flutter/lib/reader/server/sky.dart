@@ -1,20 +1,14 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import '../../reader/perch/pace.dart';
-import '../../reader/perch/shapes.dart';
-import '../../reader/perch/stage.dart';
+import '../perch/pace.dart';
+import '../perch/shapes.dart';
+import '../perch/stage.dart';
 
 typedef _Hour = (double, Color, Color, Color, double);
 
 class HomeSky {
-  HomeSky(
-    this.now, {
-    required this.dark,
-    this.peak = 115,
-    this.horizon = 300,
-    this.clear = 0,
-  }) {
+  HomeSky(this.now, {required this.dark}) {
     final hours = dark ? _nightHours : _dayHours;
     final hour = _hour(now);
     final next = hours.indexWhere((h) => h.$1 > hour);
@@ -29,7 +23,7 @@ class HomeSky {
 
   final DateTime now;
   final bool dark;
-  final double peak, horizon, clear;
+  static const peak = 40.0, horizon = 128.0, clear = 176.0;
   late final Color top, middle, low;
   late final double stars;
 
@@ -37,9 +31,7 @@ class HomeSky {
   static final _newMoon = DateTime.utc(2000, 1, 6, 18, 14);
   static double _hour(DateTime at) => at.hour + at.minute / 60;
 
-  bool get night => stars > .5;
   double get warmth => dark ? mix(.3, .62, stars) : mix(.22, .5, stars);
-  bool get paleInk => top.computeLuminance() < .3;
   double get moonAge =>
       now.toUtc().difference(_newMoon).inMinutes / 1440 / _month % 1;
 
@@ -58,7 +50,6 @@ class HomeSky {
   }
 
   double _beside(double x) {
-    if (clear == 0) return x;
     const middle = frameWidth / 2;
     final far = (x - middle).abs() / clear;
     return middle + (x - middle).sign * clear * math.sqrt(far);
@@ -154,15 +145,9 @@ class HomeSky {
       );
   }
 
-  void paintMoon(
-    Canvas canvas,
-    Offset at,
-    double shown, {
-    double size = 17,
-    bool glow = true,
-    Color lit = const Color(0xfff6f3e8),
-    Color shade = const Color(0x29f6f3e8),
-  }) {
+  void paintMoon(Canvas canvas, Offset at, double shown) {
+    const size = 17.0;
+    const lit = Color(0xfff6f3e8), shade = Color(0x29f6f3e8);
     final growing = moonAge < .5;
     final bulge = math.cos(moonAge * 2 * math.pi) * size;
     final disc = Rect.fromCircle(center: at, radius: size);
@@ -179,8 +164,8 @@ class HomeSky {
       bright..close(),
       half,
     );
-    if (glow) {
-      canvas.drawCircle(
+    canvas
+      ..drawCircle(
         at,
         size + 26,
         Paint()
@@ -188,9 +173,7 @@ class HomeSky {
             const Color(0xffe6ecff).withValues(alpha: .26 * shown),
             const Color(0x00e6ecff),
           ]),
-      );
-    }
-    canvas
+      )
       ..drawCircle(
         at,
         size,
@@ -198,4 +181,11 @@ class HomeSky {
       )
       ..drawPath(face, Paint()..color = lit.withValues(alpha: shown));
   }
+
+  @override
+  bool operator ==(Object other) =>
+      other is HomeSky && other.now == now && other.dark == dark;
+
+  @override
+  int get hashCode => Object.hash(now, dark);
 }

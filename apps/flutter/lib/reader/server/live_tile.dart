@@ -3,12 +3,11 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
-import '../../reader/perch/pace.dart';
-import '../../reader/settings/route.dart';
 import '../../ui/wp_symbol.dart';
+import '../perch/pace.dart';
+import '../settings/route.dart';
 import 'bird.dart';
 import 'director.dart';
-import 'facts.dart';
 import 'settings_list.dart';
 
 enum ServerPlace {
@@ -26,18 +25,31 @@ enum ServerPlace {
   storage(WpSymbol.cloudUp, Color(0xff28b856)),
   restore(WpSymbol.history, Color(0xff787880)),
   voice(WpSymbol.voice, Color(0xff9b50ed)),
-  automatic(WpSymbol.dark, Color(0xff5856d6));
+  automatic(WpSymbol.dark, Color(0xff5856d6)),
+  person(WpSymbol.person, Color(0xff3979ea)),
+  signIn(WpSymbol.key, Color(0xffe8aa00)),
+  permissions(WpSymbol.shield, Color(0xff087fff)),
+  ai(WpSymbol.sparkles, Color(0xff9b50ed)),
+  setup(WpSymbol.flag, Color(0xffb25000)),
+  aside(WpSymbol.clock, Color(0xff787880));
 
   const ServerPlace(this.symbol, this.color);
   final WpSymbol symbol;
   final Color color;
 }
 
+enum TileMark { none, kept, missed, egg, letter }
+
 class LiveTile extends StatelessWidget {
-  const LiveTile(this.place, {this.clock, this.facts, super.key});
+  const LiveTile(
+    this.place, {
+    this.clock,
+    this.mark = TileMark.none,
+    super.key,
+  });
   final ServerPlace place;
   final HomeDirector? clock;
-  final HomeFacts? facts;
+  final TileMark mark;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
@@ -47,7 +59,7 @@ class LiveTile extends StatelessWidget {
         painter: _TilePainter(
           place,
           clock,
-          facts,
+          mark,
           preferenceSurface(context),
           contrast: Tones.of(context) == Tones.contrast,
         ),
@@ -84,13 +96,13 @@ class _TilePainter extends CustomPainter {
   _TilePainter(
     this.place,
     this.clock,
-    this.facts,
+    this.mark,
     this.card, {
     required this.contrast,
   }) : super(repaint: clock);
   final ServerPlace place;
   final HomeDirector? clock;
-  final HomeFacts? facts;
+  final TileMark mark;
   final Color card;
   final bool contrast;
 
@@ -115,21 +127,17 @@ class _TilePainter extends CustomPainter {
       Colors.white,
       weight: SymbolWeight.medium,
     );
-    if (place == ServerPlace.backups) _lastNight(canvas);
+    if (mark == TileMark.kept || mark == TileMark.missed) _lastNight(canvas);
     canvas.restore();
-    if (place == ServerPlace.people && (facts?.invited.isNotEmpty ?? false)) {
-      _egg(canvas);
-    }
-    if (place == ServerPlace.updates && facts?.newer != null) _letter(canvas);
+    if (mark == TileMark.egg) _egg(canvas);
+    if (mark == TileMark.letter) _letter(canvas);
   }
 
-  WpSymbol get _drawn =>
-      place == ServerPlace.backups && !(facts?.backedUp ?? false)
+  WpSymbol get _drawn => place == ServerPlace.backups && mark == TileMark.none
       ? WpSymbol.cloudUp
       : place.symbol;
 
   void _lastNight(Canvas canvas) {
-    if (!(facts?.backedUp ?? false)) return;
     const unit = _symbol / 24;
     final pen = Paint()
       ..style = PaintingStyle.stroke
@@ -140,7 +148,7 @@ class _TilePainter extends CustomPainter {
     canvas
       ..save()
       ..scale(unit);
-    if (facts!.nights.last == Night.missed) {
+    if (mark == TileMark.missed) {
       canvas
         ..drawLine(const Offset(12, 9), const Offset(12, 12.6), pen)
         ..drawCircle(const Offset(12, 16), 1.4, Paint()..color = Colors.white);
@@ -224,7 +232,7 @@ class _TilePainter extends CustomPainter {
   @override
   bool shouldRepaint(_TilePainter old) =>
       old.place != place ||
-      old.facts != facts ||
+      old.mark != mark ||
       old.card != card ||
       old.clock != clock ||
       old.contrast != contrast;

@@ -31,6 +31,12 @@ class ServerAlert {
     'server_update',
   };
 
+  static const _calm = {'server_update', 'approval_waiting'};
+  static const _backup = {'backup_failed', 'backup_missing'};
+
+  bool get calm => _calm.contains(kind);
+  bool get aboutBackups => _backup.contains(kind);
+
   final String id, kind, name;
   final int since;
   final ServerFix? fix;

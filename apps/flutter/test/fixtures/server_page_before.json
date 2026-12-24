@@ -1,0 +1,683 @@
+{
+  "all is well": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Everything’s running",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Next time, open with your face",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "Advanced": {
+        "calls": [],
+        "opens": "Advanced"
+      },
+      "Backups": {
+        "calls": [],
+        "opens": "Backups"
+      },
+      "Close administration": {
+        "calls": [
+          "POST /api/v2/me/voice/ready"
+        ],
+        "opens": "The River Gate"
+      },
+      "Libraries": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Next time, open with your face": {
+        "calls": [],
+        "opens": "Your WordPerch password"
+      },
+      "People": {
+        "calls": [],
+        "opens": "People"
+      },
+      "Plugins": {
+        "calls": [],
+        "opens": "Plugins"
+      },
+      "Problems": {
+        "calls": [],
+        "opens": "Problems"
+      },
+      "Server name": {
+        "calls": [],
+        "opens": "Server name"
+      },
+      "Updates": {
+        "calls": [],
+        "opens": "Server update"
+      }
+    }
+  },
+  "backup_failed": {
+    "facts": [
+      "Advanced",
+      "Back up now",
+      "Backups",
+      "Close administration",
+      "First noticed: a date and time",
+      "If the server broke today, everyone’s newest notes and reading places would be lost.",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Needs you",
+      "Next time, open with your face",
+      "Not now",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "The last backup didn’t finish",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Not now": {
+        "calls": [
+          "POST /api/v2/admin/alerts/backup_failed/snooze"
+        ],
+        "opens": "Your server"
+      }
+    }
+  },
+  "backup_missing": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "First noticed: a date and time",
+      "If the server broke today, everyone’s newest notes and reading places would be lost.",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Needs you",
+      "Next time, open with your face",
+      "No backup for three days",
+      "Not now",
+      "People",
+      "Plugins",
+      "Problems",
+      "See backups",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "Not now": {
+        "calls": [
+          "POST /api/v2/admin/alerts/backup_missing/snooze"
+        ],
+        "opens": "Your server"
+      },
+      "See backups": {
+        "calls": [],
+        "opens": "Backups"
+      }
+    }
+  },
+  "copy_failed": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Backups aren’t reaching your storage",
+      "Close administration",
+      "First noticed: a date and time",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Needs you",
+      "Next time, open with your face",
+      "Not now",
+      "People",
+      "Plugins",
+      "Problems",
+      "See backups",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server",
+      "Your server still has its own. The Backups page says what’s wrong."
+    ],
+    "actions": {
+      "Not now": {
+        "calls": [
+          "POST /api/v2/admin/alerts/copy_failed/snooze"
+        ],
+        "opens": "Your server"
+      },
+      "See backups": {
+        "calls": [],
+        "opens": "Backups"
+      }
+    }
+  },
+  "copy_gone": {
+    "facts": [
+      "A backup copy is missing from your storage",
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "First noticed: a date and time",
+      "It was there before. WordPerch sends a new one.",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Needs you",
+      "Next time, open with your face",
+      "Not now",
+      "People",
+      "Plugins",
+      "Problems",
+      "See backups",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "Not now": {
+        "calls": [
+          "POST /api/v2/admin/alerts/copy_gone/snooze"
+        ],
+        "opens": "Your server"
+      },
+      "See backups": {
+        "calls": [],
+        "opens": "Backups"
+      }
+    }
+  },
+  "disk_full": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "First noticed: a date and time",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Needs you",
+      "Next time, open with your face",
+      "Not now",
+      "People",
+      "Plugins",
+      "Problems",
+      "See backups",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "When it’s full, readers can’t save their place and backups stop. Deleting old backups can help.",
+      "Your server",
+      "Your server is 93% full"
+    ],
+    "actions": {
+      "Not now": {
+        "calls": [
+          "POST /api/v2/admin/alerts/disk_full/snooze"
+        ],
+        "opens": "Your server"
+      },
+      "See backups": {
+        "calls": [],
+        "opens": "Backups"
+      }
+    }
+  },
+  "library_silent": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "First noticed: a date and time",
+      "Kavita isn’t answering",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Needs you",
+      "Next time, open with your face",
+      "Not now",
+      "Open libraries",
+      "People",
+      "Plugins",
+      "Problems",
+      "Readers can’t open its books unless they’ve downloaded them. Check that it’s running.",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "Not now": {
+        "calls": [
+          "POST /api/v2/admin/alerts/library_silent/snooze"
+        ],
+        "opens": "Your server"
+      },
+      "Open libraries": {
+        "calls": [],
+        "opens": "Libraries"
+      }
+    }
+  },
+  "approval_waiting": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Have a look",
+      "It stays off for readers until you look at what it asks for.",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Maps is waiting for you",
+      "Needs you",
+      "Next time, open with your face",
+      "Not now",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "Have a look": {
+        "calls": [],
+        "opens": "Plugins"
+      },
+      "Not now": {
+        "calls": [
+          "POST /api/v2/admin/alerts/approval_waiting/snooze"
+        ],
+        "opens": "Your server"
+      }
+    }
+  },
+  "server_update": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Needs you",
+      "Next time, open with your face",
+      "Not now",
+      "People",
+      "Plugins",
+      "Problems",
+      "Readers can carry on as they are. Update when it suits you.",
+      "See how",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "WordPerch 0.2.0 is available",
+      "Your server"
+    ],
+    "actions": {
+      "Not now": {
+        "calls": [
+          "POST /api/v2/admin/alerts/server_update/snooze"
+        ],
+        "opens": "Your server"
+      },
+      "See how": {
+        "calls": [],
+        "opens": "Server update"
+      }
+    }
+  },
+  "several at once, two set aside": {
+    "facts": [
+      "2 things set aside",
+      "Advanced",
+      "Back up now",
+      "Backups",
+      "Close administration",
+      "First noticed: a date and time",
+      "Have a look",
+      "If the server broke today, everyone’s newest notes and reading places would be lost.",
+      "It stays off for readers until you look at what it asks for.",
+      "Kavita isn’t answering",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Maps is waiting for you",
+      "Needs you",
+      "Next time, open with your face",
+      "Not now",
+      "Open libraries",
+      "People",
+      "Plugins",
+      "Problems",
+      "Readers can carry on as they are. Update when it suits you.",
+      "Readers can’t open its books unless they’ve downloaded them. Check that it’s running.",
+      "See backups",
+      "See how",
+      "Server name",
+      "Studio",
+      "The last backup didn’t finish",
+      "Up to date",
+      "Updates",
+      "When it’s full, readers can’t save their place and backups stop. Deleting old backups can help.",
+      "WordPerch 0.2.0 is available",
+      "Your server",
+      "Your server is 93% full"
+    ],
+    "actions": {
+      "2 things set aside": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Have a look": {
+        "calls": [],
+        "opens": "Plugins"
+      },
+      "Not now": {
+        "calls": [
+          "POST /api/v2/admin/alerts/backup_failed/snooze"
+        ],
+        "opens": "Your server"
+      },
+      "Open libraries": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "See backups": {
+        "calls": [],
+        "opens": "Backups"
+      },
+      "See how": {
+        "calls": [],
+        "opens": "Server update"
+      }
+    }
+  },
+  "only things set aside": {
+    "facts": [
+      "1 thing set aside",
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Next time, open with your face",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "1 thing set aside": {
+        "calls": [],
+        "opens": "Your server"
+      }
+    }
+  },
+  "the check fails": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Couldn’t check your server. Try again.",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Next time, open with your face",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {}
+  },
+  "setup left": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Find your books, Invite people",
+      "Finish setting up your server",
+      "I’m done",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Next time, open with your face",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "Finish setting up your server": {
+        "calls": [],
+        "opens": ""
+      },
+      "I’m done": {
+        "calls": [
+          "POST /api/v2/admin/setup"
+        ],
+        "opens": "Your server"
+      }
+    }
+  },
+  "no library": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Connect your first library",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Next time, open with your face",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "Connect your first library": {
+        "calls": [],
+        "opens": "Libraries"
+      }
+    }
+  },
+  "nobody else": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Invite your first reader.",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Next time, open with your face",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {
+      "Invite your first reader.": {
+        "calls": [],
+        "opens": "People"
+      }
+    }
+  },
+  "a new version": {
+    "facts": [
+      "0.2.0 available",
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Everything’s running",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Next time, open with your face",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {}
+  },
+  "updates are not checked": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Everything’s running",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Next time, open with your face",
+      "Not checked",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {}
+  },
+  "a phone with Face ID": {
+    "facts": [
+      "Advanced",
+      "Backups",
+      "Close administration",
+      "Everything’s running",
+      "Libraries",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Next time, open with your face",
+      "People",
+      "Plugins",
+      "Problems",
+      "Server name",
+      "Studio",
+      "Up to date",
+      "Updates",
+      "Your server"
+    ],
+    "actions": {}
+  },
+  "people": {
+    "facts": [
+      "AI",
+      "Admin",
+      "Ask, study, recaps and X-Ray",
+      "Back",
+      "Devices",
+      "Devices that open Your server",
+      "Imani",
+      "Invite a reader",
+      "Invited · No WordPerch account yet · Identity provider",
+      "Makes the account you read with the admin, so you won’t need a server code on this device.",
+      "Messages from readers",
+      "New sign-in code",
+      "Next time, open with your face",
+      "Nora",
+      "People",
+      "People without a username yet: 1. If one of them is signed out, make them a new sign-in code here.",
+      "Permissions",
+      "Reader",
+      "Readers",
+      "Removed",
+      "Role",
+      "Signed in · 12 requests in 30 days",
+      "Theo"
+    ],
+    "actions": {
+      "AI": {
+        "calls": [
+          "PUT /api/v2/admin/readers/user/permissions"
+        ],
+        "opens": "People"
+      },
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Devices": {
+        "calls": [],
+        "opens": "Nora’s devices"
+      },
+      "Devices that open Your server": {
+        "calls": [],
+        "opens": "Devices that open Your server"
+      },
+      "Invite a reader": {
+        "calls": [],
+        "opens": "Invite a reader"
+      },
+      "Messages from readers": {
+        "calls": [],
+        "opens": "Messages from readers"
+      },
+      "New sign-in code": {
+        "calls": [],
+        "opens": "Make a new sign-in code for Nora?"
+      },
+      "Next time, open with your face": {
+        "calls": [],
+        "opens": "Your WordPerch password"
+      },
+      "Permissions": {
+        "calls": [],
+        "opens": "Permissions"
+      },
+      "Role": {
+        "calls": [],
+        "opens": "Role"
+      }
+    }
+  }
+}

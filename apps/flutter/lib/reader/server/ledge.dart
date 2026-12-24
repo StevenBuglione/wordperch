@@ -2,11 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-import '../../reader/perch/pace.dart';
-import '../../reader/perch/shapes.dart';
 import '../../ui/book_cloth.dart';
-import 'bird.dart';
-import 'facts.dart';
+import '../perch/pace.dart';
+import '../perch/shapes.dart';
 
 const _feathers = [
   Color(0xffc4573a),
@@ -22,6 +20,10 @@ Color feather(int index, {required bool dark}) {
   final color = _feathers[index % _feathers.length];
   return dark ? Color.lerp(color, const Color(0xffffffff), .24)! : color;
 }
+
+enum Night { kept, missed, before }
+
+enum Gift { voice, music, ask }
 
 abstract class LedgeArt {
   const LedgeArt(this.dark);
@@ -412,41 +414,4 @@ class GiftsKept extends LedgeArt {
         ..close(),
       paint,
     );
-}
-
-class LetterWaiting extends LedgeArt {
-  const LetterWaiting(super.dark);
-
-  @override
-  double get width => 44;
-
-  @override
-  void paint(Canvas canvas, double t) => paintEnvelope(
-    canvas,
-    const Rect.fromLTWH(0, -28.4, 42, 28.2),
-    dark: dark,
-    shown: smooth(seg(t, .5, 1)),
-  );
-}
-
-class LedgePainter extends CustomPainter {
-  LedgePainter(this.art, this.clock) : super(repaint: clock);
-  final LedgeArt art;
-  final SceneClock clock;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas
-      ..save()
-      ..translate(0, size.height);
-    art.paint(canvas, clock.seconds);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(LedgePainter old) => old.art != art;
-}
-
-abstract interface class SceneClock implements Listenable {
-  double get seconds;
 }

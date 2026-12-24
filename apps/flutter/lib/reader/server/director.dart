@@ -4,15 +4,17 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
-import '../../reader/perch/opening.dart';
-import '../../reader/perch/openings/coming_home.dart';
-import '../../reader/perch/pace.dart';
+import '../perch/opening.dart';
+import '../perch/openings/coming_home.dart';
+import '../perch/pace.dart';
 import 'bird.dart';
-import 'facts.dart';
-import 'ledge.dart';
+import 'moment.dart';
 
-class HomeDirector extends ChangeNotifier implements SceneClock {
-  HomeDirector({required TickerProvider clock, required this.state}) {
+class HomeDirector extends ChangeNotifier {
+  HomeDirector({
+    required TickerProvider clock,
+    this.state = HomeState.checking,
+  }) {
     _ticker = clock.createTicker(_advance);
   }
 
@@ -22,12 +24,15 @@ class HomeDirector extends ChangeNotifier implements SceneClock {
 
   late final Ticker _ticker;
   HomeState state;
-  bool still = false, arrives = false, _given = false;
-  double _seconds = 0, _letterAt = _never, _turnAt = _never, _blinkAt = _never;
+  bool still = false, arrives = false;
+  double _seconds = 0,
+      _worked = 0,
+      _letterAt = _never,
+      _turnAt = _never,
+      _blinkAt = _never;
   Duration _last = Duration.zero;
   Timer? _rest;
 
-  @override
   double get seconds => _seconds;
   double get letterTime => _seconds - _letterAt;
   bool get fetching => letterTime >= 0 && letterTime < away + lands;
@@ -37,9 +42,12 @@ class HomeDirector extends ChangeNotifier implements SceneClock {
     return 4 + 1.6 * (1 - math.exp(-(_seconds - 4) / 1.6));
   }
 
+  double get rising => drift + _worked;
+
   bool get _busy =>
       !still &&
       (_seconds < settled ||
+          state == HomeState.busy ||
           fetching ||
           _seconds - _turnAt < 1 ||
           _seconds - _blinkAt < .2);
@@ -53,17 +61,14 @@ class HomeDirector extends ChangeNotifier implements SceneClock {
 
   void become(HomeState next) {
     if (next == state) return;
+    final before = state;
     state = next;
-    if (!still && next == HomeState.update) _letterAt = _seconds;
-    if (!still && next == HomeState.trouble) _turnAt = _seconds;
+    if (!still && next == HomeState.update && before != HomeState.checking) {
+      _letterAt = _seconds;
+    }
+    if (!still && next.looksAtYou && !before.looksAtYou) _turnAt = _seconds;
     notifyListeners();
     _wake();
-  }
-
-  void give({required bool open}) {
-    if (_given == open) return;
-    _given = open;
-    notifyListeners();
   }
 
   void _wake() {
@@ -74,7 +79,9 @@ class HomeDirector extends ChangeNotifier implements SceneClock {
   }
 
   void _advance(Duration now) {
-    _seconds += math.min(.05, (now - _last).inMicroseconds / 1e6);
+    final step = math.min(.05, (now - _last).inMicroseconds / 1e6);
+    _seconds += step;
+    if (state == HomeState.busy) _worked += step;
     _last = now;
     notifyListeners();
     if (_busy) return;
@@ -85,6 +92,8 @@ class HomeDirector extends ChangeNotifier implements SceneClock {
     });
   }
 
+  double get _held => state == HomeState.update ? 1 : 0;
+
   double get landing => fetching
       ? letterTime - away - 2.1
       : arrives
@@ -94,11 +103,14 @@ class HomeDirector extends ChangeNotifier implements SceneClock {
   BirdLook look({required bool asleep}) {
     if (fetching) return _fetch(letterTime);
     if (arrives && _seconds < lands) {
-      return BirdLook(pose: _home.pose(_seconds) ?? const Pose());
+      return BirdLook(
+        pose: _home.pose(_seconds) ?? const Pose(),
+        letter: _held,
+      );
     }
     final blink = _seconds - _blinkAt;
     return BirdLook(
-      facing: state == HomeState.trouble
+      facing: state.looksAtYou
           ? still
                 ? 1
                 : smooth(seg(_seconds - _turnAt, 0, .4))
@@ -110,7 +122,7 @@ class HomeDirector extends ChangeNotifier implements SceneClock {
       breath: still || _seconds > settled
           ? 0
           : .006 * math.sin(_seconds * 2.1) * (1 - seg(_seconds, 7, settled)),
-      letter: state == HomeState.update && !_given ? 1 : 0,
+      letter: _held,
     );
   }
 

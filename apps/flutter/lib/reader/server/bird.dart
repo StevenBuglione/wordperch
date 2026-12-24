@@ -3,10 +3,10 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 
-import '../../reader/perch/opening.dart';
-import '../../reader/perch/pace.dart';
-import '../../reader/perch/shapes.dart';
-import '../../reader/perch/stage.dart';
+import '../perch/opening.dart';
+import '../perch/pace.dart';
+import '../perch/shapes.dart';
+import '../perch/stage.dart';
 
 final Path facingShape = drawnPath(
   'M280 601C325 503 429 462 487 406C532 360 540 306 576 280'

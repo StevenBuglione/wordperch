@@ -1,0 +1,121 @@
+import '../../data/api.dart' show ApiFailure;
+import '../../domain/server_care.dart';
+import '../../domain/server_matter.dart';
+import '../i18n/language.dart';
+import '../server/live_tile.dart';
+import '../server/moment.dart';
+import 'place.dart';
+
+typedef ServerSaid = ({
+  String title,
+  String? note,
+  String? action,
+  String? later,
+});
+
+ServerSaid matterSaid(
+  ReaderStrings w,
+  ServerMatter matter,
+  List<SetupPart> partsLeft,
+) => switch (matter) {
+  AlertMatter(:final alert) => (
+    title: _alert(w, alert).title,
+    note: _alert(w, alert).note,
+    action: switch (alert.fix) {
+      null => null,
+      ServerFix.backUp => w.backupsNow,
+      ServerFix.backups => w.careOpenBackups,
+      ServerFix.libraries => w.careOpenLibrary,
+      ServerFix.plugins => w.careOpenPlugins,
+      ServerFix.update => w.careOpenUpdate,
+    },
+    later: w.careNotNow,
+  ),
+  NeedMatter(need: ServerNeed.setup) => (
+    title: w.serverFinishSetup,
+    note: partsLeft.map((part) => _part(w, part)).join(', '),
+    action: w.setupContinueSetup,
+    later: w.clientIMDone,
+  ),
+  NeedMatter(need: ServerNeed.library) => (
+    title: w.serverReady,
+    note: w.serverReadyNote,
+    action: w.serverAddBooks,
+    later: null,
+  ),
+  NeedMatter(need: ServerNeed.people) => (
+    title: w.serverInviteTitle,
+    note: w.serverInviteNote,
+    action: w.readerInviteTitle,
+    later: null,
+  ),
+};
+
+String _part(ReaderStrings w, SetupPart part) => switch (part) {
+  SetupPart.owner => w.setupBecomeOwner,
+  SetupPart.books => w.setupPhoneBooks,
+  SetupPart.ai => w.setupPhoneAi,
+  SetupPart.people => w.setupPhonePeople,
+};
+
+({String title, String note}) _alert(
+  ReaderStrings w,
+  ServerAlert alert,
+) => switch (alert.kind) {
+  'backup_failed' => (title: w.careBackupFailed, note: w.careBackupFailedNote),
+  'backup_missing' => (
+    title: w.careBackupMissing,
+    note: w.careBackupFailedNote,
+  ),
+  'copy_failed' => (title: w.careCopyFailed, note: w.careCopyFailedNote),
+  'copy_gone' => (title: w.careCopyGone, note: w.careCopyGoneNote),
+  'disk_full' => (title: w.careDiskFull(alert.name), note: w.careDiskFullNote),
+  'library_silent' => (
+    title: w.careLibrarySilent(alert.name),
+    note: w.careLibrarySilentNote,
+  ),
+  'approval_waiting' => (
+    title: w.careApproval(alert.name),
+    note: w.careApprovalNote,
+  ),
+  _ => (title: w.serverNewVersion, note: w.serverNewVersionNote(alert.name)),
+};
+
+ServerPlace matterPlace(ServerMatter matter) => switch (matter) {
+  AlertMatter(:final alert) => switch (alert.kind) {
+    'library_silent' => ServerPlace.libraries,
+    'approval_waiting' => ServerPlace.plugins,
+    'server_update' => ServerPlace.updates,
+    'copy_failed' || 'copy_gone' => ServerPlace.storage,
+    'disk_full' => ServerPlace.problems,
+    _ => ServerPlace.backups,
+  },
+  NeedMatter(need: ServerNeed.setup) => ServerPlace.setup,
+  NeedMatter(need: ServerNeed.library) => ServerPlace.libraries,
+  NeedMatter(need: ServerNeed.people) => ServerPlace.people,
+};
+
+HomeState matterState(ServerMatter matter) => switch (matter) {
+  AlertMatter(:final alert) =>
+    alert.kind == 'server_update' ? HomeState.update : HomeState.trouble,
+  NeedMatter() => HomeState.fresh,
+};
+
+ServerSaid unreachableSaid(ReaderStrings w, Object failure) {
+  final away = failure is! ApiFailure || failure.unavailable;
+  return (
+    title: away ? w.serverUnreachable : w.serverCheckFailed,
+    note: away ? w.serverUnreachableNote : null,
+    action: w.commonTryAgain,
+    later: null,
+  );
+}
+
+String birdSaid(ReaderStrings w, HomeMoment moment) => switch (moment.state) {
+  HomeState.update => w.serverBirdLetter,
+  HomeState.trouble => w.serverBirdLooks,
+  HomeState.unreachable => w.serverBirdDark,
+  HomeState.busy => w.serverBirdWorks,
+  _ when moment.asleep => w.serverBirdSleeps,
+  _ => w.serverBirdSits,
+};

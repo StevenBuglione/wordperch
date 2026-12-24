@@ -1,28 +1,29 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
-import '../../reader/perch/look.dart';
-import '../../reader/settings/route.dart';
+import '../perch/look.dart';
+import '../settings/route.dart';
 import 'balanced.dart';
 import 'director.dart';
-import 'facts.dart';
 import 'ledge.dart';
+import 'moment.dart';
 import 'scene.dart';
 import 'settings_list.dart';
 import 'sky.dart';
 
 class CardWords extends StatelessWidget {
   const CardWords(
-    this.title,
-    this.note, {
+    this.title, {
+    this.note,
+    this.since,
     this.action,
     this.act,
     this.later,
     this.putOff,
     super.key,
   });
-  final String title, note;
-  final String? action, later;
+  final String title;
+  final String? note, since, action, later;
   final VoidCallback? act, putOff;
 
   @override
@@ -47,46 +48,78 @@ class CardWords extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 4),
-          Balanced(
-            note,
-            type(15, tracking: -.15, height: 1.34, color: tones.secondary),
-          ),
-          if (action case final words?) ...[
-            const SizedBox(height: 14),
-            CardButton(words, act ?? () {}),
-          ],
-          if (later case final words?)
-            Center(
-              child: Press(
-                words,
-                putOff ?? () {},
-                Container(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  alignment: Alignment.center,
-                  child: Text(
-                    words,
-                    style: type(17, tracking: -.3, color: tones.accent),
-                  ),
-                ),
+          for (final line in [?note, ?since])
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Balanced(
+                line,
+                type(15, tracking: -.15, height: 1.34, color: tones.secondary),
               ),
             ),
+          if (action case final words?) ...[
+            const SizedBox(height: 14),
+            CardButton(words, act),
+          ],
+          if (later case final words?) Center(child: CardLater(words, putOff)),
         ],
       ),
     );
   }
 }
 
+class CardPress extends StatelessWidget {
+  const CardPress(this.words, this.run, this.child, {super.key});
+  final String words;
+  final VoidCallback? run;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => switch (run) {
+    final act? => Press(words, act, child, radius: 25),
+    null => Semantics(
+      button: true,
+      enabled: false,
+      label: words,
+      excludeSemantics: true,
+      child: Opacity(opacity: .45, child: child),
+    ),
+  };
+}
+
+class CardLater extends StatelessWidget {
+  const CardLater(this.words, this.run, {super.key});
+  final String words;
+  final VoidCallback? run;
+
+  @override
+  Widget build(BuildContext context) => CardPress(
+    words,
+    run,
+    Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(
+          words,
+          textAlign: TextAlign.center,
+          style: type(17, tracking: -.3, color: Tones.of(context).accent),
+        ),
+      ),
+    ),
+  );
+}
+
 class CardButton extends StatelessWidget {
   const CardButton(this.words, this.run, {super.key});
   final String words;
-  final VoidCallback run;
+  final VoidCallback? run;
 
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
-    return Press(
+    return CardPress(
       words,
       run,
       Container(
@@ -110,7 +143,6 @@ class CardButton extends StatelessWidget {
           ),
         ),
       ),
-      radius: 25,
     );
   }
 }
@@ -118,81 +150,65 @@ class CardButton extends StatelessWidget {
 class SceneCard extends StatelessWidget {
   const SceneCard(
     this.director,
-    this.facts, {
+    this.moment, {
     required this.picture,
     required this.words,
-    this.scene,
     this.tapBird,
     super.key,
   });
   final HomeDirector director;
-  final HomeFacts facts;
+  final HomeMoment moment;
   final String picture;
   final Widget words;
-  final GlobalKey? scene;
   final VoidCallback? tapBird;
 
-  static const fit = SceneFit.card;
-
   @override
-  Widget build(BuildContext context) {
-    final palette = perchPalette(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: ListMeasure.between),
-      child: SettingsCard(
-        child: LayoutBuilder(
-          builder: (context, room) => Stack(
-            children: [
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: fit.tall,
-                child: Semantics(
-                  image: true,
-                  label: picture,
-                  child: HomeScene(
-                    director,
-                    facts,
-                    key: scene,
-                    palette: palette,
-                    sky: HomeSky(
-                      facts.now,
-                      dark: palette.dark,
-                      peak: 40,
-                      clear: 176,
-                      horizon: 128,
-                    ),
-                    fit: fit,
-                    ground: preferenceSurface(context),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: ListMeasure.between),
+    child: SettingsCard(
+      child: LayoutBuilder(
+        builder: (context, room) => Stack(
+          children: [
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: SceneMeasure.tall,
+              child: Semantics(
+                image: true,
+                label: picture,
+                child: HomeScene(
+                  director,
+                  moment,
+                  palette: perchPalette(context),
+                  ground: preferenceSurface(context),
+                ),
+              ),
+            ),
+            if (tapBird case final tap?)
+              Positioned.fromRect(
+                rect: SceneMeasure.birdAt(room.maxWidth),
+                child: ExcludeSemantics(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: tap,
                   ),
                 ),
               ),
-              if (tapBird case final tap?)
-                Positioned.fromRect(
-                  rect: fit.birdAt(room.maxWidth),
-                  child: ExcludeSemantics(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: tap,
-                    ),
-                  ),
-                ),
-              Padding(
-                padding: EdgeInsets.only(top: fit.book + 22),
-                child: words,
-              ),
-            ],
-          ),
+            Padding(
+              padding: const EdgeInsets.only(top: SceneMeasure.book + 22),
+              child: words,
+            ),
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class LedgeCard extends StatelessWidget {
   const LedgeCard(
-    this.facts, {
+    this.now, {
     required this.art,
     required this.picture,
     required this.words,
@@ -200,7 +216,7 @@ class LedgeCard extends StatelessWidget {
     this.scale = 1.7,
     super.key,
   });
-  final HomeFacts facts;
+  final DateTime now;
   final LedgeArt art;
   final String picture;
   final Widget words;
@@ -228,13 +244,7 @@ class LedgeCard extends StatelessWidget {
                 label: picture,
                 child: CustomPaint(
                   painter: _LedgeSky(
-                    HomeSky(
-                      facts.now,
-                      dark: palette.dark,
-                      peak: 40,
-                      clear: 176,
-                      horizon: 128,
-                    ),
+                    HomeSky(now, dark: palette.dark),
                     art,
                     preferenceSurface(context),
                     scale,
@@ -311,8 +321,33 @@ class _LedgeSky extends CustomPainter {
 
   @override
   bool shouldRepaint(_LedgeSky old) =>
-      old.sky.now != sky.now ||
+      old.sky != sky ||
       old.ground != ground ||
       old.scale != scale ||
       old.art.dark != art.dark;
+}
+
+class NewsChange extends StatelessWidget {
+  const NewsChange({required this.child, super.key});
+  final Widget child;
+  static const _takes = Duration(milliseconds: 420);
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.disableAnimationsOf(context)
+      ? child
+      : AnimatedSize(
+          duration: _takes,
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: AnimatedSwitcher(
+            duration: _takes,
+            switchInCurve: const Interval(.35, 1, curve: Curves.easeOut),
+            switchOutCurve: const Interval(.65, 1, curve: Curves.easeIn),
+            layoutBuilder: (now, before) => Stack(
+              alignment: Alignment.topCenter,
+              children: [...before, ?now],
+            ),
+            child: child,
+          ),
+        );
 }

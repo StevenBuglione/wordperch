@@ -188,13 +188,14 @@ class PhoneSettingsPage extends StatelessWidget {
     this.title,
     this.groups, {
     this.sheet = false,
+    this.rides = false,
     this.leading,
     this.actions = const [],
     super.key,
   });
   final String title;
   final List<Widget> groups;
-  final bool sheet;
+  final bool sheet, rides;
   final Widget? leading;
   final List<Widget> actions;
   @override
@@ -213,6 +214,7 @@ class PhoneSettingsPage extends StatelessWidget {
         SettingsHeading(
           title,
           inSheet: sheet,
+          rides: rides,
           leading: leading,
           actions: actions,
         ),
@@ -227,7 +229,7 @@ class PhoneSettingsPage extends StatelessWidget {
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 edge,
-                short
+                short || rides
                     ? 10
                     : sheet
                     ? 30
@@ -253,12 +255,13 @@ class SettingsHeading extends StatelessWidget {
   const SettingsHeading(
     this.title, {
     this.inSheet = false,
+    this.rides = false,
     this.leading,
     this.actions = const [],
     super.key,
   });
   final String title;
-  final bool inSheet;
+  final bool inSheet, rides;
   final Widget? leading;
   final List<Widget> actions;
 
@@ -338,7 +341,7 @@ class SettingsHeading extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: _label(context),
+                  child: rides ? RidingTitle(_label(context)) : _label(context),
                 ),
               ),
               if (inSheet)

@@ -4271,10 +4271,6 @@
     "en": "For sending your notes elsewhere and for your own scripts. Most people never need these.",
     "es": "Para enviar tus notas a otros sitios y para tus propios scripts. La mayoría no los necesita."
   },
-  "serverRunning": {
-    "en": "Everything’s running",
-    "es": "Todo funciona"
-  },
   "serverFinishSetup": {
     "en": "Finish setting up your server",
     "es": "Termina de configurar tu servidor"
@@ -4342,10 +4338,6 @@
   "serverNameMissing": {
     "en": "Not set",
     "es": "Sin nombre"
-  },
-  "serverUnchecked": {
-    "en": "Couldn’t check your server. Try again.",
-    "es": "No se pudo comprobar tu servidor. Inténtalo de nuevo."
   },
   "marketCustomListed": {
     "en": "Custom plugins never update themselves. Once you allow one, it’s listed under Plugins.",
@@ -6554,5 +6546,105 @@
   "composerShorter": {
     "en": "Less room",
     "es": "Menos espacio"
+  },
+  "serverFine": {
+    "en": "Everything’s fine",
+    "es": "Todo está bien"
+  },
+  "serverLastBackup": {
+    "en": "Last backup: %1$s",
+    "es": "Última copia: %1$s"
+  },
+  "serverNewVersion": {
+    "en": "A new version is here",
+    "es": "Hay una nueva versión"
+  },
+  "serverNewVersionNote": {
+    "en": "WordPerch %1$s. Your server is fine as it is, so there’s no hurry.",
+    "es": "WordPerch %1$s. Tu servidor está bien como está, así que no hay prisa."
+  },
+  "serverCheckFailed": {
+    "en": "Couldn’t check your server",
+    "es": "No se pudo comprobar tu servidor"
+  },
+  "serverUnreachable": {
+    "en": "Can’t reach your server",
+    "es": "No se puede conectar con tu servidor"
+  },
+  "serverUnreachableNote": {
+    "en": "Check that it’s on and connected, then try again.",
+    "es": "Comprueba que esté encendido y conectado, y vuelve a intentarlo."
+  },
+  "serverReady": {
+    "en": "Your server is ready",
+    "es": "Tu servidor está listo"
+  },
+  "serverReadyNote": {
+    "en": "All it needs now is something to read.",
+    "es": "Solo le falta algo para leer."
+  },
+  "serverAddBooks": {
+    "en": "Add your books",
+    "es": "Añade tus libros"
+  },
+  "serverInviteTitle": {
+    "en": "Read with others",
+    "es": "Lee con otras personas"
+  },
+  "serverInviteNote": {
+    "en": "Everyone gets their own books, notes and place.",
+    "es": "Cada persona tiene sus propios libros, notas y posición."
+  },
+  "serverBusyShare": {
+    "en": "%1$s done",
+    "es": "%1$s completado"
+  },
+  "serverNoneYet": {
+    "en": "None yet",
+    "es": "Aún ninguno"
+  },
+  "serverNoBooks": {
+    "en": "No books yet",
+    "es": "Aún no hay libros"
+  },
+  "serverNoProblems": {
+    "en": "None",
+    "es": "Ninguno"
+  },
+  "serverBirdSits": {
+    "en": "A bird sits on its open book.",
+    "es": "Un pájaro posado sobre su libro abierto."
+  },
+  "serverBirdSleeps": {
+    "en": "It’s night. The bird is asleep on its book.",
+    "es": "Es de noche. El pájaro duerme sobre su libro."
+  },
+  "serverBirdLetter": {
+    "en": "The bird holds a letter in its beak.",
+    "es": "El pájaro lleva una carta en el pico."
+  },
+  "serverBirdLooks": {
+    "en": "The bird is looking at you.",
+    "es": "El pájaro te está mirando."
+  },
+  "serverBirdDark": {
+    "en": "The bird is looking at you. Its book has gone dark.",
+    "es": "El pájaro te está mirando. Su libro se ha apagado."
+  },
+  "serverBirdWorks": {
+    "en": "Letters rise from the bird’s book.",
+    "es": "Del libro del pájaro suben letras."
+  },
+  "serverNoAccount": {
+    "en": "No WordPerch account yet",
+    "es": "Aún no tiene cuenta de WordPerch"
+  },
+  "serverCompanyAccount": {
+    "en": "Uses the company sign-in",
+    "es": "Usa el inicio de sesión de la empresa"
+  },
+  "serverPeoplePicture": {
+    "en": "A bird for each person, side by side.",
+    "es": "Un pájaro por cada persona, uno al lado del otro."
   }
 }

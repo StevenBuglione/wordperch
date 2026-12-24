@@ -26,7 +26,9 @@ import 'admin/place.dart';
 import 'admin/plugins.dart';
 import 'admin/problems.dart';
 import 'admin/readers.dart';
+import 'admin/server_card.dart';
 import 'admin/server_home.dart';
+import 'admin/server_people.dart';
 import 'admin/settings.dart';
 import 'admin/slots.dart';
 import 'admin/trusted_devices.dart';
@@ -136,15 +138,15 @@ class _OwnerPage extends State<OwnerPage> {
     final phone = displayOf(context).mobile;
     return switch (place) {
       OwnerPlace.overview when phone && phoneOverview != null =>
-        AdminDevicesCard(
+        AdminDevicesScope(
           api,
-          list: false,
           newCode: enterCode,
-          child: ServerHome(
+          builder: (_, devices) => ServerHome(
             api,
             phoneOverview,
             open: openPhone,
             setUp: continueSetup,
+            offer: AdminLinkOffer(devices),
           ),
         ),
       OwnerPlace.overview => Column(
@@ -179,9 +181,12 @@ class _OwnerPage extends State<OwnerPage> {
             ]);
           }),
           if (phoneOverview != null)
-            AdminDevicesCard(
+            AdminDevicesScope(
               api,
-              child: PhoneOwnerOverview(phoneOverview, openPhone),
+              builder: (_, devices) => AdminDevicesAround(
+                devices,
+                PhoneOwnerOverview(phoneOverview, openPhone),
+              ),
             )
           else
             OwnerOverview(api, () => move(OwnerPlace.libraries)),
@@ -192,14 +197,10 @@ class _OwnerPage extends State<OwnerPage> {
         children: [OwnerLibraries(api), LendingSwitch(api)],
       ),
       OwnerPlace.libraries => OwnerLibraries(api),
-      OwnerPlace.readers when phone => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PhoneGroup([
-            for (final next in OwnerPlace.inPeople) PlaceRow(next, openPhone),
-          ], indent: 62),
-          AdminDevicesCard(api, newCode: enterCode, child: OwnerReaders(api)),
-        ],
+      OwnerPlace.readers when phone => AdminDevicesScope(
+        api,
+        newCode: enterCode,
+        builder: (_, devices) => ServerPeople(api, devices, open: openPhone),
       ),
       OwnerPlace.readers => OwnerReaders(api),
       OwnerPlace.identity => OwnerIdentity(api, edits: edits),
@@ -269,6 +270,13 @@ class _OwnerPage extends State<OwnerPage> {
       ? adminSignInPage(widget.access, entered: recheck)
       : Notice(context.words.clientSignInAsTheOwnerToManage);
 
+  Widget corner(String label, IconData icon, VoidCallback run) =>
+      GlassSurface(child: circle(label, icon, run, flat: true));
+
+  static const drawn = {OwnerPlace.overview, OwnerPlace.readers};
+
+  Widget away(Object failure) => ServerAway(failure, recheck);
+
   Widget phonePage(BuildContext context) {
     final w = context.words;
     final phone = displayOf(context).mobile;
@@ -295,35 +303,41 @@ class _OwnerPage extends State<OwnerPage> {
                   ? w.adminServerSettings
                   : place.title(w),
               [
-                Pending(check, (overview) {
-                  if (overview == null) {
-                    return signIn();
-                  }
-                  return Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 760),
-                      child: SizedBox(
-                        key: ValueKey((place, revision)),
-                        width: double.infinity,
-                        child: content(phoneOverview: overview),
+                Pending(
+                  check,
+                  (overview) {
+                    if (overview == null) {
+                      return signIn();
+                    }
+                    return Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 760),
+                        child: SizedBox(
+                          key: ValueKey((place, revision)),
+                          width: double.infinity,
+                          child: content(phoneOverview: overview),
+                        ),
                       ),
-                    ),
-                  );
-                }, retry: recheck),
+                    );
+                  },
+                  retry: recheck,
+                  failure: phone ? away : null,
+                ),
               ],
+              rides: phone && drawn.contains(place),
               leading: Navigator.canPop(context)
                   ? null
                   : home
                   ? const SizedBox(width: 44)
-                  : circle(
+                  : corner(
                       w.commonBack,
                       Icons.arrow_back_ios_new,
                       () => move(OwnerPlace.overview),
                     ),
               actions: [
                 if (home && !Navigator.canPop(context))
-                  circle(
+                  corner(
                     w.clientCloseAdministration,
                     Icons.close_rounded,
                     () => SessionHost.finish(context),

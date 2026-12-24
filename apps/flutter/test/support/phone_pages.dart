@@ -746,6 +746,8 @@ final phonePages = <PhonePage>[
   _server('Server details', 'settings'),
   _server('Add a library', 'libraries', ['Add WordPerch']),
   _server('Invite a reader', 'readers', ['Invite a reader']),
+  _server('One person', 'readers', ['Sam']),
+  _server('Things set aside', '', ['Not now', '1 thing set aside']),
   _server('Server name', '', ['Server name']),
   _server('Server update', '', ['Updates']),
   _server('A backup', 'backups', ['Nightly · 1.2 GB']),

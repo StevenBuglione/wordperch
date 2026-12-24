@@ -1,8 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
-import '../../reader/settings/phone_rows.dart' show CountBadge;
-import '../../reader/settings/route.dart';
+import '../../ui/hold_menu.dart';
+import '../../ui/menu_source.dart';
+import '../../ui/wp_glyph.dart';
+import '../settings/phone_rows.dart' show CountBadge;
+import '../settings/phone_switch.dart';
+import '../settings/route.dart';
 
 abstract final class ListMeasure {
   static const row = 52.0, tile = 28.0, tileCorner = 7.0;
@@ -114,6 +118,7 @@ class SettingsLine extends StatelessWidget {
     this.trailing,
     this.badge = 0,
     this.action = false,
+    this.menu = false,
     this.open,
     super.key,
   });
@@ -121,7 +126,7 @@ class SettingsLine extends StatelessWidget {
   final String? value, detail;
   final Widget? leading, trailing;
   final int badge;
-  final bool action;
+  final bool action, menu;
   final VoidCallback? open;
 
   @override
@@ -130,38 +135,41 @@ class SettingsLine extends StatelessWidget {
     return Semantics(
       container: true,
       button: open != null,
-      child: InkWell(
-        onTap: open,
-        splashFactory: NoSplash.splashFactory,
-        highlightColor: tones.ink.withValues(alpha: .1),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: ListMeasure.row),
-          child: Padding(
-            padding: const EdgeInsets.only(
-              left: ListMeasure.start,
-              right: ListMeasure.end,
-            ),
-            child: Row(
-              children: [
-                if (leading case final mark?) ...[
-                  mark,
-                  const SizedBox(width: ListMeasure.beside),
-                ] else
-                  const SizedBox(width: 2),
-                Expanded(child: _words(tones)),
-                if (badge > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: CountBadge(badge),
-                  ),
-                if (trailing case final last?) ...[
-                  const SizedBox(width: 10),
-                  last,
-                ] else if (open != null && !action) ...[
-                  const SizedBox(width: 11),
-                  const ListArrow(),
+      child: HoldMenu(
+        open: menu ? open : null,
+        child: InkWell(
+          onTap: open,
+          splashFactory: NoSplash.splashFactory,
+          highlightColor: tones.ink.withValues(alpha: .1),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: ListMeasure.row),
+            child: Padding(
+              padding: const EdgeInsets.only(
+                left: ListMeasure.start,
+                right: ListMeasure.end,
+              ),
+              child: Row(
+                children: [
+                  if (leading case final mark?) ...[
+                    mark,
+                    const SizedBox(width: ListMeasure.beside),
+                  ] else
+                    const SizedBox(width: 2),
+                  Expanded(child: _words(tones)),
+                  if (badge > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: CountBadge(badge),
+                    ),
+                  if (trailing case final last?) ...[
+                    const SizedBox(width: 10),
+                    last,
+                  ] else if (open != null && !action && !menu) ...[
+                    const SizedBox(width: 11),
+                    const ListArrow(),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -169,12 +177,28 @@ class SettingsLine extends StatelessWidget {
     );
   }
 
-  Widget _words(Tones tones) {
-    Text words(String text, double size, Color color) => Text(
-      text,
-      style: type(size, tracking: size > 16 ? -.3 : -.15, color: color),
+  Widget _value(String fact, Tones tones) {
+    final shown = _text(fact, 17, tones.secondary);
+    if (!menu) return shown;
+    return MenuLabel(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          Flexible(child: shown),
+          WpGlyph(Icons.unfold_more, size: 18, color: tones.secondary),
+        ],
+      ),
     );
-    final name = words(title, 17, action ? tones.accent : tones.ink);
+  }
+
+  Text _text(String words, double size, Color color) => Text(
+    words,
+    style: type(size, tracking: size > 16 ? -.3 : -.15, color: color),
+  );
+
+  Widget _words(Tones tones) {
+    final name = _text(title, 17, action ? tones.accent : tones.ink);
     return Padding(
       padding: EdgeInsets.symmetric(
         vertical: leading == null && value == null ? 11 : 7,
@@ -188,7 +212,7 @@ class SettingsLine extends StatelessWidget {
               child: Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 spacing: 10,
-                children: [name, words(fact, 17, tones.secondary)],
+                children: [name, _value(fact, tones)],
               ),
             )
           else
@@ -196,7 +220,7 @@ class SettingsLine extends StatelessWidget {
           if (detail case final more?)
             Padding(
               padding: const EdgeInsets.only(top: 1),
-              child: words(more, 15, tones.secondary),
+              child: _text(more, 15, tones.secondary),
             ),
         ],
       ),
@@ -204,13 +228,53 @@ class SettingsLine extends StatelessWidget {
   }
 }
 
-class ListArrow extends StatelessWidget {
-  const ListArrow({super.key});
+class SettingsSwitch extends StatelessWidget {
+  const SettingsSwitch(
+    this.title,
+    this.change, {
+    required this.on,
+    this.detail,
+    this.leading,
+    super.key,
+  });
+  final String title;
+  final String? detail;
+  final Widget? leading;
+  final bool on;
+  final ValueChanged<bool>? change;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-    size: const Size(7, 12.6),
-    painter: _Arrow(Tones.of(context).ink.withValues(alpha: .28)),
+  Widget build(BuildContext context) {
+    final flip = change == null ? null : () => change!(!on);
+    return Semantics(
+      label: title,
+      hint: detail,
+      excludeSemantics: true,
+      enabled: change != null,
+      toggled: on,
+      onTap: flip,
+      child: SettingsLine(
+        title,
+        detail: detail,
+        leading: leading,
+        trailing: PhoneSwitch(on, change),
+        open: flip,
+      ),
+    );
+  }
+}
+
+class ListArrow extends StatelessWidget {
+  const ListArrow({this.turns = 0, super.key});
+  final int turns;
+
+  @override
+  Widget build(BuildContext context) => RotatedBox(
+    quarterTurns: turns,
+    child: CustomPaint(
+      size: const Size(7, 12.6),
+      painter: _Arrow(Tones.of(context).ink.withValues(alpha: .28)),
+    ),
   );
 }
 

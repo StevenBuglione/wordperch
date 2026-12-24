@@ -48,7 +48,6 @@
     <string name="backups_stage_failed">No se restauró la copia</string>
     <string name="backups_stage_failed_note">Tu servidor conserva lo que tenía. No se ha perdido nada.</string>
     <string name="backups_see_all">Ver copias</string>
-    <string name="care_needs_you">Necesita tu atención</string>
     <string name="care_not_now">Ahora no</string>
     <string name="care_since">Detectado: %1$s</string>
     <string name="care_backup_failed">La última copia no terminó</string>
@@ -61,7 +60,6 @@
     <string name="care_approval">%1$s te está esperando</string>
     <string name="care_approval_note">Seguirá desactivado para los lectores hasta que revises lo que pide.</string>
     <string name="care_update">WordPerch %1$s ya está disponible</string>
-    <string name="care_update_note">Los lectores pueden seguir igual. Actualiza cuando te venga bien.</string>
     <string name="care_open_backups">Ver copias</string>
     <string name="care_open_library">Abrir bibliotecas</string>
     <string name="care_open_plugins">Revisar</string>
@@ -83,4 +81,8 @@
     <string name="update_where">Los pasos están en %1$s.</string>
     <string name="update_backup_first">Haz una copia antes de actualizar.</string>
     <string name="update_notes">Ver novedades</string>
+    <plurals name="server_people_count">
+        <item quantity="one">%1$s persona</item>
+        <item quantity="other">%1$s personas</item>
+    </plurals>
 </resources>

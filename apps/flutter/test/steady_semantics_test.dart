@@ -1,4 +1,5 @@
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,6 +29,57 @@ List<String> _readOut(WidgetTester tester) {
   return found;
 }
 
+class _FailsOnce extends LeafRenderObjectWidget {
+  const _FailsOnce(this.said, {required this.fails});
+  final String said;
+  final bool fails;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderFailsOnce(said, fails);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderFailsOnce box) => box
+    ..said = said
+    ..fails = fails
+    ..markNeedsSemanticsUpdate();
+}
+
+class _RenderFailsOnce extends RenderBox {
+  _RenderFailsOnce(this.said, this.fails);
+  String said;
+  bool fails;
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      constraints.constrain(const Size(100, 50));
+
+  @override
+  void performLayout() => size = computeDryLayout(constraints);
+
+  @override
+  void describeSemanticsConfiguration(SemanticsConfiguration config) {
+    super.describeSemanticsConfiguration(config);
+    config
+      ..isSemanticBoundary = true
+      ..textDirection = TextDirection.ltr
+      ..label = said;
+  }
+
+  @override
+  void assembleSemanticsNode(
+    SemanticsNode node,
+    SemanticsConfiguration config,
+    Iterable<SemanticsNode> children,
+  ) {
+    if (fails) {
+      fails = false;
+      throw TypeError();
+    }
+    super.assembleSemanticsNode(node, config, children);
+  }
+}
+
 void main() {
   final binding = SteadyTestBinding.ensureInitialized();
   setUpAll(PhoneTour.loadFonts);
@@ -41,9 +93,7 @@ void main() {
     ) async {
       final page = phonePages.firstWhere((page) => page.name == name);
       final read = <String, (List<String>, List<String>)>{};
-      final again = <String, int>{};
       for (final appearance in ['DARK', 'PAPER']) {
-        final before = binding.semanticsFinishedAgain;
         await PhoneTour.run(
           tester,
           (tour) async {
@@ -54,23 +104,34 @@ void main() {
             final sheet = _readOut(tester);
             Navigator.of(tour.context).pop();
             await tour.settle();
-            expect(find.bySemanticsLabel('People'), findsOneWidget);
+            expect(find.bySemanticsLabel(RegExp(r'^People\b')), findsOneWidget);
             read[appearance] = (sheet, _readOut(tester));
           },
           screen: const Size(402, 874),
           appearance: appearance,
         );
-        again[appearance] = binding.semanticsFinishedAgain - before;
       }
       expect(read['PAPER']!.$1, read['DARK']!.$1);
       expect(read['PAPER']!.$2, read['DARK']!.$2);
-      expect(
-        again['PAPER'],
-        greaterThan(0),
-        reason:
-            'Flutter finished the frame by itself. If it now has the fix from '
-            'flutter/flutter#192724, delete SteadySemantics.',
-      );
     });
   }
+  testWidgets('a frame Flutter gives up on is still read out', (tester) async {
+    Widget page(String said, {required bool fails}) =>
+        Center(child: _FailsOnce(said, fails: fails));
+    await tester.pumpWidget(page('Before', fails: false));
+    final before = binding.semanticsFinishedAgain;
+    await tester.pumpWidget(page('After', fails: true));
+    expect(binding.semanticsFinishedAgain, before + 1);
+    expect(_readOut(tester).join(), contains('After'));
+  });
+
+  test('SteadySemantics is deleted once Flutter needs no help', () {
+    expect(
+      FlutterVersion.version,
+      startsWith('3.50.'),
+      reason:
+          'If this Flutter has the fix from flutter/flutter#192724, delete '
+          'SteadySemantics. If not, name its version here.',
+    );
+  });
 }

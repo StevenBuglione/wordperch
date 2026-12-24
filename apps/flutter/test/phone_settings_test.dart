@@ -28,11 +28,20 @@ const pageFiles = {
 const placeFiles = {
   OwnerPlace.overview: [
     '$admin/server_home.dart',
-    '$admin/server_status.dart',
-    '$admin/server_alerts.dart',
+    '$admin/server_card.dart',
+    '$admin/server_name.dart',
     '$admin/server_update.dart',
+    '$admin/server_watch.dart',
+    '$admin/server_words.dart',
   ],
-  OwnerPlace.readers: ['$admin/readers.dart', '$admin/trusted_devices.dart'],
+  OwnerPlace.readers: [
+    '$admin/server_people.dart',
+    '$admin/person_page.dart',
+    '$admin/person_ai.dart',
+    '$admin/person_role.dart',
+    '$admin/readers.dart',
+    '$admin/trusted_devices.dart',
+  ],
   OwnerPlace.feedback: ['$admin/feedback.dart'],
   OwnerPlace.libraries: ['$admin/libraries.dart', '$admin/lending.dart'],
   OwnerPlace.music: ['$admin/music.dart'],
