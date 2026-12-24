@@ -94,8 +94,18 @@ void main() {
     expect(_split('something'), 'some-thing');
     expect(_split('running'), 'run-ning');
     for (final word in [
-      'singer', 'farmer', 'landing', 'calling', 'mother', 'watching', //
-      'passed', 'NASA', 'Pre-war', 'river', 'strength', "didn't",
+      'singer',
+      'farmer',
+      'landing',
+      'calling',
+      'mother',
+      'watching',
+      'passed',
+      'NASA',
+      'Pre-war',
+      'river',
+      'strength',
+      "didn't",
     ]) {
       expect(_split(word), word, reason: word);
     }
