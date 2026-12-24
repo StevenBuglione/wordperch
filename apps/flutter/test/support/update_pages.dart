@@ -79,8 +79,6 @@ final updateRefused = updateState(
   more: updateChange('refused', percent: 100, code: 'disk_full'),
 );
 
-final notConfirmed = http.Response('{"code":"owner_required"}', 403);
-
 class FakeUpdates {
   FakeUpdates(this.state);
   Json state;
@@ -114,15 +112,13 @@ class FakeUpdates {
 
 PhonePage _page(
   String name,
-  Object reply, {
+  Object? reply, {
   List<String> steps = const [],
-  Map<String, Object> more = const {},
+  String state = 'owner',
 }) => PhonePage(name, (tour) async {
   await tour.visit(['admin', 'updates']);
   await tour.steps(steps);
-}, replies: {_path: reply, ...more});
-
-http.Response? _forbidden() => notConfirmed;
+}, state: state, replies: {_path: ?reply});
 
 final updatePages = [
   _page('Updates, up to date', updateState()),
@@ -158,9 +154,6 @@ final updatePages = [
     'Updates, on another kind of server',
     updateState(newer: true, install: 'container', automatic: null),
   ),
-  _page(
-    'Updates, confirm first',
-    _forbidden,
-    more: {'admin/overview': _forbidden},
-  ),
+  _page('Updates, an admin confirms first', null, state: 'trustedPhone'),
+  _page('Updates, a reader', null, state: 'account'),
 ];

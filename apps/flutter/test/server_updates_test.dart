@@ -60,10 +60,8 @@ void main() {
       'install': 'other',
     });
     expect((update.managed, update.automatic), (false, null));
-    expect(
-      (update.whatsNew, update.back, update.change),
-      (<String>[], null, null),
-    );
+    expect(update.whatsNew, isEmpty);
+    expect((update.back, update.change), (null, null));
   });
 
   test('a version that failed stops being news once a later one is out', () {
@@ -237,6 +235,7 @@ void main() {
           screen: const Size(402, 874),
           appearance: look.appearance,
           textScale: look.scale,
+          state: page.state,
           replies: page.replies,
         );
       });

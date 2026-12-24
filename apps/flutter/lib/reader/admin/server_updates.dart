@@ -186,7 +186,7 @@ class _ServerUpdatesState extends State<ServerUpdates>
     return PhoneGroup([
       for (final line in update.whatsNew) PhoneRow(line, disclosure: false),
       if (notes != null)
-        _action(context.words.updateNotes, () => openTerms(context, notes)),
+        _action(context.words.updatesMore, () => openTerms(context, notes)),
     ], title: title);
   }
 
@@ -204,7 +204,7 @@ class _ServerUpdatesState extends State<ServerUpdates>
           _action(w.updatesAgain, () => _start(change.version))
         else if (back != null)
           _action(w.updatesAgain, () => _goBack(back)),
-      ], footer: change.goingBack ? null : w.updatesFailedNote),
+      ], footer: change.goingBack || change.state != ChangeState.wentBack ? null : w.updatesFailedNote),
     ];
   }
 
