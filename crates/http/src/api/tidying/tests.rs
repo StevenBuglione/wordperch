@@ -229,7 +229,7 @@ async fn a_chat_after_reading_waits_too_and_its_question_is_a_scrap() {
     session.passes(QUIET).await;
     let asked = session.world.script.asked.lock().unwrap()[0].whole.clone();
     assert!(
-        asked.contains("The reader asked: Why does the lantern swing?"),
+        asked.contains(r#"They asked: \"Why does the lantern swing?\""#),
         "{asked}"
     );
 }

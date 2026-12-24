@@ -25,11 +25,15 @@ mod places;
 mod random;
 #[path = "notebook/reading.rs"]
 mod reading;
+#[path = "notebook/replaying.rs"]
+mod replaying;
 #[path = "notebook/tidying.rs"]
 mod tidying;
 #[path = "notebook/undoing.rs"]
 mod undoing;
 #[path = "notebook/whole.rs"]
 mod whole;
+#[path = "notebook/wording.rs"]
+mod wording;
 #[path = "notebook/writing.rs"]
 mod writing;

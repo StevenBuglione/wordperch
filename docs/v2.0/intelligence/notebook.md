@@ -136,18 +136,31 @@ It uses the reader's default account, or the first connected one if they chose n
 
 ### What is checked
 
-The server checks the answer before anything is saved:
+The server checks the answer before anything is saved. Some faults could mislead the reader about the book, and one of them **refuses the whole answer**:
 
-- It has exactly the fields asked for.
-- Every quote is in the text the reader has read, or in a scrap they left.
-- No note uses a name, or eight words in a row, that only the unread text has. The name check is skipped for languages that write every noun with a capital.
+- It doesn't have exactly the fields asked for.
+- A quote isn't in the text the reader has read, or in a scrap they left. This includes three or more words between double quotation marks in a note.
+- A note uses a name, or eight words in a row, that only the unread text has. The name check is skipped for languages that write every noun with a capital.
+
+An answer with one of those is not trusted for the rest. A refusal costs the reader nothing they had: the scraps stay and are tried again with the next session's.
+
+Any other fault costs only **the part it is in**, and the rest is kept:
+
 - A note is one paragraph of at most four sentences and 420 characters.
-- Every page, scrap, question and link it names was in the request or is made by the same answer.
-- It replaces only blocks WordPerch wrote and the reader hasn't edited.
+- Every page, scrap and question it names was in the request or is made by the same answer. A link to nothing is left out, and the note stays.
+- It replaces only a line WordPerch wrote and the reader hasn't edited. Only those lines have a number in the request. An open question is settled through `answers`.
+- A question's numbers, times and names are the book's or the reader's own. "Six minutes to go" isn't "a minute to six". In a note or the story, each number must be one the book gives, or a chapter's.
+- There are at most four notes for a few scraps and eight for many. The first ones are kept.
 
-**One broken rule refuses the whole answer.** Dropping only the bad note was the other choice. These checks can't see everything, so an answer that breaks one is not trusted for the rest. The notes also link to each other, and one line describes them all. Without one of them, a link could lead nowhere and the line would be untrue. A refusal costs the reader nothing they had: the scraps stay and are tried again with the next session's.
+The server's log gives how many parts were left out and the code of each reason, never a word of them. If nothing at all can be used, the answer is refused with the first reason and the scraps wait.
 
-What the checks can't do is tell if a note is fair to the book. That is what [judging](#what-it-costs) is for.
+**The reader's questions keep their exact words.** A question made from a scrap is shown as the reader wrote or asked it, whatever the model returned. A sentence that only retells it, such as "You asked whether", is replaced by the question itself. A question that comes from no question of theirs is marked as WordPerch's. An answer that names a scrap goes to the one question that scrap belongs to: an open one on a page, or the one in the scrap itself. That one goes on the page of the only person or idea it names, or on its own page. With two to choose from, the answer is left out.
+
+**A quotation never shows a stray mark.** One that starts or stops inside somebody's words is widened to the missing mark when it is near, and otherwise shortened.
+
+The server also does what doesn't need a model. It links a person's name to their page, also when the note uses only the part of the name that is theirs alone. It names the story page for the kind of book: "The story so far" or "The argument so far". It breaks a long story into short paragraphs.
+
+What the checks can't do is tell if a note is fair to the book, or speaks to the reader as "you". That is what [judging](#what-it-costs) is for.
 
 An answer that comes late is refused too, if the reader went back in the book, made it private or edited a page it changes.
 
@@ -179,13 +192,37 @@ A question the reader wrote is answered underneath and their words stay as they 
 | Session | Scraps | Request | Answer | Notes |
 |---|---:|---:|---:|---:|
 | Short | 3 or 4 | about 2,900 to 3,000 tokens | about 260 to 320 | 3 or 4 |
-| Medium | 11 | about 3,400 | about 600 | 8 or 9 |
-| Long | 24 to 26 | about 4,100 | about 800 to 900 | 11 to 13 |
+| Medium | 11 | about 3,300 to 3,400 | about 470 to 510 | 6 |
+| Long | 24 to 26 | about 4,000 | about 650 to 680 | 8 |
 | The largest the limits allow | 40 | about 17,800 | 6,000 at most | |
 
 The request includes the form the model fills in. Tokens are estimated at four bytes each, because no provider's counter was used. The numbers leave out what an account's own program adds around a request and what a model spends thinking. A live trial has to measure both.
 
-The tool also judges the notes: what each session must mention, what it must not say because it is invented or not read yet, and which pages must be linked. It can write the requests out and judge the answers a model gave. A live trial with Claude or ChatGPT needs the owner's approval each time, and none has been run.
+The tool also judges the notes: what each session must mention, what it must not say because it is invented or not read yet, and which pages must be linked. It can write the requests out and judge the answers a model gave. A live trial with Claude or ChatGPT needs the owner's approval each time.
+
+### The live trial
+
+On December 23 and 24, 2026, the [notes trial](provider-lab.md#notes-trial) sent the made-up sessions to both accounts: 19 of the 20 approved requests, 10 to ChatGPT and 9 to Claude (Haiku, WordPerch's choice for this task). The last was left, because Claude sometimes makes a second call that shows only once it has begun.
+
+| | ChatGPT | Claude |
+| --- | --- | --- |
+| Tokens in, for each session | 9,800 to 12,400 | 3,100 to 21,400 |
+| Tokens out | 360 to 2,400 | 1,600 to 10,900 |
+| Time | 10 to 51 s | 8 to 43 s |
+
+ChatGPT's program may make more calls inside one start than it shows. Its tokens are what it reported.
+
+**First instructions.** 8 of 13 sessions were filed. Five were refused whole because of one unusable note: three times it replaced a line that wasn't the notes' own, twice it named a scrap that doesn't exist. Notes said "the reader", or spoke as "I". One session got 26 notes.
+
+**Second instructions.** One unusable note no longer costs the rest, the notes speak to "you", and there is a most for each session. The three longer refused sessions were sent once more, from the same notebook, and all three were filed:
+
+| Session | Notes before | Notes after | Left out after |
+| --- | --- | --- | --- |
+| ChatGPT, chapters 2 and 3 | 10 | 6 | an answer that named a scrap instead of a question |
+| ChatGPT, chapters 4 and 5 | 26 | 8 | nothing |
+| Claude, chapters 4 and 5 | 11 | 8 | a link to a page that doesn't exist |
+
+Every new line was read against the book. None was invented and none came from later chapters. Three sessions are a small sample, and one novel. ChatGPT rewrote the reader's own questions, answered one by its scrap and cut a passage inside its quotation marks, and Claude retold two questions. The server now puts all of these right. The recorded answers are kept in `tests/fixtures/notebook-tidy/recorded`, and `replaying.rs` files them again from an empty notebook. What is still weak: neither program linked the two pairs of pages the fixtures ask for.
 
 ## A finished book on one page
 

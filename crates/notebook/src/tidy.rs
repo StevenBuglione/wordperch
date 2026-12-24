@@ -1,5 +1,5 @@
 use serde_json::Value;
-use wordperch_notebook_api::{Outcome, Packet, Ports, Tidied, Tidying};
+use wordperch_notebook_api::{KnownBlock, KnownPage, Outcome, Packet, Ports, Tidied, Tidying};
 use wordperch_store::{Connection, Error, Result, Sqlite};
 
 use crate::record::Weighed;
@@ -9,6 +9,7 @@ pub(crate) mod ahead;
 mod answer;
 mod ask;
 pub(crate) mod draft;
+mod facts;
 mod gather;
 mod judge;
 pub(crate) mod quotes;
@@ -25,6 +26,18 @@ pub(crate) const FROM: &str = "from";
 pub(crate) const ANSWERS: &str = "answers";
 const MOVED_BACK: &str = "notebook_reader_moved_back";
 const CHANGED: &str = "notebook_changed";
+
+fn may_be_replaced(block: &KnownBlock) -> bool {
+    !block.by_reader && block.kind == "paragraph"
+}
+
+fn replaceable(packet: &Packet) -> impl Iterator<Item = (&KnownPage, &KnownBlock)> {
+    let blocks = packet
+        .pages
+        .iter()
+        .flat_map(|page| page.blocks.iter().map(move |block| (page, block)));
+    blocks.filter(|(_, block)| may_be_replaced(block))
+}
 
 pub(crate) fn judged(packet: &Packet, answer: &Value) -> std::result::Result<Option<Tidying>, &'static str> {
     judge::judged(packet, answer)

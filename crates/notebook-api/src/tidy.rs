@@ -96,6 +96,7 @@ pub struct Tidying {
     pub considered: Vec<String>,
     pub about: String,
     pub asked: bool,
+    pub dropped: Vec<&'static str>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
