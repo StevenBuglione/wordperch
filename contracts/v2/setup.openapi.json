@@ -3323,6 +3323,30 @@
         }
       }
     },
+    "/api/v2/me/password": {
+      "post": {
+        "operationId": "choosePassword",
+        "summary": "Choose a new WordPerch password, keep this device signed in and sign the others out",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewPasswordRequest"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The new recovery code; the earlier one stops working",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccountRecoveryCode"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/account-invitations": {
       "post": {
         "operationId": "inviteAccount",
@@ -3359,6 +3383,31 @@
         "responses": {
           "200": {
             "description": "Enroll a reader and issue a private recovery code and session cookie",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccountRecoveryCode"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/account": {
+      "post": {
+        "operationId": "finishAccount",
+        "summary": "Give the signed-in reader a WordPerch username, password and recovery code",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccountFinish"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Give the signed-in reader a WordPerch username, password and recovery code",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccountRecoveryCode"}}}
           },
           "401": {"$ref": "#/components/responses/Error"},
@@ -3556,29 +3605,6 @@
         }
       }
     },
-    "/api/v2/auth/kavita": {
-      "post": {
-        "operationId": "signInKavita",
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SignInRequest"}}}
-        },
-        "responses": {
-          "200": {
-            "description": "Reader profile and HttpOnly session cookie",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Reader"}}}
-          },
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "413": {"$ref": "#/components/responses/Error"},
-          "415": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "429": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
     "/api/v2/auth/logout": {
       "post": {
         "operationId": "signOut",
@@ -3590,7 +3616,7 @@
         "operationId": "signInMethods",
         "responses": {
           "200": {
-            "description": "The sign-in methods this server offers: Kavita always, and the owner's identity provider when configured",
+            "description": "How to open a WordPerch account here: its own sign-in always, and the owner's identity provider when configured",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SignInMethods"}}}
           }
         }
@@ -7161,27 +7187,6 @@
         }
       }
     },
-    "/api/v2/admin/reader-invitations": {
-      "post": {
-        "operationId": "inviteReader",
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/InviteReaderRequest"}}}
-        },
-        "responses": {
-          "201": {
-            "description": "Owner-issued single-use reader invitation",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderInvitation"}}}
-          },
-          "403": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "413": {"$ref": "#/components/responses/Error"},
-          "415": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
     "/api/v2/admin/library": {
       "post": {
         "operationId": "connectKavita",
@@ -7794,30 +7799,6 @@
         }
       }
     },
-    "/api/v2/admin/readers/{id}/sign-in": {
-      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
-      "put": {
-        "operationId": "setReaderSignInEmail",
-        "summary": "Sets or clears the email the owner expects this reader to sign in with at the provider",
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderSignInEmail"}}}
-        },
-        "responses": {
-          "200": {
-            "description": "The reader's permissions page",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderPermissionsPage"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "413": {"$ref": "#/components/responses/Error"},
-          "415": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
     "/api/v2/admin/readers/{id}/sign-in/oidc": {
       "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
       "delete": {
@@ -7866,24 +7847,6 @@
       "delete": {
         "operationId": "removeAdminSignIn",
         "summary": "Removes the identity provider; refused while password sign-in is off",
-        "responses": {
-          "200": {
-            "description": "Sign-in as now set up",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/IdentitySetup"}}}
-          },
-          "403": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/admin/sign-in/password": {
-      "put": {
-        "operationId": "setPasswordSignIn",
-        "summary": "Turns Kavita password and key sign-in on or off; off needs a provider",
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PasswordSignInChange"}}}
-        },
         "responses": {
           "200": {
             "description": "Sign-in as now set up",
@@ -10755,15 +10718,28 @@
           "invitation": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"}
         }
       },
+      "AccountFinish": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["username", "password"],
+        "properties": {
+          "username": {"type": "string", "minLength": 3, "maxLength": 64},
+          "password": {"type": "string", "format": "password", "minLength": 15}
+        }
+      },
       "AccountInvitationRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["username"],
         "properties": {
-          "username": {"type": "string", "minLength": 3, "maxLength": 64},
+          "username": {
+            "type": "string",
+            "description": "Left out for a reader who already has a username",
+            "minLength": 3,
+            "maxLength": 64
+          },
           "readerId": {
             "type": "string",
-            "description": "Existing reader who must also prove control of their active session"
+            "description": "The existing reader this code opens, with everything they have"
           }
         }
       },
@@ -13308,11 +13284,16 @@
           "secret": {
             "type": "string",
             "description": "Kept encrypted on the server and never returned.",
-            "minLength": 8,
+            "minLength": 1,
             "maxLength": 8192,
             "writeOnly": true
           },
-          "label": {"type": ["string", "null"], "maxLength": 60}
+          "label": {"type": ["string", "null"], "maxLength": 60},
+          "username": {
+            "type": "string",
+            "description": "Kavita only: the username the secret is the password for. The server trades both for the library's key and keeps only the key.",
+            "maxLength": 128
+          }
         }
       },
       "CredentialList": {
@@ -14334,8 +14315,11 @@
           "readerGroups": {"type": "array", "items": {"type": "string"}},
           "redirectUri": {"type": "string"},
           "logoutUri": {"type": "string"},
-          "passwordSignIn": {"type": "boolean"},
-          "passwordSignInForced": {"type": "boolean"},
+          "passwordSignIn": {
+            "type": "boolean",
+            "description": "Always true. It tells an older app that WordPerch sign-in can't be turned off."
+          },
+          "passwordSignInForced": {"type": "boolean", "description": "Always true, for the same older apps"},
           "groups": {"type": "array", "items": {"$ref": "#/components/schemas/GroupPermission"}}
         }
       },
@@ -14465,11 +14449,6 @@
             "description": "The authorized model Automatic resolves to before dispatch."
           }
         }
-      },
-      "InviteReaderRequest": {
-        "type": "object",
-        "required": ["upstreamName"],
-        "properties": {"upstreamName": {"type": "string", "minLength": 1, "maxLength": 80}}
       },
       "LendInput": {
         "type": "object",
@@ -15204,6 +15183,21 @@
           }
         }
       },
+      "NewPasswordRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Exactly one of the current password and this device's administration secret proves who is asking",
+        "required": ["newPassword"],
+        "properties": {
+          "newPassword": {"type": "string", "format": "password", "minLength": 15},
+          "password": {"type": "string", "description": "The password in use until now", "format": "password"},
+          "deviceSecret": {
+            "type": "string",
+            "description": "The secret of a device trusted for administration, when the old password is forgotten",
+            "format": "password"
+          }
+        }
+      },
       "NextIssue": {
         "type": "object",
         "required": ["book"],
@@ -15406,12 +15400,6 @@
         "additionalProperties": false,
         "required": ["password"],
         "properties": {"password": {"type": "string", "format": "password"}}
-      },
-      "PasswordSignInChange": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["on"],
-        "properties": {"on": {"type": "boolean"}}
       },
       "PdfLayout": {
         "type": "object",
@@ -16044,7 +16032,11 @@
             "description": "False if a reader has signed in without a usable library link"
           },
           "wordPerchAccount": {"type": "boolean"},
-          "username": {"type": "string", "description": "The name this reader signs in to WordPerch with"}
+          "username": {"type": "string", "description": "The name this reader signs in to WordPerch with"},
+          "finishAccount": {
+            "type": "boolean",
+            "description": "True until this reader has a WordPerch username and password of their own"
+          }
         }
       },
       "ReaderBookmark": {
@@ -16150,7 +16142,8 @@
         "required": ["code", "expiresAt"],
         "properties": {
           "code": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"},
-          "expiresAt": {"type": "integer", "description": "UTC Unix seconds", "format": "int64"}
+          "expiresAt": {"type": "integer", "description": "UTC Unix seconds", "format": "int64"},
+          "username": {"type": "string", "description": "The username the code is for"}
         }
       },
       "ReaderNote": {
@@ -16207,7 +16200,7 @@
       "ReaderPermissions": {
         "type": "object",
         "additionalProperties": false,
-        "description": "What the owner lets a reader do on top of their Kavita account. Omitted fields allow everything; libraries null means every library the Kavita account lists.",
+        "description": "What the owner lets a reader do on top of what their library account allows. Omitted fields allow everything; libraries null means every library that account lists.",
         "properties": {
           "libraries": {
             "type": ["array", "null"],
@@ -16251,10 +16244,6 @@
           "librariesAvailable": {"type": "boolean"},
           "oidcLinked": {"type": "boolean"},
           "wordPerchAccount": {"type": "boolean"},
-          "signInEmail": {
-            "type": ["string", "null"],
-            "description": "The email the owner expects this reader to sign in with at the provider"
-          },
           "setBy": {
             "type": ["string", "null"],
             "enum": ["owner", "groups", null],
@@ -16343,11 +16332,6 @@
             "properties": {"linkedAt": {"type": "integer"}, "signedInAt": {"type": ["integer", "null"]}}
           }
         }
-      },
-      "ReaderSignInEmail": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {"email": {"type": ["string", "null"]}}
       },
       "ReaderUsage": {
         "type": "object",
@@ -17407,18 +17391,8 @@
         "type": "object",
         "properties": {
           "wordPerch": {"type": "boolean"},
-          "kavita": {"type": "boolean"},
+          "kavita": {"type": "boolean", "description": "Always false: a library no longer signs anyone in"},
           "oidc": {"oneOf": [{"$ref": "#/components/schemas/OidcMethod"}, {"type": "null"}]}
-        }
-      },
-      "SignInRequest": {
-        "type": "object",
-        "description": "A Kavita API key, or a Kavita username and password that the server exchanges for the key once and does not keep.",
-        "properties": {
-          "key": {"type": "string"},
-          "username": {"type": ["string", "null"], "maxLength": 128},
-          "password": {"type": ["string", "null"], "format": "password", "maxLength": 256},
-          "invitation": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9_-]{43}$"}
         }
       },
       "SignOutOthers": {

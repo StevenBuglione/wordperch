@@ -37,6 +37,8 @@ pub struct Profile {
     pub word_perch_account: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,
+    #[serde(rename = "finishAccount", skip_serializing_if = "Option::is_none")]
+    pub finish_account: Option<bool>,
     pub permissions: ReaderPermissions,
 }
 

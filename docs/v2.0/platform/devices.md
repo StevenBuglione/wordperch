@@ -4,6 +4,8 @@
 
 Settings → Devices lists every phone, tablet, browser and TV signed in to a reading account. A reader can rename one, send it a test notification or sign it out. An owner can link that account and open **Your server** without a terminal code.
 
+On a phone, **Connect a phone** on the same page shows the server's address as a code. **Scan QR code** in the app reads it and goes to the sign-in page. The phone's camera opens the web reader. The code holds only the address, so it signs nobody in.
+
 ## What the server keeps
 
 `session_device` holds one row for each reader sign-in: a device id, a type, the name the device gave, the name its reader chose, when it signed in and when it was last used. A TV keeps its last use in `display_device`. No address and no location is stored anywhere.
@@ -43,9 +45,9 @@ Three things are needed: a reading account linked as the admin, a trusted device
 
 ### The code as the proof
 
-A reader who has only a Kavita sign-in is asked for a username and password next, and [becomes the admin with a new WordPerch account](#becoming-the-admin-with-a-new-account). The rest of this section is for a server that doesn't allow WordPerch passwords.
+A reader who has only a Kavita sign-in is asked for a username and password next, and [becomes the admin with a new WordPerch account](#becoming-the-admin-with-a-new-account). The code can also link an account that already exists, for someone who can't give its password.
 
-There the code itself can link an account without one. `POST admin/link` takes `afterCode: true` instead of `password`. When a code is redeemed, the server remembers two things in memory for five minutes: the owner session it created and the reader session that sent the same request.
+`POST admin/link` takes `afterCode: true` instead of `password`. When a code is redeemed, the server remembers two things in memory for five minutes: the owner session it created and the reader session that sent the same request.
 
 - Both sessions have to match, so another account, another device or the reader's sign-in alone gains nothing.
 - It works once. A second code, five minutes or a server restart ends it. A remembered or older owner session never has it.
@@ -57,7 +59,7 @@ There the code itself can link an account without one. `POST admin/link` takes `
 
 ### Becoming the admin with a new account
 
-A reader who signs in through Kavita can get a WordPerch account and become the admin in one step on their phone. `POST me/admin/account` takes a username, a password and whether the phone wants a secret. It needs one of two proofs:
+A reader still signed in through Kavita can get a WordPerch account and become the admin in one step on their phone. `POST me/admin/account` takes a username, a password and whether the phone wants a secret. It needs one of two proofs:
 
 - **An appointment** made on the server computer with `wordperch admin appoint`, which prints no code.
 - **The server code**, entered on this device in the last five minutes, with `afterCode: true`.
@@ -86,7 +88,8 @@ Rules the server enforces:
 - An API key, a plugin, a TV or an account that isn't linked can never open, ask, approve or link.
 - Every change checks the request's origin.
 - Five wrong proofs lock a device for 15 minutes. All attempts on the server share a rate limit.
-- Signing out a device, changing or recovering the password, and signing out everywhere end its trust and any administration it has open.
+- Signing out a device, recovering the password and signing out everywhere end its trust and any administration it has open. [Choosing a new password](independent-accounts.md#choosing-a-new-password) keeps the device it was chosen on and ends the others.
+- The same secret can choose a new account password when the old one is forgotten. It shares the lock on wrong proofs above.
 - Recovering the installation with a server code removes the linked account and every trusted device.
 - The app lock never counts as a confirmation, whether it was opened with its password or with Face ID.
 

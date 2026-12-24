@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 from browser import expect, sync_playwright
 
 from flutter_contract import reading_server
+from kavita_contract import PASSPHRASE
 
 
 # An upright phone adds the mode in use to the button's name. Other layouts don't.
@@ -70,6 +71,8 @@ def settings(page):
 def sign_out(page):
     """Sign out from the account menu, or from a phone's Settings, which ask first."""
     account = page.get_by_role("button", name=re.compile(r"^Account (?!\d+ new$)"))
+    # The menu or sheet is still arriving when this is called. Wait for whichever way out this layout offers.
+    expect(account.or_(button(page, "Sign out")).first).to_be_visible()
     if account.count():
         account.first.click()
         page.wait_for_timeout(350)
@@ -79,32 +82,29 @@ def sign_out(page):
         page.wait_for_timeout(350)
 
 
-def key_choice(page):
-    """The sign-in page's Kavita API key button. A portrait phone keeps it behind More sign-in options."""
-    size = page.viewport_size
-    if size["width"] < 600 and size["height"] >= 540:
-        more = button(page, "More sign-in options")
-        more.wait_for(timeout=20000)
-        more.click()
-    choice = button(page, "Use a Kavita API key")
-    choice.wait_for()
+def signed_out(page):
+    """Wait for the sign-in page, which asks only for a WordPerch account. Returns its username field."""
+    username = page.get_by_role("textbox", name="Username", exact=True)
+    username.wait_for(timeout=20000)
+    expect(button(page, "Sign in")).to_be_visible()
+    assert "Kavita" not in page.locator("body").aria_snapshot(), "the sign-in page names a library"
     page.wait_for_timeout(350)
-    return choice
+    return username
+
+
+def sign_in(page, username="reader", password=PASSPHRASE):
+    """Sign in on the page as a reader kavita_contract.WordPerch.join made."""
+    focus_field(page, signed_out(page))
+    page.keyboard.type(username)
+    focus_field(page, page.get_by_role("textbox", name="Password", exact=True))
+    page.keyboard.type(password)
+    click(page, "Sign in")
 
 
 def administration(page):
-    """Open Administration from the sign-in page. A portrait phone keeps it behind More sign-in options."""
-    size = page.viewport_size
-    if size["width"] < 600 and size["height"] >= 540:
-        more = button(page, "More sign-in options")
-        more.wait_for(timeout=20000)
-        more.click()
-    click(page, "Administration")
-
-
-def use_key(page):
-    key_choice(page).click()
-    page.wait_for_timeout(350)
+    """Open Administration from the sign-in page of a browser that holds the admin's session."""
+    signed_out(page)
+    click(page, "Your server")
 
 
 def focus_field(page, field):
@@ -146,10 +146,7 @@ def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=(),
     context.on("request", inspect)
     page.goto(origin + "/reader/")
     accessible(page)
-    use_key(page)
-    focus_field(page, page.get_by_role("textbox", name="Kavita API key"))
-    page.keyboard.type("synthetic-reader")
-    click(page, "Sign in")
+    sign_in(page)
     click(page, "Start reading")
     click(page, "The Lantern")
     click(page, "Start" if width < 900 else "Start reading")

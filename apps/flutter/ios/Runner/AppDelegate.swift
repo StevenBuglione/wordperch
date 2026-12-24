@@ -42,6 +42,7 @@ import UIKit
   private var playback: PlaybackBridge?
   private var music: MusicBridge?
   private var shelf: LibraryShelf?
+  private var scanner: CodeScanner?
 
   override func application(
     _ application: UIApplication,
@@ -83,6 +84,7 @@ import UIKit
     playback = PlaybackBridge(engineBridge.applicationRegistrar.messenger())
     music = MusicBridge(engineBridge.applicationRegistrar.messenger())
     shelf = LibraryShelf(engineBridge.applicationRegistrar.messenger())
+    scanner = CodeScanner(engineBridge.applicationRegistrar)
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let channel = FlutterMethodChannel(
       name: "wordperch/installation",
@@ -93,7 +95,7 @@ import UIKit
       let server = defaults.string(forKey: "wordperch.server")
       let cookies = defaults.string(forKey: "wordperch.session.cookies")
       func displayKey(_ key: String) -> Bool {
-        key.range(of: "^(alerts[.](device|seen|readDay|remindedDay|book|pref[.]notify[.](newBooks|xray|admin|quiet|whileReading|reminder))|push[.](state|device|registered)|ui[.]language|welcomed|ai[.]seen|live[.]met|serverName|search[.]recent|notebook[.]pins[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|mode|ask[.]pane|ask[.]pins[.]https?://.{1,1024}[.]reader[.].{1,512}[.].{1,512}|home[.](rows|shape)|appearance[.]v1|fonts[.]kept[.][a-zA-Z0-9_-]{1,186}|saved[.](books|placesListed)|a11y[.](motion|solid|bold|detail|ring|follow)|notes[.]waiting|notes[.]lastReader|(cards|notes)[.]waiting[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|reader[.]way|reader[.]focusVoice|reader[.]focusStyle[.][0-9a-f]{64}|reader[.]wpm|reader[.]mode[.].{1,512}[.].{1,512}|listen[.](voice|rate)|music[.]volume|reader[.](theme|textScale|font|spacing|paragraphs|indent|hyphens|letters|words|margins|layout|columns|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$", options: .regularExpression) != nil
+        key.range(of: "^(alerts[.](device|seen|readDay|remindedDay|book|pref[.]notify[.](newBooks|xray|admin|quiet|whileReading|reminder))|push[.](state|device|registered)|ui[.]language|welcomed|ai[.]seen|live[.]met|serverName|signIn[.]openings|search[.]recent|notebook[.]pins[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|mode|ask[.]pane|ask[.]pins[.]https?://.{1,1024}[.]reader[.].{1,512}[.].{1,512}|home[.](rows|shape)|appearance[.]v1|fonts[.]kept[.][a-zA-Z0-9_-]{1,186}|saved[.](books|placesListed)|a11y[.](motion|solid|bold|detail|ring|follow)|notes[.]waiting|notes[.]lastReader|(cards|notes)[.]waiting[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|reader[.]way|reader[.]focusVoice|reader[.]focusStyle[.][0-9a-f]{64}|reader[.]wpm|reader[.]mode[.].{1,512}[.].{1,512}|listen[.](voice|rate)|music[.]volume|reader[.](theme|textScale|font|spacing|paragraphs|indent|hyphens|letters|words|margins|layout|columns|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$", options: .regularExpression) != nil
       }
       switch call.method {
       case "shareText":

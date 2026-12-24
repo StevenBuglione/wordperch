@@ -164,10 +164,6 @@ pub fn key_rejected(tx: &Transaction<'_>, linked: &Linked, now: i64) -> Result<(
     if suspended != 1 {
         return Ok(());
     }
-    tx.execute(
-        "DELETE FROM reader_session WHERE verifier NOT IN (SELECT verifier FROM account_session) AND reader_id=?",
-        [&linked.id],
-    )?;
     let slot = vault::KAVITA;
     let handle: Option<String> = tx
         .query_row_cached(

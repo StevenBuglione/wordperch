@@ -530,6 +530,25 @@ final phonePages = <PhonePage>[
     await t.tap('Create account');
   }, state: 'appointed'),
   _settings('Account', ['Account']),
+  PhonePage('A new password with Face ID', (t) async {
+    await t.visit(['settings']);
+    await t.steps(['Account', 'Password']);
+  }, state: 'facePhone'),
+  PhonePage('Save the new password', (t) async {
+    await t.visit(['settings']);
+    await t.steps(['Account', 'Password']);
+    await t.tester.enterText(find.byType(TextField).last, 'river lamp barge 9');
+    await t.tester.pump();
+    await t.tap('Continue with your face');
+  }, state: 'facePhone'),
+  PhonePage('A new password with the current one', (t) async {
+    await t.visit(['settings']);
+    await t.steps(['Account', 'Password']);
+  }, state: 'trustedPhone'),
+  PhonePage('A forgotten password', (t) async {
+    await t.visit(['settings']);
+    await t.steps(['Account', 'Password', 'Forgot your password?']);
+  }, state: 'account'),
   _settings('Your data', ['Account', 'Your data']),
   _settings('Account, Advanced', ['Account', 'Advanced']),
   _settings('Automations', [
@@ -565,6 +584,7 @@ final phonePages = <PhonePage>[
   ], _pluginViews),
   _settings('A device', ['Devices', 'Kitchen iPad']),
   _settings('Connect a TV', ['Devices', 'Connect TV']),
+  _settings('Connect a phone', ['Devices', 'Connect a phone']),
   _settings('Voice choices', ['AI & voice', 'Voice']),
   _settings('Choose a model', ['AI & voice', 'Model']),
   _settings('An AI account', ['AI & voice', 'AI accounts', 'Claude']),
@@ -599,9 +619,20 @@ final phonePages = <PhonePage>[
   PhonePage('Reading log', (t) => t.prefer(ReadingLog(t.session.account))),
   PhonePage('Library accounts', (t) => t.prefer(LibraryConnections(t.session))),
   PhonePage(
-    'Add a WordPerch sign-in',
-    (t) => t.show(AccountEnrollment(t.session.access, EnrollmentKind.upgrade)),
+    'Accept an invitation',
+    (t) =>
+        t.show(AccountEnrollment(t.session.access, EnrollmentKind.invitation)),
   ),
+  PhonePage(
+    'Use a code from the admin',
+    (t) => t.show(AccountEnrollment(t.session.access, EnrollmentKind.code)),
+  ),
+  PhonePage(
+    'Reset a password',
+    (t) => t.show(AccountEnrollment(t.session.access, EnrollmentKind.recover)),
+  ),
+  PhonePage('Finish an account on opening', (_) async {}, state: 'unfinished'),
+  _settings('Connect Kavita', ['Library & downloads', 'Connect Kavita']),
   PhonePage(
     'Tabs',
     (t) => t.show(TabSettings(chats: true, account: t.session.account)),
@@ -646,7 +677,7 @@ final phonePages = <PhonePage>[
   _server('Server activity', 'jobs'),
   _server('Server details', 'settings'),
   _server('Add a library', 'libraries', ['Add WordPerch']),
-  _server('Invite a reader', 'readers', ['Invite a WordPerch reader']),
+  _server('Invite a reader', 'readers', ['Invite a reader']),
   _server('Server name', '', ['Server name']),
   _server('Server update', '', ['Updates']),
   _server('A backup', 'backups', ['Nightly · 1.2 GB']),
@@ -677,6 +708,7 @@ final phonePages = <PhonePage>[
     (t) => t.panel(ReaderPermissions(t.api, 'user', 'A reader')),
   ),
   PhonePage('Sign in', (_) async {}, signedOut: true),
+  PhonePage('Help signing in', (t) => t.tap('Can’t sign in?'), signedOut: true),
   PhonePage('Setup', (_) async {}, signedOut: true, path: const ['setup']),
   PhonePage('Welcome', (_) async {}, welcomed: false),
   PhonePage('No library yet', (_) async {}, state: 'independent'),
@@ -698,11 +730,12 @@ const unopened = <String, String>{
   'CustomPluginsPage': _wide,
   'DeviceAccountRow': _device,
   'HomeSettings': _wide,
+  'PerchAddressHelp':
+      'Shown before a server is chosen. perch_server_test.dart opens it',
   'ReadingSettingsPage': _wide,
   'SavedSettings': _device,
   'SettingsFrame': _wide,
   'VoiceSettings': _wide,
   '_ArrangeTabs': _wide,
   '_Detail': _wide,
-  '_KeyDialog': _wide,
 };

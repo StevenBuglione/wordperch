@@ -1171,16 +1171,16 @@ async def display_check(browser, model, display, args, limit):
                         for step, _, _ in model["accessReview"]:
                             name = f"phone-signin-{step}"
                             state = await sample_step(page, "accessReview/" + step, name, args.output)
-                            if step in ("owner", "reader"):
+                            form = step in ("reject", "invited", "reader")
+                            if step != "help":
                                 await page.wait_for_function(
-                                    """async owner => {
+                                    """async form => {
                                         const keys = JSON.parse(await wpStudio('probe')).controls;
-                                        return keys.includes('Back') === owner &&
-                                               keys.includes('Sign in') !== owner;
-                                    }""", arg=step == "owner", timeout=4000, polling=80)
+                                        return keys.includes('Sign in') === form &&
+                                               keys.includes('Back') !== form;
+                                    }""", arg=form, timeout=4000, polling=80)
                                 state = await command(page, "probe")
-                            assert ("@input" in state["controls"]) == (step != "owner"), state
-                            assert ("Sign in" in state["controls"]) == (step != "owner"), state
+                                assert "@input" in state["controls"], state
                             assert "Account" not in state["controls"], state
                             await capture(page, name, args)
                     if scene == "talk" and args.motion and tablet_layout:

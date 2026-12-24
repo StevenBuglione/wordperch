@@ -50,7 +50,7 @@ def saved_study(*, with_position=False, keep_place=True):
         try:
             demo.wait_for_server(wp, process)
             wp.request("setup/claim", body=dict(code=owner, name="Synthetic"), status=201)
-            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            _, reader = wp.join("reader")
             book, started = seed(tmp / "db", wp, reader)
             check_profile_guard(wp, book, reader)
             if with_position:
@@ -208,7 +208,9 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         capture(f"{sizes[0][0]}-source")
         check_picker()
         writes = []
-        page.on("request", lambda r: writes.append(r) if r.method == "POST" else None)
+        # The app reports how it is running in the background, at a time of its own.
+        reports = wp.origin + "/api/v2/me/diagnostics/reports"
+        page.on("request", lambda r: writes.append(r) if r.method == "POST" and r.url != reports else None)
 
         def asked():
             """Every request about an answer since the explanation, by its last part."""
@@ -321,7 +323,7 @@ def check_book_privacy(page, wp, reader, book, capture):
     lookup = f"me/intelligence?book={book}"
     person = wp.request("me", session=reader)[0]["id"]
     # A second session changes the policy before the first tab taps its switch.
-    _, peer = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+    _, peer = wp.sign_in()
     changes = []
     page.on("request", lambda r: changes.append(r) if r.method == "PUT" and r.url.endswith(path) else None)
 
@@ -457,7 +459,7 @@ def run(out, webkit, citation_only=False):
     from playwright.sync_api import sync_playwright
 
     with saved_study(with_position=citation_only) as (wp, _, _, _), sync_playwright() as p:
-        _, peer = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+        _, peer = wp.sign_in()
         browser = p.webkit.launch() if webkit else p.chromium.launch(
             executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
             args=["--disable-background-networking", "--enable-unsafe-swiftshader"])

@@ -211,7 +211,9 @@ async fn kavita_books_stay_open_and_a_rejected_key_no_longer_signs_the_phone_out
     let db = &home.house.db;
     let sources = || {
         let grant = local::profile(db, Some(token), now()).unwrap();
-        reader::sources(db, &grant, now()).unwrap()
+        let all = reader::sources(db, &grant, now()).unwrap();
+        assert_eq!(reader::source_for(db, &grant, now()).unwrap(), all.first().cloned());
+        all
     };
     assert_eq!(sources(), ["c1"]);
     assert_eq!(home.start(&home.phone, wanted(PASSWORD)).await.status, 200);
@@ -221,6 +223,7 @@ async fn kavita_books_stay_open_and_a_rejected_key_no_longer_signs_the_phone_out
     let linked = upstream::of_grant(&tx, &grant).unwrap();
     upstream::key_rejected(&tx, &linked, now()).unwrap();
     tx.commit().unwrap();
+    assert_eq!(sources(), Vec::<String>::new());
     let me = home.house.call("GET", "me", &home.phone, Value::Null).await;
     assert_eq!((me.status, &me.body["libraryAvailable"]), (200, &json!(false)));
     assert_eq!(home.access(&home.phone).await["trusted"], true);

@@ -3,6 +3,44 @@ use crate::types as t;
 
 pub(super) const PATHS: &[PathItem] = &[
     PathItem {
+        path: "/api/v2/me/password",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "choosePassword",
+            summary: Some("Choose a new WordPerch password, keep this device signed in and sign the others out"),
+            description: None,
+            public: false,
+            parameters: &[],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::NewPasswordRequest>(),
+                }],
+            }),
+            responses: &[
+                reply(
+                    "200",
+                    "The new recovery code; the earlier one stops working",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::AccountRecoveryCode>(),
+                    }],
+                ),
+                error("401"),
+                error("403"),
+                error("409"),
+                error("413"),
+                error("415"),
+                error("422"),
+                error("429"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/admin/account-invitations",
         parameters: &[],
         operations: &[Operation {
@@ -62,6 +100,45 @@ pub(super) const PATHS: &[PathItem] = &[
                 reply(
                     "200",
                     "Enroll a reader and issue a private recovery code and session cookie",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::AccountRecoveryCode>(),
+                    }],
+                ),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("409"),
+                error("413"),
+                error("415"),
+                error("422"),
+                error("429"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
+        path: "/api/v2/me/account",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "finishAccount",
+            summary: Some("Give the signed-in reader a WordPerch username, password and recovery code"),
+            description: None,
+            public: false,
+            parameters: &[],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::AccountFinish>(),
+                }],
+            }),
+            responses: &[
+                reply(
+                    "200",
+                    "Give the signed-in reader a WordPerch username, password and recovery code",
                     &[Media {
                         media_type: "application/json",
                         schema: Schema::of::<t::AccountRecoveryCode>(),
@@ -360,44 +437,6 @@ pub(super) const PATHS: &[PathItem] = &[
         }],
     },
     PathItem {
-        path: "/api/v2/auth/kavita",
-        parameters: &[],
-        operations: &[Operation {
-            method: Method::Post,
-            id: "signInKavita",
-            summary: None,
-            description: None,
-            public: false,
-            parameters: &[],
-            body: Some(Body {
-                required: true,
-                content: &[Media {
-                    media_type: "application/json",
-                    schema: Schema::of::<t::SignInRequest>(),
-                }],
-            }),
-            responses: &[
-                reply(
-                    "200",
-                    "Reader profile and HttpOnly session cookie",
-                    &[Media {
-                        media_type: "application/json",
-                        schema: Schema::of::<t::Reader>(),
-                    }],
-                ),
-                error("401"),
-                error("403"),
-                error("409"),
-                error("413"),
-                error("415"),
-                error("422"),
-                error("429"),
-                error("503"),
-            ],
-            display: Display::No,
-        }],
-    },
-    PathItem {
         path: "/api/v2/auth/logout",
         parameters: &[],
         operations: &[Operation {
@@ -425,7 +464,7 @@ pub(super) const PATHS: &[PathItem] = &[
             body: None,
             responses: &[reply(
                 "200",
-                "The sign-in methods this server offers: Kavita always, and the owner's identity provider when configured",
+                "How to open a WordPerch account here: its own sign-in always, and the owner's identity provider when configured",
                 &[Media {
                     media_type: "application/json",
                     schema: Schema::of::<t::SignInMethods>(),

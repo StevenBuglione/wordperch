@@ -226,17 +226,6 @@ pub fn activate(tx: &Transaction<'_>, token: &str, id: &str, now: i64) -> Result
 }
 
 fn retire(db: &Connection, source: &str) -> rusqlite::Result<()> {
-    db.execute(
-        "DELETE FROM reader_session WHERE verifier NOT IN (SELECT verifier FROM account_session) AND reader_id IN (SELECT id FROM library_reader WHERE connection_id=?)",
-        [source],
-    )?;
-    db.execute("DELETE FROM reader_invitation WHERE connection_id=?", [source])?;
-    for table in ["display_device", "display_pairing"] {
-        db.execute(
-            &format!("DELETE FROM {table} WHERE principal_id IN (SELECT id FROM library_reader WHERE connection_id=?)"),
-            [source],
-        )?;
-    }
     db.execute("UPDATE library_reader SET active=0 WHERE connection_id=?", [source])?;
     Ok(())
 }

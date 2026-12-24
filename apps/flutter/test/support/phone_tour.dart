@@ -161,7 +161,12 @@ class PhoneTour {
     }
 
     await storage.isolate(
-      () => runZoned(visit, zoneValues: {Biometrics: SampleFace()}),
+      () => runZoned(
+        visit,
+        zoneValues: {
+          Biometrics: SampleFace(known: state == 'facePhone' ? 'k' * 43 : null),
+        },
+      ),
     );
   }
 

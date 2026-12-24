@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+import '../data/access.dart';
 import '../data/api.dart';
 import '../data/native_session.dart';
 import '../data/reader_link.dart';
@@ -13,11 +14,39 @@ import '../domain/setup_plan.dart';
 
 typedef Destination = ({Uri server, String? invitation, String? setupCode});
 
+String typedAddress(String input) {
+  final tidy = input
+      .replaceAll(RegExp('[\u200b-\u200d\u2060\ufeff]'), '')
+      .trim()
+      .replaceAllMapped(RegExp(r'\s*([.:/])\s*'), (part) => part[1]!);
+  if (tidy.isEmpty || tidy.startsWith('/')) return tidy;
+  final whole = tidy.contains('://') ? tidy : 'https://$tidy';
+  final uri = Uri.tryParse(whole);
+  if (uri == null) return whole;
+  final route = Uri.tryParse(uri.fragment);
+  final asked = route?.queryParameters.keys ?? const <String>[];
+  final special = asked.contains('invite') || asked.contains('code');
+  final parts = uri.pathSegments;
+  final reader = parts.indexOf('reader');
+  if (special || !uri.hasFragment && reader < 0) return whole;
+  return Uri(
+    scheme: uri.scheme,
+    userInfo: uri.userInfo,
+    host: uri.host,
+    port: uri.hasPort ? uri.port : null,
+    pathSegments: reader < 0 ? parts : [...parts.take(reader), 'reader', ''],
+  ).toString();
+}
+
 Destination enteredDestination(
-  String input, {
+  String entry, {
   required bool tv,
   required Installations installations,
 }) {
+  if (entry.contains(r'\')) {
+    throw const FormatException('Invalid server address');
+  }
+  final input = tv ? entry : typedAddress(entry);
   final uri = Uri.tryParse(input.trim());
   if (uri == null || !uri.hasFragment) {
     return (
@@ -53,6 +82,58 @@ Destination enteredDestination(
     invitation: code,
     setupCode: null,
   );
+}
+
+typedef ScannedCode = ({Destination? destination, bool insecure});
+
+const _longestCode = 2048;
+
+ScannedCode scannedCode(String text, {required Installations installations}) {
+  const refused = (destination: null, insecure: false);
+  final input = text.trim();
+  if (input.isEmpty ||
+      input.length > _longestCode ||
+      RegExp(r'[^\x21-\x7e]|[@%\\]').hasMatch(input)) {
+    return refused;
+  }
+  final uri = Uri.tryParse(input);
+  if (uri == null ||
+      uri.host.isEmpty ||
+      uri.hasQuery ||
+      !const {'http', 'https'}.contains(uri.scheme) ||
+      !RegExp(r'/reader/?$').hasMatch(uri.path)) {
+    return refused;
+  }
+  if (uri.scheme == 'http') return (destination: null, insecure: true);
+  final route = Uri.tryParse(uri.fragment);
+  if (route == null ||
+      route.hasScheme ||
+      route.hasAuthority ||
+      route.hasFragment ||
+      uri.fragment.isNotEmpty && !uri.fragment.startsWith('/')) {
+    return refused;
+  }
+  final asked = route.queryParametersAll;
+  if (route.hasQuery) {
+    final expected = switch (route.path) {
+      '/setup' => 'code',
+      '/join' => 'invite',
+      _ => null,
+    };
+    if (asked.length != 1 || asked[expected]?.length != 1) return refused;
+  }
+  try {
+    return (
+      destination: enteredDestination(
+        route.hasQuery ? input : uri.removeFragment().toString(),
+        tv: false,
+        installations: installations,
+      ),
+      insecure: false,
+    );
+  } on FormatException {
+    return refused;
+  }
 }
 
 Uri enteredServer(
@@ -104,21 +185,34 @@ Uri normalizeServer(
   return server.replace(pathSegments: path);
 }
 
-Future<String?> setupLink(Uri address, http.Client transport) async {
+Future<String?> serverNamed(Uri address, http.Client transport) async {
+  final probe = Api(address, client: transport);
+  try {
+    return await libraryName(probe);
+  } on Object catch (_) {
+    return null;
+  } finally {
+    probe.close();
+  }
+}
+
+enum ServerState { fresh, unfinished, ready }
+
+Future<ServerState> serverState(Uri address, http.Client transport) async {
   final probe = Api(address, client: transport);
   try {
     final state = (await probe.get(Operation.setupStatus))['state'];
-    if (state != 'owner_exists' && state != 'claim_required') {
+    if (state == 'claim_required') return ServerState.fresh;
+    if (state != 'owner_exists') {
       throw const ApiFailure(502, 'invalid_response');
     }
-    if (state == 'owner_exists') {
-      final caps = await probe.get(Operation.capabilities);
-      if (caps['apiMajor'] != 2 || caps['libraryConfigured'] is! bool) {
-        throw const ApiFailure(502, 'invalid_response');
-      }
-      if (caps['libraryConfigured'] == true) return null;
+    final caps = await probe.get(Operation.capabilities);
+    if (caps['apiMajor'] != 2 || caps['libraryConfigured'] is! bool) {
+      throw const ApiFailure(502, 'invalid_response');
     }
-    return readerLink(probe, fragment: '/setup').toString();
+    return caps['libraryConfigured'] == true
+        ? ServerState.ready
+        : ServerState.unfinished;
   } finally {
     probe.close();
   }

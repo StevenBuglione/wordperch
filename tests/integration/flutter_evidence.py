@@ -182,7 +182,7 @@ def verify():
         try:
             demo.wait_for_server(wp, process)
             wp.request("setup/claim", body=dict(code=code, name="Synthetic"), status=201)
-            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            _, reader = wp.join("reader")
             book = demo.synthetic_reading(tmp / "db", in_context=True, open_book=lambda key:
                                           wp.request(f"books/{key}/prepare", method="POST", session=reader)[0])
             notes = wp.request("notebook", session=reader)[0]["notes"]

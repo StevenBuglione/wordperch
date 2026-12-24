@@ -42,20 +42,26 @@ admin_trust::trait AdminTrust< D : Db >::fn redeemer (db : & D :: Conn , token :
 admin_trust::trait AdminTrust< D : Db >::fn trusted (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Vec < Trusted > , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn unlink (tx : & D :: Tx < '_ > , now : i64) -> Result < () , D :: Failure >
 admin_trust::trait AdminTrust< D : Db >::fn waiting (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Vec < Waiting > , D :: Failure >
-contract::devices::fn a_device_is_listed_renamed_and_signed_out_by_its_reader < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Devices < D > + OidcSignIn < D > ,
-contract::devices::fn only_the_linked_reader_can_ask_a_trusted_device < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : AdminTrust < D > + Devices < D > + OidcSignIn < D > ,
-contract::oidc::fn a_due_sign_in_is_confirmed_or_rejected < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : ProviderSessions < D > + OidcSignIn < D > + Reader < D > + Owner < D > ,
+attempts::# [derive (Default)] pub struct Attempts (Mutex < HashMap < [u8 ; 32] , Tried > >) ;
+attempts::impl Attempts : fmt :: Debug
+attempts::impl Attempts::fn begin (& self , session : [u8 ; 32] , now : i64) -> bool
+attempts::impl Attempts::fn fmt (& self , f : & mut fmt :: Formatter < '_ >) -> fmt :: Result
+attempts::impl Attempts::fn proved (& self , session : & [u8 ; 32])
+contract::const CODE: & str
+contract::devices::fn a_device_is_listed_renamed_and_signed_out_by_its_reader < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Devices < D > + OutsideIdentity < D > ,
+contract::devices::fn only_the_linked_reader_can_ask_a_trusted_device < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : AdminTrust < D > + Devices < D > + OutsideIdentity < D > + Owner < D > ,
+contract::oidc::fn a_due_sign_in_is_confirmed_or_rejected < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : ProviderSessions < D > + OutsideIdentity < D > + Reader < D > ,
 contract::oidc::fn a_pending_sign_in_is_taken_once_with_its_binding < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : OidcSignIn < D > ,
-contract::oidc::fn a_provider_identity_links_to_one_reader < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : OidcSignIn < D > + OwnerReaders < D > ,
-contract::oidc::fn a_provider_logout_ends_its_sign_ins < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : ProviderSessions < D > + OidcSignIn < D > + Reader < D > ,
+contract::oidc::fn a_provider_identity_opens_only_the_account_it_was_linked_to < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : OutsideIdentity < D > + OwnerReaders < D > ,
+contract::oidc::fn a_provider_logout_ends_its_sign_ins < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : ProviderSessions < D > + OutsideIdentity < D > + Reader < D > ,
 contract::oidc::fn provider_settings_round_trip_through_check_and_save < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Identity < D > ,
 contract::permissions::fn a_vault_secret_is_replaced_only_from_the_expected_value < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Vault < D > ,
 contract::permissions::fn permissions_come_from_groups_until_the_owner_sets_them < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Permissions < D > + Identity < D > ,
-contract::permissions::fn the_owner_lists_readers_and_their_sign_in_emails < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : OwnerReaders < D > + OidcSignIn < D > ,
+contract::permissions::fn the_owner_lists_every_reader < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : OwnerReaders < D > + OutsideIdentity < D > ,
 contract::sessions::fn a_key_grant_has_no_session_digest < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Reader < D > + Keys < D > ,
 contract::sessions::fn a_key_is_created_used_and_revoked < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Keys < D > + Common < D > ,
-contract::sessions::fn a_reader_session_grants_its_reader_until_sign_out < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Reader < D > + OidcSignIn < D > ,
-contract::sessions::fn an_invitation_needs_an_owner_session < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Invitations < D > + Owner < D > + OidcSignIn < D > + Common < D > + crate :: local :: Local < D > ,
+contract::sessions::fn a_reader_session_grants_its_reader_until_sign_out < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Reader < D > + OutsideIdentity < D > ,
+contract::sessions::fn an_invitation_needs_an_owner_session < 'c , D , A > (tx : & D :: Tx < 'c >) -> Result < () , String > where D : Db , D :: Tx < 'c > : Deref < Target = D :: Conn > , D :: Failure : Debug , A : Owner < D > + Common < D > + Local < D > ,
 devices::# [derive (Debug , Clone , Copy , Default)] pub struct Agent < 'a > { pub kind : Option < & 'a str > , pub name : Option < & 'a str > , pub user_agent : Option < & 'a str > , }
 devices::# [derive (Debug , Clone , Copy , PartialEq , Eq , Default)] pub enum Kind { # [default] Unknown , Phone , Tablet , Browser , Tv , }
 devices::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Session { SignedIn , SignedOut , SignedOutRemotely , }
@@ -108,13 +114,12 @@ household::trait Household< D : Db >::fn set_setting (db : & D :: Conn , name : 
 household::trait Household< D : Db >::fn setting (db : & D :: Conn , name : & str) -> Result < Option < String > , D :: Failure >
 identity::# [derive (Clone , PartialEq , Eq)] pub struct OidcSettings { pub issuer : String , pub client_id : String , pub client_secret : Option < String > , pub name : String , pub redirect_uri : String , pub scopes : Vec < String > , pub role_claim : String , pub reader_roles : Vec < String > , pub admin_roles : Vec < String > , pub allow_http : bool , pub check_seconds : i64 , pub confirmed_seconds : i64 , }
 identity::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct ServerUri < 'a > { pub scheme : & 'a str , pub host : & 'a str , pub port : Option < & 'a str > , pub rest : & 'a str , }
-identity::# [derive (Debug , Clone , Default)] pub struct Environment { pub provider : Option < OidcSettings > , pub callback_base : String , pub allow_http : bool , pub password_forced : bool , }
+identity::# [derive (Debug , Clone , Default)] pub struct Environment { pub provider : Option < OidcSettings > , pub callback_base : String , pub allow_http : bool , }
 identity::# [derive (Debug , Clone , PartialEq , Eq)] # [expect (clippy :: struct_excessive_bools , reason = "the wire format's own fields")] pub struct GroupPermission { pub group : String , pub libraries : Option < Vec < String > > , pub download : bool , pub upload : bool , pub metadata : bool , pub intelligence : bool , }
 identity::# [derive (Debug , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Change { pub issuer : String , pub client_id : String , # [serde (default)] pub client_secret : Option < String > , pub name : String , # [serde (default = "groups_claim")] pub role_claim : String , # [serde (default)] pub admin_groups : Vec < String > , # [serde (default)] pub reader_groups : Vec < String > , }
 identity::# [derive (Debug , Deserialize)] # [serde (deny_unknown_fields)] # [expect (clippy :: struct_excessive_bools , reason = "the wire format's own fields")] pub struct GroupPermissionInput { pub group : String , # [serde (default)] pub libraries : Option < Vec < ProviderIdInput > > , # [serde (default = "yes")] pub download : bool , # [serde (default = "yes")] pub upload : bool , # [serde (default = "yes")] pub metadata : bool , # [serde (default = "yes")] pub intelligence : bool , }
-identity::# [derive (Debug , Deserialize)] # [serde (deny_unknown_fields)] pub struct PasswordChange { pub on : bool , }
 identity::# [derive (Debug , PartialEq , Eq)] pub enum SecretChange { Keep , Remove , Set , }
-identity::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Setup { pub source : Option < & 'static str > , pub issuer : Option < String > , pub client_id : Option < String > , pub name : Option < String > , pub has_secret : bool , pub role_claim : String , pub admin_groups : Vec < String > , pub reader_groups : Vec < String > , pub redirect_uri : String , pub logout_uri : String , pub password_sign_in : bool , pub password_sign_in_forced : bool , pub groups : Vec < GroupPermission > , }
+identity::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Setup { pub source : Option < & 'static str > , pub issuer : Option < String > , pub client_id : Option < String > , pub name : Option < String > , pub has_secret : bool , pub role_claim : String , pub admin_groups : Vec < String > , pub reader_groups : Vec < String > , pub redirect_uri : String , pub logout_uri : String , pub groups : Vec < GroupPermission > , }
 identity::# [derive (Debug)] pub struct Checked { pub settings : OidcSettings , pub secret : SecretChange , pub admin_groups : Vec < String > , pub reader_groups : Vec < String > , }
 identity::# [derive (Debug)] pub struct ProviderIdInput (pub String) ;
 identity::const CHECK_SECONDS: i64
@@ -145,18 +150,11 @@ identity::trait Identity< D : Db >
 identity::trait Identity< D : Db >::fn apply_groups (db : & D :: Tx < '_ > , principal : & str , groups : & [String] , now : i64) -> Result < () , D :: Failure >
 identity::trait Identity< D : Db >::fn check (db : & D :: Conn , env : & Environment , key : Option < & Aead > , change : Change ,) -> Result < Result < Checked , & 'static str > , D :: Failure >
 identity::trait Identity< D : Db >::fn groups_valid (groups : & [GroupPermission]) -> bool
-identity::trait Identity< D : Db >::fn normal_email (raw : & str) -> Option < String >
-identity::trait Identity< D : Db >::fn password_sign_in (db : & D :: Conn , env : & Environment , key : Option < & Aead >) -> Result < bool , D :: Failure >
 identity::trait Identity< D : Db >::fn provider (db : & D :: Conn , env : & Environment , key : Option < & Aead >) -> Result < Option < OidcSettings > , D :: Failure >
 identity::trait Identity< D : Db >::fn remove (db : & D :: Tx < '_ > , env : & Environment) -> Result < Result < () , & 'static str > , D :: Failure >
 identity::trait Identity< D : Db >::fn replace_groups (db : & D :: Tx < '_ > , groups : & [GroupPermission] , now : i64) -> Result < () , D :: Failure >
 identity::trait Identity< D : Db >::fn save (db : & D :: Tx < '_ > , checked : & Checked , sealed : Option < & [u8] > , now : i64) -> Result < () , D :: Failure >
-identity::trait Identity< D : Db >::fn set_password_sign_in (db : & D :: Tx < '_ > , env : & Environment , key : Option < & Aead > , on : bool ,) -> Result < Result < () , & 'static str > , D :: Failure >
 identity::trait Identity< D : Db >::fn setup (db : & D :: Conn , env : & Environment , key : Option < & Aead >) -> Result < Setup , D :: Failure >
-invitations::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Invitation { pub code : String , pub expires_at : i64 , }
-invitations::trait Invitations< D : Db >
-invitations::trait Invitations< D : Db >::fn invite (tx : & D :: Tx < '_ > , owner_session : Option < & str > , connection : & str , name : & str , now : i64 ,) -> Result < Invitation , D :: Failure >
-kavita::# [derive (Debug , Clone , Copy)] pub struct Admission < 'a > { pub invitation : Option < & 'a str > , pub owner : bool , pub open : bool , }
 kavita::# [derive (Debug , Clone)] pub struct Account < 'a > { pub id : & 'a str , pub name : & 'a str , pub created : & 'a str , }
 kavita::impl VerifiedLink < '_ > : std :: fmt :: Debug
 kavita::impl VerifiedLink < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
@@ -166,7 +164,6 @@ kavita::trait Kavita< D : Db >::fn attach (tx : & D :: Tx < '_ > , aead : & Aead
 kavita::trait Kavita< D : Db >::fn move_keys_into_vault (tx : & D :: Tx < '_ > , aead : & Aead , now : i64) -> Result < usize , D :: Failure >
 kavita::trait Kavita< D : Db >::fn relink (tx : & D :: Tx < '_ > , aead : & Aead , grant : & reader :: Grant , connection : & str , key : & str , now : i64 ,) -> Result < () , D :: Failure >
 kavita::trait Kavita< D : Db >::fn same_account (linked : & crate :: upstream :: Linked , account : & Account < '_ >) -> bool
-kavita::trait Kavita< D : Db >::fn sign_in (tx : & D :: Tx < '_ > , aead : & Aead , key : & str , account : & Account < '_ > , admission : Admission < '_ > , now : i64 ,) -> Result < String , D :: Failure >
 kavita::trait Kavita< D : Db >::fn unlink (tx : & D :: Tx < '_ > , principal : & str , handle : & str , now : i64) -> Result < () , D :: Failure >
 keys::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Access { pub id : String , pub principal : Option < String > , pub scopes : Vec < String > , pub libraries : Option < Vec < String > > , }
 keys::# [derive (Debug , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Input { pub label : String , pub scopes : Vec < String > , # [serde (default)] pub libraries : Option < Vec < String > > , # [serde (default)] pub expires_in_days : Option < i32 > , }
@@ -186,23 +183,40 @@ keys::trait Keys< D : Db >::fn log_use (db : & D :: Conn , access : & Access , m
 keys::trait Keys< D : Db >::fn revoke (db : & D :: Tx < '_ > , principal : Option < & str > , id : & str , now : i64) -> Result < () , D :: Failure >
 keys::trait Keys< D : Db >::fn scope_for (method : & str , path : & str) -> Option < & 'static str >
 keys::trait Keys< D : Db >::fn token_shaped (token : & str) -> bool
+local::# [derive (Clone , Copy)] pub enum OwnProof < 'a > { Password (& 'a str) , TrustedDevice (& 'a str) , }
 local::# [derive (Clone , Copy)] pub struct Enrollment < 'a > { pub username : & 'a str , pub password : & 'a str , pub invitation : & 'a str , pub reader_session : Option < & 'a str > , }
+local::# [derive (Clone , Copy)] pub struct NewAccount < 'a > { pub token : & 'a str , pub username : & 'a str , pub password : & 'a str , }
+local::# [derive (Clone , Copy)] pub struct NewPassword < 'a > { pub token : & 'a str , pub proof : OwnProof < 'a > , pub password : & 'a str , }
+local::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Way { Passkey , Outside , }
+local::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Invitation { pub code : String , pub username : String , pub expires_at : i64 , }
 local::impl Enrolled : std :: fmt :: Debug
 local::impl Enrolled::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 local::impl Enrollment < '_ > : std :: fmt :: Debug
 local::impl Enrollment < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+local::impl NewAccount < '_ > : std :: fmt :: Debug
+local::impl NewAccount < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+local::impl NewPassword < '_ > : std :: fmt :: Debug
+local::impl NewPassword < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+local::impl OwnProof < '_ > : std :: fmt :: Debug
+local::impl OwnProof < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+local::impl Renewed : std :: fmt :: Debug
+local::impl Renewed::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 local::pub struct Enrolled { pub token : String , pub recovery_code : String , }
+local::pub struct Renewed { pub principal : String , pub recovery_code : String , pub ended : Vec < [u8 ; 32] > , }
 local::trait Local< D : Db >
+local::trait Local< D : Db >::fn choose_password (store : & D :: Store , request : NewPassword < '_ > , now : i64) -> Result < Renewed , D :: Failure >
+local::trait Local< D : Db >::fn end_replaced_sessions (tx : & D :: Tx < '_ >) -> Result < usize , D :: Failure >
 local::trait Local< D : Db >::fn enroll (store : & D :: Store , request : Enrollment < '_ > , now : i64) -> Result < Enrolled , D :: Failure >
 local::trait Local< D : Db >::fn enrolled (db : & D :: Conn , reader : & str) -> Result < bool , D :: Failure >
-local::trait Local< D : Db >::fn invite (tx : & D :: Tx < '_ > , owner : Option < & str > , username : & str , reader : Option < & str > , now : i64 ,) -> Result < Invitation , D :: Failure >
+local::trait Local< D : Db >::fn finish (store : & D :: Store , request : NewAccount < '_ > , now : i64) -> Result < String , D :: Failure >
+local::trait Local< D : Db >::fn invite (tx : & D :: Tx < '_ > , owner : Option < & str > , username : Option < & str > , reader : Option < & str > , now : i64 ,) -> Result < Invitation , D :: Failure >
 local::trait Local< D : Db >::fn login (store : & D :: Store , username : & str , password : & str , now : i64) -> Result < String , D :: Failure >
 local::trait Local< D : Db >::fn profile (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Grant , D :: Failure >
 local::trait Local< D : Db >::fn recover (store : & D :: Store , username : & str , code : & str , password : & str , now : i64) -> Result < String , D :: Failure >
 local::trait Local< D : Db >::fn revoke (tx : & D :: Tx < '_ > , token : & str , now : i64) -> Result < String , D :: Failure >
 local::trait Local< D : Db >::fn username (db : & D :: Conn , reader : & str) -> Result < Option < String > , D :: Failure >
 macro accounts_contract
-oidc::# [derive (Clone , PartialEq , Eq)] pub struct Identity { pub issuer : String , pub subject : String , pub role : Option < & 'static str > , pub sid : Option < String > , pub refresh_token : Option < String > , pub email : Option < String > , pub groups : Vec < String > , }
+oidc::# [derive (Clone , PartialEq , Eq)] pub struct Identity { pub issuer : String , pub subject : String , pub role : Option < & 'static str > , pub sid : Option < String > , pub refresh_token : Option < String > , pub groups : Vec < String > , }
 oidc::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Failure (pub & 'static str) ;
 oidc::# [derive (Debug)] pub enum Refresh { Rejected , Unavailable , Renewed { refresh_token : Option < String > , claims : Option < Object > , } , }
 oidc::# [derive (Debug)] pub struct Authorization { pub url : String , pub state : String , pub nonce : String , pub code_verifier : String , }
@@ -224,14 +238,17 @@ oidc_sign_in::# [derive (Debug , Clone , Copy)] pub struct Started < 'a > { pub 
 oidc_sign_in::# [derive (Debug)] pub struct Pending { pub code_verifier : String , pub nonce : String , pub principal : Option < String > , }
 oidc_sign_in::const PENDING_SECONDS: i64
 oidc_sign_in::trait OidcSignIn< D : Db >
-oidc_sign_in::trait OidcSignIn< D : Db >::fn link (db : & D :: Tx < '_ > , principal : & str , identity : & Identity , role : & str , now : i64) -> Result < bool , D :: Failure >
-oidc_sign_in::trait OidcSignIn< D : Db >::fn link_of (db : & D :: Conn , principal : & str , issuer : & str) -> Result < Option < (i64 , Option < i64 >) > , D :: Failure >
-oidc_sign_in::trait OidcSignIn< D : Db >::fn owner_session (db : & D :: Tx < '_ > , now : i64) -> Result < Option < String > , D :: Failure >
-oidc_sign_in::trait OidcSignIn< D : Db >::fn reader_for (db : & D :: Tx < '_ > , identity : & Identity , role : & str , now : i64) -> Result < Option < String > , D :: Failure >
-oidc_sign_in::trait OidcSignIn< D : Db >::fn reader_session (db : & D :: Tx < '_ > , principal : & str , now : i64) -> Result < String , D :: Failure >
 oidc_sign_in::trait OidcSignIn< D : Db >::fn start (db : & D :: Tx < '_ > , started : Started < '_ > , now : i64) -> Result < () , D :: Failure >
 oidc_sign_in::trait OidcSignIn< D : Db >::fn take (db : & D :: Tx < '_ > , state : & str , binding : Option < & str > , now : i64) -> Result < Option < Pending > , D :: Failure >
-oidc_sign_in::trait OidcSignIn< D : Db >::fn unlink (db : & D :: Tx < '_ > , principal : & str) -> Result < () , D :: Failure >
+outside::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Linking { Linked , InUse , AccountNeeded , }
+outside::impl Opening : std :: fmt :: Debug
+outside::impl Opening::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+outside::pub enum Opening { Opened { principal : String , token : String } , NotLinked , AccountNeeded , }
+outside::trait OutsideIdentity< D : Db >
+outside::trait OutsideIdentity< D : Db >::fn link (db : & D :: Tx < '_ > , principal : & str , identity : & Identity , role : & str , now : i64) -> Result < Linking , D :: Failure >
+outside::trait OutsideIdentity< D : Db >::fn link_of (db : & D :: Conn , principal : & str , issuer : & str) -> Result < Option < (i64 , Option < i64 >) > , D :: Failure >
+outside::trait OutsideIdentity< D : Db >::fn open (db : & D :: Tx < '_ > , identity : & Identity , role : & str , now : i64) -> Result < Opening , D :: Failure >
+outside::trait OutsideIdentity< D : Db >::fn unlink (db : & D :: Tx < '_ > , principal : & str) -> Result < () , D :: Failure >
 owner::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub enum Stay { # [default] Brief , Remembered , }
 owner::# [derive (Debug , PartialEq , Eq)] pub enum Claim { Success (String) , Invalid , Unavailable , RateLimited , }
 owner::const REMEMBERED_SESSION_SECONDS: i64
@@ -253,8 +270,6 @@ owner_readers::trait OwnerReaders< D : Db >::fn last_groups (db : & D :: Conn , 
 owner_readers::trait OwnerReaders< D : Db >::fn list (db : & D :: Conn , now : i64) -> Result < Readers , D :: Failure >
 owner_readers::trait OwnerReaders< D : Db >::fn name (db : & D :: Conn , id : & str) -> Result < Option < String > , D :: Failure >
 owner_readers::trait OwnerReaders< D : Db >::fn oidc_linked (db : & D :: Conn , id : & str) -> Result < bool , D :: Failure >
-owner_readers::trait OwnerReaders< D : Db >::fn set_sign_in_email (tx : & D :: Tx < '_ > , id : & str , email : Option < & str > , now : i64) -> Result < bool , D :: Failure >
-owner_readers::trait OwnerReaders< D : Db >::fn sign_in_email (db : & D :: Conn , id : & str) -> Result < Option < String > , D :: Failure >
 passkeys::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Confirmed { pub principal : String , pub session : [u8 ; 32] , }
 passkeys::impl Ceremony : Debug
 passkeys::impl Ceremony::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
@@ -282,7 +297,7 @@ permissions::trait Permissions< D : Db >::fn read (db : & D :: Conn , principal 
 permissions::trait Permissions< D : Db >::fn read_stored (db : & D :: Conn , principal : & str) -> Result < Stored , D :: Failure >
 permissions::trait Permissions< D : Db >::fn set_by (db : & D :: Conn , principal : & str) -> Result < Option < String > , D :: Failure >
 permissions::trait Permissions< D : Db >::fn write (db : & D :: Conn , principal : & str , permissions : & Stored , now : i64 , set_by : & str) -> Result < () , D :: Failure >
-provider_sessions::# [derive (Debug , Clone , Copy)] pub struct SignIn < 'a > { pub id : & 'a str , pub identity : & 'a Identity , pub role : & 'a str , pub principal : Option < & 'a str > , pub reader_token : Option < & 'a str > , pub owner_token : Option < & 'a str > , pub sealed : Option < & 'a [u8] > , }
+provider_sessions::# [derive (Debug , Clone , Copy)] pub struct SignIn < 'a > { pub id : & 'a str , pub identity : & 'a Identity , pub role : & 'a str , pub principal : & 'a str , pub token : & 'a str , pub sealed : Option < & 'a [u8] > , }
 provider_sessions::# [derive (Debug , Clone)] pub struct Due { pub id : String , pub subject : String , pub role : String , pub sealed : Vec < u8 > , }
 provider_sessions::trait ProviderSessions< D : Db >
 provider_sessions::trait ProviderSessions< D : Db >::fn confirmed (db : & D :: Tx < '_ > , id : & str , role : & str , sealed : Option < & [u8] > , now : i64 , confirmed_seconds : i64 ,) -> Result < () , D :: Failure >
@@ -292,7 +307,7 @@ provider_sessions::trait ProviderSessions< D : Db >::fn record (db : & D :: Tx <
 provider_sessions::trait ProviderSessions< D : Db >::fn rejected (db : & D :: Tx < '_ > , id : & str) -> Result < () , D :: Failure >
 provider_sessions::trait ProviderSessions< D : Db >::fn unrefreshable (db : & D :: Tx < '_ > , id : & str) -> Result < () , D :: Failure >
 reader::# [derive (Debug , Clone)] pub struct Grant { pub id : String , pub name : String , pub digest : [u8 ; 32] , pub fence : Vec < u8 > , pub renew : bool , pub display : bool , pub key : bool , pub key_libraries : Option < Vec < String > > , }
-reader::# [derive (Debug , Serialize)] pub struct Profile { pub id : String , pub name : String , pub role : & 'static str , # [serde (rename = "libraryAvailable" , skip_serializing_if = "Option::is_none")] pub library_available : Option < bool > , # [serde (rename = "wordPerchAccount" , skip_serializing_if = "Option::is_none")] pub word_perch_account : Option < bool > , # [serde (skip_serializing_if = "Option::is_none")] pub username : Option < String > , pub permissions : ReaderPermissions , }
+reader::# [derive (Debug , Serialize)] pub struct Profile { pub id : String , pub name : String , pub role : & 'static str , # [serde (rename = "libraryAvailable" , skip_serializing_if = "Option::is_none")] pub library_available : Option < bool > , # [serde (rename = "wordPerchAccount" , skip_serializing_if = "Option::is_none")] pub word_perch_account : Option < bool > , # [serde (skip_serializing_if = "Option::is_none")] pub username : Option < String > , # [serde (rename = "finishAccount" , skip_serializing_if = "Option::is_none")] pub finish_account : Option < bool > , pub permissions : ReaderPermissions , }
 reader::const COOKIE_SECONDS: i64
 reader::impl Grant::fn session (& self) -> Result < [u8 ; 32] , wordperch_core :: db :: Internal >
 reader::trait Reader< D : Db >

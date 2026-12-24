@@ -12,7 +12,7 @@ from study_home import EXPLANATION, RECAP, saved_study
 
 def check(engine):
     with saved_study(with_position=True) as (wp, *_), engine.launch() as browser:
-        _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+        _, reader = wp.sign_in()
         name, value = reader.split("=", 1)
         screen = dict(width=834, height=1194)
         context = browser.new_context(viewport=screen, screen=screen, service_workers="block",

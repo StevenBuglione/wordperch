@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use wordperch_accounts_api::identity::Identity as _;
-use wordperch_accounts_api::oidc_sign_in::OidcSignIn as _;
+use wordperch_accounts_api::outside::OutsideIdentity as _;
 use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_accounts_api::reader::Reader as _;
@@ -38,7 +38,6 @@ pub(super) enum Route {
     Permissions(String),
     ChangePermissions(String),
     GroupPermissions(String),
-    SignInEmail(String),
     Unlink(String),
 }
 
@@ -54,7 +53,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::GET, "permissions") => Route::Permissions(id),
         (&Method::PUT, "permissions") => Route::ChangePermissions(id),
         (&Method::DELETE, "permissions") => Route::GroupPermissions(id),
-        (&Method::PUT, "sign-in") => Route::SignInEmail(id),
         (&Method::DELETE, "sign-in/oidc") => Route::Unlink(id),
         _ => return None,
     })
@@ -69,7 +67,6 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Permissions(id) => permissions(api, &call.parts, id).await,
         Route::ChangePermissions(id) => change_permissions(api, &mut call, id).await,
         Route::GroupPermissions(id) => group_permissions(api, &call.parts, id).await,
-        Route::SignInEmail(id) => sign_in_email(api, &mut call, id).await,
         Route::Unlink(id) => unlink(api, &call.parts, id).await,
     };
     Ok(finish(Private::After, result))
@@ -276,45 +273,13 @@ async fn group_permissions<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: St
     page(api, id).await
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct EmailInput {
-    #[serde(default)]
-    email: Option<String>,
-}
-
-async fn sign_in_email<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
-    source_owner(api, &call.parts, &id).await?;
-    let input: EmailInput = call.json(1_024, "invalid_email").await?;
-    let email = match input.email.filter(|e| !utf16::is_blank(e)) {
-        None => None,
-        Some(raw) => Some(
-            S::AccountsIdentity::normal_email(&raw)
-                .ok_or_else(|| Stop::Reply(error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_email")))?,
-        ),
-    };
-    let reader = id.clone();
-    let kept = api
-        .db(move |store| {
-            store.write(|tx| {
-                known::<S>(tx, &reader)?;
-                S::AccountsOwnerReaders::set_sign_in_email(tx, &reader, email.as_deref(), now())
-            })
-        })
-        .await?;
-    if !kept {
-        return Err(Stop::Reply(error(StatusCode::CONFLICT, "email_in_use")));
-    }
-    page(api, id).await
-}
-
 async fn unlink<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     source_owner(api, parts, &id).await?;
     let reader = id.clone();
     api.db(move |store| {
         store.write(|tx| {
             known::<S>(tx, &reader)?;
-            S::AccountsOidcSignIn::unlink(tx, &reader)
+            S::AccountsOutside::unlink(tx, &reader)
         })
     })
     .await?;
@@ -336,7 +301,6 @@ struct Page {
     libraries: Vec<Library>,
     libraries_available: bool,
     oidc_linked: bool,
-    sign_in_email: Option<String>,
     set_by: Option<String>,
     groups: Vec<String>,
     usage: wordperch_intelligence_api::usage::Summary,
@@ -346,7 +310,6 @@ struct Facts {
     name: String,
     permissions: ReaderPermissions,
     linked: bool,
-    email: Option<String>,
     set_by: Option<String>,
     groups: Vec<String>,
     usage: wordperch_intelligence_api::usage::Summary,
@@ -361,7 +324,6 @@ async fn page<S: Services>(api: &Arc<Api<S>>, id: String) -> Result<Response, St
                 let name =
                     S::AccountsOwnerReaders::name(db, &reader)?.ok_or(Error::Failure("provider_reader_not_found"))?;
                 let linked = S::AccountsOwnerReaders::oidc_linked(db, &reader)?;
-                let email = S::AccountsOwnerReaders::sign_in_email(db, &reader)?;
                 let set_by = S::AccountsPermissions::set_by(db, &reader)?;
                 let mut groups = S::AccountsOwnerReaders::last_groups(db, &reader)?;
                 groups.sort_by(|a, b| utf16::compare(a, b));
@@ -369,7 +331,6 @@ async fn page<S: Services>(api: &Arc<Api<S>>, id: String) -> Result<Response, St
                     name,
                     permissions: S::AccountsPermissions::read(db, &reader)?,
                     linked,
-                    email,
                     set_by,
                     groups,
                     usage,
@@ -386,7 +347,6 @@ async fn page<S: Services>(api: &Arc<Api<S>>, id: String) -> Result<Response, St
         libraries_available: libraries.is_some(),
         libraries: libraries.unwrap_or_default(),
         oidc_linked: read.linked,
-        sign_in_email: read.email,
         set_by: read.set_by,
         groups: read.groups,
         usage: read.usage,

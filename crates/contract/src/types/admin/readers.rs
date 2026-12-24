@@ -254,10 +254,13 @@ pub struct IdentitySetup {
     pub redirect_uri: String,
     pub logout_uri: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[wire(
+        optional,
+        description = "Always true. It tells an older app that WordPerch sign-in can't be turned off."
+    )]
     pub password_sign_in: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[wire(optional, description = "Always true, for the same older apps")]
     pub password_sign_in_forced: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
@@ -287,31 +290,21 @@ pub struct IdentitySetupChange {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
-pub struct InviteReaderRequest {
-    #[wire(min_length = 1, max_length = 80)]
-    pub upstream_name: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct PasswordSignInChange {
-    pub on: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase")]
 pub struct ReaderInvitation {
     #[wire(pattern = "^[A-Za-z0-9_-]{43}$")]
     pub code: String,
     #[wire(description = "UTC Unix seconds")]
     #[wire(format = "int64")]
     pub expires_at: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, description = "The username the code is for")]
+    pub username: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[wire(
-    description = "What the owner lets a reader do on top of their Kavita account. Omitted fields allow everything; libraries null means every library the Kavita account lists."
+    description = "What the owner lets a reader do on top of what their library account allows. Omitted fields allow everything; libraries null means every library that account lists."
 )]
 pub struct ReaderPermissions {
     #[serde(default)]
@@ -356,10 +349,6 @@ pub struct ReaderPermissionsPage {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub word_perch_account: Option<bool>,
-    #[wire(description = "The email the owner expects this reader to sign in with at the provider")]
-    #[serde(default)]
-    #[wire(optional, nullable)]
-    pub sign_in_email: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(
         optional,
@@ -381,14 +370,6 @@ pub struct ReaderPermissionsPage {
 pub struct ReaderPermissionsPageLibrariesItem {
     pub id: ProviderId,
     pub name: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ReaderSignInEmail {
-    #[serde(default)]
-    #[wire(optional, nullable)]
-    pub email: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

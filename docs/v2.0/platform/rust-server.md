@@ -103,11 +103,12 @@ The boot ID, made at each start, marks which reading leases are live: a lease fr
 
 ## Accounts and sign-in
 
-The storage is `crates/accounts`; the routes are in `crates/http/src/api` (`setup.rs`, `sessions.rs`, `sign_in.rs`, `oidc.rs`, `display.rs`, `keys.rs`, `readers.rs`).
+The storage is `crates/accounts`; the routes are in `crates/http/src/api` (`setup.rs`, `sessions.rs`, `sign_in.rs`, `local.rs`, `oidc.rs`, `display.rs`, `keys.rs`, `readers.rs`).
 
 - **Setup and the owner.** `GET /setup`, `POST /setup/claim`, the setup checklist, recovery, and the owner's readers and their permissions. A reader's permissions are the owner's choice or follow the provider's groups.
-- **Kavita sign-in** (`wordperch-kavita`): `GET /api/Account` and `POST /api/Account/login`, 3 seconds to connect and 8 in all, no redirects and no proxy. HTTPS uses rustls with *ring*. A `WORDPERCH_KAVITA_CA_FILE` bundle is the only trust for an `https` Kavita; without one, Mozilla's roots are used. A reader's Kavita key is kept in their vault (`reader_credential`, sealed with their data key, which the installation key wraps), with an audit row for each change.
-- **OpenID Connect** (`wordperch_accounts::identity`). The provider is the environment's or the one the owner saved. Tokens are checked with *ring* (RSA up to 8192 bits, ECDSA, Ed25519) and the nonce compared in constant time. Once a minute, sessions the provider has ended are ended here too. Password sign-in follows `identity::password_sign_in`.
+- **WordPerch accounts** (`wordperch_accounts::local`, `passkeys`). A password, a passkey or the admin's one-time code opens a reader session, and so does a linked identity. Nothing else does. See [every way in](independent-accounts.md#every-way-in).
+- **Connecting Kavita** (`wordperch-kavita`): `GET /api/Account` and `POST /api/Account/login`, 3 seconds to connect and 8 in all, no redirects and no proxy. HTTPS uses rustls with *ring*. A `WORDPERCH_KAVITA_CA_FILE` bundle is the only trust for an `https` Kavita; without one, Mozilla's roots are used. A reader's Kavita key is kept in their vault (`reader_credential`, sealed with their data key, which the installation key wraps), with an audit row for each change.
+- **OpenID Connect** (`wordperch_accounts::identity`). The provider is the environment's or the one the owner saved. Tokens are checked with *ring* (RSA up to 8192 bits, ECDSA, Ed25519) and the nonce compared in constant time. Once a minute, sessions the provider has ended are ended here too. An identity opens only the account it was linked to (`wordperch_accounts::outside`).
 - **Sessions and TVs.** `GET /me`, sign-out, capabilities, display pairing (five routes), devices. A paired TV acts as its reader under `/api/v2/display`.
 - **API keys.** The owner's and readers' keys (`/admin/keys`, `/me/keys`), with scopes and a use log.
 

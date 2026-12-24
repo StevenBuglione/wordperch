@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
@@ -247,6 +248,7 @@ Future<T?> showGlassPopover<T>(
   required WidgetBuilder builder,
   Rect? fallbackAnchor,
   double horizontalMargin = 0,
+  bool dims = true,
 }) {
   final anchor = context.findRenderObject()! as RenderBox;
   final navigator = Navigator.of(context);
@@ -262,7 +264,9 @@ Future<T?> showGlassPopover<T>(
   return openMenu<T>(
     context,
     dismiss: dismiss,
-    barrier: AccessScope.opaque(context)
+    barrier: !dims
+        ? Colors.transparent
+        : AccessScope.opaque(context)
         ? Colors.black54
         : origin.y > 0
         ? Colors.black12

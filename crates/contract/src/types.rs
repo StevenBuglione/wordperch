@@ -46,32 +46,31 @@ pub use admin::{
     BackupStorageSaved, ContainerEngine, ContainerEngineKind, CopyFetch, CopyProblem, CopyProgress, CuratorGrant,
     CuratorGrantUpdate, EgressRefusalView, EgressView, EgressViewState, FeedbackChange, FeedbackChangeState,
     FeedbackList, FeedbackReply, GroupPermission, HarnessCheck, HarnessCheckOutcome, HarnessInstall,
-    HarnessInstallPhase, HarnessReadiness, HarnessReadinessState, IdentitySetup, IdentitySetupChange,
-    InviteReaderRequest, LibraryChange, LibraryConfiguration, LibraryConfigured, LibraryKind, LibraryOrder,
-    LocalProviderGrant, LocalProviderGrantUpdate, Marketplace, MarketplaceCategory, MarketplaceGet, MarketplaceItem,
-    MarketplaceProgram, MarketplaceProgress, MarketplaceState, MarketplaceStep, MarketplaceStepName,
-    MarketplaceStepState, MarketplaceUnread, MatchBook, ModelOption, NewLibrary, PasswordSignInChange, PluginChange,
-    PluginChangeHow, PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange,
-    PluginFolder, PluginFolderChoice, PluginFolders, PluginInfo, PluginList, PluginPayer, PluginProblem, PluginProgram,
-    PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall,
-    PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus, PluginUpdate,
-    PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates, PluginUpdatesChange, PluginUpdatesStarted,
-    ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem,
-    ReaderSignInEmail, ReaderUsage, RecoveryKeyConfirmation, RestoreStatus, RestoreStatusState, SavedBackup, SentCopy,
-    ServerAlert, ServerAlerts, ServerBackups, ServerHealth, ServerInstall, ServerJob, ServerJobActionsItem,
-    ServerJobState, ServerJobs, ServerSettings, ServerSettingsReaderOpenCode, ServerUpdate, SettingInfo, SettingSpec,
-    SettingType, SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep, SourceReplacementInput,
-    SourceReplacementPreview, SourceReplacementPreviewArchived, SourceReplacementResult, TrustedAdminDevice,
-    TrustedAdminDevices, UsageSpend, UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches,
-    WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem, WorkMatchesLinksItemLink,
-    WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
+    HarnessInstallPhase, HarnessReadiness, HarnessReadinessState, IdentitySetup, IdentitySetupChange, LibraryChange,
+    LibraryConfiguration, LibraryConfigured, LibraryKind, LibraryOrder, LocalProviderGrant, LocalProviderGrantUpdate,
+    Marketplace, MarketplaceCategory, MarketplaceGet, MarketplaceItem, MarketplaceProgram, MarketplaceProgress,
+    MarketplaceState, MarketplaceStep, MarketplaceStepName, MarketplaceStepState, MarketplaceUnread, MatchBook,
+    ModelOption, NewLibrary, PluginChange, PluginChangeHow, PluginContract, PluginData, PluginDeclaration,
+    PluginDeveloper, PluginDeveloperChange, PluginFolder, PluginFolderChoice, PluginFolders, PluginInfo, PluginList,
+    PluginPayer, PluginProblem, PluginProgram, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction,
+    PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing,
+    PluginSignIn, PluginStatus, PluginUpdate, PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates,
+    PluginUpdatesChange, PluginUpdatesStarted, ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage,
+    ReaderPermissionsPageLibrariesItem, ReaderUsage, RecoveryKeyConfirmation, RestoreStatus, RestoreStatusState,
+    SavedBackup, SentCopy, ServerAlert, ServerAlerts, ServerBackups, ServerHealth, ServerInstall, ServerJob,
+    ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings, ServerSettingsReaderOpenCode, ServerUpdate,
+    SettingInfo, SettingSpec, SettingType, SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep,
+    SourceReplacementInput, SourceReplacementPreview, SourceReplacementPreviewArchived, SourceReplacementResult,
+    TrustedAdminDevice, TrustedAdminDevices, UsageSpend, UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits,
+    WorkMatches, WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem,
+    WorkMatchesLinksItemLink, WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
 };
 pub use assistant::{
     AssistantActionReceipt, AssistantCandidateOption, AssistantCitation, AssistantTurnRequest, AssistantTurnResponse,
 };
 pub use auth::{
-    AccountEnrollment, AccountInvitationRequest, AccountLogin, AccountRecovery, AccountRecoveryCode, OidcMethod,
-    PasskeyChallenge, PasskeyFinish, PasskeyPassword, SignInMethods, SignInRequest,
+    AccountEnrollment, AccountFinish, AccountInvitationRequest, AccountLogin, AccountRecovery, AccountRecoveryCode,
+    NewPasswordRequest, OidcMethod, PasskeyChallenge, PasskeyFinish, PasskeyPassword, SignInMethods,
 };
 pub use authors::{Author, AuthorDetail, Authors};
 pub use books::{
@@ -364,7 +363,6 @@ fn register_di_to_lo(registry: &mut crate::wire::Registry) {
     registry.include::<IntelligenceChange>();
     registry.include::<IntelligencePreferences>();
     registry.include::<IntelligenceState>();
-    registry.include::<InviteReaderRequest>();
     registry.include::<LendInput>();
     registry.include::<LentLoan>();
     registry.include::<LibraryAccount>();
@@ -409,7 +407,6 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<OidcMethod>();
     registry.include::<Owner>();
     registry.include::<Passage>();
-    registry.include::<PasswordSignInChange>();
     registry.include::<PersonResult>();
     registry.include::<PluginInfo>();
     registry.include::<PluginFolder>();
@@ -468,7 +465,6 @@ fn register_re_to_sa(registry: &mut crate::wire::Registry) {
     registry.include::<ReaderShelf>();
     registry.include::<ReaderShelves>();
     registry.include::<ReaderSignIn>();
-    registry.include::<ReaderSignInEmail>();
     registry.include::<ReaderUsage>();
     registry.include::<ReadingAppCreated>();
     registry.include::<ReadingAppDownload>();
@@ -530,11 +526,12 @@ fn register_se_to_sp(registry: &mut crate::wire::Registry) {
     registry.include::<Showcase>();
     registry.include::<AccountInvitationRequest>();
     registry.include::<AccountEnrollment>();
+    registry.include::<AccountFinish>();
     registry.include::<AccountLogin>();
     registry.include::<AccountRecovery>();
+    registry.include::<NewPasswordRequest>();
     registry.include::<AccountRecoveryCode>();
     registry.include::<SignInMethods>();
-    registry.include::<SignInRequest>();
     registry.include::<SourceReplacementInput>();
     registry.include::<SourceReplacementPreview>();
     registry.include::<SourceReplacementResult>();

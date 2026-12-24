@@ -44,7 +44,6 @@ const base = library === 'managed' ? '/private' : ''
 const composeEnv = {
   ...process.env,
   WORDPERCH_IMAGE: process.env.WORDPERCH_IMAGE ?? 'wordperch:v2-development',
-  WORDPERCH_ALLOW_READER_ADMISSION: 'false',
   COMPOSE_PROFILES: '',
   WORDPERCH_HOST_PORT: String(port),
   KAVITA_HOST_PORT: String(kavitaPort),
@@ -245,8 +244,17 @@ try {
       origin: externalStock ? `http://${project}-external-kavita:5000` : 'http://kavita:5000',
       authKey: readers.alice,
     }})
-    async function openBook(reader, invitation) {
-      const {cookie, value: profile} = await api('auth/kavita', {body: {key: readers[reader], invitation}})
+    const password = 'Nine quiet lamps along the quay.'
+    async function join(reader) {
+      const {value: {code}} = await api('admin/account-invitations', {cookie: owner, body: {username: reader}})
+      const {cookie} = await api('auth/enroll', {body: {username: reader, password, invitation: code}})
+      const {value: linked} = await api('me/credentials/library/kavita', {
+        method: 'PUT', cookie, body: {secret: readers[reader]},
+      })
+      assert.equal(linked.state, 'linked')
+    }
+    async function openBook(reader) {
+      const {cookie, value: profile} = await api('auth/wordperch', {body: {username: reader, password}})
       assert.equal(profile.name, reader)
       const {value: {books}} = await api('books', {cookie})
       const own = reader === 'alice' ? 'Alice Private' : 'Bob Private'
@@ -263,10 +271,8 @@ try {
     }
     const saved = new Map()
     for (const reader of ['alice', 'bob']) {
-      const {value: {code}} = await api('admin/reader-invitations', {
-        cookie: owner, body: {upstreamName: reader}, status: 201,
-      })
-      const {cookie, profile, edition} = await openBook(reader, code)
+      await join(reader)
+      const {cookie, profile, edition} = await openBook(reader)
       const {value: position} = await api(edition + '/progress', {
         method: 'PUT', cookie, body: {href: 'chapter-1.xhtml', offset: reader === 'alice' ? 4 : 8},
         headers: {'WordPerch-Reader': profile.id, 'If-None-Match': '*', 'Idempotency-Key': randomBytes(20).toString('hex')},

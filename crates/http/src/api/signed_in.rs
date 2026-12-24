@@ -159,7 +159,6 @@ fn shown<S: Services>(
 
 async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = session_token::<S>(parts)?;
-    let handle = Arc::clone(api);
     let found = api
         .db(move |store| {
             let devices = store.read(|db| {
@@ -172,7 +171,7 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
             })?;
             Ok(SignedInDevices {
                 devices,
-                password_to_sign_out_others: password_guards(&handle, store, &token)?,
+                password_to_sign_out_others: password_guards::<S>(store, &token)?,
             })
         })
         .await?;
@@ -225,8 +224,8 @@ async fn end_others<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<R
     sent_origin(api, &call.parts)?;
     let token = session_token::<S>(&call.parts)?;
     let SignOutOthers { password } = call.json(4_000, "invalid_device_request").await?;
-    let (handle, held) = (Arc::clone(api), token.clone());
-    if api.db(move |store| password_guards(&handle, store, &held)).await? {
+    let held = token.clone();
+    if api.db(move |store| password_guards::<S>(store, &held)).await? {
         let password = password.ok_or(Stop::Fail(Error::Failure("account_password_needed")))?;
         confirmed(api, &token, Zeroizing::new(password)).await?;
     }

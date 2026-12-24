@@ -2,13 +2,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use wordperch_accounts_api::identity::Identity as _;
 use wordperch_accounts_api::local::Local as _;
-use wordperch_accounts_api::oidc_sign_in::OidcSignIn as _;
+use wordperch_accounts_api::outside::OutsideIdentity as _;
 use wordperch_accounts_api::owner::Owner as _;
 use wordperch_accounts_api::reader::Reader as _;
 
 use axum::extract::Request;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
+use serde::Serialize;
 use serde_json::json;
 use wordperch_accounts_api::identity;
 use wordperch_accounts_api::identity::OidcSettings;
@@ -140,12 +141,31 @@ async fn source_owner<S: Services>(api: &Arc<Api<S>>, headers: &HeaderMap) -> Re
     owner(api, headers).await
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Shown {
+    #[serde(flatten)]
+    page: identity::Setup,
+    password_sign_in: bool,
+    password_sign_in_forced: bool,
+}
+
 async fn setup<S: Services>(api: &Arc<Api<S>>, key: Option<Arc<Aead>>) -> Response {
     let reader = Arc::clone(api);
     let page = api
         .db(move |store| store.read(|db| S::AccountsIdentity::setup(db, &reader.config.identity, key.as_deref())))
         .await;
-    page.map_or_else(|e| failure(&e), |page| private_json(StatusCode::OK, &page))
+    page.map_or_else(
+        |e| failure(&e),
+        |page| {
+            let shown = Shown {
+                page,
+                password_sign_in: true,
+                password_sign_in_forced: true,
+            };
+            private_json(StatusCode::OK, &shown)
+        },
+    )
 }
 
 async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, headers: &HeaderMap) -> Result<String, Response> {
@@ -164,9 +184,8 @@ pub(super) async fn methods<S: Services>(api: &Arc<Api<S>>) -> Response {
         .db(move |store| {
             store.read(|db| {
                 let env = &reader.config.identity;
-                let password_allowed = S::AccountsIdentity::password_sign_in(db, env, key.as_deref())?;
                 let provider = S::AccountsIdentity::provider(db, env, key.as_deref())?;
-                Ok(json!({ "wordPerch": password_allowed, "kavita": password_allowed, "oidc": provider.map(|p| json!({ "name": p.name })) }))
+                Ok(json!({ "wordPerch": true, "kavita": false, "oidc": provider.map(|p| json!({ "name": p.name })) }))
             })
         })
         .await;
@@ -189,11 +208,11 @@ pub(super) async fn mine<S: Services>(api: &Arc<Api<S>>, request: Request) -> Re
                 let env = &reader.config.identity;
                 let provider = S::AccountsIdentity::provider(db, env, key.as_deref())?;
                 let linked = match &provider {
-                    Some(p) => S::AccountsOidcSignIn::link_of(db, &principal, &p.issuer)?,
+                    Some(p) => S::AccountsOutside::link_of(db, &principal, &p.issuer)?,
                     None => None,
                 };
                 Ok(json!({
-                    "kavita": S::AccountsIdentity::password_sign_in(db, env, key.as_deref())?,
+                    "kavita": false,
                     "oidc": provider.map(|p| json!({ "name": p.name })),
                     "linked": linked.map(|(at, signed)| json!({ "linkedAt": at, "signedInAt": signed })),
                 }))
@@ -212,7 +231,7 @@ pub(super) async fn unlink<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
         Ok(principal) => principal,
     };
     let done = api
-        .db(move |store| store.write(|tx| S::AccountsOidcSignIn::unlink(tx, &principal)))
+        .db(move |store| store.write(|tx| S::AccountsOutside::unlink(tx, &principal)))
         .await;
     match done {
         Ok(()) => {
@@ -302,33 +321,6 @@ pub(super) async fn remove<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
         .db(move |store| store.write(|tx| S::AccountsIdentity::remove(tx, &reader.config.identity)))
         .await;
     match removed {
-        Ok(Ok(())) => {}
-        Ok(Err(reason)) => return error(StatusCode::CONFLICT, reason),
-        Err(e) => return failure(&e),
-    }
-    api.identity_changed();
-    setup(api, key).await
-}
-
-pub(super) async fn password<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
-    if let Err(refused) = source_owner(api, request.headers()).await {
-        return refused;
-    }
-    let key = api.installation_key();
-    let change: identity::PasswordChange = match input(request, 256, "invalid_request").await {
-        Ok(change) => change,
-        Err(refused) => return refused,
-    };
-    let reader = Arc::clone(api);
-    let opened = key.clone();
-    let set = api
-        .db(move |store| {
-            store.write(|tx| {
-                S::AccountsIdentity::set_password_sign_in(tx, &reader.config.identity, opened.as_deref(), change.on)
-            })
-        })
-        .await;
-    match set {
         Ok(Ok(())) => {}
         Ok(Err(reason)) => return error(StatusCode::CONFLICT, reason),
         Err(e) => return failure(&e),

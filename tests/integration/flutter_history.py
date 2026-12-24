@@ -2,7 +2,7 @@
 from urllib.parse import quote
 
 from playwright.sync_api import expect, sync_playwright
-from flutter_reader import accessible, button, click, note_errors, reading_modes, reading_server, use_key
+from flutter_reader import accessible, button, click, note_errors, reading_modes, reading_server, sign_in
 
 
 def verify(browser, width, height):
@@ -35,10 +35,7 @@ def verify(browser, width, height):
             page.goto("about:blank")
             page.goto(reader + item)
             accessible(page)
-            use_key(page)
-            page.get_by_role("textbox", name="Kavita API key").click()
-            page.keyboard.type("synthetic-reader")
-            click(page, "Sign in")
+            sign_in(page)
             click(page, "Start reading")
             expect(button(page, "Start" if width < 900 else "Start reading")).to_be_visible()
             at(item)
@@ -47,7 +44,7 @@ def verify(browser, width, height):
             at(reading)
             reading_modes(page)
             expect(button(page, "Focus")).to_be_visible()
-            back()
+            back() if width >= 600 else reading_modes(page)
             expect(button(page, "Focus")).to_have_count(0)
             expect(button(page, "Reading mode")).to_be_visible()
             at(reading)

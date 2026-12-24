@@ -34,6 +34,8 @@ http.Response jsonReply(Object data, [int status = 200]) => http.Response.bytes(
   headers: {'content-type': 'application/json'},
 );
 
+const _recovery = 'Studio-only-recovery-code-do-not-use-000000';
+
 class StudioLibrary {
   StudioLibrary(
     this.state, {
@@ -65,6 +67,7 @@ class StudioLibrary {
   late final _activity = SampleActivity();
   final study = SampleStudy();
   bool _signedOut;
+  Json? _kavita;
   late bool _administers = state == 'owner' || (music?.owner ?? false);
   int _pairing = 0, talksReadied = 0;
   bool _inboxRead = false;
@@ -236,9 +239,7 @@ class StudioLibrary {
       }
       if (path == 'auth/enroll' || path == 'auth/recover') {
         _signedOut = path == 'auth/recover';
-        return jsonReply({
-          'recoveryCode': 'Studio-only-recovery-code-do-not-use-for-sign-in',
-        });
+        return jsonReply({'recoveryCode': _recovery});
       }
       if (path == 'auth/wordperch') _signedOut = false;
       if (!_signedOut && (path == 'auth/wordperch' || path == 'me')) {
@@ -247,6 +248,7 @@ class StudioLibrary {
           'name': 'Alex',
           'role': 'reader',
           'wordPerchAccount': true,
+          'username': 'alex',
           'libraryAvailable': false,
         });
       }
@@ -264,8 +266,35 @@ class StudioLibrary {
       _signedOut = true;
       return http.Response('', 204);
     }
-    if (path == 'auth/kavita' || path == 'me' && _signedOut) {
-      return http.Response('{}', 401);
+    if (path == 'auth/wordperch') {
+      if ((jsonDecode(r.body) as Json)['password'] == '') {
+        return http.Response('{}', 401);
+      }
+      _signedOut = false;
+      return jsonReply({
+        'id': 'u',
+        'name': 'Reader',
+        'role': 'reader',
+        'wordPerchAccount': true,
+      });
+    }
+    if (path == 'me' && _signedOut) return http.Response('{}', 401);
+    if (path == 'auth/enroll' || path == 'auth/recover') {
+      _signedOut = false;
+      return jsonReply({'recoveryCode': _recovery});
+    }
+    if (path == 'me/account' && !tv && !_signedOut) {
+      _devices.username = (jsonDecode(r.body) as Json)['username'] as String?;
+      return jsonReply({'recoveryCode': _recovery});
+    }
+    if (path == 'me' && !tv && state == 'unfinished') {
+      return jsonReply({
+        'id': 'u',
+        'name': 'Alex Reader',
+        'role': 'reader',
+        'finishAccount': true,
+        'permissions': {'intelligence': true},
+      });
     }
     if (path == 'setup/claim' && !tv) {
       final code = (jsonDecode(r.body) as Json)['code'] as String;
@@ -288,9 +317,9 @@ class StudioLibrary {
     }
     if (path == 'auth/methods') {
       return jsonReply({
-        'kavita': true,
-        if (const {'owner', 'newOwner', 'appointed'}.contains(state))
-          'wordPerch': true,
+        'kavita': false,
+        'wordPerch': true,
+        if (state == 'provider') 'oidc': {'name': 'Google'},
       });
     }
     if (path == 'auth/session') {
@@ -322,6 +351,7 @@ class StudioLibrary {
         !_signedOut &&
         (path.startsWith('me/devices/') ||
             path.startsWith('me/admin') ||
+            path == 'me/password' ||
             _administers &&
                 (path == 'admin/link' ||
                     path.startsWith('admin/trusted-devices') ||
@@ -333,7 +363,7 @@ class StudioLibrary {
       );
       if (result == null) {
         return http.Response(
-          path == 'me/admin/open'
+          path == 'me/admin/open' || path == 'me/password'
               ? '{"code":"admin_proof_rejected"}'
               : '{"code":"admin_device_not_trusted"}',
           403,
@@ -471,8 +501,26 @@ class StudioLibrary {
               'title': 'Kavita',
             },
         ],
-        'credentials': <Json>[],
+        'credentials': [?_kavita],
       });
+    }
+    if (path == 'me/credentials/library/kavita' && !tv && r.method == 'PUT') {
+      final secret = (jsonDecode(r.body) as Json)['secret'] as String;
+      if (secret.startsWith('wrong')) {
+        return jsonReply({'code': 'invalid_credential'}, 422);
+      }
+      return jsonReply(
+        _kavita = {
+          'handle': 'library-kavita',
+          'kind': 'library',
+          'provider': 'kavita',
+          'title': 'Kavita',
+          'method': 'api_key',
+          'state': 'linked',
+          'createdAt': 1789000000,
+          'updatedAt': 1789000000,
+        },
+      );
     }
     if (path == 'me/ai') {
       if (state == 'restricted') return http.Response('{}', 403);

@@ -1,4 +1,4 @@
-use super::{Connection, Counts, Readers, Result, Transaction};
+use super::{Connection, Counts, Readers, Result};
 use wordperch_store::Sqlite;
 
 impl wordperch_accounts_api::owner_readers::OwnerReaders<Sqlite> for crate::Accounts {
@@ -30,15 +30,5 @@ impl wordperch_accounts_api::owner_readers::OwnerReaders<Sqlite> for crate::Acco
     #[inline]
     fn last_groups(db: &Connection, id: &str) -> Result<Vec<String>> {
         super::last_groups(db, id)
-    }
-
-    #[inline]
-    fn sign_in_email(db: &Connection, id: &str) -> Result<Option<String>> {
-        super::sign_in_email(db, id)
-    }
-
-    #[inline]
-    fn set_sign_in_email(tx: &Transaction<'_>, id: &str, email: Option<&str>, now: i64) -> Result<bool> {
-        super::set_sign_in_email(tx, id, email, now)
     }
 }

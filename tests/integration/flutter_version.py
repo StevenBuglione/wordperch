@@ -9,7 +9,7 @@ from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flutter_contract import reading_server
-from flutter_reader import accessible, click, focus_field, key_choice, settings
+from flutter_reader import accessible, click, settings, sign_in, signed_out
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -28,15 +28,13 @@ def verify(engine, width, height):
         page.on("pageerror", lambda error: errors.append(error.name))
         page.goto(wp.origin + "/reader/")
         accessible(page)
-        choice = key_choice(page)
+        signed_out(page)
         host = urlsplit(wp.origin).netloc
-        assert f"{host} WordPerch {label}" in page.locator("body").aria_snapshot()
-        choice.click()
-        page.wait_for_timeout(350)
-        focus_field(page, page.get_by_role("textbox", name="Kavita API key"))
-        page.keyboard.type("synthetic-reader")
-        for step in ("Sign in", "Start reading"):
-            click(page, step)
+        signing = page.locator("body").aria_snapshot()
+        assert (f"{host} WordPerch {label}" in signing) == (width >= 600)
+        assert width >= 600 or "Home Library" in signing and host not in signing and version not in signing
+        sign_in(page)
+        click(page, "Start reading")
         settings(page)
 
         def newer(route):

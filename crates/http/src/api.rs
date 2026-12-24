@@ -5,7 +5,6 @@
 
 mod account;
 mod admin_access;
-mod admission;
 mod agents;
 mod ai;
 mod ai_accounts;
@@ -47,6 +46,7 @@ mod marketplace;
 mod mcp;
 mod metadata;
 mod music;
+mod new_password;
 mod oidc;
 mod opds;
 mod owner;
@@ -66,6 +66,7 @@ mod serve;
 mod served;
 mod sessions;
 mod setup;
+mod setup_progress;
 mod shared;
 mod sign_in;
 mod signed_in;
@@ -102,7 +103,6 @@ pub struct ApiConfig {
     pub key_file: Option<PathBuf>,
     pub kavita_url: Option<String>,
     pub kavita_ca: Option<PathBuf>,
-    pub admit_readers: bool,
     pub catalog_page_size: u32,
     pub boot: String,
     pub push: wordperch_notify_api::sender::Options,
@@ -155,6 +155,7 @@ pub struct Api<S: Services> {
     devices_seen: signed_in::Seen,
     passkeys: S::AccountPasskeys,
     redeemed: wordperch_accounts_api::redeemed::RedeemedCode,
+    password_attempts: wordperch_accounts_api::attempts::Attempts,
     password_slots: Arc<tokio::sync::Semaphore>,
     kavita: std::sync::Mutex<Option<(String, S::KavitaClient)>>,
     oidc_limit: limit::Bucket,
@@ -210,6 +211,7 @@ impl<S: Services> Api<S> {
             devices_seen: signed_in::Seen::default(),
             passkeys: S::AccountPasskeys::default(),
             redeemed: wordperch_accounts_api::redeemed::RedeemedCode::default(),
+            password_attempts: wordperch_accounts_api::attempts::Attempts::default(),
             password_slots: Arc::new(tokio::sync::Semaphore::new(2)),
             kavita: std::sync::Mutex::new(None),
             oidc_limit: limit::Bucket::new(60, 60),

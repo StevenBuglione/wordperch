@@ -66,7 +66,7 @@ enum OwnerPlace {
 }
 
 enum AdminTask {
-  invitePeople(OwnerPlace.readers, {'inviteReader', 'inviteAccount'}),
+  invitePeople(OwnerPlace.readers, {'inviteAccount'}),
   seePeople(OwnerPlace.readers, {'adminReaders', 'adminIntelligenceUsage'}),
   allowAi(OwnerPlace.readers, {
     'adminReaderPermissions',
@@ -87,10 +87,7 @@ enum AdminTask {
     'linkAdminAccount',
     'unlinkAdminAccount',
   }),
-  personSignIn(OwnerPlace.readers, {
-    'setReaderSignInEmail',
-    'unlinkReaderProviderAccount',
-  }),
+  personSignIn(OwnerPlace.readers, {'unlinkReaderProviderAccount'}),
   messages(OwnerPlace.feedback, {
     'adminFeedback',
     'adminMarkFeedback',
@@ -191,7 +188,6 @@ enum AdminTask {
     'adminSignIn',
     'setAdminSignIn',
     'removeAdminSignIn',
-    'setPasswordSignIn',
     'setGroupPermissions',
   }),
   apiKeys(OwnerPlace.keys, {

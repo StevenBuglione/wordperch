@@ -2,12 +2,11 @@ use anyhow::ensure;
 use reqwest::Method;
 use serde_json::{Value, json};
 
+use super::accounts::{ENROLL, INVITE, PASSPHRASE, SIGN_IN, credentials, enrollment};
 use super::{Context, Scenario, cookie, refused, text};
-use crate::client::{As, NO_ORIGIN};
+use crate::client::{As, NO_ORIGIN, Payload};
 use crate::json::Lookup as _;
 
-const SIGN_IN: &str = "/api/v2/auth/kavita";
-const INVITE: &str = "/api/v2/admin/reader-invitations";
 const SETUP: &str = "/api/v2/admin/setup";
 
 const INVITATION_LIMIT: usize = 20;
@@ -15,8 +14,12 @@ const INVITATION_LIMIT: usize = 20;
 pub(super) fn scenarios() -> Vec<Scenario> {
     vec![
         Scenario {
-            name: "signing in with a Kavita password",
+            name: "signing in with a WordPerch account",
             run: password,
+        },
+        Scenario {
+            name: "a removed way to sign in asks for a newer app",
+            run: retired,
         },
         Scenario {
             name: "invitations admit a new reader",
@@ -34,53 +37,57 @@ pub(super) fn scenarios() -> Vec<Scenario> {
 }
 
 fn password(cx: &Context<'_>) -> anyhow::Result<()> {
-    let reader = cx.descriptor.account("reader")?;
-    cx.pace("reader-sign-in", 6)?;
-    let signed = cx
-        .client
-        .post(
-            As::Nobody,
-            SIGN_IN,
-            &json!({"username": reader.username, "password": reader.password}),
-        )?
-        .expect(200)?;
-    let session = cookie(&signed, "wordperch-reader")?;
+    let session = cx.sign_in("reader")?;
     let me = cx.client.get(As::Cookie(&session), "/api/v2/me")?.expect(200)?;
     ensure!(
         me.json()?.at("id") == cx.client.get(cx.reader(), "/api/v2/me")?.expect(200)?.json()?.at("id"),
         "a password sign-in reached another reader"
     );
+    ensure!(
+        me.json()?.at("username") == "reader" && me.json()?.at("finishAccount").is_null(),
+        "a finished account is asked to finish: {}",
+        me.json()?
+    );
+    cx.pace("reader-sign-in", 6)?;
+    for (username, password) in [("reader", "not the password at all"), ("nobody-here", PASSPHRASE)] {
+        refused(
+            &cx.client.post(
+                As::Nobody,
+                SIGN_IN,
+                &json!({"username": username, "password": password}),
+            )?,
+            401,
+            "invalid_account_credentials",
+        )?;
+    }
+    let kavita = cx.descriptor.account("reader")?;
     refused(
         &cx.client.post(
             As::Nobody,
             SIGN_IN,
-            &json!({"username": reader.username, "password": "not the password"}),
+            &json!({"username": kavita.username, "password": kavita.password}),
         )?,
         401,
-        "upstream_credentials_rejected",
+        "invalid_account_credentials",
     )?;
-    refused(
-        &cx.client.post(
-            As::Nobody,
-            SIGN_IN,
-            &json!({"username": "u".repeat(129), "password": reader.password}),
-        )?,
-        422,
-        "invalid_credentials_format",
-    )?;
-    refused(
-        &cx.client
-            .post(As::Nobody, SIGN_IN, &json!({"key": reader.key, "invitation": "bad"}))?,
-        422,
-        "invalid_invitation_format",
-    )?;
-    let body = json!({"key": reader.key}).to_string();
+    let body = credentials("reader").to_string();
     refused(
         &cx.client.post_raw(As::Nobody, SIGN_IN, "text/plain", body.as_bytes())?,
         415,
         "expected_json",
     )?;
-    let large = json!({"key": reader.key, "username": "x".repeat(600)});
+    refused(
+        &cx.client.send(
+            Method::POST,
+            As::Nobody,
+            SIGN_IN,
+            Some(&credentials("reader")),
+            &[NO_ORIGIN],
+        )?,
+        403,
+        "untrusted_origin",
+    )?;
+    let large = json!({"username": "reader", "password": "x".repeat(9_000)});
     refused(&cx.client.post(As::Nobody, SIGN_IN, &large)?, 413, "request_too_large")?;
     cx.client
         .send(Method::POST, As::Cookie(&session), "/api/v2/auth/logout", None, &[])?
@@ -88,126 +95,157 @@ fn password(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn invite(cx: &Context<'_>, name: &str) -> anyhow::Result<String> {
+fn retired(cx: &Context<'_>) -> anyhow::Result<()> {
+    let reader = cx.descriptor.account("reader")?;
     let owner = cx.owner_cookie();
-    let reply = cx
-        .client
-        .post(As::Cookie(&owner), INVITE, &json!({"upstreamName": name}))?
-        .expect(201)?;
-    text(reply.json()?, "code")
+    let id = text(cx.client.get(cx.reader(), "/api/v2/me")?.expect(200)?.json()?, "id")?;
+    for (method, target, who, body) in [
+        (
+            Method::POST,
+            "/api/v2/auth/kavita".to_owned(),
+            As::Nobody,
+            json!({"key": reader.key}),
+        ),
+        (
+            Method::POST,
+            "/api/v2/auth/kavita".to_owned(),
+            As::Cookie(&owner),
+            json!({"username": reader.username, "password": reader.password}),
+        ),
+        (
+            Method::POST,
+            "/api/v2/admin/reader-invitations".to_owned(),
+            As::Cookie(&owner),
+            json!({"upstreamName": "other"}),
+        ),
+        (
+            Method::PUT,
+            "/api/v2/admin/sign-in/password".to_owned(),
+            As::Cookie(&owner),
+            json!({"on": false}),
+        ),
+        (
+            Method::PUT,
+            format!("/api/v2/admin/readers/{id}/sign-in"),
+            As::Cookie(&owner),
+            json!({"email": "reader@example.test"}),
+        ),
+    ] {
+        let reply = cx
+            .client
+            .unlisted_payload(method, who, &target, Payload::Json(&body), &[])?;
+        refused(&reply, 410, "app_update_required")?;
+        ensure!(
+            reply.header_values("set-cookie").is_empty(),
+            "{target} signed someone in"
+        );
+    }
+    Ok(())
 }
 
 fn invitation_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
+    let named = json!({"username": "other"});
+    for username in ["ab", "two words", ""] {
+        refused(
+            &cx.client
+                .post(As::Cookie(&owner), INVITE, &json!({ "username": username }))?,
+            422,
+            "invalid_account_name",
+        )?;
+    }
     refused(
-        &cx.client.post_raw(As::Nobody, INVITE, "application/json", b"{")?,
-        422,
-        "invalid_reader_name",
+        &cx.client
+            .post(As::Cookie(&owner), INVITE, &json!({"username": "reader"}))?,
+        409,
+        "account_exists",
     )?;
+    for who in [As::Nobody, cx.reader()] {
+        refused(&cx.client.post(who, INVITE, &named)?, 403, "owner_required")?;
+    }
     refused(
-        &cx.client.post(As::Nobody, INVITE, &json!({"upstreamName": " "}))?,
-        422,
-        "invalid_reader_name",
-    )?;
-    refused(
-        &cx.client.post(As::Nobody, INVITE, &json!({"upstreamName": "other"}))?,
-        403,
-        "owner_required",
-    )?;
-    refused(
-        &cx.client.post(cx.reader(), INVITE, &json!({"upstreamName": "other"}))?,
-        403,
-        "owner_required",
-    )?;
-    refused(
-        &cx.client.send(
-            Method::POST,
-            As::Cookie(&owner),
-            INVITE,
-            Some(&json!({"upstreamName": "other"})),
-            &[NO_ORIGIN],
-        )?,
+        &cx.client
+            .send(Method::POST, As::Cookie(&owner), INVITE, Some(&named), &[NO_ORIGIN])?,
         403,
         "untrusted_origin",
     )?;
     refused(
-        &cx.client.post_raw(
-            As::Cookie(&owner),
-            INVITE,
-            "text/plain",
-            b"{\"upstreamName\":\"other\"}",
-        )?,
+        &cx.client
+            .post_raw(As::Cookie(&owner), INVITE, "text/plain", named.to_string().as_bytes())?,
         415,
         "expected_json",
-    )?;
-    let large = format!("{{\"upstreamName\":\"{}\"}}", "x".repeat(1100));
-    refused(
-        &cx.client
-            .post_raw(As::Cookie(&owner), INVITE, "application/json", large.as_bytes())?,
-        413,
-        "request_too_large",
     )?;
     Ok(())
 }
 
 fn invitations(cx: &Context<'_>) -> anyhow::Result<()> {
     let other = cx.descriptor.account("other")?;
-    let closed = cx.descriptor.reader_admission == "closed";
+    let owner = cx.owner_cookie();
     invitation_refusals(cx)?;
-    let someone_else = invite(cx, "someone-else")?;
-    cx.pace("reader-sign-in", if closed { 6 } else { 5 })?;
-    let with = |invitation: Option<&str>| {
-        let mut body = json!({"key": other.key});
-        if let Some(code) = invitation {
-            body.put("invitation", Value::String(code.to_owned()))?;
-        }
-        cx.client.post(As::Nobody, SIGN_IN, &body)
-    };
-    if closed {
-        refused(&with(None)?, 403, "reader_admission_closed")?;
-    }
-    refused(&with(Some(&someone_else))?, 403, "invitation_for_another_account")?;
-    if let Some(expired) = &cx.descriptor.expired_invitation {
-        refused(&with(Some(expired))?, 403, "invitation_expired")?;
-    }
+    let someone_else = cx.invite(&owner, "someone-else")?;
+    cx.pace("reader-sign-in", 5)?;
+    let with = |username: &str, code: &str| cx.client.post(As::Nobody, ENROLL, &enrollment(username, code));
     refused(
-        &with(Some("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"))?,
+        &with(&other.username, &someone_else)?,
         403,
         "invitation_invalid_or_expired",
     )?;
-    let code = invite(cx, &other.username)?;
-    let admitted = cx
-        .client
-        .post(
-            As::Nobody,
-            SIGN_IN,
-            &json!({"username": other.username, "password": other.password, "invitation": code}),
-        )?
-        .expect(200)?;
+    if let Some(expired) = &cx.descriptor.expired_invitation {
+        refused(&with("lapsed", expired)?, 403, "invitation_invalid_or_expired")?;
+    }
+    refused(
+        &with(&other.username, &"A".repeat(43))?,
+        403,
+        "invitation_invalid_or_expired",
+    )?;
+    let code = cx.invite(&owner, &other.username)?;
+    let admitted = with(&other.username, &code)?.expect(200)?;
     ensure!(
-        *admitted.json()?.at("name") == Value::String(other.username.clone()),
-        "admitted {}",
+        text(admitted.json()?, "recoveryCode")?.len() == 43,
+        "no recovery code: {}",
         admitted.json()?
     );
     let session = cookie(&admitted, "wordperch-reader")?;
-    cx.client.get(As::Cookie(&session), "/api/v2/me")?.expect(200)?;
-    refused(&with(Some(&code))?, 403, "invitation_invalid_or_expired")?;
+    refused(&with(&other.username, &code)?, 403, "invitation_invalid_or_expired")?;
+    let me = cx.client.get(As::Cookie(&session), "/api/v2/me")?.expect(200)?;
+    ensure!(
+        *me.json()?.at("name") == Value::String(other.username.clone()) && me.json()?.at("libraryAvailable") == false,
+        "admitted {}",
+        me.json()?
+    );
+    let taken = cx.descriptor.account("reader")?;
+    refused(
+        &cx.client.put(
+            As::Cookie(&session),
+            "/api/v2/me/credentials/library/kavita",
+            &json!({"secret": taken.key}),
+        )?,
+        409,
+        "library_account_in_use",
+    )?;
+    cx.connect(&session, &other.key)?;
+    let me = cx.client.get(As::Cookie(&session), "/api/v2/me")?.expect(200)?;
+    ensure!(
+        me.json()?.at("libraryAvailable") != false,
+        "the library didn't connect: {}",
+        me.json()?
+    );
     cx.state.set("other", session);
     Ok(())
 }
 
 fn invitation_limit(cx: &Context<'_>) -> anyhow::Result<()> {
-    for n in 1..INVITATION_LIMIT {
-        invite(cx, &format!("guest-{n:02}"))?;
-    }
     let owner = cx.owner_cookie();
+    for n in 1..INVITATION_LIMIT {
+        cx.invite(&owner, &format!("guest-{n:02}"))?;
+    }
     refused(
         &cx.client
-            .post(As::Cookie(&owner), INVITE, &json!({"upstreamName": "one-too-many"}))?,
+            .post(As::Cookie(&owner), INVITE, &json!({"username": "one-too-many"}))?,
         409,
         "invitation_limit",
     )?;
-    invite(cx, "someone-else")?;
+    cx.invite(&owner, "someone-else")?;
     Ok(())
 }
 

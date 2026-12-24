@@ -55,6 +55,4 @@ pub trait OwnerReaders<D: Db> {
     fn name(db: &D::Conn, id: &str) -> Result<Option<String>, D::Failure>;
     fn oidc_linked(db: &D::Conn, id: &str) -> Result<bool, D::Failure>;
     fn last_groups(db: &D::Conn, id: &str) -> Result<Vec<String>, D::Failure>;
-    fn sign_in_email(db: &D::Conn, id: &str) -> Result<Option<String>, D::Failure>;
-    fn set_sign_in_email(tx: &D::Tx<'_>, id: &str, email: Option<&str>, now: i64) -> Result<bool, D::Failure>;
 }

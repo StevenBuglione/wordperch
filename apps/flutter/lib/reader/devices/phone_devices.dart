@@ -16,6 +16,7 @@ import '../settings/item.dart';
 import '../settings/phone_disclosure.dart';
 import '../settings/phone_rows.dart';
 import 'approval_prompt.dart';
+import 'connect_phone.dart';
 import 'connect_tv.dart';
 import 'phone_device.dart';
 import 'words.dart';
@@ -145,6 +146,13 @@ class _PhoneDevices extends State<PhoneDevices> {
   Widget build(BuildContext context) {
     final w = context.words;
     final tones = Tones.of(context);
+    Widget adding(String title, VoidCallback open) => PhoneRow(
+      title,
+      leading: WpGlyph(Icons.add, size: 26, color: tones.accent),
+      tint: tones.accent,
+      disclosure: false,
+      onTap: busy ? null : open,
+    );
     Widget group(String title, List<SignedInDevice> items) => items.isEmpty
         ? const SizedBox.shrink()
         : PhoneGroup([for (final d in items) row(d)], title: title, indent: 60);
@@ -158,17 +166,26 @@ class _PhoneDevices extends State<PhoneDevices> {
             children: [
               if (found.here case final here?)
                 group(w.devicesThisDevice, [here]),
-              group(w.devicesHandhelds, found.handhelds),
+              PhoneGroup(
+                [
+                  for (final device in found.handhelds) row(device),
+                  adding(
+                    w.devicesConnectPhone,
+                    () => unawaited(
+                      openPreference<void>(
+                        context,
+                        ConnectPhonePage(widget.session.api),
+                      ),
+                    ),
+                  ),
+                ],
+                title: w.devicesHandhelds,
+                indent: 60,
+              ),
               PhoneGroup(
                 [
                   for (final tv in found.tvs) row(tv),
-                  PhoneRow(
-                    w.clientConnectTV,
-                    leading: WpGlyph(Icons.add, size: 26, color: tones.accent),
-                    tint: tones.accent,
-                    disclosure: false,
-                    onTap: busy ? null : connect,
-                  ),
+                  adding(w.clientConnectTV, connect),
                 ],
                 title: w.devicesTvs,
                 indent: 60,
