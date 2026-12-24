@@ -3,12 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import 'seats.dart';
+
 @immutable
 class PanelNeeds {
   const PanelNeeds({
-    required this.page,
+    required this.seats,
     required this.orb,
-    required this.bottom,
     required this.labels,
     required this.said,
     required this.label,
@@ -16,9 +17,9 @@ class PanelNeeds {
     required this.detail,
     required this.scaler,
   });
-  final Size page;
+  final LiveSeats seats;
   final Rect orb;
-  final double bottom, detail;
+  final double detail;
   final List<String> labels;
   final String said;
   final TextStyle label, headline;
@@ -27,9 +28,8 @@ class PanelNeeds {
   @override
   bool operator ==(Object other) =>
       other is PanelNeeds &&
-      other.page == page &&
+      other.seats == seats &&
       other.orb == orb &&
-      other.bottom == bottom &&
       other.detail == detail &&
       other.said == said &&
       other.label == label &&
@@ -38,14 +38,14 @@ class PanelNeeds {
       listEquals(other.labels, labels);
 
   @override
-  int get hashCode => Object.hash(page, orb, bottom, detail, said, scaler);
+  int get hashCode => Object.hash(seats, orb, detail, said, scaler);
 }
 
 class PanelPlan {
   factory PanelPlan(PanelNeeds needs) {
-    final PanelNeeds(:page, :orb, :labels, :label, :scaler) = needs;
+    final PanelNeeds(:seats, :orb, :labels, :label, :scaler) = needs;
+    final LiveSeats(:page, :sideways, panel: wide) = seats;
     final beside = orb.center.dx > page.width / 2 + 1;
-    final wide = math.min(page.width - gutter * 2, 400.0);
     final span = wide - inset * 2 + 12;
     final widest = labels
         .map((words) => _wide(words, label, scaler))
@@ -67,10 +67,19 @@ class PanelPlan {
     final foot = math.max(beside ? orb.height : 52.0, state);
     final arrow = beside ? orb.height / 2 : foot / 2;
     final tall = 22 + rows * row + (rows - 1) * 18 + 16 + foot + 14;
-    final right = page.width - (page.width - wide) / 2;
+    final right = beside
+        ? orb.right + 14
+        : sideways
+        ? page.width - seats.right
+        : page.width - (page.width - wide) / 2;
     final bottom = beside
         ? orb.bottom + 14
-        : page.height - math.max(needs.bottom, 14);
+        : sideways
+        ? math.min(
+            (page.height + tall) / 2,
+            page.height - math.max(seats.safe.bottom, LiveSeats.gutter),
+          )
+        : page.height - math.max(seats.safe.bottom, 14);
     final whole = Rect.fromLTRB(right - wide, bottom - tall, right, bottom);
     return PanelPlan._(needs, whole, [
       for (var i = 0; i < labels.length; i++)
@@ -99,7 +108,7 @@ class PanelPlan {
   factory PanelPlan.reuse(PanelPlan? old, PanelNeeds needs) =>
       old != null && old.needs == needs ? old : PanelPlan(needs);
 
-  static const gutter = 8.0, inset = 20.0, face = 60.0, narrowest = 66.0;
+  static const inset = 20.0, face = 60.0, narrowest = 66.0;
   final PanelNeeds needs;
   final Rect whole;
   final List<Rect> spots;
@@ -107,18 +116,6 @@ class PanelPlan {
   BoxConstraints constraints(int i) => i < needs.labels.length
       ? BoxConstraints.tightFor(width: spots[i].width)
       : BoxConstraints.tight(spots[i].size);
-
-  ({Offset center, double own}) emerges(int i, Offset from, double t) {
-    final spot = spots[i];
-    final center = i < needs.labels.length
-        ? spot.topCenter.translate(0, face / 2)
-        : spot.center;
-    final far = ((center - from).distance / (whole.longestSide * 1.1)).clamp(
-      0.0,
-      1.0,
-    );
-    return (center: center, own: Interval(.04 + far * .16, 1).transform(t));
-  }
 
   static double _wide(String words, TextStyle style, TextScaler scaler) {
     final painter = TextPainter(

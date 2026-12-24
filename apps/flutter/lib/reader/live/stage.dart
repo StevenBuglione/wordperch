@@ -15,6 +15,7 @@ import 'beat.dart';
 import 'controls.dart';
 import 'field.dart';
 import 'orb.dart';
+import 'seats.dart';
 import 'stage/mount.dart';
 import 'talk.dart';
 import 'voices.dart';
@@ -53,6 +54,17 @@ class _LiveStageState extends State<LiveStage>
   late bool choosing = talk.asking;
   double loud = 0, bargeUntil = 0;
   final ground = GlobalKey();
+  late final veil = lift.drive(
+    CurveTween(curve: const Interval(0, .62, curve: Curves.easeOut)),
+  );
+  late final shown = lift.drive(CurveTween(curve: const Interval(.42, .92)));
+  ({bool raised, bool settled, bool covers, bool grounds}) reach = (
+    raised: false,
+    settled: false,
+    covers: false,
+    grounds: false,
+  );
+  Rect? _lastHome;
   double sample = 0;
   bool fetching = false;
   Offset? held;
@@ -67,6 +79,7 @@ class _LiveStageState extends State<LiveStage>
     super.initState();
     talk.addListener(_follow);
     typed.addListener(_typing);
+    lift.addListener(_reached);
     beat.start();
     if (talk.book case final book?) {
       cover = talk.desk.session.lastCover(book.id)?.imageProvider;
@@ -87,6 +100,20 @@ class _LiveStageState extends State<LiveStage>
     typing.dispose();
     typed.dispose();
     super.dispose();
+  }
+
+  void _reached() {
+    final now = (
+      raised: lift.value > 0,
+      settled: lift.value >= 1,
+      covers:
+          lift.value >= 1 ||
+          lift.value >= .62 && lift.status == AnimationStatus.forward && wanted,
+      grounds: veil.value > .5,
+    );
+    if (now == reach) return;
+    if (now.covers != reach.covers) talk.cover(whole: now.covers);
+    setState(() => reach = now);
   }
 
   int _pace() {
@@ -148,7 +175,7 @@ class _LiveStageState extends State<LiveStage>
     if (now != barging) setState(() => barging = now);
   }
 
-  Rect? _home() => _button() ?? _strip();
+  Rect? _home() => reach.covers ? _lastHome : _lastHome = _button() ?? _strip();
 
   Rect? _strip() {
     for (final at in talk.strips) {
@@ -162,7 +189,8 @@ class _LiveStageState extends State<LiveStage>
   Rect? _bounds(BuildContext at) {
     final box = at.findRenderObject();
     final stage = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize || stage is! RenderBox) return null;
+    if (box is! RenderBox || stage is! RenderBox) return null;
+    if (!box.attached || !stage.attached || !box.hasSize) return null;
     return box.localToGlobal(Offset.zero, ancestor: stage) & box.size;
   }
 
@@ -181,6 +209,7 @@ class _LiveStageState extends State<LiveStage>
     if (!mounted) return;
     setState(() {});
     if (talk.expanded == wanted) return;
+    _home();
     wanted = talk.expanded;
     if (!wanted) {
       typed.unfocus();
@@ -262,10 +291,7 @@ class _LiveStageState extends State<LiveStage>
     talk.desk.session,
     talk.book?.id,
     key: ValueKey(talk.book?.id),
-    (context, tint) => AnimatedBuilder(
-      animation: lift,
-      builder: (context, _) => _frame(context, tint),
-    ),
+    _frame,
   );
 
   Widget _frame(BuildContext context, CoverTint tint) {
@@ -273,31 +299,31 @@ class _LiveStageState extends State<LiveStage>
     if (!live.on.value) return const SizedBox.shrink();
     final view = MediaQuery.of(context);
     final size = view.size;
-    final p = lift.value;
-    final home = _home();
-    final rest = home ?? _resting(size, view.padding);
-    if (p == 0) {
+    if (!reach.raised) {
+      final home = _home();
+      final rest = home ?? _resting(size, view.padding);
       if (home != null || talk.leaving) return const SizedBox.shrink();
       return _pill(context, tint, size, rest);
     }
-    final side = math.min(rest.shortestSide, corner);
-    final seat = Rect.fromCenter(
-      center: rest.center,
-      width: side,
-      height: side,
-    );
     return Stack(
       fit: StackFit.expand,
       children: [
         BlockSemantics(
           blocking: wanted,
           child: ExcludeSemantics(
-            excluding: p < 1 && !wanted,
-            child: _stage(context, tint, live, p, seat),
+            excluding: !reach.settled && !wanted,
+            child: _stage(context, tint, live),
           ),
         ),
       ],
     );
+  }
+
+  Rect _seat() {
+    final view = MediaQuery.of(context);
+    final rest = _lastHome ?? _resting(view.size, view.padding);
+    final side = math.min(rest.shortestSide, corner);
+    return Rect.fromCenter(center: rest.center, width: side, height: side);
   }
 
   Widget _pill(BuildContext context, CoverTint tint, Size size, Rect rest) {
@@ -340,35 +366,31 @@ class _LiveStageState extends State<LiveStage>
     );
   }
 
-  Rect _orb(Size size, double top, double bottom, double keyboard) {
-    if (writing && keyboard > 0) {
-      return Rect.fromLTWH(
-        size.width - 16 - 50,
-        size.height - keyboard - 12 - 50,
-        50,
-        50,
+  Rect _orb(LiveSeats seats, double top, double bottom, double keyboard) {
+    final size = seats.page;
+    if (writing) {
+      return LiveField.orb(
+        seats.lineSide(LiveField.side),
+        size.height - _beneath(bottom, keyboard),
       );
     }
     if (talk.stage.opened && !choosing) {
-      return Rect.fromLTWH(
-        size.width - 22 - corner,
-        size.height - bottom - 12 - corner,
-        corner,
-        corner,
-      );
+      return seats.corner(bottom);
     }
     final wide = choosing
         ? (size.height * .19).clamp(96.0, 206.0)
         : centreOrb(size.height);
     return Rect.fromCenter(
-      center: Offset(
-        size.width / 2,
-        choosing ? top + 76 + wide / 2 : size.height * .38,
-      ),
+      center: choosing
+          ? Offset(size.width / 2, top + 76 + wide / 2)
+          : seats.orb.center,
       width: wide,
       height: wide,
     );
   }
+
+  static double _beneath(double bottom, double keyboard) =>
+      keyboard > 0 ? keyboard + 10 : bottom + 12;
 
   String? _problem(BuildContext context) => switch (talk.problem) {
     LiveProblem.microphone => context.words.composerMicDenied,
@@ -379,21 +401,15 @@ class _LiveStageState extends State<LiveStage>
     _ => null,
   };
 
-  Widget _stage(
-    BuildContext context,
-    CoverTint tint,
-    LiveTalk live,
-    double p,
-    Rect seat,
-  ) {
-    final shown = const Interval(.42, .92).transform(p);
-    final veil = const Interval(0, .62, curve: Curves.easeOut).transform(p);
+  Widget _stage(BuildContext context, CoverTint tint, LiveTalk live) {
     final view = MediaQuery.of(context);
     final size = view.size;
     final keyboard = view.viewInsets.bottom;
     final top = math.max(view.viewPadding.top, 12.0) + 4;
     final bottom = math.max(view.viewPadding.bottom, 14.0);
-    final orb = _orb(size, top, bottom, keyboard);
+    final seats = LiveSeats(size, view.viewPadding);
+    final orb = _orb(seats, top, bottom, keyboard);
+    final words = seats.words;
     return Material(
       type: MaterialType.transparency,
       child: Semantics(
@@ -415,14 +431,14 @@ class _LiveStageState extends State<LiveStage>
                   fit: StackFit.expand,
                   children: [
                     IgnorePointer(
-                      child: Opacity(
+                      child: FadeTransition(
                         opacity: veil,
                         child: LiveBackdrop(
                           talk.desk.session,
                           talk.book,
                           tint: tint,
                           cover: cover,
-                          grounds: veil > .5,
+                          grounds: reach.grounds,
                         ),
                       ),
                     ),
@@ -452,26 +468,35 @@ class _LiveStageState extends State<LiveStage>
                               shown: shown,
                               tint: tint,
                               cover: cover,
-                              orb: Rect.fromCenter(
-                                center: Offset(
-                                  size.width / 2,
-                                  size.height * .38,
-                                ),
-                                width: orb.width,
-                                height: centreOrb(size.height),
-                              ),
+                              seats: seats,
+                              words: writing && seats.sideways
+                                  ? Rect.fromLTRB(
+                                      words.left,
+                                      top + 8,
+                                      size.width - words.left,
+                                      words.bottom,
+                                    )
+                                  : words,
                             )),
                     ),
                   ],
                 ),
               ),
+              if (writing)
+                Positioned(
+                  left: seats.lineSide(LiveField.side),
+                  right: seats.lineSide(LiveField.side),
+                  bottom: _beneath(bottom, keyboard),
+                  child: LiveField(typing, typed, live.type),
+                ),
               Positioned.fill(
                 child: LiveControls(
                   talk,
                   tint: tint,
                   orb: orb,
-                  seat: seat,
-                  lift: p,
+                  seats: seats,
+                  seat: _seat,
+                  lift: lift,
                   status: barging
                       ? context.words.composerGoAhead
                       : liveStatus(context.words, live),
@@ -491,13 +516,6 @@ class _LiveStageState extends State<LiveStage>
                   ground: ground,
                 ),
               ),
-              if (writing)
-                Positioned(
-                  left: 16,
-                  right: 16 + 50 + 10,
-                  bottom: keyboard > 0 ? keyboard + 10 : bottom + 12,
-                  child: LiveField(typing, typed, live.type),
-                ),
             ],
           ),
         ),
@@ -510,8 +528,8 @@ class _LiveStageState extends State<LiveStage>
     Rect orb,
     double top,
     double bottom,
-    double shown,
-  ) => Opacity(
+    Animation<double> shown,
+  ) => FadeTransition(
     key: const ValueKey('voices'),
     opacity: shown,
     child: Stack(

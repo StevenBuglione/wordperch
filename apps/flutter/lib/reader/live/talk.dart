@@ -418,6 +418,11 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  void cover({required bool whole}) {
+    final entry = _entry;
+    if (entry != null) entry.opaque = whole;
+  }
+
   void minimise() {
     expanded = false;
     notifyListeners();
