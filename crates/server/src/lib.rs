@@ -120,6 +120,7 @@ impl wordperch_http::Services for Wired {
     type AiHistory = wordperch_intelligence::Intelligence;
     type AiModels = wordperch_intelligence::Intelligence;
     type AiOffer = wordperch_intelligence::Intelligence;
+    type AiReturning = wordperch_intelligence::Intelligence;
     type AiScope = wordperch_intelligence::Intelligence;
     type AiTurns = wordperch_intelligence::Intelligence;
     type AiConsents = wordperch_intelligence::Intelligence;

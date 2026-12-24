@@ -266,7 +266,11 @@ pub fn ahead<C: crate::Config>(db: &Connection, reader: &str, edition: &str) -> 
     let place = place
         .as_ref()
         .map(|p| (p.href.as_str(), if p.whole { i32::MAX } else { p.offset }));
-    Ok(stage::ahead(&sections, place))
+    Ok(later(&sections, place))
+}
+
+pub(crate) fn later(sections: &[(String, String)], place: Option<(&str, i32)>) -> Ahead {
+    stage::ahead(sections, place)
 }
 
 #[cfg(test)]

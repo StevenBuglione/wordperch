@@ -12,9 +12,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_core::utf16;
+use wordperch_intelligence_api::returning::{ReturningCalls as _, Whose};
 use wordperch_library_api::catalog::query::{Shown, View};
 use wordperch_library_api::home::books::Series;
-use wordperch_library_api::home::cinema::{Book, CatchUp, Home, Loan, Passage, Summary};
+use wordperch_library_api::home::cinema::{Book, CatchUp, Home, Loan, Passage, Returning, Stopped, Summary};
 use wordperch_library_api::home::date::Date;
 use wordperch_library_api::home::editions::Edition;
 use wordperch_library_api::offline;
@@ -24,6 +25,7 @@ use wordperch_library_api::{
 };
 use wordperch_library_provider_api::AgeLimit;
 use wordperch_reading_api::marks::MarksCalls as _;
+use wordperch_reading_api::stats::StatsCalls as _;
 use wordperch_store::{Error, now};
 
 use super::super::Api;
@@ -33,7 +35,7 @@ use super::super::catalog::{FirstSync, Reader, Upstream, arriving, combined, rea
 use super::super::chapter_names;
 use super::super::support::{error, query as param};
 use super::{State, live};
-use crate::Services;
+use crate::{Ports, Services};
 use progress::in_progress;
 pub(super) use progress::{Listed, last_read};
 use rows::{catch_up, shelves};
@@ -352,16 +354,14 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
     } else {
         S::ReadingMarks::marked(tx, principal, "hidden")?.into_iter().collect()
     };
+    let shown = |book: &Book| !hidden.contains(&book.id);
     let featured = reading
         .first()
         .or_else(|| up_next.first())
-        .or_else(|| {
-            listed
-                .books
-                .iter()
-                .find(|b| !hidden.contains(&b.id) && !leave_off.contains(&b.id))
-        })
-        .cloned();
+        .or_else(|| listed.books.iter().find(|b| shown(b) && !leave_off.contains(&b.id)))
+        .cloned()
+        .map(|book| returning::<S>(tx, principal, book, now))
+        .transpose()?;
     let mut catch_up = match featured.as_ref().filter(|f| f.edition_id.is_some()) {
         Some(book) => catch_up::<S>(tx, principal, book)?,
         None => Vec::new(),
@@ -379,12 +379,7 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
         device_name: device_name::<S>(tx, &ask.reader)?,
         reader_name: ask.reader.grant.name.clone(),
         can_read: ask.can_read,
-        books: listed
-            .books
-            .iter()
-            .filter(|b| !hidden.contains(&b.id))
-            .cloned()
-            .collect(),
+        books: listed.books.iter().filter(|b| shown(b)).cloned().collect(),
         notes: S::LibraryNotebook::brief(tx, principal, 24)?,
         presentation: None,
         reading: without(reading, featured.as_ref()),
@@ -397,6 +392,38 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
         no_library: ask.libraries.is_empty(),
         arriving: ask.first.arriving,
         arriving_from: ask.first.from.clone(),
+    })
+}
+
+fn returning<S: Services>(tx: &Connection, principal: &str, book: Book, now: i64) -> wordperch_store::Result<Book> {
+    let (Some(edition), Some(href)) = (&book.edition_id, &book.section_href) else {
+        return Ok(book);
+    };
+    let visits = S::ReadingStats::visits(tx, principal, &book.id, now)?;
+    let whose = Whose {
+        reader: principal,
+        book: &book.id,
+        edition,
+    };
+    let sentence = if visits.finished {
+        None
+    } else {
+        S::AiReturning::sentence::<Ports<S>>(tx, whose)?
+    };
+    let returning = Returning {
+        last_read_at: visits.last,
+        minutes_read: visits.minutes,
+        again: visits.finished,
+        stopped: Some(Stopped {
+            href: href.clone(),
+            offset: book.offset,
+            chapter: book.chapter,
+        }),
+        sentence,
+    };
+    Ok(Book {
+        returning: Some(returning),
+        ..book
     })
 }
 

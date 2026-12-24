@@ -13,6 +13,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
+use wordperch_intelligence_api::returning::{ReturningCalls as _, Whose};
 use wordperch_intelligence_api::rules::brief::{Near, brief};
 use wordperch_intelligence_api::rules::catch_up::{Since, catch_up};
 use wordperch_intelligence_api::rules::scope::Scope;
@@ -291,10 +292,15 @@ pub(in crate::api) fn recapped(
     purpose: Option<Purpose>,
 ) -> impl Future<Output = Option<Recap>> + Send + use<> {
     let known = purpose.zip(found.read.clone().zip(found.near));
-    let (since, title) = (found.since, found.title.clone());
+    let (since, title, written) = (found.since, found.title.clone(), found.written.clone());
     let writing = known.map(|(purpose, (read, near))| {
         tokio::task::spawn_blocking(move || {
             let words = catch_up(&read, near, since, &title)?;
+            let words = [Some(words), written]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join("\n\n");
             Some(Recap { purpose, words })
         })
     });
@@ -429,6 +435,7 @@ pub(in crate::api) struct About {
     near: Option<Near>,
     since: Since,
     ahead: Ahead,
+    written: Option<String>,
 }
 
 async fn fence<S: Services>(api: &Arc<Api<S>>, token: Token, open: &voice::Open) -> Result<About, Fence> {
@@ -498,7 +505,18 @@ pub(in crate::api) fn about<S: Services>(
         };
         S::AiVoice::since::<Ports<S>>(db, reader, edition, &place, &read)?
     };
+    let written = if open.purpose == Some(Purpose::CatchUp) {
+        let place = voice::Place {
+            href: open.href.clone(),
+            offset: open.offset,
+        };
+        let whose = Whose { reader, book, edition };
+        S::AiReturning::aloud::<Ports<S>>(db, whose, &place)?
+    } else {
+        None
+    };
     Ok(About {
+        written,
         title: String::new(),
         passage,
         read: Some(read),

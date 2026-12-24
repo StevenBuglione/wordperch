@@ -505,4 +505,10 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             r#"INSERT INTO book_edit VALUES('own-alice','entry-diary','title','"My Diary"','alice',1700006200)"#,
         ],
     ),
+    (
+        super::CAUGHT_UP,
+        &[
+            r#"INSERT INTO reader_catch_up VALUES('alice','harbor-e','harbor','c1.xhtml',18,1,'small',1700005200,'{"now":{"text":"The gulls are back.","from":[{"chapter":1,"href":"c1.xhtml","start":11,"end":18}]},"open":[],"present":[],"ideas":false,"path":[]}')"#,
+        ],
+    ),
 ];

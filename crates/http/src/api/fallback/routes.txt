@@ -965,6 +965,9 @@ health
               (method:POST) *
           recap-scopes
             (method:GET) *
+          catch-up
+            (method:GET) *
+            (method:POST) *
           next-issue
             (method:GET) *
           notes
