@@ -13751,7 +13751,12 @@
           "title": {"type": "string"},
           "author": {"type": "string"},
           "status": {"type": "string", "enum": ["unread", "reading", "finished"]},
-          "progressPercent": {"type": "integer", "minimum": 1, "maximum": 100}
+          "progressPercent": {"type": "integer", "minimum": 1, "maximum": 100},
+          "coverState": {
+            "type": "string",
+            "enum": ["none", "replaced", "original"],
+            "description": "Left out while the library's cover is fine or unchecked. none: there is no cover file. replaced: the file is a printed page, a blank sheet or a picture shared by unrelated books, so a cover is drawn instead. original: it would be replaced, but this reader chose the file."
+          }
         }
       },
       "CreateMetadataBatchRequest": {
@@ -14765,6 +14770,11 @@
           "firstPublished": {
             "type": "integer",
             "description": "The year the work first came out, negative for BC; year is the edition's."
+          },
+          "coverState": {
+            "type": "string",
+            "enum": ["none", "replaced", "original"],
+            "description": "Left out while the library's cover is fine or unchecked. none: there is no cover file. replaced: the file is a printed page, a blank sheet or a picture shared by unrelated books, so a cover is drawn instead. original: it would be replaced, but this reader chose the file."
           }
         }
       },
@@ -18448,6 +18458,11 @@
           "firstPublished": {
             "type": "integer",
             "description": "The year the work first came out, negative for BC; year is the edition's."
+          },
+          "coverState": {
+            "type": "string",
+            "enum": ["none", "replaced", "original"],
+            "description": "Left out while the library's cover is fine or unchecked. none: there is no cover file. replaced: the file is a printed page, a blank sheet or a picture shared by unrelated books, so a cover is drawn instead. original: it would be replaced, but this reader chose the file."
           }
         }
       },
