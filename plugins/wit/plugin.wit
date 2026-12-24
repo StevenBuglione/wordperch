@@ -846,7 +846,9 @@ interface fact-types {
         works: list<known-work>,
         born: option<string>,
         died: option<string>,
-        biography: option<credited-text>,
+        /// One for each language that was asked for and that the source has, each with its `language`. A source whose
+        /// manifest lists no languages gives the one it has.
+        biographies: list<credited-text>,
         portrait: option<picture>,
         facts: list<fact>,
     }
@@ -883,10 +885,14 @@ interface fact-types {
         series: option<string>,
     }
 
+    /// The person to read. `languages` are those a biography is still wanted in, the most wanted first, and always among
+    /// those in the manifest. When the source lacks one of them, it also gives the one in `otherwise`, if there is one.
+    record person-lookup { identifier: identifier, languages: list<string>, otherwise: option<string> }
+
     /// `read-*` asks for the one record with this identifier. `find-*` asks for up to ten candidates, each with its
     /// identifiers. The server chooses between them, so never drop one because another looks better.
     variant question {
-        read-person(identifier),
+        read-person(person-lookup),
         find-people(person-query),
         read-book(identifier),
         find-books(book-query),

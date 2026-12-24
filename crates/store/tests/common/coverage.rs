@@ -215,8 +215,14 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         &["person_detail", "person_portrait"],
     ),
     (
-        "what each outside source said about a writer and how it is getting on, asked again when it is missing, and what an admin agreed to and the order they chose, which come back with the backup",
-        &["person_record", "source_agreement", "source_order", "source_state"],
+        "what each outside source said about a writer and how it is getting on, asked again when it is missing, what an admin agreed to and the order they chose, which come back with the backup, and the languages an author was opened in, which name no reader",
+        &[
+            "person_record",
+            "reader_language",
+            "source_agreement",
+            "source_order",
+            "source_state",
+        ],
     ),
     (
         "which prepared originals are on disk and when each was last read, reconciled with the files",

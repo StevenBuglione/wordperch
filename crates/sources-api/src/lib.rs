@@ -7,6 +7,10 @@ pub mod source;
 
 use wordperch_core::db::Db;
 
+pub const LANGUAGES: [&str; 2] = ["en", "es"];
+pub const ENGLISH: &str = "en";
+pub const LANGUAGE_KEPT_SECONDS: i64 = 90 * 24 * 60 * 60;
+
 use records::{Fact, KnownWork, PersonRecord, PictureLink, Question};
 use source::{Answer, Introduction};
 
@@ -108,6 +112,7 @@ pub trait Sources<D: Db> {
     fn allowed(db: &D::Conn, sources: &[&Introduction]) -> Result<Vec<String>, D::Error>;
     fn ordered(db: &D::Conn, subject: Subject, ids: &[String]) -> Result<Vec<String>, D::Error>;
     fn set_order(db: &D::Conn, subject: Subject, ids: &[String]) -> Result<(), D::Error>;
+    fn read_in(db: &D::Conn, languages: &[&str], now: i64) -> Result<(), D::Error>;
     fn due<'a>(
         db: &D::Conn,
         writers: &'a [Writer],

@@ -53,7 +53,8 @@ fn listed_in_the_manifest<P: Plugin + Default>(host: fn() -> TestHost<P>, questi
     let question = question();
     let about = declared(&host, &question)?;
     let asked = match &question {
-        Question::ReadPerson(identifier) | Question::ReadBook(identifier) => about.reads.contains(&identifier.kind),
+        Question::ReadPerson(asked) => about.reads.contains(&asked.identifier.kind),
+        Question::ReadBook(identifier) => about.reads.contains(&identifier.kind),
         Question::FindPeople(_) | Question::FindBooks(_) => about.finds,
     };
     if asked {
@@ -90,7 +91,7 @@ fn person(found: &Person, about: &FactsAbout) -> Checked {
         );
     }
     let supplied = [
-        ("biography", found.biography.is_some()),
+        ("biography", !found.biographies.is_empty()),
         ("portrait", found.portrait.is_some()),
         ("years", found.born.is_some() || found.died.is_some()),
         ("sortName", found.sort_name.is_some()),

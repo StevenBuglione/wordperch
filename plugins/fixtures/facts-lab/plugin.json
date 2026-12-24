@@ -13,7 +13,7 @@
   ],
   "provides": [{ "contract": "facts", "version": 1 }],
   "facts": {
-    "people": { "reads": ["lab"], "finds": true, "supplies": ["biography", "portrait", "years", "identifiers"] },
+    "people": { "reads": ["lab"], "finds": true, "supplies": ["biography", "portrait", "years", "identifiers"], "languages": ["en", "es"] },
     "books": {
       "reads": ["isbn"],
       "finds": true,

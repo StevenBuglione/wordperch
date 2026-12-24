@@ -66,7 +66,7 @@ fn find_austen() -> Question {
 }
 
 fn read_austen() -> Question {
-    Question::ReadPerson(Identifier::new(AUTHOR, "OL21594A"))
+    Question::ReadPerson(Identifier::new(AUTHOR, "OL21594A").into())
 }
 
 wordperch_plugin::facts_contract!(host, read_austen, find_austen);
@@ -86,17 +86,17 @@ fn a_record_has_years_and_other_sources_identifiers_but_no_text_of_unknown_terms
         (Some("1775"), Some("1817"))
     );
     assert!(found.identifiers.contains(&Identifier::new("wikidata", "Q36322")));
-    assert_eq!((found.biography, found.portrait), (None, None));
+    assert_eq!((found.biographies.len(), found.portrait), (0, None));
 }
 
 #[test]
 fn a_record_that_moved_is_followed_and_a_deleted_one_is_nothing() {
-    let moved = Question::ReadPerson(Identifier::new(AUTHOR, "OL7A"));
+    let moved = Question::ReadPerson(Identifier::new(AUTHOR, "OL7A").into());
     let found = people(&moved).remove(0);
     assert_eq!(found.id, "OL21594A");
     assert!(found.identifiers.contains(&Identifier::new(AUTHOR, "OL7A")));
     for gone in ["OL8A", "../search", "OLA"] {
-        let gone = Question::ReadPerson(Identifier::new(AUTHOR, gone));
+        let gone = Question::ReadPerson(Identifier::new(AUTHOR, gone).into());
         assert_eq!(host().ask(&gone), Step::Nothing);
     }
 }

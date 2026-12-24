@@ -4,6 +4,8 @@ use wordperch_library_api::people::{
     Person, Picture, SourceCredit, SourcePortrait, SourceSaid, SourceText, Writer, WriterBook,
 };
 
+use super::translations;
+
 const READ_LATELY_SECONDS: i64 = 90 * 24 * 60 * 60;
 const MOST_BOOKS: usize = 20;
 const FIELDS: [&str; 3] = ["biography", "years", "sort_name"];
@@ -69,22 +71,25 @@ fn say(
     person: Person<'_>,
     (field, place): (&str, i64),
     said: &SourceSaid,
-    text: Option<&SourceText>,
+    texts: &[SourceText],
     now: i64,
 ) -> rusqlite::Result<()> {
+    let (text, others) = texts.split_first().unzip();
     let credit = text.map_or(&said.credit, |text| &text.credit);
     let years = field == "years";
     db.prepare_cached(
         "INSERT INTO person_detail(connection_id, person_id, field, origin, outcome, text, language, born, died,
-            source_name, link, licence, licence_link, creator, checked_at, place)
-         VALUES(?,?,?,?,'value',?,?,?,?,?,?,?,?,?,?,?)
+            source_name, link, licence, licence_link, creator, checked_at, place, translations)
+         VALUES(?,?,?,?,'value',?,?,?,?,?,?,?,?,?,?,?,?)
          ON CONFLICT DO UPDATE SET outcome='value', text=excluded.text, language=excluded.language, born=excluded.born,
             died=excluded.died, source_name=excluded.source_name, link=excluded.link, licence=excluded.licence,
             licence_link=excluded.licence_link, creator=excluded.creator, checked_at=excluded.checked_at,
-            place=excluded.place
-            WHERE (outcome, text, language, born, died, source_name, link, licence, licence_link, creator, place) IS NOT
+            place=excluded.place, translations=excluded.translations
+            WHERE (outcome, text, language, born, died, source_name, link, licence, licence_link, creator, place,
+                translations) IS NOT
                 ('value', excluded.text, excluded.language, excluded.born, excluded.died, excluded.source_name,
-                    excluded.link, excluded.licence, excluded.licence_link, excluded.creator, excluded.place)",
+                    excluded.link, excluded.licence, excluded.licence_link, excluded.creator, excluded.place,
+                    excluded.translations)",
     )?
     .execute(params![
         person.connection,
@@ -101,7 +106,8 @@ fn say(
         credit.licence_link,
         credit.creator,
         now,
-        place
+        place,
+        others.and_then(translations::write)
     ])?;
     Ok(())
 }
@@ -115,10 +121,10 @@ pub fn sources_said(db: &Connection, person: Person<'_>, said: &[SourceSaid], no
             credit: one.credit.clone(),
         });
         let years = one.born.is_some() || one.died.is_some();
-        let texts = [one.biography.as_ref(), None, sorted.as_ref()];
-        for (field, text) in FIELDS.iter().zip(texts) {
-            if text.is_some() || (*field == "years" && years) {
-                say(db, person, (field, place), one, text, now)?;
+        let texts = [one.biographies.as_slice(), &[], sorted.as_slice()];
+        for (field, texts) in FIELDS.iter().zip(texts) {
+            if !texts.is_empty() || (*field == "years" && years) {
+                say(db, person, (field, place), one, texts, now)?;
                 kept.push(((*field).to_owned(), origin(&one.source)));
             }
         }

@@ -57,7 +57,7 @@ fn person() -> Person {
     ];
     person.born = Some("1775-12-16".to_owned());
     person.died = Some("1817-07-18".to_owned());
-    person.biography = Some(CreditedText {
+    person.biographies.push(CreditedText {
         text: "English novelist.".to_owned(),
         language: Some("en".to_owned()),
         credit: credit(ADDRESS, "CC BY-SA 4.0"),
@@ -151,7 +151,7 @@ fn host() -> TestHost<Source> {
 }
 
 fn author() -> Question {
-    Question::ReadPerson(Identifier::new("own-author", "7"))
+    Question::ReadPerson(Identifier::new("own-author", "7").into())
 }
 
 fn novel() -> Question {
@@ -176,7 +176,7 @@ fn the_contract_explains_what_is_wrong() {
         TestHost::new(&manifest.to_string()).with_answer(Recorded::post(ADDRESS, 200, "found"))
     };
     assert!(found(unlisted, novel).problem.contains("subtitle"));
-    let unread = || Question::ReadPerson(Identifier::new("viaf", "1"));
+    let unread = || Question::ReadPerson(Identifier::new("viaf", "1").into());
     assert!(checks::the_manifest_declares_it(host, &[unread]).is_err());
 }
 

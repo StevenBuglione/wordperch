@@ -56,6 +56,7 @@ class _FoundGroupBooksState extends State<FoundGroupBooks> {
   late final Future<CollectionDetail> _detail = widget.session.browse.group(
     widget.group.type,
     widget.group.id,
+    language: Localizations.localeOf(context).languageCode,
   );
 
   @override
