@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::backup::BackupStorageSpec;
+use super::facts::FactsSpec;
 use super::harness::HarnessSpec;
 use super::music::MusicSpec;
 use super::voice::{MODEL_SETTING, VoiceSpec};
@@ -17,6 +18,7 @@ const FOLDERS_SINCE: i32 = 4;
 const ALLOWANCES_SINCE: i32 = 4;
 const TOOL_RESULTS_SINCE: i32 = 6;
 const OPENINGS_SINCE: i32 = 7;
+const FACTS_SINCE: i32 = 8;
 
 pub const LIBRARY: &str = "library";
 pub const AGENT_HARNESS: &str = "agent-harness";
@@ -24,13 +26,15 @@ pub const READING_ALOUD: &str = "reading-aloud";
 pub const VOICE_AGENT: &str = "voice-agent";
 pub const BACKGROUND_MUSIC: &str = "background-music";
 pub const BACKUP_STORAGE: &str = "backup-storage";
-pub const CONTRACTS: [(&str, u32); 6] = [
+pub const FACTS: &str = "facts";
+pub const CONTRACTS: [(&str, u32); 7] = [
     (LIBRARY, 1),
     (AGENT_HARNESS, 1),
     (READING_ALOUD, 1),
     (VOICE_AGENT, 1),
     (BACKGROUND_MUSIC, 1),
     (BACKUP_STORAGE, 1),
+    (FACTS, 1),
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -117,6 +121,7 @@ pub struct Declared<'a> {
     pub music: Option<&'a MusicSpec>,
     pub folders: Option<&'a FoldersSpec>,
     pub backup_storage: Option<&'a BackupStorageSpec>,
+    pub facts: Option<&'a FactsSpec>,
     pub settings: &'a [&'a str],
 }
 
@@ -242,6 +247,7 @@ impl Declared<'_> {
         self.musical(&mut out);
         self.foldered(&mut out);
         self.stored(&mut out);
+        self.sourced(&mut out);
         out
     }
 
@@ -284,6 +290,26 @@ impl Declared<'_> {
             out.push(format!(
                 "a storage plugin asks for '{SERVICE}' only, has no service section or settings and provides nothing else, because the owner enters the storage's address and key with the backups"
             ));
+        }
+    }
+
+    fn sourced(&self, out: &mut Vec<String>) {
+        let provides = self.provides.iter().any(|one| one.contract == FACTS);
+        if self.api_minor < FACTS_SINCE && (provides || self.facts.is_some()) {
+            out.push("facts needs \"apiMinor\": 8".into());
+        }
+        let hosts: Vec<&str> = self
+            .permissions
+            .iter()
+            .filter_map(|asked| network_host(asked))
+            .collect();
+        match self.facts {
+            Some(_) if !provides => out.push("facts needs 'facts' in provides".into()),
+            Some(facts) => out.extend(facts.problems(&hosts, self.settings)),
+            None if provides => {
+                out.push("'facts' in provides needs a facts section that says what it can look up and supply".into());
+            }
+            None => {}
         }
     }
 

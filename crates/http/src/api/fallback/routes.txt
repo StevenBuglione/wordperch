@@ -167,6 +167,13 @@ health
             (method:DELETE) *
         overview
           (method:GET) *
+        sources
+          (method:GET) *
+          plugins
+            {id}
+              (method:PUT) *
+          {subject}
+            (method:PUT) *
         authors
           {id}
             (method:GET) *

@@ -378,7 +378,10 @@ fn administered(method: &Method, local: &str) -> Found {
     if *method == Method::POST && local.starts_with("admin/library") && !local.starts_with("admin/libraries") {
         return Found::of(library_setup::route(local).map(|route| Route::Library(Library::Setup(route))));
     }
-    if local.starts_with("admin/works/") || local.starts_with("admin/authors/") || local.starts_with("admin/libraries")
+    if local.starts_with("admin/works/")
+        || local.starts_with("admin/authors/")
+        || local.starts_with("admin/sources")
+        || local.starts_with("admin/libraries")
     {
         return Found::of(owner::route(method, local).map(|route| Route::Library(Library::Owner(route))));
     }

@@ -222,3 +222,17 @@ pub struct UpdateMetadataScheduleRequest {
     #[wire(optional, nullable)]
     pub zone_id: Option<String>,
 }
+
+pub(super) fn register(registry: &mut crate::wire::Registry) {
+    registry.include::<CreateMetadataBatchRequest>();
+    registry.include::<CreateMetadataScheduleRequest>();
+    registry.include::<DeletedScheduleView>();
+    registry.include::<MetadataBatchList>();
+    registry.include::<MetadataBatchStatus>();
+    registry.include::<MetadataExportRequest>();
+    registry.include::<MetadataImportSummary>();
+    registry.include::<MetadataJobSummary>();
+    registry.include::<MetadataScheduleView>();
+    registry.include::<MetadataSelectionItem>();
+    registry.include::<UpdateMetadataScheduleRequest>();
+}

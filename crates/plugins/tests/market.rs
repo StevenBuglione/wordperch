@@ -167,6 +167,7 @@ async fn the_marketplace_works_with_nothing_to_paste_and_nothing_installed() {
             ("wordperch-opencode", MarketplaceCategory::Ai, MarketplaceState::Get),
             ("wordperch-stump", MarketplaceCategory::Libraries, MarketplaceState::Get),
             ("openlibrary", MarketplaceCategory::BookDetails, MarketplaceState::Get),
+            ("wikipedia", MarketplaceCategory::BookDetails, MarketplaceState::Get),
             (FILES, MarketplaceCategory::Other, MarketplaceState::Get),
             (KAVITA, MarketplaceCategory::Libraries, MarketplaceState::Get),
             (S3_STORAGE, MarketplaceCategory::Other, MarketplaceState::Get),

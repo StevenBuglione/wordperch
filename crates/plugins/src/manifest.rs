@@ -7,6 +7,8 @@ use serde::Deserialize;
 mod backup;
 #[path = "../../../plugins/sdk/rust/src/manifest/declared.rs"]
 pub mod declared;
+#[path = "../../../plugins/sdk/rust/src/manifest/facts.rs"]
+mod facts;
 mod harness {
     pub(super) use wordperch_harness_api::HarnessSpec;
 }
@@ -19,15 +21,17 @@ mod voice {
 pub use wordperch_harness_api::{HarnessSpec, MODEL_SETTING, VoiceSpec};
 
 pub use backup::{BackupStorageSpec, FOLDER as BACKUP_FOLDER, StorageSigning, Turn};
+pub use facts::{BOOK_FIELDS, FactsAbout, FactsKey, FactsSpec, PERSON_FIELDS, identifier_kind};
 pub use music::{MusicCapability, MusicControl, MusicList, MusicPlays, MusicSpec};
 
 pub use declared::{
-    AGENT_HARNESS, BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DataUse, Declared, FOLDERS, FoldersSpec, KeyHeader,
-    KeyUse, LIBRARY, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT, network_host,
+    AGENT_HARNESS, BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DataUse, Declared, FACTS, FOLDERS, FoldersSpec,
+    KeyHeader, KeyUse, LIBRARY, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT,
+    network_host,
 };
 
 pub const API_MAJOR: i32 = 2;
-pub const API_MINOR: i32 = 7;
+pub const API_MINOR: i32 = 8;
 
 pub const ID_PATTERN: &str = r"[a-z][a-z0-9-]{1,39}(\.[a-z][a-z0-9-]{0,39}){0,4}";
 pub const VERSION_PATTERN: &str = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?";
@@ -100,6 +104,8 @@ pub struct Manifest {
     pub folders: Option<FoldersSpec>,
     #[serde(default)]
     pub backup_storage: Option<BackupStorageSpec>,
+    #[serde(default)]
+    pub facts: Option<FactsSpec>,
     #[serde(default)]
     pub main: Option<serde_json::Value>,
 }
@@ -189,6 +195,11 @@ impl Manifest {
         }
         let settings: Vec<&str> = self.settings.iter().map(|setting| setting.key.as_str()).collect();
         out.extend(self.declared(&settings).problems());
+        let key = self.facts.as_ref().and_then(|facts| facts.key.as_ref());
+        let kept = key.and_then(|key| self.setting(&key.setting));
+        if kept.is_some_and(|setting| setting.kind != SettingType::Secret) {
+            out.push("the setting facts.key names must have type SECRET".to_owned());
+        }
         out
     }
 
@@ -205,6 +216,7 @@ impl Manifest {
             music: self.music.as_ref(),
             folders: self.folders.as_ref(),
             backup_storage: self.backup_storage.as_ref(),
+            facts: self.facts.as_ref(),
             settings,
         }
     }
@@ -266,8 +278,8 @@ mod tests {
                 "setting keys repeat",
             ]
         );
-        let minor = manifest(r#"{"id":"ab","name":"n","version":"1.0.0","api":2,"apiMinor":8}"#);
-        assert_eq!(minor.problems(), ["built for plugin API 2.8; this server provides 2.7"]);
+        let minor = manifest(r#"{"id":"ab","name":"n","version":"1.0.0","api":2,"apiMinor":9}"#);
+        assert_eq!(minor.problems(), ["built for plugin API 2.9; this server provides 2.8"]);
     }
 
     #[test]

@@ -4,15 +4,18 @@ use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
+use wordperch_plugins_api::host::Host as _;
 use wordperch_plugins_api::registry::wire::{InstallRequest, ReaderPluginChange, RegistryInput};
 use wordperch_plugins_api::registry::{self, Failure, Registries as _};
 use wordperch_store::Error;
 
+use super::admin::host_failure;
 use super::{Plugins, READER_COOKIE, blocking, cookie_reader, source_request};
 use crate::Services;
 use crate::api::Api;
 use crate::api::access::Token;
 use crate::api::account::{Call, Stop, sent_from_here};
+use crate::api::people::agreeing::{self, Word};
 use crate::api::support::{cookie, error, failure, private, private_json};
 
 pub(in crate::api) fn refused(error: registry::Error<Error>) -> Stop {
@@ -79,11 +82,15 @@ pub(super) async fn install<S: Services>(
 ) -> Result<Response, Stop> {
     sent_from_here(api, &call.parts)?;
     let request: InstallRequest = source_request(call, "invalid_plugin_request", 16_384).await?;
+    let held = plugins.host.list().map_err(host_failure)?;
     let installed = plugins
         .registries
         .install(&id, &request, &plugins.host)
         .await
         .map_err(refused)?;
+    if held.iter().all(|one| one.id != installed.id) {
+        Box::pin(agreeing::choose(api, &installed.id, Word::AllItAsks)).await?;
+    }
     Ok(answer(StatusCode::CREATED, &installed))
 }
 

@@ -15,6 +15,7 @@ use super::{Plugins, source_request};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Stop, sent_from_here};
+use crate::api::people::agreeing::{self, Word};
 use crate::api::support::{error, failure, internal, private, private_json, query};
 
 const MAX_UPLOAD: usize = 64 * 1024 * 1024;
@@ -111,7 +112,11 @@ pub(super) async fn approve<S: Services>(
 ) -> Result<Response, Stop> {
     sent_from_here(api, &call.parts)?;
     let approval: Approval = source_request(call, "invalid_plugin_request", 2048).await?;
-    admin(plugins.host.approve(&id, &approval.permissions).await)
+    let approved = plugins.host.approve(&id, &approval.permissions).await;
+    if approved.is_ok() {
+        Box::pin(agreeing::choose(api, &id, Word::AllItAsks)).await?;
+    }
+    admin(approved)
 }
 
 pub(super) async fn enable<S: Services>(
@@ -122,7 +127,11 @@ pub(super) async fn enable<S: Services>(
     on: bool,
 ) -> Result<Response, Stop> {
     sent_from_here(api, parts)?;
-    admin(plugins.host.set_enabled(&id, on).await)
+    let changed = plugins.host.set_enabled(&id, on).await;
+    if on && changed.is_ok() {
+        Box::pin(agreeing::choose(api, &id, Word::PluginOn)).await?;
+    }
+    admin(changed)
 }
 
 #[derive(Deserialize)]

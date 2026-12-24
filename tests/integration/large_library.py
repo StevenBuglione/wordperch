@@ -92,7 +92,7 @@ class Install:
                "WORDPERCH_KEY_FILE": str(self.folder / "key"), "WORDPERCH_BIND_ADDRESS": "127.0.0.1",
                "WORDPERCH_PORT": str(port), "WORDPERCH_LOCAL_PORT": str(port), "WORDPERCH_KAVITA_URL": self.base,
                "WORDPERCH_ALLOW_PRIVATE_HTTP": "true",
-               "WORDPERCH_NIGHTLY_BACKUPS": "off", "WORDPERCH_UPDATE_CHECK": "off"}
+               "WORDPERCH_NIGHTLY_BACKUPS": "off", "WORDPERCH_UPDATE_CHECK": "off", "WORDPERCH_OUTSIDE_SOURCES": "off"}
         server = str(rust_server())
         admin = lambda task: subprocess.run([server, "admin", task], env=env, check=True, capture_output=True,  # noqa: E731
                                             text=True).stdout.strip()
