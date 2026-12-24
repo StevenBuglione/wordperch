@@ -1,9 +1,9 @@
+# [derive (Clone , PartialEq , Eq , Default , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Status { pub available : bool , pub own_address : Option < String > , pub reach : Option < Reach > , pub phase : Phase , pub percent : u8 , pub link : Option < String > , pub origin : Option < String > , pub trouble : Option < Trouble > , pub trouble_since : Option < i64 > , pub signed_in_until : Option < i64 > , }
 # [derive (Debug , Clone , Copy , PartialEq , Eq , Default , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub enum Phase { # [default] Off , Starting , SignIn , Approve , ApprovePublic , Certificate , Checking , Ready , Trouble , }
 # [derive (Debug , Clone , Copy , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub enum Reach { Private , Public , }
 # [derive (Debug , Clone , Copy , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub enum Refusal { Unavailable , AddressExists , NotKept , }
 # [derive (Debug , Clone , Copy , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub enum Trouble { ServiceUnreachable , SignInEnded , DeviceRemoved , CertificateLimited , CertificateFailed , NameNotFound , ProgramStopped , NotKept , }
 # [derive (Debug , Clone , PartialEq , Eq , Default , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Kept { pub reach : Option < Reach > , pub name : Option < String > , pub origin : Option < String > , }
-# [derive (Debug , Clone , PartialEq , Eq , Default , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Status { pub available : bool , pub own_address : Option < String > , pub reach : Option < Reach > , pub phase : Phase , pub percent : u8 , pub link : Option < String > , pub origin : Option < String > , pub trouble : Option < Trouble > , pub trouble_since : Option < i64 > , pub signed_in_until : Option < i64 > , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Place { pub folder : PathBuf , pub key_file : PathBuf , pub own_address : Option < String > , }
 const KEPT_FILE: & str
 const PROGRAM_SOCKET: & str
@@ -17,19 +17,23 @@ impl Kept::fn in_use (& self) -> Option < & str >
 impl Kept::fn read (text : & str) -> Option < Self >
 impl Phase::fn percent (self) -> Option < u8 >
 impl Phase::fn waits_for_person (self) -> bool
+impl Status : Debug
 impl Status::fn days_left (& self , now : i64) -> Option < i64 >
 impl Status::fn ending (& self , now : i64) -> Option < (i64 , i64) >
 impl Status::fn ends_soon (& self , now : i64) -> bool
+impl Status::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 impl Status::fn lasting_trouble (& self , now : i64) -> Option < (Trouble , i64) >
 macro address_contract
 program::# [derive (Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub enum Said { Hello { protocol : u32 } , Now (Report) , Keep { name : String , value : Option < String > } , Status , Turn { reach : Option < Reach > } , }
 program::# [derive (Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub enum Told { Work { reach : Reach , name : String , state : BTreeMap < String , String > , } , Kept { name : String , } , Stop { forget : bool , } , Status (Status) , Refused (Refusal) , }
-program::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Report { pub phase : Phase , # [serde (default)] pub link : Option < String > , # [serde (default)] pub origin : Option < String > , # [serde (default)] pub trouble : Option < Trouble > , # [serde (default)] pub signed_in_until : Option < i64 > , }
+program::# [derive (Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Report { pub phase : Phase , # [serde (default)] pub link : Option < String > , # [serde (default)] pub origin : Option < String > , # [serde (default)] pub trouble : Option < Trouble > , # [serde (default)] pub signed_in_until : Option < i64 > , }
 program::const LARGEST_STATE: usize
 program::const LONGEST_LINE: usize
 program::const PROTOCOL: u32
 program::fn is_link (link : & str) -> bool
 program::fn is_origin (origin : & str) -> bool
+program::impl Report : fmt :: Debug
+program::impl Report::fn fmt (& self , f : & mut fmt :: Formatter < '_ >) -> fmt :: Result
 program::impl Report::fn is_sound (& self) -> bool
 program::impl Said : fmt :: Debug
 program::impl Said::fn fmt (& self , f : & mut fmt :: Formatter < '_ >) -> fmt :: Result
