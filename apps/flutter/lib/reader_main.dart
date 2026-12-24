@@ -8,6 +8,7 @@ import 'data/reader_link.dart';
 import 'data/reading_settings.dart';
 import 'data/this_device.dart';
 import 'data/web_history.dart';
+import 'data/web_look.dart';
 import 'domain/ai_account.dart';
 import 'domain/setup_plan.dart';
 import 'reader/application.dart';
@@ -72,6 +73,9 @@ Future<void> startReader({Widget Function(Widget)? wrap}) async {
   SteadyBinding.ensureInitialized();
   final reports = watchThisDevice();
   final style = DeviceStyle(await ReadingSettings.open(null));
+  void look() => wearLook(style.settings.appearance.key);
+  look();
+  style.addListener(look);
   final reader = ReaderApplication(
     Api(
       server,
