@@ -18,11 +18,14 @@ abstract class Ground {
 double _grey(Color color) => greyOf(color.r, color.g, color.b);
 
 class PlainGround extends Ground {
-  const PlainGround(this.light, {double? grey}) : grey = grey ?? light;
-  PlainGround.of(Color color)
+  const PlainGround(this.light, {double? grey})
+    : grey = grey ?? light,
+      color = null;
+  PlainGround.of(Color this.color)
     : light = color.computeLuminance(),
       grey = _grey(color);
   final double light, grey;
+  final Color? color;
 
   @override
   double lightAt(Offset spot) => light;
@@ -32,10 +35,13 @@ class PlainGround extends Ground {
 
   @override
   bool operator ==(Object other) =>
-      other is PlainGround && other.light == light && other.grey == grey;
+      other is PlainGround &&
+      other.light == light &&
+      other.grey == grey &&
+      other.color == color;
 
   @override
-  int get hashCode => Object.hash(light, grey);
+  int get hashCode => Object.hash(light, grey, color);
 }
 
 class Veil extends Ground {

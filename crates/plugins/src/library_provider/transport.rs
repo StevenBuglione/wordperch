@@ -4,7 +4,9 @@ use rustls::pki_types::{CertificateDer, pem::PemObject as _};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
-use std::{path::Path, sync::Arc, time::Duration};
+use std::path::Path;
+use std::sync::{Arc, LazyLock};
+use std::time::Duration;
 use tokio::sync::{Semaphore, mpsc};
 use wordperch_library_provider_api::{ContentReceipt, LibraryFailure as Failure};
 use zeroize::Zeroizing;
@@ -53,6 +55,27 @@ struct Query {
     book: Option<String>,
 }
 
+static PUBLIC_ROOTS: LazyLock<Arc<rustls::RootCertStore>> = LazyLock::new(|| {
+    Arc::new(rustls::RootCertStore {
+        roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
+    })
+});
+
+fn with_own(authority: &Path) -> Option<rustls::RootCertStore> {
+    let pem = std::fs::read(authority).ok()?;
+    let certs = CertificateDer::pem_slice_iter(&pem)
+        .collect::<Result<Vec<_>, _>>()
+        .ok()?;
+    if certs.is_empty() {
+        return None;
+    }
+    let mut roots = rustls::RootCertStore::clone(&PUBLIC_ROOTS);
+    for cert in certs {
+        roots.add(cert).ok()?;
+    }
+    Some(roots)
+}
+
 impl Remote {
     pub(crate) fn new(
         base: &str,
@@ -70,20 +93,10 @@ impl Remote {
         {
             return None;
         }
-        let mut roots = rustls::RootCertStore::empty();
-        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-        if let Some(path) = ca {
-            let pem = std::fs::read(path).ok()?;
-            let certs = CertificateDer::pem_slice_iter(&pem)
-                .collect::<Result<Vec<_>, _>>()
-                .ok()?;
-            if certs.is_empty() {
-                return None;
-            }
-            for cert in certs {
-                roots.add(cert).ok()?;
-            }
-        }
+        let roots = match ca {
+            Some(path) => Arc::new(with_own(path)?),
+            None => Arc::clone(&PUBLIC_ROOTS),
+        };
         let tls = rustls::ClientConfig::builder_with_provider(Arc::new(crate::http::ring()))
             .with_safe_default_protocol_versions()
             .ok()?

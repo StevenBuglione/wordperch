@@ -3,7 +3,7 @@ use super::{
 };
 use sha2::{Digest as _, Sha256};
 use std::sync::Arc;
-use tokio::sync::{Mutex, mpsc};
+use tokio::sync::mpsc;
 use wasmtime::{Engine, component::Component};
 use wordperch_library_provider_api::{CatalogChange, ChangePage, ReadingList};
 
@@ -69,14 +69,14 @@ impl WasmLibraryProvider {
             .all(|(name, _)| super::IMPORTS.contains(&name))
             && ready(engine, component).is_ok()
     }
-    pub(crate) async fn connect(engine: Engine, component: &Component, remote: Remote) -> Option<Self> {
+    pub(crate) async fn unconnected(engine: Engine, component: &Component) -> Option<Self> {
         let ready = ready(&engine, component).ok()?;
         let mut provider = Self {
             engine,
             ready,
-            remote: Some(remote),
+            remote: None,
             upstream: None,
-            live: Arc::new(Mutex::new(None)),
+            live: Arc::default(),
             capabilities: Vec::new(),
         };
         let caps = tokio::time::timeout(super::CALL_TIMEOUT, provider.negotiate())
@@ -84,6 +84,16 @@ impl WasmLibraryProvider {
             .ok()??;
         provider.capabilities = caps;
         Some(provider)
+    }
+    pub(crate) fn connected(&self, remote: Remote) -> Self {
+        Self {
+            engine: self.engine.clone(),
+            ready: self.ready.clone(),
+            remote: Some(remote),
+            upstream: None,
+            live: Arc::default(),
+            capabilities: self.capabilities.clone(),
+        }
     }
     async fn negotiate(&self) -> Option<Vec<Capability>> {
         let _permit = super::transport::CAPACITY.acquire().await.ok()?;

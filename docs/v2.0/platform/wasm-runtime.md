@@ -65,6 +65,10 @@ The library world uses plugin API 2 and library contract revision 1. The server 
 
 Production calls use a fresh guest instance, an opaque link and one reader credential attached by the host. No WASI, raw sockets, shared plugin storage, free-form headers, proxy environment or redirects. The owner must trust the chosen service and the provider's interpretation of the service's catalog. The host accepts paths relative to the approved base, rejects path escapes, and checks approval again on each request. The guest can request JSON and bounded cover images. Only a write invocation with the required permission can issue a mutation.
 
+"Checks approval again" doesn't mean working it out again. [`Host::approved`](../../../crates/plugins/src/host/held.rs) keeps the answer with the database's `PRAGMA data_version`, read on a connection of its own. That number moves with every commit from any other connection or process, so a change by the owner, the command-line tool or a restored backup counts at the next check, and a transaction that is rolled back changes nothing. A scan of the plugins folder drops every kept answer too. When the number can't be read, the server works the answer out again and keeps nothing. [`still_allowed.rs`](../../../crates/plugins/tests/still_allowed.rs) tests each case.
+
+What doesn't depend on a reader is prepared once for each package: the linked component, its capabilities and the public certificate authorities. Every call still gets a fresh guest.
+
 The host budgets 24 concurrent invocations, 16 MiB of linear memory per guest, 32 upstream calls and 4 MiB of response bytes per invocation excluding a streamed book. It enforces fuel and epoch checks, 10 seconds for ordinary calls and 180 seconds for content. A cancelled request drops the invocation and its pending network operations. File bytes go directly to a bounded host channel and reader sink. The host enforces the book size limit, verifies nonempty content, length and SHA-256, and rejects incomplete receipts. The in-memory service, guest file handles and guest sink used by the contract test kit are unavailable in production.
 
 ### Reproduce
