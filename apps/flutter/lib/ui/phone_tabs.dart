@@ -321,6 +321,7 @@ class _PhoneTabsState extends State<PhoneTabs>
                   ),
                 ),
                 grow: false,
+                pointerFeedback: false,
               ),
             ),
           ),
@@ -388,8 +389,14 @@ class _PhoneTabsState extends State<PhoneTabs>
         near * shown.value.clamp(0.0, 1.0),
       )!;
       final kept = mine && chosen >= 0;
+      final grown = 1 + .1 * lens * near;
       final middle = row.center(i.toDouble());
       final room = row.capsule(i.toDouble());
+      final (from, to) = row.touch(i);
+      final aside = middle - (from + to) / 2;
+      final across = Directionality.of(context) == TextDirection.rtl
+          ? -aside
+          : aside;
       final x = kept
           ? middle + (size.height / 2 - middle) * folded
           : middle - (middle - size.height / 2) * folded * .5;
@@ -397,8 +404,8 @@ class _PhoneTabsState extends State<PhoneTabs>
       final icon = large ? 25.0 : 27.0;
       return PositionedDirectional(
         key: ValueKey(tab.title),
-        start: x - room / 2,
-        width: room,
+        start: from + x - middle,
+        width: to - from,
         top: 0,
         bottom: 0,
         child: IgnorePointer(
@@ -415,9 +422,13 @@ class _PhoneTabsState extends State<PhoneTabs>
                     if (!mine) Haptics.select();
                     tab.open();
                   },
-                  Transform.scale(
-                    scale: 1 + .1 * lens * near,
+                  Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.translationValues(across, 0, 0)
+                      ..scaleByDouble(grown, grown, 1, 1),
                     child: OverflowBox(
+                      minWidth: 0,
+                      maxWidth: room,
                       minHeight: 0,
                       maxHeight: PhoneTabPlaces.height,
                       child: Column(

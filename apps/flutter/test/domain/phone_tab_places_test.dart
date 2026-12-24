@@ -57,6 +57,17 @@ void main() {
     }
   });
 
+  test('every tab keeps room for a finger on the narrowest phone', () {
+    final row = TabRow(PortraitDock.row(320 - 2 * edge, 0).width, [
+      ...[28.7, 34, 28, 47.7],
+    ]);
+    for (var i = 0; i < 4; i++) {
+      final (from, to) = row.touch(i);
+      expect(to - from, greaterThan(44));
+      expect(row.center(i.toDouble()), inInclusiveRange(from, to));
+    }
+  });
+
   test('the folded bar sits where the native one does', () {
     near(
       onScreen(PortraitDock.row(width, 1)),

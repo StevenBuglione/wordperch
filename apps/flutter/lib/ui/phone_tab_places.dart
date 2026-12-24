@@ -10,24 +10,26 @@ class TabRow {
       for (final label in labels) math.max(least, label + beside),
     ];
     final total = wanted.fold(0.0, (sum, tab) => sum + tab);
-    final spare = math.max(0.0, inner - total) / wanted.length;
-    final shared = wanted.length < 2
+    final joints = wanted.length - 1;
+    final shared = joints < 1
         ? 0.0
-        : math.max(0.0, total - inner) / (wanted.length - 1);
+        : ((total - inner) / joints).clamp(0.0, overlap * inner);
+    final spare = (inner - total + shared * joints) / wanted.length;
     final centers = <double>[], capsules = <double>[];
     var start = margin;
     for (final tab in wanted) {
-      final wide = math.min(tab + spare, inner);
+      final wide = tab + spare;
       capsules.add(wide);
       centers.add(start + wide / 2);
       start += wide - shared;
     }
-    return TabRow._(centers, capsules);
+    return TabRow._(width, centers, capsules);
   }
-  const TabRow._(this._centers, this._capsules);
+  const TabRow._(this._width, this._centers, this._capsules);
 
-  static const margin = 4.0, least = 83.7, beside = 43.5;
+  static const margin = 4.0, least = 83.7, beside = 43.5, overlap = .072;
 
+  final double _width;
   final List<double> _centers, _capsules;
 
   static double _between(List<double> values, double index) {
@@ -38,6 +40,13 @@ class TabRow {
 
   double center(double index) => _between(_centers, index);
   double capsule(double index) => _between(_capsules, index);
+
+  (double, double) touch(int index) => (
+    index == 0 ? 0 : (_centers[index - 1] + _centers[index]) / 2,
+    index == _centers.length - 1
+        ? _width
+        : (_centers[index] + _centers[index + 1]) / 2,
+  );
 
   double indexAt(double x) {
     if (x <= _centers.first) return 0;
