@@ -180,8 +180,19 @@ class _ContentsSheetState extends State<ContentsSheet> {
         : context.words.libraryChapter(section + 1);
   }
 
+  String _words(String excerpt, int section) {
+    final lines = excerpt.trim().split(RegExp(r'\s*\n\s*'));
+    final titled =
+        lines.length > 1 &&
+        lines.first.toLowerCase() == _title(section).toLowerCase();
+    return lines.skip(titled ? 1 : 0).join(' ');
+  }
+
   String? _page(int section, [int offset = 0]) =>
       pageAt(r.numbered.numbers, section, offset: offset)?.toString();
+
+  Color _ground(BuildContext context) =>
+      ReadingPanel.groundOf(r, context, Tones.of(context));
 
   void _go(int section, int offset) =>
       Navigator.pop(context, (section, offset));
@@ -197,22 +208,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
         builder: (context) => Column(
           children: [
             _heading(context),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
-              child: ReaderSegments<ContentsTab>(
-                values: {
-                  ContentsTab.contents: context.words.readerContents,
-                  ContentsTab.bookmarks: context.words.readerBookmarks,
-                  ContentsTab.highlights: context.words.notesKindHighlights,
-                },
-                selected: tab,
-                choose: (next) {
-                  Haptics.selection();
-                  _opened.value = null;
-                  setState(() => tab = next);
-                },
-              ),
-            ),
+            _tabs(context),
             Expanded(
               child: IndexedStack(
                 index: tab.index,
@@ -229,6 +225,28 @@ class _ContentsSheetState extends State<ContentsSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _tabs(BuildContext context) {
+    final light = Tones.of(context) == Tones.paper;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+      child: ReaderSegments<ContentsTab>(
+        values: {
+          ContentsTab.contents: context.words.readerContents,
+          ContentsTab.bookmarks: context.words.readerBookmarks,
+          ContentsTab.highlights: context.words.notesKindHighlights,
+        },
+        selected: tab,
+        rail: light ? const Color(0x12000000) : null,
+        thumb: light ? Colors.white : null,
+        choose: (next) {
+          Haptics.selection();
+          _opened.value = null;
+          setState(() => tab = next);
+        },
       ),
     );
   }
@@ -298,7 +316,10 @@ class _ContentsSheetState extends State<ContentsSheet> {
         padding: const EdgeInsets.fromLTRB(10, 2, 10, 24),
         itemCount: count,
         separatorBuilder: (_, i) =>
-            of == ContentsTab.contents && (i == r.section || i + 1 == r.section)
+            of == ContentsTab.contents &&
+                (i == r.section ||
+                    i + 1 == r.section ||
+                    i + 1 == r.edition.chapters.length)
             ? const SizedBox(height: 1)
             : const ContentsLine(),
         itemBuilder: (_, i) => row(i),
@@ -370,7 +391,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
       return PlaceRow(
         (
           id: mark.id,
-          quote: mark.excerpt,
+          quote: _words(mark.excerpt, section),
           note: null,
           chapter: _title(section),
           page: _page(section, mark.offset),
@@ -380,6 +401,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
           remove: () => unawaited(_removePlace(mark)),
         ),
         _opened,
+        _ground(context),
         key: ValueKey(mark.id),
       );
     });
@@ -418,6 +440,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
             remove: () => unawaited(_removeNote(note)),
           ),
           _opened,
+          _ground(context),
           key: ValueKey(note.id),
         );
       }),

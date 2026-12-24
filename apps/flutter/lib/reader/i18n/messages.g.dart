@@ -3656,7 +3656,7 @@ class ReaderStrings {
   String get readerCompleteNotRead => _language == 'es' ? "No se marcó como completado: aún no has leído parte de este capítulo." : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ ɱåŕķéđ çöɱþļéţé: þåŕţ öƒ ţĥîš çĥåþţéŕ ĥåšñ'ţ ƀééñ ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Not marked complete: part of this chapter hasn't been read.";
   String get readerCompleted => _language == 'es' ? "Completado" : kDebugMode && _language == 'en-XA' ? "⟦Çöɱþļéţéđ ŏñé⟧" : "Completed";
   String get readerContents => _language == 'es' ? "Contenido" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţéñţš ŏñ⟧" : "Contents";
-  String get readerContentsBookmarksHint => _language == 'es' ? "Toca el marcador de la esquina superior para guardar una página." : kDebugMode && _language == 'en-XA' ? "⟦Ţåþ ţĥé ƀööķɱåŕķ îñ ţĥé ţöþ çöŕñéŕ ţö ķééþ å þåĝé. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Tap the bookmark in the top corner to keep a page.";
+  String get readerContentsBookmarksHint => _language == 'es' ? "Toca el marcador de arriba para guardar una página." : kDebugMode && _language == 'en-XA' ? "⟦Ţåþ ţĥé ƀööķɱåŕķ åţ ţĥé ţöþ ţö ķééþ å þåĝé. ŏñé ţŵŏ ţĥŕéé⟧" : "Tap the bookmark at the top to keep a page.";
   String get readerContentsHighlightsHint => _language == 'es' ? "Mantén pulsado un pasaje mientras lees para resaltarlo." : kDebugMode && _language == 'en-XA' ? "⟦Ĥöļđ å þåššåĝé ŵĥîļé ýöû ŕéåđ ţö ĥîĝĥļîĝĥţ îţ. ŏñé ţŵŏ ţĥŕéé⟧" : "Hold a passage while you read to highlight it.";
   String get readerCustom => _language == 'es' ? "Personalizado" : kDebugMode && _language == 'en-XA' ? "⟦Çûšţöɱ ŏñ⟧" : "Custom";
   String readerCustomControl(Object? v1) => _language == 'es' ? "Valor personalizado: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çûšţöɱ $v1 ŏñ⟧" : "Custom $v1";

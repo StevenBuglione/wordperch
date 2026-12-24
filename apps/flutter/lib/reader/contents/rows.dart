@@ -119,7 +119,8 @@ typedef PlaceEntry = ({
 });
 
 class PlaceRow extends StatelessWidget {
-  const PlaceRow(this.entry, this.opened, {super.key});
+  const PlaceRow(this.entry, this.opened, this.ground, {super.key});
+  final Color ground;
   final PlaceEntry entry;
   final ValueNotifier<Object?> opened;
 
@@ -129,6 +130,7 @@ class PlaceRow extends StatelessWidget {
       context,
       dismiss: w.commonClose,
       lifted: _face(context),
+      ground: ground,
       room: const EdgeInsets.symmetric(horizontal: 2),
       items: [
         GlassMenuItem(
@@ -208,6 +210,7 @@ class PlaceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SwipeRow(
     opened: opened,
+    tucked: true,
     actions: [
       (
         label: context.words.settingsDelete,
