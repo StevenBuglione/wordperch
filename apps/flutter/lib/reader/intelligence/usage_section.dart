@@ -4,6 +4,7 @@ import '../../data/model_usage.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../settings/heading.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
 import 'recent_activity.dart';
@@ -35,7 +36,7 @@ class UsageSection extends StatelessWidget {
               (u?.daily != null || u?.monthly != null
                   ? 'Your server owner sets these limits. A request counts once it’s sent to a model.'
                   : recent.any((r) => r.destination == 'openai')
-                  ? 'Check Recent activity for requests made with your ChatGPT plan.'
+                  ? 'Check ${displayOf(context).mobile ? context.words.phoneAiRequests : context.words.settingsRecentActivity} for requests made with your ChatGPT plan.'
                   : 'Requests sent to a model. Questions, passages and answers aren’t kept here.');
     final phone = displayOf(context).mobile;
     Widget window(String label, int used, int? limit) => phone
@@ -53,7 +54,7 @@ class UsageSection extends StatelessWidget {
                 : null,
           );
     Future<void> activity() async {
-      await showPage<void>(context, RecentActivity(store));
+      await openPreference<void>(context, RecentActivity(store));
       if (context.mounted) reload();
     }
 
@@ -61,19 +62,21 @@ class UsageSection extends StatelessWidget {
       if (u != null) ...[
         window('Last 24 hours', u.day, u.daily),
         window('Last 30 days', u.month, u.monthly),
-        if (u.costs.isNotEmpty)
+        if (phone && u.paid != null)
+          PhoneRow(context.words.phoneUsageCost, value: u.paid),
+        if (!phone && u.costs.isNotEmpty)
           SettingsItem(
             'Reported cost · ${u.reported}',
             detail: context.words.settingsReportedCostNote,
           ),
-        if (u.unpriced > 0)
+        if (!phone && u.unpriced > 0)
           SettingsItem(
             'Cost unknown · ${u.unpriced}',
             detail: context.words.settingsCostUnknownNote,
           ),
       ],
       if (phone)
-        PhoneRow(context.words.settingsRecentActivity, onTap: activity)
+        PhoneRow(context.words.phoneAiRequests, onTap: activity)
       else
         ListTile(
           title: Text(context.words.settingsRecentActivity),
@@ -81,7 +84,7 @@ class UsageSection extends StatelessWidget {
           trailing: const WpGlyph(Icons.chevron_right),
           onTap: activity,
         ),
-      if (review || unknown > 0)
+      if (!phone && (review || unknown > 0))
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           child: Text(
@@ -93,7 +96,7 @@ class UsageSection extends StatelessWidget {
       return PhoneGroup(
         rows,
         title: context.words.settingsUsage,
-        footer: description,
+        footer: u?.limitNote ?? context.words.phoneUsageNote,
       );
     }
     return Semantics(

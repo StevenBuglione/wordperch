@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/adaptive.dart';
 import 'display_options.dart';
 import 'i18n/language.dart';
 import 'page_room.dart';
@@ -130,6 +131,7 @@ class _CarriedPlaceState extends State<CarriedPlace> {
                                       w.readerPlaceOtherEdition,
                                       16,
                                       weight: FontWeight.w600,
+                                      phone: PhoneText.body,
                                     ),
                                     text(
                                       !matched
@@ -160,7 +162,10 @@ class _CarriedPlaceState extends State<CarriedPlace> {
                             minimumSize: const Size(44, 44),
                             foregroundColor: tone.accent,
                             alignment: AlignmentDirectional.centerStart,
-                            textStyle: type(16, weight: FontWeight.w600),
+                            textStyle: type(
+                              onPhone(context, 17, 16),
+                              weight: FontWeight.w600,
+                            ),
                           ),
                           child: Text(label),
                         ),

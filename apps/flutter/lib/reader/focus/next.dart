@@ -124,7 +124,11 @@ class _FocusNextState extends State<FocusNext> with WidgetsBindingObserver {
                                       ),
                                     ),
                                   ),
-                                  text('$left', tv ? 36 : 21),
+                                  text(
+                                    '$left',
+                                    tv ? 36 : 21,
+                                    phone: PhoneText.lead,
+                                  ),
                                 ],
                               ),
                             ),
@@ -140,6 +144,7 @@ class _FocusNextState extends State<FocusNext> with WidgetsBindingObserver {
                                     tv ? 25 : 14,
                                     color: muted,
                                     lines: 1,
+                                    phone: PhoneText.note,
                                   ),
                                   gap(6),
                                   text(
@@ -147,6 +152,7 @@ class _FocusNextState extends State<FocusNext> with WidgetsBindingObserver {
                                     tv ? 74 : 30,
                                     book: true,
                                     lines: 1,
+                                    phone: PhoneText.title,
                                   ),
                                 ],
                               ),

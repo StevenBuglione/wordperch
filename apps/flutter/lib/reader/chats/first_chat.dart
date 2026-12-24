@@ -61,6 +61,7 @@ class _FirstChatState extends State<FirstChat> {
                 tracking: -.6,
                 height: 1.18,
                 align: TextAlign.center,
+                phone: PhoneText.heading,
               ),
               gap(10),
               text(

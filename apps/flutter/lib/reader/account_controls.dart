@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart'
     show
         CupertinoActivityIndicator,
@@ -84,6 +86,28 @@ class _AccountPanel<T> extends State<AccountPanel<T>> {
   bool saving = false, refreshing = false;
   bool get phone => displayOf(context).mobile;
   bool get pull => widget.pullToRefresh && phone;
+  late final AppLifecycleListener life;
+
+  @override
+  void initState() {
+    super.initState();
+    life = AppLifecycleListener(onResume: () => unawaited(renew()));
+  }
+
+  @override
+  void dispose() {
+    life.dispose();
+    super.dispose();
+  }
+
+  Future<void> renew() async {
+    if (saving || !phone) return;
+    try {
+      final value = await widget.fetch();
+      if (mounted && !saving) setState(() => snapshot = value);
+    } on Object catch (_) {}
+  }
+
   Future<void> refresh() => update(widget.fetch, pulling: true);
   Future<void> update(
     Future<T> Function() operation, {
@@ -172,7 +196,7 @@ class _AccountPanel<T> extends State<AccountPanel<T>> {
             dimension: 44,
             child: Center(child: CupertinoActivityIndicator()),
           )
-        else if (!pull || MediaQuery.accessibleNavigationOf(context))
+        else if (MediaQuery.accessibleNavigationOf(context))
           AbsorbPointer(
             absorbing: saving,
             child: circle(context.words.adminRefresh, Icons.refresh, reload),
@@ -206,6 +230,7 @@ class AccountGroup extends StatelessWidget {
                   displayOf(context).couch ? 22 : 16,
                   bold: true,
                   color: muted,
+                  phone: PhoneText.second,
                 ),
               ),
               Ink(

@@ -203,6 +203,7 @@ providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn owner_voices
 providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn question (& self , id : & str , reader : & str , owner : bool) -> Result < Option < Asked > , D :: Failure >
 providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn routes (& self) -> Result < Vec < Arc < I :: AccountRoute > > , D :: Failure >
 providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn voices (& self) -> impl Future < Output = Vec < Arc < dyn VoiceAgent > > > + Send
+providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn waiting_owner_voices (& self , reader : & str , owns : bool ,) -> impl Future < Output = Result < Vec < OwnerVoice > , D :: Failure > > + Send
 providers::codes::fn code (provider : & str , suffix : & str) -> & 'static str
 providers::codes::fn neutral (code : & str) -> Option < & 'static str >
 providers::codes::fn suffix (code : & str) -> Option < & 'static str >
@@ -451,6 +452,14 @@ rules::study::pub use guide :: { Compose , Progress , build_study_page , source_
 rules::study::pub use history :: { Answered , StudyHistory } ;
 rules::study::pub use quality :: passed ;
 rules::study::pub use super :: ask :: { Challenge , StudySource } ;
+rules::titles::const CARD: & str
+rules::titles::const NO_ANSWER: & str
+rules::titles::const UNTITLED: & str
+rules::titles::fn about_data (text : & str) -> String
+rules::titles::fn from_passage (question : & str , quote : & str) -> Option < String >
+rules::titles::fn from_question (question : & str) -> Option < String >
+rules::titles::fn numbered (name : & str , count : usize) -> String
+rules::titles::fn preview (text : & str) -> Option < String >
 rules::turns::fn cancels (query : & [u16]) -> bool
 rules::turns::fn chapter (query : & [u16]) -> Option < i32 >
 rules::turns::fn contains_ignoring_case (text : & [u16] , word : & str) -> bool

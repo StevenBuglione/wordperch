@@ -49,7 +49,9 @@ class CollectionClearance extends StatelessWidget {
     }
     if (CollectionChrome.of(context) == null) return SizedBox(height: safe);
     return SizedBox(
-      height: safe + (display.short ? 76 : PortraitDock.expanded + 24),
+      height: display.short
+          ? safe + 76
+          : PortraitDock.floor(safe) + PortraitDock.expanded + 24,
     );
   }
 }
@@ -94,15 +96,15 @@ class CollectionDock extends StatelessWidget {
               Positioned(
                 bottom: display.short
                     ? inset + LandscapeDock.bottom
-                    : inset >= 18
-                    ? inset
-                    : inset + 10,
+                    : PortraitDock.floor(inset),
                 left: safe.left + edge,
                 right: safe.right + edge,
                 child: Center(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      maxWidth: display.short ? LandscapeDock.limit : 440,
+                      maxWidth: display.short
+                          ? LandscapeDock.limit
+                          : PortraitDock.limit,
                     ),
                     child: Material(
                       type: MaterialType.transparency,

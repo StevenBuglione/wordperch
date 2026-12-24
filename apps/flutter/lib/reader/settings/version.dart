@@ -213,7 +213,12 @@ class SignInServer extends StatelessWidget {
               spacing: 2,
               children: [
                 text(host, compact ? 15 : 16, bold: true, height: 1.25),
-                text('WordPerch $appLabel', 12, color: muted),
+                text(
+                  'WordPerch $appLabel',
+                  12,
+                  color: muted,
+                  phone: PhoneText.note,
+                ),
               ],
             ),
           ),

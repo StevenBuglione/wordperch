@@ -193,13 +193,13 @@ class _ChatsState extends State<Chats> {
                       child: text(
                         context.words.appTabChats,
                         d.mobile && !d.short
-                            ? 30
+                            ? 28
                             : tv
                             ? 42
                             : widget.close != null
                             ? 24
                             : d.mobile
-                            ? 34
+                            ? 28
                             : 40,
                         bold: true,
                         lines: 1,
@@ -285,7 +285,7 @@ class _ChatsState extends State<Chats> {
                 tv
                     ? 22
                     : d.mobile && !d.short
-                    ? 16
+                    ? 15
                     : 13,
                 color: muted,
                 bold: true,

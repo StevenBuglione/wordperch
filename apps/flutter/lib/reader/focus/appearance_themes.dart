@@ -174,7 +174,7 @@ class FocusThemes extends StatelessWidget {
         if (items.length > presets) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-            child: text(w.rsvpMyThemes, 18, bold: true),
+            child: text(w.rsvpMyThemes, 18, bold: true, phone: PhoneText.body),
           ),
           tiles(presets, items.length),
           gap(16),
@@ -200,6 +200,7 @@ class FocusThemes extends StatelessWidget {
                         18,
                         bold: true,
                         tracking: -.4,
+                        phone: PhoneText.body,
                       ),
                     ),
                   ],
@@ -276,7 +277,7 @@ class _ThemeTile extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: type(14, color: paint.text, tracking: -.22),
+                style: type(13, color: paint.text, tracking: -.22),
               ),
             ],
           ),

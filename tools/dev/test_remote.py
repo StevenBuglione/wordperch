@@ -1,0 +1,143 @@
+"""Checks that a job on a builder is stopped at its memory and time limits, and that the machine's other work goes on."""
+import pathlib
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
+import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
+import contextlib
+import io
+import os
+from pathlib import Path
+import runpy
+import shlex
+import subprocess
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[2]
+remote = runpy.run_path(str(ROOT / "tools/dev/remote"))
+limited = remote["limited"]
+# Its own slice, so a test never changes the limit real jobs share.
+limited.__globals__["SLICE"] = "wordperchtest.slice"
+SESSION = {**os.environ, "XDG_RUNTIME_DIR": f"/run/user/{os.getuid()}"}
+EAT = "import sys; kept = [bytearray(10_000_000) for _ in range(100)]; print('ate a gigabyte')"
+
+
+def job(command, **machine):
+    return subprocess.run(["bash", "-c", limited(machine, command)], env=SESSION, text=True, capture_output=True, timeout=120)
+
+
+def systemd():
+    try:
+        probe = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "-p", "OOMPolicy=continue", "true"]
+        return subprocess.run(probe, env=SESSION, capture_output=True, timeout=20).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+@unittest.skipUnless(systemd(), "needs a systemd user session")
+class Limits(unittest.TestCase):
+    def test_a_runaway_process_is_stopped_and_the_job_goes_on(self):
+        done = job(f"{sys.executable} -c {shlex.quote(EAT)}; echo eater $?; echo next check", job_memory="200M")
+        self.assertEqual(done.stdout.split("\n")[:2], ["eater 137", "next check"])
+        self.assertIn("Stopped at the memory limit (200M for one job, 85% for all of them). Processes stopped: 1", done.stderr)
+
+    def test_a_job_that_fits_is_left_alone(self):
+        done = job(f"{sys.executable} -c {shlex.quote(EAT)}; exit 7", job_memory="2G")
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (7, "ate a gigabyte\n", ""))
+
+    def test_a_job_that_never_ends_is_stopped(self):
+        done = job("sleep 60", job_minutes=1 / 60)
+        self.assertEqual(done.returncode, 124)
+        self.assertIn("Stopped: the job ran longer than", done.stderr)
+
+    def test_a_job_uses_no_more_processors_than_it_may(self):
+        done = job("cat /sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup)/cpu.max", job_cpus=3)
+        self.assertEqual(done.stdout, "300000 100000\n")
+
+    def test_a_full_machine_can_be_left_for_another(self):
+        locks = remote["LOCK"]
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(locks, "LOCKS", Path(temp)):
+            for slots in (1, 2):
+                names = ["machine-full"] + [f"machine-full-{i}" for i in range(1, slots)]
+                with contextlib.ExitStack() as taken:
+                    for name in names:
+                        taken.enter_context(locks.held(name, "another job"))
+                    with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as left:
+                        remote["execute"]("full", {"local": True, "slots": slots}, "touch ran", wait=False)
+                self.assertEqual(left.exception.code, 75)
+
+    def test_shell_variables_reach_the_command_as_written(self):
+        done = job("true | false; echo ${PIPESTATUS[1]} ${missing:-none}")
+        self.assertEqual((done.stdout, done.stderr), ("1 none\n", ""))
+
+    def test_temporary_files_stay_in_memory_and_go_when_the_job_ends(self):
+        for ending, code in (("exit 5", 5), ("sleep 60", 124)):
+            done = job(f'echo x > "$TMPDIR/file"; echo "$TMPDIR"; {ending}', memory_tmp=True, job_minutes=1 / 30)
+            folder = done.stdout.strip()
+            self.assertEqual(done.returncode, code, done.stderr)
+            self.assertTrue(folder.startswith("/dev/shm/wp-"), folder)
+            self.assertFalse(Path(folder).exists())
+
+    def test_jobs_on_this_computer_give_way_to_its_own_programs(self):
+        done = job("cat /sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup)/../cpu.weight", local=True)
+        self.assertEqual(done.stdout, "20\n")
+
+    def test_jobs_on_this_computer_cannot_reach_its_session_or_hidden_folders(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "library.sqlite3").write_text("mine")
+            session = shlex.quote(SESSION["XDG_RUNTIME_DIR"])
+            look = f"ls -A {session} {shlex.quote(tmp)} | grep -v :; systemctl --user is-system-running; podman ps; kill -0 {os.getpid()}"
+            done = job(look, local=True, hide=[tmp])
+            self.assertEqual(done.stdout.strip(), "offline" if "offline" in done.stdout else "")
+            self.assertNotEqual(done.returncode, 0)
+            self.assertEqual(Path(tmp, "library.sqlite3").read_text(), "mine")
+
+    def test_this_computer_builds_in_a_copy_and_brings_results_back(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, big = Path(tmp, "repo"), Path(tmp, "big disk")
+            repo.mkdir()
+            git = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid"]
+            subprocess.run([*git, "init", "-q"], cwd=repo, check=True)
+            (repo / "kept.txt").write_text("kept")
+            (repo / ".gitignore").write_text("web\n")
+            (repo / "web").mkdir()
+            (repo / "web/page").write_text("built")
+            subprocess.run([*git, "add", "."], cwd=repo, check=True)
+            subprocess.run([*git, "commit", "-qm", "one"], cwd=repo, check=True)
+            inventory = Path(tmp, "machines.toml")
+            inventory.write_text(f'[machines.here]\nlocal = true\nroles = ["build"]\nmin_free_gb = 0\ndir = "{big}"\n')
+            start = ("import runpy, sys; tool = runpy.run_path(sys.argv[1]); main = tool['main']; "
+                     "main.__globals__['SLICE'] = 'wordperchtest.slice'; sys.argv = sys.argv[1:]; main()")
+            env = {**SESSION, "WORDPERCH_MACHINES": str(inventory), "HOME": tmp}
+            build = "mkdir -p out && cat kept.txt web/page > out/result && echo hers > /tmp/scratch && pwd"
+            done = subprocess.run([sys.executable, "-c", start, str(ROOT / "tools/dev/remote"), "run", "here", "--back", "out", "--with", "web",
+                                   "--", "sh", "-c", build], cwd=repo, env=env, text=True, capture_output=True, timeout=60)
+            self.assertEqual((done.returncode, done.stdout.split("\n")[0]), (0, str(big / "repo")), done.stderr)
+            self.assertEqual((repo / "out/result").read_text(), "keptbuilt")
+            self.assertEqual((big / "tmp/scratch").read_text(), "hers\n")
+
+
+class Refusals(unittest.TestCase):
+    def test_a_machine_that_cannot_set_limits_runs_nothing(self):
+        broken = "systemctl() { return 1; }; "
+        done = subprocess.run(["bash", "-c", broken + limited({}, "echo ran")], text=True, capture_output=True, timeout=20)
+        self.assertEqual((done.returncode, done.stdout), (96, ""))
+        self.assertIn("so nothing ran", done.stderr)
+
+    def test_a_mac_for_ios_builds_nothing_else(self):
+        for command in ("tools/dev/rust-gate check", "nice -n 10 bash -c 'cd x; cargo build'", "flutter build web --wasm",
+                        "tools/dev/flutter-reader", "./gradlew assemble", "nix build .#wordperch-server"):
+            self.assertTrue(remote["NOT_IOS"].search(command), command)
+        for command in ("./tools/release/ios-archive --check", "flutter build ios --simulator", "bash apps/flutter/tool/p27/ref.sh",
+                        "xcodebuild -scheme Runner", "bash reader.sh 8973", "tools/dev/flutter-native ios"):
+            self.assertFalse(remote["NOT_IOS"].search(command), command)
+
+    def test_this_computer_needs_a_folder_outside_the_checkout(self):
+        for folder in ("", "builds", str(ROOT / "builds")):
+            with self.assertRaises(SystemExit):
+                remote["place"]({"local": True, "dir": folder})
+
+
+if __name__ == "__main__":
+    unittest.main()

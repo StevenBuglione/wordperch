@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/read_share.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../i18n/language.dart';
@@ -54,7 +55,7 @@ class _ProgressPopoverState extends State<ProgressPopover> {
     final small = !tv && MediaQuery.sizeOf(context).height < 510;
     final time = r.remaining;
     final left = widget.player?.minutesLeft ?? time.chapter;
-    final chapter = ((widget.player?.position ?? r.fraction) * 100).toInt();
+    final chapter = readPercent(widget.player?.position ?? r.fraction);
     final share = r.bookFraction;
     String duration(int m) => m < 60
         ? w.readerDurationMinutes(m)
@@ -69,9 +70,9 @@ class _ProgressPopoverState extends State<ProgressPopover> {
           : w.readerChapterLineMinutesLeft(chapter, left),
       if (share != null)
         time.book == null
-            ? w.readerChapterBookShare((100 * share).toInt())
+            ? w.readerChapterBookShare(readPercent(share))
             : w.readerChapterBookShareTimeLeft(
-                (100 * share).toInt(),
+                readPercent(share),
                 duration(time.book!),
               ),
     ];
@@ -84,7 +85,13 @@ class _ProgressPopoverState extends State<ProgressPopover> {
           text(values.first, tv ? 26 : 15, bold: true, lines: 1),
           if (values.length > 1) ...[
             gap(tv ? 4 : 2),
-            text(values.last, tv ? 24 : 14, color: muted, lines: 1),
+            text(
+              values.last,
+              tv ? 24 : 14,
+              color: muted,
+              lines: 1,
+              phone: PhoneText.note,
+            ),
           ],
         ],
       );

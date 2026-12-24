@@ -203,6 +203,26 @@ fn a_plugin_says_which_contract_service_and_data_it_uses() {
 }
 
 #[test]
+fn a_picked_voice_in_a_terminals_files_needs_a_newer_host() {
+    let shipped = include_str!("../../../harnesses/antigravity/plugin.json");
+    assert_eq!(problems(shipped), Vec::<String>::new());
+    let changed = |change: fn(&mut serde_json::Value)| {
+        let mut json: serde_json::Value = serde_json::from_str(shipped).unwrap();
+        change(&mut json);
+        problems(&json.to_string())
+    };
+    let older = changed(|m| m["apiMinor"] = serde_json::json!(3));
+    let needed = "$voice in harness.terminal.files needs \"apiMinor\": 4";
+    assert!(older.iter().any(|problem| problem == needed), "{older:?}");
+    let silent = changed(|m| {
+        let settings = &mut m["harness"]["terminal"]["files"][".gemini/antigravity-cli/settings.json"];
+        settings["voice"].as_object_mut().unwrap().remove("voice");
+    });
+    assert_eq!(silent.len(), 1, "{silent:?}");
+    assert!(silent[0].starts_with("harness.voices needs $voice"), "{silent:?}");
+}
+
+#[test]
 fn a_harness_names_its_program_and_messages_and_asks_for_nothing_else() {
     let manifest = |change: fn(&mut serde_json::Value)| {
         let mut json = serde_json::json!({"id": "home.assistant", "name": "Assistant", "version": "1.0.0", "api": 2,

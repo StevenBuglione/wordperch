@@ -58,7 +58,7 @@ class _Typefaces extends State<Typefaces> {
   }
 
   Future<void> show(String family) async {
-    await showPage<void>(context, _Family(widget.fonts, family));
+    await openPreference<void>(context, _Family(widget.fonts, family));
     if (mounted) setState(() => result = widget.fonts.ensure());
   }
 
@@ -146,7 +146,9 @@ class _Typefaces extends State<Typefaces> {
                         ListTile(
                           title: Text(
                             group.key,
-                            style: TextStyle(fontSize: tv ? 25 : 18),
+                            style: TextStyle(
+                              fontSize: tv ? 25 : onPhone(context, 17, 18),
+                            ),
                           ),
                           subtitle: Text(summary(group.value)),
                           trailing: const WpGlyph(Icons.chevron_right),

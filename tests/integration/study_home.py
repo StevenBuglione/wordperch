@@ -208,7 +208,9 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         capture(f"{sizes[0][0]}-source")
         check_picker()
         writes = []
-        page.on("request", lambda r: writes.append(r) if r.method == "POST" else None)
+        # The app sends its own start and frame times to the reader's server.
+        page.on("request", lambda r: writes.append(r) if r.method == "POST"
+                and not r.url.endswith("/me/diagnostics/reports") else None)
 
         def asked():
             """Every request about an answer since the explanation, by its last part."""
@@ -230,7 +232,8 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         page.get_by_text("No model connected", exact=False).first.wait_for()
         assert not button("ChatGPT").count()
         # A page under Models and privacy opens and comes back without writing anything.
-        activate(button("Recent activity").first)
+        listing = "Requests and costs" if sizes[0][0] < 600 else "Recent activity"
+        activate(button(listing).first)
         empty = page.get_by_text("No recent requests", exact=True)
         empty.wait_for()
         page.wait_for_timeout(300)
@@ -239,7 +242,7 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         # The sentence lights about 500 pixels at every size, however tall its row is. A stale canvas lights none.
         area = bounds["width"] * bounds["height"]
         lit = demo.painted(page, bounds, lambda share: share * area > 440) * area
-        assert lit > 440, ("Recent activity did not paint", lit)
+        assert lit > 440, (f"{listing} did not paint", lit)
         page.go_back()
         privacy.wait_for()
         page.wait_for_timeout(350)

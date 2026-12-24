@@ -9,6 +9,7 @@ import '../../data/reading_models.dart';
 import '../../data/spending.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../settings/heading.dart';
 import '../settings/item.dart';
 import 'consent.dart';
 import 'free_options.dart';
@@ -107,7 +108,7 @@ class _ModelControlsState extends State<ModelControls> {
   }
 
   Future<void> features() async {
-    await showPage<void>(
+    await openPreference<void>(
       context,
       Subpage.flowing(
         context.words.settingsByFeature,

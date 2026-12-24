@@ -9,6 +9,7 @@ clone = [
   "tests/integration/test_git_hooks.py",      # needs Lefthook
   "tests/integration/test_household.py",      # six of its rehearsals need user namespaces, which the builders refuse
   "tests/integration/test_remote_sync.py",    # tools/dev/remote asks Git which files to send
+  "tools/dev/test_remote.py",                 # loads tools/dev/remote, which needs the clone
 ]
 
 # Scripts that check the gate's own server and web reader once both are built.
@@ -19,6 +20,11 @@ server = [
   "tests/integration/kavita_component.py",
   "tests/integration/unified_library.py",
   "tests/integration/wasm_library.py",
+]
+
+# Scripts that open the gate's web reader in Chromium, where the gate's Git clone is. A builder has no browser.
+browser = [
+  "tests/integration/reader_javascript.py",
 ]
 
 # Tests that another part of the gate runs.

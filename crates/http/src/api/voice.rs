@@ -3,7 +3,7 @@ mod agents;
 pub(super) mod chat;
 pub(super) mod helper;
 mod owner;
-mod private;
+pub(super) mod private;
 mod ready;
 mod sample;
 mod socket;

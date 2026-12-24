@@ -11,28 +11,37 @@ use wordperch_intelligence_api::spaces::{
 };
 use wordperch_store::{CachedReads as _, Error, Result};
 
+use crate::threads::names::{Among, Names};
+
 use super::places::{fence, here, place_of};
 use super::{TELLS_PRIVATE, TITLED, book_of};
 
 type Spot = (i32, i32);
 
-fn sources(db: &Connection, item: &str, at: &Fence) -> Result<Vec<Source>> {
+fn sources(db: &Connection, names: &Names, item: &str, at: &Fence) -> Result<Vec<Source>> {
     let mut statement = db.prepare_cached(&format!(
-        "SELECT t.id, m.id, CASE WHEN {TITLED} THEN t.title END FROM ai_memory_source s
+        "SELECT t.id, m.id, {TITLED} FROM ai_memory_source s
             JOIN ai_message m ON m.id=s.message_id JOIN ai_thread t ON t.id=m.thread_id
             WHERE s.memory_id=:item ORDER BY m.created_at DESC, m.seq DESC"
     ))?;
     let found = statement.query_map(
         named_params! {":item": item, ":edition": at.edition, ":section": at.section, ":offset": at.offset},
-        |r| {
-            Ok(Source {
-                thread: r.get(0)?,
-                message: r.get(1)?,
-                title: r.get::<_, Option<String>>(2)?.unwrap_or_else(|| LATER_TITLE.to_owned()),
-            })
-        },
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
     )?;
-    Ok(found.collect::<rusqlite::Result<_>>()?)
+    let mut sources = Vec::new();
+    for (thread, message, titled) in found.collect::<rusqlite::Result<Vec<(String, String, bool)>>>()? {
+        let title = if titled {
+            names.shown(db, &thread, Some(at))?
+        } else {
+            None
+        };
+        sources.push(Source {
+            thread,
+            message,
+            title: title.unwrap_or_else(|| LATER_TITLE.to_owned()),
+        });
+    }
+    Ok(sources)
 }
 
 fn known(db: &Connection, reader: &str, space: &Space, at: &Fence) -> Result<Vec<Known>> {
@@ -60,8 +69,12 @@ fn known(db: &Connection, reader: &str, space: &Space, at: &Fence) -> Result<Vec
         },
     )?;
     let mut items = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+    if items.is_empty() {
+        return Ok(items);
+    }
+    let names = Names::read(db, reader, Among::Book(book_of(space)))?;
     for item in &mut items {
-        item.sources = sources(db, &item.id, at)?;
+        item.sources = sources(db, &names, &item.id, at)?;
     }
     Ok(items)
 }

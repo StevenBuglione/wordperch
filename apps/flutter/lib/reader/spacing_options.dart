@@ -142,7 +142,7 @@ class SpacingOptions extends StatelessWidget {
       padding: const EdgeInsets.only(top: 14),
       child: Column(
         children: [
-          text(label, 16, color: muted),
+          text(label, 16, color: muted, phone: PhoneText.second),
           gap(4),
           Wrap(
             alignment: WrapAlignment.center,
@@ -176,7 +176,11 @@ class SpacingOptions extends StatelessWidget {
                 ),
                 Semantics(
                   liveRegion: true,
-                  child: text(kind.format(w, current), 16),
+                  child: text(
+                    kind.format(w, current),
+                    16,
+                    phone: PhoneText.body,
+                  ),
                 ),
                 IconButton(
                   tooltip: 'Increase ${label.toLowerCase()}',

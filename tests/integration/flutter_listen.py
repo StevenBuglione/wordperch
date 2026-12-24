@@ -1,7 +1,7 @@
 """Exercise browser speech callbacks and real checkpoints using synthetic speech."""
 from playwright.sync_api import expect, sync_playwright
 
-from flutter_reader import button, click, open_reader, reading_server
+from flutter_reader import button, click, open_reader, reading_modes, reading_server
 
 
 def leave(page):
@@ -43,7 +43,7 @@ def verify(browser, width, height):
             leave(page)
             click(page, "Start" if width < 900 else "Start reading")
             expect(button(page, "Reading mode")).to_be_visible()
-            click(page, "Reading mode")
+            reading_modes(page)
             click(page, "Listen")
             expect(button(page, "Play")).to_be_visible()
             assert page.evaluate("events") == []

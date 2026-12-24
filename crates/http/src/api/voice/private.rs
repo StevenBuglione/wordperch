@@ -3,9 +3,10 @@ use std::sync::Arc;
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
+use wordperch_accounts_api::admin_trust::AdminTrust as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_contract::types::{OwnerVoice, OwnerVoiceChange};
-use wordperch_intelligence_api::providers::accounts::Accounts as _;
+use wordperch_intelligence_api::providers::accounts::{Accounts as _, OwnerVoice as Voice};
 use wordperch_store::now;
 
 use super::{READER_COOKIE, owner};
@@ -32,17 +33,43 @@ pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Res
         return Ok(Vec::new());
     }
     let reader = signed_in(api, parts).await;
-    let shown = found.into_iter().map(|voice| OwnerVoice {
+    Ok(found.into_iter().map(|voice| told(voice, reader.as_deref())).collect())
+}
+
+fn told(voice: Voice, reader: Option<&str>) -> OwnerVoice {
+    OwnerVoice {
         on: voice.reader.is_some(),
-        yours: voice.reader.is_some() && voice.reader == reader,
+        yours: voice.reader.is_some() && voice.reader.as_deref() == reader,
         id: voice.id,
         name: voice.name,
         provider: voice.vendor,
         reason: voice.reason,
         points: voice.points,
         version: voice.version,
-    });
-    Ok(shown.collect())
+    }
+}
+
+pub(in crate::api) async fn owns<S: Services>(api: &Arc<Api<S>>, parts: &Parts, reader: &str) -> Result<bool, Stop> {
+    if owner_session(api, parts).await.is_ok() {
+        return Ok(true);
+    }
+    let reader = reader.to_owned();
+    let found = api
+        .db(move |store| store.read(S::AccountsAdminTrust::linked_accounts))
+        .await?;
+    Ok(found.contains(&reader))
+}
+
+pub(super) async fn waiting<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    reader: &str,
+) -> Result<Vec<OwnerVoice>, Stop> {
+    let accounts = crate::api::ai_accounts::accounts(api).await?;
+    let found = accounts
+        .waiting_owner_voices(reader, owns(api, parts, reader).await?)
+        .await?;
+    Ok(found.into_iter().map(|voice| told(voice, Some(reader))).collect())
 }
 
 pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {

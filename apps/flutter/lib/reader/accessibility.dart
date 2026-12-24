@@ -41,7 +41,10 @@ class AccessibilityPage extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 26, bottom: 14),
-          child: Semantics(header: true, child: text(title, 24, book: true)),
+          child: Semantics(
+            header: true,
+            child: text(title, 24, book: true, phone: PhoneText.heading),
+          ),
         ),
         ...rows,
       ],
@@ -54,7 +57,7 @@ class AccessibilityPage extends StatelessWidget {
     ) {
       return Column(
         children: [
-          text(label, 16, color: muted),
+          text(label, 16, color: muted, phone: PhoneText.second),
           gap(5),
           Wrap(
             alignment: WrapAlignment.center,

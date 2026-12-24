@@ -1,0 +1,137 @@
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/ui/clear_top.dart';
+import 'package:wordperch_playground/ui/ground.dart';
+import 'package:wordperch_playground/ui/ground_sheet.dart';
+import 'package:wordperch_playground/ui/tones.dart';
+
+const _page = Color(0xff161618), _light = Color(0xfff0f0f0), _clock = 62.0;
+
+void main() {
+  Future<List<double>> seen(
+    WidgetTester tester, {
+    required double scrolled,
+    bool bar = true,
+    bool paper = false,
+    bool system = false,
+    Color content = const Color(0xffffffff),
+  }) async {
+    tester.view
+      ..physicalSize = const Size(402, 874)
+      ..devicePixelRatio = 1
+      ..padding = const FakeViewPadding(top: _clock);
+    addTearDown(tester.view.reset);
+    final scroll = ScrollController(), sheet = GlobalKey();
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RepaintBoundary(
+          key: sheet,
+          child: ToneScope(
+            paper ? Tones.paper : Tones.phoneDark,
+            child: GroundSheet(
+              child: ColoredBox(
+                color: paper ? _light : _page,
+                child: TopBarShown(
+                  AlwaysStoppedAnimation(bar ? 1 : 0),
+                  child: SystemFade(
+                    system,
+                    child: ClearTop(
+                      clock: _clock,
+                      child: ListView(
+                        controller: scroll,
+                        padding: EdgeInsets.zero,
+                        children: [
+                          Grounded(
+                            PlainGround.of(content),
+                            child: SizedBox(
+                              height: 3000,
+                              child: ColoredBox(color: content),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    scroll.jumpTo(scrolled);
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    final picture =
+        sheet.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final pixels = await tester.runAsync(() async {
+      final image = await picture.toImage();
+      final data = await image.toByteData();
+      image.dispose();
+      return data!;
+    });
+    return [
+      for (var y = 0; y < 874; y++)
+        pixels!.getUint8((y * 402 + 200) * 4).toDouble(),
+    ];
+  }
+
+  testWidgets('a page at rest is whole up to the top edge', (tester) async {
+    expect(await seen(tester, scrolled: 0), everyElement(closeTo(255, 1)));
+  });
+
+  testWidgets('content fades behind the clock as it does on an iPhone', (
+    tester,
+  ) async {
+    const heights = [4, 40, 62, 72, 84, 96, 104, 112, 120, 130, 140, 150];
+    for (final (paper, grey, native) in [
+      (false, 0, [19, 19, 19, 18, 17, 13, 10, 7, 4, 2, 1, 0]),
+      (false, 128, [63, 63, 64, 66, 70, 82, 93, 105, 114, 122, 125, 127]),
+      (
+        false,
+        255,
+        [183, 183, 184, 185, 191, 204, 216, 229, 239, 249, 253, 254],
+      ),
+      (true, 0, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+      (true, 128, [95, 95, 95, 96, 98, 104, 110, 115, 121, 125, 127, 128]),
+      (true, 255, [239, 239, 239, 239, 241, 243, 246, 249, 251, 254, 254, 254]),
+    ]) {
+      final shown = await seen(
+        tester,
+        scrolled: 300,
+        paper: paper,
+        content: Color.fromARGB(255, grey, grey, grey),
+      );
+      for (final (i, y) in heights.indexed) {
+        expect(
+          shown[y],
+          closeTo(native[i], 3),
+          reason: '$grey, ${paper ? 'light' : 'dark'}, $y points down',
+        );
+      }
+    }
+  });
+
+  testWidgets('the fade has no edge that could read as a band', (tester) async {
+    final shown = await seen(tester, scrolled: 300);
+    final steps = [for (var y = 1; y < 874; y++) shown[y] - shown[y - 1]];
+    expect(steps, everyElement(inInclusiveRange(-1, 4)));
+  });
+
+  testWidgets('a page whose bar is hidden is whole', (tester) async {
+    expect(
+      await seen(tester, scrolled: 300, bar: false),
+      everyElement(closeTo(255, 1)),
+    );
+  });
+
+  testWidgets('a page iOS already fades has no second fade', (tester) async {
+    expect(
+      await seen(tester, scrolled: 300, system: true),
+      everyElement(closeTo(255, 1)),
+    );
+  });
+}

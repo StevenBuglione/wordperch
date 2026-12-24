@@ -7,6 +7,11 @@ use wordperch_voice_api::VoiceAgent;
 pub trait Accounts<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
     fn voices(&self) -> impl Future<Output = Vec<Arc<dyn VoiceAgent>>> + Send;
     fn owner_voices(&self) -> Result<Vec<OwnerVoice>, D::Failure>;
+    fn waiting_owner_voices(
+        &self,
+        reader: &str,
+        owns: bool,
+    ) -> impl Future<Output = Result<Vec<OwnerVoice>, D::Failure>> + Send;
     fn allow_owner_voice(&self, id: &str, reader: &str, agreed: &str) -> Result<(), D::Failure>;
     fn end_owner_voice(&self, id: &str) -> Result<(), D::Failure>;
     fn question(&self, id: &str, reader: &str, owner: bool) -> Result<Option<Asked>, D::Failure>;

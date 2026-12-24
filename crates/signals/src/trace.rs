@@ -4,6 +4,7 @@ use std::sync::{Arc, LazyLock, OnceLock};
 use std::time::Duration;
 
 use crate::hub::Development;
+use crate::pace::{Pace, Stage, Timed};
 use crate::record::micros;
 use crate::why::{Kept, Why};
 
@@ -105,6 +106,7 @@ struct About {
     book: Option<Box<str>>,
     quiet: AtomicBool,
     why: Kept,
+    pace: Timed,
 }
 
 #[derive(Debug)]
@@ -159,6 +161,7 @@ impl Trace {
             book: book.map(Into::into),
             quiet: AtomicBool::new(false),
             why: Kept::default(),
+            pace: Timed::default(),
         }))
     }
 
@@ -217,6 +220,15 @@ impl Trace {
 
     pub fn starts_over(&self) {
         self.0.about.why.set(None);
+        self.0.about.pace.clear();
+    }
+
+    pub fn took(&self, stage: Stage, took: Duration) {
+        self.0.about.pace.took(stage, took);
+    }
+
+    pub fn pace(&self) -> Pace {
+        self.0.about.pace.get()
     }
 
     pub fn why(&self) -> Option<Why> {

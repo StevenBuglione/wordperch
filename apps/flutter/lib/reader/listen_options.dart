@@ -128,6 +128,7 @@ class _RateStrip extends StatelessWidget {
             context.words.readerGesturesPlaybackSpeed,
             14,
             color: muted,
+            phone: PhoneText.second,
           ),
         ),
       ],

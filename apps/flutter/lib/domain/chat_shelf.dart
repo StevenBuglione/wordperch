@@ -1,6 +1,9 @@
 import 'chat_draft.dart';
 import 'wire_values.dart';
 
+const untitledChat = 'New conversation';
+const unansweredChat = 'No answer yet', drawnAnswer = 'A picture card';
+
 typedef ChatVolume = ({String? id, String title});
 
 class SavedChat {
@@ -96,6 +99,7 @@ String? plainLine(String? words) {
   final line = words
       .replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^)]*\)'), (m) => m[1]!)
       .replaceAll(RegExp(r'^\s*(#{1,6}|[-*>]|\d+\.)\s+', multiLine: true), '')
+      .replaceAll(RegExp(r'\s?\[\d{1,3}\]'), '')
       .replaceAll(RegExp(r'\*\*|__|`'), '')
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();

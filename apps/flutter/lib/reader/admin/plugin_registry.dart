@@ -196,7 +196,12 @@ class _RegistryState extends State<_Registry> {
           children: [
             for (final entry in items(value, 'plugins'))
               panel([
-                text('${entry['name']} · ${entry['version']}', 16, bold: true),
+                text(
+                  '${entry['name']} · ${entry['version']}',
+                  16,
+                  bold: true,
+                  phone: PhoneText.body,
+                ),
                 Text('${entry['publisher']} · ${entry['description'] ?? ""}'),
                 permissions(context, entry),
                 if (entry['problem'] case final String issue) Text(issue),

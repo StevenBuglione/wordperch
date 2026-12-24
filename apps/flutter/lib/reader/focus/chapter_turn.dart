@@ -153,6 +153,7 @@ class _ChapterTurnState extends State<ChapterTurn>
     if (turn == null || leaving || held) return;
     if (!quiet) Haptics.press();
     setState(() => held = true);
+    stage.wait();
     sweep.stop();
     unawaited(sweep.animateTo(1, duration: motion(context, 380), curve: curve));
     hold.duration = motion(context, 420);

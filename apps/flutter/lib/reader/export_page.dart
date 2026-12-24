@@ -128,7 +128,7 @@ class _ExportPage extends State<ExportPage> {
     final name = TextField(
       controller: folder,
       enabled: !busy,
-      style: phone ? type(21, color: tone.ink) : null,
+      style: phone ? type(17, color: tone.ink) : null,
       decoration: phone
           ? preferenceInput(context, 'WordPerch')
           : InputDecoration(labelText: w.notesExportFolderName),
@@ -143,7 +143,7 @@ class _ExportPage extends State<ExportPage> {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               backgroundColor: formAccent(tone),
               foregroundColor: formInk(tone),
-              textStyle: type(19, bold: true, tracking: -.26),
+              textStyle: type(17, bold: true, tracking: -.26),
             )
           : null,
       icon: const WpGlyph(Icons.download_outlined),
@@ -242,7 +242,13 @@ class _ExportPage extends State<ExportPage> {
       if (phone)
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 18, 18),
-          child: text(source, 17.5, tracking: -.18, color: muted),
+          child: text(
+            source,
+            17.5,
+            tracking: -.18,
+            color: muted,
+            phone: PhoneText.body,
+          ),
         ),
     ];
     final groups = [
@@ -299,6 +305,7 @@ class _ExportPage extends State<ExportPage> {
                             color: muted,
                             align: TextAlign.center,
                             lines: 2,
+                            phone: PhoneText.second,
                           ),
                           gap(8),
                           action,

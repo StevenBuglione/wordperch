@@ -145,7 +145,10 @@ class _LoanPage extends State<_Loans> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 700),
         child: ListView(
-          padding: flowInsets(context, const EdgeInsets.all(22)),
+          padding: flowInsets(
+            context,
+            EdgeInsets.all(onPhone(context, UiEdge.page, 22)),
+          ),
           children: [
             if (borrowed case final loan?) ...[
               text(

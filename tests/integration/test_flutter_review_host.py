@@ -62,11 +62,11 @@ class HostTest(unittest.TestCase):
                 mark = assets / f"mark-{name}.svg"
                 mark.write_bytes(b"<svg/>")
             self.assertFalse(complete(root))
-            shader = root / "flutter/assets/shaders/tab_ink.frag"
+            shader = root / "flutter/assets/shaders/glass.frag"
             shader.parent.mkdir()
             shader.write_bytes(b"fixture")
             self.assertTrue(complete(root))
-            for name in ["pairing.js", "frames.html", "frames.js", "flutter/assets/shaders/tab_ink.frag"]:
+            for name in ["pairing.js", "frames.html", "frames.js", "flutter/assets/shaders/glass.frag"]:
                 (root / name).write_bytes(b"")
                 self.assertFalse(complete(root))
                 (root / name).write_bytes(b"fixture")

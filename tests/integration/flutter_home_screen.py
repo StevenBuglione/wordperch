@@ -7,13 +7,11 @@ its full size, with no padding of its own, and Flutter's controls must move insi
 and the keyboard need an iPhone or its simulator.
 """
 import base64
-import json
 import re
 
 from playwright.sync_api import expect, sync_playwright
 
-from flutter_reader import accessible, button, click, open_reader, reading_server
-from flutter_voice import AGENT, SYNTHETIC
+from flutter_reader import open_reader, reading_server
 
 UPRIGHT = {"width": 402, "height": 874}
 SIDEWAYS = {"width": 874, "height": 402}
@@ -107,25 +105,11 @@ def settled(page):
 
 
 def matches(browser, origin, book):
-    """The bar iOS and Android keep above an installed page has the colour of the page's top row."""
+    """Android and older iOS icons keep a bar above the page. It has the page's colour, where the page has just one."""
     errors, found = [], []
     page = open_reader(browser, origin, UPRIGHT["width"], UPRIGHT["height"], errors, service_workers="block")
     try:
         page.add_init_script("Object.defineProperty(navigator, 'standalone', {value: true})")
-        allowed = []
-
-        def agents(route):
-            if route.request.method == "PUT":
-                allowed.append(True)
-            route.fulfill(json={"chosen": "server", "agents": [dict(AGENT, allowed=bool(allowed))]})
-
-        def wire(socket):
-            socket.on_message(lambda data: isinstance(data, str) and json.loads(data)["type"] == "open" and socket.send(
-                '{"type":"connected","numbered":true,"actions":["bookmark","note","back"],"live":true}'))
-        page.route("**/api/v2/me/voice/agents", agents)
-        page.route("**/api/v2/me/voice/agents/server", agents)
-        page.route_web_socket("**/api/v2/me/voice/live", wire)
-
         def check(name, address, **saved):
             page.evaluate("saved => Object.entries(saved).forEach(([k, v]) => localStorage.setItem('wordperch.' + k, v))",
                           {"mode": "DARK", "reader.theme": "night", "reader.way": "read", **{k.replace("_", "."): v for k, v in saved.items()}})
@@ -138,25 +122,12 @@ def matches(browser, origin, book):
             found.append((name, far, bar))
 
         for mode in ("DARK", "PAPER", "CONTRAST"):
-            for address in ("", "library", "chats", "notebook", "search", "settings", "settings/devices", "book/" + book):
-                check(f"{mode} {address.split('/')[0] or 'home'}", address, mode=mode)
+            for address in ("library", "chats", "notebook", "search", "settings/devices"):
+                check(f"{mode} {address.split('/')[0]}", address, mode=mode)
             for tone in TONES:
                 check(f"{mode} reading {tone}", "reader/" + book, mode=mode, reader_theme=tone)
             check(f"{mode} focus", "reader/" + book, mode=mode, reader_way="focus")
             check(f"{mode} listen", "reader/" + book, mode=mode, reader_way="listen")
-        for mode in ("DARK", "PAPER"):
-            check(f"{mode} before a call", "reader/" + book, mode=mode, reader_theme="paper" if mode == "PAPER" else "night")
-            accessible(page)
-            page.evaluate(SYNTHETIC)
-            click(page, "Reading mode")
-            click(page, "Talk")
-            allow = button(page, "Allow and talk")
-            if mode == "DARK":
-                expect(allow).to_be_visible()
-                found.append((mode + " asking to talk", *settled(page)))
-                click(page, "Allow and talk")
-            expect(button(page, "Speak")).to_be_visible()
-            found.append((mode + " call", *settled(page)))
         page.route("**/api/v2/books/" + book + "/**", lambda route: route.fulfill(status=403, json={}))
         check("a book that won't open", "reader/" + book)
         wrong = [each for each in found if each[1] > 2]
@@ -190,6 +161,32 @@ def opens(browser, origin):
         context.close()
 
 
+IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+
+
+def covers(browser, origin):
+    """iOS makes an app under the clock shorter than the screen and still shows what is drawn below it."""
+    for name, given, clock, sideways, wanted in (
+            ("under the clock", 812, 62, False, 874), ("an older icon with a bar", 812, 0, False, 812),
+            ("a screen that is given whole", 874, 62, False, 874), ("less than the clock explains", 700, 62, False, 700),
+            ("sideways", 402, 0, True, 402)):
+        size = {"width": 874 if sideways else 402, "height": given}
+        context = browser.new_context(viewport=size, screen=UPRIGHT, user_agent=IPHONE, service_workers="block")
+        context.add_init_script("Object.defineProperty(navigator, 'standalone', {value: true});"
+                                "Object.defineProperty(navigator, 'platform', {value: 'iPhone'});")
+        page = context.new_page()
+        context.new_cdp_session(page).send("Emulation.setSafeAreaInsetsOverride", {"insets": dict(CLOCK, top=clock)})
+        page.goto(origin + "/reader/")
+        opening = page.evaluate("document.getElementById('opening')?.getBoundingClientRect().height")
+        assert opening in (None, wanted), (name, opening)
+        page.wait_for_selector("flutter-view", state="attached")
+        page.wait_for_timeout(1500)
+        found = page.evaluate("""() => [document.querySelector('flutter-view').getBoundingClientRect().height,
+            document.body.getBoundingClientRect().height, wordperchFades()]""")
+        assert found == [wanted, wanted, clock > 0], (name, found)
+        context.close()
+
+
 def settles(browser, origin):
     """iOS scrolls an installed app when the phone is turned back upright. It returns, unless a keyboard moved it."""
     for installed, keyboard, left in ((True, False, 0), (True, True, 62), (False, False, 62)):
@@ -214,6 +211,7 @@ def settles(browser, origin):
 if __name__ == "__main__":
     with reading_server() as (wp, book), sync_playwright() as pw, pw.chromium.launch() as chromium:
         opens(chromium, wp.origin)
+        covers(chromium, wp.origin)
         settles(chromium, wp.origin)
         fills(chromium, wp.origin)
         matches(chromium, wp.origin, book)

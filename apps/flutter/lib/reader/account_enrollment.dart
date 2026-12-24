@@ -146,7 +146,10 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
         back: !busy && receipt == null,
         (context) => SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: flowInsets(context, const EdgeInsets.all(24)),
+          padding: flowInsets(
+            context,
+            EdgeInsets.all(onPhone(context, UiEdge.page, 24)),
+          ),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 442),
@@ -162,6 +165,7 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
                         30,
                         bold: true,
                         tracking: -.7,
+                        phone: PhoneText.page,
                       ),
                     ),
                     gap(12),
@@ -175,7 +179,7 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
                         style: type(17, weight: FontWeight.w600),
                       ),
                       gap(10),
-                      SelectableText(receipt, style: type(19)),
+                      SelectableText(receipt, style: type(17)),
                       gap(32),
                       PhoneSignInButton(
                         busy: false,
@@ -235,7 +239,12 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
                         gap(8),
                         Semantics(
                           liveRegion: true,
-                          child: text(error, 16, color: tone.notice),
+                          child: text(
+                            error,
+                            16,
+                            color: tone.notice,
+                            phone: PhoneText.body,
+                          ),
                         ),
                       ],
                       gap(20),

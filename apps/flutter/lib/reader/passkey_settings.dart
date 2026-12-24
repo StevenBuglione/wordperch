@@ -72,7 +72,12 @@ class _PasskeySettingsState extends State<PasskeySettings> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      text(remove ? 'Remove all passkeys?' : 'Add a passkey', 24, bold: true),
+      text(
+        remove ? 'Remove all passkeys?' : 'Add a passkey',
+        24,
+        bold: true,
+        phone: PhoneText.heading,
+      ),
       gap(12),
       Text(
         remove

@@ -79,7 +79,7 @@ class IphoneBuilds(unittest.TestCase):
         self.write(self.root / "VERSION", "0.1.0\n")
         for name in ("pubspec.yaml", "pubspec.lock", "lib/native_main.dart", "lib/reader/page.dart", "lib/main.dart",
                      "lib/studio.dart", "lib/studio/host.dart", "lib/experiments/old.dart", "assets/inter.ttf",
-                     "assets/sample.jpg", "assets/welcome/one.png", "shaders/tab_ink.frag", "ios/Podfile", "ios/Podfile.lock",
+                     "assets/sample.jpg", "assets/welcome/one.png", "shaders/glass.frag", "ios/Podfile", "ios/Podfile.lock",
                      "ios/Runner/Info.plist", "ios/Runner/AppDelegate.swift", "ios/Runner/VoiceBridge.swift",
                      "ios/Runner.xcodeproj/project.pbxproj", "ios/Flutter/Debug.xcconfig", "ios/Flutter/Release.xcconfig",
                      "ios/release.jks", "ios/key.properties", "ios/Pods/checkout-pod", "ios/Flutter/Generated.xcconfig"):
@@ -139,7 +139,7 @@ class IphoneBuilds(unittest.TestCase):
 
     def test_changed_code_and_assets_reach_the_app_without_preparing_the_project_again(self):
         self.native()
-        for name in ("lib/reader/page.dart", "assets/inter.ttf", "shaders/tab_ink.frag", "ios/Runner/VoiceBridge.swift"):
+        for name in ("lib/reader/page.dart", "assets/inter.ttf", "shaders/glass.frag", "ios/Runner/VoiceBridge.swift"):
             path = self.app / name
             before = path.stat()
             path.write_text(path.read_text().replace("original", "modified"))

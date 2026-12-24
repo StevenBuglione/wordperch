@@ -14,6 +14,25 @@ typedef OrbPose = ({
   double life,
 });
 
+typedef OrbColors = ({Color first, Color second});
+
+OrbColors blendOrb(OrbColors from, OrbColors to, double at) => (
+  first: _throughHues(from.first, to.first, at),
+  second: _throughHues(from.second, to.second, at),
+);
+
+Color _throughHues(Color from, Color to, double at) {
+  final a = HSLColor.fromColor(from), b = HSLColor.fromColor(to);
+  final turn = (b.hue - a.hue + 540) % 360 - 180;
+  double part(double from, double to) => from + (to - from) * at;
+  return HSLColor.fromAHSL(
+    1,
+    (a.hue + turn * at) % 360,
+    part(a.saturation, b.saturation).clamp(0, 1),
+    part(a.lightness, b.lightness).clamp(0, 1),
+  ).toColor();
+}
+
 typedef OrbTint = ({Color first, Color second, bool paper});
 
 class OrbLight {
@@ -127,13 +146,4 @@ class OrbLight {
   }
 
   void dispose() => _shader.dispose();
-}
-
-Color orbColor(Color color, {required double light}) {
-  final own = HSLColor.fromColor(color);
-  if (own.saturation < .09) return own.withLightness(light).toColor();
-  return own
-      .withSaturation(math.min(.80, math.max(.44, own.saturation)))
-      .withLightness(light)
-      .toColor();
 }

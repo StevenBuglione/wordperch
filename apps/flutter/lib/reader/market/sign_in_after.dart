@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/access.dart';
 import '../../data/ai_accounts.dart';
 import '../../data/api.dart';
-import '../components.dart';
 import '../intelligence/account_detail.dart';
 import '../intelligence/sign_in.dart';
+import '../settings/heading.dart';
 
 class AiSignIn {
   const AiSignIn(this.accounts, this.list, this.account, this.reader);
@@ -30,7 +30,7 @@ class AiSignIn {
     if (account.canStart) {
       return connectAccount(context, accounts, account, reader);
     }
-    await showPage<void>(
+    await openPreference<void>(
       context,
       AccountDetail(accounts, account.id, reader, list),
     );

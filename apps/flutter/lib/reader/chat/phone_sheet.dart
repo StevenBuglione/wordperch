@@ -92,6 +92,7 @@ class _SheetState extends State<_PhoneSheet> {
                                   bold: true,
                                   lines: 2,
                                   align: TextAlign.center,
+                                  phone: PhoneText.body,
                                 ),
                               ),
                             ),

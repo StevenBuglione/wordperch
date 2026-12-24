@@ -82,7 +82,13 @@ Future<T?> pickPreference<T>(
           if (help != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-              child: text(help, 14, color: Tones.of(c).secondary, height: 1.28),
+              child: text(
+                help,
+                14,
+                color: Tones.of(c).secondary,
+                height: 1.28,
+                phone: PhoneText.second,
+              ),
             ),
         ],
       ),

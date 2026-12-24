@@ -97,7 +97,7 @@ class FocusEditor extends StatelessWidget {
           if (words == 2)
             Padding(
               padding: const EdgeInsets.all(16),
-              child: text(w.rsvpPair, 16),
+              child: text(w.rsvpPair, 16, phone: PhoneText.body),
             )
           else ...[
             toggle(

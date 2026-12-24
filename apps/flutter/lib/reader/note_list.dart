@@ -140,6 +140,8 @@ class NoteList extends StatelessWidget {
 
     if (PageTop.of(context) case final top?) {
       return ReachTop(
+        heading: top.heading,
+        held: top.held,
         (context, status) => CustomScrollView(
           key: place,
           clipBehavior: Clip.none,
@@ -292,11 +294,7 @@ class _NoteRow extends StatelessWidget {
                   n.brief,
                   style:
                       type(
-                        tv
-                            ? 29
-                            : dense
-                            ? 16
-                            : 18,
+                        tv ? 29 : onPhone(context, 17, dense ? 16 : 18),
                         color: t.ink,
                         book: !dense,
                         height: 1.28,
@@ -452,6 +450,7 @@ class _RecentNote extends StatelessWidget {
                       : d.mobile && !compact
                       ? 17
                       : 16,
+                  phone: compact ? PhoneText.second : PhoneText.body,
                   lines: 2,
                   color: muted,
                 ),
@@ -461,6 +460,7 @@ class _RecentNote extends StatelessWidget {
                     tv ? 22 : 14,
                     lines: 2,
                     color: muted,
+                    phone: PhoneText.second,
                   ),
                 if (note.elsewhere)
                   text(
@@ -468,6 +468,7 @@ class _RecentNote extends StatelessWidget {
                     tv ? 22 : 14,
                     lines: 2,
                     color: muted,
+                    phone: PhoneText.second,
                   ),
               ],
             ),

@@ -314,3 +314,54 @@ fn entries_stored_before_isbn13_are_filled_once_for_their_library() {
         .unwrap();
     assert_eq!(again, 0);
 }
+
+#[test]
+fn an_older_refresh_that_ends_first_takes_no_book_from_the_newer_one() {
+    let (_dir, store) = store();
+    let all = vec![
+        series("1", "Dune", "2024-03-01"),
+        series("2", "The Hobbit", "2024-03-02"),
+    ];
+    let shared = &all[..1];
+    store
+        .write(|tx| -> wordperch_store::Result<()> {
+            tx.execute(
+                "INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext, active) VALUES('ben','c1',2,'Ben',x'01',1)",
+                [],
+            )?;
+            sync::begin(tx, "ben", "c1", 100)?;
+            sync::begin(tx, "ann", "c1", 100)?;
+            sync::store_listed(tx, "ann", "c1", &all, 1_000)?;
+            sync::store_listed(tx, "ben", "c1", shared, 999)?;
+            for (at, listing) in all.iter().enumerate() {
+                sync::store_books(tx, "ann", "c1", listing, &[book(&format!("{at}0"), None, "Frank")], 101)?;
+            }
+            let libraries = ["1".to_owned()];
+            sync::finish(
+                tx,
+                sync::Finish {
+                    principal: "ben",
+                    generation: 999,
+                    restricted: true,
+                    ..finished(&libraries)
+                },
+                102,
+            )?;
+            sync::finish(tx, finished(&libraries), 103)?;
+            Ok(())
+        })
+        .unwrap();
+    store
+        .read(|db| -> wordperch_store::Result<()> {
+            assert_eq!(
+                rows(db, "SELECT name FROM catalog_series ORDER BY upstream_id"),
+                ["Dune", "The Hobbit"]
+            );
+            assert_eq!(
+                rows(db, "SELECT title FROM catalog_book ORDER BY upstream_series"),
+                ["Dune", "The Hobbit"]
+            );
+            Ok(())
+        })
+        .unwrap();
+}

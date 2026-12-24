@@ -16,7 +16,10 @@ import '../data/system_shelf.dart';
 import '../domain/ai_account.dart';
 import '../domain/device_report.dart' show screenName;
 import '../kit.dart';
+import '../ui/clear_top.dart';
 import '../ui/clock_ink.dart';
+import '../ui/ground.dart';
+import '../ui/page_edge.dart';
 import '../ui/shades.dart';
 import 'access_page.dart';
 import 'climb.dart';
@@ -25,10 +28,12 @@ import 'device_style.dart';
 import 'devices/approval_watch.dart';
 import 'diagnostics/mark.dart';
 import 'empty_library.dart';
+import 'home_outline.dart';
 import 'i18n/language.dart';
 import 'offline_home.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'pair_screen.dart';
+import 'portrait_dock.dart';
 import 'session_host.dart';
 import 'setup_page.dart';
 import 'signed_in_check.dart';
@@ -49,6 +54,7 @@ class ReaderApplication extends StatefulWidget {
     super.key,
     this.navigate,
     this.wearPage,
+    this.systemFade = false,
     this.invitation,
     this.takePair,
     this.takeHandoff,
@@ -69,6 +75,7 @@ class ReaderApplication extends StatefulWidget {
   final DeviceStyle? style;
   final ValueChanged<Uri>? navigate;
   final ValueChanged<Color>? wearPage;
+  final bool systemFade;
   final bool browser;
   final VoidCallback? changeServer;
   @override
@@ -81,7 +88,8 @@ typedef _Start = ({
   OfflineLibrary? offline,
 });
 
-class _ReaderApplication extends State<ReaderApplication> {
+class _ReaderApplication extends State<ReaderApplication>
+    with WidgetsBindingObserver {
   late final access = Access(
     widget.api,
     browser: widget.browser,
@@ -99,11 +107,28 @@ class _ReaderApplication extends State<ReaderApplication> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     widget.style?.addListener(_restyle);
     start = _restore();
   }
 
+  Widget _edged(Color canvas, Widget child) {
+    final page = SystemFade(widget.systemFade, child: child);
+    return switch (widget.wearPage) {
+      final wear? => PageEdge(
+        canvas: canvas,
+        wear: wear,
+        shades: shades,
+        child: page,
+      ),
+      _ => page,
+    };
+  }
+
   Shades? _shades() => widget.wearPage == null ? null : Shades();
+
+  @override
+  Future<bool> didPopRoute() async => routes.uncover();
 
   ReaderNavigation _navigation() =>
       ReaderNavigation(widget.history)..shown = reports == null ? null : _shown;
@@ -154,7 +179,10 @@ class _ReaderApplication extends State<ReaderApplication> {
       return (reader: null, entrance: null, offline: offline);
     }
     _belongs(identity?.id);
-    if (identity == null) unawaited(const SystemShelf().clear());
+    if (identity == null) {
+      unawaited(const SystemShelf().clear());
+      widget.style?.settings.rememberHome(null);
+    }
     return (
       reader: identity,
       offline: null,
@@ -208,6 +236,7 @@ class _ReaderApplication extends State<ReaderApplication> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _unwatch();
     routes.close();
     widget.style?.removeListener(_restyle);
@@ -253,11 +282,11 @@ class _ReaderApplication extends State<ReaderApplication> {
                         ? Brightness.dark
                         : Brightness.light,
                     show: ClockInk.onSystem,
-                    canvas: tones.navigationCanvas,
-                    wear: widget.wearPage,
-                    shades: shades,
-                    child: ClockTap(
-                      child: DevelopmentMark(widget.api, child: child!),
+                    child: _edged(
+                      tones.navigationCanvas,
+                      ClockTap(
+                        child: DevelopmentMark(widget.api, child: child!),
+                      ),
                     ),
                   ),
           ),
@@ -278,9 +307,24 @@ class _ReaderApplication extends State<ReaderApplication> {
   Widget _entry(BuildContext context) {
     final phone = displayOf(context).mobile;
     return _screen(
-      phone ? math.max(10.0, MediaQuery.paddingOf(context).bottom) : 0.0,
+      !phone
+          ? 0
+          : displayOf(context).short
+          ? math.max(10, MediaQuery.paddingOf(context).bottom)
+          : PortraitDock.floor(
+              MediaQuery.paddingOf(context).bottom,
+              keyboard: MediaQuery.viewInsetsOf(context).bottom > 0,
+            ),
       phone ? MediaQuery.viewInsetsOf(context) : null,
     );
+  }
+
+  Widget? _opening() {
+    if (widget.api.isDisplay || !HomeOutline.fits(context)) return null;
+    final shape = widget.style?.settings.homeShape;
+    return shape == null || link.key != 'home'
+        ? const OpeningMark()
+        : ToneGround(tones.navigationCanvas, child: HomeOutline(shape));
   }
 
   Widget _screen(double safeBottom, EdgeInsets? phoneInsets) {
@@ -289,9 +333,15 @@ class _ReaderApplication extends State<ReaderApplication> {
       left: kept,
       top: kept,
       right: kept,
-      bottom: kept,
+      bottom: kept && !phone,
       minimum: EdgeInsets.only(bottom: kept ? safeBottom : 0),
-      child: page,
+      child: Builder(
+        builder: (context) => MediaQuery.removePadding(
+          context: context,
+          removeBottom: kept && phone,
+          child: page,
+        ),
+      ),
     );
     return Scaffold(
       body: inside(
@@ -405,6 +455,7 @@ class _ReaderApplication extends State<ReaderApplication> {
           ),
           retry: reset,
           alternative: widget.changeServer,
+          waiting: _opening(),
         ),
       ),
     );

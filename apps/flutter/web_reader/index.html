@@ -25,12 +25,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#0a0a0b">
-  <!-- Saved to a Home Screen, the reader reaches the bottom edge, and iOS keeps a bar behind the clock in the page's
-       colour. Drawing under the clock (black-translucent) loses the same height at the bottom instead. Flutter reads
-       env(safe-area-inset-*) itself, so nothing here pads the page. -->
+  <!-- Saved to a Home Screen, the reader draws under the clock and down to the last row. Flutter reads
+       env(safe-area-inset-*) itself, so nothing here pads the page. iOS keeps the style an icon was added with: an
+       older icon keeps its bar behind the clock. -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="WordPerch">
   <title>WordPerch</title>
   <link rel="icon" type="image/png" sizes="16x16" href="brand/tab-16.png">
@@ -42,6 +42,7 @@
     html.paper, html.paper body { background: #F4F1EA; }
     html.contrast, html.contrast body { background: #000; }
     html.installed:not(.paper), html.installed:not(.paper) body { background: #151518; }
+    html.tall body, html.tall #opening, html.tall #recovery { height: var(--screen) !important; bottom: auto !important; }
     /* Cover the renderer until the first frame. */
     #opening, #recovery { position: fixed; inset: 0; z-index: 1; background: #0A0A0B; color: #F5F5F7; }
     html.paper #opening, html.paper #recovery { background: #F4F1EA; color: #1D1B18; }
@@ -85,6 +86,35 @@
       }
     };
     try { wordperchLook(localStorage.getItem('wordperch.mode')); } catch (e) { wordperchLook(null); }
+    // iOS makes an upright app under the clock shorter than the screen by the clock's height, yet shows what is drawn in
+    // the rest. Flutter takes its height from the root element, so report the screen's when exactly that much is missing.
+    (() => {
+      const root = document.documentElement;
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top)';
+      root.append(probe);
+      const own = Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight').get;
+      const clock = () => parseFloat(getComputedStyle(probe).paddingTop) || 0;
+      const height = () => {
+        const given = own.call(root);
+        if (navigator.standalone !== true || innerWidth > innerHeight) return given;
+        const missing = screen.height - given;
+        return missing > 0 && missing <= clock() + 1 ? screen.height : given;
+      };
+      let filled = 0;
+      const fill = () => {
+        const tall = height();
+        if (tall !== filled) root.style.setProperty('--screen', tall + 'px');
+        if (tall !== filled) root.classList.toggle('tall', tall !== own.call(root));
+        filled = tall;
+        return tall;
+      };
+      Object.defineProperty(root, 'clientHeight', { configurable: true, get: fill });
+      window.wordperchFades = () => navigator.standalone === true && clock() > 0;
+      addEventListener('resize', fill);
+      addEventListener('DOMContentLoaded', fill);
+      fill();
+    })();
     // Turned sideways and back, iOS leaves an installed app scrolled by the clock's height, though nothing here scrolls.
     // The keyboard and zooming move the page on purpose, and both make the visible part shorter, so leave those alone.
     (() => {

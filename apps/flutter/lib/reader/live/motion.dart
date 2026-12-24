@@ -1,17 +1,29 @@
 import 'dart:math' as math;
 
+import 'package:flutter/animation.dart' show Curves;
 import 'package:flutter/foundation.dart';
 
 import '../../ui/orb_light.dart';
 import '../voice/live.dart';
 
 class LiveMotion extends ChangeNotifier {
+  LiveMotion(this.colors) : _from = colors, _to = colors;
+  static const _blends = .7;
+  OrbColors colors, _from, _to;
+  double _blend = 1;
   double time = 0, level = 0, life = .5;
   double hush = 0;
   double _tail = 0, _outward = 0, _drift = 3, _spin = 0, _gather = 0;
   bool still = false;
-  (OrbPose, double, double)? _shown;
+  (OrbPose, double, double, OrbColors)? _shown;
   LivePhase phase = LivePhase.connecting;
+
+  void wear(OrbColors next) {
+    if (next == _to) return;
+    _from = colors;
+    _to = next;
+    _blend = 0;
+  }
 
   static double _life(LivePhase phase) => switch (phase) {
     LivePhase.muted || LivePhase.ended => 0,
@@ -62,7 +74,13 @@ class LiveMotion extends ChangeNotifier {
       final turn = .55 + .55 * level + .95 * _gather;
       _spin = (_spin + seconds * turn * life) % (2 * math.pi);
     }
-    final now = (pose, scale, hush);
+    if (_blend < 1) {
+      _blend = math.min(1, _blend + seconds / _blends);
+      colors = _blend == 1
+          ? _to
+          : blendOrb(_from, _to, Curves.easeInOut.transform(_blend));
+    }
+    final now = (pose, scale, hush, colors);
     if (now == _shown) return false;
     _shown = now;
     notifyListeners();

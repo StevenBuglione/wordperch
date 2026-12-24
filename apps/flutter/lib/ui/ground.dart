@@ -5,26 +5,67 @@ import 'dart:ui' as ui;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../domain/glass_tone.dart';
+import '../domain/top_veil.dart';
+
 abstract class Ground {
   const Ground();
   double? lightAt(Offset spot);
+  double? greyAt(Offset spot);
 }
 
+double _grey(Color color) => greyOf(color.r, color.g, color.b);
+
 class PlainGround extends Ground {
-  const PlainGround(this.light) : color = null;
-  PlainGround.of(Color this.color) : light = color.computeLuminance();
-  final double light;
+  const PlainGround(this.light, {double? grey})
+    : grey = grey ?? light,
+      color = null;
+  PlainGround.of(Color this.color)
+    : light = color.computeLuminance(),
+      grey = _grey(color);
+  final double light, grey;
   final Color? color;
 
   @override
   double lightAt(Offset spot) => light;
 
   @override
-  bool operator ==(Object other) =>
-      other is PlainGround && other.light == light && other.color == color;
+  double greyAt(Offset spot) => grey;
 
   @override
-  int get hashCode => Object.hash(light, color);
+  bool operator ==(Object other) =>
+      other is PlainGround &&
+      other.light == light &&
+      other.grey == grey &&
+      other.color == color;
+
+  @override
+  int get hashCode => Object.hash(light, grey, color);
+}
+
+class Veil extends Ground {
+  const Veil({
+    required this.until,
+    required this.tone,
+    required this.strength,
+    required this.page,
+    required this.paleness,
+  });
+  final double until, strength, page, paleness;
+  final TopVeil tone;
+
+  @override
+  double? lightAt(Offset spot) =>
+      strength > .5 && spot.dy < until + TopVeil.bar ? paleness : null;
+
+  @override
+  double? greyAt(Offset spot) => null;
+
+  double over(double grey, Offset spot) => tone.over(
+    grey,
+    page: page,
+    share: strength * TopVeil.share(spot.dy - until),
+  );
 }
 
 class PictureGround extends Ground {
@@ -34,11 +75,19 @@ class PictureGround extends Ground {
   final Size size;
 
   static const across = 6, down = 9;
-  static final _known = Expando<List<double>>();
+  static final _known = Expando<List<Color>>();
   static final _asked = Expando<bool>();
 
   @override
-  double? lightAt(Offset spot) {
+  double? lightAt(Offset spot) => _at(spot)?.computeLuminance();
+
+  @override
+  double? greyAt(Offset spot) => switch (_at(spot)) {
+    final color? => _grey(color),
+    _ => null,
+  };
+
+  Color? _at(Offset spot) {
     final cells = _known[edition];
     if (cells == null) {
       _ask();
@@ -79,7 +128,7 @@ class PictureGround extends Ground {
         format: ui.ImageByteFormat.rawStraightRgba,
       );
       if (pixels == null) return;
-      _known[edition] = lightsOf(pixels);
+      _known[edition] = colorsOf(pixels);
       SchedulerBinding.instance.scheduleFrame();
     } on Exception {
       return;
@@ -90,14 +139,14 @@ class PictureGround extends Ground {
     }
   }
 
-  static List<double> lightsOf(ByteData rgba) => [
+  static List<Color> colorsOf(ByteData rgba) => [
     for (var i = 0; i + 3 < rgba.lengthInBytes; i += 4)
       Color.fromARGB(
         255,
         rgba.getUint8(i),
         rgba.getUint8(i + 1),
         rgba.getUint8(i + 2),
-      ).computeLuminance(),
+      ),
   ];
 
   @override

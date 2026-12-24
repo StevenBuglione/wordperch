@@ -153,7 +153,7 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
                                           widget.prominent
                                               ? 17
                                               : phone
-                                              ? 14
+                                              ? 13
                                               : 15,
                                           weight: phone && n != selected.round()
                                               ? FontWeight.w500

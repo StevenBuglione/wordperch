@@ -34,7 +34,7 @@ async fn a_sample_is_spoken_in_the_asked_voice_without_a_book() {
     assert!(!sound.is_empty() && sound.len().is_multiple_of(2));
     let sent = server.heard();
     let told = sent.iter().map(ToString::to_string).collect::<String>();
-    assert!(told.contains("bass") && told.contains("tag es"), "{told}");
+    assert!(told.contains("bass") && told.contains("in Spanish"), "{told}");
     assert!(!told.contains("Lighthouse"), "{told}");
 }
 

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/clear_top.dart';
 import 'i18n/language.dart';
 import 'settings/form_sheet.dart';
 
@@ -23,21 +24,24 @@ class PhoneSignIn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final edge = MediaQuery.paddingOf(context);
-    return SingleChildScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: EdgeInsets.fromLTRB(
-        24,
-        topInset(context) + edge.top,
-        24,
-        24 + edge.bottom,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 410),
-          child: AutofillGroup(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [heading, gap(24), fields],
+    return ClearTop(
+      clock: MediaQuery.paddingOf(context).top,
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: EdgeInsets.fromLTRB(
+          UiEdge.page,
+          topInset(context) + edge.top,
+          UiEdge.page,
+          24 + edge.bottom,
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 410),
+            child: AutofillGroup(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [heading, gap(24), fields],
+              ),
             ),
           ),
         ),
@@ -50,7 +54,7 @@ InputDecoration phoneCredential(BuildContext context, String label) {
   final tone = Tones.of(context);
   return InputDecoration(
     labelText: label,
-    labelStyle: type(18, color: tone.secondary, tracking: -.24),
+    labelStyle: type(17, color: tone.secondary, tracking: -.24),
     floatingLabelStyle: type(17, color: tone.accent),
     filled: false,
     border: InputBorder.none,
@@ -94,6 +98,7 @@ class PhoneSignInButton extends StatelessWidget {
                 weight: FontWeight.w600,
                 align: TextAlign.center,
                 color: formInk(tone),
+                phone: PhoneText.body,
               ),
             ),
             if (busy)

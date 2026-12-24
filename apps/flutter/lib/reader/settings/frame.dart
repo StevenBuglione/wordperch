@@ -156,6 +156,7 @@ class _SettingsFrameState extends State<SettingsFrame> {
                                     24,
                                     color: muted,
                                     lines: 2,
+                                    phone: PhoneText.heading,
                                   ),
                                 ],
                               )

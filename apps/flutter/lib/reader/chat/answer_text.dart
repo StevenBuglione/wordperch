@@ -1,30 +1,45 @@
+import 'dart:math' as math;
+
 import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/answer_chart.dart';
+import '../../domain/answer_table.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import 'answer_chart.dart';
 
 final _citations = RegExp(r'(?:\s?\[\d{1,3}\])+');
 final _number = RegExp(r'\d+');
 
 class AnswerText extends StatelessWidget {
-  const AnswerText(this.source, this.size, {this.book = false, super.key});
+  const AnswerText(
+    this.source,
+    this.size, {
+    this.book = false,
+    this.arriving = false,
+    super.key,
+  });
   final String source;
   final double size;
-  final bool book;
+  final bool book, arriving;
 
   @override
   Widget build(BuildContext context) {
     final nodes = md.Document(
       extensionSet: md.ExtensionSet.gitHubFlavored,
       encodeHtml: false,
-    ).parse(source);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: size * .7,
-      children: [for (final node in nodes) _block(context, node)],
+    ).parse(arriving ? settledAnswer(source) : source);
+    final blocks = Builder(
+      builder: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: size * .7,
+        children: [for (final node in nodes) _block(context, node)],
+      ),
     );
+    return readsRightToLeft(source)
+        ? Directionality(textDirection: TextDirection.rtl, child: blocks)
+        : blocks;
   }
 
   TextStyle _style(BuildContext context, {double? at, bool bold = false}) {
@@ -123,12 +138,12 @@ class AnswerText extends StatelessWidget {
 
   Widget _quote(BuildContext context, List<md.Node> children) => DecoratedBox(
     decoration: BoxDecoration(
-      border: Border(
-        left: BorderSide(width: 3, color: Tones.of(context).control),
+      border: BorderDirectional(
+        start: BorderSide(width: 3, color: Tones.of(context).control),
       ),
     ),
     child: Padding(
-      padding: EdgeInsets.only(left: size * .8),
+      padding: EdgeInsetsDirectional.only(start: size * .8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: size * .5,
@@ -160,35 +175,148 @@ class AnswerText extends StatelessWidget {
   Widget _table(BuildContext context, md.Element table) {
     final rows = [
       for (final part in (table.children ?? const []).whereType<md.Element>())
-        ...(part.children ?? const <md.Node>[]).whereType<md.Element>(),
+        for (final row in (part.children ?? const []).whereType<md.Element>())
+          [...(row.children ?? const <md.Node>[]).whereType<md.Element>()],
     ];
-    final rule = BorderSide(color: Tones.of(context).control);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Table(
-        defaultColumnWidth: const IntrinsicColumnWidth(),
-        border: TableBorder(horizontalInside: rule),
-        children: [
-          for (final row in rows)
-            TableRow(
-              children: [
-                for (final cell
-                    in (row.children ?? const []).whereType<md.Element>())
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(0, size * .4, size, size * .4),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: size * 18),
-                      child: _line(
-                        context,
-                        cell.children ?? const [],
-                        _style(context, at: size * .92, bold: cell.tag == 'th'),
-                      ),
-                    ),
+    if (rows.isEmpty) return const SizedBox.shrink();
+    if (!displayOf(context).mobile) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: _grid(context, rows, widest: size * 18),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, box) =>
+          rows.length < 2 || _fits(context, rows, box.maxWidth)
+          ? _grid(context, rows, widest: double.infinity)
+          : _reshaped(context, rows.first, rows.sublist(1)),
+    );
+  }
+
+  TextStyle _cell(BuildContext context, md.Element cell) =>
+      _style(context, at: size * .92, bold: cell.tag == 'th');
+
+  bool _fits(BuildContext context, List<List<md.Element>> rows, double room) {
+    double width(md.Element cell) {
+      final style = _cell(context, cell);
+      final painter = TextPainter(
+        text: TextSpan(
+          style: style,
+          children: _spans(context, cell.children ?? const [], style),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width.ceilToDouble() + 1;
+    }
+
+    final widths = <double>[];
+    for (final row in rows.take(2)) {
+      for (final (column, cell) in row.indexed) {
+        if (column == widths.length) widths.add(0);
+        widths[column] = math.max(widths[column], width(cell));
+      }
+    }
+    return tableFits(widths, gap: size, room: room);
+  }
+
+  Widget _grid(
+    BuildContext context,
+    List<List<md.Element>> rows, {
+    required double widest,
+  }) => Table(
+    defaultColumnWidth: widest.isInfinite
+        ? _SharedColumn(rows.first.length)
+        : const IntrinsicColumnWidth(),
+    border: TableBorder(
+      horizontalInside: BorderSide(color: Tones.of(context).control),
+    ),
+    children: [
+      for (final row in rows)
+        TableRow(
+          children: [
+            for (final (column, cell) in row.indexed)
+              Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  0,
+                  size * .4,
+                  column == row.length - 1 && widest.isInfinite ? 0 : size,
+                  size * .4,
+                ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: widest),
+                  child: _line(
+                    context,
+                    cell.children ?? const [],
+                    _cell(context, cell),
                   ),
-              ],
+                ),
+              ),
+          ],
+        ),
+    ],
+  );
+
+  Widget _reshaped(
+    BuildContext context,
+    List<md.Element> heads,
+    List<List<md.Element>> rows,
+  ) {
+    final groups = readableTable(heads, rows, (cell) => cell.textContent);
+    final labelled = heads.length > 2;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, group) in groups.indexed) ...[
+          if (i > 0)
+            Divider(height: size * 1.5, color: Tones.of(context).control),
+          if (group.name case final name?)
+            _heading(context, name.children ?? const [], size),
+          for (final (n, entry) in group.entries.indexed)
+            Padding(
+              padding: EdgeInsets.only(
+                top: n > 0
+                    ? size * .6
+                    : group.name == null
+                    ? 0
+                    : size * .15,
+              ),
+              child: _entry(context, entry, labelled: labelled),
             ),
         ],
-      ),
+      ],
+    );
+  }
+
+  Widget _entry(
+    BuildContext context,
+    List<TableLine<md.Element>> entry, {
+    required bool labelled,
+  }) {
+    final style = _style(context);
+    final quiet = style.copyWith(color: Tones.of(context).secondary);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: size * .15,
+      children: [
+        for (final (:label, :value) in entry)
+          Text.rich(
+            TextSpan(
+              style: style,
+              children: [
+                if (label != null)
+                  TextSpan(
+                    text: labelled ? '${label.textContent.trim()}  ' : '',
+                    semanticsLabel: '${label.textContent.trim()}: ',
+                    style: quiet,
+                  ),
+                ..._spans(context, value.children ?? const [], style),
+              ],
+            ),
+          ),
+      ],
     );
   }
 
@@ -221,6 +349,7 @@ class AnswerText extends StatelessWidget {
   TextStyle _marked(String tag, TextStyle style) => switch (tag) {
     'strong' => type(
       style.fontSize ?? size,
+      book: book,
       bold: true,
       height: style.height ?? 1.45,
       color: style.color ?? white,
@@ -252,6 +381,18 @@ class AnswerText extends StatelessWidget {
     }
     yield TextSpan(text: line.substring(from));
   }
+}
+
+class _SharedColumn extends IntrinsicColumnWidth {
+  const _SharedColumn(this.columns);
+  final int columns;
+
+  @override
+  double minIntrinsicWidth(Iterable<RenderBox> cells, double containerWidth) =>
+      math.min(
+        super.minIntrinsicWidth(cells, containerWidth),
+        containerWidth / columns,
+      );
 }
 
 const _typewriter = TextStyle(

@@ -4,8 +4,6 @@ import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
-import 'music/dock.dart';
-import 'music/reading_music.dart';
 import 'page_modes.dart';
 import 'phone_reading_dock.dart';
 import 'reading_session.dart';
@@ -39,20 +37,32 @@ class ReadingDock extends StatefulWidget {
 
 class _ReadingDock extends State<ReadingDock> {
   late bool choosing = widget.initiallyChoosing;
-  final whole = GlobalKey();
+
+  void choose(bool open) {
+    choosing = open;
+    widget.reader.openOver.show(
+      this,
+      open: open && !displayOf(context).couch,
+      close: () => setState(() => choosing = false),
+    );
+  }
+
+  @override
+  void dispose() {
+    widget.reader.openOver.forget(this);
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(ReadingDock old) {
     super.didUpdateWidget(old);
-    if (widget.resting) choosing = false;
+    if (widget.resting) choose(false);
   }
 
   @override
-  Widget build(BuildContext context) =>
-      MusicButton.slot(widget.reader.music, _dock);
-
-  Widget _dock(BuildContext context, ReadingMusic? music) {
+  Widget build(BuildContext context) {
     final r = widget.reader, w = context.words, tones = Tones.of(context);
+    final d = displayOf(context), phone = d.mobile;
     final active = r.listening
         ? w.settingsListen
         : r.focus
@@ -60,27 +70,26 @@ class _ReadingDock extends State<ReadingDock> {
         : w.settingsPage;
     final items = <(String, IconData, ValueChanged<BuildContext>)>[
       (w.readerContents, Icons.list, (_) => widget.contents()),
-      if (widget.xray case final xray?)
+      if (widget.xray case final xray? when !phone)
         (w.settingsXray, Icons.center_focus_strong, (_) => xray()),
       if (widget.ask case final ask?)
         (w.readerAsk, Icons.chat_bubble_outline_rounded, (_) => ask()),
-      if (widget.talk case final talk?)
+      if (widget.talk case final talk? when !phone)
         (w.readerTalk, Icons.graphic_eq, (_) => talk()),
-      if (widget.display case final display?)
+      if (widget.display case final display? when !phone)
         (w.settingsDisplay, Icons.text_fields, display),
     ];
     void dismiss() {
-      setState(() => choosing = false);
+      setState(() => choose(false));
       widget.close?.call();
     }
 
-    final d = displayOf(context);
     void toggle() {
       if (!choosing && r.focus) {
         r.stopVoice?.call();
         r.pause();
       }
-      setState(() => choosing = !choosing);
+      setState(() => choose(!choosing));
       if (choosing) widget.choosing?.call();
     }
 
@@ -90,13 +99,11 @@ class _ReadingDock extends State<ReadingDock> {
         child: PageModes(r, dismiss),
       );
     }
-    if (d.mobile && !d.short && !r.listening) {
+    if (d.mobile && !r.listening && (!d.short || widget.progress != null)) {
       return TapRegion(
         groupId: r,
         onTapOutside: choosing ? (_) => toggle() : null,
         child: PhoneReadingDock(
-          key: whole,
-          music: music == null ? null : MusicButton(music, around: whole),
           reader: r,
           active: active,
           actions: [
@@ -174,7 +181,8 @@ class _ReadingDock extends State<ReadingDock> {
                 for (final item in items)
                   if (wide &&
                       labels &&
-                      (item.$1 == w.settingsXray ||
+                      (phone ||
+                          item.$1 == w.settingsXray ||
                           widget.display != null &&
                               box.maxWidth >= 670 &&
                               (item.$1 == w.readerContents ||
@@ -215,7 +223,6 @@ class _ReadingDock extends State<ReadingDock> {
                         size: height,
                       ),
                     ),
-                if (music != null && d.mobile) MusicButton(music, side: height),
               ],
             ),
           ),

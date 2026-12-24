@@ -9,6 +9,7 @@ import 'components.dart';
 import 'display_options.dart';
 import 'focus/canvas.dart';
 import 'focus/frame.dart';
+import 'focus/menu.dart';
 import 'focus/remote.dart';
 import 'library_session.dart';
 import 'page_room.dart';
@@ -28,6 +29,7 @@ class ReadingFrame extends StatelessWidget {
     required this.page,
     required this.dock,
     this.remoteDock,
+    this.extras,
     super.key,
   });
   final ReadingSession r;
@@ -38,6 +40,7 @@ class ReadingFrame extends StatelessWidget {
   final bool controls, busy;
   final Widget? page;
   final ReadingDock? remoteDock;
+  final List<PlayerAction> Function(BuildContext trigger)? extras;
   final Widget Function({ValueChanged<BuildContext>? display}) dock;
 
   @override
@@ -51,7 +54,15 @@ class ReadingFrame extends StatelessWidget {
       child: r.focus && d.couch
           ? RemotePlayer(session, book, r, dock: remoteDock)
           : r.focus
-          ? FocusFrame(session, book, r, close: close, busy: busy, dock: dock)
+          ? FocusFrame(
+              session,
+              book,
+              r,
+              close: close,
+              busy: busy,
+              dock: dock,
+              extras: extras,
+            )
           : page!,
     );
     return CallbackShortcuts(

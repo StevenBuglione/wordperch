@@ -38,7 +38,13 @@ class KnownPassage extends StatelessWidget {
           children: [
             IgnorePointer(child: ChatHeading(w.aiBookKnown, open: () {})),
             if (known.isEmpty)
-              text(passage, 16, height: 1.36, color: muted)
+              text(
+                passage,
+                16,
+                height: 1.36,
+                color: muted,
+                phone: PhoneText.second,
+              )
             else
               text(passage, 20, book: true, height: 1.42),
           ],
@@ -177,7 +183,7 @@ class _KnownState extends State<_Known> {
       ),
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           child: text(
             later
                 ? w.aiBookKnownOnlyLater
@@ -187,6 +193,7 @@ class _KnownState extends State<_Known> {
             16,
             height: 1.36,
             color: muted,
+            phone: PhoneText.second,
           ),
         ),
         gap(12),
@@ -201,7 +208,12 @@ class _KnownState extends State<_Known> {
         if (!later && (space?.laterKnown ?? 0) > 0)
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-            child: text(w.aiBookKnownLater, 16, color: muted),
+            child: text(
+              w.aiBookKnownLater,
+              16,
+              color: muted,
+              phone: PhoneText.second,
+            ),
           ),
         if (widget.book case final book? when known.isNotEmpty || later)
           Align(
@@ -222,7 +234,7 @@ class _KnownState extends State<_Known> {
                 ),
               ),
               grow: false,
-              radius: 10,
+              radius: UiCorner.cell,
             ),
           ),
       ],
@@ -241,10 +253,10 @@ class _KnownState extends State<_Known> {
         duration: time,
         curve: curve,
         margin: EdgeInsets.symmetric(vertical: open ? 8 : 0),
-        padding: EdgeInsets.fromLTRB(14, open ? 14 : 10, 14, open ? 0 : 10),
+        padding: EdgeInsets.fromLTRB(12, open ? 14 : 10, 12, open ? 0 : 10),
         decoration: BoxDecoration(
           color: open ? tone.control : tone.control.withValues(alpha: 0),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(UiCorner.card),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -260,13 +272,18 @@ class _KnownState extends State<_Known> {
                   child: text(line.words, 20, book: true, height: 1.36),
                 ),
                 grow: false,
-                radius: 10,
+                radius: UiCorner.cell,
               ),
             ),
             if (line.byReader)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: text(context.words.aiBookByYou, 14, color: muted),
+                child: text(
+                  context.words.aiBookByYou,
+                  14,
+                  color: muted,
+                  phone: PhoneText.second,
+                ),
               )
             else
               for (final source in line.sources.take(2))
@@ -306,7 +323,7 @@ class _KnownState extends State<_Known> {
               ),
             ),
             grow: false,
-            radius: 14,
+            radius: UiCorner.cell,
           ),
         );
     return Padding(

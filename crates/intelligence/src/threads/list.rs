@@ -3,10 +3,10 @@ use std::collections::HashMap;
 use rusqlite::{Connection, ToSql, named_params};
 use serde_json::json;
 use wordperch_core::utf16;
-use wordperch_intelligence_api::rules::spaces::LATER_TITLE;
+use wordperch_intelligence_api::spaces::Fence;
 use wordperch_store::Result;
 
-use super::{AccountsOf, Filter, ThreadList, Threads, preview};
+use super::{AccountsOf, Filter, ThreadList, Threads};
 use crate::tasks::model::Thread;
 
 const FOUND_LINE: usize = 200;
@@ -15,23 +15,10 @@ const FENCE: &str = "fence(book,edition,section,spot) AS (SELECT value->>'$.book
 const PLACED: &str = "ai_place p JOIN fence f ON f.edition=p.edition_id AND f.book=t.book_id
     WHERE (p.section,p.utf16_offset)<=(f.section,f.spot)";
 
-struct Seen {
-    titled: bool,
-    line: Option<String>,
-}
-
 fn guard(subject: &str, id: &str) -> String {
     format!(
         " AND (t.book_id IS NULL OR EXISTS (SELECT 1 FROM {PLACED} AND p.subject='{subject}' AND p.subject_id={id}))"
     )
-}
-
-fn line_of(text: &str) -> Option<String> {
-    let first = utf16::lines(text)
-        .into_iter()
-        .map(utf16::trim)
-        .find(|l| !l.is_empty())?;
-    Some(utf16::take(first, 160).into_owned())
 }
 
 impl Threads {
@@ -86,7 +73,7 @@ impl Threads {
             None => self.read(db, &clause, &args)?,
             Some(fences) => {
                 args.insert(0, fences);
-                self.fenced(db, &clause, &args)?
+                self.fenced(db, &clause, &args, filter.fences.as_deref())?
             }
         };
         if let Some(q) = &q {
@@ -100,23 +87,20 @@ impl Threads {
         })
     }
 
-    fn fenced(&self, db: &Connection, clause: &str, args: &[&dyn ToSql]) -> Result<Vec<Thread>> {
+    fn fenced(
+        &self,
+        db: &Connection,
+        clause: &str,
+        args: &[&dyn ToSql],
+        fences: Option<&[Fence]>,
+    ) -> Result<Vec<Thread>> {
         let columns = format!(
             ", t.book_id IS NULL OR NOT EXISTS (SELECT 1 FROM ai_message m WHERE m.thread_id=t.id)
-                OR EXISTS (SELECT 1 FROM {PLACED} AND p.subject='title' AND p.subject_id=t.id),
-            CASE WHEN t.book_id IS NULL OR EXISTS (SELECT 1 FROM {PLACED} AND p.subject='message' AND p.subject_id=
-                (SELECT m.id FROM ai_message m WHERE m.thread_id=t.id ORDER BY m.seq DESC LIMIT 1)) THEN t.last_line
-            ELSE (SELECT substr(m.text,1,400) FROM ai_message m WHERE m.thread_id=t.id
-                AND EXISTS (SELECT 1 FROM {PLACED} AND p.subject='message' AND p.subject_id=m.id)
-                ORDER BY m.seq DESC LIMIT 1) END"
+                OR EXISTS (SELECT 1 FROM {PLACED} AND p.subject='title' AND p.subject_id=t.id)"
         );
-        self.rows(db, (&["WITH", FENCE, ""].join(" "), &columns), clause, args, |r| {
-            Ok(Seen {
-                titled: r.get(12)?,
-                line: r.get::<_, Option<String>>(13)?.as_deref().and_then(line_of),
-            })
-        })
-        .map(|found| found.into_iter().map(|(thread, seen)| masked(thread, &seen)).collect())
+        let before = ["WITH", FENCE, ""].join(" ");
+        let found = self.rows(db, (&before, &columns), clause, args, |r| r.get(12))?;
+        Self::dressed(db, found, fences)
     }
 }
 
@@ -167,20 +151,4 @@ fn matching(text: &str, q: &str) -> Option<String> {
     }
     let rest: String = line.chars().skip(at.saturating_sub(60)).collect();
     Some(format!("…{}", utf16::take(rest.trim_start(), FOUND_LINE - 1)))
-}
-
-fn masked(thread: Thread, seen: &Seen) -> Thread {
-    let writing = thread.live_task.is_some();
-    if !seen.titled {
-        return Thread {
-            title: LATER_TITLE.to_owned(),
-            preview: Some(preview(&thread.mode, writing, None)),
-            later: true,
-            ..thread
-        };
-    }
-    Thread {
-        preview: Some(preview(&thread.mode, writing, seen.line.as_deref())),
-        ..thread
-    }
 }

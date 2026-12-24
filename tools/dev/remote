@@ -8,9 +8,17 @@
 The inventory is private and stays out of Git: ~/.config/wordperch/machines.toml, or
 WORDPERCH_MACHINES. Start from tools/dev/machines.example.toml. `run` copies this worktree's
 tracked and untracked (not ignored) files to the machine with rsync, runs the command there over
-key-only SSH, and copies any --back paths home. Only machines with the "build" role, or the role
+key-only SSH, and copies any --back paths home. --with sends a folder Git ignores too, such as a finished web build. Only machines with the "build" role, or the role
 the command asks for with --role, accept work. A machine with one slot is locked while in use.
 A machine with several slots runs that many jobs at once.
+
+This computer can be a builder too: list it with `local = true` and an absolute `dir` on a disk with room. Its jobs run
+in a copy there, never in the worktree, with the same slots and limits. They run in Bubblewrap without your session, its
+containers or the folders listed in `hide`: a WordPerch server started by a test removes its user's WordPerch containers,
+and yours may belong to the server you read with.
+
+On Linux every job runs under a memory and a time limit, so a runaway test is stopped instead of taking the
+machine down. See "Limits on a builder" in docs/contributing/parallel-work.md.
 
     tools/dev/remote setup builder --accept-android-license   # install the JDK and Android SDK there
 
@@ -25,6 +33,7 @@ import contextlib
 import importlib.machinery
 import importlib.util
 import os
+import re
 import secrets
 import shlex
 import socket
@@ -54,6 +63,90 @@ PROBE = ('echo "$(nproc 2>/dev/null || sysctl -n hw.ncpu) cores, '
          '$(df -h ~ | awk \'NR==2{print $4}\') free"')
 # Sourced before every command when present; tools/dev/builder-setup writes it.
 TOOLS_ENV = '[ -f "${WORDPERCH_TOOLS:-$HOME/wordperch-tools}/env.sh" ] && . "${WORDPERCH_TOOLS:-$HOME/wordperch-tools}/env.sh"; '
+
+JOB_MEMORY, ALL_MEMORY, JOB_MINUTES = "60%", "85%", 180
+# On this computer, the share of a busy processor all jobs together get beside a person's own programs, which have 100.
+LOCAL_WEIGHT = 20
+SLICE = "wordperch.slice"
+# What a machine with the ios role and no build role never runs: the server, plugins, the web reader and Android.
+NOT_IOS = re.compile(r"(?:^|[\s/;&|('\"])(?:cargo|rustc|rust-gate|rust-flake|flutter-gate|flutter-review|flutter-reader|main-gate|"
+                     r"gradlew?|nix(?:-build|\s+build))(?=$|[\s;&|)'\"])|flutter\s+build\s+(?:web|apk|appbundle|linux)|wordperch-server")
+
+
+def at(target):
+    """The command that runs a line of shell on a machine: over SSH, or here when there is no target."""
+    return ["sh", "-c"] if target is None else [*SSH, target]
+
+
+def place(m):
+    """Where a machine is reached (None for this computer) and the folder its copies are kept in."""
+    if not m.get("local"):
+        return m["ssh"], m.get("dir", "wordperch-remote")
+    base = Path(m.get("dir", "")).expanduser()
+    if not base.is_absolute() or base.resolve().is_relative_to(REPO.resolve()):
+        sys.exit("A machine with local = true needs dir: an absolute folder outside this checkout, on a disk with room.")
+    return None, str(base)
+
+
+def apart(m, command):
+    """The shell command that runs `command` out of reach of this computer's own session, containers and servers.
+
+    The session folder holds the sockets of Podman, Docker and systemd, so with it gone nothing in the job can reach
+    them, and Bubblewrap's no_new_privs keeps a rootless Podman from starting inside.
+    """
+    session = f"/run/user/{os.getuid()}"
+    hidden = [session, "/run/podman", str(Path.home() / ".local/share/containers"), *m.get("hide", [])]
+    box = ["bwrap", "--die-with-parent", "--unshare-pid", "--dev-bind", "/", "/", "--proc", "/proc",
+           "--unsetenv", "DBUS_SESSION_BUS_ADDRESS", "--unsetenv", "DOCKER_HOST", "--unsetenv", "CONTAINER_HOST"]
+    for folder in hidden:
+        folder = Path(folder).expanduser()
+        if folder.is_dir():
+            box += ["--tmpfs", str(folder)]
+    if m.get("dir"):
+        # Temporary files go to the disk with room, under the short name that socket paths in tests need.
+        base = Path(m["dir"]).expanduser()
+        (base / "tmp").mkdir(parents=True, exist_ok=True)
+        box += ["--bind", str(base / "tmp"), "/tmp", "--unsetenv", "TMPDIR", "--bind", str(base), str(base)]
+    return shlex.join([*box, "bash", "-c", command])
+
+
+def limited(m, command, tty=False):
+    """The shell command that runs `command` under the machine's limits.
+
+    Each job is a systemd scope with its own memory ceiling and no swap, inside one slice that caps every WordPerch
+    job together. At the ceiling the kernel kills the largest process and OOMPolicy=continue leaves the rest of the
+    job running, so the runaway test fails and the checks after it still report. A Mac has no systemd and runs the
+    command as it is. A Linux machine that can't set the limits refuses the job.
+    """
+    if m.get("memory_tmp"):
+        # A new WordPerch database waits for the disk well over a hundred times, which takes many seconds on a busy
+        # builder. What an earlier job left behind when it was killed goes first. No job runs that long.
+        command = ("find /dev/shm -maxdepth 1 -name 'wp-*' -type d -user \"$(id -u)\" -mmin +1440 -exec rm -rf {} + 2>/dev/null; "
+                   "TMPDIR=$(mktemp -d /dev/shm/wp-XXXXXX) || exit 96; export TMPDIR; trap 'rm -rf \"$TMPDIR\"' EXIT; "
+                   "trap 'exit 143' TERM INT HUP; (\n" + command + "\n)")
+    if m.get("local"):
+        command = apart(m, command)
+    memory, minutes = m.get("job_memory", JOB_MEMORY), m.get("job_minutes", JOB_MINUTES)
+    # Newer systemd rewrites ${...} in the command unless told not to.
+    scope = ("systemd-run --user --scope --quiet --collect --expand-environment=no "
+             f"--slice={SLICE} -p MemoryMax={shlex.quote(str(memory))} -p MemorySwapMax=0 -p OOMPolicy=continue"
+             + (f" -p CPUQuota={round(m['job_cpus'] * 100)}%" if "job_cpus" in m else ""))
+    # In a terminal, timeout stays in the foreground group so that Ctrl-C still reaches the command.
+    clock = f"timeout {'--foreground ' if tty else ''}-k 30 {round(minutes * 60)}"
+    cap = f"systemctl --user set-property --runtime {SLICE} MemoryMax={ALL_MEMORY} MemorySwapMax=0"
+    if m.get("local"):
+        cap += f" CPUWeight={LOCAL_WEIGHT}"
+    refuse = "This machine can't limit a job's memory (systemd 254 or later with a user session is needed), so nothing ran."
+    late = f"Stopped: the job ran longer than {minutes} minutes (job_minutes in the inventory)."
+    short = f"Stopped at the memory limit ({memory} for one job, {ALL_MEMORY} for all of them). Processes stopped: "
+    events = "/sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup)/memory.events"
+    watched = (f"bash -c {shlex.quote(command)}; code=$?; killed=$(awk '$1==\"oom_kill\"{{print $2}}' {events}); "
+               f"[ \"${{killed:-0}}\" = 0 ] || echo {shlex.quote(short)}\"$killed\" >&2; exit $code")
+    inner = f"bash -c {shlex.quote(watched)}"
+    return (f"if [ \"$(uname -s)\" != Linux ]; then bash -c {shlex.quote(command)}; exit; fi; "
+            f"{{ {cap} && {scope} true; }} || {{ echo {shlex.quote(refuse)} >&2; exit 96; }}; "
+            f"{scope} {clock} {inner}; code=$?; "
+            f"[ $code -ne 124 ] || echo {shlex.quote(late)} >&2; exit $code")
 
 
 class Tunnel(socketserver.StreamRequestHandler):
@@ -130,16 +223,16 @@ def relayed(m, slot=0):
     return f"{port}:127.0.0.1:{server.server_address[1]}", env
 
 
-def execute(name, m, remote, stdin=None):
+def execute(name, m, remote, stdin=None, wait=True):
     """Run a shell command on the machine, with its relay and lock, and return the exit code."""
     tty = ["-t"] if sys.stdout.isatty() and stdin is None else []
-    slots, label = m.get("slots", 1), f"{m['ssh']}: {remote}"
+    slots, label = m.get("slots", 1), f"{m.get('ssh', 'here')}: {remote}"
     if slots == 1:
-        guard = LOCK.held(f"machine-{name}", label)
-    elif m.get("relay"):
-        # Each slot of a relayed machine is locked on its own, with its own relay port. Slot 0 keeps
+        guard = LOCK.any_free([f"machine-{name}"], label, wait)
+    elif m.get("relay") or m.get("local"):
+        # Each slot is locked on its own, and on a relayed machine has its own relay port. Slot 0 keeps
         # the machine's plain lock name, which older checkouts take for relay_port.
-        guard = LOCK.any_free([f"machine-{name}"] + [f"machine-{name}-{i}" for i in range(1, slots)], label)
+        guard = LOCK.any_free([f"machine-{name}"] + [f"machine-{name}-{i}" for i in range(1, slots)], label, wait)
     else:
         guard = contextlib.nullcontext()
     with guard as slot:
@@ -150,8 +243,9 @@ def execute(name, m, remote, stdin=None):
         tunnel = forward and subprocess.Popen([*SSH, "-o", "ExitOnForwardFailure=yes", "-R", forward, m["ssh"], "cat"],
                                               stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
         try:
-            script = f"bash -lc {shlex.quote(TOOLS_ENV + env + remote)}"
-            return subprocess.run([*SSH, *tty, m["ssh"], script], stdin=stdin).returncode
+            script = f"bash -lc {shlex.quote(TOOLS_ENV + env + limited(m, remote, tty=bool(tty)))}"
+            there = at(None) if m.get("local") else [*SSH, *tty, m["ssh"]]
+            return subprocess.run([*there, script], stdin=stdin).returncode
         finally:
             if tunnel:
                 tunnel.terminate()
@@ -161,9 +255,12 @@ def execute(name, m, remote, stdin=None):
 def room(name, m):
     # A full disk breaks whatever else the machine runs, so refuse work below the listed margin.
     need = m.get("min_free_gb", 25)
-    free = subprocess.run([*SSH, m["ssh"], "df -Pk ~ | awk 'NR==2{print int($4/1048576)}'"], text=True, capture_output=True)
+    target, base = place(m)
+    disk = "~" if target else shlex.quote(base)
+    look = f"{'' if target else f'mkdir -p {disk} && '}df -Pk {disk} | awk 'NR==2{{print int($4/1048576)}}'"
+    free = subprocess.run([*at(target), look], text=True, capture_output=True)
     if free.returncode != 0 or int(free.stdout.strip() or 0) < need:
-        sys.exit(f"{name} has {free.stdout.strip() or '?'} GB free in its home; it needs {need} GB for WordPerch builds.")
+        sys.exit(f"{name} has {free.stdout.strip() or '?'} GB free for builds; it needs {need} GB for WordPerch builds.")
 
 
 def machines():
@@ -175,7 +272,8 @@ def machines():
 def show():
     for name, m in machines().items():
         roles = ",".join(m.get("roles", []))
-        out = subprocess.run([*SSH, m["ssh"], PROBE], text=True, capture_output=True, timeout=20)
+        probe = PROBE.replace("df -h ~", f"df -h {shlex.quote(place(m)[1])}") if m.get("local") else PROBE
+        out = subprocess.run([*at(None if m.get("local") else m["ssh"]), probe], text=True, capture_output=True, timeout=20)
         state = out.stdout.strip() if out.returncode == 0 else "unreachable: " + (out.stderr.strip().splitlines() or ["no answer"])[-1][:60]
         print(f"{name:12} {roles:22} {state}")
 
@@ -192,18 +290,18 @@ def forget(target, where, files):
     else the machine made are never touched.
     """
     now = set(files.split(b"\0")) - {b""}
-    before = subprocess.run([*SSH, target, f"cat {shlex.quote(where)}/{MANIFEST} 2>/dev/null"], capture_output=True).stdout
+    before = subprocess.run([*at(target), f"cat {shlex.quote(where)}/{MANIFEST} 2>/dev/null"], capture_output=True).stdout
     # What Git deleted or renamed away is always included, so a file sent before the list existed is removed too.
     deleted = subprocess.run(["git", "log", "--no-renames", "--diff-filter=D", "--name-only", "--format=", "-z", "HEAD"],
                              cwd=REPO, capture_output=True).stdout.replace(b"\n", b"\0")
     sent = (set(before.split(b"\0")) | set(deleted.split(b"\0"))) - {b""}
     gone = sorted(p for p in sent - now if b".." not in p.split(b"/") and not p.startswith(b"/"))
     if gone:
-        subprocess.run([*SSH, target, f"cd {shlex.quote(where)} && xargs -0 rm -f --"], input=b"\0".join(gone), check=True)
+        subprocess.run([*at(target), f"cd {shlex.quote(where)} && xargs -0 rm -f --"], input=b"\0".join(gone), check=True)
         parents = sorted({p.rsplit(b"/", 1)[0] for p in gone if b"/" in p}, key=len, reverse=True)
         prune = "xargs -0 -r rmdir -p --ignore-fail-on-non-empty -- 2>/dev/null; true"
-        subprocess.run([*SSH, target, f"cd {shlex.quote(where)} && {prune}"], input=b"\0".join(parents), check=True)
-    subprocess.run([*SSH, target, f"cat > {shlex.quote(where)}/{MANIFEST}"], input=b"\0".join(sorted(now)), check=True)
+        subprocess.run([*at(target), f"cd {shlex.quote(where)} && {prune}"], input=b"\0".join(parents), check=True)
+    subprocess.run([*at(target), f"cat > {shlex.quote(where)}/{MANIFEST}"], input=b"\0".join(sorted(now)), check=True)
 
 
 def run(arg):
@@ -217,17 +315,26 @@ def run(arg):
     command = arg.command
     if not command:
         sys.exit("Give the command after --")
-    target, base = m["ssh"], m.get("dir", "wordperch-remote")
+    if "ios" in roles and "build" not in roles and (other := NOT_IOS.search(" ".join(command))):
+        sys.exit(f"{arg.machine} builds only the iPhone and iPad app, and this command has {other.group().strip()!r}. "
+                 "Run it on a machine with the build role.")
+    target, base = place(m)
     where = f"{base}/{REPO.name}"
     room(arg.machine, m)
+    far, over = (f"{target}:", ["-e", " ".join(SSH)]) if target else ("", [])
     files = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=REPO,
                            capture_output=True, check=True).stdout
     # Git still lists a file deleted here but not committed yet, and rsync stops on a file it can't find.
     files = b"".join(p + b"\0" for p in files.split(b"\0") if p and os.path.lexists(REPO / os.fsdecode(p)))
-    subprocess.run([*SSH, target, f"mkdir -p {shlex.quote(where)}"], check=True)
-    subprocess.run(["rsync", "-a", "--from0", "--files-from=-", "-e", " ".join(SSH), "./", f"{target}:{where}/"],
+    subprocess.run([*at(target), f"mkdir -p {shlex.quote(where)}"], check=True)
+    subprocess.run(["rsync", "-a", "--from0", "--files-from=-", *over, "./", f"{far}{where}/"],
                    cwd=REPO, input=files, check=True)
     forget(target, where, files)
+    for path in arg.sent:
+        if not (REPO / path).is_dir():
+            sys.exit(f"--with {path}: there is no such folder in this checkout. Build it first.")
+        subprocess.run([*at(target), f"mkdir -p {shlex.quote(f'{where}/{path}')}"], check=True)
+        subprocess.run(["rsync", "-a", "--delete", *over, f"{REPO / path}/", f"{far}{where}/{path}/"], check=True)
     # rsync only adds and updates files. Remove the ones a later revision deleted, or a reused builder
     # directory keeps building them (a deleted Gradle script plugin still breaks the build there).
     gone = subprocess.run(["git", "log", "--diff-filter=D", "--name-only", "-z", "--format="], cwd=REPO,
@@ -235,11 +342,12 @@ def run(arg):
     stale = sorted(set(gone.split(b"\0")) - set(files.split(b"\0")) - {b""})
     if stale:
         remove = "xargs -0 -r sh -c 'for p; do [ -d \"$p\" ] || rm -f -- \"$p\"; done' sh"
-        subprocess.run([*SSH, target, f"cd {shlex.quote(where)} && {remove}"], input=b"\0".join(stale), check=True)
+        subprocess.run([*at(target), f"cd {shlex.quote(where)} && {remove}"], input=b"\0".join(stale), check=True)
     env = " ".join(f"{k}={shlex.quote(str(v))}" for k, v in m.get("env", {}).items())
-    code = execute(arg.machine, m, f"cd {shlex.quote(where)} && {env + ' ' if env else ''}{shlex.join(command)}")
+    code = execute(arg.machine, m, f"cd {shlex.quote(where)} && {env + ' ' if env else ''}{shlex.join(command)}",
+                   wait=not arg.no_wait)
     for path in arg.back:
-        subprocess.run(["rsync", "-a", "-e", " ".join(SSH), f"{target}:{where}/{path}/", str(REPO / path) + "/"])
+        subprocess.run(["rsync", "-a", *over, f"{far}{where}/{path}/", str(REPO / path) + "/"])
     sys.exit(code)
 
 
@@ -261,6 +369,9 @@ def main():
     r.add_argument("machine")
     r.add_argument("--role", default="build", help="Role the machine must have (default build; \"\" for none, to try a new builder)")
     r.add_argument("--back", action="append", default=[], help="Path to copy back afterwards; repeatable")
+    r.add_argument("--with", dest="sent", action="append", default=[], help="Ignored folder to send as well; repeatable")
+    r.add_argument("--no-wait", action="store_true",
+                   help="Exit with 75 when every place on the machine is taken, so a caller can try another one")
     s = sub.add_parser("setup", help="Install the JDK and Android SDK on a Linux machine (tools/dev/builder-setup)")
     s.add_argument("machine")
     s.add_argument("--accept-android-license", action="store_true",

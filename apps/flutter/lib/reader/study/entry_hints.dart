@@ -122,7 +122,12 @@ class EntryHints extends StatelessWidget {
                 displayOf(c).mobile)
               gap(8),
             if (people.isNotEmpty && hint == null)
-              text(w.studyMentionHint, 14, color: Tones.of(c).secondary),
+              text(
+                w.studyMentionHint,
+                14,
+                color: Tones.of(c).secondary,
+                phone: PhoneText.second,
+              ),
             if (body.length > 7500)
               text(
                 w.studyCharactersCount(
@@ -131,6 +136,7 @@ class EntryHints extends StatelessWidget {
                 ),
                 14,
                 color: Tones.of(c).secondary,
+                phone: PhoneText.second,
               ),
           ],
         );

@@ -5,7 +5,7 @@
 # profile overrides and the keyring's bus, and sets WORDPERCH_TEST=1 so nothing reads a real lab profile. The home is
 # removed when the test ends. There is deliberately no switch to turn it off.
 set -euo pipefail
-home=$(mktemp -d "${TMPDIR:-/tmp}/wordperch-test-home-XXXXXXXX")
+home=$(mktemp -d "${TMPDIR:-/tmp}/wpt-XXXXXX")
 trap 'rm -rf "$home"' EXIT
 chmod 700 "$home"
 mkdir -p "$home/.config" "$home/.local/state" "$home/.local/share" "$home/.cache" "$home/run" "$home/tmp"

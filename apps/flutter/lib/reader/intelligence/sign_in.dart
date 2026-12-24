@@ -176,7 +176,10 @@ class _AccountSignInState extends State<AccountSignIn> {
         spacing: 16,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(header: true, child: text(title, tv ? 34 : 22, bold: true)),
+          Semantics(
+            header: true,
+            child: text(title, tv ? 34 : 22, bold: true, phone: PhoneText.lead),
+          ),
           if (step == ConnectionStep.confirm) ...[
             text(
               'Continue as ${widget.reader} to connect ${a.label} at ${a.domain}?',
@@ -232,7 +235,13 @@ class _AccountSignInState extends State<AccountSignIn> {
                 size,
               ),
               if (offer.code case final code?) ...[
-                text(code, 30, bold: true, align: TextAlign.center),
+                text(
+                  code,
+                  30,
+                  bold: true,
+                  align: TextAlign.center,
+                  phone: PhoneText.title,
+                ),
                 OutlinedButton(
                   onPressed: () async {
                     try {

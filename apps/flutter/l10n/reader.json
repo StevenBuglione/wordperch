@@ -2016,8 +2016,8 @@
     "es": "Pagas por el tiempo que hables."
   },
   "voiceNeverKept": {
-    "en": "What you both say is saved in your chat. The voice also gets that chat’s earlier messages and what your chats about this book have settled. WordPerch never keeps the audio, and private books are never sent.",
-    "es": "Todo lo que se diga se guarda en tu chat. La voz también recibe los mensajes anteriores de ese chat y lo que ya quedó claro en tus chats sobre este libro. WordPerch nunca guarda el audio y los libros privados nunca se envían."
+    "en": "What you both say is saved in your chat. The voice also gets that chat’s earlier messages. When you talk about a book, it also gets parts of your other chats about that book. WordPerch never keeps the audio, and private books are never sent.",
+    "es": "Todo lo que se diga se guarda en tu chat. La voz también recibe los mensajes anteriores de ese chat. Cuando hablas de un libro, también recibe partes de tus otros chats sobre ese libro. WordPerch nunca guarda el audio y los libros privados nunca se envían."
   },
   "voiceAllow": {
     "en": "Allow and talk",
@@ -2062,6 +2062,14 @@
   "talkSetUpNote": {
     "en": "Connect a voice service or add a voice agent plugin. Then every reader can choose from here.",
     "es": "Conecta un servicio de voz o añade un complemento de agente de voz. Después, cada lector podrá elegir aquí."
+  },
+  "talkSends": {
+    "en": "When you talk, your voice and passages you’ve read go to %1$s.",
+    "es": "Cuando hablas, tu voz y pasajes que ya leíste se envían a %1$s."
+  },
+  "talkService": {
+    "en": "Voice service",
+    "es": "Servicio de voz"
   },
   "talkThisServer": {
     "en": "On this server",
@@ -2871,10 +2879,6 @@
     "en": "Show tabs",
     "es": "Mostrar pestañas"
   },
-  "composerWrite": {
-    "en": "Write a question",
-    "es": "Escribir una pregunta"
-  },
   "composerAskAnything": {
     "en": "Ask anything",
     "es": "Pregunta lo que quieras"
@@ -3226,10 +3230,6 @@
   "composerCantSee": {
     "en": "%1$s can’t read these",
     "es": "%1$s no puede leerlos"
-  },
-  "composerAllFrom": {
-    "en": "All %2$s from %1$s",
-    "es": "Los %1$s de %2$s"
   },
   "composerGoesTo": {
     "en": "Your voice and this passage go to %1$s",
@@ -3939,6 +3939,30 @@
     "en": "Unknown device",
     "es": "Dispositivo desconocido"
   },
+  "devicesUnused": {
+    "en": "Not used lately",
+    "es": "Sin uso últimamente"
+  },
+  "devicesUnusedNote": {
+    "en": "Not used for 90 days or more. They stay signed in until you sign them out.",
+    "es": "Sin uso desde hace 90 días o más. Siguen con la sesión iniciada hasta que la cierres."
+  },
+  "devicesUnusedSignOut": {
+    "en": "Sign out all of these",
+    "es": "Cerrar sesión en todos estos"
+  },
+  "devicesUnusedSignOutAsk": {
+    "en": "Sign out the devices not used lately?",
+    "es": "¿Cerrar sesión en los dispositivos sin uso reciente?"
+  },
+  "devicesUnusedSignOutNote": {
+    "en": "They delete their saved books the next time they connect. TVs need a new code.",
+    "es": "Eliminarán sus libros guardados la próxima vez que se conecten. Los televisores necesitarán un código nuevo."
+  },
+  "devicesEmulator": {
+    "en": "Test device",
+    "es": "Dispositivo de prueba"
+  },
   "devicesNotUsedYet": {
     "en": "Not used recently",
     "es": "Sin uso reciente"
@@ -4287,6 +4311,10 @@
     "en": "Save your recovery code first",
     "es": "Guarda antes tu código de recuperación"
   },
+  "accountKind": {
+    "en": "WordPerch account",
+    "es": "Cuenta de WordPerch"
+  },
   "accountSignsInAs": {
     "en": "WordPerch account: %1$s",
     "es": "Cuenta de WordPerch: %1$s"
@@ -4438,6 +4466,30 @@
   "phoneAiAccounts": {
     "en": "AI accounts",
     "es": "Cuentas de IA"
+  },
+  "phoneModelNote": {
+    "en": "Used for recaps, quizzes, X-Ray and word help. A new chat starts with the model you last chose in a chat.",
+    "es": "Se usa en resúmenes, cuestionarios, X-Ray y ayuda con palabras. Un chat nuevo empieza con el modelo que elegiste por última vez en un chat."
+  },
+  "phoneUsageCost": {
+    "en": "Cost, last 30 days",
+    "es": "Coste, últimos 30 días"
+  },
+  "phoneRequestUncertain": {
+    "en": "We couldn’t confirm whether this was charged.",
+    "es": "No pudimos confirmar si se cobró."
+  },
+  "phoneRequestsNote": {
+    "en": "The last 20 requests from the past 30 days. Book text and answers aren’t kept here.",
+    "es": "Las últimas 20 solicitudes de los últimos 30 días. Aquí no se guardan el texto de los libros ni las respuestas."
+  },
+  "phoneUsageNote": {
+    "en": "Requests you sent to a model. Requests and costs has the details of each one.",
+    "es": "Solicitudes que enviaste a un modelo. En Solicitudes y costes están los detalles de cada una."
+  },
+  "serverConnectionDetails": {
+    "en": "Connection details",
+    "es": "Detalles de la conexión"
   },
   "phoneOneModel": {
     "en": "Use this model everywhere",
@@ -5298,5 +5350,137 @@
   "focusTurnEnd": {
     "en": "The End",
     "es": "Fin"
+  },
+  "aiChatsNoAnswer": {
+    "en": "No answer yet",
+    "es": "Aún sin respuesta"
+  },
+  "aiChatsCard": {
+    "en": "A picture card",
+    "es": "Una tarjeta con imagen"
+  },
+  "composerMoreFrom": {
+    "en": "More from %1$s",
+    "es": "Más de %1$s"
+  },
+  "composerSourcesMore": {
+    "en": "%1$s more",
+    "es": "%1$s más"
+  },
+  "composerSourcesFewer": {
+    "en": "Show fewer",
+    "es": "Mostrar menos"
+  },
+  "modelPicks": {
+    "en": "Picks a model for you",
+    "es": "Elige un modelo por ti"
+  },
+  "modelQuick": {
+    "en": "Quick answers",
+    "es": "Respuestas rápidas"
+  },
+  "modelQuickEveryday": {
+    "en": "Quick, for everyday questions",
+    "es": "Rápido, para preguntas del día a día"
+  },
+  "modelEveryday": {
+    "en": "For everyday questions",
+    "es": "Para preguntas del día a día"
+  },
+  "modelThorough": {
+    "en": "Thorough, for harder questions",
+    "es": "A fondo, para preguntas difíciles"
+  },
+  "modelThoroughEveryday": {
+    "en": "Thorough, for everyday and harder questions",
+    "es": "A fondo, para preguntas del día a día y difíciles"
+  },
+  "modelOlder": {
+    "en": "An older model",
+    "es": "Un modelo anterior"
+  },
+  "modelHeavy": {
+    "en": "Uses more of your plan",
+    "es": "Usa más de tu plan"
+  },
+  "modelPaid": {
+    "en": "You pay for each answer",
+    "es": "Pagas cada respuesta"
+  },
+  "modelFree": {
+    "en": "Free",
+    "es": "Gratis"
+  },
+  "accountBadgeNew": {
+    "en": "%1$s new",
+    "es": "Novedades: %1$s"
+  },
+  "phoneAiActivity": {
+    "en": "AI activity",
+    "es": "Actividad de la IA"
+  },
+  "phoneAiActivityNeedsYou": {
+    "en": "Needs you",
+    "es": "Te necesita"
+  },
+  "phoneAiActivityEmptyTitle": {
+    "en": "Nothing in the last week",
+    "es": "Nada en la última semana"
+  },
+  "phoneAiActivityEmpty": {
+    "en": "Answers, recaps and quizzes show here while they’re being written, and for a week after.",
+    "es": "Las respuestas, los resúmenes y los cuestionarios aparecen aquí mientras se escriben y durante una semana más."
+  },
+  "phoneAiRequests": {
+    "en": "Requests and costs",
+    "es": "Solicitudes y costes"
+  },
+  "readerAskWordHere": {
+    "en": "What does “%1$s” mean here?",
+    "es": "¿Qué significa «%1$s» aquí?"
+  },
+  "readerCloseSelection": {
+    "en": "Close selection",
+    "es": "Cerrar selección"
+  },
+  "readerHighlightedHere": {
+    "en": "Highlighted",
+    "es": "Resaltado"
+  },
+  "readerAskSelection": {
+    "en": "Ask about selection",
+    "es": "Preguntar sobre la selección"
+  },
+  "liveHeld": {
+    "en": "Paused while you listen",
+    "es": "En pausa mientras escuchas"
+  },
+  "listenPausedForCall": {
+    "en": "Listening is paused",
+    "es": "La lectura en voz alta está en pausa"
+  },
+  "listenCarryOn": {
+    "en": "Keep listening",
+    "es": "Seguir escuchando"
+  },
+  "talkTurnOnNote": {
+    "en": "Off until you agree",
+    "es": "Desactivada hasta que aceptes"
+  },
+  "talkAlsoTurnOn": {
+    "en": "You can turn on %1$s too",
+    "es": "También puedes activar %1$s"
+  },
+  "talkAnswer": {
+    "en": "Answer",
+    "es": "Responder"
+  },
+  "voicePickSwipeOnly": {
+    "en": "Swipe to the voice you want.",
+    "es": "Desliza hasta la voz que quieras."
+  },
+  "adminOwnerVoiceConfirm": {
+    "en": "Turn on %1$s voice",
+    "es": "Activar la voz de %1$s"
   }
 }
