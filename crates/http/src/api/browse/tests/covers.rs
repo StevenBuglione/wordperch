@@ -5,7 +5,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use wordperch_content::cover::{Checked, Verdict};
 use wordperch_content::helper::{Helper, JobResult, Limits, Reply};
-use wordperch_folders_api::{Folders as _, Job};
+use wordperch_folders_api::Folders as _;
 use wordperch_library_api::members::Members as _;
 use wordperch_store::now;
 
@@ -128,16 +128,14 @@ async fn a_book_added_to_a_folder_is_checked_too() {
     let programs = tempfile::tempdir().unwrap();
     let ada = Linked::checked_by(Some(answering(programs.path(), &found(Verdict::Cover)))).await;
     let store = ada.house.server.store().unwrap();
-    let root = ada.house.server.config.state.join("library-files");
+    let files = ada.house.server.library_files();
+    let root = files.root.clone();
     fs::create_dir_all(root.join("Attic")).unwrap();
     fs::write(root.join("Attic/orchard.epub"), ORCHARD).unwrap();
     let connection = store
         .write(|tx| <Tested as Services>::LibraryMembers::register(tx, "Attic", "Attic", "folder", now()))
         .unwrap();
-    let job = Job {
-        root: &root,
-        connection: &connection,
-    };
+    let job = files.job(&connection);
     store
         .write(|tx| <Tested as Services>::Folders::connect(tx, job, "Attic", false))
         .unwrap();

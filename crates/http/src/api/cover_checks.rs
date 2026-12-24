@@ -4,7 +4,7 @@ use std::time::Duration;
 use sha2::{Digest as _, Sha256};
 use wordperch_content::cover::{Checked, check_file};
 use wordperch_content::helper::HelperError;
-use wordperch_folders_api::{Folders as _, NATIVE, NativeProvider as _};
+use wordperch_folders_api::{NATIVE, NativeProvider as _};
 use wordperch_jobs_api::kinds::COVER_CHECK;
 use wordperch_jobs_api::{Queue as _, Run, Share, Submission};
 use wordperch_kavita_api::Failure;
@@ -16,9 +16,6 @@ use wordperch_library_api::cover_checks::{CoverChecks as _, Due, Seen};
 use wordperch_library_provider_api::AgeLimit;
 use wordperch_store::{Error, Result, now};
 
-use wordperch_accounts_api::upstream::Upstream as _;
-
-use super::access::granted;
 use super::catalog_sync::{Reach, with_upstream};
 use super::prepare::temp;
 use super::{Api, diagnostics};
@@ -174,14 +171,10 @@ async fn opened<S: Services>(
     let (snapshot, sections) = api
         .db(move |store| {
             store.write(|tx| -> Result<_> {
-                let mut sections = S::Folders::sections(tx)?;
-                let ids: Vec<String> = sections.iter().map(|section| section.id.clone()).collect();
-                let granted = granted::<S>(tx, &p, None)?;
-                let allowed = S::AccountsUpstream::scoped_sections(granted.libraries.as_deref(), NATIVE, &ids);
-                sections.retain(|section| allowed.contains(&section.id));
-                let root = state.config.state.join("library-files");
-                let snapshot = S::FolderProvider::open(tx, state.store()?, root, &p, &sections)?;
-                Ok((snapshot, allowed))
+                let sections = super::catalog::native::sections::<S>(tx, &p)?;
+                let snapshot = S::FolderProvider::open(tx, state.store()?, state.library_files(), &p, &sections)?;
+                let ids: Vec<String> = sections.into_iter().map(|section| section.id).collect();
+                Ok((snapshot, ids))
             })
         })
         .await
