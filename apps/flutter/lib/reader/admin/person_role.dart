@@ -29,14 +29,14 @@ class _PersonRoleChoiceState extends State<PersonRoleChoice> {
       RoleChange.give => ownerDecision(
         context,
         w.personRoleGiveAsk(name),
-        '${w.personRoleGiveNote}\n\n${w.readerTold(name)}',
+        '${w.readerTold(name)}\n\n${w.personRoleGiveNote}',
         w.personRoleGive,
         destructive: false,
       ),
       RoleChange.take => ownerDecision(
         context,
         w.personRoleTakeAsk(name),
-        '${w.personRoleTakeNote}\n\n${w.readerTold(name)}',
+        '${w.readerTold(name)}\n\n${w.personRoleTakeNote}',
         w.personRoleTake,
         destructive: true,
       ),

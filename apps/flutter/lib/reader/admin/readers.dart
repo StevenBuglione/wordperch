@@ -64,7 +64,7 @@ Future<void> giveSignInCode(
     final sure = await ownerDecision(
       context,
       w.readerCodeAsk(name),
-      '${w.readerCodeReplaces}\n\n${w.readerTold(name)}',
+      '${w.readerTold(name)}\n\n${w.readerCodeReplaces}',
       w.readerCodeMake,
       destructive: true,
     );
@@ -75,7 +75,7 @@ Future<void> giveSignInCode(
       w.readerCodeMake,
       [OwnerField('name', w.settingsUsername, value: suggestedUsername(name))],
       ok: w.readerCodeMake,
-      detail: '${w.readerCodeFirst(name)}\n\n${w.readerTold(name)}',
+      detail: '${w.readerTold(name)}\n\n${w.readerCodeFirst(name)}',
     );
     if (form == null || !context.mounted) return;
     username = form['name']!.trim();
