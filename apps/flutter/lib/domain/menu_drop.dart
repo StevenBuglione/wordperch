@@ -9,10 +9,11 @@ class DropPose {
     required this.frost,
     required this.words,
     required this.icon,
+    this.glass = 1,
   });
   final RRect body;
   final RRect? tip;
-  final double melt, frost;
+  final double melt, frost, glass;
   final DropFace words, icon;
 
   DropPose get emptied => DropPose(
@@ -20,6 +21,7 @@ class DropPose {
     tip: null,
     melt: 0,
     frost: frost,
+    glass: glass,
     words: words.unseen,
     icon: icon.unseen,
   );
@@ -55,7 +57,36 @@ typedef DropLay = ({
 typedef DropTip = ({double toBody, double aside, double below, double size});
 typedef DropInk = ({double grown, double strength, double blur});
 
-class MenuDrop {
+abstract interface class MenuWay {
+  Duration get time;
+  bool writesAt(double now);
+  DropPose pose(
+    double when, {
+    required Rect button,
+    required Rect menu,
+    required bool joined,
+  });
+}
+
+(T, T, double) stepsAround<T>(Map<int, T> steps, double at) {
+  int? before;
+  for (final MapEntry(key: stop, value: here) in steps.entries) {
+    if (stop >= at) {
+      if (before == null) return (here, here, 0);
+      return (steps[before] as T, here, (at - before) / (stop - before));
+    }
+    before = stop;
+  }
+  final last = steps[before] as T;
+  return (last, last, 0);
+}
+
+double stepAt<T>(Map<int, T> steps, double at, double Function(T) read) {
+  final (from, to, share) = stepsAround(steps, at);
+  return read(from) + (read(to) - read(from)) * share;
+}
+
+class MenuDrop implements MenuWay {
   const MenuDrop({
     required this.lays,
     required this.tips,
@@ -72,6 +103,7 @@ class MenuDrop {
   final Map<int, DropInk> words, icons;
   final Map<int, double> melts, bends, frosts;
   final bool towardMenu;
+  @override
   final Duration time;
 
   static const corner = 31.0;
@@ -216,24 +248,6 @@ class MenuDrop {
     frosts: {0: 1, 17: .7, 33: .1, 133: .15, 183: .5, 233: 1},
   );
 
-  static (T, T, double) _around<T>(Map<int, T> steps, double at) {
-    int? before;
-    for (final MapEntry(key: stop, value: here) in steps.entries) {
-      if (stop >= at) {
-        if (before == null) return (here, here, 0);
-        return (steps[before] as T, here, (at - before) / (stop - before));
-      }
-      before = stop;
-    }
-    final last = steps[before] as T;
-    return (last, last, 0);
-  }
-
-  static double _of<T>(Map<int, T> steps, double at, double Function(T) read) {
-    final (from, to, share) = _around(steps, at);
-    return read(from) + (read(to) - read(from)) * share;
-  }
-
   static double _share(double now, double from, double to, double usual) =>
       (to - from).abs() < 1 ? usual : (now - from) / (to - from);
 
@@ -242,11 +256,12 @@ class MenuDrop {
 
   bool writes(double shown) => writesAt(_when(shown));
 
+  @override
   bool writesAt(double now) {
     return [
       now,
       now + ahead,
-    ].any((when) => _of(words, when, (step) => step.strength) > 0);
+    ].any((when) => stepAt(words, when, (step) => step.strength) > 0);
   }
 
   DropPose at(
@@ -256,21 +271,22 @@ class MenuDrop {
     required bool joined,
   }) => pose(_when(shown), button: button, menu: menu, joined: joined);
 
+  @override
   DropPose pose(
     double when, {
     required Rect button,
     required Rect menu,
     required bool joined,
   }) {
-    double lay(double Function(DropLay) read) => _of(lays, when, read);
-    double tip(double Function(DropTip) read) => _of(tips, when, read);
-    final bend = _of(bends, when, (step) => step);
+    double lay(double Function(DropLay) read) => stepAt(lays, when, read);
+    double tip(double Function(DropTip) read) => stepAt(tips, when, read);
+    final bend = stepAt(bends, when, (step) => step);
     DropFace face(Map<int, DropInk> steps, Offset middle, double bend) =>
         DropFace(
           middle,
-          scale: 1 + _of(steps, when, (step) => step.grown),
-          strength: _of(steps, when, (step) => step.strength),
-          blur: _of(steps, when, (step) => step.blur),
+          scale: 1 + stepAt(steps, when, (step) => step.grown),
+          strength: stepAt(steps, when, (step) => step.strength),
+          blur: stepAt(steps, when, (step) => step.blur),
           bend: bend,
         );
     final travel = menu.center - button.center;
@@ -332,8 +348,8 @@ class MenuDrop {
               pointed,
               Radius.circular(pointed.shortestSide / 2),
             ),
-      melt: pointed == null ? 0 : _of(melts, when, (step) => step),
-      frost: _of(frosts, when, (step) => step),
+      melt: pointed == null ? 0 : stepAt(melts, when, (step) => step),
+      frost: stepAt(frosts, when, (step) => step),
       words: face(words, body.center, bend),
       icon: face(icons, point, towardMenu ? bend : 0),
     );

@@ -34,7 +34,7 @@ Future<T?> showCoverMenu<T>(
     context,
     dismiss: dismiss,
     barrier: Colors.transparent,
-    grows: true,
+    held: true,
     page: (context, animation, _) => ToneScope(
       tones,
       child: CoverMenu(hold, picture, animation, width, builder),

@@ -409,7 +409,7 @@ class _Bookmarks extends StatelessWidget {
                 text(
                   w.clientNoBookmarksYet,
                   23,
-                  book: true,
+                  label: true,
                   align: TextAlign.center,
                   phone: PhoneText.lead,
                 ),

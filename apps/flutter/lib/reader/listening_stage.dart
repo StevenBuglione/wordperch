@@ -153,7 +153,14 @@ class _ListeningStage extends State<ListeningStage> {
                 ? route.jacket
                 : (a, b) => RectTween(begin: a, end: b),
             tag: ('listening', widget.book.id),
-            child: BookCover(widget.session, widget.book, height, lifted: true),
+            child: BookCover(
+              widget.session,
+              widget.book,
+              height,
+              lifted: true,
+              cut: CoverCut.whole,
+              most: layout.broadest,
+            ),
           ),
         );
         final panel = GestureDetector(

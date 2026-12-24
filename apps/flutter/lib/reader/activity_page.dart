@@ -325,7 +325,7 @@ class _Daily extends StatelessWidget {
             text(
               '${stats.minutes}${minutes == null ? '' : ' of $minutes'} min',
               36,
-              book: true,
+              label: true,
               phone: PhoneText.page,
             ),
             if (books != null)

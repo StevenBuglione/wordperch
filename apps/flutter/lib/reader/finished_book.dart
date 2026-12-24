@@ -138,6 +138,7 @@ class _FinishedBook extends State<FinishedBook> {
                                       : d.mobile
                                       ? 115
                                       : 146,
+                                  cut: CoverCut.whole,
                                 ),
                                 gap(20),
                               ],

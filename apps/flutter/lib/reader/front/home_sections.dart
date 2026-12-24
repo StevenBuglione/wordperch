@@ -352,9 +352,8 @@ class SeasonFeature extends StatelessWidget {
               text(
                 title,
                 PhoneText.title.size,
-                book: true,
-                weight: FontWeight.w500,
-                tracking: -.5,
+                weight: FontWeight.w700,
+                tracking: -.85,
                 height: 1.1,
               ),
               if (reason case final why?) ...[

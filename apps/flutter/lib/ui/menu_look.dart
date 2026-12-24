@@ -17,6 +17,7 @@ class MenuLook {
   static const row = 42.0, tiles = 58.0, gap = 22.0, rule = 14.0;
   static const words = 17.0, small = 13.0, value = 15.0;
   static const mark = 23.0, tile = 26.0, tick = 18.0, arrow = 17.0;
+  static const picks = 19.0;
   static const markStart = 9.0, markRoom = 45.0;
   static const bare = 18.0, end = 14.0, arrowEnd = 12.0;
   static const round = 21.0;
@@ -34,11 +35,13 @@ class MenuLook {
     Tones.contrast => tone.secondary,
     _ => const Color(0xffd2d2d7),
   };
-  Color danger(BuildContext context) => pale
-      ? const Color(0xff960b0b)
-      : tone != Tones.contrast && MediaQuery.highContrastOf(context)
-      ? const Color(0xffffb3ad)
-      : Theme.of(context).colorScheme.error;
+  Color danger(BuildContext context) =>
+      switch ((pale, MediaQuery.highContrastOf(context))) {
+        (true, true) => const Color(0xff960b0b),
+        (true, false) => const Color(0xccf50005),
+        (false, true) when tone != Tones.contrast => const Color(0xffffb3ad),
+        _ => Theme.of(context).colorScheme.error,
+      };
 
   Color get held => switch (tone) {
     Tones.paper => const Color(0x14000000),

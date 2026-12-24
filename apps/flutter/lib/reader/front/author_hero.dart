@@ -8,12 +8,12 @@ import '../../domain/portrait_place.dart';
 import '../../kit.dart';
 import '../../ui/hold_menu.dart';
 import '../../ui/riding_title.dart';
+import '../../ui/whole_words.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../phone_chrome.dart';
 import 'about_sheet.dart';
 import 'author_desk.dart';
-import 'authors_list.dart';
 import 'parts.dart';
 import 'portrait.dart';
 
@@ -173,7 +173,16 @@ class AuthorOpening extends StatelessWidget {
   Widget _written(BuildContext context) {
     final name = MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.35,
-      child: WrittenName(author.name, author.name.length > 22 ? 36 : 42),
+      child: Builder(
+        builder: (context) => WholeWords(
+          author.name,
+          PhoneText.page.size,
+          room: pageRoom(context, 0),
+          weight: FontWeight.w700,
+          tracking: -1,
+          height: 1.09,
+        ),
+      ),
     );
     final held = portrait.place == PortraitPlace.none
         ? _held(context, name)
