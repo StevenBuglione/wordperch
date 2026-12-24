@@ -91,7 +91,7 @@ def left_alone(machine, wp, build, request):
     wp.healthy(build, 40)
 
 
-def check(machine, wp, files, sign_in, new_database=True):
+def sends(machine, files, names):
     with tempfile.TemporaryDirectory(prefix="wordperch-346-") as work:
         work = Path(work)
         key, public = work / "key.pem", work / "key.pub"
@@ -99,10 +99,14 @@ def check(machine, wp, files, sign_in, new_database=True):
         subprocess.run(["openssl", "ec", "-in", key, "-pubout", "-out", public], check=True, capture_output=True)
         machine.send(public, "key.pub")
         machine.run("mkdir -p new-versions")
-        for name in ("one", "two", "three", "broken"):
+        for name in names:
             file = signed(files[name][0], key, work, name)
             machine.send(file, f"signed-{name}.tar")
             file.unlink()
+
+
+def check(machine, wp, files, sign_in, new_database=True):
+    sends(machine, files, ("one", "two", "three", "broken"))
     one, two, three, broken = (files[name][1] for name in ("one", "two", "three", "broken"))
     machine.run("rm -f wordperch && tar -xf signed-one.tar wordperch")
     wp.command = "./wordperch"

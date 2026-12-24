@@ -74,8 +74,8 @@ final offering = RegExp(
 );
 const harmless = {'Only the person who installs it can use it for now.'};
 final aboutTheServerItself = {
-  'Updates, asking first': {words.marketUpdate},
-  'Updates, going back asks first': {words.marketGoBack},
+  'Updates, asking first': {words.updatesConfirm},
+  'Updates, going back asks first': {words.updatesBackConfirm},
 };
 const absentInStores = {
   'Plugin updates',
