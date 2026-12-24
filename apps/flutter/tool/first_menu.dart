@@ -66,15 +66,13 @@ Future<void> main() async {
       final started = clock();
       results['started'] = started;
       await Future<void>.delayed(const Duration(milliseconds: 5000));
-      for (final label in const ['Library', 'Books']) {
-        press(label);
-        await Future<void>.delayed(const Duration(milliseconds: 1500));
-      }
+      press('Library');
+      await Future<void>.delayed(const Duration(milliseconds: 3000));
       final opened = <List<int>>[];
       for (var turn = 0; turn < 20; turn++) {
         await binding.endOfFrame;
         final from = clock();
-        press('More filters');
+        press('Sort and view');
         await Future<void>.delayed(const Duration(milliseconds: 800));
         if (turn == 0) results['open'] = shownWords();
         tapAt(const Offset(60, 640));

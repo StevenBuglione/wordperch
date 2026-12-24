@@ -42,9 +42,9 @@ class NoteLock extends StatelessWidget {
                 final next = (x / box.maxWidth * total).round().clamp(1, total);
                 if (next == mine) return;
                 if (next >= page && mine < page) {
-                  Haptics.commit();
+                  Haptics.set();
                 } else {
-                  Haptics.select();
+                  Haptics.selection();
                 }
                 move(next);
               }

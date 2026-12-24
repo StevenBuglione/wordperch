@@ -5,6 +5,7 @@ Use an empty local directory for screenshots. Never pass a household origin.
 """
 import argparse
 import os
+import re
 from pathlib import Path
 from urllib.parse import quote
 import shutil
@@ -144,7 +145,7 @@ def inspect(browser, folder, *, phone, details, library, reader, search, noteboo
                 continue
             if search:
                 expect(button(page, "The Lantern")).to_be_in_viewport(timeout=15000)
-                top = button(page, "Top results") if phone and width < height else page.get_by_role("heading", name="Top result", exact=True)
+                top = page.get_by_role("button", name=re.compile(", best match$")).first if phone and width < height else page.get_by_role("heading", name="Top result", exact=True)
                 expect(top).to_be_attached()
                 page.wait_for_timeout(550)
                 assert not errors, errors
@@ -174,7 +175,7 @@ def inspect(browser, folder, *, phone, details, library, reader, search, noteboo
             elif details:
                 expect(button(page, "Listen")).to_be_in_viewport()
                 expect(page.get_by_role("button", name="Details", exact=True)).to_be_attached()
-            else:
+            elif not phone or width > height:
                 expect(button(page, "1 card due")).to_be_attached()
             assert not errors, errors
             page.screenshot(path=folder / f"{preset}.png")

@@ -506,7 +506,7 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
         ],
     ),
     (
-        132,
+        129,
         &["INSERT INTO reader_original_cover VALUES('alice','harbor',1700005200)"],
     ),
     (

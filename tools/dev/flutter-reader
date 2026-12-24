@@ -73,6 +73,7 @@ rsync -a --checksum pubspec.yaml pubspec.lock "$cache_root/"
     test -s "build/web/$file"
   done
   python3 "$flutter_dir/tool/pictures.py" build/web
+  python3 "$flutter_dir/tool/late_letters.py" build/web
   grep -Fq "wordperch-flutter-$output" build/web/index.html
   ! grep -Fq wpSelect build/web/flutter_bootstrap.js || exit 1
 )

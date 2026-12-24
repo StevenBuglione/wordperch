@@ -7,7 +7,6 @@ import '../domain/home_rows.dart';
 import '../domain/home_shape.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
-import 'artwork.dart';
 import 'catch_up.dart';
 import 'collections/arrange.dart';
 import 'collections/shelf_index.dart';
@@ -16,14 +15,15 @@ import 'cover_grid.dart';
 import 'cover_press.dart';
 import 'cover_stage.dart';
 import 'device_style.dart';
+import 'front/home_page.dart';
 import 'home_hero.dart';
 import 'i18n/language.dart';
 import 'library_notice.dart';
 import 'library_session.dart';
 import 'on_tv.dart';
 import 'page_top.dart';
-import 'phone_chrome.dart';
 import 'plugins/views.dart';
+import 'shelf_cover.dart';
 import 'shelf_navigation.dart';
 
 typedef BookAction = void Function(CatalogBook book);
@@ -37,6 +37,7 @@ class DiscoveryView extends StatelessWidget {
     this.notebook,
     this.ask, {
     required this.listen,
+    required this.passage,
     this.resume,
     this.listeningBook,
     this.scroll,
@@ -47,6 +48,7 @@ class DiscoveryView extends StatelessWidget {
   final VoidCallback library;
   final OpenStudyNote notebook;
   final AskFromBook ask;
+  final OpenPassage passage;
   final FocusNode? resume;
   final String? listeningBook;
   final ScrollController? scroll;
@@ -58,41 +60,43 @@ class DiscoveryView extends StatelessWidget {
       (home) {
         final d = displayOf(context), book = home.featured;
         final portrait = d.mobile && !d.short;
-        final rows =
-            (StyleScope.of(context)?.settings.homeRows ?? HomeRows.read(null))
-                .arranged(phone: portrait);
-        if (!home.hasBooks) {
-          StyleScope.of(context)?.settings.rememberHome(
-            const HomeShape(book: false, catchUp: false, shelves: 0),
-          );
-          return HomeStatus(session, home: home);
+        final style = StyleScope.of(context)?.settings;
+        final chosen = style?.homeRows ?? HomeRows.read(null);
+        final rows = chosen.arranged(phone: portrait);
+        Future<void> refresh() async {
+          session.refresh();
+          await session.home.then((_) {}, onError: (_) {});
         }
-        final style = StyleScope.of(context);
-        if (portrait && style != null) {
-          style.settings.rememberHome(
+
+        if (portrait) {
+          style?.rememberHome(
             HomeShape(
               book: book != null,
-              catchUp: rows.layout.contains('catchup'),
-              shelves: [
-                for (final group in rows.layout) ...?home.groups[group],
-              ].length,
+              catchUp: false,
+              shelves: home.groups.length,
             ),
           );
+          return FrontHome(
+            session,
+            home,
+            rows: rows,
+            details: details,
+            read: read,
+            listen: listen,
+            library: library,
+            passage: passage,
+            refresh: refresh,
+            scroll: scroll,
+          );
         }
+        if (!home.hasBooks) return HomeStatus(session, home: home);
         return ReachTop(
-          heading: d.mobile && !d.short ? const PhoneHomeTitle() : null,
           (context, status) => RefreshIndicator(
             edgeOffset: status,
-            onRefresh: () async {
-              session.refresh();
-              try {
-                await session.home;
-              } on ApiFailure catch (_) {}
-            },
+            onRefresh: refresh,
             child: ListView(
               key: const PageStorageKey('discovery'),
               controller: scroll,
-              clipBehavior: portrait ? Clip.none : Clip.hardEdge,
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
                 if (status > 0) SizedBox(height: status),
@@ -189,13 +193,7 @@ class DiscoveryView extends StatelessWidget {
                       ),
                 if (d.couch && !session.offline)
                   PluginSurface(PluginViews(session.api, PluginSlot.home)),
-                gap(
-                  portrait
-                      ? PhoneChrome.clearanceOf(context) + 20
-                      : d.mobile
-                      ? 148
-                      : 108,
-                ),
+                gap(d.mobile ? 148 : 108),
               ],
             ),
           ),
@@ -335,22 +333,12 @@ class _BookShelf extends State<BookShelf> {
       final byline = bylineFor(book);
       if (widget.seriesBook != null) {
         final selected = widget.seriesBook == book.id;
-        final child = Stack(
-          children: [
-            BookCover(widget.session, book, height, dimmed: selected),
-            Positioned(
-              left: 6,
-              bottom: 6,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: pane(fill: Colors.black87),
-                child: Text(
-                  book.volumeNumber ?? '${i + 1}',
-                  style: type(d.couch ? 24 : onPhone(context, 13, 14)),
-                ),
-              ),
-            ),
-          ],
+        final child = VolumeCover(
+          widget.session,
+          book,
+          height,
+          book.volumeNumber ?? '${i + 1}',
+          selected: selected,
         );
         return Align(
           alignment: AlignmentDirectional.topStart,
@@ -379,41 +367,12 @@ class _BookShelf extends State<BookShelf> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Stack(
-                children: [
-                  if (widget.linkJackets)
-                    linkedJacket(
-                      context,
-                      BookCover(widget.session, book, height),
-                    )
-                  else
-                    BookCover(widget.session, book, height),
-                  if (book.percent > 0 && row.builtIn == 'also')
-                    Positioned(
-                      left: phone ? 9 : 0,
-                      right: phone ? 9 : 0,
-                      bottom: phone ? 9 : 0,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(4),
-                          boxShadow: phone
-                              ? const [
-                                  BoxShadow(
-                                    color: Colors.black45,
-                                    blurRadius: 6,
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: LinearProgressIndicator(
-                          value: (book.percent / 100).clamp(0.0, 1.0),
-                          backgroundColor: Colors.black54,
-                          color: Colors.white,
-                          borderRadius: phone ? BorderRadius.circular(4) : null,
-                        ),
-                      ),
-                    ),
-                ],
+              ShelfCover(
+                widget.session,
+                book,
+                height,
+                linked: widget.linkJackets,
+                progress: book.percent > 0 && row.builtIn == 'also',
               ),
               gap(8),
               text(

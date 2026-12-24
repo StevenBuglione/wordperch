@@ -303,7 +303,11 @@ class ProseSetter {
     final wanted = _plain(said);
     if (wanted.length < 8) return null;
     for (final source in prose.sources) {
-      final page = [source.before, source.quote, source.after].nonNulls;
+      final page = [
+        source.before,
+        source.onPage ?? source.quote,
+        source.after,
+      ].nonNulls;
       if (_plain(page.join(' ')).contains(wanted)) return source;
     }
     return null;
@@ -414,17 +418,10 @@ class ProseSetter {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: Text(code, style: _code(look.cell)),
+        child: Text(code, style: codeType(look.cell).copyWith(height: 1.5)),
       ),
     );
   }
-
-  TextStyle _code(TextStyle style) => type(
-    (style.fontSize ?? AnswerType.size) * .96,
-    height: style.height ?? 1.4,
-    color: style.color ?? look.ink,
-    weight: FontWeight.w500,
-  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 
   List<InlineSpan> spans(List<md.Node> nodes, TextStyle style) => [
     for (final node in nodes)
@@ -448,7 +445,7 @@ class ProseSetter {
         children,
         style.copyWith(decoration: TextDecoration.lineThrough),
       ),
-      'code' => _words(node.textContent, _code(style), exact: true),
+      'code' => _words(node.textContent, codeType(style), exact: true),
       'a' => _link(node, style),
       _ => spans(children, style),
     };
@@ -472,7 +469,7 @@ class ProseSetter {
             decorationThickness: 1,
           ),
         ),
-      _pill([
+      ..._pill([
         AnswerSource(kind: SourceKind.web, label: bare ? site : said, url: url),
       ]),
     ];
@@ -509,16 +506,20 @@ class ProseSetter {
     }
   }
 
-  WidgetSpan _pill(List<AnswerSource> group) {
+  Iterable<InlineSpan> _pill(List<AnswerSource> group) sync* {
     final mark = _mark++;
     if (mark == open) _opened = group;
-    return MarkSpan(
+    final wide = context.words.markFor(group).length > _shortMark;
+    final spaced = _before?.trim().isEmpty ?? true;
+    if (wide && !spaced) yield const TextSpan(text: ' ');
+    yield MarkSpan(
+      wide: wide,
       child: Opacity(
         opacity: _shade(_at),
         child: SourceMark(
           group,
           open: mark == open,
-          spaced: _before?.trim().isEmpty ?? true,
+          spaced: wide || spaced,
           run: () => toggle(mark),
         ),
       ),
@@ -550,13 +551,15 @@ class ProseSetter {
         yield _coming();
       }
       for (final group in groups) {
-        yield _pill(group);
+        yield* _pill(group);
       }
       from = mark.end;
     }
     yield* _words(words.substring(from), style);
   }
 }
+
+const _shortMark = 9;
 
 const _blocks = {'p', 'ul', 'ol', 'blockquote', 'pre', 'table', 'hr'};
 

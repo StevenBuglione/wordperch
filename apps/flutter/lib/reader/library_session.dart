@@ -11,6 +11,7 @@ import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/conversations.dart';
 import '../data/discovery.dart';
+import '../data/kept_answers.dart';
 import '../data/music_shelf.dart';
 import '../data/notebook.dart';
 import '../data/notebook/page_desk.dart';
@@ -161,13 +162,16 @@ class LibrarySession extends ChangeNotifier {
     events: activity?.conversation,
   );
   late final answerSaves = AnswerSaves(notes);
+  late final keptAnswers = KeptAnswers(notes);
   late final notes = Annotations(api, reader.id);
   final _covers = <String, Future<MemoryImage?>>{};
   final _personal = <int, Future<Map<String, BookRow>>>{};
   Future<Map<String, BookRow>> personal(int wpm) =>
       _personal.putIfAbsent(wpm, () => shelves.homeRows(wpm));
   final readingSpot = ValueNotifier<ReadingSpot?>(null);
+  final resumeShown = ValueNotifier<String?>(null);
   bool hasOpenedBook = false, phoneResume = false;
+  void Function(CatalogBook book)? readBook;
   final _pages =
       <Object, ({String book, String href, int offset}) Function()>{};
   void openPage(
@@ -305,7 +309,7 @@ class LibrarySession extends ChangeNotifier {
 
   Future<MemoryImage?> cover(String id) {
     final found = _covers.remove(id);
-    if (_covers.length >= 36) {
+    if (_covers.length >= (api.isDisplay ? 36 : 120)) {
       final oldest = _covers.keys.first;
       final _ = _visibleCovers.remove(oldest);
       final _ = _covers.remove(oldest);

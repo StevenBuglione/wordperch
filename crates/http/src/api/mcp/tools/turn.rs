@@ -17,7 +17,7 @@ use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_mcp_api::json::Json;
 use wordperch_mcp_api::rpc::{Arguments, Bad, Call};
 use wordperch_mcp_api::tools::{CHAPTER_CHARS, MESSAGE_CHARS, PASSAGE_TOOL};
-use wordperch_mcp_api::turn::{Limit, Live, ToolEvent, TurnGrant, Unmet};
+use wordperch_mcp_api::turn::{Limit, ToolEvent, TurnGrant, Unmet};
 use wordperch_store::Error;
 use wordperch_voice_api::{FINISH, GO_ON};
 
@@ -106,8 +106,8 @@ pub(super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call
         return refused(SPENT);
     }
     grant.emit(event("running", None));
-    if let Some(live) = grant.live.as_ref().filter(|live| live.tools.contains(&call.tool)) {
-        return match on_stage(api, grant, live, call).await {
+    if grant.live_tools().contains(&call.tool) {
+        return match on_stage(api, grant, call).await {
             Ok(told) => {
                 grant.emit(event("done", Some(call.tool.title.to_owned())));
                 S::McpRpc::result(&told)
@@ -166,12 +166,7 @@ async fn why_no_book<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> &'sta
     }
 }
 
-async fn on_stage<S: Services>(
-    api: &Arc<Api<S>>,
-    grant: &TurnGrant,
-    live: &Live,
-    call: &Call,
-) -> Result<String, Unmet> {
+async fn on_stage<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> Result<String, Unmet> {
     let unmet = |reason: &'static str| Unmet {
         reason,
         words: S::McpTools::explain(reason),
@@ -181,11 +176,19 @@ async fn on_stage<S: Services>(
         Err(Fail::Stop(Stop::Fail(Error::Failure(code)))) => return Err(unmet(code)),
         Err(Fail::Bad(_) | Fail::Stop(_)) => return Err(unmet("server_error")),
     }
-    if matches!(call.tool.name, GO_ON | FINISH) {
-        live.pages.said().await;
-    }
     let arguments = Json::Object(call.arguments.clone()).to_json();
-    (live.call)(call.tool.name, &arguments.map_err(|_| unmet("server_error"))?)
+    let arguments = arguments.map_err(|_| unmet("server_error"))?;
+    if let Some(live) = &grant.live {
+        if matches!(call.tool.name, GO_ON | FINISH) {
+            live.pages.said().await;
+        }
+        return (live.call)(call.tool.name, &arguments);
+    }
+    let drawing = grant.drawing.clone().ok_or_else(|| unmet("server_error"))?;
+    let name = call.tool.name;
+    tokio::task::spawn_blocking(move || (drawing.call)(name, &arguments))
+        .await
+        .unwrap_or_else(|_| Err(unmet("server_error")))
 }
 
 fn sentence(text: &str) -> &str {

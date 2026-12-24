@@ -89,6 +89,18 @@ class HomeStatus extends StatelessWidget {
   );
 }
 
+Future<void> openOwnerLibraries(
+  BuildContext context,
+  LibrarySession session,
+) async {
+  await showPage<void>(
+    context,
+    OwnerPage(session.access, reader: true, initial: OwnerPlace.libraries.path),
+    location: ReaderLocation.admin,
+  );
+  session.refresh();
+}
+
 class LibraryNotice extends StatelessWidget {
   const LibraryNotice(
     this.session, {
@@ -123,10 +135,8 @@ class LibraryNotice extends StatelessWidget {
     final (icon, title, detail) = switch (home) {
       _ when reconnect => (
         Icons.link_off,
-        'Reconnect your library',
-        tv
-            ? 'Update your library connection on your phone, then try again.'
-            : 'You’re still signed in to WordPerch. Update your library key to see your books again.',
+        w.libraryReconnect,
+        tv ? w.libraryReconnectNoteTv : w.libraryReconnectNote,
       ),
       _ when failed => (
         Icons.wifi_off,
@@ -204,7 +214,7 @@ class LibraryNotice extends StatelessWidget {
           gap(wide ? 24 : 16),
           if (reconnect && !tv && !session.api.isDisplay) ...[
             action(
-              'Your libraries',
+              w.libraryYourLibraries,
               Icons.link,
               () => showPage<void>(context, LibraryAccounts(session)),
               primary: true,
@@ -212,18 +222,12 @@ class LibraryNotice extends StatelessWidget {
             gap(12),
           ],
           if (admin) ...[
-            action(w.libraryAddBooks, Icons.add, () async {
-              await showPage<void>(
-                context,
-                OwnerPage(
-                  session.access,
-                  reader: true,
-                  initial: OwnerPlace.libraries.path,
-                ),
-                location: ReaderLocation.admin,
-              );
-              session.refresh();
-            }, primary: true),
+            action(
+              w.libraryAddBooks,
+              Icons.add,
+              () => openOwnerLibraries(context, session),
+              primary: true,
+            ),
             gap(12),
           ],
           GlassSurface(

@@ -1,0 +1,106 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../kit.dart';
+import '../i18n/language.dart';
+import '../library_notice.dart';
+import '../library_session.dart';
+import 'parts.dart';
+
+class EmptyShelf extends StatelessWidget {
+  const EmptyShelf(this.session, {this.add, super.key});
+  final LibrarySession session;
+  final VoidCallback? add;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: (session.home, session.admin).wait,
+    builder: (context, found) {
+      final home = found.data?.$1;
+      if (found.hasError || home != null && (home.noLibrary || home.offline)) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(24, 60, 24, 24),
+          child: Center(
+            child: LibraryNotice(session, home: home, failed: found.hasError),
+          ),
+        );
+      }
+      return _Empty(
+        add ??
+            (found.data?.$2 == true
+                ? () => unawaited(openOwnerLibraries(context, session))
+                : null),
+        session.refresh,
+      );
+    },
+  );
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty(this.add, this.again);
+  final VoidCallback again;
+  final VoidCallback? add;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = Tones.of(context).ink.withValues(alpha: .22);
+    final words = context.words;
+    return Column(
+      children: [
+        gap(largeText(context) ? 40 : 150),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          spacing: 12,
+          children: [
+            for (final (width, height) in const [
+              (62.0, 94.0),
+              (82.0, 126.0),
+              (70.0, 104.0),
+            ])
+              Container(
+                width: width,
+                height: height,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(UiCorner.small),
+                  border: Border.all(color: line, width: 1.2),
+                ),
+              ),
+          ],
+        ),
+        Container(width: 262, height: 1.2, color: line),
+        gap(28),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+          child: Semantics(
+            header: true,
+            child: text(
+              words.libraryNoBooks,
+              PhoneText.title.size,
+              weight: FontWeight.w700,
+              tracking: -.8,
+              align: TextAlign.center,
+            ),
+          ),
+        ),
+        gap(6),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 44),
+          child: text(
+            add == null ? words.accessNoBooks : words.libraryAddBooksNote,
+            PhoneText.body.size,
+            align: TextAlign.center,
+            color: quiet(context),
+            tracking: -.3,
+          ),
+        ),
+        gap(24),
+        if (add case final run?)
+          FrontButton(words.libraryAddBooks, run, icon: null)
+        else
+          FrontButton(words.libraryCheckAgain, again, icon: null),
+      ],
+    );
+  }
+}

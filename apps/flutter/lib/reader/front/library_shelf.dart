@@ -1,0 +1,168 @@
+import '../../data/api.dart';
+import '../../data/api/calls.g.dart';
+import '../../data/api/models.g.dart' as wire;
+import '../../data/browse.dart';
+import '../../data/catalog.dart';
+import '../../data/offline/saved_copy.dart';
+import '../library_session.dart';
+
+typedef ShelfTile = ({int count, List<CoverRef> books});
+typedef NamedShelf = ({
+  String id,
+  String name,
+  int? count,
+  List<CoverRef> books,
+  bool list,
+});
+
+class LibraryShelf {
+  const LibraryShelf({
+    required this.newest,
+    required this.total,
+    required this.syncing,
+    this.tiles = const {},
+    this.series = const [],
+    this.authors = const [],
+    this.collections = const [],
+    this.away,
+  });
+  final List<CatalogBook> newest;
+  final int total;
+  final Json? syncing;
+  final Map<String, ShelfTile> tiles;
+  final List<CollectionRef> series, authors;
+  final List<NamedShelf> collections;
+  final Object? away;
+
+  static const few = 8, states = ['reading', 'unread', 'finished'];
+  static const _grid = 18, _stacks = 12, _rows = 3;
+  bool get isSmall => total < few;
+
+  static Future<LibraryShelf> load(LibrarySession session, String sort) async {
+    final kept = await _kept(session);
+    final ShelfPage page;
+    try {
+      page = await session.catalog.page(sort: sort);
+    } on Object catch (error) {
+      if (kept.isEmpty) rethrow;
+      return LibraryShelf(
+        newest: [for (final entry in kept) entry.book],
+        total: kept.length,
+        syncing: null,
+        away: error,
+      );
+    }
+    final (tiles, series, authors, collections) = await (
+      _tiles(session, kept),
+      _quietly(session.browse.index(GroupType.series, covers: 3)),
+      _quietly(session.browse.index(GroupType.author, covers: 3)),
+      _quietly(_collections(session)),
+    ).wait;
+    return LibraryShelf(
+      newest: page.books.take(_grid).toList(),
+      total: page.total ?? page.counts['all'] ?? page.books.length,
+      syncing: page.syncing,
+      tiles: tiles,
+      series: seriesFirst(series ?? const []).take(_stacks).toList(),
+      authors: authorsFirst(authors ?? const []).take(_rows).toList(),
+      collections: (collections ?? const []).take(_rows).toList(),
+    );
+  }
+
+  static List<CollectionRef> seriesFirst(List<CollectionRef> all) {
+    int place(CollectionRef one) => switch (one.status) {
+      'reading' => 0,
+      _ when one.read > 0 && one.read < (one.count ?? 0) => 1,
+      'finished' => 3,
+      _ => 2,
+    };
+    return _ordered(all, (a, b) => place(a).compareTo(place(b)));
+  }
+
+  static List<CollectionRef> authorsFirst(List<CollectionRef> all) {
+    int place(CollectionRef one) => one.status == 'reading' ? 0 : 1;
+    return _ordered(all, (a, b) {
+      final now = place(a).compareTo(place(b));
+      return now == 0 ? (b.count ?? 0).compareTo(a.count ?? 0) : now;
+    });
+  }
+
+  static List<CollectionRef> _ordered(
+    List<CollectionRef> all,
+    int Function(CollectionRef a, CollectionRef b) compare,
+  ) {
+    final rows = all.indexed.toList()
+      ..sort((a, b) {
+        final way = compare(a.$2, b.$2);
+        return way == 0 ? a.$1.compareTo(b.$1) : way;
+      });
+    return [for (final (_, one) in rows) one];
+  }
+
+  static Future<T?> _quietly<T>(Future<T> request) async {
+    try {
+      return await request;
+    } on Exception {
+      return null;
+    }
+  }
+
+  static Future<Map<String, ShelfTile>> _tiles(
+    LibrarySession session,
+    List<SavedEntry> kept,
+  ) async {
+    final pages = await Future.wait([
+      for (final state in states) _quietly(session.catalog.page(status: state)),
+    ]);
+    return {
+      for (final (i, state) in states.indexed)
+        if (pages[i] case final page? when page.books.isNotEmpty)
+          state: (
+            count: page.total ?? page.books.length,
+            books: page.books.take(3).map(CoverRef.of).toList(),
+          ),
+      if (kept.isNotEmpty)
+        'saved': (
+          count: kept.length,
+          books: [for (final entry in kept.take(3)) CoverRef.of(entry.book)],
+        ),
+    };
+  }
+
+  static Future<List<SavedEntry>> _kept(LibrarySession session) async {
+    final books = session.downloads?.books;
+    if (books == null || session.api.isDisplay) return const [];
+    return [
+      for (final entry in await _quietly(books.list()) ?? const <SavedEntry>[])
+        if (!entry.automatic) entry,
+    ]..sort((a, b) => b.date.compareTo(a.date));
+  }
+
+  static Future<List<NamedShelf>> _collections(LibrarySession session) async {
+    final (shelves, lists) = await (
+      ApiCalls(session.api).readerShelves(covers: 3),
+      _quietly(session.shelves.lists()),
+    ).wait;
+    return [
+      for (final wire.ReaderShelf shelf in [
+        ...?shelves.mine,
+        ...?shelves.shared,
+      ])
+        (
+          id: shelf.id,
+          name: shelf.name_,
+          count: shelf.books,
+          books: [...?shelf.covers?.map(CoverRef.wire)],
+          list: false,
+        ),
+      for (final row in lists ?? const <Json>[])
+        (
+          id: providerId(row['id']),
+          name: row['title'] as String,
+          count: row['count'] as int?,
+          books: const [],
+          list: true,
+        ),
+    ];
+  }
+}

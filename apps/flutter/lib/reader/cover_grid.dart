@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/browse_layout.dart';
+import '../ui/cover_lift.dart';
 import '../ui/ground.dart';
 import 'artwork.dart';
 import 'collection_chrome.dart';
@@ -139,12 +140,14 @@ class _LibraryTile extends StatelessWidget {
             book,
             book.title,
             () => open(book),
-            displayOf(context).mobile
-                ? linkedJacket(
-                    context,
-                    BookCover(session, book, height, lifted: true),
-                  )
-                : BookCover(session, book, height, lifted: true),
+            CoverLift(
+              displayOf(context).mobile
+                  ? linkedJacket(
+                      context,
+                      BookCover(session, book, height, lifted: true),
+                    )
+                  : BookCover(session, book, height, lifted: true),
+            ),
             radius: displayOf(context).couch ? 10 : 7,
           ),
         ),

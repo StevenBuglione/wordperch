@@ -49,12 +49,16 @@ class QuietPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context), words = context.words;
     final progress = showPageProgress(context);
-    final bottom = pageBottomInset(context, paged: r.look.paged, safeBottom: 0);
+    final bottom = pageBottomInset(
+      context,
+      paged: pagesTurn(context, r.look),
+      safeBottom: 0,
+    );
     final top = pageHeadingHeight(context);
     final side = d.mobile ? 24.0 : 32.0;
-    final ink = pageInk(r);
+    final ink = pageInk(context, r);
     final portrait = d.readerChrome && !d.short;
-    final paper = PageTone.of(r).palette(context).background;
+    final paper = PageTone.of(context, r).palette(context).background;
     final timelineWidth = pageTimelineWidth(context);
     final question = PhoneQuestionSlot.of(context);
     final anchored = centerPageHeading(context);
@@ -114,7 +118,7 @@ class QuietPage extends StatelessWidget {
               alignment: Alignment.topCenter,
               child: SizedBox(height: top, child: quietBar()),
             ),
-            if (portrait && !r.look.paged)
+            if (portrait && !pagesTurn(context, r.look))
               Positioned(
                 bottom: bottom - 1,
                 left: 0,

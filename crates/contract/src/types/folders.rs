@@ -100,7 +100,7 @@ pub struct FolderDone {
     pub ok: bool,
 }
 
-pub(super) fn include(registry: &mut Registry) {
+pub(super) fn register(registry: &mut Registry) {
     registry.include::<FolderSource>();
     registry.include::<FolderUpload>();
     registry.include::<FolderFile>();

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/reading_settings.dart';
 import 'i18n/language.dart';
+import 'reading_time.dart';
 
 (String, IconData) readingAction(
   ReaderStrings words,
@@ -15,7 +16,7 @@ import 'i18n/language.dart';
     ),
     ReadingWay.focus => (
       resumeBook ? words.libraryResumeFocus : words.libraryStartFocus,
-      Icons.center_focus_strong,
+      Icons.center_focus_strong_outlined,
     ),
     ReadingWay.page => (
       resumeBook ? words.libraryContinueReading : words.libraryStartReading,
@@ -23,3 +24,6 @@ import 'i18n/language.dart';
     ),
   };
 }
+
+String bookTimeLeft(ReaderStrings words, int minutes) =>
+    words.libraryAboutLeft(spelledTime(words, minutes));

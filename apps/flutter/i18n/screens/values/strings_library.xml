@@ -69,9 +69,7 @@
     <string name="library_hours_minutes_short">%1$d h %2$d min</string>
 
     <!-- Where the reader is in a book -->
-    <string name="library_left_minutes">about %1$d min left</string>
-    <string name="library_left_hours">about %1$d h left</string>
-    <string name="library_left_hours_minutes">about %1$d h %2$d m left</string>
+    <string name="library_about_left">about %1$s left</string>
     <string name="library_chapter">Chapter %1$d</string>
     <string name="library_chapter_and_time">Chapter %1$d, %2$s</string>
     <string name="library_percent_read">%1$d% read</string>
@@ -359,9 +357,9 @@
     <string name="library_search_ask_book">Ask about this book</string>
     <string name="library_search_hint">Try an author’s last name or a line from your notes.</string>
     <string name="library_search_no_matches_for">No matches for “%1$s”</string>
-    <string name="library_search_did_you_mean_ask">Did you mean “%1$s”? Or ask about it, up to where you are.</string>
+    <string name="library_search_did_you_mean_ask">Did you mean “%1$s”? Or ask about it, up to your page.</string>
     <string name="library_search_did_you_mean">Did you mean “%1$s”?</string>
-    <string name="library_search_shorter_ask">Try a shorter word, or the author's last name. Or ask about it, up to where you are.</string>
+    <string name="library_search_shorter_ask">Try a shorter word, or the author's last name. Or ask about it, up to your page.</string>
     <string name="library_search_shorter">Try a shorter word, or the author's last name.</string>
     <string name="library_search_for">Search “%1$s”</string>
     <string name="library_search_ask_about">Ask about “%1$s”</string>
@@ -372,7 +370,7 @@
     <!-- %1$s is a book's title, %2$d the chapter a person or place first comes up in, %3$d how many times. -->
     <string name="library_search_person_once">%1$s, from Chapter %2$d, once so far</string>
     <string name="library_search_person_times">%1$s, from Chapter %2$d, %3$d times so far</string>
-    <string name="library_search_answers_stop">Answers stop at where you are.</string>
+    <string name="library_search_answers_stop">Answers stop at your page.</string>
 
     <!-- Inbox -->
     <plurals name="library_inbox_hours_ago">
@@ -519,4 +517,123 @@
     <string name="library_check_again">Check again</string>
     <string name="library_add_books">Add books</string>
     <string name="library_add_books_note">Add a library and its books appear here for everyone you share it with.</string>
+    <!-- The phone's Library, Authors and Series (#376) -->
+    <string name="library_unread_short">Unread</string>
+    <string name="library_on_this_phone">On this phone</string>
+    <string name="library_collections">Collections</string>
+    <string name="library_newest_first">Newest first</string>
+    <string name="library_sort_menu">Sort and view</string>
+    <string name="library_view_covers">Covers</string>
+    <string name="library_view_list">List</string>
+    <string name="library_finished_of">%1$d of %2$d finished</string>
+    <plurals name="library_all_books_count">
+        <item quantity="one">Your %1$d book</item>
+        <item quantity="other">All %1$d books</item>
+    </plurals>
+    <string name="library_on_your_shelf">%1$s on your shelf</string>
+    <string name="library_you_are_reading">You’re reading</string>
+    <string name="library_most_on_your_shelf">Most on your shelf</string>
+    <string name="library_in_progress">In progress</string>
+    <string name="library_reading_one_now">reading one now</string>
+    <string name="library_reading_this">Reading %1$s</string>
+    <string name="library_next_this">Next, %1$s</string>
+    <string name="library_sort_last_name">Last name</string>
+    <string name="library_sort_first_name">First name</string>
+    <string name="library_sort_name">Name</string>
+    <string name="library_sort_most_books">Most books</string>
+    <string name="library_letters">Letters</string>
+    <!-- One author and one series (#376) -->
+    <string name="library_one_on_shelf">One book on your shelf</string>
+    <string name="library_none_finished_yet">%1$s, none finished yet</string>
+    <string name="library_every_one_finished">You’ve finished all %1$d</string>
+    <plurals name="library_some_finished">
+        <item quantity="one">%2$s, %1$d finished</item>
+        <item quantity="other">%2$s, %1$d finished</item>
+    </plurals>
+    <string name="library_next_in_series">Next in %1$s</string>
+    <string name="library_first_in_series">First in %1$s</string>
+    <string name="library_shortest_unread">The shortest you haven’t read</string>
+    <string name="library_on_shelf_now">On your shelf</string>
+    <string name="library_not_in_series">Not in a series</string>
+    <string name="library_the_other_books">The other %1$d</string>
+    <string name="library_unread_first">Unread first</string>
+    <string name="library_shortest_first">Shortest first</string>
+    <string name="library_time_left">%1$s left</string>
+    <string name="library_all_read">All read</string>
+    <string name="library_reading_time">Reading time</string>
+    <string name="library_lived">Lived</string>
+    <string name="library_born">Born</string>
+    <string name="library_died">Died</string>
+    <string name="library_year_bc">%1$d BC</string>
+    <string name="library_biography">Biography</string>
+    <string name="library_picture">Picture</string>
+    <string name="library_picture_of">Picture of %1$s</string>
+    <string name="library_gives_away">This can give away what happens in %1$s.</string>
+    <string name="library_show_description">Show description</string>
+    <string name="library_series_all_finished">You’ve finished every one.</string>
+    <string name="library_series_no_order">Your library doesn’t say which comes first.</string>
+    <string name="library_volume_absent">Book %1$s isn’t on your shelf.</string>
+    <string name="library_volume">Book %1$s</string>
+    <string name="library_volume_resume">Resume Book %1$s</string>
+    <string name="library_volume_start">Start Book %1$s</string>
+    <string name="library_volume_continue">Continue with Book %1$s</string>
+    <string name="library_read_title">Read %1$s</string>
+    <string name="library_not_on_shelf">Not on your shelf</string>
+    <string name="library_also_in_series">Also in this series</string>
+    <string name="library_finished_on">Finished %1$s</string>
+    <string name="library_genre">Genre</string>
+    <string name="library_written">Written</string>
+    <string name="library_choose_way">Hold to choose how to read</string>
+    <string name="library_recent">Recent</string>
+    <string name="library_clear_recent">Clear recent</string>
+    <string name="library_browse_yours">Browse your library</string>
+    <string name="library_kind_book">Book</string>
+    <string name="library_kind_author">Author</string>
+    <string name="library_kind_series">Series</string>
+    <string name="library_best_match">%1$s, best match</string>
+    <string name="library_also_matching">Also matching</string>
+    <string name="library_in_your_highlights">In your highlights</string>
+    <string name="library_read_now">Read</string>
+    <string name="library_time_to_go">%1$s to go</string>
+    <string name="library_next_in_your_series">Next in your series</string>
+    <string name="library_you_finished">You finished %1$s.</string>
+    <string name="library_you_finished_on">You finished %1$s on %2$s.</string>
+    <string name="library_volume_of">Book %1$s of %2$s</string>
+    <string name="library_finish_tonight">Finish one tonight</string>
+    <string name="library_marked_in">You marked this in %1$s</string>
+    <string name="library_also_open">Also open</string>
+    <string name="library_also_on_shelf">Also on your shelf</string>
+    <string name="library_read_this_week">read this week</string>
+    <plurals name="library_minutes_to_go">
+        <item quantity="one">%1$s minute to go</item>
+        <item quantity="other">%1$s minutes to go</item>
+    </plurals>
+    <string name="library_because_you_read">Because you read %1$s</string>
+    <string name="library_season_halloween">For October nights</string>
+    <string name="library_season_thanksgiving">Cozy reads for Thanksgiving</string>
+    <string name="library_season_holiday">Holiday reads</string>
+    <string name="library_season_new_year">A fresh start</string>
+    <string name="library_season_love">Love stories</string>
+    <string name="library_season_school">Back to school</string>
+    <string name="library_season_winter">For winter evenings</string>
+    <string name="library_season_spring">Spring reads</string>
+    <string name="library_season_summer">Summer reads</string>
+    <string name="library_season_autumn">Autumn reads</string>
+    <string name="library_season_until">Until %1$s</string>
+    <string name="library_season_on">On %1$s</string>
+    <string name="library_season_halloween_on">Halloween is on %1$s</string>
+    <string name="library_season_thanksgiving_on">Thanksgiving is on %1$s</string>
+    <string name="library_season_christmas_on">Christmas is on %1$s</string>
+    <string name="library_season_new_year_on">A new year begins on %1$s</string>
+    <string name="library_season_valentines_on">Valentine’s Day is on %1$s</string>
+    <string name="library_season_it_is_school">It’s back-to-school season</string>
+    <string name="library_season_it_is_winter">It’s winter</string>
+    <string name="library_season_it_is_spring">It’s spring</string>
+    <string name="library_season_it_is_summer">It’s summer</string>
+    <string name="library_season_it_is_autumn">It’s autumn</string>
+    <string name="library_season_pinned">Pinned by your server’s owner</string>
+    <string name="library_reconnect">Reconnect your library</string>
+    <string name="library_reconnect_note">You’re still signed in to WordPerch. Update your library key to see your books again.</string>
+    <string name="library_reconnect_note_tv">Update your library connection on your phone, then try again.</string>
+    <string name="library_your_libraries">Your libraries</string>
 </resources>

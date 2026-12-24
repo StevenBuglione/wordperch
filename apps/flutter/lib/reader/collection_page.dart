@@ -14,11 +14,13 @@ import 'collection_filter.dart';
 import 'collection_sheet.dart';
 import 'components.dart';
 import 'cover_grid.dart';
+import 'front/group_page.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'phone_collection.dart';
 import 'phone_collection_light.dart';
 import 'shelves.dart';
+import 'volume_row.dart';
 
 Future<void> showGroup(
   BuildContext context,
@@ -30,7 +32,14 @@ Future<void> showGroup(
   WidgetBuilder? bar,
 }) {
   final d = displayOf(context);
-  final content = CollectionPage(session, open, type, id, sheet: d.sidePanels);
+  final content = Builder(
+    builder: (context) {
+      final now = displayOf(context);
+      return now.mobile && !now.short
+          ? FrontGroup(session, open, type, id)
+          : CollectionPage(session, open, type, id, sheet: d.sidePanels);
+    },
+  );
   final page = CollectionDock.browse(context, content, bar: bar);
   final location =
       restored ??
@@ -390,7 +399,7 @@ class _CollectionPage extends State<CollectionPage> {
                         color: Tones.of(context).ink.withValues(alpha: .18),
                       )
                     : const SizedBox.shrink(),
-                itemBuilder: (c, i) => _Volume(
+                itemBuilder: (c, i) => VolumeRow(
                   widget.session,
                   visible[i],
                   portrait
@@ -505,100 +514,6 @@ class _CollectionPage extends State<CollectionPage> {
               : text(title, 17, bold: true, tracking: -.25, lines: 1),
         ),
         body: page,
-      ),
-    );
-  }
-}
-
-class _Volume extends StatelessWidget {
-  const _Volume(
-    this.session,
-    this.book,
-    this.open,
-    this.next, {
-    required this.active,
-    required this.linked,
-  });
-  final LibrarySession session;
-  final CatalogBook book;
-  final BookAction open;
-  final bool next, active, linked;
-  @override
-  Widget build(BuildContext context) {
-    final d = displayOf(context);
-    final portrait = d.mobile && !d.short;
-    final cover = BookCover(
-      session,
-      book,
-      portrait
-          ? 74
-          : d.couch
-          ? 126
-          : 94,
-    );
-    final number = book.volumeNumber;
-    final label = [
-      if (number != null)
-        portrait ? context.words.libraryVolumeNumber(number) : 'Vol. $number',
-      if (book.status == 'finished')
-        context.words.libraryStatusFinished
-      else if (book.status == 'reading')
-        context.words.libraryPercentRead(book.percent)
-      else if (next)
-        context.words.libraryUpNext,
-    ].join('  ·  ');
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: portrait ? 0 : 6),
-      child: Press(
-        '${book.title} $label',
-        () => open(book),
-        Padding(
-          padding: portrait
-              ? const EdgeInsets.symmetric(vertical: 10)
-              : const EdgeInsets.all(10),
-          child: Row(
-            children: [
-              if (linked) linkedJacket(context, cover) else cover,
-              gap(portrait ? 16 : 18),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    text(
-                      book.title,
-                      d.couch ? 27 : 19,
-                      weight: portrait ? FontWeight.w500 : FontWeight.w600,
-                      tracking: portrait ? -.45 : 0,
-                      lines: 3,
-                      phone: PhoneText.body,
-                    ),
-                    if (label.isNotEmpty) ...[
-                      gap(5),
-                      text(
-                        label,
-                        d.couch ? 22 : 16,
-                        color: portrait
-                            ? active
-                                  ? GlassSurface.selection(context)
-                                  : Tones.of(context).coverCaption
-                            : next
-                            ? gold
-                            : muted,
-                        phone: PhoneText.second,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              WpGlyph(
-                Icons.chevron_right,
-                size: portrait ? 17 : 24,
-                color: muted,
-              ),
-            ],
-          ),
-        ),
-        radius: onPhone(context, UiCorner.card, 16),
       ),
     );
   }

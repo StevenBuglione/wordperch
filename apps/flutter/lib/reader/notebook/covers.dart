@@ -90,7 +90,7 @@ class _JournalCoversState extends State<JournalCovers> {
           clipBehavior: Clip.none,
           itemCount: widget.books.length,
           onPageChanged: (i) {
-            Haptics.select();
+            Haptics.selection();
             widget.choose(i);
           },
           itemBuilder: (context, i) => AnimatedBuilder(

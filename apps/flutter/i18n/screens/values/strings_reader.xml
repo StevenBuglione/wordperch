@@ -2,9 +2,6 @@
 <!-- The reader's interface (#139): Page, Focus, Listen, comics, PDFs and X-Ray. English is the source; see docs/contributing/translations.md. Books' own text is never here. -->
 <resources>
     <!-- ChapterEnd: durations, the progress line and the end of a chapter -->
-    <string name="reader_duration_minutes">%1$d min</string>
-    <string name="reader_duration_hours">%1$d h</string>
-    <string name="reader_duration_hours_minutes">%1$d h %2$d m</string>
     <string name="reader_chapter_share">%1$d%</string>
     <string name="reader_chapter_share_under_a_minute">%1$d% · Under a minute left in chapter</string>
     <string name="reader_chapter_share_minutes_left">%1$d% · %2$d min left in chapter</string>
@@ -467,4 +464,12 @@
     <string name="reader_place_closest_chapter">Closest in this edition, Chapter %1$s</string>
     <string name="reader_place_no_match">Nothing close to it is in this edition.</string>
     <string name="reader_place_other_edition">Your place was in another edition.</string>
+    <!-- The card the bar above the tabs opens into when it is held -->
+    <string name="reader_hold_minutes_left">%1$s min left</string>
+    <string name="reader_hold_almost">Under a minute left</string>
+    <string name="reader_hold_bookmark">Bookmark this place</string>
+    <string name="reader_hold_choices">Choices for %1$s</string>
+    <string name="reader_hold_open">Open %1$s</string>
+    <string name="reader_hold_read">Read from here</string>
+    <string name="reader_hold_listen">Listen from here</string>
 </resources>

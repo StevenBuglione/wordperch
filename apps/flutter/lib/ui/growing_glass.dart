@@ -15,6 +15,26 @@ class GrowingGlass extends StatefulWidget {
        melt = null,
        frost = null,
        clips = true;
+  const GrowingGlass.within({
+    required this.motion,
+    required this.shape,
+    required this.child,
+    this.presence,
+    super.key,
+  }) : tip = null,
+       melt = null,
+       frost = null,
+       clips = true;
+  const GrowingGlass.clipped({
+    required this.motion,
+    required this.shape,
+    required this.child,
+    this.presence,
+    super.key,
+  }) : tip = null,
+       melt = null,
+       frost = null,
+       clips = true;
   const GrowingGlass.sized({
     required this.motion,
     required this.shape,

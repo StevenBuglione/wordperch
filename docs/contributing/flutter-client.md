@@ -115,13 +115,13 @@ The cost is a lit screen, usually the largest use of power while reading. A phon
 
 ## Library and Home
 
-Home keeps the server’s featured book centered. Resume opens the last reading mode and Details opens the book. Continue reading and Recently added have their own cover rails. A saved shelf order wins over the default order. In the usual order a portrait phone puts Since you last read right after the featured book. Search and the reader's picture sit above the cover on phones. The picture opens Settings, which holds Inbox. Turn on the mobile resume strip in Personalize if you want it in the library. Tablets and wider displays keep the tab bar at the top. On TV, Down from the selected Home tab goes to the primary reading action. Down from the selected Notebook tab reaches Highlights.
+Home keeps the server’s featured book centered. Resume opens the last reading mode and Details opens the book. Continue reading and Recently added have their own cover rails. A saved shelf order wins over the default order. A portrait phone has its own Home: the open book, the next book in a series, short books, a marked passage and the week’s reading. A section with nothing to show is left out. Its Catch up place stays empty until the catch-up card (#385). Until then Recap, Who’s who and quizzes start from the message box in Chats, and due cards from the Notebook. Search and the reader's picture sit above the cover on phones. The picture opens Settings, which holds Inbox. Turn on the mobile resume strip in Personalize if you want it in the library. Tablets and wider displays keep the tab bar at the top. On TV, Down from the selected Home tab goes to the primary reading action. Down from the selected Notebook tab reaches Highlights.
 
 Settings → Personalize uses the existing device-local `appearance.v1` object. The navigation options control the initial tab, labels, order, Series and Authors, the mobile resume strip and the Chat shortcut. Reordering keeps hidden destinations in place. A change preserves unrelated player and Notebook fields. No part of this device preference belongs in a server update.
 
 Run `python3 tests/integration/flutter_home.py --screens <new-local-directory>` after building the browser reader. It captures Home from synthetic input on eleven phone, tablet and web layouts. It requires Chromium with WebGL 2. Keep captures out of Git. Check the twelfth layout separately with the Android TV emulator, since an ordinary browser at TV resolution still displays the web reader.
 
-Home saves its shape on the device as `home.shape`: whether it had a featured book and a Since you last read section, and how many shelves up to three. It holds no titles, and signing out clears it. A portrait phone draws that outline while a slow start loads. The blocks wait a fifth of a second, so a fast start shows only the title. A start with no saved shape shows the app’s name. An empty library offers an administrator Add books, which opens the library settings. `test/home_start_test.dart` covers these.
+Home saves its shape on the device as `home.shape`: whether it had a featured book, whether it showed Catch up (never on a portrait phone), and how many shelves up to three. It holds no titles, and signing out clears it. A portrait phone draws that outline while a slow start loads. The blocks wait a fifth of a second, so a fast start shows only the title. A start with no saved shape shows the app’s name. An empty library offers an administrator Add books, which opens the library settings. `test/home_start_test.dart` covers these.
 
 A portrait phone opens Library on a list of ways to browse. Books, Series, Authors and each filter are pages with their own title and back button, and one button on Books holds the filters and the order. Search opens on recent searches, then suggestions from the reader’s own books. Recent searches stay on the device for one reader and are cleared by Clear, by another reader or by signing out. A book without a cover gets a cloth cover colored from its title. On a book’s page the cover, description and chapters scroll as one page. Chapters before the current one sit behind a row that opens them.
 
@@ -143,7 +143,7 @@ Run `tests/integration/flutter_home.py --details --screens <new-directory>` with
 
 ## Finishing a chapter or book
 
-The last page exposes the existing completion and Look back controls. Only the server can credit a chapter. A seek never establishes coverage. Focus and Listen submit observed reading separately from the last saved position. Opening a chapter review requests the current reader’s moments from the server. Saving a moment retains its source and retries use the same note ID. Recap, Quiz and passage questions open a draft only when Intelligence is available.
+On a tablet, desktop web and TV, the last page of a chapter has the completion and Look back controls. On a phone the chapter simply ends, turning past it asks the server to count it, and only the end of the book has a page with Finish the book. Only the server can credit a chapter. A seek never establishes coverage. Focus and Listen submit observed reading separately from the last saved position. Opening a chapter review requests the current reader’s moments from the server. Saving a moment retains its source and retries use the same note ID. Recap, Quiz and passage questions open a draft only when Intelligence is available.
 
 `#/finished/<book>` reads an existing mark. Only explicit finish actions write it. Run `python3 tests/integration/flutter_finish.py` for the release browser checks, including a rating, read-only reload and a landscape review with the action footer still visible. The widget suite also exercises a rejected completion, a paired display and an account without Intelligence.
 
@@ -299,7 +299,7 @@ On a phone, **Settings → AI activity** lists running, waiting and recent AI wo
 
 ## Study shortcuts and Notebook
 
-Home reads the current book’s quiz progress without requesting an answer. A reader who taps a Catch up question opens a conversation with that book and the fixed question. The same account and model checks apply as in Chats. Saved recaps and explanations resolve from Notebook by book, note and revision. A changed or removed entry cannot silently open a different revision. See `test/catch_up_test.dart` for the twelve sizes.
+Except on a portrait phone, Home reads the current book’s quiz progress without requesting an answer. A reader who taps a Catch up question opens a conversation with that book and the fixed question. The same account and model checks apply as in Chats. Saved recaps and explanations resolve from Notebook by book, note and revision. A changed or removed entry cannot silently open a different revision. See `test/catch_up_test.dart` for the twelve sizes.
 
 The Notebook and passage editor bind the server’s existing Entry forms to Note, Reflection and Flashcard. Unknown fields, duplicate fields and partial forms fall back to the default fields. Switching from a note uses the first paragraph for the question or idea. The remaining text becomes the answer or reason. Switching back joins them with a blank line. Saved explanations and recaps retain their marker unless the reader turns it off. Lists and previews never show that marker or the `---` line between a question and its answer. `noteWords` in `domain/study_entry.dart` returns the question and answer, `noteText` joins them, and `notePiece` also closes the gaps between paragraphs so a short preview reaches the answer. Use one of these wherever a piece of a note appears. Revision history and conflict comparison show the exact text. The tag options come from the notebook or the open book. Mentions use only the people in that reader’s book-scoped X-Ray response.
 
@@ -404,6 +404,28 @@ it doesn't have. By default it asks Google. WordPerch's reader asks its own serv
   says that they are missing, or takes a finished folder from `WORDPERCH_LETTERS`.
 - **After a Flutter upgrade.** The engine's list of files changes with the SDK, and `tools/dev/flutter-reader` stops when
   it no longer matches. Run `tools/letters/table.py write FLUTTER_ROOT` and commit `tools/letters/table.txt`.
+
+## Italics and code letters
+
+Inter and Newsreader each have a true italic, and code is set in JetBrains Mono. `pubspec.yaml` lists all three, so phones
+and TVs have them from the start. Their licences are on the open-source licences page (`lib/reader/licences.dart`).
+
+A browser would download 1.6 MB more before its first page. `tool/late_letters.py` therefore takes the three out of the
+built `FontManifest.json`, and `lib/data/late_letters.dart` brings them later.
+
+- **When.** They download at the first idle moment after the opening, five seconds after it at the latest, or as soon as
+  a chapter with italics opens.
+- **Without a jump.** New letters lay the text out again. They join only while nothing moves and no slanted or code words
+  are on screen (`lib/reader/letters_shown.dart`).
+- **Slow connections.** A chapter's text and styles are asked for together and shown together. The text waits half a second
+  at most for its styles and italics. After that the italics are slanted upright letters, and the true ones join with a
+  chapter that has none, a chapter opened from Contents, or when the book closes.
+- **Line height.** An italic or code word never moves its line. JetBrains Mono is taller than Inter, so `codeType` sets a
+  lower line height for it. `test/letters_test.dart` checks each size in use.
+- **Check.** `tests/integration/flutter_letters.py` watches them arrive in Chromium and WebKit, on a slow connection too.
+
+A page break depends on these letters, so `BookPages` keeps the letters in the key of its saved page counts. The counts are
+measured again when the letters change. A reading place is a position in the text, so it stays on the same word.
 
 ## Reader fonts
 
@@ -714,10 +736,11 @@ tools/dev/flutter-native emulator-release-id
 tools/dev/lock emulator-phone -- python3 tests/integration/flutter_native.py phone
 tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_editor.py phone
 tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_editor.py tablet
+tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_focus.py
 tools/dev/lock emulator-tv -- python3 tests/integration/flutter_native.py tv
 ```
 
-Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The `emulator-release-id` build is the debug app under the released application ID, for the phone check only. Use it only on a disposable emulator. It must never be distributed. The phone check seeds Reduce transparency and reading settings before the first launch, signs in to the synthetic server, checks the account preview, alerts, a saved book, Ask, Listen and Focus, and verifies that every setting persists after a restart. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
+Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The `emulator-release-id` build is the debug app under the released application ID, for the phone check only. Use it only on a disposable emulator. It must never be distributed. The phone check seeds Reduce transparency and reading settings before the first launch, signs in to the synthetic server, checks the account preview, alerts, a saved book, Ask, Listen and Focus, and verifies that every setting persists after a restart. The focus check presses Tab on the welcome page of the emulator build and fails if most of the screen changes: Android lays a light highlight over a focused view, and here that view is the whole app, so `MainActivity` turns it off. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
 
 ### Android TV compatibility
 

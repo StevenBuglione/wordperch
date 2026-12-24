@@ -4,6 +4,7 @@ import '../data/catalog.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
 import '../ui/cover_layout.dart';
+import '../ui/cover_lift.dart';
 import '../ui/scroll_value.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
@@ -15,7 +16,6 @@ import 'device_style.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'phone_book_actions.dart';
-import 'reading_spot.dart';
 
 class HomeHero extends StatelessWidget {
   const HomeHero(
@@ -50,17 +50,9 @@ class HomeHero extends StatelessWidget {
     );
     final art = d.couch
         ? cover
-        : CoverPress(session, book, book.title, details, cover);
+        : CoverPress(session, book, book.title, details, CoverLift(cover));
     final stage = CoverStage(
-      progress: d.mobile && !d.short
-          ? ValueListenableBuilder(
-              valueListenable: session.readingSpot,
-              builder: (_, spot, _) => _PositionLabel(
-                book,
-                saved: spot?.book.id == book.id ? spot : null,
-              ),
-            )
-          : _PositionLabel(book),
+      progress: _PositionLabel(book),
       art: _MovingCover(art),
       introduction: _BookIntroduction(
         book,
@@ -164,26 +156,17 @@ class _MovingCover extends StatelessWidget {
     if (position == null || MediaQuery.disableAnimationsOf(context)) {
       return child;
     }
-    final d = displayOf(context);
-    final anchored = d.mobile && !d.short;
     return ScrollValue<double>(
       source: position,
-      read: () =>
-          anchored ? position.pixels.clamp(0.0, 246.0) : position.pixels,
+      read: () => position.pixels,
       child: child,
-      builder: (_, pixels, art) {
-        final scale = Transform.scale(
-          alignment: anchored ? Alignment.bottomCenter : Alignment.center,
+      builder: (_, pixels, art) => Transform.translate(
+        offset: Offset(0, pixels * .16),
+        child: Transform.scale(
           scale: 1 - (pixels / 246).clamp(0.0, 1.0) * .12,
           child: art,
-        );
-        return anchored
-            ? scale
-            : Transform.translate(
-                offset: Offset(0, pixels * .16),
-                child: scale,
-              );
-      },
+        ),
+      ),
     );
   }
 }
@@ -205,12 +188,8 @@ class _BookIntroduction extends StatelessWidget {
 
     final words = context.words;
     final alignment = d.sideTitle ? TextAlign.start : TextAlign.center;
-    final portraitPhone = d.mobile && !d.short;
     final title = d.readerChrome
-        ? PhoneCoverTitle(
-            book.title,
-            disclosure: portraitPhone && details != null,
-          )
+        ? PhoneCoverTitle(book.title)
         : text(
             book.title,
             size,
@@ -259,22 +238,19 @@ class _BookIntroduction extends StatelessWidget {
                           ? CrossAxisAlignment.start
                           : CrossAxisAlignment.center,
                       children: [
-                        if (portraitPhone)
-                          title
-                        else
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (!d.sideTitle) gap(26),
-                              Flexible(child: title),
-                              gap(6),
-                              WpGlyph(
-                                Icons.chevron_right,
-                                size: 20,
-                                color: Tones.of(context).coverCaption,
-                              ),
-                            ],
-                          ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (!d.sideTitle) gap(26),
+                            Flexible(child: title),
+                            gap(6),
+                            WpGlyph(
+                              Icons.chevron_right,
+                              size: 20,
+                              color: Tones.of(context).coverCaption,
+                            ),
+                          ],
+                        ),
                         if (compact && subtitle != null) ...[
                           gap(d.sidePanels ? 7 : 2),
                           subtitle,
@@ -292,8 +268,7 @@ class _BookIntroduction extends StatelessWidget {
 }
 
 class _PositionLabel extends StatelessWidget {
-  const _PositionLabel(this.book, {this.saved});
-  final ReadingSpot? saved;
+  const _PositionLabel(this.book);
   final CatalogBook book;
   @override
   Widget build(BuildContext context) {
@@ -302,12 +277,7 @@ class _PositionLabel extends StatelessWidget {
     final minutes = StyleScope.pace(
       context,
     ).minutes(book.wordsLeft, book.minutesLeft);
-    final time = switch (minutes) {
-      null => null,
-      < 60 => words.libraryLeftMinutes(minutes),
-      _ when minutes % 60 == 0 => words.libraryLeftHours(minutes ~/ 60),
-      _ => words.libraryLeftHoursMinutes(minutes ~/ 60, minutes % 60),
-    };
+    final time = minutes == null ? null : bookTimeLeft(words, minutes);
     final position = book.chapter != null
         ? time == null
               ? words.libraryChapter(book.chapter)
@@ -315,12 +285,12 @@ class _PositionLabel extends StatelessWidget {
         : book.percent > 0
         ? words.libraryPercentRead(book.percent)
         : null;
-    final chapter = saved?.chapter ?? book.chapter;
-    final progress = saved?.percent ?? book.percent;
+    final chapter = book.chapter;
+    final progress = book.percent;
     final caption = d.progressCaption(context, [
-      if (chapter != null && (progress > 0 || saved != null)) ...[
+      if (chapter != null && progress > 0) ...[
         words.libraryChapter(chapter),
-        if (progress > 0) words.libraryPercentRead(progress),
+        words.libraryPercentRead(progress),
       ] else
         ?position,
     ]);

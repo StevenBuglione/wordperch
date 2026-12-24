@@ -5,10 +5,15 @@ import '../domain/title_mark.dart';
 class BookCloth {
   const BookCloth._(this.ground, this.foil);
   factory BookCloth.of(String title) => _all[titleMark(title, _all.length)];
+  factory BookCloth.at(int mark) => _all[mark % _all.length];
   final Color ground, foil;
 
   static bool labelled(String title) =>
-      titleMark(title, _all.length * 2) >= _all.length;
+      labelledAt(titleMark(title, _all.length * 2));
+
+  static bool labelledAt(int mark) => mark >= _all.length;
+
+  static const kin = [0, 1, 2, 3, 4, 1, 2, 3, 3, 0];
 
   static const _all = [
     BookCloth._(Color(0xff23395b), Color(0xfff0dfb4)),

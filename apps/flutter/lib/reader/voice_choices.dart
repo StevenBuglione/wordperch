@@ -5,6 +5,9 @@ import '../domain/server_voice.dart';
 import '../kit.dart';
 import '../speech/retired_voices.dart';
 import '../speech/speaker.dart';
+import '../ui/menu_look.dart';
+import '../ui/menu_mark.dart';
+import '../ui/menu_note.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -154,8 +157,16 @@ class _VoicesState extends State<VoiceChoices> {
     final tv = displayOf(context).couch;
     final phone = displayOf(context).mobile;
     final tick = SizedBox.square(
-      dimension: 19,
-      child: p.voice == id ? const WpGlyph(Icons.check, size: 19) : null,
+      dimension: phone ? MenuLook.tick : 19,
+      child: p.voice != id
+          ? null
+          : phone
+          ? MenuMark(
+              Icons.check,
+              size: MenuLook.tick,
+              color: Tones.of(context).secondary,
+            )
+          : const WpGlyph(Icons.check, size: 19),
     );
     return Row(
       children: [
@@ -166,8 +177,16 @@ class _VoicesState extends State<VoiceChoices> {
               name,
               select,
               Container(
-                constraints: BoxConstraints(minHeight: tv ? 74 : 52),
-                padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
+                constraints: BoxConstraints(
+                  minHeight: phone
+                      ? 44
+                      : tv
+                      ? 74
+                      : 52,
+                ),
+                padding: phone
+                    ? const EdgeInsets.fromLTRB(MenuLook.bare, 6, 4, 6)
+                    : const EdgeInsets.fromLTRB(8, 6, 4, 6),
                 child: Row(
                   spacing: 8,
                   children: [
@@ -176,13 +195,24 @@ class _VoicesState extends State<VoiceChoices> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          text(name, tv ? 26 : 16, phone: PhoneText.body),
+                          text(
+                            name,
+                            phone
+                                ? MenuLook.words
+                                : tv
+                                ? 26
+                                : 16,
+                            tracking: phone ? -.25 : 0,
+                          ),
                           if (option != null && option.language.isNotEmpty)
                             text(
                               option.language,
-                              tv ? 22 : 14,
+                              phone
+                                  ? MenuLook.small
+                                  : tv
+                                  ? 22
+                                  : 14,
                               color: muted,
-                              phone: PhoneText.second,
                             ),
                         ],
                       ),
@@ -204,8 +234,10 @@ class _VoicesState extends State<VoiceChoices> {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      if (message != null)
-        text(message!, 16, color: muted, phone: PhoneText.second),
+      if (message case final trouble?)
+        displayOf(context).mobile
+            ? MenuNote(trouble)
+            : text(trouble, 16, color: muted),
       FutureBuilder(
         future: speakers,
         builder: (_, found) => Column(

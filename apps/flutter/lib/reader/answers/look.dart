@@ -88,3 +88,10 @@ class AnswerType {
     );
   }
 }
+
+double glyphBeside(BuildContext context, double size) =>
+    MediaQuery.textScalerOf(
+      context,
+    ).scale(size).clamp(size, size * _largestGlyph);
+
+const _largestGlyph = 1.6;

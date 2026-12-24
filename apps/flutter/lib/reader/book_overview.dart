@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../data/discovery.dart';
 import '../kit.dart';
+import 'book_labels.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
+import 'reading_time.dart';
 
 extension BookSummary on Details {
   List<Json> get chapters =>
@@ -87,8 +89,7 @@ class BeforeReading extends StatelessWidget {
       0,
       (n, s) => math.max(n, pace.section(s) ?? 0),
     );
-    String span(int m) =>
-        m < 60 ? w.libraryMinutesShort(m) : w.libraryHoursShort((m + 30) ~/ 60);
+    String span(int m) => spelledTime(w, m, rounded: true);
     Widget item(String title, String note) => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -161,12 +162,7 @@ class BookProgress extends StatelessWidget {
         : StyleScope.pace(context).minutes(book.wordsLeft, book.minutesLeft);
     final label = [
       w.libraryPercentRead(book.percent),
-      if (time != null)
-        switch (time) {
-          < 60 => w.libraryLeftMinutes(time),
-          _ when time % 60 == 0 => w.libraryLeftHours(time ~/ 60),
-          _ => w.libraryLeftHoursMinutes(time ~/ 60, time % 60),
-        },
+      if (time != null) bookTimeLeft(w, time),
     ].join(', ');
     if (d.panelLayout) {
       return text(

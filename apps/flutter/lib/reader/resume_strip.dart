@@ -5,6 +5,9 @@ import '../data/reading_settings.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
+import 'device_style.dart';
+import 'held_bar.dart';
+import 'held_book.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'navigation_ask.dart';
@@ -20,6 +23,7 @@ class ResumeStrip extends ShelfPlayer {
     this.spot,
     this.open,
     this.dismiss, {
+    required this.choose,
     this.ask,
     this.collapse = 0,
     super.key,
@@ -29,15 +33,19 @@ class ResumeStrip extends ShelfPlayer {
   final ReadingSpot spot;
   final ValueChanged<ReadingLaunch> open;
   final VoidCallback dismiss;
+  final ValueChanged<HeldMove> choose;
   final void Function(CatalogBook?, String?)? ask;
   final double collapse;
 
+  @override
+  String get restingBook => spot.book.id;
   @override
   Widget atCollapse(double fraction) => ResumeStrip(
     session,
     spot,
     open,
     dismiss,
+    choose: choose,
     ask: ask,
     collapse: fraction,
     key: key,
@@ -60,134 +68,151 @@ class ResumeStrip extends ShelfPlayer {
       else if (spot.percent > 0 || spot.chapter == null)
         '${spot.percent}%',
     ].join(' · ');
-    void expand() {
+    void launch([Rect? release]) {
       final render = context.findRenderObject();
       if (render is RenderBox && render.hasSize) {
         final dock = render.localToGlobal(Offset.zero) & render.size;
-        open(ReadingLaunch(dock, dock, spot));
+        open(ReadingLaunch(dock, release ?? dock, spot));
       }
     }
 
     final extra = ask;
-    return ReadingLift(
-      open: open,
-      spot: spot,
-      preview: ReadingStill(session, spot, key: ObjectKey(spot)),
-      dismiss: dismiss,
-      child: GlassSurface.dock(
-        child: MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.35,
-          child: SizedBox(
-            height: PortraitDock.height,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Press(
-                    '${w.appResumeBook(book.title)}, $mode, $description',
-                    expand,
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        start: 12,
-                        end: 14,
-                      ),
-                      child: Row(
-                        spacing: 10,
-                        children: [
-                          BookCover(session, book, 35),
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Flexible(
-                                  child: text(
-                                    book.title,
-                                    17 - collapse,
-                                    weight: FontWeight.w600,
-                                    lines: 1,
-                                    height: 1.15,
-                                    tracking: -.32,
-                                  ),
-                                ),
-                                if (MediaQuery.textScalerOf(context).scale(1) <
-                                    1.35)
-                                  Flexible(
-                                    child: text(
-                                      description,
-                                      14,
-                                      lines: 1,
-                                      height: 1.16,
-                                      color: GlassSurface.quiet(
-                                        context,
-                                        Tones.of(context).coverCaption,
-                                      ),
-                                      phone: PhoneText.note,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (collapse < 1 &&
-                                  MediaQuery.textScalerOf(context).scale(1) <
-                                      1.35)
-                                ClipRect(
-                                  child: Align(
-                                    alignment: AlignmentDirectional.centerEnd,
-                                    widthFactor: 1 - collapse,
-                                    child: Opacity(
-                                      opacity: (1 - 2 * collapse).clamp(0, 1),
-                                      child: Padding(
-                                        padding:
-                                            const EdgeInsetsDirectional.only(
-                                              end: 8,
-                                            ),
-                                        child: ConstrainedBox(
-                                          constraints: const BoxConstraints(
-                                            maxWidth: 64,
-                                          ),
-                                          child: text(
-                                            mode,
-                                            14,
-                                            lines: 1,
-                                            weight: FontWeight.w600,
-                                            phone: PhoneText.note,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              WpGlyph(
-                                Icons.keyboard_arrow_up,
-                                color: Tones.of(context).ink,
-                                size: 24,
+    final preview = ReadingStill(session, spot, key: ObjectKey(spot));
+    Widget row({
+      VoidCallback? choices,
+      bool jacket = true,
+    }) => MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.35,
+      child: SizedBox(
+        height: PortraitDock.height,
+        child: Row(
+          children: [
+            Expanded(
+              child: Press(
+                '${w.appResumeBook(book.title)}, $mode, $description',
+                launch,
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 12, end: 14),
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      if (jacket)
+                        BookCover(session, book, 35)
+                      else
+                        const SizedBox(width: 35 * .675, height: 35),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Flexible(
+                              child: text(
+                                book.title,
+                                17 - collapse,
+                                weight: FontWeight.w600,
+                                lines: 1,
+                                height: 1.15,
+                                tracking: -.32,
                               ),
-                            ],
+                            ),
+                            if (MediaQuery.textScalerOf(context).scale(1) <
+                                1.35)
+                              Flexible(
+                                child: text(
+                                  description,
+                                  14,
+                                  lines: 1,
+                                  height: 1.16,
+                                  color: GlassSurface.quiet(
+                                    context,
+                                    Tones.of(context).coverCaption,
+                                  ),
+                                  phone: PhoneText.note,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (collapse < 1 &&
+                              MediaQuery.textScalerOf(context).scale(1) < 1.35)
+                            ClipRect(
+                              child: Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                widthFactor: 1 - collapse,
+                                child: Opacity(
+                                  opacity: (1 - 2 * collapse).clamp(0, 1),
+                                  child: Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                      end: 8,
+                                    ),
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 64,
+                                      ),
+                                      child: text(
+                                        mode,
+                                        14,
+                                        lines: 1,
+                                        weight: FontWeight.w600,
+                                        phone: PhoneText.note,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          WpGlyph(
+                            Icons.keyboard_arrow_up,
+                            color: Tones.of(context).ink,
+                            size: 24,
                           ),
                         ],
                       ),
-                    ),
-                    grow: false,
+                    ],
                   ),
                 ),
-                if (extra != null && collapse < 1)
-                  IgnorePointer(
-                    ignoring: collapse > 0,
-                    child: ClipRect(
-                      child: Align(
-                        widthFactor: 1 - collapse,
-                        child: NavigationAsk(extra, book: book),
-                      ),
-                    ),
-                  ),
-              ],
+                grow: false,
+                held: choices,
+              ),
             ),
-          ),
+            if (extra != null && collapse < 1)
+              IgnorePointer(
+                ignoring: collapse > 0,
+                child: ClipRect(
+                  child: Align(
+                    widthFactor: 1 - collapse,
+                    child: NavigationAsk(extra, book: book),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
+    );
+    return HeldBar(
+      HeldBook.spot(session, spot, StyleScope.pace(context)),
+      inset: 12,
+      row: row(jacket: false),
+      bar: (choices) => ReadingLift(
+        open: open,
+        spot: spot,
+        preview: preview,
+        dismiss: dismiss,
+        child: GlassSurface.dock(child: row(choices: choices)),
+      ),
+      lifted: (lift) => ReadingGlimpse(
+        spot,
+        preview,
+        frame: lift.frame,
+        corner: lift.corner,
+        shown: const Interval(.2, 1).transform(lift.carried),
+        glass: lift.finished,
+      ),
+      open: launch,
+      choose: choose,
     );
   }
 }

@@ -2,9 +2,6 @@
 <!-- The reader's interface (#139). Machine-drafted Spanish; needs review by a native speaker (docs/contributing/translations.md). -->
 <resources>
     <!-- ChapterEnd: durations, the progress line and the end of a chapter -->
-    <string name="reader_duration_minutes">%1$d min</string>
-    <string name="reader_duration_hours">%1$d h</string>
-    <string name="reader_duration_hours_minutes">%1$d h %2$d min</string>
     <string name="reader_chapter_share">%1$d %</string>
     <string name="reader_chapter_share_under_a_minute">%1$d % · Queda menos de un minuto del capítulo</string>
     <string name="reader_chapter_share_minutes_left">%1$d % · Quedan %2$d min del capítulo</string>
@@ -467,4 +464,12 @@
     <string name="reader_place_closest_chapter">Lo más parecido en esta edición, capítulo %1$s</string>
     <string name="reader_place_no_match">No hay nada parecido en esta edición.</string>
     <string name="reader_place_other_edition">Tu lugar estaba en otra edición.</string>
+    <!-- The card the bar above the tabs opens into when it is held -->
+    <string name="reader_hold_minutes_left">%1$s min restantes</string>
+    <string name="reader_hold_almost">Menos de un minuto</string>
+    <string name="reader_hold_bookmark">Marcar este lugar</string>
+    <string name="reader_hold_choices">Opciones de %1$s</string>
+    <string name="reader_hold_open">Abrir %1$s</string>
+    <string name="reader_hold_read">Leer desde aquí</string>
+    <string name="reader_hold_listen">Escuchar desde aquí</string>
 </resources>

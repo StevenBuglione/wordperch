@@ -31,6 +31,7 @@ new MutationObserver(changes => {
 // A standalone Home Screen app may omit the Safari version altogether.
 const webKit = navigator.vendor === 'Apple Computer, Inc.' ||
   (/AppleWebKit/.test(navigator.userAgent) && !/(Chrome|Chromium|Edg)\//.test(navigator.userAgent));
+window.wordperchWebKit = webKit;
 function webKitWasm() {
   const version = /Version\/(\d+)\.(\d+)/.exec(navigator.userAgent);
   if (version && (+version[1] < 26 || (+version[1] === 26 && +version[2] < 2))) return false;

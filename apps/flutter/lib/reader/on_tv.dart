@@ -57,7 +57,7 @@ class _OnTv extends State<OnTv> {
     if (tv == null) return const SizedBox.shrink();
     return ListTile(
       leading: const WpGlyph(Icons.tv),
-      title: Text('Reading on ${tv.name}'),
+      title: Text(context.words.tvRemoteReadingOn(tv.name)),
       subtitle: Text(tv.book.title),
       trailing: Text(context.words.settingsRemote),
       onTap: () => showRemote(context, widget.session, tv.id, tv.name),

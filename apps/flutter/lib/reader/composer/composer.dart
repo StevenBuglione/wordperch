@@ -457,7 +457,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
         ),
         if (talk != null) ...[
           _voice(context, MorphShape.live, () {
-            Haptics.commit();
+            Haptics.set();
             talk();
           }),
           gap(7),
@@ -692,7 +692,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
                   ? context.words.composerCloseAdd
                   : context.words.composerAdd,
               () {
-                Haptics.select();
+                adding ? Haptics.press() : Haptics.open();
                 widget.panel.value = adding
                     ? ComposerPanel.none
                     : ComposerPanel.add;
@@ -755,7 +755,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
         _voice(context, shape, () {
           switch (shape) {
             case MorphShape.live:
-              Haptics.commit();
+              Haptics.set();
               talking?.call();
             case MorphShape.stop:
               Haptics.press();

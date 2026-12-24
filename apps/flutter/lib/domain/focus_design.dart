@@ -1,6 +1,18 @@
 import 'dart:convert';
 
-enum FocusPreset { pure, night, graphite, paper, sepia, midnight }
+import 'page_theme.dart';
+
+enum FocusPreset {
+  pure((PageTheme.perch, false)),
+  night((PageTheme.perch, false)),
+  graphite((PageTheme.mist, false)),
+  paper((PageTheme.perch, true)),
+  sepia((PageTheme.parchment, true)),
+  midnight((PageTheme.harbor, false));
+
+  const FocusPreset(this.nearest);
+  final (PageTheme, bool) nearest;
+}
 
 enum FocusInk { background, text, accent, guide, progress }
 
@@ -72,6 +84,40 @@ class FocusDesign {
   FocusDesign named(String label) => _copy(name: label.trim());
   FocusDesign withFont(String font) => _copy(family: font);
   FocusDesign reset() => FocusDesign(preset, name: name);
+  FocusDesign guidesOnly() => FocusDesign(
+    FocusPreset.pure,
+    dials: {
+      for (final MapEntry(:key, :value) in _dials.entries)
+        if (key != FocusDial.weight && key != FocusDial.tracking) key: value,
+    },
+    marks: {
+      for (final mark in FocusMark.values)
+        if (enabled(mark) != const FocusDesign(FocusPreset.pure).enabled(mark))
+          mark: enabled(mark),
+    },
+    colors: {FocusInk.accent: ?_colors[FocusInk.accent]},
+  );
+  FocusDesign dressed(FocusDress dress) => _copy(
+    family: family ?? dress.family,
+    dials: {
+      ..._dials,
+      if (dress.bold) FocusDial.weight: FocusDial.weight.max,
+      if (dress.bold) FocusDial.accentWeight: FocusDial.accentWeight.max,
+      if (dress.letters != 0)
+        FocusDial.tracking: (dress.letters * 100).round().clamp(
+          FocusDial.tracking.min,
+          FocusDial.tracking.max,
+        ),
+    },
+    colors: {
+      FocusInk.background: dress.paper,
+      FocusInk.text: dress.ink,
+      FocusInk.accent: _colors[FocusInk.accent] ?? dress.accent,
+    },
+  );
+  bool get guided => enabled(FocusMark.top) || enabled(FocusMark.bottom);
+  FocusDesign guide({required bool on}) =>
+      toggle(FocusMark.top, on).toggle(FocusMark.bottom, on);
   FocusDesign set(FocusDial dial, int value) =>
       _copy(dials: {..._dials, dial: value.clamp(dial.min, dial.max)});
   FocusDesign toggle(FocusMark mark, bool value) =>
@@ -125,6 +171,15 @@ class FocusDesign {
   }
 }
 
+typedef FocusDress = ({
+  int paper,
+  int ink,
+  int accent,
+  String family,
+  bool bold,
+  double letters,
+});
+
 class FocusCollection {
   FocusCollection()
     : _items = [for (final p in FocusPreset.values) FocusDesign(p)];
@@ -132,32 +187,47 @@ class FocusCollection {
   List<FocusDesign> get items => List.unmodifiable(_items);
   int _selected = 0;
   int get selected => _selected;
-  FocusDesign get current => _items[_selected];
+  bool _own = false;
+  bool get own => _own;
+  FocusDesign _shared = const FocusDesign(FocusPreset.pure);
+  FocusDesign get current => _own ? _items[_selected] : _shared;
   int _brightness = 100;
+  bool _everywhere = true;
   int get brightness => _brightness;
-  set brightness(int n) => _brightness = n.clamp(12, 100);
-  void select(int index) =>
-      _selected = RangeError.checkValidIndex(index, _items);
-  void update(FocusDesign design) => _items[_selected] = design;
+  int get pageBrightness => _everywhere ? _brightness : 100;
+  set brightness(int n) {
+    _brightness = n.clamp(12, 100);
+    _everywhere = true;
+  }
+
+  Iterable<FocusDesign> get copies => _items.where((d) => d.name != null);
+
+  void select(int index) {
+    _selected = RangeError.checkValidIndex(index, _items);
+    _own = true;
+  }
+
+  void update(FocusDesign design) =>
+      _own ? _items[_selected] = design : _shared = design;
+
+  void followTheme() {
+    if (!_own) return;
+    _shared = current.guidesOnly();
+    _own = false;
+  }
+
+  FocusDesign dressed(FocusDress dress) =>
+      _own ? current : current.dressed(dress);
+
   bool canName(String value) =>
       value.trim().isNotEmpty &&
       value.trim().length <= 128 &&
       !_items.any((t) => t.name?.toLowerCase() == value.trim().toLowerCase());
-  void duplicate(String name) {
-    if (!canName(name)) throw ArgumentError.value(name);
-    _items.insert(FocusPreset.values.length, current.named(name));
-    _selected = FocusPreset.values.length;
-  }
-
-  void removeCopy() {
-    if (current.name == null) return;
-    final preset = current.preset;
-    _items.removeAt(_selected);
-    _selected = preset.index;
-  }
-
   String encode() => jsonEncode({
     'v': 1,
+    'own': _own,
+    'shared': _shared,
+    'everywhere': _everywhere,
     'themes': _items,
     'active': selected,
     'brightness': brightness,
@@ -169,6 +239,12 @@ class FocusCollection {
       final data = jsonDecode(raw) as Object?;
       if (data is! Map<String, Object?> || data['v'] != 1) return collection;
       if (data['brightness'] case final int n) collection.brightness = n;
+      collection._everywhere =
+          data['everywhere'] != false &&
+          (data.containsKey('everywhere') || collection.brightness == 100);
+      if (FocusDesign.parse(data['shared']) case final shared?) {
+        collection._shared = shared;
+      }
       if (data['themes'] case final List<Object?> themes) {
         for (final (i, item) in themes.indexed) {
           final design = FocusDesign.parse(item);
@@ -185,6 +261,11 @@ class FocusCollection {
           }
         }
       }
+      final chosen = collection._items[collection._selected];
+      collection._own = switch (data['own']) {
+        final bool own => own,
+        _ => chosen.preset != FocusPreset.pure || chosen.adjusted,
+      };
     } on FormatException {
       return FocusCollection();
     }

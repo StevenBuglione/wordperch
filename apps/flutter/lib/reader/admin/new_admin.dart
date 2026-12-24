@@ -81,7 +81,7 @@ class _NewAdminState extends State<NewAdmin> {
       if (!possible) _fromTheTop();
       return;
     }
-    Haptics.commit();
+    Haptics.success();
     toast(
       context,
       result == NewAdminResult.ready

@@ -3,10 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/faded_glass.dart';
+import 'corners/room.dart';
 import 'display_options.dart';
 import 'i18n/language.dart';
 import 'page_room.dart';
-import 'phone_reading_dock.dart';
+
 import 'reading_session.dart';
 
 class CarriedPlace extends StatefulWidget {
@@ -80,14 +81,15 @@ class _CarriedPlaceState extends State<CarriedPlace> {
     final heading =
         30 * (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 1.0);
     final player = widget.r.focus || widget.r.listening;
-    final lightPage = !player && pageInk(widget.r).computeLuminance() < .5;
+    final lightPage =
+        !player && pageInk(context, widget.r).computeLuminance() < .5;
     final tone = lightPage
         ? Tones.paper
         : Tones.of(
             context,
           ).forPhone(increasedContrast: MediaQuery.highContrastOf(context));
     final clear = widget.raised
-        ? PhoneReadingDock.heightWithProgress + dockMargin(edges.bottom) + 10
+        ? CornerRoom.of(context).bottom - edges.bottom + 4
         : showPageProgress(context)
         ? 54.0
         : 14.0;

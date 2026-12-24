@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import 'held_shape.dart' show HeldLift;
 import 'listening_layout.dart';
 import 'portrait_dock.dart';
 
@@ -18,7 +19,10 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
     required this.spread,
     required this.expanded,
     required this.lift,
+    this.held,
   });
+
+  final HeldLift? held;
 
   final ListeningMetrics layout;
   final Size screen;
@@ -61,8 +65,13 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
     final start = rtl ? size.width - 37 : 13.0;
     final left = start + ((size.width - width) / 2 - start) * spread;
     final baseline = y + height + layout.gapY + margin;
-    layoutChild(LiftPart.jacket, BoxConstraints.tight(Size(width, height)));
-    positionChild(LiftPart.jacket, Offset(left, y));
+    final settled = Rect.fromLTWH(left, y, width, height);
+    final jacket = switch (held) {
+      final held? => Rect.lerp(held.jacket, settled, held.carried)!,
+      null => settled,
+    };
+    layoutChild(LiftPart.jacket, BoxConstraints.tight(jacket.size));
+    positionChild(LiftPart.jacket, jacket.topLeft);
     layoutChild(LiftPart.grip, BoxConstraints.tight(const Size(60, 5)));
     final gripY = 8 + (insets.top + 11.5) * lift;
     positionChild(
@@ -85,5 +94,6 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
       old.insets != insets ||
       old.spread != spread ||
       old.expanded != expanded ||
+      old.held != held ||
       old.lift != lift;
 }

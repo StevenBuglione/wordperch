@@ -56,6 +56,13 @@ impl wordperch_intelligence_api::voice::VoiceCalls<wordperch_store::Sqlite, crat
     }
 
     #[inline]
+    fn sketches(
+        loads: wordperch_intelligence_api::voice::pictures::Loads,
+    ) -> std::sync::Arc<dyn wordperch_intelligence_api::voice::pictures::Sketches> {
+        crate::voice::sketches(loads)
+    }
+
+    #[inline]
     fn receipt(
         db: &Connection,
         reader: &str,

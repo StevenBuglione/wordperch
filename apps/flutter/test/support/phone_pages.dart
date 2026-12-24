@@ -38,6 +38,7 @@ import 'package:wordperch_playground/reader/tab_settings.dart';
 import 'package:wordperch_playground/studio/music/replies.dart';
 
 import 'backup_pages.dart';
+import 'front_library.dart';
 import 'lock.dart';
 import 'music.dart';
 import 'phone_tour.dart';
@@ -131,8 +132,17 @@ Future<void> _chooseMusic(PhoneTour tour) async {
   await tour.settle(20);
 }
 
-PhonePage _tabs(String name, List<String> steps, {String state = 'owner'}) =>
-    PhonePage(name, (tour) => tour.steps(steps), state: state);
+PhonePage _tabs(
+  String name,
+  List<String> steps, {
+  String state = 'owner',
+  Map<String, Object> replies = const {},
+}) => PhonePage(
+  name,
+  (tour) => tour.steps(steps),
+  state: state,
+  replies: replies,
+);
 
 const _older = 'All highlights and notes';
 
@@ -299,7 +309,22 @@ final phonePages = <PhonePage>[
     (t) => t.show(const Scaffold(body: HomeOutline(HomeShape()))),
   ),
   _tabs('Library', ['Library']),
-  _tabs('Books', ['Library', 'Books']),
+  _tabs(
+    'A full Library',
+    ['Library'],
+    replies: {'*': FrontServer(FrontServer.shelf(1200)).call},
+  ),
+  _tabs(
+    'A small Library',
+    ['Library'],
+    replies: {'*': FrontServer(FrontServer.shelf(4)).call},
+  ),
+  _tabs(
+    'An empty Library',
+    ['Library'],
+    replies: {'*': FrontServer(const []).call},
+  ),
+  PhonePage('Books', (t) => t.allBooks()),
   _tabs('Search', ['Search']),
   _link('Search results', ['search', 'river']),
   _link('Authors', ['authors']),
@@ -497,17 +522,17 @@ final phonePages = <PhonePage>[
     await t.tapStarting('The old map shows a bridge');
   }),
   PhonePage('The page', (t) => t.visit(['reader', 'test'])),
+  _link('Page contents', ['reader', 'test'], then: ['More', 'Contents']),
   _link(
-    'Page contents',
+    'Themes & Settings',
     ['reader', 'test'],
-    then: ['Reading mode', 'Contents'],
+    then: ['More', 'Themes & Settings'],
   ),
-  _link('Page display', ['reader', 'test'], then: ['More', 'Display']),
   _link('X-Ray', ['reader', 'test'], then: ['More', 'X-Ray']),
   _link(
-    'Page layout',
+    'Customize',
     ['reader', 'test'],
-    then: ['More', 'Display', 'Page layout'],
+    then: ['More', 'Themes & Settings', 'Customize'],
   ),
   _link('Listening', ['reader', 'test'], then: ['Reading mode', 'Listen']),
   _link(
@@ -619,7 +644,6 @@ final phonePages = <PhonePage>[
     'Other reading apps',
   ], _connections),
   _settings('A font', ['Theme & text', 'Your fonts', 'Literata'], _connections),
-  _settings('Focus theme', ['Theme & text', 'Focus theme']),
   _settings('Plugin access', ['Library & downloads', 'Plugin access']),
   _settings('Plugin settings', [
     'Library & downloads',
@@ -658,6 +682,7 @@ final phonePages = <PhonePage>[
   _settings('Help', ['Help']),
   _settings('Contact the admin', ['Help', 'Contact your server’s admin']),
   _settings('Licences', ['Help', 'Licenses']),
+  _settings('A licence', ['Help', 'Licenses', 'JetBrains Mono']),
   PhonePage('Forget a book', (t) => t.prefer(ForgetBook(t.session))),
   PhonePage('Reading log', (t) => t.prefer(ReadingLog(t.session.account))),
   PhonePage('Library accounts', (t) => t.prefer(LibraryConnections(t.session))),

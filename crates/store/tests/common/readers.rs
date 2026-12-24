@@ -17,8 +17,8 @@ use rusqlite::types::Value;
 
 pub(crate) use history::HISTORY;
 
-const ADDED_BOOKS: u64 = 131;
-const FITTED_BOOKS: u64 = 135;
+const ADDED_BOOKS: u64 = 128;
+const FITTED_BOOKS: u64 = 131;
 
 pub(crate) fn facts() -> impl Iterator<Item = &'static Fact> {
     facts::FACTS

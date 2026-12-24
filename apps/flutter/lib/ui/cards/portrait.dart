@@ -167,7 +167,7 @@ class Presence extends StatelessWidget {
             place,
           );
           if (next == chapter) return;
-          Haptics.select();
+          Haptics.selection();
           move(next);
         }
 

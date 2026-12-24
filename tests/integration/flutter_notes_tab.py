@@ -86,8 +86,8 @@ def verify(browser, screens=None):
 
             click(page, "Done")
             click(page, "More")
-            page.get_by_role("button", name="Delete this page").or_(
-                page.get_by_role("menuitem", name="Delete this page")).first.click()
+            page.get_by_role("button", name="Delete page").or_(
+                page.get_by_role("menuitem", name="Delete page")).first.click()
             until(lambda: pages() == [], "The page wasn't deleted")
             click(page, "Undo")
             until(lambda: [p["id"] for p in pages()] == [note], "The deleted page didn't come back")

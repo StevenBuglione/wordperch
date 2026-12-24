@@ -1,9 +1,8 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:uuid/uuid.dart';
 
-import '../../data/notes.dart';
+import '../../data/kept_answers.dart';
 import '../../domain/answer_source.dart';
 import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
@@ -13,6 +12,7 @@ import '../components.dart';
 import '../composer/desk.dart';
 import '../i18n/language.dart';
 import 'doors.dart';
+import 'look.dart';
 
 class KeepAnswer extends StatefulWidget {
   const KeepAnswer(
@@ -38,10 +38,17 @@ class KeepAnswer extends StatefulWidget {
 }
 
 class _KeepAnswerState extends State<KeepAnswer> {
-  Annotation? kept;
   bool busy = false;
 
-  Annotations get notes => widget.desk.session.notes;
+  KeptAnswers get kept => widget.desk.session.keptAnswers;
+  String get book => answeredBook(widget.desk)!;
+  String get body => ChatAttachment.clip(widget.body, KeepAnswer.longest);
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(kept.look(book));
+  }
 
   Future<void> _working(Future<void> Function() run) async {
     if (busy) return;
@@ -55,57 +62,60 @@ class _KeepAnswerState extends State<KeepAnswer> {
     }
   }
 
-  void _tell() => toast(
+  void _tell({VoidCallback? undo}) => toast(
     context,
     context.words.answerKept,
-    action: (label: context.words.voiceUndo, tap: _undo),
+    action: undo == null ? null : (label: context.words.voiceUndo, tap: undo),
   );
 
-  void _undo() => unawaited(
-    _working(() async {
-      final note = kept;
-      if (note == null) return;
-      await notes.remove(note);
-      if (mounted) setState(() => kept = null);
-    }),
-  );
+  Future<void> _undo(String book, String id, String body) => _working(() async {
+    final gone = await kept.undo(book, id, body);
+    if (!gone && mounted) _tell();
+  });
 
   void _keep() {
-    Haptics.select();
-    if (kept != null) return _tell();
+    Haptics.selection();
+    if (kept.of(book, widget.id) != null) return _tell();
     unawaited(
       _working(() async {
+        final (book, id, body) = (this.book, widget.id, this.body);
         final source = widget.source;
-        final note = await notes.add(answeredBook(widget.desk)!, {
+        final answer = await kept.keep(book, id, {
           'href': source.href,
           'start': source.start,
           'end': source.end,
           'quote': source.onPage,
-          'body': ChatAttachment.clip(widget.body, KeepAnswer.longest),
+          'body': body,
           'chapter': ?source.chapter,
-          'id': const Uuid().v5(Namespace.oid.value, 'answer ${widget.id}'),
         });
         if (!mounted) return;
-        setState(() => kept = note);
-        _tell();
+        _tell(
+          undo: answer.made ? () => unawaited(_undo(book, id, body)) : null,
+        );
       }),
     );
   }
 
   @override
-  Widget build(BuildContext context) => Press(
-    kept == null ? context.words.answerKeep : context.words.answerKept,
-    _keep,
-    SizedBox.square(
-      dimension: 44,
-      child: Center(
-        child: WpGlyph(
-          kept == null ? Icons.edit_note : Icons.check,
-          size: 19,
-          color: Tones.of(context).secondary,
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: kept,
+    builder: (context, _) {
+      final saved = kept.of(book, widget.id) != null;
+      return Press(
+        saved ? context.words.answerKept : context.words.answerKeep,
+        _keep,
+        SizedBox.square(
+          dimension: 44,
+          child: Center(
+            child: WpGlyph(
+              saved ? Icons.check : Icons.edit_note,
+              size: glyphBeside(context, 19),
+              color: Tones.of(context).secondary,
+            ),
+          ),
         ),
-      ),
-    ),
-    grow: false,
+        grow: false,
+      );
+    },
   );
 }

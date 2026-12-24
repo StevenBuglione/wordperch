@@ -407,17 +407,22 @@ fn moment(p: &Passage, label: &[u16], quote: &[u16]) -> AskMoment {
 }
 
 fn moment_at(p: &Passage, (from, to): (usize, usize)) -> AskMoment {
-    let quote = search::ellipsis(p.text.get(from..to).unwrap_or_default(), LONGEST_QUOTE);
+    let said = p.text.get(from..to).unwrap_or_default();
+    let cut = claims::fitting(said, LONGEST_QUOTE);
     let start = p.start + int(from);
     let (before, after) = claims::around(&p.text, (from, to));
+    let (quote, after) = match said.split_at_checked(cut) {
+        Some((shown, rest)) if !rest.is_empty() => (claims::left_open(shown), Some(claims::rest_of(rest))),
+        _ => (said.to_vec(), after),
+    };
     AskMoment {
         chapter: p.chapter,
         label: format!("Chapter {}", p.chapter),
         href: p.href.clone(),
         start,
-        end: (start + int(remove_suffix(&quote, "…").len())).min(p.end),
+        end: (start + int(cut)).min(p.end),
         before,
-        after: after.filter(|_| to - from <= LONGEST_QUOTE),
+        after,
         quote: string(&quote),
     }
 }

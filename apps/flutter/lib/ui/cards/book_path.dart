@@ -124,7 +124,7 @@ class _BookPathState extends State<BookPath> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () {
-            Haptics.press();
+            Haptics.selection();
             widget.pick(i);
           },
           child: SizedBox.square(

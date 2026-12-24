@@ -88,7 +88,7 @@ pub(crate) const FACTS: &[Fact] = &[
     },
     Fact {
         name: "covers kept as they are",
-        since: 132,
+        since: 129,
         sql: Sql::Same("SELECT * FROM reader_original_cover ORDER BY 1, 2"),
     },
     Fact {

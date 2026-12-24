@@ -11,6 +11,7 @@ window.addEventListener("message", e => {
 // In the embedded WebKit review the accelerated path produced black JPEG textures.
 // Isolate the fallback here until the real-device graphics qualification.
 const webKit = /AppleWebKit/.test(navigator.userAgent) && !/(Chrome|Chromium|Edg)\//.test(navigator.userAgent);
+window.wordperchWebKit = webKit;
 window.addEventListener("flutter-first-frame", () => document.getElementById("launch")?.remove(), {once: true});
 _flutter.loader.load({config: {canvasKitBaseUrl: "canvaskit/", canvasKitForceCpuOnly: webKit}});
 for (const event of ["pointerdown", "keydown"]) {

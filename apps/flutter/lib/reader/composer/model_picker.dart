@@ -168,7 +168,7 @@ class _PickerState extends State<_Picker> {
   }
 
   void choose(Model model) {
-    Haptics.select();
+    Haptics.set();
     Navigator.pop(context, (model: model, connect: false));
   }
 
@@ -555,7 +555,7 @@ class ThinkingControl extends StatelessWidget {
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () {
-                            Haptics.select();
+                            Haptics.selection();
                             level.value = each;
                           },
                           child: Center(

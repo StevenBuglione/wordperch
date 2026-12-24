@@ -220,6 +220,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     register_re_to_sa(registry);
     register_se_to_sp(registry);
     editions::register(registry);
+    folders::register(registry);
     note_pages::register(registry);
     notebook::register(registry);
     speech::register(registry);
@@ -234,7 +235,6 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
 
 fn register_ac_to_ap(registry: &mut crate::wire::Registry) {
     registry.include::<AcceptSuggestions>();
-    folders::include(registry);
     admin::register_pages(registry);
     registry.include::<AgentActivity>();
     registry.include::<AgentImage>();

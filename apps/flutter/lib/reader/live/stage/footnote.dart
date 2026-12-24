@@ -190,7 +190,7 @@ class StageChoices extends StatelessWidget {
                     child: Press(
                       choice.text,
                       () {
-                        Haptics.select();
+                        Haptics.set();
                         run.touch('answer', choice.id, choice.text);
                       },
                       Padding(
@@ -228,7 +228,7 @@ class DeedChoices extends StatelessWidget {
       child: Press(
         label,
         () {
-          Haptics.select();
+          Haptics.set();
           run.talk.deeds?.answer(yes: yes);
         },
         Padding(
