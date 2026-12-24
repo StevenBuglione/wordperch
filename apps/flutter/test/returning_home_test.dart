@@ -81,17 +81,20 @@ void main() {
 
   testWidgets('it goes away once the reader has read on', (tester) async {
     await card(tester, _after(43), (tour, said, read) async {
+      final session = tester
+          .widget<ReturnCard>(find.byType(ReturnCard))
+          .session;
       ReadingSpot at(int offset) => ReadingSpot(
-        tour.book,
+        tester.widget<ReturnCard>(find.byType(ReturnCard)).book,
         ReadingWay.page,
         23,
         50,
         left: (href: 'h', offset: offset),
       );
-      tour.session.readingSpot.value = at(40);
+      session.readingSpot.value = at(40);
       await tour.settle(5);
       expect(find.text('Six weeks ago'), findsOneWidget);
-      tour.session.readingSpot.value = at(900);
+      session.readingSpot.value = at(900);
       await tour.settle(5);
       expect(find.text('Six weeks ago'), findsNothing);
     });
