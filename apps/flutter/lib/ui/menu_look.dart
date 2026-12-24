@@ -27,6 +27,19 @@ class MenuLook {
   static double widthOf(BuildContext context) =>
       (width * MenuLook.of(context).marks).clamp(width, widest);
 
+  bool get pale => tone == Tones.paper;
+  Color get ink => pale ? Colors.black : tone.ink;
+  Color get quiet => switch (tone) {
+    Tones.paper => const Color(0xff212121),
+    Tones.contrast => tone.secondary,
+    _ => const Color(0xffd2d2d7),
+  };
+  Color danger(BuildContext context) => pale
+      ? const Color(0xff960b0b)
+      : tone != Tones.contrast && MediaQuery.highContrastOf(context)
+      ? const Color(0xffffb3ad)
+      : Theme.of(context).colorScheme.error;
+
   Color get held => switch (tone) {
     Tones.paper => const Color(0x14000000),
     Tones.contrast => const Color(0x4dffffff),

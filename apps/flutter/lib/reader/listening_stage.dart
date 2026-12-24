@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
+import '../ui/floating.dart';
 import 'artwork.dart';
 import 'chat/phone_passage.dart';
 import 'components.dart';
@@ -18,6 +19,7 @@ import 'mode_transition.dart';
 import 'music/dock.dart';
 import 'music/picker.dart';
 import 'page_room.dart';
+import 'passage_shade.dart';
 import 'player_pull.dart';
 import 'reading_dock.dart';
 import 'xray.dart';
@@ -118,16 +120,18 @@ class _ListeningStage extends State<ListeningStage> {
         final gapY = layout.gapY, height = layout.height;
         final question = PhoneQuestionSlot.of(context);
         final mode = widget.status != null || readAlong;
-        Widget controls(double lift) => KeepClear(
-          child: ListeningControls(
-            p,
-            lift: lift,
-            title: widget.book.title,
-            more: cornered ? null : tools,
-            bookmark: widget.bookmark,
-            contents: widget.dock.contents,
-            short: short && !landscape,
-            gapY: gapY,
+        Widget controls(double lift) => FloatingHere(
+          child: KeepClear(
+            child: ListeningControls(
+              p,
+              lift: lift,
+              title: widget.book.title,
+              more: cornered ? null : tools,
+              bookmark: widget.bookmark,
+              contents: widget.dock.contents,
+              short: short && !landscape,
+              gapY: gapY,
+            ),
           ),
         );
         final route = ModalRoute.of(context);
@@ -224,6 +228,8 @@ class _ListeningStage extends State<ListeningStage> {
               );
         return Stack(
           children: [
+            if (cornered)
+              Positioned.fill(child: PassageShade(p.r, shown: mode)),
             Positioned.fill(
               child: ListeningLayout(
                 body: body,

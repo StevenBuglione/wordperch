@@ -1,0 +1,209 @@
+# [derive (Debug , Clone , Copy , PartialEq , Eq , Hash)] pub enum Problem { SignedOut , Account , Cancelled , Unavailable , Failed , SignInFailed , SignInCodeFormat , SignInSetting , Unsupported , Credit , OutcomeUnknown , Quota , NotAllowed , }
+# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum AccountStatus { SignedOut , Connected , OtherAccount , }
+# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Disconnection { Removed , Unconfirmed , }
+# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Surface { Web , Phone , Tablet , Desktop , Tv , }
+# [derive (Debug , Clone , PartialEq , Eq)] pub struct Capability { pub task : & 'static str , pub prose : bool , }
+# [derive (Debug , Clone , PartialEq , Eq)] pub struct Declaration { pub id : Text , pub label : Text , pub recipient : Text , pub payer : Text , pub tasks : Vec < Capability > , pub cost : Text , pub data_handling : Text , pub monogram : Option < Text > , pub via : Option < Text > , }
+# [derive (Debug , Clone , PartialEq , Eq)] pub struct Failure { pub problem : Problem , pub detail : Option < String > , }
+accounts::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Answer { Waiting , Given (bool) , Passed (bool) , Elsewhere , }
+accounts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Asked { pub version : String , pub vendor : String , pub points : Vec < String > , pub links : Vec < (String , String) > , pub label : String , pub about : String , pub reach : String , pub answer : Answer , }
+accounts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct OwnerVoice { pub id : String , pub name : String , pub vendor : String , pub reason : String , pub points : Vec < String > , pub version : String , pub reader : Option < String > , }
+accounts::impl < D : Db , P : Hosts < D > >Entry < D , P > : Clone
+accounts::impl < D : Db , P : Hosts < D > >Entry < D , P > : std :: fmt :: Debug
+accounts::impl < D : Db , P : Hosts < D > >Entry < D , P >::fn clone (& self) -> Self
+accounts::impl < D : Db , P : Hosts < D > >Entry < D , P >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+accounts::pub struct Entry < D : Db , P : Hosts < D > > { pub id : Text , pub label : Text , pub domain : Text , pub connections : Arc < P :: ReaderProviders > , pub method : & 'static str , pub slot : Option < wordperch_accounts_api :: vault :: Slot > , pub not_for : NotForFn , pub harness : Option < Text > , pub cost : Option < Text > , pub data_handling : Option < Text > , }
+accounts::pub type NotForFn = Arc < dyn Fn (& str) -> Option < & 'static str > + Send + Sync > ;
+accounts::trait Accounts< D : Db , P : Hosts < D > >
+accounts::trait Accounts< D : Db , P : Hosts < D > >::fn allow_owner_voice (& self , id : & str , reader : & str , agreed : & str) -> Result < () , D :: Failure >
+accounts::trait Accounts< D : Db , P : Hosts < D > >::fn answer_question (& self , id : & str , reader : & str , owner : bool , version : & str , choice : bool ,) -> Result < () , D :: Failure >
+accounts::trait Accounts< D : Db , P : Hosts < D > >::fn end_owner_voice (& self , id : & str) -> Result < () , D :: Failure >
+accounts::trait Accounts< D : Db , P : Hosts < D > >::fn entries (& self) -> Result < Vec < Entry < D , P > > , D :: Failure >
+accounts::trait Accounts< D : Db , P : Hosts < D > >::fn get (& self , id : & str) -> Result < Entry < D , P > , D :: Failure >
+accounts::trait Accounts< D : Db , P : Hosts < D > >::fn owner_voices (& self) -> Result < Vec < OwnerVoice > , D :: Failure >
+accounts::trait Accounts< D : Db , P : Hosts < D > >::fn question (& self , id : & str , reader : & str , owner : bool) -> Result < Option < Asked > , D :: Failure >
+accounts::trait Accounts< D : Db , P : Hosts < D > >::fn routes (& self) -> Result < Vec < Arc < P :: AccountRoute > > , D :: Failure >
+accounts::trait Accounts< D : Db , P : Hosts < D > >::fn voices (& self) -> impl Future < Output = Vec < Arc < dyn VoiceAgent > > > + Send
+accounts::trait Accounts< D : Db , P : Hosts < D > >::fn waiting_owner_voices (& self , reader : & str , owns : bool ,) -> impl Future < Output = Result < Vec < OwnerVoice > , D :: Failure > > + Send
+catalog::# [derive (Debug , Clone , PartialEq , Eq)] # [expect (clippy :: struct_excessive_bools , reason = "the model's features, as the menu lists them")] pub struct Model { pub id : String , pub label : String , pub hint : Option < String > , pub description : Option < String > , pub context : Option < i32 > , pub reasoning : bool , pub tools : bool , pub vision : bool , pub free : bool , pub price : Option < String > , pub section : Option < String > , }
+catalog::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ModelOption { pub id : String , pub label : String , pub service : String , pub destination : String , pub tasks : Vec < String > , pub status : String , pub billing : String , }
+catalog::const CHATGPT_CHOOSES: & str
+catalog::fn account_of (charge : & str) -> & 'static str
+catalog::fn on_plan (charge : & str) -> bool
+catalog::fn shown (model : & str) -> & str
+catalog::impl Model::fn named (id : & str , label : & str , free : bool , section : Option < & str >) -> Self
+catalog::pub type Fetch = Box < dyn Fn () -> Pin < Box < dyn Future < Output = Option < String > > + Send > > + Send + Sync > ;
+codes::fn code (provider : & str , suffix : & str) -> & 'static str
+codes::fn neutral (code : & str) -> Option < & 'static str >
+codes::fn suffix (code : & str) -> Option < & 'static str >
+codex::# [derive (Debug , Clone , Copy)] pub struct Times { pub prompt : Duration , pub sign_in : Duration , pub run : Duration , pub disconnect : Duration , pub unused : Duration , }
+codex::impl Times : Default
+codex::impl Times::fn default () -> Self
+codex::trait CodexProvider< D : Db , P : Hosts < D > >
+codex::trait CodexProvider< D : Db , P : Hosts < D > >::fn models (& self , reader : & str) -> Vec < (String , String) >
+codex::trait CodexProvider< D : Db , P : Hosts < D > >::fn status < 'a > (& 'a self , reader : & 'a str ,) -> impl Future < Output = Result < crate :: AccountStatus , crate :: Failure > > + Send + 'a
+const OWNER_PAYS: & str
+const READER_PAYS: & str
+contract::# [derive (Debug)] pub struct Bench { declaration : Declaration , answer : Result < TaskResult , Failure > , }
+contract::async fn a_handoff_is_redeemed_once_by_its_own_reader < D , P > (connect : Connect < D , P >) -> Result < () , String > where D : Db , P : Hosts < D > , D :: Failure : Debug ,
+contract::async fn a_provider_that_signed_the_reader_out_shows_signed_out < D , P > (connect : Connect < D , P >) -> Result < () , String > where D : Db , P : Hosts < D > , D :: Failure : Debug ,
+contract::async fn a_receipt_is_settled_as_the_task_ended < D , P > (connect : Connect < D , P >) -> Result < () , String > where D : Db , P : Hosts < D > , D :: Failure : Debug ,
+contract::async fn a_sign_in_belongs_to_the_reader_who_began_it < D , P > (connect : Connect < D , P >) -> Result < () , String > where D : Db , P : Hosts < D > , D :: Failure : Debug ,
+contract::async fn a_television_never_signs_in < D , P > (connect : Connect < D , P >) -> Result < () , String > where D : Db , P : Hosts < D > , D :: Failure : Debug ,
+contract::impl < D : Db >Kept : Receipt < D >
+contract::impl < D : Db >Kept::fn ceiling (& self) -> Option < i64 >
+contract::impl < D : Db >Kept::fn reference (& self , _id : & str)
+contract::impl < D : Db >Kept::fn sending (& self) -> Pin < Box < dyn Future < Output = Result < () , D :: Failure > > + Send + '_ > >
+contract::impl < D : Db >Kept::fn settle (& self , outcome : Outcome)
+contract::impl Bench : AccountProvider
+contract::impl Bench::fn begin_sign_in < 'a > (& 'a self , _reader : & 'a str) -> BoxFuture < 'a , Result < Box < dyn SignIn > , Failure > >
+contract::impl Bench::fn declaration (& self) -> & Declaration
+contract::impl Bench::fn disconnect < 'a > (& 'a self , _reader : & 'a str) -> BoxFuture < 'a , Result < Disconnection , Failure > >
+contract::impl Bench::fn run (& self , _request : TaskRequest) -> BoxFuture < '_ , Result < TaskResult , Failure > >
+contract::impl Bench::fn status < 'a > (& 'a self , _reader : & 'a str) -> BoxFuture < 'a , Result < AccountStatus , Failure > >
+contract::impl Flow : SignIn
+contract::impl Flow::fn authorize_url (& self) -> & 'static str
+contract::impl Flow::fn cancel (& self)
+contract::impl Flow::fn domain (& self) -> & 'static str
+contract::impl Flow::fn prepare (& self , pasted : & str) -> Result < String , Failure >
+contract::impl Flow::fn submit (& self , _code : String) -> BoxFuture < '_ , Result < AccountStatus , Failure > >
+contract::pub type Connect < D , P > = fn (Arc < dyn AccountProvider >) -> < P as Hosts < D > > :: ReaderProviders ;
+gate::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Usage { pub input_units : Option < i64 > , pub output_units : Option < i64 > , pub cost : Option < i64 > , pub currency : Option < String > , pub estimated : bool , pub reference : Option < String > , pub model : Option < String > , }
+gate::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct TaskProvider { pub id : String , # [serde (deserialize_with = "known_label")] pub label : String , pub monogram : String , # [serde (default)] pub account : Option < String > , # [serde (default , deserialize_with = "known_model")] pub model : Option < String > , # [serde (default , deserialize_with = "known_carrier")] pub via : Option < String > , # [serde (default)] pub free : bool , }
+gate::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Outcome { Finished (Usage) , Rejected (Usage) , Reconciled (Usage) , Refused , Unsent , Unknown , }
+gate::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Route { pub id : String , pub charge : String , pub paid : bool , pub free_terms : bool , pub provider : TaskProvider , pub recipient : String , }
+gate::trait Account< D : Db >
+gate::trait Account< D : Db >::fn run < 'a > (& 'a self , reader : & 'a str , request : TaskRequest , receipt : & 'a dyn Receipt < D > ,) -> Pin < Box < dyn Future < Output = Result < TaskResult , D :: Failure > > + Send + 'a > >
+gate::trait Receipt< D : Db >
+gate::trait Receipt< D : Db >::fn ceiling (& self) -> Option < i64 >
+gate::trait Receipt< D : Db >::fn reference (& self , id : & str)
+gate::trait Receipt< D : Db >::fn sending (& self) -> Pin < Box < dyn Future < Output = Result < () , D :: Failure > > + Send + '_ > >
+gate::trait Receipt< D : Db >::fn settle (& self , outcome : Outcome)
+impl AccountStatus::const fn wire (self) -> & 'static str
+impl Declaration::fn task_names (& self) -> Vec < String >
+impl Failure : std :: error :: Error
+impl Failure : std :: fmt :: Display
+impl Failure::const fn new (problem : Problem) -> Self
+impl Failure::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+impl Failure::fn with (problem : Problem , detail : impl Into < String >) -> Self
+impl Problem::const fn refusal (self) -> bool
+impl Problem::const fn wire (self) -> & 'static str
+impl Surface::fn of (header : Option < & str >) -> Self
+macro providers_contract
+pub type BoxFuture < 'a , T > = Pin < Box < dyn Future < Output = T > + Send + 'a > > ;
+pub type Text = Cow < 'static , str > ;
+pub use codes :: code ;
+readers::# [derive (Clone , PartialEq , Eq)] pub struct Pending { pub id : String , pub authorize_url : String , pub domain : String , pub expires_at : i64 , pub user_code : Option < String > , }
+readers::# [derive (Clone , PartialEq , Eq)] pub struct QrReference { pub reference : String , pub expires_at : i64 , }
+readers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Agreement { NotGiven , Outdated , Given , }
+readers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Disclosure { pub version : String , pub adults_only : bool , pub points : Vec < String > , pub manage : Option < String > , }
+readers::impl Pending : std :: fmt :: Debug
+readers::impl Pending::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+readers::impl QrReference : std :: fmt :: Debug
+readers::impl QrReference::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn agree (& self , reader : & str , version : & str , adult : bool) -> Result < () , D :: Failure >
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn agreement (& self , reader : & str) -> Result < Agreement , D :: Failure >
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn begin (& self , reader : & str , surface : Surface) -> impl Future < Output = Result < Pending , D :: Failure > > + Send
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn cancel (& self , reader : & str)
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn cancel_sign_in (& self , reader : & str , flow : & str)
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn complete (& self , reader : & str , surface : Surface , flow : & str , code : & str ,) -> impl Future < Output = Result < AccountStatus , D :: Failure > > + Send
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn declaration (& self) -> & Declaration
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn disclosure (& self) -> Option < & Disclosure >
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn disconnect (& self , reader : & str) -> impl Future < Output = Result < bool , D :: Failure > > + Send
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn handoff (& self , reader : & str , surface : Surface) -> Result < QrReference , D :: Failure >
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn progress (& self , reader : & str , flow : & str) -> & 'static str
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn redeem (& self , reader : & str , surface : Surface , reference : & str ,) -> impl Future < Output = Result < Pending , D :: Failure > > + Send
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn run (& self , reader : & str , request : TaskRequest , receipt : & dyn Receipt < D > ,) -> impl Future < Output = Result < TaskResult , D :: Failure > > + Send
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn status (& self , reader : & str) -> impl Future < Output = Result < AccountStatus , D :: Failure > > + Send
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn usage (& self , reader : & str , reference : & str) -> impl Future < Output = Option < Usage > > + Send
+routes::const ACCOUNT_PREFIX: & str
+routes::trait AccountRoute< D : Db , P : Hosts < D > >
+routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn accepts (& self , reader : & str , model : & str) -> bool
+routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn choice_id (& self) -> String
+routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn chooses_model (& self) -> bool
+routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn connections (& self) -> & Arc < P :: ReaderProviders >
+routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn declaration (& self) -> & Declaration
+routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn entry (& self) -> & crate :: accounts :: Entry < D , P >
+routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn free (& self) -> bool
+routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn gate (& self , reader : & str , model : & str) -> gate :: Route
+routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn id (& self) -> & str
+routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn learn_models (& self , reader : & str) -> impl Future < Output = () > + Send
+routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn model (& self) -> & str
+routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn models (& self , reader : & str) -> Vec < Model >
+routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn option (& self , state : & str) -> ModelOption
+routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn provider (& self , reader : & str , model : & str) -> TaskProvider
+routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn run (& self , reader : & str , request : TaskRequest , receipt : & dyn Receipt < D > ,) -> impl Future < Output = Result < TaskResult , D :: Failure > > + Send
+routes::trait AccountRoute< D : Db , P : Hosts < D > >::fn tasks (& self) -> Vec < String >
+task::# [derive (Clone)] pub struct TaskRequest { pub reader : String , pub task : String , pub passages : Vec < String > , pub language : String , pub model : Option < String > , pub locator : Option < String > , pub question : Option < String > , pub earlier : Vec < Turn > , pub left_out : usize , pub about : Option < String > , pub known : Option < String > , pub book : Option < String > , pub thread : Option < String > , pub turn : String , pub tools : Vec < String > , pub subject : Option < String > , pub word : Option < String > , pub translate_to : Option < String > , pub study : Option < StudySpec > , pub written : Option < Written > , pub max_cost : Option < i64 > , pub prose : bool , pub aloud : Option < Aloud > , pub on_reference : TextFn , pub on_text : TextFn , pub on_reasoning : ReasoningFn , pub on_tool : ToolFn , pub progress : Option < ProgressFn > , }
+task::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum AnswerForm { SummarySources , TrailSummary , Recall , Compare , TrailPractice , SourcesPractice , }
+task::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Draft { Explanation { meaning : String , evidence : String , } , Question { question : String , quote : String , } , Summary { summary : String , quote : String , } , Answer { title : String , subtitle : String , facts : Vec < String > , because : String , citations : Vec < Citation > , follow_ups : Vec < String > , form : Option < AnswerForm > , } , Entity { name : String , role : String , description : String , facts : Vec < String > , citations : Vec < Citation > , } , Definition { part_of_speech : String , definition : String , translation : String , sentence : String , } , StudySet (Vec < StudyItem >) , Data (Value) , Prose { text : String , reasoning : String , } , }
+task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Citation { pub passage : i64 , pub label : String , }
+task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct StudyItem { pub passage : i64 , pub kind : String , pub point : String , pub prompt : String , pub quote : String , }
+task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct StudySpec { pub mode : String , pub count : i32 , pub lens : Option < String > , pub depth : Option < String > , pub focus : Vec < String > , }
+task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct TaskResult { pub draft : Draft , pub usage : Usage , }
+task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Turn { pub by_reader : bool , pub model : Option < String > , pub text : String , }
+task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Written { pub name : & 'static str , pub instructions : String , pub prompt : String , pub schema : Value , pub budget : i64 , }
+task::# [derive (Debug , Clone)] pub struct Aloud { pub guide : String , pub tools : Arc < dyn wordperch_voice_api :: LiveTools > , }
+task::const KNOWN: & str
+task::fn check (request : & TaskRequest , draft : Draft) -> Result < Draft , Failure >
+task::impl Aloud : Eq
+task::impl Aloud : PartialEq
+task::impl Aloud::fn eq (& self , other : & Self) -> bool
+task::impl TaskRequest : std :: fmt :: Debug
+task::impl TaskRequest::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+task::impl TaskRequest::fn new (reader : & str , task : & str , passages : Vec < String >) -> Self
+task::impl TaskRequest::fn patience (& self , own : Duration) -> Duration
+task::impl TaskRequest::fn turn (& self) -> ToolTurn
+task::pub type ProgressFn = Arc < dyn Fn (& Draft) + Send + Sync > ;
+task::pub type ReasoningFn = Arc < dyn Fn (& str , bool) + Send + Sync > ;
+task::pub type TextFn = Arc < dyn Fn (& str) + Send + Sync > ;
+trait AccountProvider
+trait AccountProvider::fn begin_sign_in < 'a > (& 'a self , reader : & 'a str) -> BoxFuture < 'a , Result < Box < dyn SignIn > , Failure > >
+trait AccountProvider::fn declaration (& self) -> & Declaration
+trait AccountProvider::fn disconnect < 'a > (& 'a self , reader : & 'a str) -> BoxFuture < 'a , Result < Disconnection , Failure > >
+trait AccountProvider::fn run (& self , request : task :: TaskRequest) -> BoxFuture < '_ , Result < task :: TaskResult , Failure > >
+trait AccountProvider::fn status < 'a > (& 'a self , reader : & 'a str) -> BoxFuture < 'a , Result < AccountStatus , Failure > >
+trait AccountProvider::fn usage < 'a > (& 'a self , _reader : & 'a str , _reference : & 'a str ,) -> BoxFuture < 'a , Result < Option < gate :: Usage > , Failure > >
+trait Hosts< D : Db >
+trait Hosts< D : Db >::type type AccountRoute : routes :: AccountRoute < D , Self > + gate :: Account < D > ;
+trait Hosts< D : Db >::type type Accounts : accounts :: Accounts < D , Self > ;
+trait Hosts< D : Db >::type type CodexProvider : codex :: CodexProvider < D , Self > ;
+trait Hosts< D : Db >::type type ReaderProviders : readers :: ReaderProviders < D , Self > ;
+trait SignIn
+trait SignIn::fn authorize_url (& self) -> & str
+trait SignIn::fn cancel (& self)
+trait SignIn::fn domain (& self) -> & str
+trait SignIn::fn finished (& self) -> Option < bool >
+trait SignIn::fn prepare (& self , pasted : & str) -> Result < String , Failure >
+trait SignIn::fn submit (& self , code : String) -> BoxFuture < '_ , Result < AccountStatus , Failure > >
+trait SignIn::fn user_code (& self) -> Option < & str >
+turns::# [derive (Clone , Default , PartialEq , Eq)] pub struct Opened { pub token : String , pub names : Vec < String > , }
+turns::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq , Hash)] pub enum ToolState { # [default] Running , Done , Failed , Refused , }
+turns::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Limit { Steps , Text , }
+turns::# [derive (Debug , Clone , Default)] pub struct Turn { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub id : String , pub live : Option < Arc < dyn LiveTools > > , pub passage : Option < String > , pub spoken : bool , pub bare : bool , pub result_bytes : Option < u32 > , }
+turns::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct ToolCall { pub call_id : String , pub tool : String , pub label : String , # [serde (default)] pub input : String , # [serde (default)] pub state : ToolState , # [serde (default)] pub result : Option < String > , # [serde (default)] pub count : Option < i32 > , # [serde (default)] pub chars : Option < i32 > , # [serde (default)] pub seconds : Option < i32 > , }
+turns::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Used { pub call : ToolCall , pub spent : Option < Limit > , }
+turns::const SERVER: & str
+turns::const TURN_SECONDS: u64
+turns::fn one_line (text : & str , max : usize) -> String
+turns::fn short (call : ToolCall) -> ToolCall
+turns::impl < 'de >ToolState : Deserialize < 'de >
+turns::impl < 'de >ToolState::fn deserialize < D : serde :: Deserializer < 'de > > (from : D) -> Result < Self , D :: Error >
+turns::impl Opened : std :: fmt :: Debug
+turns::impl Opened::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+turns::impl ToolState::const fn as_str (self) -> & 'static str
+turns::impl ToolState::fn parse (text : & str) -> Option < Self >
+turns::impl Value : From < ToolState >
+turns::impl Value::fn from (value : ToolState) -> Self
+turns::pub type ToolFn = Arc < dyn Fn (Used) + Send + Sync > ;
+turns::trait Turns
+turns::trait Turns::fn answer (& self , authorization : String , body : String) -> BoxFuture < 'static , (u16 , String) >
+turns::trait Turns::fn close (& self , token : & str)
+turns::trait Turns::fn open (& self , turn : Turn , used : ToolFn) -> Opened
+turns::trait Turns::fn renew (& self , token : & str)
+why::fn form (line : & str) -> String
+why::fn note (failure : & Failure)
+why::fn supply (trace : & Trace , detail : Option < & str >)
+why::fn warn_of_the_image (program : & str , detail : Option < & str >)
+why::fn why (failure : & Failure) -> Why

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/domain/glass_tone.dart';
 import 'package:wordperch_playground/domain/menu_drop.dart';
 import 'package:wordperch_playground/ui/glass_menu.dart';
 import 'package:wordperch_playground/ui/menu_hold.dart';
@@ -121,6 +122,73 @@ void main() {
     expect(talk.top, ask.bottom);
     expect(ask.height, greaterThan(_appleRow));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('words of a light menu stay readable over a dark cover', (
+    tester,
+  ) async {
+    late Color danger, ink, quiet;
+    await tester.pumpWidget(
+      ToneScope(
+        Tones.paper,
+        child: Builder(
+          builder: (context) {
+            final look = MenuLook.of(context);
+            danger = Tones.paint(context, look.danger(context));
+            ink = Tones.paint(context, look.ink);
+            quiet = Tones.paint(context, look.quiet);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    double on(GlassTone glass, double page, Color words) {
+      final grey = glass.over(page);
+      final under = Color.from(alpha: 1, red: grey, green: grey, blue: grey);
+      return (under.computeLuminance() + .05) /
+          (words.computeLuminance() + .05);
+    }
+
+    for (final glass in [GlassTone.largeDay, GlassTone.largeContrastDay]) {
+      for (var page = 0.0; page <= 1; page += .05) {
+        expect(on(glass, page, ink), greaterThan(5.8));
+        expect(on(glass, page, quiet), greaterThan(4.5));
+      }
+    }
+    expect(on(GlassTone.largeContrastDay, 0, danger), greaterThan(4.5));
+    expect(on(GlassTone.largeDay, .4, danger), greaterThan(4.5));
+  });
+
+  testWidgets('a dark menu with Increase Contrast has a red that reads', (
+    tester,
+  ) async {
+    late Color danger, quiet;
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(highContrast: true),
+        child: ToneScope(
+          Tones.phoneDark,
+          child: Builder(
+            builder: (context) {
+              final look = MenuLook.of(context);
+              danger = Tones.paint(context, look.danger(context));
+              quiet = Tones.paint(context, look.quiet);
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
+    for (var page = 0.0; page <= 1; page += .05) {
+      final grey = GlassTone.largeContrastNight.over(page);
+      final under = Color.from(alpha: 1, red: grey, green: grey, blue: grey);
+      for (final ink in [danger, quiet]) {
+        expect(
+          (ink.computeLuminance() + .05) / (under.computeLuminance() + .05),
+          greaterThan(4.5),
+        );
+      }
+    }
   });
 
   testWidgets('one held fill serves every row', (tester) async {

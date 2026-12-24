@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
@@ -245,6 +248,17 @@ void toast(BuildContext context, String label, {NoticeAction? action}) {
             : SnackBarAction(label: action.label, onPressed: action.tap),
       ),
     );
+}
+
+void toastUnseen(BuildContext context, String label) {
+  if (!displayOf(context).mobile) return toast(context, label);
+  unawaited(
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      label,
+      Directionality.of(context),
+    ),
+  );
 }
 
 class DetailHeading extends InheritedWidget {

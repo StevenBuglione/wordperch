@@ -29,7 +29,7 @@ class PageTurner extends StatefulWidget {
   final TurnSheet here;
   final TurnSheet? Function({required bool next}) beside;
   final bool Function({required bool next}) more;
-  final Future<void> Function({required bool next}) commit;
+  final Future<void> Function({required bool next, TurnSheet? to}) commit;
   final PageTurn style;
   final Color paper;
   final bool enabled, mirrored;
@@ -47,6 +47,8 @@ class PageTurnerState extends State<PageTurner> with TickerProviderStateMixin {
     value: 1,
   );
   TurnSheet? _next, _back, _left;
+  Timer? _calmer;
+  bool _skipping = false;
   bool _calm = true, _held = false, _asked = false;
   int _toward = 0;
   double _caught = 0, _grip = .72, _width = 1;
@@ -71,6 +73,7 @@ class PageTurnerState extends State<PageTurner> with TickerProviderStateMixin {
     final old = oldWidget;
     if (widget.style == PageTurn.curl) PageCurl.paper.prepare();
     if (old.here.id == widget.here.id) return;
+    if (_skipping) return _skipped();
     final speed = _at.isAnimating ? _at.velocity : 0.0, at = _at.value;
     if (widget.here.id == _next?.id) {
       _arrive(old.here, at - 1, speed, next: true);
@@ -119,16 +122,22 @@ class PageTurnerState extends State<PageTurner> with TickerProviderStateMixin {
     });
   }
 
-  void turn({required bool next}) {
-    if (_asked) return;
-    if (!widget.more(next: next)) {
-      Haptics.limit();
-      return;
-    }
-    setState(_need);
-    widget.started?.call();
-    _grip = .72;
-    _go(next ? 1 : -1);
+  int skip() {
+    final pending = _toward;
+    _calmer?.cancel();
+    _held = _asked = _calm = false;
+    _skipping = true;
+    _toward = 0;
+    _at.value = 0;
+    return pending;
+  }
+
+  void _skipped() {
+    _skipping = false;
+    _next = _back = _left = null;
+    _calmer = Timer(const Duration(milliseconds: 200), () {
+      if (!_held && !_at.isAnimating) setState(() => _calm = true);
+    });
   }
 
   void _go(int to, [double speed = 0]) {
@@ -147,7 +156,7 @@ class PageTurnerState extends State<PageTurner> with TickerProviderStateMixin {
 
   Future<void> _commit({required bool next}) async {
     final id = widget.here.id;
-    await widget.commit(next: next);
+    await widget.commit(next: next, to: next ? _next : _back);
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted || widget.here.id != id) return;
     _asked = false;
@@ -155,8 +164,8 @@ class PageTurnerState extends State<PageTurner> with TickerProviderStateMixin {
   }
 
   void _need() {
-    _next ??= widget.beside(next: true);
-    _back ??= widget.beside(next: false);
+    if (_next == null || _at.value <= 0) _next = widget.beside(next: true);
+    if (_back == null || _at.value >= 0) _back = widget.beside(next: false);
   }
 
   double _reach(double at) => _style != PageTurn.curl
@@ -166,6 +175,7 @@ class PageTurnerState extends State<PageTurner> with TickerProviderStateMixin {
   void _down(DragDownDetails details) {
     if (_asked) return;
     _held = true;
+    _skipping = false;
     _caught = _at.value;
     _at.stop();
   }
@@ -220,6 +230,7 @@ class PageTurnerState extends State<PageTurner> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _calmer?.cancel();
     _at.dispose();
     _dissolve.dispose();
     super.dispose();

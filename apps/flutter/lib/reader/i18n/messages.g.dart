@@ -1936,7 +1936,7 @@ class ReaderStrings {
   String get foldersReading => _language == 'es' ? "Leyendo los archivos" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ ţĥé ƒîļéš ŏñé ţ⟧" : "Reading the files";
   String foldersReadingSome(Object? v1, Object? v2) => _language == 'es' ? "Leyendo $v1 de $v2 archivos" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ $v1 öƒ $v2 ƒîļéš ŏñé ţ⟧" : "Reading $v1 of $v2 files";
   String foldersReady(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 archivo" : "$v1 archivos") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 ƒîļé ŏñ⟧" : "⟦$v1 ƒîļéš ŏñ⟧") : (count == 1 ? "$v1 file" : "$v1 files");
-  String get foldersRemove => _language == 'es' ? "Quitar esta carpeta" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé ţĥîš ƒöļđéŕ ŏñé ţ⟧" : "Remove this folder";
+  String get foldersRemove => _language == 'es' ? "Quitar carpeta" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé ƒöļđéŕ ŏñé⟧" : "Remove folder";
   String get foldersRemoveNote => _language == 'es' ? "Los archivos se quedan donde están. WordPerch solo deja de usarlos." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ƒîļéš šţåý ŵĥéŕé ţĥéý åŕé. ŴöŕđÞéŕçĥ ĵûšţ šţöþš ûšîñĝ ţĥéɱ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "The files stay where they are. WordPerch just stops using them.";
   String foldersRemoveQuestion(Object? v1) => _language == 'es' ? "¿Quitar $v1?" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé $v1? ŏñ⟧" : "Remove $v1?";
   String get foldersTooLarge => _language == 'es' ? "Hay demasiados archivos en esta carpeta" : kDebugMode && _language == 'en-XA' ? "⟦Ţöö ɱåñý ƒîļéš îñ ţĥîš ƒöļđéŕ ŏñé ţŵŏ ţ⟧" : "Too many files in this folder";
@@ -3570,8 +3570,8 @@ class ReaderStrings {
   String get pagesChangedBelow => _language == 'es' ? "Cambiado abajo" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåñĝéđ ƀéļöŵ ŏñé⟧" : "Changed below";
   String get pagesClosed => _language == 'es' ? "El resto sigue cerrado hasta que llegues" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ŕéšţ šţåýš çļöšéđ ûñţîļ ýöû ĝéţ ţĥéŕé ŏñé ţŵŏ ţĥŕé⟧" : "The rest stays closed until you get there";
   String get pagesCrowded => _language == 'es' ? "Tu cuaderno está lleno. Tus palabras están guardadas en este teléfono. Borra páginas que no necesites e inténtalo de nuevo." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ñöţéƀööķ îš ƒûļļ. Ýöûŕ ŵöŕđš åŕé ķéþţ öñ ţĥîš þĥöñé. Đéļéţé þåĝéš ýöû đöñ’ţ ñééđ, ţĥéñ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋ⟧" : "Your notebook is full. Your words are kept on this phone. Delete pages you don’t need, then try again.";
-  String get pagesDeleteLine => _language == 'es' ? "Eliminar esta línea" : kDebugMode && _language == 'en-XA' ? "⟦Đéļéţé ţĥîš ļîñé ŏñé ţ⟧" : "Delete this line";
-  String get pagesDeletePage => _language == 'es' ? "Eliminar esta página" : kDebugMode && _language == 'en-XA' ? "⟦Đéļéţé ţĥîš þåĝé ŏñé ţ⟧" : "Delete this page";
+  String get pagesDeleteLine => _language == 'es' ? "Eliminar línea" : kDebugMode && _language == 'en-XA' ? "⟦Đéļéţé ļîñé ŏñé⟧" : "Delete line";
+  String get pagesDeletePage => _language == 'es' ? "Eliminar página" : kDebugMode && _language == 'en-XA' ? "⟦Đéļéţé þåĝé ŏñé⟧" : "Delete page";
   String get pagesEmptyBody => _language == 'es' ? "Resalta una línea, escribe una nota o pregunta sobre un libro. Cada libro tendrá aquí su propio diario. No hay nada que configurar." : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţ å ļîñé, ŵŕîţé å ñöţé öŕ åšķ åƀöûţ å ƀööķ. Éåçĥ ƀööķ ĝéţš îţš öŵñ ĵöûŕñåļ ĥéŕé. Ţĥéŕé’š ñöţĥîñĝ ţö šéţ ûþ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ⟧" : "Highlight a line, write a note or ask about a book. Each book gets its own journal here. There’s nothing to set up.";
   String get pagesEmptyRead => _language == 'es' ? "Elegir un libro" : kDebugMode && _language == 'en-XA' ? "⟦Çĥööšé å ƀööķ ŏñé⟧" : "Choose a book";
   String get pagesEmptyTitle => _language == 'es' ? "Tu cuaderno empieza al leer" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ñöţéƀööķ šţåŕţš åš ýöû ŕéåđ ŏñé ţŵŏ ţĥ⟧" : "Your notebook starts as you read";
@@ -3823,6 +3823,7 @@ class ReaderStrings {
   String readerChapterLineMinutesLeft(Object? v1, Object? v2) => _language == 'es' ? "Capítulo $v1 % · Quedan $v2 min" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ $v1% · $v2 ɱîñ ļéƒţ ŏñé ţŵ⟧" : "Chapter $v1% · $v2 min left";
   String readerChapterLineUnderAMinute(Object? v1) => _language == 'es' ? "Capítulo $v1 % · Queda menos de un minuto" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ $v1% · Ûñđéŕ å ɱîñûţé ļéƒţ ŏñé ţŵŏ ţ⟧" : "Chapter $v1% · Under a minute left";
   String get readerChapterLookBack => _language == 'es' ? "Repasar" : kDebugMode && _language == 'en-XA' ? "⟦Ļööķ ƀåçķ ŏñé⟧" : "Look back";
+  String readerChapterNamed(Object? v1, Object? v2) => _language == 'es' ? "Capítulo $v1, $v2" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ $v1, $v2 ŏñé⟧" : "Chapter $v1, $v2";
   String get readerChapterNext => _language == 'es' ? "Capítulo siguiente" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ çĥåþţéŕ ŏñé⟧" : "Next chapter";
   String readerChapterShare(Object? v1) => _language == 'es' ? "$v1 %" : kDebugMode && _language == 'en-XA' ? "⟦$v1% ŏ⟧" : "$v1%";
   String readerChapterShareMinutesLeft(Object? v1, Object? v2) => _language == 'es' ? "$v1 % · Quedan $v2 min del capítulo" : kDebugMode && _language == 'en-XA' ? "⟦$v1% · $v2 ɱîñ ļéƒţ îñ çĥåþţéŕ ŏñé ţŵŏ⟧" : "$v1% · $v2 min left in chapter";
@@ -3899,6 +3900,7 @@ class ReaderStrings {
   String readerDurationMinutes(Object? v1) => _language == 'es' ? "$v1 min" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ɱîñ ŏ⟧" : "$v1 min";
   String get readerExplain => _language == 'es' ? "Explicar" : kDebugMode && _language == 'en-XA' ? "⟦Éхþļåîñ ŏñ⟧" : "Explain";
   String get readerFindInBook => _language == 'es' ? "Buscar en el libro" : kDebugMode && _language == 'en-XA' ? "⟦Šéåŕçĥ îñ ƀööķ ŏñé⟧" : "Search in book";
+  String get readerFinishBook => _language == 'es' ? "Terminar el libro" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñîšĥ ţĥé ƀööķ ŏñé⟧" : "Finish the book";
   String get readerFirstLetter => _language == 'es' ? "Primera letra" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîŕšţ ļéţţéŕ ŏñé⟧" : "First letter";
   String get readerFirstLetterLarge => _language == 'es' ? "Grande" : kDebugMode && _language == 'en-XA' ? "⟦Ļåŕĝé ŏñ⟧" : "Large";
   String get readerFirstLetterPlain => _language == 'es' ? "Normal" : kDebugMode && _language == 'en-XA' ? "⟦Þļåîñ ŏñ⟧" : "Plain";
@@ -4024,8 +4026,10 @@ class ReaderStrings {
   String get readerPageLast => _language == 'es' ? "Última página del capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Ļåšţ þåĝé îñ çĥåþţéŕ ŏñé ţŵ⟧" : "Last page in chapter";
   String get readerPageLayout => _language == 'es' ? "Diseño" : kDebugMode && _language == 'en-XA' ? "⟦Ļåýöûţ ŏñ⟧" : "Layout";
   String get readerPageLeft => _language == 'es' ? "Queda 1 página del capítulo" : kDebugMode && _language == 'en-XA' ? "⟦1 þåĝé ļéƒţ îñ çĥåþţéŕ ŏñé ţŵŏ⟧" : "1 page left in chapter";
+  String get readerPageNext => _language == 'es' ? "Página siguiente" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ þåĝé ŏñé⟧" : "Next page";
   String readerPageNumber(Object? v1) => _language == 'es' ? "Página $v1" : kDebugMode && _language == 'en-XA' ? "⟦Þåĝé $v1 ŏñ⟧" : "Page $v1";
   String readerPagePlace(Object? v1, Object? v2) => _language == 'es' ? "$v1 de $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1 öƒ $v2 ŏ⟧" : "$v1 of $v2";
+  String get readerPagePrevious => _language == 'es' ? "Página anterior" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéʋîöûš þåĝé ŏñé⟧" : "Previous page";
   String get readerPageScrubber => _language == 'es' ? "Página del libro" : kDebugMode && _language == 'en-XA' ? "⟦Þåĝé îñ ţĥé ƀööķ ŏñé ţ⟧" : "Page in the book";
   String readerPagedOpenNote(Object? v1) => _language == 'es' ? "Abrir nota $v1" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ñöţé $v1 ŏñé⟧" : "Open note $v1";
   String readerPagedPageOf(Object? v1, Object? v2) => _language == 'es' ? "Página $v1 de $v2 en este capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Þåĝé $v1 öƒ $v2 îñ ţĥîš çĥåþţéŕ ŏñé ţŵŏ⟧" : "Page $v1 of $v2 in this chapter";

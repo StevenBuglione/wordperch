@@ -15,12 +15,6 @@ class SlideRow extends StatefulWidget {
 class SlideRowState extends State<SlideRow> {
   bool _under = false;
 
-  @override
-  void initState() {
-    super.initState();
-    context.findAncestorStateOfType<SlideAreaState>()?._filled = true;
-  }
-
   void _mark({required bool under}) {
     if (mounted && under != _under) setState(() => _under = under);
   }
@@ -34,8 +28,7 @@ class SlideRowState extends State<SlideRow> {
 }
 
 class SlideArea extends StatefulWidget {
-  const SlideArea({required this.child, this.close, super.key});
-  final VoidCallback? close;
+  const SlideArea({required this.child, super.key});
   final Widget child;
 
   @override
@@ -44,7 +37,6 @@ class SlideArea extends StatefulWidget {
 
 class SlideAreaState extends State<SlideArea> {
   static final _open = <SlideAreaState>[];
-  bool _filled = false;
 
   @override
   void initState() {
@@ -58,17 +50,10 @@ class SlideAreaState extends State<SlideArea> {
     super.dispose();
   }
 
-  void _close() {
-    if (widget.close case final close?) return close();
-    if (ModalRoute.isCurrentOf(context) == true) Navigator.pop(context);
-  }
-
   @override
   Widget build(BuildContext context) =>
       MetaData(metaData: this, child: widget.child);
 }
-
-typedef SlidePlace = ({SlideRowState? row, bool inside});
 
 class HoldSlide {
   HoldSlide(BuildContext context, this._from)
@@ -88,19 +73,19 @@ class HoldSlide {
   SlideAreaState? get _area =>
       SlideAreaState._open.where((area) => !_before.contains(area)).lastOrNull;
 
-  SlidePlace _at(Offset finger) {
+  SlideRowState? _at(Offset finger) {
     final area = _area;
-    if (area == null) return (row: null, inside: false);
+    if (area == null) return null;
     final hits = HitTestResult();
     WidgetsBinding.instance.hitTestInView(hits, finger, _view);
     SlideRowState? row;
     for (final hit in hits.path) {
       if (hit.target case RenderMetaData(:final metaData)) {
         if (metaData is SlideRowState) row ??= metaData;
-        if (metaData == area) return (row: row, inside: true);
+        if (metaData == area) return row;
       }
     }
-    return (row: null, inside: false);
+    return null;
   }
 
   void _lights(SlideRowState? row) {
@@ -115,20 +100,14 @@ class HoldSlide {
   void move(Offset finger) {
     if (!_sliding && (finger - _from).distance < slack) return;
     _sliding = true;
-    _lights(_at(finger).row);
+    _lights(_at(finger));
   }
 
   void release(Offset finger) {
     move(finger);
-    final area = _area;
-    if (!_sliding || area == null) return cancel();
-    final at = _at(finger);
+    final row = _row;
     cancel();
-    if (at.row case final row?) {
-      row.widget.run();
-    } else if (!at.inside && area._filled) {
-      area._close();
-    }
+    row?.widget.run();
   }
 
   void cancel() {

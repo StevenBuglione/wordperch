@@ -5792,8 +5792,8 @@
     "es": "Enlazar a una página"
   },
   "pagesDeleteLine": {
-    "en": "Delete this line",
-    "es": "Eliminar esta línea"
+    "en": "Delete line",
+    "es": "Eliminar línea"
   },
   "pagesMoveLine": {
     "en": "Move or change this line",
@@ -5840,8 +5840,8 @@
     "es": "Hablemos de mis notas sobre «%1$s»."
   },
   "pagesDeletePage": {
-    "en": "Delete this page",
-    "es": "Eliminar esta página"
+    "en": "Delete page",
+    "es": "Eliminar página"
   },
   "pagesPageDeleted": {
     "en": "Page deleted",
@@ -6274,6 +6274,22 @@
   "readerPageLast": {
     "en": "Last page in chapter",
     "es": "Última página del capítulo"
+  },
+  "readerChapterNamed": {
+    "en": "Chapter %1$d, %2$s",
+    "es": "Capítulo %1$d, %2$s"
+  },
+  "readerFinishBook": {
+    "en": "Finish the book",
+    "es": "Terminar el libro"
+  },
+  "readerPageNext": {
+    "en": "Next page",
+    "es": "Página siguiente"
+  },
+  "readerPagePrevious": {
+    "en": "Previous page",
+    "es": "Página anterior"
   },
   "readerPageBack": {
     "en": "Back to page %1$d",

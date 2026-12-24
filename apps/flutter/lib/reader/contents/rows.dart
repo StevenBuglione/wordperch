@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -43,7 +44,9 @@ class ContentsNumber extends StatelessWidget {
   );
 }
 
-class ChapterRow extends StatelessWidget {
+typedef ChapterReview = ({Future<bool> Function() found, VoidCallback open});
+
+class ChapterRow extends StatefulWidget {
   const ChapterRow(
     this.title,
     this.value,
@@ -53,9 +56,11 @@ class ChapterRow extends StatelessWidget {
     required this.ground,
     required this.current,
     required this.done,
+    this.review,
     this.depth = 0,
     super.key,
   });
+  final ChapterReview? review;
   final String title;
   final String? value;
   final VoidCallback open, read, listen;
@@ -63,8 +68,35 @@ class ChapterRow extends StatelessWidget {
   final bool current, done;
   final int depth;
 
+  @override
+  State<ChapterRow> createState() => _ChapterRowState();
+}
+
+class _ChapterRowState extends State<ChapterRow> {
+  static const _held = Duration(milliseconds: 100);
+  Timer? _asks;
+  bool _empty = false;
+
+  @override
+  void dispose() {
+    _asks?.cancel();
+    super.dispose();
+  }
+
+  void _touched() {
+    final review = widget.review;
+    if (review == null) return;
+    _asks?.cancel();
+    _asks = Timer(_held, () async {
+      final found = await review.found();
+      if (mounted && found == _empty) setState(() => _empty = !found);
+    });
+  }
+
   Future<void> _menu(BuildContext context) async {
     final w = context.words;
+    final ChapterRow(:read, :listen, :ground) = widget;
+    final review = _empty ? null : widget.review;
     final chosen = await showLiftedMenu<VoidCallback>(
       context,
       dismiss: w.commonClose,
@@ -74,6 +106,8 @@ class ChapterRow extends StatelessWidget {
       items: [
         GlassMenuItem(read, w.readerHoldRead, Icons.menu_book_outlined),
         GlassMenuItem(listen, w.readerHoldListen, Icons.headphones),
+        if (review != null)
+          GlassMenuItem(review.open, w.readerChapterLookBack, Icons.history),
       ],
     );
     if (context.mounted) chosen?.call();
@@ -82,12 +116,12 @@ class ChapterRow extends StatelessWidget {
   Widget _face(BuildContext context) => Container(
     constraints: const BoxConstraints(minHeight: 48),
     padding: EdgeInsetsDirectional.fromSTEB(
-      contentsInset + 18 * depth,
+      contentsInset + 18 * widget.depth,
       11,
       contentsInset,
       11,
     ),
-    decoration: current
+    decoration: widget.current
         ? ShapeDecoration(
             color: Tones.of(context).ink.withValues(alpha: .1),
             shape: RoundedSuperellipseBorder(
@@ -99,14 +133,14 @@ class ChapterRow extends StatelessWidget {
       children: [
         Expanded(
           child: text(
-            title,
+            widget.title,
             17,
             tracking: -.25,
             lines: 2,
-            weight: current ? FontWeight.w600 : FontWeight.w400,
+            weight: widget.current ? FontWeight.w600 : FontWeight.w400,
           ),
         ),
-        if (value case final shown?) ContentsNumber(shown),
+        if (widget.value case final shown?) ContentsNumber(shown),
       ],
     ),
   );
@@ -114,20 +148,32 @@ class ChapterRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
+    final ChapterRow(:title, :value, :open, :current, :done) = widget;
     return Semantics(
       selected: current,
-      child: Press(
-        [
-          title,
-          if (current) w.clientCurrentChapter,
-          if (done) w.libraryBookCompleted,
-          ?value,
-        ].join(', '),
-        open,
-        _face(context),
-        onLongPress: () => unawaited(_menu(context)),
-        radius: UiCorner.card,
-        grow: false,
+      customSemanticsActions: {
+        CustomSemanticsAction(label: w.readerHoldRead): widget.read,
+        CustomSemanticsAction(label: w.readerHoldListen): widget.listen,
+        if (widget.review case final review? when !_empty)
+          CustomSemanticsAction(label: w.readerChapterLookBack): review.open,
+      },
+      child: Listener(
+        onPointerDown: (_) => _touched(),
+        onPointerUp: (_) => _asks?.cancel(),
+        onPointerCancel: (_) => _asks?.cancel(),
+        child: Press(
+          [
+            title,
+            if (current) w.clientCurrentChapter,
+            if (done) w.libraryBookCompleted,
+            ?value,
+          ].join(', '),
+          open,
+          _face(context),
+          onLongPress: () => unawaited(_menu(context)),
+          radius: UiCorner.card,
+          grow: false,
+        ),
       ),
     );
   }

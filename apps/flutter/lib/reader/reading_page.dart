@@ -826,7 +826,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         body: '',
       );
       if (mounted) {
-        toast(context, context.words.readerOriginalHighlighted);
+        toastUnseen(context, context.words.readerOriginalHighlighted);
         await r.refreshMarks();
       }
     } on Object catch (e) {
@@ -1011,6 +1011,14 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           ? null
           : () => close(destination: widget.about),
       write: widget.session.api.isDisplay ? null : _write,
+      review: !_canAsk
+          ? null
+          : (
+              found: (chapter) =>
+                  hasReview(widget.session, widget.book, chapter),
+              open: (context, chapter) =>
+                  showReview(context, widget.session, widget.book, chapter),
+            ),
     ),
   );
 
@@ -1201,8 +1209,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       turned: edges ? hide : null,
       barsShown: edges && controls,
       end: ChapterEnd(widget.session, widget.book, r, key: ValueKey(r.href)),
-      endOf: (section) =>
-          ChapterEnd(widget.session, widget.book, r, section: section),
+      endOf: (section) => section + 1 < r.edition.chapters.length
+          ? null
+          : ChapterEnd(widget.session, widget.book, r, closing: true),
       highlight: widget.session.api.isDisplay ? null : highlight,
       ask: canAsk && !d.couch && !widget.session.api.isDisplay
           ? (quote, explain, range) {

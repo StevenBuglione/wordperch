@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/faded_picture.dart';
 import '../ui/menu_hold.dart';
 import '../ui/menu_look.dart';
 import '../ui/wp_glyph.dart';
 import 'held_book.dart';
+import 'held_title.dart';
 import 'i18n/language.dart';
 
 abstract final class HeldCardSize {
@@ -12,6 +14,7 @@ abstract final class HeldCardSize {
   static const head = 88.0;
   static const jacket = Rect.fromLTWH(16, 16, 37.8, 56);
   static const words = 16 + 37.8 + 12;
+  static const cover = 95.0;
   static const plainText = 1.35;
 }
 
@@ -45,11 +48,10 @@ class HeldCard extends StatelessWidget {
     ];
     final rows = [
       if (large) ...ways,
-      for (final move in const [
-        HeldMove.bookmark,
-        HeldMove.contents,
-        HeldMove.about,
-      ])
+      for (final move
+          in facts.lines == null
+              ? const [HeldMove.bookmark, HeldMove.contents, HeldMove.about]
+              : const [HeldMove.about, HeldMove.contents])
         if (facts.moves.contains(move)) move,
     ];
     return Column(
@@ -60,7 +62,10 @@ class HeldCard extends StatelessWidget {
           shown,
           const Interval(.12, .55),
           from: (at) => settle(at) - Offset(across * (1 - at), 0),
-          child: _Head(facts, open, key: head),
+          picture: facts.lines != null,
+          child: facts.lines == null
+              ? _Head(facts, open, key: head)
+              : HeldTitle(facts, open, key: head),
         ),
         _Arriving(
           shown,
@@ -71,7 +76,7 @@ class HeldCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const _Rule(),
-                if (!large) ...[
+                if (!large && ways.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
                     child: Row(
@@ -137,20 +142,28 @@ class _Arriving extends StatelessWidget {
     this.part, {
     required this.from,
     required this.child,
+    this.picture = false,
   });
   final Animation<double> shown;
   final Interval part;
   final Offset Function(double shown) from;
+  final bool picture;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: shown,
     child: child,
-    builder: (_, child) => Opacity(
-      opacity: part.transform(shown.value.clamp(0, 1)),
-      child: Transform.translate(offset: from(shown.value), child: child),
-    ),
+    builder: (_, child) {
+      final seen = part.transform(shown.value.clamp(0, 1));
+      final moved = Transform.translate(
+        offset: from(shown.value),
+        child: child,
+      );
+      return picture
+          ? FadedPicture(seen, child: moved)
+          : Opacity(opacity: seen, child: moved);
+    },
   );
 }
 
@@ -178,7 +191,7 @@ class _Head extends StatelessWidget {
     return ListenableBuilder(
       listenable: facts.changes ?? kAlwaysDismissedAnimation,
       builder: (context, _) {
-        final detail = facts.detail(w);
+        final detail = facts.told(w).join(', ');
         return Press(
           '${w.readerHoldOpen(facts.book.title)}, $detail',
           open,

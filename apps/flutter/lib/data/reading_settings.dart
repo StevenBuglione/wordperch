@@ -460,7 +460,10 @@ class ReadingSettings {
     return n != null && n >= low && n <= high ? n : null;
   }
 
-  PageTurn get turn => PageTurn.parse(get('layout'), get('turn'));
+  PageTurn get turn => turnOn(phone: false);
+  PageTurn turnOn({required bool phone}) => phone && get('layout') == null
+      ? PageTurn.slide
+      : PageTurn.parse(get('layout'), get('turn'));
   bool get paged => turn != PageTurn.scroll;
   void chooseTurn(PageTurn choice) {
     set('layout', choice == PageTurn.scroll ? 'scroll' : 'pages');

@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use wordperch_core::utf16;
-use wordperch_intelligence_api::providers::task::check;
+use wordperch_providers_api::task::check;
 
 use super::super::declaration::TASKS;
 use super::super::{Destination, Draft, Execution, Outcome, Problem, Steer, Subject, TaskRequest};

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/notebook/page_desk.dart';
 import 'package:wordperch_playground/data/notebook/page_writer.dart';
 import 'package:wordperch_playground/domain/notebook/block.dart';
+import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/notebook/page/picture.dart';
 import 'package:wordperch_playground/reader/notebook/page/tools.dart';
 import 'package:wordperch_playground/reader/notebook/page/view.dart';
@@ -134,6 +135,25 @@ void main() {
     });
   });
 
+  testWidgets('a notice stays off the line being typed', (tester) async {
+    await open(tester, 'long', (tour, desk) async {
+      final lines = find.textContaining('Line 5.', findRichText: true);
+      await tester.tapAt(tester.getCenter(lines.first));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await tour.settle(20);
+      toast(tester.element(find.byType(PageTools)), 'Your place changed.');
+      await tour.settle(20);
+      final notice = tester.getRect(find.text('Your place changed.'));
+      final field = tester.getRect(find.byType(EditableText));
+      expect(notice.overlaps(field), isFalse);
+      expect(
+        notice.bottom,
+        lessThan(tester.getRect(find.byType(PageTools)).top),
+      );
+      expect(notice.top, greaterThan(59 + 44));
+    });
+  });
+
   testWidgets('a new page left empty is never kept', (tester) async {
     await PhoneTour.run(tester, screen: const Size(422, 884), (tour) async {
       await tour.visit(['notebook']);
@@ -195,7 +215,7 @@ void main() {
       await tour.settle();
       expect(blocks()[5].linked, isNull);
       await grip('Low tide comes');
-      await tour.tap('Delete this line');
+      await tour.tap('Delete line');
       expect(blocks().any((block) => block.id == moved), isFalse);
       await tour.tap('Undo');
       await tour.settle();
@@ -265,7 +285,7 @@ void main() {
     await open(tester, 'trust', (tour, desk) async {
       await tour.tap('More');
       await tour.settle(10);
-      await tour.tap('Delete this page');
+      await tour.tap('Delete page');
       await tour.settle(20);
       expect(tester.takeException(), isNull);
       expect(find.byType(NotePageView), findsNothing);

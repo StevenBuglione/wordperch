@@ -15,6 +15,7 @@ import '../../ui/notice_room.dart';
 import '../../ui/reader_segments.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
+import '../chapter_end.dart';
 import '../highlights/passage.dart' show withoutTags;
 import '../i18n/language.dart';
 import '../place_store.dart';
@@ -30,6 +31,12 @@ enum ContentsTab { contents, bookmarks, highlights }
 typedef ContentsActs = ({
   VoidCallback? about,
   Future<bool> Function(BuildContext context, Annotation note)? write,
+  ContentsReview? review,
+});
+
+typedef ContentsReview = ({
+  Future<bool> Function(int chapter) found,
+  Future<ReviewEnd?> Function(BuildContext context, int chapter) open,
 });
 
 typedef ContentsPlace = (int section, int offset, ReadingWay? way);
@@ -74,6 +81,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
   final _here = GlobalKey();
   final _undo = UndoDelete();
   final _leaving = <String>{};
+  final _reviews = <int, Future<bool>>{};
   final _scrolls = {
     for (final tab in ContentsTab.values) tab: ScrollController(),
   };
@@ -385,6 +393,32 @@ class _ContentsSheetState extends State<ContentsSheet> {
     ),
   );
 
+  ChapterReview? _review(List<OutlineEntry> rows, int i) {
+    final review = widget.acts.review, section = rows[i].section;
+    final href = r.edition.chapters[section], number = r.chapter(href);
+    if (review == null || number == null || !r.completed.contains(href)) {
+      return null;
+    }
+    if (i > 0 && rows[i - 1].section == section) return null;
+    return (
+      found: () => _reviews[number] ??= review.found(number),
+      open: () => unawaited(_lookBack(review, number)),
+    );
+  }
+
+  Future<void> _lookBack(ContentsReview review, int number) async {
+    final end = await review.open(context, number);
+    if (end == null || !mounted) return;
+    final place = end.passage;
+    if (place == null) {
+      return r.listening
+          ? _go(r.section, r.offset, ReadingWay.page)
+          : Navigator.pop(context);
+    }
+    final section = _section(place.$1);
+    if (section >= 0) _go(section, place.$2);
+  }
+
   Widget _chapters(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([r, r.numbered]),
     builder: (context, _) {
@@ -404,6 +438,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
           ),
           listen: () => _go(row.section, row.offset, ReadingWay.listen),
           ground: _ground(context),
+          review: _review(rows, i),
           current: i == here,
           depth: row.depth,
           done: r.completed.contains(r.edition.chapters[row.section]),

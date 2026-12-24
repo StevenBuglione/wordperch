@@ -11,10 +11,10 @@ use std::time::Duration;
 use serde_json::json;
 use support::keys::Keys;
 use support::router::{self, MODEL, PAID, Router};
-use wordperch_intelligence::providers::router::{
+use wordperch_providers::router::{
     ANY, Answer, Decimal, OpenRouter, Reconciliation, Retention, RouterRoute, catalogue,
 };
-use wordperch_intelligence::providers::{AccountProvider, AccountStatus, Disconnection, Draft, Problem, TaskRequest};
+use wordperch_providers::{AccountProvider, AccountStatus, Disconnection, Draft, Problem, TaskRequest};
 
 const PASSAGE: &str = "Elinor walked to the harbour at dawn because the letter asked her to come alone.";
 
