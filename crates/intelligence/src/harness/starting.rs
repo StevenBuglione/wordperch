@@ -184,10 +184,10 @@ mod tests {
 
     use super::*;
 
-    const MANIFEST: &str = include_str!("../../../../plugins/harnesses/antigravity/plugin.json");
-
     fn terminal() -> Terminal {
-        let manifest: serde_json::Value = serde_json::from_str(MANIFEST).unwrap();
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let manifest = std::fs::read_to_string(root.join("plugins/harnesses/antigravity/plugin.json")).unwrap();
+        let manifest: serde_json::Value = serde_json::from_str(&manifest).unwrap();
         let terminal = manifest.pointer("/harness/terminal").unwrap();
         serde_json::from_value(terminal.clone()).unwrap()
     }
