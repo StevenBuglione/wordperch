@@ -4184,8 +4184,8 @@
     "es": "Cuentas de IA"
   },
   "phoneModelNote": {
-    "en": "Used for your notes, recaps, quizzes, X-Ray and word help. A new chat starts with the model you last chose in a chat.",
-    "es": "Se usa en tus notas, resúmenes, cuestionarios, X-Ray y ayuda con palabras. Un chat nuevo empieza con el modelo que elegiste por última vez en un chat."
+    "en": "Your model is used for notes, recaps, quizzes, X-Ray and word help. A new chat starts with the model you last chose in a chat.",
+    "es": "Tu modelo se usa en notas, resúmenes, cuestionarios, X-Ray y ayuda con palabras. Un chat nuevo empieza con el modelo que elegiste por última vez en un chat."
   },
   "phoneUsageCost": {
     "en": "Cost, last 30 days",
