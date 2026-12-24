@@ -1138,6 +1138,7 @@ class Driver {
         if (!_readerTours) {
           throw StateError('Select a phone, tablet or wide browser layout');
         }
+        if (controls.containsKey('@olderNotes')) await _olderNotes();
         final (action, expected) = switch (parts.last) {
           'practice' => ('Practice', 'Reveal answer'),
           'reveal' => ('Reveal answer', 'Try again'),
@@ -1150,7 +1151,6 @@ class Driver {
           'reopen' => ('The missing bridge The River Gate', '@detail'),
           _ => throw StateError('Unknown review action'),
         };
-        await _openOlderNotesFor(action);
         await perform(action, expected);
       case 'notebook':
         if (!_readerTours) {
