@@ -83,6 +83,25 @@ void main() {
     });
   });
 
+  testWidgets('letting go outside leaves the card open until a tap', (
+    tester,
+  ) async {
+    await below(tester, (tour, page) async {
+      final finger = await hold(tour);
+      await finger.moveTo(tester.getCenter(find.text('Contents')));
+      await tester.pump();
+      await finger.moveTo(const Offset(200, 700));
+      await finger.up();
+      await tour.settle(8);
+      expect(card, findsOneWidget);
+      await tester.tapAt(const Offset(200, 700));
+      await tour.settle(8);
+      expect(card, findsNothing);
+      expect(page.opened, isEmpty);
+      expect(page.chosen, isEmpty);
+    });
+  });
+
   testWidgets('the title and its row open the book page from the card', (
     tester,
   ) async {
