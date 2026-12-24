@@ -106,9 +106,9 @@ class ToneScope extends InheritedWidget {
 }
 
 Color tabTint(Tones tone) => switch (tone) {
-  Tones.paper => const Color(0xff003a84),
+  Tones.paper => const Color(0xff0070e0),
   Tones.contrast => tone.ink,
-  _ => const Color(0xff6acaff),
+  _ => const Color(0xff2fc0ff),
 };
 
 Color tabFill(Tones tone) => tone == Tones.paper
@@ -116,3 +116,9 @@ Color tabFill(Tones tone) => tone == Tones.paper
     : tone == Tones.contrast
     ? const Color(0x3dffffff)
     : const Color(0x1affffff);
+
+Color tabMark(Tones tone) => switch (tone) {
+  Tones.paper => const Color(0x1f000000),
+  Tones.contrast => const Color(0x3dffffff),
+  _ => const Color(0x40000000),
+};

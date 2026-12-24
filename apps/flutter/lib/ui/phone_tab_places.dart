@@ -8,7 +8,7 @@ class TabRow {
   final int count;
 
   static const margin = 4.0;
-  static const overlap = 7.33;
+  static const overlap = 17.6;
 
   double get pitch => (width - 2 * margin - overlap) / count;
   double get capsule => pitch + overlap;

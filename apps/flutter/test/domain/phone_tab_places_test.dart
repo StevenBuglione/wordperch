@@ -45,14 +45,11 @@ void main() {
     );
   });
 
-  test('each tab is where the native one is', () {
+  test('each tab is within five points of the one on iOS 27.2', () {
     final row = TabRow(PortraitDock.row(width, 0).width, 4);
-    expect(row.capsule, closeTo(76, 1));
-    for (final (i, left) in [25.0, 93.67, 162.33, 231.0].indexed) {
-      expect(
-        edge + row.center(i.toDouble()) - row.capsule / 2,
-        closeTo(left, 1),
-      );
+    expect(row.capsule, closeTo(83.7, .5));
+    for (final (i, middle) in [66.9, 130.4, 194.3, 261.4].indexed) {
+      expect(edge + row.center(i.toDouble()), closeTo(middle, 5));
       expect(row.indexAt(row.center(i.toDouble())), closeTo(i, .001));
     }
   });

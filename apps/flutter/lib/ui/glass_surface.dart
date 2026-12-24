@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
 import 'adaptive.dart';
-import 'glass_look.dart';
 import 'glass_pane.dart';
 import 'ground.dart';
 import 'ground_sheet.dart';
@@ -39,7 +38,6 @@ class GlassSurface extends StatefulWidget {
 
 class _GlassSurfaceState extends State<GlassSurface> {
   final _light = ValueNotifier<GlassTouch?>(null);
-  ValueNotifier<bool>? _pale;
   int? _pointer;
 
   void _end(PointerEvent event) {
@@ -52,7 +50,6 @@ class _GlassSurfaceState extends State<GlassSurface> {
   void dispose() {
     _pointer = null;
     _light.dispose();
-    _pale?.dispose();
     super.dispose();
   }
 
@@ -82,18 +79,15 @@ class _GlassSurfaceState extends State<GlassSurface> {
     }
     final amount = GlassFade._of(context);
     final still = MediaQuery.disableAnimationsOf(context);
-    final look = GlassLook.of(context);
-    final pale = _pale ??= ValueNotifier(look.pale);
     Widget inside = ClipRSuperellipse(
       borderRadius: corners,
-      child: look.turns ? GlassInk(pale, child: widget.child) : widget.child,
+      child: phone ? Groundless(child: widget.child) : widget.child,
     );
     if (amount < 1) inside = Opacity(opacity: amount, child: inside);
     return GlassPane(
       shapes: (size) => [GlassShape(Offset.zero & size, radius)],
       presence: () => amount,
       touch: _light,
-      inks: [pale],
       child: OnGlass(
         child: Listener(
           behavior: HitTestBehavior.translucent,
@@ -117,8 +111,8 @@ class _GlassSurfaceState extends State<GlassSurface> {
   }
 }
 
-class GlassInk extends StatelessWidget {
-  const GlassInk(this.pale, {required this.child, super.key});
+class _TurningInk extends StatelessWidget {
+  const _TurningInk(this.pale, {required this.child});
   final ValueNotifier<bool> pale;
   final Widget child;
 
@@ -190,7 +184,7 @@ class _VeilInkState extends State<VeilInk> implements GroundWatcher {
   }
 
   @override
-  Widget build(BuildContext context) => GlassInk(
+  Widget build(BuildContext context) => _TurningInk(
     _pale ??= ValueNotifier(Tones.of(context) == Tones.paper),
     child: widget.child,
   );

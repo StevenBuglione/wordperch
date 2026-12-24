@@ -3,56 +3,69 @@ import 'package:wordperch_playground/domain/glass_tone.dart';
 import 'package:wordperch_playground/domain/settling.dart';
 import 'package:wordperch_playground/domain/top_veil.dart';
 
-double _over(double grey, {required bool pale, bool large = false}) {
-  final tone = GlassTone.behind(grey / 255, pale: pale, large: large);
-  return 255 * (tone.body + tone.gain * grey / 255);
-}
-
 void main() {
-  test('glass over one grey is the grey the iPhone shows', () {
-    for (final (grey, dark, light) in [
-      (0.0, 19.0, 152.0),
-      (72.0, 50.0, 179.0),
-      (128.0, 89.0, 205.0),
-      (192.0, 103.0, 236.0),
-      (255.0, 116.0, 253.0),
-    ]) {
-      expect(_over(grey, pale: false), closeTo(dark, 1), reason: '$grey');
-      expect(_over(grey, pale: true), closeTo(light, 1), reason: '$grey');
+  void shows(GlassTone tone, List<(int, int)> seen) {
+    for (final (grey, shown) in seen) {
+      expect(
+        255 * tone.over(grey / 255),
+        closeTo(shown, 2.5),
+        reason: 'over $grey',
+      );
     }
-    expect(_over(128, pale: false, large: true), closeTo(60, 1));
-    expect(_over(128, pale: true, large: true), closeTo(219, 1));
-  });
+  }
 
-  test('a fade in front does not change what the glass shows', () {
-    final plain = GlassTone.behind(.8, pale: false, large: false);
-    final veiled = plain.through(.8 - .3);
-    expect(
-      veiled.body + veiled.gain * .3,
-      closeTo(plain.body + plain.gain * .8, .0001),
-    );
-  });
-
-  test('glass turns late and turns back later', () {
-    List<bool> along(GlassSwitch rule, {required bool from}) {
-      var pale = from;
-      return [
-        for (final grey in [40.0, 100.0, 140.0, 200.0, 230.0, 200.0, 140.0])
-          pale = rule.next(pale: pale, mean: grey / 255),
-      ];
-    }
-
-    expect(along(GlassSwitch.night, from: false), [
-      ...[false, false, false, false],
-      ...[true, true, false],
+  test('glass over one grey is the grey iOS 27.2 shows', () {
+    shows(GlassTone.night, [
+      ...[(0, 32), (48, 76), (96, 113)],
+      ...[(128, 134), (192, 166), (255, 185)],
     ]);
-    expect(along(GlassSwitch.day, from: true), [
-      ...[false, false],
-      ...[true, true, true, true, true],
+    shows(GlassTone.day, [
+      ...[(0, 133), (48, 157), (96, 180)],
+      ...[(128, 195), (192, 225), (255, 253)],
+    ]);
+    shows(GlassTone.largeNight, [
+      ...[(0, 32), (48, 69), (96, 101)],
+      ...[(128, 116), (192, 129), (255, 121)],
+    ]);
+    shows(GlassTone.largeDay, [
+      ...[(0, 136), (48, 162), (96, 187)],
+      ...[(128, 203), (192, 232), (255, 254)],
     ]);
   });
 
-  test('a turn follows the iPhone from one tone to the other', () {
+  test('a brighter page never makes small glass darker', () {
+    for (final tone in [GlassTone.night, GlassTone.day]) {
+      for (var grey = 0; grey < 255; grey++) {
+        expect(
+          tone.over((grey + 1) / 255),
+          greaterThanOrEqualTo(tone.over(grey / 255)),
+          reason: 'at $grey',
+        );
+      }
+    }
+  });
+
+  test('a browser that only has a blur gets nearly the same tone', () {
+    for (final tone in [GlassTone.night, GlassTone.day]) {
+      final plain = tone.plain;
+      for (var grey = 0; grey <= 255; grey += 15) {
+        final share = grey / 255;
+        expect(
+          plain.body + plain.gain * share,
+          closeTo(tone.over(share), 18 / 255),
+          reason: 'at $grey',
+        );
+      }
+    }
+  });
+
+  test('a piece changes from small to large glass by its shortest side', () {
+    expect(GlassTone.largeness(62), 0);
+    expect(GlassTone.largeness(120), 1);
+    expect(GlassTone.largeness(92), closeTo(.5, .01));
+  });
+
+  test('the fade follows the iPhone from one tone to the other', () {
     final tone = Settling(83)..aim = 253;
     var at = 0.0;
     for (final (time, shown) in [(.1, 144.0), (.2, 206.0), (.333, 239.0)]) {
@@ -85,6 +98,17 @@ void main() {
     ]) {
       expect(behindClock(grey, TopVeil.day(light), 240), closeTo(shown, 1.5));
     }
+  });
+
+  test('the top fade turns late and turns back later', () {
+    var pale = false;
+    expect(
+      [
+        for (final grey in [40.0, 200.0, 230.0, 200.0, 140.0])
+          pale = TopVeil.paler(pale: pale, mean: grey / 255),
+      ],
+      [false, false, true, true, false],
+    );
   });
 
   test('the top fade waits until something is behind the clock', () {

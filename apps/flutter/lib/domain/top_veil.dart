@@ -1,5 +1,3 @@
-import 'glass_tone.dart';
-
 class TopVeil {
   const TopVeil({required this.hide, required this.dim});
   final double hide, dim;
@@ -7,7 +5,11 @@ class TopVeil {
   static const below = 88.0, bar = 54.0, softBelow = 58.0;
   static const waits = 6.0, arrives = 16.0;
   static const blur = 1.85;
-  static const turning = GlassSwitch.night;
+  static const turns = 220 / 255, turnsBack = 148 / 255;
+
+  static bool paler({required bool pale, required double mean}) =>
+      pale ? mean > turnsBack : mean > turns;
+
   static const curve = <(double, double)>[
     (0, 1),
     (4, .985),

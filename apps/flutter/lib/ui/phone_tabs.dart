@@ -3,9 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'glass_layer.dart' show GlassBend;
 import 'glass_look.dart';
 import 'glass_pane.dart';
-import 'glass_surface.dart' show GlassInk;
+import 'ground_sheet.dart' show Groundless;
 import 'haptics.dart';
 import 'motion.dart';
 import 'navigation_mark.dart';
@@ -67,7 +68,6 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
     value: widget.chosen < 0 ? 0 : 1,
   );
   late final held = AnimationController.unbounded(vsync: this);
-  ValueNotifier<bool>? rowPale, searchPale;
   int? pointer;
   bool dragging = false;
   int crossed = 0;
@@ -93,8 +93,6 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
     place.dispose();
     shown.dispose();
     held.dispose();
-    rowPale?.dispose();
-    searchPale?.dispose();
     super.dispose();
   }
 
@@ -146,7 +144,13 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
         height: PhoneTabPlaces.height,
         width: box.maxWidth,
         child: AnimatedBuilder(
-          animation: Listenable.merge([place, shown, held, fold?.motion]),
+          animation: Listenable.merge([
+            place,
+            shown,
+            held,
+            fold?.motion,
+            GlassBend.ready,
+          ]),
           builder: (context, _) => _bar(
             context,
             fold?.places(box.maxWidth) ??
@@ -165,9 +169,9 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
     final folded = places.folded.clamp(0.0, 1.0);
     final row = places.row, look = places.search;
     final search = widget.search;
-    final light = GlassLook.of(context).pale;
-    final rowInk = rowPale ??= ValueNotifier(light);
-    final searchInk = searchPale ??= ValueNotifier(light);
+    final chosen = _capsule(row.size, places.full, folded);
+    final strength = _strength(folded) * (1 - held.value.clamp(0.0, 1.0));
+    final marked = _shaded(context) && places.presence > 0 && strength > 0;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -185,7 +189,13 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
                   GlassShape(_directed(look, size.width), look.height / 2),
               ],
               melt: () => places.melt,
-              inks: [if (places.presence > 0) rowInk, searchInk],
+              mark: marked
+                  ? (size) => GlassShape(
+                      _directed(chosen.shift(row.topLeft), size.width),
+                      chosen.height / 2,
+                      presence: strength * places.presence,
+                    )
+                  : null,
             ),
           ),
         ),
@@ -197,8 +207,7 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
             height: row.height,
             child: Opacity(
               opacity: places.presence,
-              child: GlassInk(
-                rowInk,
+              child: Groundless(
                 child: Builder(
                   builder: (context) {
                     final tabs = _row(
@@ -230,8 +239,7 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
               child: Press(
                 search.title,
                 search.open,
-                GlassInk(
-                  searchInk,
+                Groundless(
                   child: Center(
                     child: Builder(
                       builder: (context) {
@@ -253,6 +261,34 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
     );
   }
 
+  bool _shaded(BuildContext context) =>
+      GlassLook.of(context).bends && GlassBend.ready.value != null;
+
+  static double _gone(double folded) =>
+      const Interval(.05, .5).transform(folded);
+
+  double _strength(double folded) =>
+      shown.value.clamp(0.0, 1.0) * (1 - _gone(folded));
+
+  Rect _capsule(Size size, double full, double folded) {
+    final row = TabRow(full, widget.tabs.length);
+    final lens = held.value.clamp(0.0, 1.0);
+    final speed = place.isAnimating ? place.velocity.abs() : 0.0;
+    final stretch = still ? 0.0 : math.min(speed * .028, .32);
+    final middle = row.center(
+      place.value.clamp(-.12, widget.tabs.length - .88),
+    );
+    final wide = row.capsule + (size.height - 8 - row.capsule) * folded;
+    return Rect.fromCenter(
+      center: Offset(
+        middle + (size.height / 2 - middle) * folded,
+        size.height / 2,
+      ),
+      width: wide * (1 + stretch) + 14 * lens,
+      height: (size.height - 8) * (1 - stretch * .34) + 14 * lens,
+    );
+  }
+
   Rect _directed(Rect rect, double width) =>
       Directionality.of(context) == TextDirection.rtl
       ? Rect.fromLTWH(width - rect.right, rect.top, rect.width, rect.height)
@@ -268,22 +304,11 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
     final tone = Tones.of(context);
     final row = TabRow(full, widget.tabs.length);
     final chosen = widget.chosen;
-    final gone = const Interval(.05, .5).transform(folded);
+    final gone = _gone(folded);
     final lens = held.value.clamp(0.0, 1.0);
-    final bent = GlassLook.lens(context);
-    final speed = place.isAnimating ? place.velocity.abs() : 0.0;
-    final stretch = still ? 0.0 : math.min(speed * .028, .32);
-    final at = place.value.clamp(-.12, widget.tabs.length - .88);
-    final middle = row.center(at);
-    final center = middle + (size.height / 2 - middle) * folded;
-    final wide = row.capsule + (size.height - 8 - row.capsule) * folded;
-    final tall = size.height - 8;
-    final capsule = Rect.fromCenter(
-      center: Offset(center, size.height / 2),
-      width: wide * (1 + stretch) + 14 * lens,
-      height: tall * (1 - stretch * .34) + 14 * lens,
-    );
-    final fade = shown.value.clamp(0.0, 1.0) * (1 - gone);
+    final bent = GlassLook.lensOf(context);
+    final capsule = _capsule(size, full, folded);
+    final fade = _strength(folded);
 
     Widget mark(int i) {
       final tab = widget.tabs[i];
@@ -358,7 +383,7 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        if (fade > 0 && lens < 1)
+        if (fade > 0 && lens < 1 && !_shaded(context))
           Positioned.fromRect(
             rect: _directed(capsule, size.width),
             child: DecoratedBox(
@@ -369,8 +394,8 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
                       ? BorderSide.none
                       : BorderSide(color: tone.ink, width: 1.2),
                 ),
-                color: tabFill(tone).withValues(
-                  alpha: tabFill(tone).a * fade * (bent == null ? 1 : 1 - lens),
+                color: tabMark(tone).withValues(
+                  alpha: tabMark(tone).a * fade * (bent == null ? 1 : 1 - lens),
                 ),
               ),
             ),

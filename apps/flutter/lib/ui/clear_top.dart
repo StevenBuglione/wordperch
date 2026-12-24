@@ -194,7 +194,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     }
     final area = MatrixUtils.transformRect(place, _bar(TopVeil.bar));
     final page = view.greyUnder(area)?.page ?? _rest;
-    if (_style.paper) _pale = TopVeil.turning.next(pale: _pale, mean: page);
+    if (_style.paper) _pale = TopVeil.paler(pale: _pale, mean: page);
     _mean.aim = page;
     _light.aim = _pale ? 1 : 0;
   }

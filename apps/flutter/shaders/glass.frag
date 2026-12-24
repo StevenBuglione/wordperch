@@ -3,18 +3,25 @@
 
 uniform vec2 uSize;
 uniform vec4 uPlace;
+uniform vec4 uStage;
 uniform vec4 uBend;
 uniform vec4 uShade;
 uniform vec4 uTouch;
+uniform vec4 uEdge;
+uniform vec4 uLine;
+uniform vec4 uMarkBox;
+uniform vec4 uMarkCorner;
+uniform vec4 uMark;
 uniform vec4 uBoxes[5];
 uniform vec4 uCorners[5];
-uniform vec4 uTones[5];
-uniform vec4 uLines[5];
+uniform vec4 uWash[2];
+uniform vec4 uTint[2];
+uniform vec4 uCover[2];
+uniform vec4 uDetail[2];
 uniform sampler2D uBehind;
 
 out vec4 fragColor;
 
-const float golden = 2.39996323;
 const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
 
 vec4 behind(vec2 point) {
@@ -46,7 +53,7 @@ float edge(vec2 point) {
     return nearest;
 }
 
-void piece(vec2 point, out vec2 shape, out vec4 tone, out vec4 line) {
+vec3 piece(vec2 point) {
     float least = 1e5;
     for (int i = 0; i < 5; i++) {
         if (float(i) >= uPlace.y) break;
@@ -54,79 +61,110 @@ void piece(vec2 point, out vec2 shape, out vec4 tone, out vec4 line) {
     }
     float reach = max(uPlace.z, 0.01);
     float total = 0.0;
-    shape = vec2(0.0);
-    tone = vec4(0.0);
-    line = vec4(0.0);
+    vec3 shape = vec3(0.0);
     for (int i = 0; i < 5; i++) {
         if (float(i) >= uPlace.y) break;
         float apart = box(point, uBoxes[i], uCorners[i]) - least;
         float share = max(1.0 - apart / reach, 0.0);
         share *= share;
         total += share;
-        shape += share * vec2(min(uBoxes[i].z, uBoxes[i].w), uCorners[i].y);
-        tone += share * uTones[i];
-        line += share * uLines[i];
+        shape += share * vec3(min(uBoxes[i].z, uBoxes[i].w), uCorners[i].y, uCorners[i].x);
     }
-    total = max(total, 1e-4);
-    shape /= total;
-    tone /= total;
-    line /= total;
+    return shape / max(total, 1e-4);
 }
 
-vec2 bent(vec2 point, float outside, float half_side) {
-    float scale = min(half_side, uBend.z);
-    float band = uBend.y * scale;
-    float inside = -outside;
-    if (inside >= band) return point;
+vec2 outward(vec2 point, float outside) {
     float step_size = 1.0 / uPlace.x;
     vec2 slope = vec2(
         edge(point + vec2(step_size, 0.0)) - outside,
         edge(point + vec2(0.0, step_size)) - outside);
-    vec2 outward = slope / max(length(slope), 1e-4);
-    float near = 1.0 - max(inside, 0.0) / band;
-    return point - outward * uBend.x * scale * pow(near, uBend.w);
+    return slope / max(length(slope), 1e-4);
 }
 
-vec3 seen(vec2 origin, float blur, float taps) {
-    vec4 total = vec4(0.0);
+vec2 bent(vec2 point, float outside, float half_side, vec2 away) {
+    float scale = min(half_side, uBend.z);
+    float band = uBend.y * scale;
+    float inside = max(-outside, 0.0);
+    if (inside >= band) return point;
+    float near = 1.0 - inside / band;
+    return point - away * uBend.x * scale * (1.0 - sqrt(max(1.0 - near * near, 0.0)));
+}
+
+vec3 softly(vec2 point, float spread) {
+    vec3 total = vec3(0.0);
     float weight = 0.0;
-    for (int i = 0; i < 64; i++) {
-        if (float(i) >= taps) break;
-        float ring = sqrt((float(i) + 0.5) / taps);
-        float turn = float(i) * golden;
+    for (int i = 0; i < 16; i++) {
+        float ring = sqrt((float(i) + 0.5) / 16.0);
+        float turn = float(i) * 2.39996323;
         float share = exp(-2.0 * ring * ring);
-        total += share * behind(origin + blur * 2.4 * ring * vec2(cos(turn), sin(turn)));
+        total += share * behind(point + spread * 2.4 * ring * vec2(cos(turn), sin(turn))).rgb;
         weight += share;
     }
-    total /= weight;
-    return total.rgb;
+    return total / weight;
+}
+
+float curve(vec4 of, float light) {
+    return of.x + light * (of.y + light * (of.z + light * of.w));
 }
 
 vec4 glass(vec2 point, float outside) {
+    vec3 shape = piece(point);
     float cover = clamp(0.5 - outside * uPlace.x, 0.0, 1.0);
-    vec2 shape;
-    vec4 tone;
-    vec4 line;
-    piece(point, shape, tone, line);
+    vec2 away = outward(point, outside);
+    vec4 depth = mix(uCover[0], uCover[1], shape.z);
     float shade = 0.0;
-    if (cover < 1.0 && line.z > 0.0) {
+    if (cover < 1.0 && uStage.y > 0.0) {
         float below = edge(point - vec2(0.0, uShade.x));
-        shade = line.z * (1.0 - smoothstep(-uShade.y, uShade.z, below));
+        shade = mix(uShade.w, uStage.z, shape.z) * (1.0 - smoothstep(-uShade.y, uShade.z, below));
+        float line = mix(uLine.y, uLine.x, away.x * away.x)
+            * max(1.0 - max(outside, 0.0) / uLine.w, 0.0);
+        if (line > 0.0) {
+            float light = dot(behind(point).rgb, luma);
+            line *= 1.0 - uLine.z * max(2.0 * light - 1.0, 0.0);
+            shade = 1.0 - (1.0 - shade) * (1.0 - line);
+        }
     }
     vec3 color = vec3(0.0);
+    float solid = 0.0;
     if (cover > 0.0) {
         float inside = max(-outside, 0.0);
-        color = seen(bent(point, outside, shape.x), tone.w, line.w);
-        float light = dot(color, luma);
-        color = vec3(tone.x + tone.y * light) + tone.z * (color - light);
-        float glow = inside < uShade.w
-            ? max(1.13 - 0.83 * inside / uShade.w, 0.0) : 0.0;
-        color = clamp(color + glow * (line.x + line.y * color), 0.0, 1.0);
-        vec2 away = point - uTouch.xy;
-        float touch = uTouch.w * exp(-dot(away, away) / (uTouch.z * uTouch.z));
-        color += touch * (1.0 - color);
+        vec2 from = uStage.x > 0.0 ? point : bent(point, outside, shape.x, away);
+        float chosen = uMark.w <= 0.0 ? 0.0 : uMark.w * clamp(
+            0.5 - box(point, uMarkBox, uMarkCorner) * uPlace.x, 0.0, 1.0);
+        vec3 under = chosen > 0.0 && uStage.x < 0.5
+            ? softly(from, uMarkCorner.x * chosen) : behind(from).rgb;
+        float light = dot(under, luma);
+        float upright = away.y * away.y;
+        float glow = (0.4 * upright + 0.6 * pow(upright, 5.0))
+            * (0.9 * exp(-inside * inside) + 0.16 * exp(-inside * 0.38));
+        vec4 tint = mix(uTint[0], uTint[1], shape.z);
+        if (uStage.x > 0.0) {
+            vec4 wash = mix(uWash[0], uWash[1], shape.z);
+            color = vec3(curve(wash, light))
+                + (tint.x + tint.y * light) * (under - light);
+            solid = 1.0;
+        } else {
+            solid = clamp(curve(depth, light), 0.0, 1.0);
+            vec4 detail = mix(uDetail[0], uDetail[1], shape.z);
+            color = vec3(curve(detail, light))
+                + (tint.z + tint.w * light) * (under - light);
+        }
+        color = clamp(color, 0.0, 1.0);
+        if (chosen > 0.0) {
+            float bright = dot(color, luma);
+            vec3 marked = vec3(uMark.x * bright + uMark.y * solid)
+                + uMark.z * (color - bright);
+            color = mix(color, clamp(marked, 0.0, 1.0), chosen);
+        }
+        color = clamp(color * (1.0 + glow * uEdge.y) + solid * glow * uEdge.x, 0.0, 1.0);
+        if (uStage.x < 0.5) {
+            vec2 apart = point - uTouch.xy;
+            float touch = uTouch.w * exp(-dot(apart, apart) / (uTouch.z * uTouch.z));
+            color = mix(color, vec3(1.0), touch);
+            solid = mix(solid, 1.0, touch);
+        }
     }
-    return vec4(color * cover, cover + shade * (1.0 - cover)) * shape.y * uPlace.w;
+    return vec4(color * cover, solid * cover + shade * (1.0 - cover)) * shape.y * uPlace.w;
 }
 
 void main() {
