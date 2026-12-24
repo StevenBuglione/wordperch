@@ -7172,6 +7172,22 @@ final class CoverBook {
   };
 }
 
+final class CoverChoice {
+  const CoverChoice({
+    required this.original,
+  });
+
+  factory CoverChoice.fromJson(Json json) => CoverChoice(
+    original: switch (json['original']) { final v? => v as bool, _ => throw const FormatException('original') },
+  );
+
+  final bool original;
+
+  Json toJson() => {
+    'original': original,
+  };
+}
+
 final class CreateMetadataBatchRequest {
   const CreateMetadataBatchRequest({
     required this.operationId,
@@ -9289,6 +9305,46 @@ final class FontRename {
   };
 }
 
+final class Genre {
+  const Genre({
+    required this.name_,
+    required this.books,
+    this.covers,
+  });
+
+  factory Genre.fromJson(Json json) => Genre(
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    books: switch (json['books']) { final v? => (v as num).toInt(), _ => throw const FormatException('books') },
+    covers: switch (json['covers']) { null => null, final v => [for (final e in v as List) CoverBook.fromJson(e as Json)] },
+  );
+
+  final String name_;
+  final int books;
+  final List<CoverBook>? covers;
+
+  Json toJson() => {
+    'name': name_,
+    'books': books,
+    if (covers != null) 'covers': [for (final e in covers!) e.toJson()],
+  };
+}
+
+final class Genres {
+  const Genres({
+    required this.genres,
+  });
+
+  factory Genres.fromJson(Json json) => Genres(
+    genres: switch (json['genres']) { final v? => [for (final e in v as List) Genre.fromJson(e as Json)], _ => throw const FormatException('genres') },
+  );
+
+  final List<Genre> genres;
+
+  Json toJson() => {
+    'genres': [for (final e in genres) e.toJson()],
+  };
+}
+
 final class GoalsChange {
   const GoalsChange({
     this.booksPerYear,
@@ -9895,6 +9951,7 @@ final class HomeHighlight {
     required this.bookTitle,
     this.author,
     this.chapter,
+    this.chapterTitle,
     this.href,
     required this.createdAt,
   });
@@ -9906,6 +9963,7 @@ final class HomeHighlight {
     bookTitle: switch (json['bookTitle']) { final v? => v as String, _ => throw const FormatException('bookTitle') },
     author: switch (json['author']) { null => null, final v => v as String },
     chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
+    chapterTitle: switch (json['chapterTitle']) { null => null, final v => v as String },
     href: switch (json['href']) { null => null, final v => v as String },
     createdAt: switch (json['createdAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('createdAt') },
   );
@@ -9916,6 +9974,7 @@ final class HomeHighlight {
   final String bookTitle;
   final String? author;
   final int? chapter;
+  final String? chapterTitle;
   final String? href;
   final int createdAt;
 
@@ -9926,6 +9985,7 @@ final class HomeHighlight {
     'bookTitle': bookTitle,
     if (author != null) 'author': author!,
     if (chapter != null) 'chapter': chapter!,
+    if (chapterTitle != null) 'chapterTitle': chapterTitle!,
     if (href != null) 'href': href!,
     'createdAt': createdAt,
   };
