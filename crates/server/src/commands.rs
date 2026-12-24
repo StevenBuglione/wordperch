@@ -382,7 +382,7 @@ mod tests {
     }
 
     #[test]
-    fn command_lines_are_matched_exactly() {
+    fn backup_lines_are_matched_exactly() {
         assert_eq!(line(&["backup", "verify", "s"]), Line::Verify("s".into()));
         assert_eq!(
             line(&["backup", "restore", "s", "t"]),
@@ -393,6 +393,21 @@ mod tests {
             line(&["backup", "create-with-originals", "s"]),
             Line::CreateWithOriginals("s".into())
         );
+        assert_eq!(line(&["backup", "now"]), Line::BackUpNow);
+        assert_eq!(
+            line(&["backup", "export-since", "s", "w"]),
+            Line::ExportSince("s".into(), "w".into())
+        );
+        assert_eq!(line(&["backup", "import-writes", "w"]), Line::ImportWrites("w".into()));
+        assert_eq!(line(&["backup", "before-update", "d"]), Line::BeforeUpdate("d".into()));
+        assert_eq!(
+            line(&["backup", "return-to", "s", "d"]),
+            Line::ReturnTo("s".into(), "d".into())
+        );
+    }
+
+    #[test]
+    fn admin_lines_are_matched_exactly() {
         assert_eq!(line(&["admin", "claim"]), Line::Claim);
         assert_eq!(line(&["admin", "link"]), Line::Link);
         assert_eq!(line(&["admin", "recover"]), Line::Recover);
@@ -402,7 +417,6 @@ mod tests {
         assert_eq!(line(&["admin", "setup"]), Line::SetupFacts);
         assert_eq!(line(&["admin", "books", "/b"]), Line::AddBooks("/b".into()));
         assert_eq!(line(&["admin", "books-later"]), Line::NoBooksYet);
-        assert_eq!(line(&["backup", "now"]), Line::BackUpNow);
         assert_eq!(line(&["admin", "init-key"]), Line::InitKey);
         let words = |reader: Option<&str>, phone: Option<&str>| {
             Line::Appoint(reader.map(str::to_owned), phone.map(str::to_owned))
@@ -415,16 +429,10 @@ mod tests {
         );
         assert_eq!(line(&["agents", "check"]), Line::AgentsCheck);
         assert_eq!(line(&["relay"]), Line::Relay);
-        assert_eq!(
-            line(&["backup", "export-since", "s", "w"]),
-            Line::ExportSince("s".into(), "w".into())
-        );
-        assert_eq!(line(&["backup", "import-writes", "w"]), Line::ImportWrites("w".into()));
-        assert_eq!(line(&["backup", "before-update", "d"]), Line::BeforeUpdate("d".into()));
-        assert_eq!(
-            line(&["backup", "return-to", "s", "d"]),
-            Line::ReturnTo("s".into(), "d".into())
-        );
+    }
+
+    #[test]
+    fn any_other_line_shows_how_to_use_it() {
         for other in [
             &["backup"][..],
             &["backup", "unknown", "s"],
