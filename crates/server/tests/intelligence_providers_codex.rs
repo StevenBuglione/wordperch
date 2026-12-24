@@ -128,6 +128,8 @@ async fn world() -> World {
         sha256: "00".repeat(32),
         signed: None,
     };
+    let harnesses = support::shelf::harnesses();
+    harnesses.find("codex").await.unwrap();
     let hosting = Hosting {
         desk: wordperch_intelligence::providers::desk::Desk::at(
             wordperch_testkit::turns::ADDRESS,
@@ -144,7 +146,7 @@ async fn world() -> World {
             Box::pin(async move { Ok(prepare) })
         }),
         runs: Arc::clone(&runs),
-        harnesses: support::shelf::harnesses(),
+        harnesses,
     };
     World {
         _dir: dir,

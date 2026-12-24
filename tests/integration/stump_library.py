@@ -14,15 +14,16 @@ import subprocess
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
+from io import BytesIO
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import Request
+from zipfile import ZIP_STORED, ZipFile
 
 from flutter_folder_library import FIXTURE, reader, upload
 from flutter_independent_accounts import standalone
-from kavita_component import large_book
 from kavita_contract import OPEN, routed_kavita
 from unified_library import add, annotate, link, notes, upstream
 from wasm_library import install
@@ -30,6 +31,17 @@ from wasm_library import install
 IMAGE = "aaronleopold/stump@sha256:d38249b714af1863f2f9b2c8a8bafd8361aadd4516693b97f9cdfe3172ea5d19"
 PLUGIN = Path(__file__).resolve().parents[2] / "plugins/stump/wordperch-stump.wasm"
 TITLES = ["Autumn", "Spring", "Summer", "Winter"]
+
+
+def large_book(data):
+    archive = BytesIO(data)
+    with (
+        ZipFile(archive, "a", compression=ZIP_STORED) as package,
+        package.open("appendix.bin", "w") as output,
+    ):
+        for _ in range(24):
+            output.write(bytes(1024 * 1024))
+    return archive.getvalue()
 
 
 def docker(*args):

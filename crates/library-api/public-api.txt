@@ -301,7 +301,8 @@ notes::trait Notes< D : Db >::fn save_draft (db : & D :: Conn , at : ReaderEditi
 notes::trait Notes< D : Db >::fn section_length (db : & D :: Conn , edition : & str , href : & str) -> Result < Option < usize > , D :: Error >
 notes::trait Notes< D : Db >::fn validate (input : & Input) -> Result < () , D :: Failure >
 offline::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Candidate { pub sha256 : String , pub bytes : i64 , pub last_read_at : i64 , }
-offline::const DOWN: [& str ; 2]
+offline::const DOWN: [& str ; 3]
+offline::const PLUGIN_OFF: & str
 offline::const REFUSALS: [& str ; 2]
 offline::trait Offline< D : Db >
 offline::trait Offline< D : Db >::fn books (db : & D :: Conn , principal : & str , now : i64) -> Result < Vec < (String , String) > , D :: Error >

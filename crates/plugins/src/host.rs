@@ -15,20 +15,21 @@ use crate::bindings::folders::wordperch::plugin as kept;
 use crate::bindings::{WordperchPlugin, WordperchPluginPre};
 use crate::imports::{Env, Services, State};
 use crate::manifest::{READING_ALOUD, network_host};
-use crate::package::{self, InvalidPlugin, Package};
 use crate::reviewed::{self, Developer};
 use crate::running::{Limits, PlaysMusic, ReadsAloud, Running, Start};
 use crate::service::Access;
 use crate::state::{self, Record};
 use files::{Kind, files, kind, modified};
+use package::{Approved, InvalidPlugin, Package};
 pub(crate) use status::data;
-use status::{Standing, blocker, file_of, info, unreadable};
+use status::{Standing, file_of, info, unreadable};
 pub use versions::NOTHING_BEFORE;
 
 mod files;
 mod folders;
 mod harnesses;
 mod manage;
+pub mod package;
 mod providers;
 pub(crate) mod registry;
 mod status;
@@ -125,8 +126,6 @@ struct Inner {
     directory: PathBuf,
     incoming: PathBuf,
     engine: Engine,
-    bundled: tokio::sync::OnceCell<Package>,
-    s3: tokio::sync::OnceCell<Package>,
     harnesses: tokio::sync::Mutex<HashMap<String, Arc<wordperch_harness_api::Loaded>>>,
     linker: Linker<State>,
     services: Services,
@@ -192,15 +191,12 @@ impl Host {
         let directory = directory.into();
         let incoming = directory.join(".incoming");
         std::fs::create_dir_all(&incoming)?;
-        let engine = crate::engine::engine().map_err(|error| HostError::Invalid(error.to_string()))?;
+        let engine = crate::engine::ticking().map_err(|error| HostError::Invalid(error.to_string()))?;
         let linker = linker(&engine, options.test_imports).map_err(|error| HostError::Invalid(error.to_string()))?;
-        crate::engine::tick(&engine, "plugin-epoch");
         Ok(Self(Arc::new(Inner {
             directory,
             incoming,
             engine,
-            bundled: tokio::sync::OnceCell::new(),
-            s3: tokio::sync::OnceCell::new(),
             harnesses: tokio::sync::Mutex::default(),
             linker,
             services,
@@ -323,7 +319,7 @@ impl Host {
                 file: file.clone(),
                 package: Box::new(package.clone()),
             });
-            self.settle_one(&id, file, &package).await?;
+            Box::pin(self.settle_one(&id, file, &package)).await?;
         }
         for (file, _) in files.iter().filter(|(name, _)| kind(name) == Some(Kind::Jar)) {
             let id = file.trim_end_matches(".jar").to_owned();
@@ -352,10 +348,10 @@ impl Host {
 
     async fn settle_one(&self, id: &str, file: &str, package: &Package) -> Result<(), HostError> {
         let record = state::record(&self.0.services.store, id)?;
-        let wanted = blocker(package, record.as_ref(), &self.standing()?).is_none();
+        let approved = Approved::of(package.clone(), record, &self.standing()?).ok();
         let current = lock(&self.0.shared).loaded.get(id).cloned();
         if let Some(current) = current
-            && (!wanted || current.sha256() != package.sha256)
+            && (approved.is_none() || current.sha256() != package.sha256)
         {
             lock(&self.0.shared).loaded.remove(id);
             self.unload(&current).await;
@@ -371,39 +367,39 @@ impl Host {
         if package.pinned() || package.manifest.voice.is_some() {
             return Ok(());
         }
-        if let (true, false, false, Some(record)) = (wanted, loaded, failed, record) {
-            self.load(file, package, record).await;
+        if let (Some(approved), false, false) = (approved, loaded, failed) {
+            self.load(file, &approved).await;
         }
         Ok(())
     }
 
-    async fn load(&self, file: &str, package: &Package, record: Record) {
-        let manifest = &package.manifest;
+    async fn load(&self, file: &str, approved: &Approved) {
+        let (package, manifest, record) = (approved.package(), approved.manifest(), approved.record());
         let service = manifest
             .service
             .as_ref()
-            .map(|spec| Access::new(spec, &record))
+            .map(|spec| Access::new(spec, record))
             .transpose();
         let prepared = self
             .0
             .linker
-            .instantiate_pre(&package.component)
+            .instantiate_pre(approved.component())
             .and_then(WordperchPluginPre::new)
             .map_err(|error| format!("{error:#}").lines().next().unwrap_or("").to_owned());
         let started = match prepared.and_then(|pre| Ok((pre, service?))) {
             Ok((pre, service)) => {
                 let aloud = manifest.provides(READING_ALOUD).then(|| ReadsAloud {
-                    destination: destination(service.as_ref(), &record),
+                    destination: destination(service.as_ref(), record),
                     data: data(manifest),
                 });
                 let music = manifest.music.clone().map(|spec| PlaysMusic {
                     spec,
-                    destination: destination(service.as_ref(), &record),
+                    destination: destination(service.as_ref(), record),
                     data: data(manifest),
                 });
                 let env = Arc::new(Env {
                     id: manifest.id.clone(),
-                    granted: record.granted,
+                    granted: record.granted.clone(),
                     services: self.0.services.clone(),
                     loopback_http: self.0.options.loopback_http,
                     service,
@@ -516,6 +512,13 @@ impl Host {
             Entry::Valid { file, package } if package.manifest.id == id => Some((file.clone(), (**package).clone())),
             Entry::Valid { .. } | Entry::Invalid { .. } | Entry::Java { .. } => None,
         })
+    }
+
+    fn approved(&self, id: &str) -> Result<Approved, Option<PluginStatus>> {
+        let (_, package) = self.valid(id).ok_or(None)?;
+        let unread = |_| Some(PluginStatus::Failed);
+        let record = state::record(&self.0.services.store, id).map_err(unread)?;
+        Approved::of(package, record, &self.standing().map_err(unread)?).map_err(Some)
     }
 
     pub fn watch(&self) {

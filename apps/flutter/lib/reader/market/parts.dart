@@ -19,6 +19,9 @@ class MarketIcon extends StatelessWidget {
   static (IconData, Color) _drawn(String name) => switch (name) {
     'stump' => (Icons.library_books_outlined, const Color(0xffff8b12)),
     'open_library' => (Icons.menu_book_outlined, const Color(0xff3979ea)),
+    'kavita' => (Icons.menu_book_outlined, const Color(0xff4ac694)),
+    's3_storage' => (Icons.cloud_outlined, const Color(0xff2f80ed)),
+    'voice_service' => (Icons.mic_none, const Color(0xff8b5cf6)),
     'music' => (Icons.music_note, const Color(0xffef3261)),
     'voice' => (Icons.graphic_eq, const Color(0xffef3261)),
     _ => (Icons.extension_outlined, const Color(0xff00a5b9)),
@@ -178,13 +181,18 @@ class MarketRow extends StatelessWidget {
     final label = switch (action) {
       MarketplaceAction.get => w.marketGet,
       MarketplaceAction.update => w.marketUpdate,
+      MarketplaceAction.approve => w.marketReview,
       _ => null,
     };
     final status = stateName(w, item);
     final said = !summary && item.state == MarketplaceState.installed;
     final about = [
-      if (summary) item.summary,
-      if (!said && (large || !summary && label == null)) status,
+      if (summary) (item.isMissing ? item.problem : null) ?? item.summary,
+      if (!said &&
+          (large ||
+              action == MarketplaceAction.approve ||
+              !summary && label == null))
+        status,
     ];
     return PhoneRow(
       item.name_,

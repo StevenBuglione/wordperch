@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/backup_storage.dart';
+import '../../domain/marketplace.dart';
 import '../../domain/server_backups.dart';
 import '../i18n/language.dart';
+import '../market/part.dart';
 import '../settings/phone_rows.dart';
 import 'agent_program_row.dart';
 import 'backup_details.dart';
@@ -63,7 +65,20 @@ class BackupCopiesGroup extends StatelessWidget {
     if (context.mounted) await _saved(context, reply.object);
   });
 
+  Future<bool> _ready(BuildContext context) async {
+    final need = found.storagePlugin;
+    if (need == null) return true;
+    final added = await addPart(context, api, need);
+    if (context.mounted) {
+      await _during(context, () async {
+        changed(await api.get(Operation.serverBackups));
+      });
+    }
+    return added && context.mounted;
+  }
+
   Future<void> _enter(BuildContext context, BackupStorage? storage) async {
+    if (!await _ready(context) || !context.mounted) return;
     final reply = await enterStorage(context, api, storage);
     if (reply != null && context.mounted) await _saved(context, reply);
   }
@@ -108,6 +123,7 @@ class BackupCopiesGroup extends StatelessWidget {
   }
 
   Future<void> _restore(BuildContext context) async {
+    if (!await _ready(context) || !context.mounted) return;
     final w = context.words;
     final results = await findCopies(context, api, found.storage);
     if (results == null || !context.mounted) return;
@@ -123,15 +139,32 @@ class BackupCopiesGroup extends StatelessWidget {
     final w = context.words;
     final bad = ProgramTones(context).bad;
     final last = storage.lastMade;
+    final need = found.storagePlugin;
     return [
-      if (storage.unconfirmed)
+      if (need != null)
+        PhoneRow(
+          partState(w, need),
+          subtitle: [
+            w.copiesPluginNote,
+            if (need.off)
+              w.copiesPluginTurnOn
+            else if (need.missing)
+              w.copiesPluginInstall
+            else
+              w.copiesPluginOpen,
+          ].join(' '),
+          tint: need.off || need.missing ? null : bad,
+          onTap: busy ? null : () => _ready(context),
+        ),
+      if (storage.unconfirmed && need == null)
         PhoneRow(
           storage.on ? w.copiesRenewing : w.copiesUnfinished,
           subtitle: storage.on ? w.copiesRenewingNote : w.copiesUnfinishedNote,
           tint: Tones.of(context).accent,
           onTap: busy ? null : () => _confirm(context, null),
         ),
-      if (storage.on && (last != null || storage.sending == null))
+      if (storage.on &&
+          (last != null || storage.sending == null && need == null))
         PhoneRow(
           last == null ? w.copiesNone : w.copiesLast,
           value: last == null ? null : dateAt(context, last),
@@ -139,7 +172,7 @@ class BackupCopiesGroup extends StatelessWidget {
         ),
       if (storage.sending case final sending?)
         ProgressRow(w.copiesSending, sending.share)
-      else if (storage.trouble case final trouble?)
+      else if (storage.trouble case final trouble? when need == null)
         PhoneRow(
           w.copiesFailed,
           tint: bad,
@@ -161,12 +194,18 @@ class BackupCopiesGroup extends StatelessWidget {
     final storage = found.storage;
     return PhoneGroup(
       [
-        if (storage == null)
+        if (storage == null) ...[
+          if (found.storageLost)
+            PhoneRow(
+              w.copiesLost,
+              subtitle: w.copiesLostNote,
+              tint: ProgramTones(context).warn,
+            ),
           PhoneRow(
-            w.copiesSetUp,
+            found.storageLost ? w.copiesLostSetUp : w.copiesSetUp,
             onTap: busy ? null : () => _enter(context, null),
-          )
-        else
+          ),
+        ] else
           ..._state(context, storage),
         PhoneRow(w.copiesRestore, onTap: busy ? null : () => _restore(context)),
       ],

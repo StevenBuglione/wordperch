@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use wordperch_crypto::tink::read_key;
 use wordperch_crypto::tokens::to_hex;
 use wordperch_store::{Migrator, migrations};
@@ -6,6 +8,8 @@ use wordperch_testkit::s3::{BUCKET, KEY_ID, REGION, S3, SECRET};
 use super::*;
 use crate::readers::Rows;
 use crate::restored;
+
+type Facts = BTreeMap<&'static str, Rows>;
 
 const SEALED_AS: &[u8] = b"synthetic";
 const PASSWORD: &str = "The sun sets at the airport.";
@@ -92,7 +96,7 @@ impl Server {
         self.as_owner("GET", "admin/backups").body["fetching"].clone()
     }
 
-    fn facts(&self) -> std::collections::BTreeMap<&'static str, Rows> {
+    fn facts(&self) -> Facts {
         let db = Connection::open(self.state().join(DATABASE_FILE)).unwrap();
         db.busy_timeout(PATIENCE).unwrap();
         let mut facts = readers::read(&db, u64::MAX);
@@ -136,7 +140,7 @@ fn lived_in(server: &Server) {
     }
 }
 
-fn joined(server: &Server, name: &str) {
+pub(super) fn joined(server: &Server, name: &str) -> String {
     let invited = server.ask(
         "POST",
         "admin/account-invitations",
@@ -151,6 +155,12 @@ fn joined(server: &Server, name: &str) {
         Some(&json!({"username": name, "password": PASSWORD, "invitation": invited.body["code"]})),
     );
     assert!([200, 201].contains(&joined.status), "{}", joined.body);
+    let set = joined
+        .head
+        .lines()
+        .find_map(|line| line.split_once("wordperch-reader="));
+    let value = set.unwrap().1.split(';').next().unwrap();
+    format!("wordperch-reader={value}")
 }
 
 #[test]
@@ -159,8 +169,53 @@ fn a_copy_brings_everything_back_on_a_new_empty_server() {
     there_and_back(&bucket.details());
 }
 
+fn chosen_by_the_owner(mut facts: Facts) -> Facts {
+    let seen_while_running = [
+        ("plugins", 4),
+        ("the folders the owner lets a plugin read", 4),
+        ("folder libraries", 5),
+    ];
+    for (name, columns) in seen_while_running {
+        for row in facts.get_mut(name).unwrap() {
+            row.truncate(columns);
+        }
+    }
+    facts
+}
+
+fn nothing_is_lost(before: Facts, mut after: Facts) {
+    let already = before["recent plugin updates"].len();
+    let put_back = after.get_mut("recent plugin updates").unwrap().split_off(already);
+    assert!(
+        put_back
+            .iter()
+            .any(|row| row.contains(&Some("wordperch-kavita".to_owned()))),
+        "a plugin that was on is installed again: {put_back:?}"
+    );
+    let settings = after.get_mut("server settings").unwrap();
+    let all = settings.len();
+    settings.retain(|row| !row.contains(&Some("backups.storage_lost".to_owned())));
+    assert_eq!(
+        settings.len(),
+        all - 1,
+        "the new server knows that copying has to be set up again"
+    );
+    let (expected, after) = (
+        restored::after_a_restore(chosen_by_the_owner(before)),
+        chosen_by_the_owner(after),
+    );
+    let lost = expected.iter().filter(|(name, rows)| after.get(*name) != Some(rows));
+    let lost: Vec<_> = lost.map(|(name, _)| *name).collect();
+    assert_eq!(
+        lost,
+        ["block lists already seen"],
+        "a new server asks its registries for these itself"
+    );
+}
+
 pub(super) fn there_and_back(place: &Value) {
-    let mut old = Server::begun(lived_in);
+    let mut old = Server::begun(plugin::BUILT.into(), lived_in);
+    old.adds_storage();
     joined(&old, "eve");
     let books = [BOOK, LATER_BOOK];
     for (id, book) in ["harbor-e", "night-e"].into_iter().zip(books) {
@@ -210,14 +265,7 @@ pub(super) fn there_and_back(place: &Value) {
             .unwrap(),
         b"kept from the old server"
     );
-    let (expected, after) = (restored::after_a_restore(before), new.facts());
-    let lost = expected.iter().filter(|(name, rows)| after.get(*name) != Some(rows));
-    let lost: Vec<_> = lost.map(|(name, _)| *name).collect();
-    assert_eq!(
-        lost,
-        ["block lists already seen"],
-        "a new server asks its registries for these itself"
-    );
+    nothing_is_lost(before, new.facts());
     for book in books {
         assert_eq!(fs::read(new.book(book)).unwrap(), book);
     }

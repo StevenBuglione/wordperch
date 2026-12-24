@@ -10,6 +10,7 @@ String? _fault(ReaderStrings w, String code) => switch (code) {
   'storage_changed' => w.copiesFaultChanged,
   'storage_failed' => w.copiesFaultFailed,
   'storage_address_refused' => w.copiesFaultAddress,
+  'storage_plugin_needed' => w.copiesFaultPlugin,
   'storage_key_needed' => w.copiesFaultSecret,
   'copy_key_locked' => w.copiesFaultLocked,
   'copy_unreadable' => w.copiesFaultUnreadable,

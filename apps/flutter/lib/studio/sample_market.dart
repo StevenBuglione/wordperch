@@ -1,6 +1,9 @@
 import '../data/api.dart';
 
 class SampleMarket {
+  static const kavita = 'wordperch-kavita';
+  static const storage = 's3-storage';
+  static const voice = 'wordperch-realtime';
   static const _terms = 'https://example.test/terms';
   static const _permissions = <String>[];
   final _items = <Json>[
@@ -75,9 +78,75 @@ class SampleMarket {
         'The files in the folders you choose. It can’t change them, and nothing leaves your server.',
       ],
       'data': null,
+      'keeps': true,
       'permissions': ['storage', 'folders:read'],
       'state': 'INSTALLED',
       'installed': '1.0.0',
+    },
+    {
+      ..._plain(
+        kavita,
+        'kavita',
+        'Kavita',
+        'LIBRARIES',
+        'Read the books on your Kavita server',
+        gets: [
+          'Your Kavita library beside your other books',
+          'Each reader sees what their own Kavita account allows',
+        ],
+        know: [
+          'It works with Kavita 0.9.1.4 and needs an administrator’s API key from it.',
+          'Add the library under Libraries once this is installed.',
+        ],
+      ),
+      'sees': [
+        'The books, covers and reading lists on the Kavita server you connect',
+      ],
+      'stops':
+          'Its books won’t open until it’s back, except copies already saved on this server. Reading progress, notes, accounts and the library’s address are kept.',
+      'data': null,
+      'state': 'INSTALLED',
+      'installed': '1.0.0',
+    },
+    {
+      ..._plain(
+        storage,
+        's3_storage',
+        'S3 storage',
+        'OTHER',
+        'Keeps encrypted copies of your backups away from home',
+        gets: [
+          'A copy of every new backup in Amazon S3 or a compatible storage service',
+          'A way back if the server is lost',
+        ],
+        know: [
+          'You need a bucket and a key from your storage provider, who may charge for it.',
+          'Set it up under Backups, in Copies elsewhere.',
+        ],
+      ),
+      'sees': [
+        'Encrypted copies of the server’s backups. Only your recovery key opens them.',
+      ],
+      'stops':
+          'New backups won’t be copied. The copies already made stay where they are, and so do the storage’s details.',
+      'data': null,
+    },
+    {
+      ..._plain(
+        voice,
+        'voice_service',
+        'Your own voice service',
+        'VOICES',
+        'Talk about your books through a voice server you choose',
+        gets: ['Live voice conversations about what you’re reading'],
+        know: [
+          'You need a voice server of your own, or an account with a compatible voice service.',
+          'Enter its address and key under Live voice.',
+        ],
+      ),
+      'sees': ['What you say or type, and the passage on your screen'],
+      'stops':
+          'Live voice through it stops. The voice service’s address and key are kept.',
     },
   ];
   final _reads = <String, int>{};
@@ -244,6 +313,30 @@ class SampleMarket {
 
   Json? _itemOf(Object? id) =>
       _items.where((item) => item['id'] == id).firstOrNull;
+
+  Json? need(String id) {
+    final item = _itemOf(id)!;
+    return item['state'] == 'INSTALLED'
+        ? null
+        : {
+            for (final key in ['id', 'name', 'state']) key: item[key],
+          };
+  }
+
+  Json? turn(String id, String verb) {
+    final (from, to) = verb == 'enable'
+        ? ('OFF', 'INSTALLED')
+        : ('INSTALLED', 'OFF');
+    final item = _itemOf(id);
+    if (item == null || item['state'] != from) return null;
+    item['state'] = to;
+    return {
+      'id': id,
+      'name': item['name'],
+      'status': verb == 'enable' ? 'ACTIVE' : 'DISABLED',
+      'permissions': item['permissions'],
+    };
+  }
 
   void _begin(Json one) {
     _reads['update ${one['id']}'] = 0;

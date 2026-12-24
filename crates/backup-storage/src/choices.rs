@@ -11,6 +11,7 @@ use crate::BackupStorage;
 use crate::copies::new_id;
 
 const SEALING: Error = Error::Internal("the backup storage's keys could not be sealed");
+const LOST: &str = "backups.storage_lost";
 
 fn status(db: &Connection) -> Result<Option<Status>> {
     let read = |row: &Row<'_>| {
@@ -135,8 +136,27 @@ fn offer(db: &Connection, keys: &Aead) -> Result<Shown> {
     Ok(Shown(recovery))
 }
 
+fn restored(db: &Connection) -> Result<bool> {
+    let lost = status(db)?.is_none();
+    if lost {
+        db.execute(
+            "INSERT INTO server_setting(name,value) VALUES(?,'yes') ON CONFLICT(name) DO NOTHING",
+            [LOST],
+        )?;
+    } else {
+        db.execute("DELETE FROM server_setting WHERE name=?", [LOST])?;
+    }
+    Ok(lost)
+}
+
+fn lost(db: &Connection) -> Result<bool> {
+    let query = "SELECT EXISTS(SELECT 1 FROM server_setting WHERE name=?) AND NOT EXISTS(SELECT 1 FROM backup_storage)";
+    Ok(db.query_row(query, [LOST], |row| row.get(0))?)
+}
+
 fn enter(db: &Connection, keys: &Aead, place: &Place) -> Result<Option<Shown>> {
     let before = status(db)?;
+    db.execute("DELETE FROM server_setting WHERE name=?", [LOST])?;
     let secret = keys
         .encrypt(place.secret.as_bytes(), aad::BACKUP_STORAGE_SECRET)
         .map_err(|_| SEALING)?;
@@ -241,6 +261,16 @@ fn failed(db: &Connection, problem: Problem, now: i64) -> Result<()> {
 }
 
 impl Choices<Sqlite> for BackupStorage {
+    #[inline]
+    fn restored(db: &Connection) -> Result<bool> {
+        restored(db)
+    }
+
+    #[inline]
+    fn lost(db: &Connection) -> Result<bool> {
+        lost(db)
+    }
+
     #[inline]
     fn status(db: &Connection) -> Result<Option<Status>> {
         status(db)
