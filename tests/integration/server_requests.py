@@ -91,7 +91,7 @@ def left_alone(machine, wp, build, request):
     wp.healthy(build, 40)
 
 
-def check(machine, wp, files, sign_in):
+def check(machine, wp, files, sign_in, new_database=True):
     with tempfile.TemporaryDirectory(prefix="wordperch-346-") as work:
         work = Path(work)
         key, public = work / "key.pem", work / "key.pub"
@@ -151,7 +151,7 @@ def check(machine, wp, files, sign_in):
     wp.settle()
     wp.healthy(three, 40)
     follow(machine, version, "done")
-    assert not ask(machine)["back"]["keepsWriting"]
+    assert ask(machine)["back"]["keepsWriting"] != new_database
 
     wp.ask("uninstall --delete-data --confirm wordperch")
     machine.run(f"test ! -e {FOLDER} && test -s new-versions/signed-two.tar && ! systemctl --user is-active {WATCH}")

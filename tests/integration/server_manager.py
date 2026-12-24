@@ -12,7 +12,8 @@ it makes. Where only administrators may use /dev/kvm, QEMU runs in Docker. The i
 stay in --images for the next run. Nothing is installed on the computer that runs it.
 
 --address-only runs just the part about the secure address, and needs no --newer. --requests-only runs just the updates
-asked for in the app. That part signs its bundles with a key of its own, so it needs openssl.
+asked for in the app. It can do without --newer, and then never changes the database. That part signs its bundles with
+a key of its own, so it needs openssl.
 
 The images have no Podman. --podman names one in /nix/store to copy into the machine once WordPerch is installed, so the
 rest of the run also shows that AI sign-ins survive and that doctor finds the sandbox.
@@ -311,6 +312,12 @@ def bundles(args, work):
     if args.address_only:
         first = build["build"]
         return {"one": (args.bundle, first), "two": (repack(args.bundle, work, args.images, "two", first + 1), first + 1)}, {}
+    if args.requests_only and not args.newer:
+        first = build["build"]
+        steps = (("two", 1, None), ("three", 2, None), ("broken", 3, NEVER_STARTS))
+        return {"one": (args.bundle, first), **{
+            name: (repack(args.bundle, work, args.images, name, first + more, change), first + more)
+            for name, more, change in steps}}, {}
     newer = json.loads(subprocess.run(["tar", "-xOf", args.newer, "manifest.json"], check=True, capture_output=True).stdout)
     first, last = build["build"], newer["build"]
     assert newer["database"]["newest"] > build["database"]["newest"] and last > first + 1, "--newer isn't newer enough"
@@ -475,7 +482,7 @@ def check(system, args, files, bad):
             if args.requests_only:
                 with told(system, "updated, went back and refused forged requests from the app"):
                     machine.run("loginctl enable-linger ada", user="root")
-                    server_requests.check(machine, wp, files, lambda: signs_in(machine, wp, args.podman))
+                    server_requests.check(machine, wp, files, lambda: signs_in(machine, wp, args.podman), bool(args.newer))
                 return
             one, two, three = (files[name][1] for name in ("one", "two", "three"))
             with told(system, "installed without administrator rights or Nix"):
@@ -541,7 +548,7 @@ def main():
     parser.add_argument("--work", type=Path, help="where to keep the machines' disks while they run")
     parser.add_argument("--system", action="append", choices=sorted(IMAGES))
     args = parser.parse_args()
-    if not args.newer and not args.address_only:
+    if not args.newer and not (args.address_only or args.requests_only):
         parser.error("--newer is needed")
     args.qemu = args.qemu or Path(shutil.which("qemu-system-x86_64")).resolve().parents[1]
     args.images.mkdir(parents=True, exist_ok=True)
