@@ -6782,6 +6782,8 @@ dependencies = [
  "wordperch-permissions-api",
  "wordperch-plugins",
  "wordperch-plugins-api",
+ "wordperch-providers",
+ "wordperch-providers-api",
  "wordperch-reading",
  "wordperch-reading-api",
  "wordperch-signals",
@@ -6803,39 +6805,28 @@ name = "wordperch-intelligence"
 version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
- "flate2",
- "futures-util",
  "getrandom 0.4.4",
  "hmac",
- "regex",
- "reqwest",
  "rusqlite",
- "rusty-opus",
  "serde",
  "serde_json",
  "sha2 0.11.3",
- "str0m",
- "tempfile",
  "tokio",
  "tracing",
- "unicode-general-category",
  "wordperch-accounts-api",
- "wordperch-agents",
  "wordperch-content",
  "wordperch-core",
  "wordperch-crypto",
  "wordperch-harness-api",
  "wordperch-intelligence-api",
  "wordperch-library-api",
- "wordperch-net",
  "wordperch-openui",
+ "wordperch-providers-api",
  "wordperch-reading-api",
  "wordperch-signals",
  "wordperch-store",
- "wordperch-testkit",
  "wordperch-voice-api",
  "workspace-hack",
- "zeroize",
 ]
 
 [[package]]
@@ -6854,6 +6845,7 @@ dependencies = [
  "wordperch-harness-api",
  "wordperch-library-api",
  "wordperch-openui",
+ "wordperch-providers-api",
  "wordperch-reading-api",
  "wordperch-voice-api",
  "workspace-hack",
@@ -7185,6 +7177,56 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-providers"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "flate2",
+ "getrandom 0.4.4",
+ "regex",
+ "rusqlite",
+ "rusty-opus",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "str0m",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "unicode-general-category",
+ "wordperch-accounts-api",
+ "wordperch-agents",
+ "wordperch-core",
+ "wordperch-crypto",
+ "wordperch-harness-api",
+ "wordperch-intelligence-api",
+ "wordperch-net",
+ "wordperch-providers-api",
+ "wordperch-signals",
+ "wordperch-store",
+ "wordperch-testkit",
+ "wordperch-voice-api",
+ "workspace-hack",
+ "zeroize",
+]
+
+[[package]]
+name = "wordperch-providers-api"
+version = "0.0.0"
+dependencies = [
+ "regex",
+ "serde",
+ "serde_json",
+ "tracing",
+ "wordperch-accounts-api",
+ "wordperch-core",
+ "wordperch-harness-api",
+ "wordperch-signals",
+ "wordperch-voice-api",
+ "workspace-hack",
+]
+
+[[package]]
 name = "wordperch-reading"
 version = "0.0.0"
 dependencies = [
@@ -7265,6 +7307,8 @@ dependencies = [
  "wordperch-permissions-api",
  "wordperch-plugins",
  "wordperch-plugins-api",
+ "wordperch-providers",
+ "wordperch-providers-api",
  "wordperch-reading",
  "wordperch-signals",
  "wordperch-speech",
@@ -7407,10 +7451,10 @@ dependencies = [
  "wordperch-contract",
  "wordperch-core",
  "wordperch-harness-api",
- "wordperch-intelligence-api",
  "wordperch-library-provider-api",
  "wordperch-music-api",
  "wordperch-net",
+ "wordperch-providers-api",
  "wordperch-speech-api",
  "wordperch-voice-api",
 ]

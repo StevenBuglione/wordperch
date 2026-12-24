@@ -18,8 +18,6 @@ const CODEX_OPERATOR: &str = "ai.codex_operator";
 const READER_OPENCODE: &str = "ai.reader_opencode";
 const FREE_MODEL: &str = "ai.reader_opencode.free_model";
 const CODEX_VOICE: &str = "ai.codex_voice";
-const PROGRAM_VOICE: &str = "ai.program_voice";
-const REFUSED: &str = "ai.refused";
 
 pub const DEFAULT_SERVER_NAME: &str = "Home Library";
 pub const DEFAULT_OFFLINE_CACHE_GB: i64 = 5;
@@ -41,49 +39,16 @@ fn put(db: &Connection, name: &str, value: &str) -> Result<()> {
     Ok(())
 }
 
-fn refusal(provider: &str, reader: &str) -> String {
-    format!("{REFUSED}.{provider}.{reader}")
-}
-
-pub fn refused(db: &Connection, provider: &str) -> Result<Vec<String>> {
-    let prefix = refusal(provider, "");
-    let mut names = db.prepare("SELECT name FROM server_setting WHERE substr(name,1,length(?1))=?1")?;
-    let found = names.query_map([&prefix], |row| row.get::<_, String>(0))?;
-    let mut readers = Vec::new();
-    for name in found {
-        readers.extend(name?.strip_prefix(&prefix).map(str::to_owned));
-    }
-    Ok(readers)
-}
-
-pub fn set_refused(db: &Connection, provider: &str, reader: &str, refused: bool) -> Result<()> {
-    let name = refusal(provider, reader);
-    if refused {
-        return put(db, &name, "true");
-    }
-    db.execute("DELETE FROM server_setting WHERE name=?", [name])?;
-    Ok(())
-}
-
-pub fn program_voice(db: &Connection, program: &str) -> Result<Option<String>> {
-    value(db, &format!("{PROGRAM_VOICE}.{program}"))
-}
-
-pub fn set_program_voice(db: &Connection, program: &str, reader: Option<&str>) -> Result<()> {
-    let name = format!("{PROGRAM_VOICE}.{program}");
-    if let Some(reader) = reader {
-        return put(db, &name, reader);
-    }
-    db.execute("DELETE FROM server_setting WHERE name=?", [name])?;
-    Ok(())
-}
-
 fn strict_bool(text: Option<&str>) -> Option<bool> {
     match text {
         Some("true") => Some(true),
         Some("false") => Some(false),
         _ => None,
     }
+}
+
+pub fn claude_readers(db: &Connection) -> Result<bool> {
+    Ok(strict_bool(value(db, CLAUDE_READERS)?.as_deref()).unwrap_or(false))
 }
 
 pub fn codex_operator(db: &Connection) -> Result<Option<String>> {
@@ -99,7 +64,7 @@ pub fn codex_voice(db: &Connection) -> Result<Option<String>> {
 
 pub fn chosen_providers(db: &Connection) -> Result<Vec<String>> {
     let mut chosen = std::collections::BTreeSet::new();
-    if strict_bool(value(db, CLAUDE_READERS)?.as_deref()) == Some(true) {
+    if claude_readers(db)? {
         chosen.insert("claude".to_owned());
     }
     if codex_operator(db)?.is_some() {
@@ -162,7 +127,7 @@ pub fn read(db: &Connection, providers: &Providers) -> Result<Body> {
             |row| row.get(0),
         )?,
         lending: strict_bool(value(db, LENDING)?.as_deref()).unwrap_or(true),
-        claude_readers: strict_bool(value(db, CLAUDE_READERS)?.as_deref()).unwrap_or(false),
+        claude_readers: claude_readers(db)?,
         claude_offered: providers.claude,
         codex_operator: operator.is_some(),
         codex_operator_name: operator_name,
