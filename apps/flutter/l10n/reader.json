@@ -5639,14 +5639,6 @@
     "en": "More from %1$s",
     "es": "Más de %1$s"
   },
-  "composerSourcesMore": {
-    "en": "%1$s more",
-    "es": "%1$s más"
-  },
-  "composerSourcesFewer": {
-    "en": "Show fewer",
-    "es": "Mostrar menos"
-  },
   "modelPicks": {
     "en": "Picks a model for you",
     "es": "Elige un modelo por ti"
@@ -6567,10 +6559,6 @@
     "en": "Sources",
     "es": "Fuentes"
   },
-  "answerFromBook": {
-    "en": "From the book",
-    "es": "Del libro"
-  },
   "answerFromWeb": {
     "en": "From the web",
     "es": "De la web"
@@ -6578,6 +6566,14 @@
   "answerKeep": {
     "en": "Keep in notebook",
     "es": "Guardar en el cuaderno"
+  },
+  "answerKept": {
+    "en": "In your notebook",
+    "es": "En tu cuaderno"
+  },
+  "answerOpenChat": {
+    "en": "Open chat",
+    "es": "Abrir el chat"
   },
   "answerSending": {
     "en": "Sending your question",
@@ -6590,10 +6586,6 @@
   "answerScope": {
     "en": "%1$s, up to chapter %2$s",
     "es": "%1$s, hasta el capítulo %2$s"
-  },
-  "answerFailedKept": {
-    "en": "Your question is safe.",
-    "es": "Tu pregunta está guardada."
   },
   "answerOtherModel": {
     "en": "Use another model",

@@ -88,4 +88,13 @@ void main() {
       expect(citedBy('[9]', [at(1, 2)]), isEmpty);
     });
   });
+
+  test('old dots become a list', () {
+    expect(listed('Seen\n• One\n• Two • three'), 'Seen\n- One\n- Two • three');
+  });
+
+  test('sources without numbers are all kept', () {
+    const old = AnswerSource(kind: SourceKind.book, label: 'Chapter 2');
+    expect(usedSources('So it seems. [1]', [old]), [old]);
+  });
 }

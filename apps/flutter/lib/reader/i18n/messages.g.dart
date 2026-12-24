@@ -1017,10 +1017,9 @@ class ReaderStrings {
   String get aiUnpin => _language == 'es' ? "Desfijar" : kDebugMode && _language == 'en-XA' ? "⟦Ûñþîñ ŏñ⟧" : "Unpin";
   String get aiUsageLink => _language == 'es' ? "Uso, límites y costes" : kDebugMode && _language == 'en-XA' ? "⟦Ûšåĝé, ļîɱîţš åñđ çöšţš ŏñé ţŵŏ⟧" : "Usage, limits and costs";
   String get aiUseFreeModels => _language == 'es' ? "Usar modelos gratuitos" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ƒŕéé ɱöđéļš ŏñé⟧" : "Use free models";
-  String get answerFailedKept => _language == 'es' ? "Tu pregunta está guardada." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ǫûéšţîöñ îš šåƒé. ŏñé ţŵŏ⟧" : "Your question is safe.";
-  String get answerFromBook => _language == 'es' ? "Del libro" : kDebugMode && _language == 'en-XA' ? "⟦Ƒŕöɱ ţĥé ƀööķ ŏñé⟧" : "From the book";
   String get answerFromWeb => _language == 'es' ? "De la web" : kDebugMode && _language == 'en-XA' ? "⟦Ƒŕöɱ ţĥé ŵéƀ ŏñé⟧" : "From the web";
   String get answerKeep => _language == 'es' ? "Guardar en el cuaderno" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ îñ ñöţéƀööķ ŏñé ţ⟧" : "Keep in notebook";
+  String get answerKept => _language == 'es' ? "En tu cuaderno" : kDebugMode && _language == 'en-XA' ? "⟦Îñ ýöûŕ ñöţéƀööķ ŏñé ţ⟧" : "In your notebook";
   String get answerMarkChat => _language == 'es' ? "Otro chat" : kDebugMode && _language == 'en-XA' ? "⟦Åñöţĥéŕ çĥåţ ŏñé⟧" : "Another chat";
   String answerMarkMore(Object? v1, Object? v2) => _language == 'es' ? "Cap. $v1 +$v2" : kDebugMode && _language == 'en-XA' ? "⟦Çĥ $v1 +$v2 ŏñ⟧" : "Ch $v1 +$v2";
   String answerMarkOne(Object? v1) => _language == 'es' ? "Cap. $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çĥ $v1 ŏ⟧" : "Ch $v1";
@@ -1028,6 +1027,7 @@ class ReaderStrings {
   String answerMarkTwo(Object? v1, Object? v2) => _language == 'es' ? "Cap. $v1, $v2" : kDebugMode && _language == 'en-XA' ? "⟦Çĥ $v1, $v2 ŏñ⟧" : "Ch $v1, $v2";
   String get answerNext => _language == 'es' ? "Pasaje siguiente" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ þåššåĝé ŏñé⟧" : "Next passage";
   String answerOf(Object? v1, Object? v2) => _language == 'es' ? "$v1 de $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1 öƒ $v2 ŏ⟧" : "$v1 of $v2";
+  String get answerOpenChat => _language == 'es' ? "Abrir el chat" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ çĥåţ ŏñé⟧" : "Open chat";
   String get answerOpenPage => _language == 'es' ? "Abrir la página" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ þåĝé ŏñé⟧" : "Open page";
   String answerOpenSite(Object? v1) => _language == 'es' ? "Abrir $v1" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ $v1 ŏñ⟧" : "Open $v1";
   String get answerOtherModel => _language == 'es' ? "Usar otro modelo" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé åñöţĥéŕ ɱöđéļ ŏñé ţ⟧" : "Use another model";
@@ -1677,8 +1677,6 @@ class ReaderStrings {
   String get composerShorter => _language == 'es' ? "Menos espacio" : kDebugMode && _language == 'en-XA' ? "⟦Ļéšš ŕööɱ ŏñé⟧" : "Less room";
   String get composerShowTabs => _language == 'es' ? "Mostrar pestañas" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵ ţåƀš ŏñé⟧" : "Show tabs";
   String get composerSignIn => _language == 'es' ? "Iniciar sesión" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ îñ ŏñ⟧" : "Sign in";
-  String get composerSourcesFewer => _language == 'es' ? "Mostrar menos" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵ ƒéŵéŕ ŏñé⟧" : "Show fewer";
-  String composerSourcesMore(Object? v1) => _language == 'es' ? "$v1 más" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ɱöŕé ŏñ⟧" : "$v1 more";
   String get composerSpeaking => _language == 'es' ? "Hablando" : kDebugMode && _language == 'en-XA' ? "⟦Šþéåķîñĝ ŏñ⟧" : "Speaking";
   String get composerStartTalking => _language == 'es' ? "Empezar a hablar" : kDebugMode && _language == 'en-XA' ? "⟦Šţåŕţ ţåļķîñĝ ŏñé⟧" : "Start talking";
   String get composerStarting => _language == 'es' ? "Abriendo el libro" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñîñĝ ţĥé ƀööķ ŏñé ţ⟧" : "Opening the book";

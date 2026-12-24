@@ -41,7 +41,7 @@ class ChatPreviewState extends ChangeNotifier {
   }
 
   ThinkingReplay? replay;
-  bool answered = false;
+  bool answered = false, coming = false;
   bool _offline = false, _connected = true, failNext = false, _slow = false;
   bool lateCovers = false;
   bool get offline => _offline;
@@ -375,7 +375,10 @@ class ChatPreviewClient extends http.BaseClient {
     };
     _messages[chat.id] = [
       _message(chat.id, 'reader', chat.question),
-      {..._message(chat.id, 'assistant', ''), 'parts': chat.parts},
+      {
+        ..._message(chat.id, 'assistant', ''),
+        'parts': state.coming ? chat.parts : asInstalled(chat.parts),
+      },
     ];
   }
 

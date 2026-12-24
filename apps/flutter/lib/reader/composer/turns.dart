@@ -3,13 +3,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/task_feed.dart';
 import '../../domain/chat_answer.dart';
-import '../../domain/chat_attachment.dart';
 import '../../domain/chat_shelf.dart' show startsNewDay;
 import '../../domain/task_state.dart' show taskRunning;
 import '../../domain/thinking.dart';
@@ -17,25 +15,19 @@ import '../../domain/wire_values.dart' show items;
 import '../../kit.dart';
 import '../../ui/cover_tint.dart';
 import '../../ui/faded_glass.dart';
-import '../../ui/wp_glyph.dart';
+import '../../ui/keyboard_drag.dart';
 import '../answers/answer.dart';
-import '../answers/look.dart';
 import '../answers/passage.dart';
 import '../answers/prose.dart';
 import '../answers/waiting.dart';
-import '../chat/answer_text.dart';
 import '../chats/dock_line.dart';
 import '../chats/words.dart' show chatDay;
-import '../components.dart';
 import '../i18n/language.dart';
-import '../live/stage/kept.dart';
 import '../page_top.dart';
 import '../thinking/lead.dart';
 import '../thinking/words.dart';
-import 'chips.dart';
 import 'desk.dart';
 import 'place.dart';
-import 'sources.dart';
 
 class Turns extends StatefulWidget {
   const Turns(
@@ -314,43 +306,47 @@ class _TurnsState extends State<Turns> {
       children: [
         NotificationListener<ScrollNotification>(
           onNotification: moved,
-          child: LayoutBuilder(
-            builder: (context, box) => ReachTop((context, status) {
-              final top = widget.top + 14 + status;
-              final bottom = widget.bottom + 20;
-              final room = math.max(
-                0.0,
-                box.maxHeight - widget.top - 14 - bottom,
-              );
-              scroll.within(room);
-              return AnswerRoom(
-                top: top,
-                bottom: bottom,
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ListView.builder(
-                    controller: scroll,
-                    reverse: true,
-                    shrinkWrap: true,
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: EdgeInsets.fromLTRB(20, top, 20, bottom),
-                    itemCount: turns.length,
-                    findChildIndexCallback: (key) {
-                      final at = turns.indexWhere((turn) => turn.key == key);
-                      return at < 0 ? null : at;
-                    },
-                    itemBuilder: (_, i) => _turn(
-                      turns[i],
-                      room: i == 0 && pinned ? room : 0,
-                      out: i == 0 && unsent ? out : null,
-                      live: i == 0 && waiting ? (task: live) : null,
-                      waiting: waiting,
+          child: KeyboardDrag.from(
+            context,
+            LayoutBuilder(
+              builder: (context, box) => ReachTop((context, status) {
+                final top = widget.top + 14 + status;
+                final bottom = widget.bottom + 20;
+                final room = math.max(
+                  0.0,
+                  box.maxHeight - widget.top - 14 - bottom,
+                );
+                scroll.within(room);
+                return AnswerRoom(
+                  top: top,
+                  bottom: bottom,
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ListView.builder(
+                      controller: scroll,
+                      reverse: true,
+                      shrinkWrap: true,
+                      keyboardDismissBehavior: KeyboardDrag.follows
+                          ? ScrollViewKeyboardDismissBehavior.manual
+                          : ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: EdgeInsets.fromLTRB(20, top, 20, bottom),
+                      itemCount: turns.length,
+                      findChildIndexCallback: (key) {
+                        final at = turns.indexWhere((turn) => turn.key == key);
+                        return at < 0 ? null : at;
+                      },
+                      itemBuilder: (_, i) => _turn(
+                        turns[i],
+                        room: i == 0 && pinned ? room : 0,
+                        out: i == 0 && unsent ? out : null,
+                        live: i == 0 && waiting ? (task: live) : null,
+                        waiting: waiting,
+                      ),
                     ),
                   ),
-                ),
-              );
-            }),
+                );
+              }),
+            ),
           ),
         ),
         ValueListenableBuilder(
@@ -610,11 +606,7 @@ class _ReplyState extends State<_Reply> with SingleTickerProviderStateMixin {
   void advance(Duration now) {
     final seconds = math.max(0, (now - last).inMicroseconds) / 1e6;
     last = now;
-    final goal =
-        full.length +
-        (full.isNotEmpty && AnswerLook.on(context)
-            ? AnswerProse.trail.ceil()
-            : 0);
+    final goal = full.length + (full.isEmpty ? 0 : AnswerProse.trail.ceil());
     if (shown >= goal) return;
     final before = shown.floor();
     shown = math.min(
@@ -646,10 +638,6 @@ class _ReplyState extends State<_Reply> with SingleTickerProviderStateMixin {
     return whole.substring(0, math.max(0, space));
   }
 
-  Widget _scoped(Widget line, {required bool waiting}) => AnswerLook.on(context)
-      ? WaitingScope(widget.desk, line, waiting: waiting)
-      : line;
-
   String? _instead(Thinking thinking) {
     final words = context.words;
     final desk = widget.desk, feed = this.feed;
@@ -657,7 +645,7 @@ class _ReplyState extends State<_Reply> with SingleTickerProviderStateMixin {
       return words.composerReconnecting;
     }
     final task = feed?.state.tasks[widget.task];
-    if (AnswerLook.on(context) && thinking.empty) {
+    if (thinking.empty) {
       if (task == null) return words.answerSending;
       if (items(task, 'steps').isEmpty && task['status'] != 'queued') {
         final model = desk.chat.selected?.label;
@@ -705,7 +693,8 @@ class _ReplyState extends State<_Reply> with SingleTickerProviderStateMixin {
           if (leads)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: _scoped(
+              child: WaitingScope(
+                widget.desk,
                 waiting: message == null && body.isEmpty,
                 ThinkingLead(
                   thinking,
@@ -719,20 +708,8 @@ class _ReplyState extends State<_Reply> with SingleTickerProviderStateMixin {
                 ),
               ),
             ),
-          if (message != null && AnswerLook.on(context))
+          if (message != null)
             ClearAnswer(
-              widget.desk,
-              message,
-              last: widget.last,
-              before: widget.before,
-              colors: widget.colors,
-              led: leads,
-              stopped: thinking.stopped,
-              grows: widget.grows,
-              place: AnswerPlaces.of(context),
-            )
-          else if (message != null)
-            Answer(
               widget.desk,
               message,
               last: widget.last,
@@ -741,6 +718,7 @@ class _ReplyState extends State<_Reply> with SingleTickerProviderStateMixin {
               colors: widget.colors,
               led: leads,
               stopped: thinking.stopped,
+              grows: widget.grows,
             )
           else if (body.isNotEmpty)
             Padding(
@@ -752,206 +730,18 @@ class _ReplyState extends State<_Reply> with SingleTickerProviderStateMixin {
                 clipBehavior: Clip.none,
                 child: SizedBox(
                   width: double.infinity,
-                  child: AnswerLook.on(context)
-                      ? AnswerProse(
-                          body,
-                          arriving: true,
-                          ahead: MediaQuery.disableAnimationsOf(context)
-                              ? double.infinity
-                              : math.max(0, shown - body.length),
-                        )
-                      : AnswerText(body, 20, book: true, arriving: true),
+                  child: AnswerProse(
+                    body,
+                    arriving: true,
+                    ahead: MediaQuery.disableAnimationsOf(context)
+                        ? double.infinity
+                        : math.max(0, shown - body.length),
+                  ),
                 ),
               ),
             ),
         ],
       );
     },
-  );
-}
-
-class Answer extends StatelessWidget {
-  const Answer(
-    this.desk,
-    this.message, {
-    required this.last,
-    required this.before,
-    this.colors,
-    this.fresh = false,
-    this.led = false,
-    this.stopped = false,
-    super.key,
-  });
-  final CoverTint? colors;
-  final ChatDesk desk;
-  final Json message;
-  final bool last, fresh, led, stopped;
-  final String? before;
-
-  void quote(BuildContext context, String words) {
-    if (words.trim().isEmpty) return;
-    desk.attach(
-      ChatAttachment(
-        kind: AttachmentKind.passage,
-        title: ChatAttachment.excerpt(words),
-        body: ChatAttachment.clip(words.trim(), ChatAttachment.quoteLimit),
-      ),
-    );
-    desk.focus.requestFocus();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final body = bodyText(message);
-    final cites = parts(message, 'citation').toList();
-    final pictures = keptPictures(message);
-    final task = desk.chat.feed?.state.tasks[message['task']];
-    final problem = problemText(message, task);
-    final unanswered = body.trim().isEmpty && problem != null;
-    final next = last ? suggestions(message) : const <String>[];
-    final tone = Tones.of(context);
-    var chosen = '';
-    Widget glyph(IconData icon) =>
-        WpGlyph(icon, size: 19, color: tone.secondary);
-    Widget tool(String label, Widget icon, VoidCallback run) => Press(
-      label,
-      run,
-      SizedBox(width: 42, height: 44, child: Center(child: icon)),
-      grow: false,
-    );
-    return Padding(
-      padding: EdgeInsets.only(
-        top: !led
-            ? 14
-            : unanswered
-            ? 0
-            : 4,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (body.trim().isNotEmpty)
-            SelectionArea(
-              onSelectionChanged: (value) => chosen = value?.plainText ?? '',
-              contextMenuBuilder: (context, region) =>
-                  AdaptiveTextSelectionToolbar.buttonItems(
-                    anchors: region.contextMenuAnchors,
-                    buttonItems: [
-                      ContextMenuButtonItem(
-                        label: context.words.composerQuoteAnswer,
-                        onPressed: () {
-                          ContextMenuController.removeAny();
-                          region.clearSelection();
-                          quote(context, chosen);
-                        },
-                      ),
-                      ...region.contextMenuButtonItems,
-                    ],
-                  ),
-              child: SizedBox(
-                width: double.infinity,
-                child: AnswerText(body, 20, book: true),
-              ),
-            ),
-          if (problem != null && !(led && stopped))
-            Padding(
-              padding: EdgeInsets.only(top: led && unanswered ? 0 : 8),
-              child: text(problem, 15, color: muted),
-            ),
-          _Landing(
-            fresh,
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (pictures.isNotEmpty) KeptMoments(pictures, colors),
-                if (cites.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: AnswerSources(desk, cites),
-                  ),
-                if (last && body.trim().isNotEmpty)
-                  Transform.translate(
-                    offset: const Offset(-11, 0),
-                    child: Row(
-                      children: [
-                        tool(
-                          context.words.composerCopyAnswer,
-                          glyph(Icons.content_copy),
-                          () async {
-                            await Clipboard.setData(ClipboardData(text: body));
-                            if (context.mounted) {
-                              toast(context, context.words.composerCopied);
-                            }
-                          },
-                        ),
-                        if (before case final question?)
-                          tool(
-                            context.words.composerAskAgain,
-                            glyph(Icons.refresh),
-                            () => unawaited(desk.send(words: question)),
-                          ),
-                        tool(
-                          context.words.composerQuoteAnswer,
-                          QuoteMark(18, tone.secondary),
-                          () => quote(
-                            context,
-                            body
-                                .split('\n')
-                                .firstWhere((s) => s.trim().isNotEmpty),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                for (final (label, question) in [
-                  if (before case final again? when last && unanswered)
-                    (context.words.composerAskAgain, again),
-                  for (final question in next) (question, question),
-                ])
-                  Press(
-                    label,
-                    () => unawaited(desk.send(words: question)),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: text(
-                              label,
-                              17,
-                              tracking: -.2,
-                              color: tone.accent,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    grow: false,
-                    radius: UiCorner.cell,
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Landing extends StatelessWidget {
-  const _Landing(this.fresh, this.child);
-  final bool fresh;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: fresh ? 0 : 1, end: 1),
-    duration: motion(context, 420),
-    curve: Curves.easeOut,
-    builder: (context, t, child) => Opacity(
-      opacity: t,
-      child: Transform.translate(offset: Offset(0, 8 * (1 - t)), child: child),
-    ),
-    child: child,
   );
 }

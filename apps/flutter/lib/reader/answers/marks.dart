@@ -32,11 +32,20 @@ extension SourceWords on ReaderStrings {
   }
 
   String placeOf(AnswerSource source) {
-    final title = source.title;
     if (source.kind == SourceKind.web) return source.site;
-    return title == null || title == source.label
-        ? source.label
-        : '${source.label}, $title';
+    final label = source.label.replaceAll(' · ', ', ');
+    final title = source.title;
+    return title == null || title == label ? label : '$label, $title';
+  }
+
+  String nameOf(AnswerSource source) {
+    final label = source.label.trim();
+    final web = source.kind == SourceKind.web;
+    return label.isEmpty || web && label == source.url
+        ? web
+              ? source.site
+              : answerMarkChat
+        : label;
   }
 }
 

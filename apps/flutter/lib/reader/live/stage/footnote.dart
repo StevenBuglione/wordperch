@@ -170,7 +170,7 @@ class StageChoices extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           gap(20),
-          BesideGlass(Text(ask.text, style: look.spoken(28))),
+          BesideGlass(Text(ask.text, style: look.said(24))),
           gap(14),
           Wrap(
             spacing: run.asks ? 10 : 28,

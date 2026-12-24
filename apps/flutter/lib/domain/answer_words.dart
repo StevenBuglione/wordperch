@@ -1,5 +1,9 @@
 import 'answer_table.dart';
 
+final _dots = RegExp(r'^[ \t]*• +', multiLine: true);
+
+String listed(String words) => words.replaceAll(_dots, '- ');
+
 final _halfMark = RegExp(r'\s*\[[\d,\s]*$');
 final _halfLink = RegExp(
   r'\[([^\[\]]*)\]\([^)\s]*$|\[([^\[\]\d][^\[\]]*)$|\[([^\[\]\d][^\[\]]+)\]$',

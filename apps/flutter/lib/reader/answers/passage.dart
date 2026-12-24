@@ -1,8 +1,7 @@
-import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../domain/answer_source.dart';
 import '../../kit.dart';
@@ -10,25 +9,9 @@ import '../../ui/answer_card.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import 'doors.dart';
 import 'look.dart';
 import 'marks.dart';
-
-typedef OpenPlace = void Function(AnswerSource source);
-
-class AnswerPlaces extends InheritedWidget {
-  const AnswerPlaces(this.open, {required super.child, this.keep, super.key});
-  final OpenPlace open;
-  final ValueChanged<String>? keep;
-
-  static ValueChanged<String>? keeps(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<AnswerPlaces>()?.keep;
-
-  static OpenPlace? of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<AnswerPlaces>()?.open;
-
-  @override
-  bool updateShouldNotify(AnswerPlaces old) => old.open != open;
-}
 
 class AnswerRoom extends InheritedWidget {
   const AnswerRoom({
@@ -47,13 +30,22 @@ class AnswerRoom extends InheritedWidget {
       old.top != top || old.bottom != bottom;
 }
 
-void leaveFor(AnswerSource source, OpenPlace? place) {
-  final url = Uri.tryParse(source.url ?? '');
-  if (source.kind != SourceKind.web) {
-    place?.call(source);
-  } else if (url != null && (url.isScheme('https') || url.isScheme('http'))) {
-    unawaited(launchUrl(url, mode: LaunchMode.externalApplication));
+class WholeAnswer extends StatelessWidget {
+  const WholeAnswer(this.child, {super.key});
+  final Widget child;
+
+  static RenderBox? around(BuildContext context) {
+    RenderBox? found;
+    context.visitAncestorElements((element) {
+      if (element.widget is! WholeAnswer) return true;
+      found = element.findRenderObject() as RenderBox?;
+      return false;
+    });
+    return found;
   }
+
+  @override
+  Widget build(BuildContext context) => child;
 }
 
 const passageOpens = Cubic(.32, .72, 0, 1);
@@ -95,14 +87,45 @@ class _PassageFoldState extends State<PassageFold>
       final box = context.findRenderObject();
       final view = scroll?.context.findRenderObject();
       if (room == null || box is! RenderBox || view is! RenderBox) return;
-      final top = box.localToGlobal(Offset.zero, ancestor: view).dy;
-      final under = top + box.size.height - (view.size.height - room.bottom);
+      double foot(RenderBox of) =>
+          of.localToGlobal(Offset(0, of.size.height), ancestor: view).dy;
+      final under = foot(box) - (view.size.height - room.bottom);
+      final top = foot(box) - box.size.height;
       final spare = top - room.top - _tapped;
-      final by = math.min(under, spare);
+      final whole = WholeAnswer.around(context);
+      final below = [
+        if (whole != null) ...[
+          foot(whole),
+          if (_next(box, whole) case final row?) foot(row),
+        ],
+      ].map((end) => end - foot(box)).where((more) => under + more <= spare);
+      final clear =
+          (below.firstOrNull ?? 0) * passageOpens.transform(fold.value);
+      final by = math.min(under + clear, spare);
       if (by < .5) return;
       final at = scroll!.position;
       at.jumpTo(math.max(at.minScrollExtent, at.pixels - by));
     });
+  }
+
+  static RenderBox? _next(RenderBox fold, RenderBox whole) {
+    RenderObject at = fold;
+    while (at != whole) {
+      final above = at.parent;
+      if (above == null) return null;
+      final data = at.parentData;
+      if (above is RenderFlex &&
+          above.direction == Axis.vertical &&
+          data is FlexParentData) {
+        var next = data.nextSibling;
+        while (next != null) {
+          if (next.size.height > 24) return next;
+          next = (next.parentData! as FlexParentData).nextSibling;
+        }
+      }
+      at = above;
+    }
+    return null;
   }
 
   static const _tapped = 64.0;
@@ -178,7 +201,6 @@ class _PassageCardState extends State<PassageCard> {
   @override
   Widget build(BuildContext context) {
     final source = widget.sources[at];
-    final web = source.kind == SourceKind.web;
     final look = AnswerType.of(context);
     final words = context.words;
     return Container(
@@ -199,7 +221,9 @@ class _PassageCardState extends State<PassageCard> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 11),
                   child: Text(
-                    web ? source.site : words.placeOf(source),
+                    source.kind == SourceKind.chat
+                        ? words.answerMarkChat
+                        : words.placeOf(source),
                     style: look.label,
                   ),
                 ),
@@ -215,12 +239,17 @@ class _PassageCardState extends State<PassageCard> {
               alignment: Alignment.topLeft,
               child: SizedBox(
                 width: double.infinity,
-                child: web ? _site(source, look) : _page(source, look),
+                child: source.kind == SourceKind.book
+                    ? _page(source, look)
+                    : _site(words, source, look),
               ),
             ),
           ),
           gap(4),
-          if (web || widget.place != null) _leave(context, source) else gap(12),
+          if (widget.place?.call(source) case final leave?)
+            _leave(context, source, leave)
+          else
+            gap(12),
         ],
       ),
     );
@@ -271,25 +300,28 @@ class _PassageCardState extends State<PassageCard> {
     );
   }
 
-  Widget _site(AnswerSource source, AnswerType look) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: 3,
-    children: [
-      Text(source.label, style: look.small),
-      if (source.quote case final quote?) Text(quote, style: look.cell),
-    ],
-  );
+  Widget _site(ReaderStrings words, AnswerSource source, AnswerType look) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 3,
+        children: [
+          Text(words.nameOf(source), style: look.small),
+          if (source.quote case final quote?) Text(quote, style: look.cell),
+        ],
+      );
 
-  Widget _leave(BuildContext context, AnswerSource source) {
+  Widget _leave(BuildContext context, AnswerSource source, VoidCallback leave) {
     final web = source.kind == SourceKind.web;
-    final label = web
-        ? context.words.answerOpenSite(source.site)
-        : context.words.answerOpenPage;
+    final words = context.words;
+    final label = switch (source.kind) {
+      SourceKind.web => words.answerOpenSite(source.site),
+      SourceKind.chat => words.answerOpenChat,
+      SourceKind.book => words.answerOpenPage,
+    };
     final accent = Tones.of(context).accent;
-    final open = widget.place;
     return Press(
       label,
-      () => leaveFor(source, open),
+      leave,
       ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44),
         child: Row(

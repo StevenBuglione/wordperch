@@ -13,9 +13,10 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../composer/desk.dart';
 import '../i18n/language.dart';
+import 'doors.dart';
+import 'keep.dart';
 import 'look.dart';
 import 'marks.dart';
-import 'passage.dart';
 
 Future<void> chooseAnother(
   BuildContext context,
@@ -62,7 +63,7 @@ String copiedAnswer(
   final cited = citedBy(mark[0]!, sources);
   if (cited.isEmpty) return '';
   final places = <String>{
-    for (final source in cited) source.url ?? source.label,
+    for (final source in cited) source.url ?? words.placeOf(source),
   };
   return ' (${places.join(', ')})';
 });
@@ -115,6 +116,7 @@ class SourcesLine extends StatelessWidget {
 class AnswerFoot extends StatelessWidget {
   const AnswerFoot(
     this.desk, {
+    required this.id,
     required this.body,
     required this.sources,
     required this.before,
@@ -122,7 +124,7 @@ class AnswerFoot extends StatelessWidget {
     super.key,
   });
   final ChatDesk desk;
-  final String body;
+  final String id, body;
   final List<AnswerSource> sources;
   final String? before;
   final OpenPlace? place;
@@ -160,11 +162,13 @@ class AnswerFoot extends StatelessWidget {
           Icons.content_copy,
           (at) => unawaited(_copy(at)),
         ),
-        if (AnswerPlaces.keeps(context) case final keep?)
-          tool(
-            context.words.answerKeep,
-            Icons.edit_note,
-            (_) => keep(copiedAnswer(context.words, body, sources)),
+        if (KeepAnswer.anchor(desk, sources) case final source?)
+          KeepAnswer(
+            desk,
+            id: id,
+            body: copiedAnswer(context.words, body, sources),
+            source: source,
+            key: ValueKey(id),
           ),
         if (before case final question?)
           tool(
@@ -212,15 +216,12 @@ Future<void> showSources(
   BuildContext context,
   List<AnswerSource> sources,
   OpenPlace? place,
-) {
-  final design = AnswerLook.of(context);
-  return showReaderSheet<void>(
-    context: context,
-    backgroundColor: Tones.of(context).raised,
-    rounded: true,
-    builder: (sheet) => AnswerLook(design, child: SourceList(sources, place)),
-  );
-}
+) => showReaderSheet<void>(
+  context: context,
+  backgroundColor: Tones.of(context).raised,
+  rounded: true,
+  builder: (_) => SourceList(sources, place),
+);
 
 class SourceList extends StatelessWidget {
   const SourceList(this.sources, this.place, {super.key});
@@ -233,9 +234,11 @@ class SourceList extends StatelessWidget {
     final words = context.words;
     final groups = <String, List<AnswerSource>>{};
     for (final source in sources) {
-      final head = source.kind == SourceKind.web
-          ? words.answerFromWeb
-          : words.placeOf(source);
+      final head = switch (source.kind) {
+        SourceKind.web => words.answerFromWeb,
+        SourceKind.chat => words.answerMarkChat,
+        SourceKind.book => words.placeOf(source),
+      };
       groups.putIfAbsent(head, () => []).add(source);
     }
     return SafeArea(
@@ -293,25 +296,28 @@ class SourceList extends StatelessWidget {
 
   Widget _row(BuildContext context, AnswerType look, AnswerSource source) {
     final web = source.kind == SourceKind.web;
-    final said = source.quote ?? source.label;
-    return Press(
-      said,
-      () => leaveFor(source, place),
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: web
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(source.label, style: look.small),
+    final said = switch (source) {
+      AnswerSource(kind: SourceKind.book, :final quote?) => quote,
+      _ => context.words.nameOf(source),
+    };
+    final leave = place?.call(source);
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: source.kind == SourceKind.book
+                ? text(said, 18, book: true, height: 1.38, lines: 3)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(said, style: look.small),
+                      if (web && said != source.site)
                         Text(source.site, style: look.label),
-                      ],
-                    )
-                  : text(said, 18, book: true, height: 1.38, lines: 3),
-            ),
+                    ],
+                  ),
+          ),
+          if (leave != null) ...[
             gap(12),
             WpGlyph(
               web ? Icons.open_in_new : Icons.chevron_right,
@@ -319,8 +325,17 @@ class SourceList extends StatelessWidget {
               color: look.quiet,
             ),
           ],
-        ),
+        ],
       ),
+    );
+    if (leave == null) return row;
+    return Press(
+      said,
+      () {
+        if (source.kind == SourceKind.chat) Navigator.pop(context);
+        leave();
+      },
+      row,
       grow: false,
       radius: 8,
     );

@@ -12,7 +12,9 @@ import '../../ui/answer_card.dart';
 import '../../ui/cover_tint.dart';
 import '../composer/desk.dart';
 import '../i18n/language.dart';
+import '../live/stage/kept.dart';
 import 'card.dart';
+import 'doors.dart';
 import 'foot.dart';
 import 'look.dart';
 import 'passage.dart';
@@ -28,16 +30,15 @@ class ClearAnswer extends StatelessWidget {
     required this.led,
     required this.stopped,
     this.grows,
-    this.place,
+    this.fresh = false,
     super.key,
   });
   final ChatDesk desk;
   final Json message;
-  final bool last, led, stopped;
+  final bool last, led, stopped, fresh;
   final String? before;
   final CoverTint? colors;
   final ValueChanged<bool>? grows;
-  final OpenPlace? place;
 
   void _ask(String words) {
     if (words.trim().isEmpty) return;
@@ -69,7 +70,8 @@ class ClearAnswer extends StatelessWidget {
         }:
           found.add(data.cast<String, dynamic>());
         case {'type': 'moments'}:
-          found.addAll(items(part, 'items'));
+          final moments = items(part, 'items');
+          found.addAll(moments.length > 1 ? [moments] : moments);
       }
     }
     return found;
@@ -84,37 +86,49 @@ class ClearAnswer extends StatelessWidget {
     final task = desk.chat.feed?.state.tasks[message['task']];
     final problem = problemText(message, task);
     final pieces = _pieces;
-    return Padding(
-      padding: EdgeInsets.only(top: led ? 6 : 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (pieces.isNotEmpty) _words(context, pieces, sources),
-          if (problem != null && !(led && stopped))
-            AnswerProblem(
-              problem,
-              alone: pieces.isEmpty,
-              retry: before == null
-                  ? null
-                  : () => unawaited(desk.send(words: before)),
-              desk: desk,
-            ),
-          if (last && pieces.isNotEmpty) ...[
-            gap(14),
-            AnswerFoot(
-              desk,
-              body: body,
-              sources: sources,
-              before: before,
-              place: place,
-            ),
-            for (final question in suggestions(message))
-              _next(context, question),
-          ] else if (sources.isNotEmpty && pieces.isNotEmpty) ...[
-            gap(6),
-            SourcesLine(sources, place: place),
+    final place = doorsOf(context, desk);
+    return WholeAnswer(
+      Padding(
+        padding: EdgeInsets.only(top: led ? 6 : 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (pieces.isNotEmpty) _words(context, pieces, sources, place),
+            if (problem != null && !(led && stopped))
+              AnswerProblem(
+                problem,
+                alone: pieces.isEmpty,
+                retry: before == null
+                    ? null
+                    : () => unawaited(desk.send(words: before)),
+                desk: desk,
+              ),
+            if (last && pieces.isNotEmpty)
+              Landing(
+                fresh,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    gap(14),
+                    AnswerFoot(
+                      desk,
+                      id: '${message['id']}',
+                      body: body,
+                      sources: sources,
+                      before: before,
+                      place: place,
+                    ),
+                    for (final question in suggestions(message))
+                      _next(context, question),
+                  ],
+                ),
+              )
+            else if (sources.isNotEmpty && pieces.isNotEmpty) ...[
+              gap(6),
+              SourcesLine(sources, place: place),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -123,6 +137,7 @@ class ClearAnswer extends StatelessWidget {
     BuildContext context,
     List<Object> pieces,
     List<AnswerSource> sources,
+    OpenPlace place,
   ) {
     var chosen = '';
     return SelectionArea(
@@ -149,6 +164,8 @@ class ClearAnswer extends StatelessWidget {
           for (final piece in pieces)
             if (piece is String)
               AnswerProse(piece, sources: sources, place: place, grows: grows)
+            else if (piece is List<Json>)
+              KeptMoments(piece, colors)
             else if (piece is Json)
               PictureCard(piece, colors, ask: _ask),
         ],
@@ -243,4 +260,22 @@ class AnswerProblem extends StatelessWidget {
       ),
     );
   }
+}
+
+class Landing extends StatelessWidget {
+  const Landing(this.fresh, this.child, {super.key});
+  final bool fresh;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: fresh ? 0 : 1, end: 1),
+    duration: motion(context, 420),
+    curve: Curves.easeOut,
+    builder: (context, t, child) => Opacity(
+      opacity: t,
+      child: Transform.translate(offset: Offset(0, 8 * (1 - t)), child: child),
+    ),
+    child: child,
+  );
 }

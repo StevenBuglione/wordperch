@@ -1,5 +1,6 @@
 import '../../data/api.dart' show Json;
 import '../../ui/a2ui/stage_catalog.dart';
+import '../sample_novel.dart';
 
 typedef AnsweredChat = ({String id, String question, List<Json> parts});
 
@@ -11,27 +12,44 @@ Json _passage(
   String quote, {
   String? before,
   String? after,
-}) => {
-  'type': 'citation',
-  'label': 'Chapter $chapter',
-  'title': _names[chapter],
-  'chapter': chapter,
-  'quote': quote,
-  'before': ?before,
-  'after': ?after,
-  'href': 'c$chapter.xhtml',
-  'start': 0,
-  'end': quote.length,
-  'n': n,
-};
+}) {
+  final place = SampleNovel.near(chapter - 1, quote);
+  final start = place['offset'] as int;
+  return {
+    'type': 'citation',
+    'label': 'Chapter $chapter',
+    'chapterTitle': SampleNovel().titles[chapter - 1],
+    'chapter': chapter,
+    'quote': quote,
+    'before': ?before,
+    'after': ?after,
+    'href': place['href'],
+    'start': start,
+    'end': start + quote.length,
+    'n': n,
+  };
+}
 
-const _names = {
-  1: 'The Crossing',
-  2: 'The House on the Far Bank',
-  3: 'Salt and Ink',
-  4: 'What the Pilot Knew',
-  5: 'A Door Under the Water',
-};
+const _coming = {'chapterTitle', 'before', 'after'};
+
+List<Json> asInstalled(List<Json> parts) => [
+  for (final part in parts)
+    if (part['origin'] != 'web')
+      {
+        for (final MapEntry(:key, :value) in part.entries)
+          if (!_coming.contains(key)) key: value,
+        ..._cut(part),
+      },
+];
+
+Json _cut(Json part) {
+  final quote = part['quote'];
+  if (quote is! String || quote.length <= 110) return const {};
+  final short = quote.substring(0, 107).trimRight();
+  return {'quote': '$short…', 'end': (part['start'] as int) + short.length};
+}
+
+Json _unnumbered(Json part) => {...part}..remove('n');
 
 final _lamp = _passage(
   1,
@@ -177,6 +195,45 @@ final answeredChats = <AnsweredChat>[
       ),
       _sheets,
       _ferry,
+    ],
+  ),
+  (
+    id: 'link',
+    question: 'Where can I read about real tide mills?',
+    parts: [
+      _text(
+        'Start with [how a tide mill works](https://www.example.org/tide-mills), then look for one near you. Some still grind flour on open days.\n\n'
+        'The full address is https://www.example.org/tide-mills/visits.',
+      ),
+    ],
+  ),
+  (
+    id: 'old',
+    question: 'What has Mara noticed so far?',
+    parts: [
+      _text(
+        'What Mara has noticed\n'
+        '• The river is wider than she drew it\n'
+        '• The stripe of stone is washing away\n'
+        '• One corner of the map is blank\n\n'
+        'She counts everything twice, so a wrong number matters to her.',
+      ),
+      _unnumbered(_stone),
+      _unnumbered(_lamp),
+      {'type': 'card', 'kind': 'ask', 'data': <String, dynamic>{}},
+      {
+        'type': 'followups',
+        'items': ['Why does she count?'],
+      },
+    ],
+  ),
+  (
+    id: 'digits',
+    question: 'Is Jory hiding something?',
+    parts: [
+      _text(
+        'It looks that way. He knows whose maps they are and doesn’t say. [1][4] He also turns the lamp down before she can ask. [2]',
+      ),
     ],
   ),
   (

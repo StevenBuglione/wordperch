@@ -11,6 +11,8 @@ import '../../kit.dart';
 import '../../ui/answer_card.dart';
 import '../../ui/wp_glyph.dart';
 import '../chat/answer_chart.dart';
+import '../i18n/language.dart';
+import 'doors.dart';
 import 'glue.dart';
 import 'look.dart';
 import 'marks.dart';
@@ -46,9 +48,8 @@ class _AnswerProseState extends State<AnswerProse> {
   int? open;
 
   void _parse() {
-    final text = readableMaths(
-      widget.arriving ? settledMarks(widget.source) : widget.source,
-    );
+    final said = listed(widget.source);
+    final text = readableMaths(widget.arriving ? settledMarks(said) : said);
     if (text == parsed) return;
     parsed = text;
     nodes = md.Document(
@@ -103,7 +104,7 @@ class ProseSetter {
   String? _before;
   List<AnswerSource>? _opened;
 
-  double get _em => MediaQuery.textScalerOf(context).scale(look.size);
+  double get _em => MediaQuery.textScalerOf(context).scale(AnswerType.size);
 
   Widget column(List<md.Node> nodes) {
     final children = <Widget>[];
@@ -366,9 +367,7 @@ class ProseSetter {
                     children: [
                       Flexible(
                         child: Text(
-                          from.title == null
-                              ? from.label
-                              : '${from.label}, ${from.title}',
+                          context.words.placeOf(from),
                           style: look.label,
                         ),
                       ),
@@ -406,7 +405,7 @@ class ProseSetter {
       );
     }
     final rows = chartRows(code, named: language == 'language-chart');
-    if (rows != null) return AnswerChart(rows, look.size);
+    if (rows != null) return AnswerChart(rows, AnswerType.size);
     return Container(
       decoration: BoxDecoration(
         color: AnswerCard.fillOf(context),
@@ -421,7 +420,7 @@ class ProseSetter {
   }
 
   TextStyle _code(TextStyle style) => type(
-    (style.fontSize ?? look.size) * (look.serif ? .87 : .96),
+    (style.fontSize ?? AnswerType.size) * .96,
     height: style.height ?? 1.4,
     color: style.color ?? look.ink,
     weight: FontWeight.w500,

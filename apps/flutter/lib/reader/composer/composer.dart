@@ -13,7 +13,6 @@ import '../../ui/hint_ink.dart';
 import '../../ui/level_bars.dart';
 import '../../ui/morph_mark.dart';
 import '../../ui/wp_glyph.dart';
-import '../answers/look.dart';
 import '../i18n/language.dart';
 import '../live/stage.dart';
 import '../live/talk.dart';
@@ -55,13 +54,14 @@ class Composer extends StatefulWidget {
     this.desk, {
     required this.width,
     required this.settled,
+    required this.room,
     required this.panel,
     required this.talk,
     this.live,
     super.key,
   });
   final ChatDesk desk;
-  final double width, settled;
+  final double width, settled, room;
   final ValueNotifier<ComposerPanel> panel;
   final VoidCallback? talk;
   final LiveTalk? live;
@@ -194,10 +194,12 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
         ? false
         : words.contains('\n') || measured(narrow) > line * 1.5;
     final most = line * (scaler.scale(17) > 24 ? 4 : 7);
-    final designed = AnswerLook.on(context);
-    final side = designed ? 62 : 36;
-    long = designed && split && measured(widget.settled - side) > line * 3.5;
+    const side = 62;
+    long = split && measured(widget.settled - side) > line * 3.5;
     if (!long) tall = false;
+    if (desk.roomy.value != tall) {
+      scheduleMicrotask(() => desk.roomy.value = tall);
+    }
     final quotes = _quotes.fold(
       0.0,
       (sum, item) => sum + QuoteBlock.heightOf(context, item, widget.settled),
@@ -210,7 +212,6 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
           : split
           ? tall
                 ? _room(
-                    context,
                     row +
                         quotes +
                         (chips ? ContextChip.heightOf(context) + 14 : 0),
@@ -229,21 +230,12 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
     );
   }
 
-  static const _header = 152.0;
+  static const _clear = 8.0, _own = 18.0;
 
-  double _room(BuildContext context, double taken) {
-    final view = MediaQuery.of(context);
-    final free =
-        view.size.height -
-        math.max(view.viewInsets.bottom, view.padding.bottom) -
-        view.padding.top -
-        _header -
-        taken;
-    return math.max(140, free);
-  }
+  double _room(double taken) =>
+      math.max(140, widget.room - _clear - _own - taken);
 
-  List<ChatAttachment> get _quotes =>
-      !AnswerLook.on(context) || desk.unconnected || dictating
+  List<ChatAttachment> get _quotes => desk.unconnected || dictating
       ? const []
       : [...desk.attachments.where((item) => item.quoted)];
 

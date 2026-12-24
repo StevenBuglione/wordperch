@@ -86,6 +86,10 @@ A cover that is loading or missing shows the book's title on a plain cover. On a
 - **Models:** the first view of the model list holds up to five models: the one in use, those used lately and the first of each other service. They stay in the services' own order, so a choice never moves a row. **More from** opens everything a service has ([`model_words.dart`](../../apps/flutter/lib/domain/model_words.dart)).
 - **What a model is for:** the line under a name comes from words in the service's own description, such as "fastest" or "complex tasks". A model with no description, or with other words, shows its name alone. Don't add names of models to these rules.
 
+The words of the AI are set in Inter and the words of the book in Newsreader, in Chats, in Ask inside a book and in a live call. `lib/reader/answers` holds the whole answer. A reference shows the chapter number, and a tap unfolds the passage under the sentence. The server may leave out the chapter's name, the sentences around a quote and a website's name. The app then shows the number, the quote alone and the site's address, and a button is only there when it has somewhere to go. A quote of more than 110 characters arrives shortened, with an ellipsis that isn't on the page.
+
+On an iPhone the keyboard follows a finger that is dragged down onto it. The Flutter engine moves a picture of the keyboard and hides the real one, so `lib/ui/keyboard_drag.dart` holds the space for it until the keyboard has closed or come back. The engine offers this through two text input messages without a Flutter widget. Other phones close the keyboard as soon as the chat scrolls.
+
 ## The glass
 
 Everything that floats over a page on the phone is the same material: the bar, the player, the round buttons at the top, menus and the message box. Pages use `GlassSurface`. `tool/glass.dart`, part of `tools/dev/flutter-review check`, fails when a file outside the kit blurs or bends what is behind it, so a second recipe can't appear.
