@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/licences.dart';
+import 'package:wordperch_playground/reader/settings/phone_licences.dart';
+
+import 'support/phone_tour.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -40,35 +42,23 @@ void main() {
     );
   });
 
-  testWidgets('the page lists the fonts', (tester) async {
-    tester.view
-      ..physicalSize = const Size(402, 874)
-      ..devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => showLicences(context),
-            child: const Text('Licences'),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('Licences'));
-    for (var i = 0; i < 40 && find.text('Inter').evaluate().isEmpty; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    for (final name in ['Inter', 'JetBrains Mono', 'Newsreader']) {
-      await tester.scrollUntilVisible(
-        find.text(name),
-        300,
-        scrollable: find.byType(Scrollable).last,
-      );
-      expect(find.text(name), findsOneWidget);
-    }
+  testWidgets('a phone lists every font and opens its licence', (tester) async {
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      await tour.prefer(const PhoneLicences());
+      await tour.settle();
+      for (final name in bundledLicences.keys) {
+        expect(find.text(name), findsOneWidget);
+      }
+      await tour.tap('JetBrains Mono');
+      final whole = find.textContaining('OTHER DEALINGS IN THE');
+      for (var i = 0; i < 40 && whole.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await tour.settle(2);
+      }
+      expect(find.textContaining('SIL OPEN FONT LICENSE'), findsWidgets);
+      expect(whole, findsOneWidget);
+    });
   });
 }
