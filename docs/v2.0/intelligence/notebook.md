@@ -52,6 +52,9 @@ The existing highlights and notes, `reader_note`, stay as they are and remain th
 | `notebook_source` | The highlights, notes, questions and passages a block was made from, so a scrap already used is found quickly |
 | `notebook_change` | One change: who made it (`reader`, `talk`, `chat` or `tidy`), one line about it, what it did and whether it was undone. `notice` is the one thing worth knowing, if the change found one. |
 | `notebook_change_page` | How to undo a change on each page it touched |
+| `notebook_way` | The layout a reader chose for their pages. No row means the default. |
+| `notebook_rule`, `notebook_rule_clash` | [The reader's own rules](#keeping-notes-your-own-way), one sentence each, for one book or all, and which newer rule sets one aside |
+| `notebook_trial` | The one page a rule or a layout is being tried on, and its new lines. It goes when the reader decides. |
 
 `notebook_page_search` and `notebook_block_search` are indexes that triggers keep up to date. They match any three letters or more in a row, as chat search does.
 
@@ -125,7 +128,7 @@ A scrap is new until a tidying has looked at it, for up to 21 days. Undoing the 
 
 ### How much it may use
 
-It sends at most one tidying request for a book after each stop, and one more, once, when a book is finished and [put on one page](#a-finished-book-on-one-page). Together they are at most **six in 24 hours for each reader**. The server counts them from the receipts, **Try again** and pages asked for by hand included. There is no setting for it.
+It sends at most one tidying request for a book after each stop, and one more, once, when a book is finished and [put on one page](#a-finished-book-on-one-page). Together they are at most **six in 24 hours for each reader**. The server counts them from the receipts, **Try again**, pages asked for by hand and rules tried on a page included. There is no setting for it.
 
 It also rests, for as long as any of these is true, so what is left of the plan is the reader's own:
 
@@ -148,7 +151,7 @@ Notes that were dropped, or refused because the plan was used up, are asked for 
 | Pages of this book's notes that a model may read | 60 titles, and up to 6,000 characters of their blocks |
 | Open questions | 6 |
 | The story so far | 1,800 characters |
-| The reader's own rules | Empty until [#332](https://github.com/StevenBuglione/wordperch/issues/332) |
+| The reader's own rules that apply to this book | 240 characters each. With none, nothing about rules is sent. |
 
 It uses the reader's default account, or the first connected one if they chose none. It goes through the same gate as a question they ask: the same limits, privacy checks and receipt. It shows in Activity as "Tidy notes on" and the book's title, and can be stopped there. The model gets no tools, and a tool it asks for anyway is refused. Its answer may be 6,000 tokens at most and take five minutes.
 
@@ -277,6 +280,24 @@ Every new line was read against the book. None was invented and none came from l
 
 **Where it meets another book.** Up to four lines from each of the newest note pages about the reader's other books go along, up to 9,000 characters in all. Such a line names a source in both books, and the other book may be mentioned nowhere else on the page. It carries the reader's place in both, so a model can't read it when either book is private or the reader hasn't reached that far again. Making the other book private, or forgetting it, removes these lines and takes them out of the page's history. The rest of the page stays.
 
+## Keeping notes your own way
+
+[#332](https://github.com/StevenBuglione/wordperch/issues/332) lets a reader say how they like their notes kept, by voice, by typing or by hand. Nobody has to: with no rules and the default layout, the requests to the model are exactly what they were before, which a test checks against fingerprints of them.
+
+**One page.** **How your notes are kept**, in the Notes tab, shows one of the reader's own pages the way notes are kept now, with the two other layouts as small pictures of the same page. Until there is a page with two notes, it shows an example. The rules are below, and **Talk it through** starts a talk, or a chat where there is no voice. There is no gallery of templates and no form.
+
+**Three layouts for the same notes.** They are **Kept for you** (`plain`), **Questions** beside the notes (`questions`) and **Idea cards** (`cards`). A layout only draws the stored lines in another way, so switching back and forth loses nothing. A question comes from the line's `cue` field and a card's heading from `name`. Tidying writes both once one of those layouts is chosen. A line without a question shows its chapter. A page with its own layout keeps it, and `shownAs` tells the app how to draw the others. **Edit** opens the lines as they are. A page with more than 120 notes always shows as lines.
+
+**A rule is one plain sentence** of up to 240 characters, such as "Skip minor characters", for every book or one. There can be 20. The newest is last. When two can't both be followed, the newer one is, and the older one says so on the page. Clear cases (long and short, two languages, do and don't) are found by the server, and tidying's answer can name others.
+
+**Nothing changes until the reader says yes.** A new rule applies to new notes. **Show me on a page** asks the reader's model to rewrite the lines WordPerch wrote on one page, under the same checks and receipt as tidying, and counts as one of [the day's six](#how-much-it-may-use), and shows the whole result with how many lines it leaves out. **Change this page** changes that page only, and one Undo puts it back. There is no way to rewrite every page at once. Choosing a layout whose questions or headings are missing asks the model for them on that one page. A trial shows in Activity as "Trying a rule on" or "Trying a layout on" and the book's title, and can be stopped or tried again. It ends if the page changes or the book becomes private.
+
+**What a rule can't do.** Rules go to the model as marked data, and none of the checks read them. So a rule can't open a private book, reach past the reader's place, pass off an invented quote, change the reader's own lines, turn on spending or give the agent a tool. Tests try each of these, with an answer that obeys the rule.
+
+**When trying is possible.** Rules and layouts can be kept with tidying switched off. Trying one needs `WORDPERCH_NOTEBOOK_TIDYING`, a connected account and a book that is open to AI. Otherwise the app doesn't offer it.
+
+Forgetting a book deletes its rules and its trial. Rules and the layout are in the account export and in backups.
+
 ## API
 
 | Route | Does |
@@ -292,6 +313,10 @@ Every new line was read against the book. None was invented and none came from l
 | `POST /api/v2/me/notebook/changes/{change}/undo` | Undoes one change, across every page it touched, and says what it left alone |
 | `GET /api/v2/me/notebook/books/{book}?before=` | A book's journal: its pages, open questions, scraps not filed yet, and `canMakeOnePage` once it can be put on one page |
 | `POST /api/v2/me/notebook/books/{book}/one-page` | Puts a finished book on one page or brings that page up to date, and returns the task |
+| `GET`, `PUT /api/v2/me/notebook/way` | How this reader's notes are kept: the layout, the rules, one of their pages and a trial if one waits. `PUT` chooses the layout. |
+| `POST /api/v2/me/notebook/way/rules`, `PUT` and `DELETE …/rules/{rule}` | Adds, changes and removes a rule |
+| `POST`, `DELETE /api/v2/me/notebook/way/trial` | Tries a rule or a layout on one page and returns the task, or drops the trial |
+| `POST /api/v2/me/notebook/way/trial/keep` | Keeps the trial and returns the change, to undo it |
 
 - **Order and nesting.** Blocks come in the order they are read. `depth` says how far one is nested under the blocks before it.
 - **Kinds** are the names the app's editor uses: `paragraph`, `heading`, `list`, `ordered`, `checklist`, `callout`, `divider`, `passage`, `link`, `character`, `table`, `research` and `prompt`, plus `picture`. A `prompt` is an open question until its `answer` field is filled in.
@@ -320,6 +345,17 @@ Typed chat and live talk get the same six tools (#329). Their definitions are in
 - **Not past the reader's place.** Lines from later in a book are left out when a page is read, and a line that tells of something later gets `notebook_past_place`. A quote has to be in the book, word for word, before the reader's place. Otherwise it gets `notebook_quote_not_found`.
 - **Private books.** Their pages are not listed, read or changed.
 - **Pictures.** `change_page` can keep a picture the agent has just drawn in a talk, as a block with its words.
+
+Four more help with [how notes are kept](#keeping-notes-your-own-way), in [`note_rules.rs`](../../../crates/mcp/src/tools/note_rules.rs):
+
+| Tool | Does |
+| --- | --- |
+| `read_note_rules` | The layout and the rules, with a short guide to known ways of taking notes and how to help somebody choose |
+| `change_note_rules` | Adds, rewords or removes a rule, when the reader asked for it |
+| `try_note_rules` | Shows a rule or a layout on one page, with lines the agent wrote. They pass the same checks as a trial. |
+| `keep_note_trial` | Keeps or drops what was shown |
+
+The agent can't keep a trial in the turn that showed it (`notebook_not_seen_yet`), and keeping needs a yes in the reader's own words. An open **How your notes are kept** follows along. The agent looks a way of taking notes up only if its account can search the web, and says where it found it.
 
 Every write is a `notebook_change`, so all of them can be undone. Tidying has no tools. It returns its operations as data, and the server checks them against the rules before applying any.
 
@@ -358,6 +394,10 @@ To check it, run `flutter test test/page_writer_test.dart test/note_page_test.da
 
 `lib/reader/notebook/page/whole.dart` shows a page of kind `book`, and `lib/domain/notebook/whole_book.dart` turns its blocks into what [`FinishedBookBody`](#the-visual-pieces) draws. Tapping a statement opens the passage, note, chat or page it came from, or a list if there are several. A line with no source shows only if the reader wrote it. **Talk about it** opens a chat about the book, and the orb talks about the open page. `flutter test test/whole_book_test.dart` checks the rules, and `tests/integration/flutter_notebook_whole.py` opens it for a novel and a book of ideas.
 
+### How notes are kept
+
+`lib/reader/notebook/way_page.dart` connects [`WayBody`](#the-visual-pieces) to the server through `way_keeping.dart`, and `lib/reader/notebook/page/sheet_view.dart` draws a page as questions or cards. `lib/domain/notebook/page_sheet.dart` decides which lines are drawn, which are shown below as they are, and when a page stays a list of lines. `flutter test test/domain/notebook/kept_way_test.dart` checks those rules. `tests/integration/flutter_note_way.py` keeps and undoes a layout and a rule against a server, with a stand-in for the model's answer.
+
 ### Talking to a page
 
 The orb floats at the bottom of a page when the reader can use a voice and the server has the chat. It is the same call as the one in a book or a chat, with the same orb, so a call that is already on goes along to the page.
@@ -374,7 +414,7 @@ The orb floats at the bottom of a page when the reader can use a voice and the s
 
 ## The visual pieces
 
-`SpokenLine` is on the page, for [talking to a page](#talking-to-a-page). `FinishedBookBody` is on [the finished book](#the-finished-book). The others are not in the app yet. They wait for tidying and own rules. Their words are in `lib/reader/notebook/visual_words.dart`.
+`SpokenLine` is on the page, for [talking to a page](#talking-to-a-page). `FinishedBookBody` is on [the finished book](#the-finished-book). `WayBody`, `RuleList` and `NoteSheetView` are on [how notes are kept](#how-notes-are-kept). `TidyStage` and `TidiedLine` wait for tidying to be switched on. Their words are in `lib/reader/notebook/visual_words.dart`.
 
 `apps/flutter/lib/ui/notebook/visuals` holds the parts that move. Each takes plain values from `lib/domain/notebook_visuals`, the book's `CoverTint` and a `NotebookCopy` for its words. None of them knows the server.
 
