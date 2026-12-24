@@ -31,9 +31,16 @@ Widget linkedJacket(BuildContext context, BookCover cover, {Key? key}) {
 }
 
 class PlainCover extends StatelessWidget {
-  const PlainCover(this.title, this.width, {this.author, super.key});
+  const PlainCover(
+    this.title,
+    this.width, {
+    this.author,
+    this.cloth,
+    super.key,
+  });
   final String title;
   final String? author;
+  final int? cloth;
   final double width;
 
   static String initial(String title) {
@@ -47,7 +54,8 @@ class PlainCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (displayOf(context).mobile) return _BoundCover(title, author, width);
+    if (displayOf(context).mobile)
+      return _BoundCover(title, author, width, cloth);
     final longest = title
         .split(' ')
         .fold<int>(1, (n, word) => word.length > n ? word.length : n);
@@ -71,7 +79,8 @@ class PlainCover extends StatelessWidget {
 }
 
 class _BoundCover extends StatelessWidget {
-  const _BoundCover(this.title, this.author, this.width);
+  const _BoundCover(this.title, this.author, this.width, this.mark);
+  final int? mark;
   final String title;
   final String? author;
   final double width;
@@ -99,7 +108,11 @@ class _BoundCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cloth = BookCloth.of(title);
+    final chosen = mark;
+    final cloth = chosen == null ? BookCloth.of(title) : BookCloth.at(chosen);
+    final labelled = chosen == null
+        ? BookCloth.labelled(title)
+        : BookCloth.labelledAt(chosen);
     return MediaQuery.withNoTextScaling(
       child: DecoratedBox(
         decoration: BoxDecoration(gradient: cloth.face),
@@ -110,7 +123,7 @@ class _BoundCover extends StatelessWidget {
                   style: _lettering(width * .52, cloth.foil),
                 ),
               )
-            : BookCloth.labelled(title)
+            : labelled
             ? _label(context, cloth)
             : _frame(context, cloth),
       ),
