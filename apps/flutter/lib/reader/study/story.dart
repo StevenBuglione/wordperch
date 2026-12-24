@@ -284,7 +284,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                       : inBook && value.length > 210
                       ? onPhone(context, 17, 19)
                       : phone && !explain && value.length <= 210
-                      ? onPhone(context, 25, 26)
+                      ? onPhone(context, 22, 26)
                       : onPhone(context, 20, 21),
                   book: true,
                   color: Tones.of(context).ink,
@@ -545,6 +545,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                   '${page.withheld} unsupported lines left out.',
                   tv ? 21 : 14,
                   color: muted,
+                  phone: PhoneText.second,
                 ),
             ],
           ),

@@ -475,6 +475,7 @@ class _LibraryGrid extends State<LibraryGrid> {
                         25,
                         bold: true,
                         tracking: -.6,
+                        phone: PhoneText.heading,
                       ),
                   ],
                   if (syncing case final Json progress)

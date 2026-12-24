@@ -403,7 +403,7 @@ class _MusicPickerState extends State<MusicPicker> {
       trailing: !track
           ? const Forward()
           : seconds > 0
-          ? text(clock(seconds), 14, color: muted)
+          ? text(clock(seconds), 14, color: muted, phone: PhoneText.second)
           : null,
       divider: divider,
       onTap: () => open(source, item),
@@ -657,7 +657,14 @@ class _Album extends StatelessWidget {
               ],
             ),
             if (artist != null)
-              text(artist, 14, lines: 2, color: muted, tracking: -.1),
+              text(
+                artist,
+                14,
+                lines: 2,
+                color: muted,
+                tracking: -.1,
+                phone: PhoneText.second,
+              ),
           ],
         ),
         grow: false,

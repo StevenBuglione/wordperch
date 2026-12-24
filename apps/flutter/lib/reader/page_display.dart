@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/adaptive.dart';
 import '../ui/reader_segments.dart';
 import '../ui/reader_sheet.dart';
 import '../ui/reader_slider.dart';
@@ -244,7 +245,7 @@ class _Sample extends StatelessWidget {
                         label,
                         textAlign: TextAlign.center,
                         style: type(
-                          roomy ? 15 : 14,
+                          roomy ? 15 : onPhone(context, 13, 14),
                           color: sample.ink,
                           weight: FontWeight.w500,
                         ),

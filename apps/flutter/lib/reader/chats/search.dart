@@ -386,6 +386,7 @@ class ChatTile extends StatelessWidget {
                           14,
                           color: muted,
                           lines: 1,
+                          phone: PhoneText.note,
                         ),
                       ),
                       if (!large)
@@ -395,6 +396,7 @@ class ChatTile extends StatelessWidget {
                           color: muted,
                           tracking: -.05,
                           lines: 1,
+                          phone: PhoneText.note,
                         ),
                     ],
                   ),

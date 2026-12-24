@@ -25,7 +25,7 @@ class TopRow extends StatelessWidget {
   static double height(BuildContext context, {bool landscape = false}) =>
       math.max(
         least,
-        MediaQuery.textScalerOf(context).scale(landscape ? 27 : 36) * 1.15,
+        MediaQuery.textScalerOf(context).scale(landscape ? 28 : 34) * 1.15,
       );
 
   @override

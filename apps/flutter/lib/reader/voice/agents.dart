@@ -22,7 +22,12 @@ class AgentLine extends StatelessWidget {
         if (outcome != null)
           Semantics(
             liveRegion: true,
-            child: text(outcome, 14, align: TextAlign.center),
+            child: text(
+              outcome,
+              14,
+              align: TextAlign.center,
+              phone: PhoneText.second,
+            ),
           ),
         text(
           '${talk.account} · $output',

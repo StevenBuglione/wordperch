@@ -58,7 +58,12 @@ class PhoneXrayList extends StatelessWidget {
           children: [
             text(title, 16, bold: true, lines: 2, phone: PhoneText.body),
             gap(3),
-            text(caption, 14, color: Tones.of(context).secondary),
+            text(
+              caption,
+              14,
+              color: Tones.of(context).secondary,
+              phone: PhoneText.second,
+            ),
           ],
         ),
       ),

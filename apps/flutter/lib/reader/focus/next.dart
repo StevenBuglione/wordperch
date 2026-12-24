@@ -144,6 +144,7 @@ class _FocusNextState extends State<FocusNext> with WidgetsBindingObserver {
                                     tv ? 25 : 14,
                                     color: muted,
                                     lines: 1,
+                                    phone: PhoneText.note,
                                   ),
                                   gap(6),
                                   text(

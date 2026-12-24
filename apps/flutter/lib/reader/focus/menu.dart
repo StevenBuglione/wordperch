@@ -285,7 +285,12 @@ class _Line extends StatelessWidget {
                                 color: ink,
                                 phone: PhoneText.body,
                               ),
-                              text(value!, 14, color: secondary),
+                              text(
+                                value!,
+                                14,
+                                color: secondary,
+                                phone: PhoneText.second,
+                              ),
                             ],
                           ),
                         ),

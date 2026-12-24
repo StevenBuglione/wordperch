@@ -236,7 +236,14 @@ class PanelLine extends StatelessWidget {
                       children: [
                         text(title, 17, tracking: -.2, height: 1.22),
                         if (note case final line?)
-                          text(line, 14, color: muted, height: 1.25, lines: 2),
+                          text(
+                            line,
+                            14,
+                            color: muted,
+                            height: 1.25,
+                            lines: 2,
+                            phone: PhoneText.second,
+                          ),
                       ],
                     ),
                   ),
@@ -418,6 +425,7 @@ class _QuoteRow extends StatelessWidget {
               14,
               weight: FontWeight.w500,
               color: Tones.of(context).accent,
+              phone: PhoneText.second,
             ),
           text(
             quote,

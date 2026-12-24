@@ -308,7 +308,7 @@ class PhoneAttribution extends StatelessWidget {
         Flexible(
           child: text(
             label,
-            calm ? 17 : 14,
+            calm ? 17 : 13,
             lines: 2,
             weight: calm ? null : FontWeight.w500,
             color: calm && linked ? tone.ink : color,

@@ -360,6 +360,7 @@ class _Kept extends StatelessWidget {
                 : context.words.libraryFinishedLastNote,
             tv ? 21 : 14,
             color: muted,
+            phone: PhoneText.second,
           ),
           gap(8),
           text(

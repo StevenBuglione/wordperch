@@ -100,6 +100,7 @@ class ChatLine extends StatelessWidget {
       color: muted,
       tracking: -.05,
       lines: 1,
+      phone: PhoneText.note,
     );
     final said = chat.live
         ? Shimmer(
@@ -292,7 +293,12 @@ class PinnedLine extends StatelessWidget {
         ),
         if (chat.draft != null) ...[
           gap(8),
-          text(context.words.aiChatsDraft, 14, color: tone.accent),
+          text(
+            context.words.aiChatsDraft,
+            14,
+            color: tone.accent,
+            phone: PhoneText.second,
+          ),
         ],
       ],
     );

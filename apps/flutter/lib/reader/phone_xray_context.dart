@@ -135,7 +135,12 @@ class PhoneXrayContext extends StatelessWidget {
                       phone: PhoneText.body,
                     ),
                     gap(5),
-                    text(chapter, 14, color: tone.secondary),
+                    text(
+                      chapter,
+                      14,
+                      color: tone.secondary,
+                      phone: PhoneText.second,
+                    ),
                   ],
                 ),
               ),

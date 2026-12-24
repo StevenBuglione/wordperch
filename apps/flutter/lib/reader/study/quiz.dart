@@ -342,6 +342,7 @@ class _StudyQuizState extends State<StudyQuiz> {
                       context.words.studyQuizRevisiting,
                       tv ? 21 : 14,
                       color: muted,
+                      phone: PhoneText.second,
                     ),
                   ],
                   if (verdict != null && !recall && !simple) feedback,

@@ -129,7 +129,7 @@ The kit's numbers live in `lib/ui/tokens.dart`. Colors live in `lib/ui/tones.dar
 
 | What | Names | Values |
 | --- | --- | --- |
-| Text | `PhoneText` | 36 page, 28 title, 25 heading, 20 lead, 17 body, 15 second, 14 caption, 13 note, 10 tab |
+| Text | `PhoneText` | 34 page, 28 title, 22 heading, 20 lead, 17 body, 15 second, 13 note, 10 tab: Apple's own text styles |
 | Corners | `UiCorner` | 8 small, 12 cell, 18 card, 20 lifted, 24 group, 26 menu, 32 sheet, 40 floating |
 | Edges | `UiEdge` | 20 for a page's words, 16 for its groups |
 | Movement | `UiMotion.phone`, `UiSpring` | 140, 180, 220, 260, 320 and 420 ms, and the springs below |

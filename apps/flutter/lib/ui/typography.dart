@@ -106,7 +106,7 @@ class PhoneTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = landscape ? 28.0 : 36.0;
+    final size = landscape ? 28.0 : 34.0;
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: AlignmentDirectional.centerStart,

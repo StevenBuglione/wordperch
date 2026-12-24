@@ -185,7 +185,7 @@ class NoteDetail extends StatelessWidget {
                                       ? 21
                                       : d.mobile && d.w < 390
                                       ? 13
-                                      : 14,
+                                      : onPhone(context, 13, 14),
                                   color: muted,
                                   lines: 1,
                                 ),
@@ -195,6 +195,7 @@ class NoteDetail extends StatelessWidget {
                                     tv ? 21 : 14,
                                     color: muted,
                                     lines: 2,
+                                    phone: PhoneText.second,
                                   ),
                                 if (note.elsewhere)
                                   text(
@@ -202,6 +203,7 @@ class NoteDetail extends StatelessWidget {
                                     tv ? 21 : 14,
                                     color: muted,
                                     lines: 2,
+                                    phone: PhoneText.second,
                                   ),
                                 if (queue != null && queue.contains(note.id))
                                   Semantics(
@@ -214,6 +216,7 @@ class NoteDetail extends StatelessWidget {
                                       14,
                                       color: muted,
                                       lines: d.short ? 1 : 2,
+                                      phone: PhoneText.second,
                                     ),
                                   ),
                               ],
@@ -359,6 +362,7 @@ class NoteContent extends StatelessWidget {
                     14 * k,
                     lines: 1,
                     color: muted,
+                    phone: PhoneText.note,
                   ),
                   text(
                     other.brief,

@@ -194,7 +194,10 @@ class BookInformation extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 16,
         children: [
-          SizedBox(width: 110, child: text(label, 14, color: muted)),
+          SizedBox(
+            width: 110,
+            child: text(label, 14, color: muted, phone: PhoneText.second),
+          ),
           Expanded(child: child),
         ],
       );
@@ -226,7 +229,12 @@ class BookInformation extends StatelessWidget {
             grow: false,
             radius: 8,
           )
-        : Press(label, tap, text(label, 14, bold: true), radius: 6);
+        : Press(
+            label,
+            tap,
+            text(label, 14, bold: true, phone: PhoneText.second),
+            radius: 6,
+          );
     final seriesName =
         detail.seriesLine(w, short: true) ?? detail.series['name'] as String?;
     return Column(

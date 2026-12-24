@@ -47,7 +47,7 @@ class _Timeline extends State<ListeningTimeline> {
         ? p.track.word(p.r.offset)
         : (total * preview!).floor();
     final clock = type(
-      onPhone(context, widget.portrait ? 14 : 13, widget.portrait ? 14.5 : 13),
+      onPhone(context, 13, widget.portrait ? 14.5 : 13),
       weight: FontWeight.w600,
       color: ink.withValues(alpha: preview == null ? .77 : 1),
     ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);

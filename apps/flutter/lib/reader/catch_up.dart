@@ -68,7 +68,14 @@ class CatchUp extends StatelessWidget {
                     spacing: 8,
                     children: [
                       WpGlyph(icon, size: 18, color: Tones.of(context).accent),
-                      Expanded(child: text(title, 14, lines: 3)),
+                      Expanded(
+                        child: text(
+                          title,
+                          14,
+                          lines: 3,
+                          phone: PhoneText.second,
+                        ),
+                      ),
                       const WpGlyph(Icons.chevron_right, size: 18),
                     ],
                   ),
@@ -192,7 +199,7 @@ class CatchUp extends StatelessWidget {
                 tv
                     ? 30
                     : phone
-                    ? 25
+                    ? 22
                     : 18,
                 bold: true,
                 tracking: phone ? -.6 : 0,

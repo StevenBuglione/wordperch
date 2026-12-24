@@ -43,7 +43,7 @@ class StudyBookIntro extends StatelessWidget {
                   ? 44
                   : display.short
                   ? 20
-                  : 25,
+                  : onPhone(context, 22, 25),
               align: TextAlign.center,
               lines: 3,
               bold: true,

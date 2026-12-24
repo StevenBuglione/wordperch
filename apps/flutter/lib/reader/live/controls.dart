@@ -385,7 +385,7 @@ class LiveControlsState extends State<LiveControls>
   Widget _panel(BuildContext context) {
     final controls = _controls(context.words);
     final tone = Tones.of(context);
-    final label = type(14, tracking: -.05, height: 1.2, color: tone.ink);
+    final label = type(13, tracking: -.05, height: 1.2, color: tone.ink);
     final headline = type(
       trouble ? 17 : 20,
       weight: FontWeight.w600,

@@ -11,8 +11,8 @@ abstract final class PhoneType {
   static const emphasis = 17.0;
   static const row = 17.0;
   static const heading = 15.0;
-  static const detail = 14.0;
-  static const note = 14.0;
+  static const detail = 15.0;
+  static const note = 13.0;
 }
 
 class PhoneGroup extends StatelessWidget {

@@ -278,7 +278,12 @@ class _KnownState extends State<_Known> {
             if (line.byReader)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: text(context.words.aiBookByYou, 14, color: muted),
+                child: text(
+                  context.words.aiBookByYou,
+                  14,
+                  color: muted,
+                  phone: PhoneText.second,
+                ),
               )
             else
               for (final source in line.sources.take(2))

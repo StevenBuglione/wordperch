@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/study_entry.dart';
 import '../../domain/study_forms.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../i18n/language.dart';
 
 extension EntryLabels on EntryFormat {
@@ -34,7 +35,7 @@ class EntryControls extends StatelessWidget {
     final formats = forms.formats.toList();
     final labels = [for (final f in formats) f.title(context.words)];
     final scale = MediaQuery.textScalerOf(context);
-    final style = type(14, bold: true);
+    final style = type(onPhone(context, 13, 14), bold: true);
     return LayoutBuilder(
       builder: (c, size) {
         final scroll = labels.any((s) {

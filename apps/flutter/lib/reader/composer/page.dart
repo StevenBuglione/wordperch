@@ -213,9 +213,7 @@ class _Header extends StatelessWidget {
                                       child: text(
                                         name,
                                         talking ? 13.5 : 17,
-                                        phone: talking
-                                            ? PhoneText.caption
-                                            : null,
+                                        phone: talking ? PhoneText.note : null,
                                         weight: talking
                                             ? FontWeight.w500
                                             : FontWeight.w600,
@@ -459,6 +457,7 @@ class _Empty extends StatelessWidget {
             tracking: -.6,
             height: 1.18,
             align: TextAlign.center,
+            phone: PhoneText.heading,
           ),
           Press(
             context.words.composerChooseBook,
@@ -497,6 +496,7 @@ class _Empty extends StatelessWidget {
                   height: 1.16,
                   lines: 2,
                   align: TextAlign.center,
+                  phone: PhoneText.heading,
                 ),
               ),
               gap(6),

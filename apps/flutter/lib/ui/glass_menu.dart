@@ -127,6 +127,7 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>> {
                   tv ? 24 : 14,
                   weight: FontWeight.w600,
                   color: GlassSurface.quiet(context, muted),
+                  phone: PhoneText.second,
                 ),
               ),
             ),

@@ -87,6 +87,7 @@ class PhoneXrayPanel extends StatelessWidget {
                             14,
                             color: tone.secondary,
                             lines: 1,
+                            phone: PhoneText.note,
                           ),
                         ],
                       ),
@@ -216,7 +217,12 @@ class PhoneXrayIndex extends StatelessWidget {
                 children: [
                   text(name, 17, weight: FontWeight.w500, tracking: -.25),
                   gap(2),
-                  text(caption, 14, color: tone.secondary),
+                  text(
+                    caption,
+                    14,
+                    color: tone.secondary,
+                    phone: PhoneText.second,
+                  ),
                 ],
               ),
             ),

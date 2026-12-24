@@ -420,6 +420,7 @@ class ReaderWords extends StatelessWidget {
                   weight: FontWeight.w500,
                   tracking: -.05,
                   align: TextAlign.center,
+                  phone: PhoneText.second,
                 ),
               ),
             ),

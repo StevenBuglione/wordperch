@@ -277,7 +277,7 @@ class _ThemeTile extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: type(14, color: paint.text, tracking: -.22),
+                style: type(13, color: paint.text, tracking: -.22),
               ),
             ],
           ),

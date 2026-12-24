@@ -55,7 +55,7 @@ class _Results extends State<ResultList> {
     child: displayOf(context).mobile
         ? text(
             title,
-            displayOf(context).short ? 20 : 25,
+            displayOf(context).short ? 20 : 22,
             bold: true,
             tracking: -.6,
           )

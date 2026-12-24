@@ -216,7 +216,13 @@ class _PracticeState extends State<_Practice> {
               gap(14),
               Semantics(
                 header: true,
-                child: text(prompt, tv ? 38 : 25, book: true, height: 1.32),
+                child: text(
+                  prompt,
+                  tv ? 38 : 25,
+                  book: true,
+                  height: 1.32,
+                  phone: PhoneText.heading,
+                ),
               ),
               if (phone)
                 AnimatedSize(

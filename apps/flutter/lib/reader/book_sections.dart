@@ -71,17 +71,22 @@ class BookTabs extends StatelessWidget {
                               ? 30
                               : i == tab
                               ? (d.readerChrome && !d.short)
-                                    ? 25
-                                    : 21
+                                    ? 22
+                                    : 20
                               : (d.readerChrome && !d.short)
                               ? 17
-                              : 16,
+                              : onPhone(context, 17, 16),
                           tracking: d.readerChrome && !d.short ? -.5 : 0,
                           bold: i == tab,
                           color: i == tab ? white : muted,
                         ),
                         if (i == 1 && n != null && n > 0)
-                          text('$n', tv ? 24 : 14, color: muted),
+                          text(
+                            '$n',
+                            tv ? 24 : 14,
+                            color: muted,
+                            phone: PhoneText.second,
+                          ),
                         if (i == tab && !d.mobile && !d.sidePanels)
                           WpGlyph(
                             Icons.chevron_right,
@@ -137,6 +142,7 @@ class _PhoneChapterHeading extends StatelessWidget {
                     25,
                     bold: true,
                     tracking: -.6,
+                    phone: PhoneText.heading,
                   ),
                 ),
               ),
@@ -577,7 +583,13 @@ class _Chapter extends StatelessWidget {
                 ],
               ),
               if (subtitle && !inline)
-                text(title, tv ? 22 : 14, lines: 1, color: muted),
+                text(
+                  title,
+                  tv ? 22 : 14,
+                  lines: 1,
+                  color: muted,
+                  phone: PhoneText.note,
+                ),
               if (stacked) ...[
                 gap(4),
                 FittedBox(fit: BoxFit.scaleDown, child: meta),

@@ -341,9 +341,15 @@ class NoteBrowser extends StatelessWidget {
                     w.notesReviewsWaiting(reviews, reviews),
                     tv ? 23 : 14,
                     color: muted,
+                    phone: PhoneText.second,
                   ),
                 if (waiting > 0)
-                  text(w.notesNotesWaiting(waiting, waiting), 14, color: muted),
+                  text(
+                    w.notesNotesWaiting(waiting, waiting),
+                    14,
+                    color: muted,
+                    phone: PhoneText.second,
+                  ),
                 ?leading,
               ],
             ),

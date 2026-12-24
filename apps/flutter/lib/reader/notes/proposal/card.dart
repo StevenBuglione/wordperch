@@ -63,7 +63,12 @@ class ChangeCard extends StatelessWidget {
                 Flexible(
                   child: Semantics(
                     liveRegion: true,
-                    child: text(w.status(active.status), 14, color: muted),
+                    child: text(
+                      w.status(active.status),
+                      14,
+                      color: muted,
+                      phone: PhoneText.second,
+                    ),
                   ),
                 ),
               ],
@@ -103,7 +108,10 @@ class ChangeCard extends StatelessWidget {
               color: muted,
             ),
           if (active?.message case final ChangeMessage message)
-            Semantics(liveRegion: true, child: text(w.notice(message), 14)),
+            Semantics(
+              liveRegion: true,
+              child: text(w.notice(message), 14, phone: PhoneText.second),
+            ),
           if (active?.conflict case final now?) ...[
             Semantics(
               header: true,

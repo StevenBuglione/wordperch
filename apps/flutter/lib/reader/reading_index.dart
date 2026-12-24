@@ -179,6 +179,7 @@ class _ReadingIndexState extends State<ReadingIndex> {
                       weight: FontWeight.w700,
                       tracking: -.6,
                       lines: 2,
+                      phone: PhoneText.heading,
                     ),
                   ),
                 ),
@@ -239,6 +240,7 @@ class _ReadingIndexState extends State<ReadingIndex> {
                                 14,
                                 color: tones.secondary,
                                 lines: 1,
+                                phone: PhoneText.note,
                               ),
                             ],
                           ),
@@ -438,6 +440,7 @@ class _Bookmarks extends StatelessWidget {
             i < 0 ? w.clientEarlierEdition : w.libraryChapter(i + 1),
             14,
             color: tones.secondary,
+            phone: PhoneText.second,
           ),
           subtitle: text(
             mark.excerpt,

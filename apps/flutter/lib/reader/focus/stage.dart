@@ -213,7 +213,7 @@ class _FocusStageState extends State<FocusStage> {
                             child: Text(
                               value,
                               style: type(
-                                d.couch ? 44 : onPhone(context, 25, 26),
+                                d.couch ? 44 : onPhone(context, 22, 26),
                                 book: true,
                                 height: 1.45,
                               ).copyWith(color: phone?.paint.text),

@@ -85,7 +85,13 @@ class _ProgressPopoverState extends State<ProgressPopover> {
           text(values.first, tv ? 26 : 15, bold: true, lines: 1),
           if (values.length > 1) ...[
             gap(tv ? 4 : 2),
-            text(values.last, tv ? 24 : 14, color: muted, lines: 1),
+            text(
+              values.last,
+              tv ? 24 : 14,
+              color: muted,
+              lines: 1,
+              phone: PhoneText.note,
+            ),
           ],
         ],
       );

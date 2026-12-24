@@ -99,7 +99,7 @@ class SetupStepPage extends StatelessWidget {
             weight: FontWeight.w700,
             tracking: -1,
             height: 1.13,
-            phone: PhoneText.title,
+            phone: PhoneText.page,
           ),
         ),
         if (about case final line?) ...[

@@ -182,7 +182,7 @@ class _LibraryTile extends StatelessWidget {
                 ? 21
                 : displayOf(context).panelLayout
                 ? 16
-                : 14,
+                : onPhone(context, 13, 14),
             lines: 1,
             color: muted,
           ),

@@ -164,6 +164,7 @@ class NotesToolbar extends StatelessWidget {
                       bold: true,
                       tracking: -.65,
                       lines: 1,
+                      phone: PhoneText.page,
                     ),
                   ),
                 ),

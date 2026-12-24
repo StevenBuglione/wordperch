@@ -82,6 +82,7 @@ class ActivityButton extends StatelessWidget {
                         live ? '${rows.badge}' : context.words.commonDone,
                         tv ? 24 : 14,
                         bold: true,
+                        phone: PhoneText.second,
                       ),
                     ],
                   ),

@@ -460,6 +460,7 @@ class _RecentNote extends StatelessWidget {
                     tv ? 22 : 14,
                     lines: 2,
                     color: muted,
+                    phone: PhoneText.second,
                   ),
                 if (note.elsewhere)
                   text(
@@ -467,6 +468,7 @@ class _RecentNote extends StatelessWidget {
                     tv ? 22 : 14,
                     lines: 2,
                     color: muted,
+                    phone: PhoneText.second,
                   ),
               ],
             ),

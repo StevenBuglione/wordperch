@@ -238,9 +238,9 @@ class _AccessPage extends State<AccessPage> {
                 ? 'Sign in to Kavita'
                 : context.words.setupSigninTitle,
             short
-                ? 25
-                : width < 600
                 ? 28
+                : width < 600
+                ? 34
                 : 36,
             tracking: -1,
             weight: phone ? FontWeight.w700 : FontWeight.w600,

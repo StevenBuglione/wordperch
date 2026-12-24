@@ -420,6 +420,7 @@ class _GuideState extends State<_Guide> {
                                   : '${e['mentions']} here · ${e['total']} so far',
                               14,
                               color: muted,
+                              phone: PhoneText.second,
                             ),
                             onTap: () => select(e['name'] as String),
                           ),

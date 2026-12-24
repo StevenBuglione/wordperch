@@ -86,7 +86,7 @@ class _RoundEndState extends State<RoundEnd> {
               header: true,
               child: text(
                 summary,
-                inBook ? 31 : onPhone(context, 25, 26),
+                inBook ? 31 : onPhone(context, 22, 26),
                 book: inBook,
                 bold: true,
                 align: TextAlign.center,

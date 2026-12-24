@@ -317,7 +317,10 @@ class _BookShelf extends State<BookShelf> {
       final caption = '$volume · $year';
       if (!compact) return caption;
       final label = TextPainter(
-        text: TextSpan(text: caption, style: type(14, tracking: -.2)),
+        text: TextSpan(
+          text: caption,
+          style: type(onPhone(context, 13, 14), tracking: -.2),
+        ),
         textDirection: Directionality.of(context),
         textScaler: scale,
         maxLines: 1,
@@ -347,7 +350,7 @@ class _BookShelf extends State<BookShelf> {
                 decoration: pane(fill: Colors.black87),
                 child: Text(
                   book.volumeNumber ?? '${i + 1}',
-                  style: type(d.couch ? 24 : 14),
+                  style: type(d.couch ? 24 : onPhone(context, 13, 14)),
                 ),
               ),
             ),
@@ -426,9 +429,7 @@ class _BookShelf extends State<BookShelf> {
                 text(
                   byline,
                   widget.authorShelf ? 14 : labelSize - 1,
-                  phone: widget.authorShelf
-                      ? PhoneText.caption
-                      : PhoneText.second,
+                  phone: widget.authorShelf ? PhoneText.note : PhoneText.second,
                   tracking: widget.authorShelf ? -.2 : 0,
                   color: muted,
                   lines: 1,
@@ -566,7 +567,7 @@ class _ShelfHeading extends StatelessWidget {
           ? 32
           : d.mobile && d.short
           ? 20
-          : 25,
+          : onPhone(context, 22, 25),
       bold: true,
       book: editorial,
       tracking: !editorial && d.readerChrome ? -.6 : 0,

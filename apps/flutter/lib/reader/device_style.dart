@@ -190,10 +190,11 @@ ThemeData _phoneTheme(ThemeData theme, Tones tones) {
   return theme.copyWith(
     colorScheme: theme.colorScheme.copyWith(error: tones.danger),
     textTheme: words.copyWith(
-      headlineSmall: words.headlineSmall?.copyWith(fontSize: 25),
+      headlineSmall: words.headlineSmall?.copyWith(fontSize: 22),
       titleLarge: words.titleLarge?.copyWith(fontSize: 20),
       titleMedium: words.titleMedium?.copyWith(fontSize: 17),
       bodyLarge: words.bodyLarge?.copyWith(fontSize: 17),
+      bodyMedium: words.bodyMedium?.copyWith(fontSize: 15),
       bodySmall: words.bodySmall?.copyWith(fontSize: 13),
     ),
     bottomSheetTheme: const BottomSheetThemeData(

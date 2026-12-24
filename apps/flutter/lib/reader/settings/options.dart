@@ -163,6 +163,7 @@ class Options<T> extends StatelessWidget implements InlineChoice {
                   tv ? 23 : 14,
                   bold: entry.key == current,
                   color: entry.key == current ? white : muted,
+                  phone: PhoneText.second,
                 ),
               ),
             ),

@@ -87,7 +87,7 @@ class ServerStep extends StatelessWidget {
                               tv
                                   ? 56
                                   : phone
-                                  ? 28
+                                  ? 34
                                   : 30,
                               color: tones.ink,
                               bold: true,
@@ -116,7 +116,7 @@ class ServerStep extends StatelessWidget {
                         child: Text(
                           problem!,
                           style: type(
-                            tv ? 22 : 14,
+                            tv ? 22 : onPhone(context, 13, 14),
                             color: Theme.of(context).colorScheme.error,
                           ),
                           textAlign: TextAlign.center,

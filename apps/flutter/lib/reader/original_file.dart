@@ -53,7 +53,12 @@ class _OriginalFile extends State<OriginalFile> {
             ? text(w.libraryBookDownloadOriginal, 16, phone: PhoneText.body)
             : Text(w.libraryBookDownloadOriginal),
         subtitle: phone
-            ? text(w.libraryBookOriginalNote, 14, color: muted)
+            ? text(
+                w.libraryBookOriginalNote,
+                14,
+                color: muted,
+                phone: PhoneText.second,
+              )
             : Text(w.libraryBookOriginalNote),
         onTap: busy ? null : download,
       ),

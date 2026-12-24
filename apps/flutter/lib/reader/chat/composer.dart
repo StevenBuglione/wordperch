@@ -185,7 +185,9 @@ class _ChatComposerState extends State<ChatComposer> {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Flexible(child: text(label, tv ? 24 : 14, lines: 1)),
+        Flexible(
+          child: text(label, tv ? 24 : 14, lines: 1, phone: PhoneText.note),
+        ),
         if (!tv || widget.pick != null)
           IconButton(
             tooltip: 'Don’t include $label',
@@ -386,7 +388,7 @@ class ChatModel extends StatelessWidget {
             tv
                 ? 26
                 : quiet
-                ? 14
+                ? onPhone(context, 13, 14)
                 : 15,
             color: quiet ? Tones.of(context).secondary : white,
             lines: 1,

@@ -182,6 +182,7 @@ class _SearchState extends State<_Search> {
                     14,
                     bold: true,
                     color: muted,
+                    phone: PhoneText.second,
                   ),
                   subtitle: Text.rich(
                     TextSpan(

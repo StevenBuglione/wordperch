@@ -67,7 +67,13 @@ class PhoneSearchStart extends StatelessWidget {
       final label = Semantics(
         header: true,
         container: true,
-        child: text(title, 25, bold: true, tracking: -.6),
+        child: text(
+          title,
+          25,
+          bold: true,
+          tracking: -.6,
+          phone: PhoneText.heading,
+        ),
       );
       return ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44),

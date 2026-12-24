@@ -200,6 +200,7 @@ class _XrayPerson extends State<XrayPerson> {
                   'From your reading · ${offer?['model']}',
                   14,
                   color: muted,
+                  phone: PhoneText.second,
                 ),
               ] else if (notice != null)
                 text(notice!, 15, color: muted)

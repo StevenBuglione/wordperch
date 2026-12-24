@@ -126,6 +126,7 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
                           : context.words.studyVoiceMicOn,
                       14,
                       bold: true,
+                      phone: PhoneText.second,
                     ),
                   ),
                 ],

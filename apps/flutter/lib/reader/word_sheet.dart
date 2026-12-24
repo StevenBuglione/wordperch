@@ -251,7 +251,7 @@ class _WordState extends State<_Word> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       if (data['partOfSpeech'] case final String part)
-        text(part, 14, color: muted),
+        text(part, 14, color: muted, phone: PhoneText.second),
       if (data['definition'] case final String meaning) ...[
         text(meaning, 19, book: true, height: 1.45, phone: PhoneText.body),
         gap(8),
@@ -290,7 +290,12 @@ class _WordState extends State<_Word> {
       ),
       for (final m in items(data, 'moments'))
         ListTile(
-          title: text('Chapter ${m['chapter']}', 14, color: muted),
+          title: text(
+            'Chapter ${m['chapter']}',
+            14,
+            color: muted,
+            phone: PhoneText.second,
+          ),
           subtitle: text(m['quote'] as String, 17, book: true, height: 1.42),
           onTap: () =>
               done('jump', href: m['href'] as String, start: m['start'] as int),

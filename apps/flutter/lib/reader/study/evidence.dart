@@ -233,6 +233,7 @@ class EvidenceState extends State<Evidence> {
                             : w.studyPassageNOfM(at + 1, items.length),
                         tv ? 22 : 14,
                         color: muted,
+                        phone: PhoneText.second,
                       ),
                   ],
                 ),
@@ -268,7 +269,12 @@ class EvidenceState extends State<Evidence> {
           ),
           if (group == 'Connections' && names.length >= 2) ...[
             gap(12),
-            text(w.studyNamedTogether, tv ? 22 : 14, color: muted),
+            text(
+              w.studyNamedTogether,
+              tv ? 22 : 14,
+              color: muted,
+              phone: PhoneText.second,
+            ),
             text(
               names.join('  ·  '),
               tv ? 25 : 16,

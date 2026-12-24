@@ -30,13 +30,12 @@ abstract final class UiEdge {
 }
 
 enum PhoneText {
-  page(36),
+  page(34),
   title(28),
-  heading(25),
+  heading(22),
   lead(20),
   body(17),
   second(15),
-  caption(14),
   note(13),
   tab(10);
 

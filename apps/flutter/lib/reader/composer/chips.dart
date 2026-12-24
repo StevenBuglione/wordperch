@@ -123,7 +123,14 @@ class ContextChip extends StatelessWidget {
           ),
           if (scope case final note?) ...[
             gap(7),
-            text(note, 14, color: muted, lines: 1, tracking: -.1),
+            text(
+              note,
+              14,
+              color: muted,
+              lines: 1,
+              tracking: -.1,
+              phone: PhoneText.note,
+            ),
           ],
           if (remove case final run?)
             Semantics(

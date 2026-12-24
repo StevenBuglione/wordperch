@@ -346,6 +346,7 @@ class _PrintedReader extends State<PrintedReader> {
                                 text(
                                   '${p.page + 1} / ${l.pages.length}',
                                   d.couch ? 22 : 14,
+                                  phone: PhoneText.second,
                                 ),
                                 Expanded(
                                   child: l.pages.length > 1 && !p.end

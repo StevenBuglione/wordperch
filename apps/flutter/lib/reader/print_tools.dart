@@ -119,7 +119,13 @@ Future<void> comicDisplay(BuildContext context, ReadingSession r, bool wide) {
       Widget heading(String name) => mobile
           ? Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-              child: text(name, 14, weight: FontWeight.w600, color: muted),
+              child: text(
+                name,
+                14,
+                weight: FontWeight.w600,
+                color: muted,
+                phone: PhoneText.second,
+              ),
             )
           : text(name, 20, bold: true);
       return Column(

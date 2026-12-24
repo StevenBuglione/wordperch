@@ -49,7 +49,8 @@ class _VoicesState extends State<VoiceChoices> {
     final w = context.words;
     final p = widget.player;
     final tv = displayOf(context).couch;
-    Widget note(String line) => text(line, tv ? 22 : 14, color: muted);
+    Widget note(String line) =>
+        text(line, tv ? 22 : 14, color: muted, phone: PhoneText.second);
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 12, 4, 4),
       child: Column(
@@ -174,7 +175,12 @@ class _VoicesState extends State<VoiceChoices> {
                         children: [
                           text(name, tv ? 26 : 16, phone: PhoneText.body),
                           if (option != null && option.language.isNotEmpty)
-                            text(option.language, tv ? 22 : 14, color: muted),
+                            text(
+                              option.language,
+                              tv ? 22 : 14,
+                              color: muted,
+                              phone: PhoneText.second,
+                            ),
                         ],
                       ),
                     ),

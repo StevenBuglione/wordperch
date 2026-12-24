@@ -363,6 +363,7 @@ class _RemoteScreen extends State<RemoteScreen> {
                       14,
                       color: muted,
                       align: immersive ? TextAlign.center : null,
+                      phone: PhoneText.second,
                     ),
                   ],
                 ],

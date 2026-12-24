@@ -170,6 +170,7 @@ class _PhoneMomentState extends State<PhoneMoment> {
                   14,
                   color: tone.secondary,
                   lines: 1,
+                  phone: PhoneText.note,
                 ),
               ),
             ),

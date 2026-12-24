@@ -139,7 +139,7 @@ class HighlightViewState extends State<HighlightView> {
                                         tv
                                             ? 54
                                             : d.mobile
-                                            ? 28
+                                            ? 34
                                             : 36,
                                         bold: true,
                                         lines: 1,
@@ -149,6 +149,7 @@ class HighlightViewState extends State<HighlightView> {
                                       tv ? 24 : 14,
                                       color: muted,
                                       lines: 1,
+                                      phone: PhoneText.note,
                                     ),
                                   ],
                                 ),

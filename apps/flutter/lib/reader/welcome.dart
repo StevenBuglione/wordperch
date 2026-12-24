@@ -197,7 +197,7 @@ class ReadingChoice<T> extends StatelessWidget {
         children: [
           text(title, 15, bold: true),
           gap(10),
-          text(subtitle, 14, color: muted),
+          text(subtitle, 14, color: muted, phone: PhoneText.second),
           gap(10),
           LayoutBuilder(
             builder: (ctx, box) {

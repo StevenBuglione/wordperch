@@ -80,6 +80,7 @@ class ChatRow extends StatelessWidget {
                             tv ? 24 : 14,
                             color: task?['status'] == 'queued' ? gold : muted,
                             lines: 1,
+                            phone: PhoneText.note,
                           ),
                         if (d.mobile && book != null)
                           text(book, phone ? 15 : 13, color: muted, lines: 1),

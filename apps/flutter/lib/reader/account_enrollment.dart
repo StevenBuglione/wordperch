@@ -165,7 +165,7 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
                         30,
                         bold: true,
                         tracking: -.7,
-                        phone: PhoneText.title,
+                        phone: PhoneText.page,
                       ),
                     ),
                     gap(12),

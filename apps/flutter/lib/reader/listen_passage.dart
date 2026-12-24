@@ -32,7 +32,7 @@ class ListenPassage extends StatelessWidget {
                 : length > 190
                 ? 46
                 : 58)
-          : onPhone(context, 25, 24),
+          : onPhone(context, 22, 24),
       book: true,
       height: couch ? 1.35 : 1.52,
     );

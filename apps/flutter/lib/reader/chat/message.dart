@@ -66,7 +66,15 @@ class StepsLine extends StatelessWidget {
               dimension: size,
               child: const CircularProgressIndicator(strokeWidth: 2),
             ),
-          Expanded(child: text(label, tv ? 24 : 14, color: muted, lines: 2)),
+          Expanded(
+            child: text(
+              label,
+              tv ? 24 : 14,
+              color: muted,
+              lines: 2,
+              phone: PhoneText.second,
+            ),
+          ),
         ],
       ),
     );

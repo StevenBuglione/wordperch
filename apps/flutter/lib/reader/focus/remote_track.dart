@@ -106,7 +106,13 @@ class RemoteTrack extends StatelessWidget {
                           children: [
                             if (on)
                               Expanded(
-                                child: text(value(f), 25, bold: true, lines: 1),
+                                child: text(
+                                  value(f),
+                                  25,
+                                  bold: true,
+                                  lines: 1,
+                                  phone: PhoneText.heading,
+                                ),
                               ),
                             if (!on && status != null)
                               Expanded(

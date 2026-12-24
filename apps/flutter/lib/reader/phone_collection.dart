@@ -139,7 +139,7 @@ class PhoneCollectionHeading extends StatelessWidget {
                     ? 28
                     : series
                     ? 28
-                    : 36,
+                    : 34,
                 book: portrait,
                 weight: FontWeight.w700,
                 tracking: portrait ? -.4 : -.95,

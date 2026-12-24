@@ -229,7 +229,12 @@ class _DeviceControlsState extends State<DeviceControls> {
               if (!c.chat) Text(context.words.optionsRemovingLeavesKey),
               if (!busy && !widget.reviewOnly) management(),
             ] else if (!widget.reviewOnly) ...[
-              text(context.words.optionsConnectEligible, 14, color: muted),
+              text(
+                context.words.optionsConnectEligible,
+                14,
+                color: muted,
+                phone: PhoneText.second,
+              ),
               gap(12),
               FilledButton(
                 onPressed: () => c.run(PersonalAction.connect),

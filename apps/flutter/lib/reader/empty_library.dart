@@ -110,7 +110,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                     bold: true,
                     tracking: -.6,
                     align: TextAlign.center,
-                    phone: PhoneText.title,
+                    phone: PhoneText.page,
                   ),
                   gap(12),
                   FutureBuilder(

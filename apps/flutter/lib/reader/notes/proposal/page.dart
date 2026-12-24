@@ -281,7 +281,12 @@ class _Review extends State<ProposalPage> {
                                   ),
                                 ),
                                 for (final reason in result.rejected)
-                                  text(w.denied(reason), 14, color: muted),
+                                  text(
+                                    w.denied(reason),
+                                    14,
+                                    color: muted,
+                                    phone: PhoneText.second,
+                                  ),
                               ],
                             ],
                           if (phone) footer(w),

@@ -335,6 +335,7 @@ class _FocusAppearanceState extends State<FocusAppearance> {
                                       w.clientDisplaySettingsWillLastUntilYouClose,
                                       14,
                                       color: muted,
+                                      phone: PhoneText.second,
                                     ),
                                   ),
                                 body(context, words, serif),

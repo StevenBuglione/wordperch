@@ -301,7 +301,7 @@ class _LayoutChoiceState extends State<LayoutChoice> {
                                     entry.value,
                                     style:
                                         type(
-                                          21,
+                                          20,
                                           book: entry.key == 'newsreader',
                                           color: tone.ink,
                                         ).copyWith(

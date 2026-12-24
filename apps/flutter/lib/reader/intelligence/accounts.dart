@@ -328,9 +328,11 @@ class AccountRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 5,
           children: [
-            text(a.status, tv ? 21 : 14, color: muted),
-            if (chat && cost != null) text(cost, 14, color: muted),
-            if (chat && handling != null) text(handling, 14, color: muted),
+            text(a.status, tv ? 21 : 14, color: muted, phone: PhoneText.second),
+            if (chat && cost != null)
+              text(cost, 14, color: muted, phone: PhoneText.second),
+            if (chat && handling != null)
+              text(handling, 14, color: muted, phone: PhoneText.second),
             if (chat && open != null) text(a.action, 15, bold: true),
           ],
         ),
