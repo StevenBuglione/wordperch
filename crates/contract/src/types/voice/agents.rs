@@ -230,7 +230,7 @@ pub struct VoiceAgentName {
     pub provider: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct VoiceServiceChange {
     #[wire(description = "The address before realtime. https and wss, or http and ws on the home network.")]
@@ -253,6 +253,12 @@ pub struct VoiceServiceChange {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub voices: Option<Vec<String>>,
+}
+
+impl std::fmt::Debug for VoiceServiceChange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("VoiceServiceChange").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]

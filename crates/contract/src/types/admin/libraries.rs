@@ -102,12 +102,18 @@ pub struct LibraryChange {
     pub reader_accounts: Option<bool>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct LibraryConfiguration {
     #[wire(format = "uri")]
     pub origin: String,
     pub auth_key: String,
+}
+
+impl std::fmt::Debug for LibraryConfiguration {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LibraryConfiguration").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -165,7 +171,7 @@ pub struct MatchBook {
     pub writers: Option<Vec<String>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct NewLibrary {
     #[wire(description = "A kind's id.")]
@@ -183,12 +189,24 @@ pub struct NewLibrary {
     pub reader_accounts: Option<bool>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+impl std::fmt::Debug for NewLibrary {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NewLibrary").finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct SourceReplacementInput {
     #[wire(format = "uuid")]
     pub review_id: String,
     pub auth_key: String,
+}
+
+impl std::fmt::Debug for SourceReplacementInput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SourceReplacementInput").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

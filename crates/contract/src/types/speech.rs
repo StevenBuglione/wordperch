@@ -17,7 +17,7 @@ pub struct SpeechService {
     pub voices: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SpeechServiceChange {
     pub address: String,
@@ -39,6 +39,12 @@ pub struct SpeechServiceChange {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub voices: Option<Vec<String>>,
+}
+
+impl std::fmt::Debug for SpeechServiceChange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SpeechServiceChange").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
