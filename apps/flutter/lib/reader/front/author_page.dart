@@ -228,10 +228,11 @@ class _NextBook extends StatelessWidget {
           color: quietOnTint(context),
           tracking: -.2,
         ),
-      if (book.status == 'reading') ...[
-        gap(compact ? 7 : 10),
-        PlaceLine(book.percent),
-      ],
+      if (book.status == 'reading')
+        if (book.share case final share?) ...[
+          gap(compact ? 7 : 10),
+          PlaceLine(share),
+        ],
       gap(compact ? 11 : 14),
       ReadingButton(
         session,
@@ -397,7 +398,7 @@ List<(VolumeState, int)> orderLine(SeriesOrder order) => [
     switch (volume.book) {
       null => (VolumeState.missing, 0),
       final book when volume.finished => (VolumeState.finished, book.percent),
-      final book when volume.reading => (VolumeState.reading, book.percent),
+      final book when volume.reading => (VolumeState.reading, book.share ?? 0),
       _ => (VolumeState.unread, 0),
     },
 ];

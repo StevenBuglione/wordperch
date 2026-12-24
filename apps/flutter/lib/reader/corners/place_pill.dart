@@ -118,7 +118,9 @@ class _PlacePillState extends State<PlacePill> {
     return [
       if (chapterLine(words, r) case final chapter?) [chapter],
       [
-        words.libraryPercentRead(share),
+        r.journal.placeIsEstimate && !r.changed
+            ? words.libraryAboutPercentRead(share)
+            : words.libraryPercentRead(share),
         if (minutes != null && !last) words.readerMinutesLeftInChapter(minutes),
       ],
       if (rest != null) [_bookLeft(words, rest)],

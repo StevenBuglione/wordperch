@@ -8,6 +8,7 @@ import '../../data/reading_settings.dart';
 import '../../kit.dart';
 import '../../ui/whole_words.dart';
 import '../../ui/wp_glyph.dart';
+import '../book_standing.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -52,6 +53,9 @@ class HomeOpening extends StatelessWidget {
     if (percent <= 0 && saved == null) {
       return [?book.author, ?readingLength(context, book)].join('  ·  ');
     }
+    if (book.startedIn != null && saved?.share == null) {
+      return words.readSoFar(book);
+    }
     final moved =
         saved != null &&
         (saved.chapter != book.chapter || saved.percent != book.percent);
@@ -65,7 +69,10 @@ class HomeOpening extends StatelessWidget {
     };
     return [
       if (chapter != null) words.libraryChapter(chapter),
-      _toGo(context, left) ?? words.libraryPercentRead(percent),
+      _toGo(context, left) ??
+          (saved?.here ?? false
+              ? words.libraryPercentRead(percent)
+              : words.readSoFar(book)),
     ].join('  ·  ');
   }
 
@@ -105,7 +112,7 @@ class HomeOpening extends StatelessWidget {
           builder: (context, spot, _) {
             final saved = spot?.book.id == book.id ? spot : null;
             final standing = _standing(context, saved);
-            final percent = saved?.percent ?? book.percent;
+            final share = saved == null ? book.share : saved.share;
             return Column(
               children: [
                 if (standing.isNotEmpty) ...[
@@ -134,7 +141,7 @@ class HomeOpening extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: 14,
                         children: [
-                          if (percent > 0) PlaceLine(percent),
+                          if (share != null && share > 0) PlaceLine(share),
                           if (read case final run?)
                             ResumeWatch(
                               session,

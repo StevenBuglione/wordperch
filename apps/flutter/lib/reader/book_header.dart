@@ -8,6 +8,7 @@ import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'book_labels.dart';
 import 'book_overview.dart';
+import 'book_standing.dart';
 import 'components.dart';
 import 'cover_stage.dart';
 import 'i18n/language.dart';
@@ -180,7 +181,7 @@ class BookHeading extends StatelessWidget {
                 text(
                   d.progressCaption(context, [
                     if (book.chapter != null) w.libraryChapter(book.chapter),
-                    w.libraryPercentRead(book.percent),
+                    w.readSoFar(book),
                   ]),
                   16,
                   color: Tones.of(context).coverCaption,

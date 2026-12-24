@@ -8,6 +8,7 @@ import '../ui/browse_layout.dart';
 import '../ui/cover_lift.dart';
 import '../ui/ground.dart';
 import 'artwork.dart';
+import 'book_standing.dart';
 import 'collection_chrome.dart';
 import 'components.dart';
 import 'cover_press.dart';
@@ -152,13 +153,13 @@ class _LibraryTile extends StatelessWidget {
           ),
         ),
         gap(3),
-        if (book.percent > 0 && book.percent < 100)
+        if (book.share case final share? when share < 100)
           Semantics(
             container: true,
             child: LinearProgressIndicator(
               minHeight: track,
-              semanticsLabel: context.words.libraryPercentRead(book.percent),
-              value: book.percent / 100,
+              semanticsLabel: context.words.readSoFar(book),
+              value: share / 100,
               color: Tones.of(context).ink,
               backgroundColor: Tones.of(context).control,
               borderRadius: BorderRadius.circular(5),

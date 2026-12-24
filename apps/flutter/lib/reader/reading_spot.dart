@@ -13,12 +13,15 @@ class ReadingSpot {
     this.percent, {
     this.wpm,
     this.ready,
+    this.here = false,
   });
   final CatalogBook book;
   final ReadingWay way;
   final int? chapter, wpm;
   final int percent;
   final ReadyChapter? ready;
+  final bool here;
+  int? get share => here ? percent : book.share;
 
   factory ReadingSpot.saved(CatalogBook book, ReadingSession r) {
     final fraction = r.bookFraction;
@@ -32,6 +35,7 @@ class ReadingSpot {
       r.section + 1,
       fraction == null ? book.percent : readPercent(fraction),
       wpm: r.focus ? r.wpm : null,
+      here: fraction != null,
       ready:
           r.playback.mobilePace &&
               book.loan == null &&

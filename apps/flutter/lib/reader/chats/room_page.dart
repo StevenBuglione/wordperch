@@ -9,6 +9,7 @@ import '../../kit.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/small_title.dart';
 import '../../ui/wp_glyph.dart';
+import '../book_standing.dart';
 import '../composer/panels.dart' show pickHighlight;
 import '../i18n/language.dart';
 import '../page_top.dart';
@@ -341,7 +342,7 @@ class RoomPageState extends State<RoomPage> {
     final w = context.words;
     return placed = [
       if (chapter != null) w.aiBookChapter(chapter),
-      w.libraryPercentRead(book.percent.round()),
+      w.readSoFar(book),
     ].join(' · ');
   }
 

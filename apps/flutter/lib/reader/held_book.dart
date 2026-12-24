@@ -4,6 +4,7 @@ import '../data/catalog.dart';
 import '../data/reading_settings.dart';
 import '../domain/reading_pace.dart';
 import 'book_labels.dart';
+import 'book_standing.dart';
 import 'chapter_name.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
@@ -62,7 +63,8 @@ class HeldBook {
             spot.book.minutesLeft,
           )) {
             final minutes? => bookTimeLeft(words, minutes),
-            null => '${spot.percent}%',
+            null =>
+              spot.here ? '${spot.percent}%' : words.readSoFarShort(spot.book),
           },
         }),
     moves: _moves(session),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
+import '../book_standing.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../reading_time.dart';
@@ -34,9 +35,10 @@ String? readingLength(BuildContext context, CatalogBook book) =>
 String? placeStanding(BuildContext context, CatalogBook book) =>
     switch (book.status) {
       'finished' => context.words.libraryFilterFinished,
+      'reading' when book.startedIn != null => context.words.readSoFar(book),
       'reading' => switch (spellMinutes(context, minutesLeft(context, book))) {
         final time? => context.words.libraryTimeLeft(time),
-        null => context.words.libraryPercentRead(book.percent),
+        null => context.words.readSoFar(book),
       },
       _ => readingLength(context, book),
     };

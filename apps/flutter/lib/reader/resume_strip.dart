@@ -5,6 +5,7 @@ import '../data/reading_settings.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
+import 'book_standing.dart';
 import 'device_style.dart';
 import 'held_bar.dart';
 import 'held_book.dart';
@@ -66,7 +67,7 @@ class ResumeStrip extends ShelfPlayer {
       if (spot.wpm case final speed?)
         w.readerWpm(speed)
       else if (spot.percent > 0 || spot.chapter == null)
-        '${spot.percent}%',
+        spot.here ? '${spot.percent}%' : w.readSoFarShort(book),
     ].join(' · ');
     void launch([Rect? release]) {
       final render = context.findRenderObject();

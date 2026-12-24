@@ -28,20 +28,45 @@ Json encodePlace(Checkpoint value) => {
   'savedAt': ?value.at,
 };
 
+typedef LibraryOffer = ({
+  String library,
+  String href,
+  int offset,
+  int percent,
+  String? chapter,
+  int readAt,
+});
+
+LibraryOffer? _offer(wire.LibraryPlace? place) => place == null
+    ? null
+    : (
+        library: place.name_,
+        href: place.href,
+        offset: place.offset,
+        percent: place.progressPercent,
+        chapter: place.chapterTitle,
+        readAt: place.readAt,
+      );
+
 typedef SaveResult = ({bool moved, Checkpoint? current});
 
 class Progress {
   Progress(this.api, this.edition, this.reader);
   final Api api;
   final String edition, reader;
+  LibraryOffer? offer;
+  bool estimate = false;
   Map<String, String> get path => {'edition': edition};
   ApiCalls get _calls => ApiCalls(api);
 
   Future<Checkpoint?> current() async {
     final response = await api.call(Operation.getCheckpoint, path: path);
-    return response.status == 204
+    final place = response.status == 204
         ? null
-        : checkpoint(response.decode(wire.Checkpoint.fromJson));
+        : response.decode(wire.Checkpoint.fromJson);
+    offer = _offer(place?.library);
+    estimate = place?.estimate ?? false;
+    return place == null ? null : checkpoint(place);
   }
 
   Future<SaveResult> save({

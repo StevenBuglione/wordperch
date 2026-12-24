@@ -110,6 +110,8 @@ class CatalogBook {
           if (row case {'id': final Object id, 'name': final String name})
             BookWriter('$id', name),
       ],
+      startedIn = book['startedIn'] as String?,
+      estimate = book['estimate'] == true,
       percent = book['progressPercent'] as int? ?? 0;
 
   CatalogBook.shelf(wire.ShelfBook book)
@@ -135,6 +137,8 @@ class CatalogBook {
       number = book.number,
       year = book.year,
       status = book.status?.wire ?? 'unread',
+      startedIn = book.startedIn,
+      estimate = book.estimate ?? false,
       percent = book.progressPercent ?? 0;
 
   CatalogBook.home(wire.HomeBook book)
@@ -164,6 +168,8 @@ class CatalogBook {
         > 0 => 'reading',
         _ => 'unread',
       },
+      startedIn = book.startedIn,
+      estimate = book.estimate ?? false,
       percent = book.progressPercent;
   final BorrowedCopy? loan;
   final String id, title, library, status;
@@ -177,6 +183,9 @@ class CatalogBook {
   bool get drawn => _drawn(coverState);
   final List<BookWriter> writers;
   final int percent;
+  final String? startedIn;
+  final bool estimate;
+  int? get share => startedIn == null && percent > 0 ? percent : null;
 }
 
 class ShelfPage {

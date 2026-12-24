@@ -37,6 +37,7 @@ import 'focus/turn_stage.dart';
 import 'grown_from.dart';
 import 'held_book.dart';
 import 'i18n/language.dart';
+import 'library_offer.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
 import 'listen_view.dart';
@@ -454,6 +455,14 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && reader == r) findVoice(r);
       });
+      if (displayOf(context).mobile &&
+          returning == null &&
+          widget.href == null &&
+          !carried) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && reader == r) offerLibraryPlace(context, r, load);
+        });
+      }
       if (carried && !displayOf(context).mobile) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) toast(context, context.words.readerPlaceOtherEdition);
