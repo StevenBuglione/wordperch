@@ -532,4 +532,16 @@
         <item quantity="one">Your %1$d book</item>
         <item quantity="other">All %1$d books</item>
     </plurals>
+    <string name="library_on_your_shelf">%1$s on your shelf</string>
+    <string name="library_you_are_reading">You’re reading</string>
+    <string name="library_most_on_your_shelf">Most on your shelf</string>
+    <string name="library_in_progress">In progress</string>
+    <string name="library_reading_one_now">reading one now</string>
+    <string name="library_reading_this">Reading %1$s</string>
+    <string name="library_next_this">Next, %1$s</string>
+    <string name="library_sort_last_name">Last name</string>
+    <string name="library_sort_first_name">First name</string>
+    <string name="library_sort_name">Name</string>
+    <string name="library_sort_most_books">Most books</string>
+    <string name="library_letters">Letters</string>
 </resources>

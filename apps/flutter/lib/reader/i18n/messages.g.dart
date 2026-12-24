@@ -2135,6 +2135,7 @@ class ReaderStrings {
   String libraryHomeWhereLeftOffChapter(Object? v1) => _language == 'es' ? "Donde lo dejaste en el capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥéŕé ýöû ļéƒţ öƒƒ îñ Çĥåþţéŕ $v1 ŏñé ţŵŏ ţ⟧" : "Where you left off in Chapter $v1";
   String libraryHoursMinutesShort(Object? v1, Object? v2) => _language == 'es' ? "$v1 h $v2 min" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ĥ $v2 ɱîñ ŏñ⟧" : "$v1 h $v2 min";
   String libraryHoursShort(Object? v1) => _language == 'es' ? "$v1 h" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ĥ ŏ⟧" : "$v1 h";
+  String get libraryInProgress => _language == 'es' ? "En curso" : kDebugMode && _language == 'en-XA' ? "⟦Îñ þŕöĝŕéšš ŏñé⟧" : "In progress";
   String get libraryInYourLibrary => _language == 'es' ? "En tu biblioteca" : kDebugMode && _language == 'en-XA' ? "⟦Îñ ýöûŕ ļîƀŕåŕý ŏñé⟧" : "In your library";
   String get libraryInbox => _language == 'es' ? "Bandeja de entrada" : kDebugMode && _language == 'en-XA' ? "⟦Îñƀöх ŏñ⟧" : "Inbox";
   String get libraryInboxBackToClose => _language == 'es' ? "Atrás para cerrar" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķ ţö çļöšé ŏñé⟧" : "Back to close";
@@ -2168,6 +2169,7 @@ class ReaderStrings {
   String libraryLeftHours(Object? v1) => _language == 'es' ? "quedan unas $v1 h" : kDebugMode && _language == 'en-XA' ? "⟦åƀöûţ $v1 ĥ ļéƒţ ŏñé⟧" : "about $v1 h left";
   String libraryLeftHoursMinutes(Object? v1, Object? v2) => _language == 'es' ? "quedan unas $v1 h $v2 min" : kDebugMode && _language == 'en-XA' ? "⟦åƀöûţ $v1 ĥ $v2 ɱ ļéƒţ ŏñé ţ⟧" : "about $v1 h $v2 m left";
   String libraryLeftMinutes(Object? v1) => _language == 'es' ? "quedan unos $v1 min" : kDebugMode && _language == 'en-XA' ? "⟦åƀöûţ $v1 ɱîñ ļéƒţ ŏñé⟧" : "about $v1 min left";
+  String get libraryLetters => _language == 'es' ? "Letras" : kDebugMode && _language == 'en-XA' ? "⟦Ļéţţéŕš ŏñ⟧" : "Letters";
   String get libraryLibrary => _language == 'es' ? "Biblioteca" : kDebugMode && _language == 'en-XA' ? "⟦Ļîƀŕåŕý ŏñ⟧" : "Library";
   String libraryLineEnd(Object? v1) => _language == 'es' ? "$v1." : kDebugMode && _language == 'en-XA' ? "⟦$v1. ŏ⟧" : "$v1.";
   String libraryLineYouFinished(Object? v1, Object? v2) => _language == 'es' ? "$v1. Terminaste $v2." : kDebugMode && _language == 'en-XA' ? "⟦$v1. Ýöû ƒîñîšĥéđ $v2. ŏñé ţ⟧" : "$v1. You finished $v2.";
@@ -2236,13 +2238,16 @@ class ReaderStrings {
   String libraryMinutesShort(Object? v1) => _language == 'es' ? "$v1 min" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ɱîñ ŏ⟧" : "$v1 min";
   String get libraryMore => _language == 'es' ? "Más" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöŕé ŏ⟧" : "More";
   String get libraryMoreFilters => _language == 'es' ? "Más filtros" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöŕé ƒîļţéŕš ŏñé⟧" : "More filters";
+  String get libraryMostOnYourShelf => _language == 'es' ? "Los que más tienes" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöšţ öñ ýöûŕ šĥéļƒ ŏñé ţ⟧" : "Most on your shelf";
   String get libraryNewestFirst => _language == 'es' ? "Más recientes primero" : kDebugMode && _language == 'en-XA' ? "⟦Ñéŵéšţ ƒîŕšţ ŏñé⟧" : "Newest first";
+  String libraryNextThis(Object? v1) => _language == 'es' ? "Siguiente: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ, $v1 ŏñ⟧" : "Next, $v1";
   String get libraryNoBooks => _language == 'es' ? "Aún no hay libros" : kDebugMode && _language == 'en-XA' ? "⟦Ñö ƀööķš ýéţ ŏñé⟧" : "No books yet";
   String get libraryNoBooksNote => _language == 'es' ? "Los libros de tu biblioteca aparecen aquí. Si esperabas ver alguno, pide al propietario que revise qué bibliotecas puedes ver." : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķš îñ ýöûŕ ļîƀŕåŕý åþþéåŕ ĥéŕé. Îƒ ýöû éхþéçţ šöɱé, åšķ ţĥé öŵñéŕ ţö çĥéçķ ŵĥîçĥ ļîƀŕåŕîéš ýöû çåñ šéé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋé⟧" : "Books in your library appear here. If you expect some, ask the owner to check which libraries you can see.";
   String get libraryNoMatches => _language == 'es' ? "Sin resultados" : kDebugMode && _language == 'en-XA' ? "⟦Ñö ɱåţçĥéš ŏñé⟧" : "No matches";
   String libraryNoteCount(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 nota" : "$v1 notas") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 ñöţé ŏñ⟧" : "⟦$v1 ñöţéš ŏñ⟧") : (count == 1 ? "$v1 note" : "$v1 notes");
   String get libraryNotes => _language == 'es' ? "Notas" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţéš ŏñ⟧" : "Notes";
   String get libraryOnThisPhone => _language == 'es' ? "En este teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Öñ ţĥîš þĥöñé ŏñé⟧" : "On this phone";
+  String libraryOnYourShelf(Object? v1) => _language == 'es' ? "$v1 en tu estantería" : kDebugMode && _language == 'en-XA' ? "⟦$v1 öñ ýöûŕ šĥéļƒ ŏñé⟧" : "$v1 on your shelf";
   String get libraryPeople => _language == 'es' ? "Personajes" : kDebugMode && _language == 'en-XA' ? "⟦Þéöþļé ŏñ⟧" : "People";
   String libraryPercentRead(Object? v1) => _language == 'es' ? "$v1 % leído" : kDebugMode && _language == 'en-XA' ? "⟦$v1% ŕéåđ ŏñ⟧" : "$v1% read";
   String get libraryPluginNote => _language == 'es' ? "Sus libros no se abrirán hasta que vuelva, salvo las copias ya guardadas en este servidor. Se conservan el progreso, las notas y las cuentas." : kDebugMode && _language == 'en-XA' ? "⟦Îţš ƀööķš ŵöñ’ţ öþéñ ûñţîļ îţ’š ƀåçķ, éхçéþţ çöþîéš åļŕéåđý šåʋéđ öñ ţĥîš šéŕʋéŕ. Ŕéåđîñĝ þŕöĝŕéšš, ñöţéš åñđ åççöûñţš åŕé ķéþţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥ⟧" : "Its books won’t open until it’s back, except copies already saved on this server. Reading progress, notes and accounts are kept.";
@@ -2250,6 +2255,8 @@ class ReaderStrings {
   String libraryReadAgainTitle(Object? v1) => _language == 'es' ? "Volver a leer $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ åĝåîñ $v1 ŏñé⟧" : "Read again $v1";
   String get libraryReadingNone => _language == 'es' ? "Nada en curso" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ îñ þŕöĝŕéšš ŏñé ţŵ⟧" : "Nothing in progress";
   String get libraryReadingNoneNote => _language == 'es' ? "Los libros que empieces a leer en cualquier dispositivo aparecen aquí." : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķš ýöû šţåŕţ ŕéåđîñĝ öñ åñý đéʋîçé šĥöŵ ûþ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Books you start reading on any device show up here.";
+  String get libraryReadingOneNow => _language == 'es' ? "leyendo uno ahora" : kDebugMode && _language == 'en-XA' ? "⟦ŕéåđîñĝ öñé ñöŵ ŏñé⟧" : "reading one now";
+  String libraryReadingThis(Object? v1) => _language == 'es' ? "Leyendo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ $v1 ŏñ⟧" : "Reading $v1";
   String get libraryRecentlyAdded => _language == 'es' ? "Añadidos recientemente" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţļý åđđéđ ŏñé⟧" : "Recently added";
   String get libraryRecentlyAddedHeading => _language == 'es' ? "Añadidos recientemente" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţļý Åđđéđ ŏñé⟧" : "Recently Added";
   String get libraryRemovedFromDevice => _language == 'es' ? "Se quitó de este dispositivo. Sigue en tu servidor." : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋéđ ƒŕöɱ ţĥîš đéʋîçé. Îţ'š šţîļļ öñ ýöûŕ šéŕʋéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Removed from this device. It's still on your server.";
@@ -2393,7 +2400,11 @@ class ReaderStrings {
   String get libraryShowMore => _language == 'es' ? "Mostrar más" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵ ɱöŕé ŏñé⟧" : "Show more";
   String get librarySortAuthor => _language == 'es' ? "Autor" : kDebugMode && _language == 'en-XA' ? "⟦Åûţĥöŕ ŏñ⟧" : "Author";
   String librarySortBy(Object? v1) => _language == 'es' ? "Ordenar por $v1" : kDebugMode && _language == 'en-XA' ? "⟦Šöŕţ ƀý $v1 ŏñ⟧" : "Sort by $v1";
+  String get librarySortFirstName => _language == 'es' ? "Nombre de pila" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîŕšţ ñåɱé ŏñé⟧" : "First name";
+  String get librarySortLastName => _language == 'es' ? "Apellido" : kDebugMode && _language == 'en-XA' ? "⟦Ļåšţ ñåɱé ŏñé⟧" : "Last name";
   String get librarySortMenu => _language == 'es' ? "Ordenar y ver" : kDebugMode && _language == 'en-XA' ? "⟦Šöŕţ åñđ ʋîéŵ ŏñé⟧" : "Sort and view";
+  String get librarySortMostBooks => _language == 'es' ? "Más libros" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöšţ ƀööķš ŏñé⟧" : "Most books";
+  String get librarySortName => _language == 'es' ? "Nombre" : kDebugMode && _language == 'en-XA' ? "⟦Ñåɱé ŏ⟧" : "Name";
   String get librarySortTitle => _language == 'es' ? "Título" : kDebugMode && _language == 'en-XA' ? "⟦Ţîţļé ŏñ⟧" : "Title";
   String get libraryStart => _language == 'es' ? "Empezar" : kDebugMode && _language == 'en-XA' ? "⟦Šţåŕţ ŏñ⟧" : "Start";
   String get libraryStartFocus => _language == 'es' ? "Empezar Enfoque" : kDebugMode && _language == 'en-XA' ? "⟦Šţåŕţ Ƒöçûš ŏñé⟧" : "Start Focus";
@@ -2425,6 +2436,7 @@ class ReaderStrings {
   String get libraryVolumeRead => _language == 'es' ? "Leído" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ŏ⟧" : "Read";
   String libraryVolumeReading(Object? v1) => _language == 'es' ? "Leyendo · $v1%" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ · $v1% ŏñé⟧" : "Reading · $v1%";
   String get libraryVolumeUnread => _language == 'es' ? "Sin leer" : kDebugMode && _language == 'en-XA' ? "⟦Ûñŕéåđ ŏñ⟧" : "Unread";
+  String get libraryYouAreReading => _language == 'es' ? "Estás leyendo" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ŕé ŕéåđîñĝ ŏñé⟧" : "You’re reading";
   String get listenCarryOn => _language == 'es' ? "Seguir escuchando" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ ļîšţéñîñĝ ŏñé⟧" : "Keep listening";
   String get listenFallbackConsent => _language == 'es' ? "Permite de nuevo esta voz en Voz. Por ahora lee tu dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ ţĥîš ʋöîçé åĝåîñ îñ Ṽöîçé. Ýöûŕ đéʋîçé îš ŕéåđîñĝ ƒöŕ ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Allow this voice again in Voice. Your device is reading for now.";
   String get listenFallbackCredit => _language == 'es' ? "El servicio de voz no tiene saldo. Por ahora lee tu dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ʋöîçé šéŕʋîçé îš öûţ öƒ çŕéđîţ. Ýöûŕ đéʋîçé îš ŕéåđîñĝ ƒöŕ ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "The voice service is out of credit. Your device is reading for now.";

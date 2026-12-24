@@ -1,7 +1,6 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
+import 'text_ruler.dart';
 import 'tones.dart';
 import 'typography.dart';
 
@@ -42,43 +41,23 @@ class WholeWords extends StatelessWidget {
     ),
   );
 
-  double _longest(BuildContext context, TextScaler scaler) {
-    final bold = MediaQuery.boldTextOf(context);
-    final measure = TextPainter(
-      textDirection: Directionality.of(context),
-      textScaler: scaler,
-    );
-    var most = 0.0;
-    for (final word in words.split(RegExp(r'[ -]'))) {
-      measure
-        ..text = TextSpan(
-          text: word,
-          style: type(
-            size,
-            weight: weight,
-            bold: bold,
-            tracking: tracking,
-            book: book,
-            optical: true,
-          ),
-        )
-        ..layout();
-      most = math.max(most, measure.width);
-    }
-    measure.dispose();
-    return most;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final scaler = MediaQuery.textScalerOf(context);
-    final scaled = scaler.scale(size);
-    if (scaled <= size * 1.2) return _at(size, tracking);
-    final widest = _longest(context, scaler);
-    if (widest <= room) return _at(size, tracking);
-    final fit = math.max(room / widest * .98, size / scaled);
-    return MediaQuery.withNoTextScaling(
-      child: _at(scaled * fit, tracking * fit),
+    final ruler = TextRuler(context);
+    final fit = ruler.fit(
+      words,
+      size,
+      room: room,
+      weight: weight,
+      tracking: tracking,
+      book: book,
     );
+    final scaled = ruler.scaler.scale(size);
+    ruler.dispose();
+    return fit == 1
+        ? _at(size, tracking)
+        : MediaQuery.withNoTextScaling(
+            child: _at(scaled * fit, tracking * fit),
+          );
   }
 }

@@ -526,4 +526,16 @@
         <item quantity="one">Tu %1$d libro</item>
         <item quantity="other">Los %1$d libros</item>
     </plurals>
+    <string name="library_on_your_shelf">%1$s en tu estantería</string>
+    <string name="library_you_are_reading">Estás leyendo</string>
+    <string name="library_most_on_your_shelf">Los que más tienes</string>
+    <string name="library_in_progress">En curso</string>
+    <string name="library_reading_one_now">leyendo uno ahora</string>
+    <string name="library_reading_this">Leyendo %1$s</string>
+    <string name="library_next_this">Siguiente: %1$s</string>
+    <string name="library_sort_last_name">Apellido</string>
+    <string name="library_sort_first_name">Nombre de pila</string>
+    <string name="library_sort_name">Nombre</string>
+    <string name="library_sort_most_books">Más libros</string>
+    <string name="library_letters">Letras</string>
 </resources>

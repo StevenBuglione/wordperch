@@ -1,3 +1,5 @@
+import 'filing.dart';
+
 class PersonName {
   const PersonName._(this.shown, this.filed);
 
@@ -13,11 +15,7 @@ class PersonName {
 
   final String shown, filed;
 
-  String get letter {
-    final first = filed.isEmpty ? '' : filed[0].toUpperCase();
-    final plain = _plain[first] ?? first;
-    return RegExp('[A-Z]').hasMatch(plain) ? plain : '#';
-  }
+  String get letter => letterOf(filed);
 
   static final _joined = RegExp(r'\s(and|with|writing as)\s|[&;/]');
   static const _suffixes = {'jr', 'jr.', 'sr', 'sr.', 'ii', 'iii', 'iv', 'phd'};
@@ -33,28 +31,6 @@ class PersonName {
     'le',
     'van',
     'von',
-  };
-  static const _plain = {
-    'À': 'A',
-    'Á': 'A',
-    'Â': 'A',
-    'Ä': 'A',
-    'Å': 'A',
-    'Ç': 'C',
-    'Č': 'C',
-    'É': 'E',
-    'È': 'E',
-    'Ê': 'E',
-    'Í': 'I',
-    'Ł': 'L',
-    'Ñ': 'N',
-    'Ó': 'O',
-    'Ö': 'O',
-    'Ø': 'O',
-    'Š': 'S',
-    'Ú': 'U',
-    'Ü': 'U',
-    'Ž': 'Z',
   };
 
   static String? _turned(String name) {

@@ -494,4 +494,16 @@
         <item quantity="one">⟦Ýöûŕ %1$d ƀööķ ŏñé⟧</item>
         <item quantity="other">⟦Åļļ %1$d ƀööķš ŏñé⟧</item>
     </plurals>
+    <string name="library_on_your_shelf">⟦%1$s öñ ýöûŕ šĥéļƒ ŏñé⟧</string>
+    <string name="library_you_are_reading">⟦Ýöû’ŕé ŕéåđîñĝ ŏñé⟧</string>
+    <string name="library_most_on_your_shelf">⟦Ṁöšţ öñ ýöûŕ šĥéļƒ ŏñé ţ⟧</string>
+    <string name="library_in_progress">⟦Îñ þŕöĝŕéšš ŏñé⟧</string>
+    <string name="library_reading_one_now">⟦ŕéåđîñĝ öñé ñöŵ ŏñé⟧</string>
+    <string name="library_reading_this">⟦Ŕéåđîñĝ %1$s ŏñ⟧</string>
+    <string name="library_next_this">⟦Ñéхţ, %1$s ŏñ⟧</string>
+    <string name="library_sort_last_name">⟦Ļåšţ ñåɱé ŏñé⟧</string>
+    <string name="library_sort_first_name">⟦Ƒîŕšţ ñåɱé ŏñé⟧</string>
+    <string name="library_sort_name">⟦Ñåɱé ŏ⟧</string>
+    <string name="library_sort_most_books">⟦Ṁöšţ ƀööķš ŏñé⟧</string>
+    <string name="library_letters">⟦Ļéţţéŕš ŏñ⟧</string>
 </resources>

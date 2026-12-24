@@ -3,7 +3,13 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class FrontServer {
-  FrontServer(this.books, {this.covers = true, this.reachable = true});
+  FrontServer(
+    this.books, {
+    this.covers = true,
+    this.reachable = true,
+    this.authors = const ['Mae Linden'],
+  });
+  final List<String> authors;
   final List<Map<String, Object?>> books;
   final bool covers;
   bool reachable;
@@ -75,7 +81,9 @@ class FrontServer {
         'series': [_group('The Quiet Coast', 0), _group('The Harbour', 1)],
       }),
       'authors' => _json({
-        'authors': [_group('Mae Linden', 1)],
+        'authors': [
+          for (final (i, name) in authors.indexed) _group(name, i == 0 ? 1 : 0),
+        ],
       }),
       'me/shelves' => _json({'mine': <Object>[], 'shared': <Object>[]}),
       'me/lists' => _json({'lists': <Object>[]}),
