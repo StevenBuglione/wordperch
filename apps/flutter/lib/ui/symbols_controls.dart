@@ -67,14 +67,16 @@ void drawTurnCurl(SymbolPen pen) => pen
   );
 
 void drawTurnFade(SymbolPen pen) {
-  pen.trace('M12 3.2H8.2Q5.4 3.2 5.4 6V18Q5.4 20.8 8.2 20.8H12');
-  final fading = decodeVector([
-    'M12 3.2H15.8Q18.6 3.2 18.6 6V18Q18.6 20.8 15.8 20.8H12',
+  pen.box(3.8, 6, 14.8, 21, 2.6);
+  final leaving = decodeVector([
+    'M10.2 3H17.6Q20.2 3 20.2 5.6V15.4Q20.2 18 17.8 18',
   ]).computeMetrics().first;
   const count = 8;
-  for (var i = 1; i < count; i++) {
-    final at = fading.getTangentForOffset(fading.length * i / count)!.position;
-    pen.dot(at.dx, at.dy, .91);
+  for (var i = 0; i <= count; i++) {
+    final at = leaving
+        .getTangentForOffset(leaving.length * i / count)!
+        .position;
+    pen.dot(at.dx, at.dy, .85);
   }
 }
 
