@@ -154,7 +154,7 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
   void _choose(_Drop drop) {
     if (!_open) return;
     final way = drop.way;
-    Haptics.commit();
+    Haptics.set();
     _picked = drop;
     if (_still) {
       _picked = null;
@@ -214,7 +214,7 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
     if (!_open) return;
     _slid |= far > 9;
     final next = _at(event.localPosition);
-    if (next != null && next != _under) Haptics.select();
+    if (next != null && next != _under) Haptics.selection();
     _light(next);
   }
 

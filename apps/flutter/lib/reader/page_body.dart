@@ -16,7 +16,6 @@ import 'display_options.dart';
 import 'hyphenation.dart';
 import 'i18n/language.dart';
 import 'page_format.dart';
-import 'page_heading.dart';
 import 'page_layout.dart';
 import 'page_room.dart';
 import 'page_turn.dart';
@@ -169,7 +168,7 @@ class _PageBody extends State<PageBody> {
     final format = PageFormat(context, r);
     final continuous = format.continuous, columns = format.columns;
     final gutter = format.gutter;
-    final room = continuous ? PageRoom.of(context) : null;
+    final room = PageRoom.of(context);
     final above = room?.top ?? 0, below = room?.foot ?? 0;
     return Center(
       child: ConstrainedBox(
@@ -196,6 +195,11 @@ class _PageBody extends State<PageBody> {
                 if (current.autoHyphens && current.hyphens.isEmpty) {
                   unawaited(_hyphenate(current));
                 }
+              }
+              if (current.shape != null && !widget.still) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted && layout == current) r.numbered.follow(current);
+                });
               }
               final page = current.page(r.offset, columns: columns);
               final selectionBase = continuous ? 0 : page.start;
@@ -537,7 +541,7 @@ class _PageBody extends State<PageBody> {
               Widget pageSurface = continuous
                   ? ClearTop(
                       enabled: room != null,
-                      clock: above - pageHeadingHeight(context),
+                      clock: MediaQuery.paddingOf(context).top,
                       child: surface,
                     )
                   : surface;
@@ -558,10 +562,13 @@ class _PageBody extends State<PageBody> {
               }
               if (!d.couch) {
                 if (!continuous) {
-                  pageSurface = PageFade(
-                    key: ValueKey((r.href, current)),
-                    start: page.start,
-                    child: pageSurface,
+                  pageSurface = Padding(
+                    padding: EdgeInsets.only(top: above, bottom: below),
+                    child: PageFade(
+                      key: ValueKey((r.href, current)),
+                      start: page.start,
+                      child: pageSurface,
+                    ),
                   );
                 }
                 final canSwipe = !continuous && selection?.isCollapsed != false;

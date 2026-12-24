@@ -28,7 +28,7 @@ TextStyle pageTextStyle(BuildContext context, ReadingSession r) {
         (d.couch
             ? 1.5
             : portrait
-            ? 33 / 21
+            ? 1.38
             : d.mobile
             ? 31 / 19
             : 1.55) *

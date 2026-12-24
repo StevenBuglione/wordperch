@@ -5646,5 +5646,41 @@
   "readerFocusFirstTime": {
     "en": "Tap to start. Swipe to go back.",
     "es": "Toca para empezar. Desliza para volver atrás."
+  },
+  "readerPagePlace": {
+    "en": "%1$d of %2$d",
+    "es": "%1$d de %2$d"
+  },
+  "readerPageAbout": {
+    "en": "About %1$d of %2$d",
+    "es": "Aprox. %1$d de %2$d"
+  },
+  "readerPagesLeft": {
+    "en": "%1$d pages left in chapter",
+    "es": "Quedan %1$d páginas del capítulo"
+  },
+  "readerPagesLeftAbout": {
+    "en": "About %1$d pages left in chapter",
+    "es": "Quedan unas %1$d páginas del capítulo"
+  },
+  "readerPageLeft": {
+    "en": "1 page left in chapter",
+    "es": "Queda 1 página del capítulo"
+  },
+  "readerPageLast": {
+    "en": "Last page in chapter",
+    "es": "Última página del capítulo"
+  },
+  "readerPageBack": {
+    "en": "Back to page %1$d",
+    "es": "Volver a la página %1$d"
+  },
+  "readerPageNumber": {
+    "en": "Page %1$d",
+    "es": "Página %1$d"
+  },
+  "readerPageScrubber": {
+    "en": "Page in the book",
+    "es": "Página del libro"
   }
 }

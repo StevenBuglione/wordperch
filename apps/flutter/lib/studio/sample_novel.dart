@@ -59,6 +59,10 @@ class SampleNovel {
     ].join('\n\n');
   }
 
+  List<Json> marks(String title) => [
+    {'kind': 'heading', 'level': 1, 'start': 0, 'end': title.length},
+  ];
+
   static Json near(int chapter, String words) {
     final novel = SampleNovel();
     final text = novel.text(novel.titles[chapter]);
