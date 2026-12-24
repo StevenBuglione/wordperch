@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/focus_line.dart';
 import '../../domain/focus_pace.dart';
 import '../../kit.dart';
+import '../../ui/faded_glass.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
@@ -303,6 +304,7 @@ class _FocusStageState extends State<FocusStage> {
                     child: IgnorePointer(
                       child: AnimatedSwitcher(
                         duration: motion(context, 175),
+                        transitionBuilder: FadedGlass.between,
                         child:
                             hint == null && previewSpeed == null ||
                                 !dimHint && !r.playing && previewSpeed == null

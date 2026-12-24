@@ -11,6 +11,7 @@ import '../../domain/chat_attachment.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/cover_tint.dart';
+import '../../ui/faded_glass.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../chat/phone_sheet.dart';
@@ -61,10 +62,7 @@ class ComposerPanels extends StatelessWidget {
             return Transform.scale(
               scale: .55 + .45 * t,
               alignment: const Alignment(-.86, 1.1),
-              child: Opacity(
-                opacity: (progress.value * 2.2).clamp(0.0, 1.0),
-                child: child,
-              ),
+              child: FadedGlass(progress.value * 2.2, child: child!),
             );
           },
         ),

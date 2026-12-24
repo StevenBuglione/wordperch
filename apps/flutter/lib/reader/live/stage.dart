@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/voice_agents.dart';
 import '../../kit.dart';
 import '../../ui/cover_tint.dart';
+import '../../ui/faded_glass.dart';
 import '../../ui/haptics.dart';
 import '../composer/book_tint.dart';
 import '../i18n/language.dart';
@@ -47,6 +48,8 @@ class LiveStage extends StatefulWidget {
   @override
   State<LiveStage> createState() => _LiveStageState();
 }
+
+const _choices = ValueKey('voices');
 
 class _LiveStageState extends State<LiveStage>
     with SingleTickerProviderStateMixin {
@@ -492,6 +495,9 @@ class _LiveStageState extends State<LiveStage>
                         fit: StackFit.expand,
                         children: [...before, ?now],
                       ),
+                      transitionBuilder: (child, shown) => child.key == _choices
+                          ? FadedGlass.over(shown, child)
+                          : FadeTransition(opacity: shown, child: child),
                       child: choosing
                           ? _voices(context, orb, top, bottom, shown)
                           : LiveArea(talk, (
@@ -561,39 +567,41 @@ class _LiveStageState extends State<LiveStage>
     double top,
     double bottom,
     Animation<double> shown,
-  ) => FadeTransition(
-    key: const ValueKey('voices'),
-    opacity: shown,
-    child: Stack(
-      children: [
-        Positioned(
-          top: top + 52,
-          left: 0,
-          right: 0,
-          bottom: bottom,
-          child: switch (agreeing) {
-            final agent? => Padding(
-              padding: EdgeInsets.only(top: orb.bottom + 14 - top - 52),
-              child: LiveAgreement(
-                talk,
-                agent,
-                () => setState(() => agreeing = null),
+  ) => KeyedSubtree(
+    key: _choices,
+    child: FadedGlass.over(
+      shown,
+      Stack(
+        children: [
+          Positioned(
+            top: top + 52,
+            left: 0,
+            right: 0,
+            bottom: bottom,
+            child: BesideGlass(switch (agreeing) {
+              final agent? => Padding(
+                padding: EdgeInsets.only(top: orb.bottom + 14 - top - 52),
+                child: LiveAgreement(
+                  talk,
+                  agent,
+                  () => setState(() => agreeing = null),
+                ),
               ),
-            ),
-            null => LiveVoices(
-              talk,
-              above: orb.bottom + 30 - top - 52,
-              feel: (level, {required waiting}) {
-                sample = level;
-                fetching = waiting;
-              },
-              start: () => _leaveVoices(agreed: true),
-              agree: (agent) => setState(() => agreeing = agent),
-            ),
-          },
-        ),
-        Positioned(top: top, left: 20, right: 20, child: _choosing(context)),
-      ],
+              null => LiveVoices(
+                talk,
+                above: orb.bottom + 30 - top - 52,
+                feel: (level, {required waiting}) {
+                  sample = level;
+                  fetching = waiting;
+                },
+                start: () => _leaveVoices(agreed: true),
+                agree: (agent) => setState(() => agreeing = agent),
+              ),
+            }),
+          ),
+          Positioned(top: top, left: 20, right: 20, child: _choosing(context)),
+        ],
+      ),
     ),
   );
 
@@ -617,11 +625,13 @@ class _LiveStageState extends State<LiveStage>
             ),
             Expanded(
               child: Center(
-                child: text(
-                  context.words.composerYourVoice,
-                  17,
-                  weight: FontWeight.w600,
-                  tracking: -.3,
+                child: BesideGlass(
+                  text(
+                    context.words.composerYourVoice,
+                    17,
+                    weight: FontWeight.w600,
+                    tracking: -.3,
+                  ),
                 ),
               ),
             ),
