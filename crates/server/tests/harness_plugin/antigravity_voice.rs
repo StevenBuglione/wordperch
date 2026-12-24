@@ -48,6 +48,10 @@ fn event(value: &Value) -> String {
     format!("{value}\n")
 }
 
+fn signing_in() -> Value {
+    json!({"event": "state", "state": "authenticating", "version": "1.5.29", "on": false})
+}
+
 #[expect(clippy::indexing_slicing, reason = "a missing field fails the test")]
 pub(super) fn started(description: &str, first: First) -> Transcript {
     let told: Value = serde_json::from_str(description).unwrap();
@@ -55,6 +59,8 @@ pub(super) fn started(description: &str, first: First) -> Transcript {
     assert_eq!(told["keys"], json!({"start": "/voice live\r", "stop": "/voice stop\r"}));
     assert_eq!(told["pages"][1]["name"], "terms");
     assert!(told["answer"].is_boolean(), "only a reader's own answer starts it");
+    let refusals = told["phrases"]["refused"].as_array().unwrap();
+    assert!(refusals.contains(&json!("Voice is not available for this account or plan.")));
     let failed = |why: &str, line: &str| json!({"event": "failed", "why": why, "line": line, "on": false});
     let ready = json!({"event": "state", "state": "idle", "version": "1.5.29", "on": false});
     let events = match first {
@@ -62,6 +68,9 @@ pub(super) fn started(description: &str, first: First) -> Transcript {
         First::Settled => vec![ready],
         First::Changed => vec![failed("changed_page", "terms: mark")],
         First::Unknown => vec![failed("unknown_page", "colors")],
+        First::SignsIn => vec![signing_in(), ready],
+        First::SignedOut => vec![signing_in(), failed("unknown_page", "")],
+        First::KeepsSigningIn => vec![signing_in()],
     };
     let said = events.iter().map(event).collect::<String>();
     (0..64)
@@ -83,6 +92,7 @@ pub(super) fn heard(line: &str) -> Reaction {
         "press" => vec![json!({"event": "voice", "on": true})],
         "hush" => vec![json!({"event": "hushed", "on": false})],
         "sound" => vec![
+            signing_in(),
             wrote("USER_INPUT", QUESTION),
             json!({"event": "speaking", "on": true}),
             json!({"event": "sound", "pcm": "AQIDBA==", "on": false}),
@@ -470,6 +480,19 @@ async fn a_conversation_has_the_chats_tools_and_book_and_types_only_the_voice_co
     );
     assert_eq!(text(resting, ".gemini/config/mcp_config.json"), "{}");
     assert_eq!(text(resting, ".gemini/GEMINI.md"), "");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn reading_the_saved_sign_in_is_waited_for_and_only_a_lasting_one_asks_for_a_new_sign_in() {
+    let booth = booth().await;
+    let voice = booth.on().await;
+    booth.agy.program.account().first = First::SignsIn;
+    let live = voice.open(ANN, talk(), Some(behind())).await.unwrap();
+    live.close().await;
+    for first in [First::SignedOut, First::KeepsSigningIn] {
+        booth.agy.program.account().first = first;
+        assert_eq!(problem(&voice, ANN).await, Problem::SignedOut);
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

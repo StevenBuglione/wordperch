@@ -2311,6 +2311,14 @@
     "en": "Talk couldn’t find this page. Close the book, open it again and try Talk.",
     "es": "No se encontró esta página. Cierra el libro, ábrelo de nuevo e inténtalo otra vez."
   },
+  "voiceSignedOut": {
+    "en": "%1$s needs you to sign in again before you can talk.",
+    "es": "%1$s necesita que vuelvas a iniciar sesión antes de hablar."
+  },
+  "voiceSignIn": {
+    "en": "Sign in",
+    "es": "Iniciar sesión"
+  },
   "voiceAgreeFirst": {
     "en": "Agree to where your voice goes before you talk with %1$s.",
     "es": "Acepta adónde va tu voz antes de hablar con %1$s."

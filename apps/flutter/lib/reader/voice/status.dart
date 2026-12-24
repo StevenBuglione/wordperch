@@ -31,6 +31,7 @@ extension SpokenStatus on Conversation {
     TalkPhase.denied => switch (refusal) {
       'book_private' => w.voiceBookPrivate,
       'passage_out_of_reach' => w.voiceOutOfReach,
+      'signed_out' => w.voiceSignedOut(account),
       'voice_consent_required' => w.voiceAgreeFirst(account),
       _ => w.studyVoiceAccountDenied(account),
     },
