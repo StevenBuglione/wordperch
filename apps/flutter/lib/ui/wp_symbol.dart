@@ -30,6 +30,7 @@ enum WpSymbol {
   notebook(drawNotebook),
   notebookFilled(drawNotebookFilled),
   highlights(drawHighlights),
+  highlighter(drawHighlighter),
   music(drawMusic),
   about(drawAbout),
   backToPlace(drawBackToPlace),
@@ -216,6 +217,6 @@ enum WpSymbol {
     Canvas canvas,
     Size size,
     Color color, {
-    SymbolWeight weight = SymbolWeight.medium,
+    SymbolWeight weight = SymbolWeight.regular,
   }) => paintSymbol(canvas, size, color, parts, weight.stroke(size.width));
 }
