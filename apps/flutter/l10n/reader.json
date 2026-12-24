@@ -6355,17 +6355,9 @@
     "en": "About %1$d pages left",
     "es": "Quedan unas %1$d páginas"
   },
-  "readerPillBookHours": {
-    "en": "%1$d h left in the book",
-    "es": "Quedan %1$d h del libro"
-  },
-  "readerPillBookHoursMinutes": {
-    "en": "%1$d h %2$d min left in the book",
-    "es": "Quedan %1$d h %2$d min del libro"
-  },
-  "readerPillBookMinutes": {
-    "en": "%1$d min left in the book",
-    "es": "Quedan %1$d min del libro"
+  "readerPillBook": {
+    "en": "%1$s left in the book",
+    "es": "Quedan %1$s del libro"
   },
   "readerPageNext": {
     "en": "Next page",

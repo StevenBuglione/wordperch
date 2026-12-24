@@ -9,6 +9,7 @@ import 'book_labels.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
+import 'reading_time.dart';
 
 extension BookSummary on Details {
   List<Json> get chapters =>
@@ -88,8 +89,7 @@ class BeforeReading extends StatelessWidget {
       0,
       (n, s) => math.max(n, pace.section(s) ?? 0),
     );
-    String span(int m) =>
-        m < 60 ? w.libraryMinutesShort(m) : w.libraryHoursShort((m + 30) ~/ 60);
+    String span(int m) => spelledTime(w, m, rounded: true);
     Widget item(String title, String note) => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,

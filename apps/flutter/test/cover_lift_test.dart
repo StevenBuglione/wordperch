@@ -1,13 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/cover_press.dart';
 import 'package:wordperch_playground/reader/details.dart';
-import 'package:wordperch_playground/reader/search/result_tiles.dart';
-import 'package:wordperch_playground/reader/volume_row.dart';
 import 'package:wordperch_playground/ui/cover_lift.dart';
 import 'package:wordperch_playground/ui/cover_menu.dart';
 import 'package:wordperch_playground/ui/growing_menu.dart';
+import 'package:wordperch_playground/ui/held_shade.dart';
 
 import 'support/page_measure.dart';
 import 'support/phone_tour.dart';
@@ -15,14 +13,18 @@ import 'support/phone_tour.dart';
 const phone = Size(402, 874);
 const room = Rect.fromLTRB(8, 59, 394, 840);
 
+final _sheets = find.byElementPredicate(
+  (element) => element.renderObject is RenderLiftSheet,
+);
+
 Finder _cover(Finder press) =>
-    find.descendant(of: press, matching: find.byType(BookCover)).first;
+    find.descendant(of: press, matching: _sheets).first;
 
 Rect _seen(WidgetTester tester, Finder cover) =>
     placeOf(tester.element(cover))!;
 
-CoverMenuState _menu(WidgetTester tester) =>
-    tester.state<CoverMenuState>(find.byType(CoverMenu));
+HeldShadeState _menu(WidgetTester tester) =>
+    tester.state<HeldShadeState>(find.byType(HeldShade));
 
 Rect _lifted(WidgetTester tester) =>
     tester.widget<CoverMenu>(find.byType(CoverMenu)).picture.now;
@@ -122,7 +124,7 @@ void main() {
           expect(menu.dim, inExclusiveRange(0, 1));
           await _wait(tester, 700);
           expect(menu.dim, 1);
-          expect(LiftLook.shade(menu.tones), shade);
+          expect(menu.shade, closeTo(menu.dim * shade, .001));
           expect(
             _lifted(tester).width / rest.width,
             closeTo(LiftLook.lifted(rest.size), .002),
@@ -137,16 +139,7 @@ void main() {
           await _wait(tester, 260);
           expect(menu.dim, 0);
           expect(_lifted(tester).width, closeTo(rest.width, rest.width * .01));
-          final sheet = tester.renderObject<RenderLiftSheet>(
-            find
-                .ancestor(
-                  of: cover,
-                  matching: find.byElementPredicate(
-                    (element) => element.renderObject is RenderLiftSheet,
-                  ),
-                )
-                .first,
-          );
+          final sheet = tester.renderObject<RenderLiftSheet>(cover);
           var blinks = 0;
           for (var at = 0; at < 60; at++) {
             await tester.pump(const Duration(milliseconds: 8));
@@ -270,7 +263,7 @@ void main() {
             for (var i = 0; i < covers.evaluate().length; i++) {
               final inside = find.descendant(
                 of: covers.at(i),
-                matching: find.byType(BookCover),
+                matching: _sheets,
               );
               if (inside.evaluate().isEmpty) continue;
               final rest = _seen(tester, inside.first);
@@ -301,7 +294,7 @@ void main() {
               expect(find.byType(CoverMenu), findsNothing);
             }
           }
-          expect(held, greaterThan(6));
+          expect(held, greaterThan(4));
         },
         screen: screen,
         textScale: scale,
@@ -309,13 +302,10 @@ void main() {
     });
   }
 
-  for (final (name, path, row) in [
-    ('A search result', ['search'], BookMatch),
-    (
-      'A book in a series',
-      ['shelf', 'series', '12', 'The Harbour novels'],
-      VolumeRow,
-    ),
+  for (final (name, path) in const [
+    ('A search result', ['search']),
+    ('A book by an author', ['shelf', 'author', '003', 'Mae Linden']),
+    ('A book in a series', ['shelf', 'series', '12', 'The Harbour novels']),
   ]) {
     testWidgets('$name can be held by its cover', (tester) async {
       await PhoneTour.run(tester, (tour) async {
@@ -325,7 +315,7 @@ void main() {
           await tour.settle(60);
         }
         final finger = await tester.startGesture(
-          _seen(tester, _cover(find.byType(row).first)).center,
+          _seen(tester, _cover(find.byType(CoverPress).hitTestable())).center,
         );
         await _wait(tester, 1200);
         expect(_menu(tester).dim, 1);

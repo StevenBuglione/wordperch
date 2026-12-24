@@ -175,7 +175,7 @@ def inspect(browser, folder, *, phone, details, library, reader, search, noteboo
             elif details:
                 expect(button(page, "Listen")).to_be_in_viewport()
                 expect(page.get_by_role("button", name="Details", exact=True)).to_be_attached()
-            else:
+            elif not phone or width > height:
                 expect(button(page, "1 card due")).to_be_attached()
             assert not errors, errors
             page.screenshot(path=folder / f"{preset}.png")

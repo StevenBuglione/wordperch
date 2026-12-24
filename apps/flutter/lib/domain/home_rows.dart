@@ -31,9 +31,36 @@ class HomeRows {
   String get stored =>
       visible.entries.map((e) => e.value ? e.key : '-${e.key}').join(',');
   bool get rearranged => stored != HomeRows.read(null).stored;
+  static const _phone = [
+    'catchup',
+    'series',
+    'upnext',
+    'borrowed',
+    'short',
+    'also',
+    'authors',
+    'because',
+    'season',
+    'recent',
+    'shelf',
+  ];
   HomeRows arranged({required bool phone}) {
     final usual = visible.keys.join(',') == labels.keys.join(',');
-    return phone && usual ? first('catchup') : this;
+    return phone && usual
+        ? HomeRows._({for (final id in _phone) id: visible[id]!})
+        : this;
+  }
+
+  Iterable<String> get phoneLayout sync* {
+    for (final key in visible.keys) {
+      if (visible[key]!) {
+        if (key == 'season') yield 'lead';
+        yield key;
+      }
+      if (key == 'upnext') yield 'personal';
+      if (key == 'short') yield 'highlight';
+    }
+    yield 'week';
   }
 
   HomeRows show(String id, bool value) => HomeRows._({...visible, id: value});

@@ -12,6 +12,7 @@ import '../../ui/faded_glass.dart';
 import '../../ui/haptics.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
+import '../reading_time.dart';
 import 'book_line_view.dart';
 import 'sweep_button.dart';
 import 'turn_stage.dart';
@@ -348,7 +349,7 @@ class _ChapterTurnState extends State<ChapterTurn>
     final heading = [
       ?label,
       turn.title,
-      if (minutes != null) context.words.readerDurationMinutes(minutes),
+      if (minutes != null) spelledTime(context.words, minutes),
     ].join(', ');
     return Semantics(
       header: true,
@@ -410,7 +411,7 @@ class _ChapterTurnState extends State<ChapterTurn>
                     part(.66, .90),
                     exit(0, .36),
                     text(
-                      context.words.readerDurationMinutes(minutes),
+                      spelledTime(context.words, minutes),
                       17,
                       tracking: -.2,
                       color: quiet,

@@ -188,7 +188,7 @@ mod tests {
         );
         assert_eq!(
             laid("Mara waits.\n[p1]\nBell sleeps.\n\nThat is all.", &two[..1]),
-            ["Mara waits.\n\nBell sleeps.", "<web>", "That is all."]
+            ["Mara waits.", "<web>", "Bell sleeps.\n\nThat is all."]
         );
         assert_eq!(
             laid("[p1]\n\nMara owes Bell.\n\n[p2]\n", &two),

@@ -16,6 +16,21 @@ const _marks = {
   ReadingWay.page: Icons.menu_book,
 };
 
+Future<void> readIn(
+  LibrarySession session,
+  CatalogBook book,
+  ReadingWay way,
+  VoidCallback read,
+) async {
+  final settings = await ReadingSettings.open(
+    book.id,
+    reader: session.reader.id,
+  );
+  settings.chooseWay(way);
+  session.returningToShelf(book.id, way);
+  read();
+}
+
 class ReadingButton extends StatelessWidget {
   const ReadingButton(
     this.session,
@@ -53,13 +68,9 @@ class ReadingButton extends StatelessWidget {
       ],
     );
     if (chosen == null) return;
-    final settings = await ReadingSettings.open(
-      book.id,
-      reader: session.reader.id,
-    );
-    settings.chooseWay(chosen);
-    session.returningToShelf(book.id, chosen);
-    if (context.mounted) _read();
+    await readIn(session, book, chosen, () {
+      if (context.mounted) _read();
+    });
   }
 
   @override

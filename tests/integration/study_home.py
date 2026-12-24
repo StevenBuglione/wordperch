@@ -3,6 +3,7 @@ import argparse
 from contextlib import closing, contextmanager
 import json
 import os
+import re
 from pathlib import Path
 from secrets import token_urlsafe
 import shutil
@@ -125,7 +126,10 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         def button(name):
             return page.get_by_role("button", name=name)
 
-        button("1 card due").wait_for()
+        def upright_phone(width, height):
+            return screen["width"] < 600 and height > width
+
+        button("Notebook" if upright_phone(*sizes[0]) else "1 card due").first.wait_for()
         for width, height in sizes:
             page.set_viewport_size(dict(width=width, height=height))
             page.wait_for_timeout(550)
@@ -134,7 +138,12 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
                 page.mouse.wheel(0, 440)
                 page.wait_for_timeout(600)
             capture(str(width))
-            for label in ["1 card due", "Saved explanation", "Saved recap"]:
+            shortcuts = ["1 card due", "Saved explanation", "Saved recap"]
+            if upright_phone(width, height):
+                # An upright phone's Home has no study shortcuts. The Notebook has them.
+                assert not any(button(label).count() for label in shortcuts), (width, height)
+                shortcuts = []
+            for label in shortcuts:
                 control = button(label)
                 control.wait_for()
                 bounds = control.bounding_box()
@@ -149,12 +158,17 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
             # A saved item opens in the Notebook, so each one starts from Home.
             if page.url != wp.origin + "/reader/#/":
                 page.goto(wp.origin + "/reader/#/")
-            button(label).wait_for()
-            page.wait_for_timeout(350)
-            if touch:
-                button(label).tap(force=True)
-            else:
-                button(label).click(force=True)
+            steps = [button(label)]
+            if upright_phone(*sizes[-1]):
+                steps = [button("Notebook").first, button(re.compile("^All highlights and notes")).first,
+                         button(re.compile("^" + re.escape(body))).first]
+            for step in steps:
+                step.wait_for()
+                page.wait_for_timeout(350)
+                if touch:
+                    step.tap(force=True)
+                else:
+                    step.click(force=True)
             page.get_by_role("heading", name=body, exact=True).wait_for()
             button("Read passage").wait_for()
             page.wait_for_timeout(350)

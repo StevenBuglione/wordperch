@@ -1,8 +1,13 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/ui/whole_words.dart';
 
+import 'support/phone_tour.dart';
+
 void main() {
+  setUpAll(PhoneTour.loadFonts);
+
   Future<double> drawn(
     WidgetTester tester,
     String words,
@@ -40,5 +45,42 @@ void main() {
 
   testWidgets('never goes below the usual size', (t) async {
     expect(await drawn(t, 'Leatherstocking', 3, room: 40), 20);
+  });
+
+  testWidgets('a word shrunk to fit stays on one line at any spacing', (
+    tester,
+  ) async {
+    const quote = 'miracles, illuminations, struck unexpectedly in';
+    for (final (book, tracking) in [(true, -.45), (false, -.8), (true, 0.0)]) {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(53 / 17)),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 338,
+                child: WholeWords(
+                  quote,
+                  28,
+                  room: 338,
+                  book: book,
+                  tracking: tracking,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final drawn = tester.renderObject<RenderParagraph>(find.byType(RichText));
+      for (final word in quote.split(' ')) {
+        final at = quote.indexOf(word);
+        final lines = drawn.getBoxesForSelection(
+          TextSelection(baseOffset: at, extentOffset: at + word.length),
+        );
+        expect(lines, hasLength(1), reason: '$word $book $tracking');
+      }
+    }
   });
 }

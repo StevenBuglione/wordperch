@@ -3,7 +3,6 @@ import '../presets.dart';
 import '../ui/adaptive.dart';
 import '../ui/tones.dart';
 import '../ui/typography.dart';
-import '../ui/wp_glyph.dart';
 
 extension DiscoveryLayout on Display {
   bool get sideTitle => wide || short && w >= 670;
@@ -84,8 +83,7 @@ extension DiscoveryLayout on Display {
 }
 
 class PhoneCoverTitle extends StatelessWidget {
-  const PhoneCoverTitle(this.title, {this.disclosure = false, super.key});
-  final bool disclosure;
+  const PhoneCoverTitle(this.title, {super.key});
   final String title;
 
   @override
@@ -113,14 +111,12 @@ class PhoneCoverTitle extends StatelessWidget {
                 MediaQuery.textScalerOf(context).scale(1) <= 1
             ? (box.maxWidth / (measure.maxIntrinsicWidth + 2)).clamp(.84, 1.0)
             : 1.0;
-        final showArrow =
-            disclosure && measure.maxIntrinsicWidth + 52 <= box.maxWidth;
         measure.dispose();
         final portrait = d.mobile && !d.short;
         if (long && portrait) {
-          return _LongTitle(title, box.maxWidth, preview: disclosure);
+          return _LongTitle(title, box.maxWidth);
         }
-        final label = text(
+        return text(
           title,
           long ? (d.panelLayout ? 28 : 20) : d.displayTitle * fit,
           tracking: long ? -.55 : -.85,
@@ -129,30 +125,15 @@ class PhoneCoverTitle extends StatelessWidget {
           height: long ? 1.14 : 1.09,
           align: d.sideTitle ? TextAlign.start : TextAlign.center,
         );
-        if (!showArrow) return label;
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(width: 26),
-            Flexible(child: label),
-            const SizedBox(width: 6),
-            WpGlyph(
-              Icons.chevron_right,
-              size: 20,
-              color: Tones.of(context).coverCaption,
-            ),
-          ],
-        );
       },
     );
   }
 }
 
 class _LongTitle extends StatelessWidget {
-  const _LongTitle(this.title, this.width, {required this.preview});
+  const _LongTitle(this.title, this.width);
   final String title;
   final double width;
-  final bool preview;
 
   @override
   Widget build(BuildContext context) {
@@ -165,12 +146,11 @@ class _LongTitle extends StatelessWidget {
       height: 1.14,
       color: Tones.of(context).ink,
     );
-    final limit = preview ? (scaler.scale(22) >= 33 ? 3 : 5) : null;
     final measure = TextPainter(
       text: TextSpan(text: title, style: style),
       textDirection: Directionality.of(context),
       textScaler: scaler,
-      maxLines: limit ?? 6,
+      maxLines: 6,
     )..layout(maxWidth: width);
     var best = width;
     if (!measure.didExceedMaxLines) {
@@ -195,9 +175,8 @@ class _LongTitle extends StatelessWidget {
       child: Text(
         title,
         style: style,
-        maxLines: limit,
         textAlign: TextAlign.center,
-        overflow: preview ? TextOverflow.ellipsis : TextOverflow.clip,
+        overflow: TextOverflow.clip,
       ),
     );
   }

@@ -307,9 +307,6 @@
     <string name="options_note_order_chapter">Capítulo</string>
 
     <!-- Your reading: statistics, streak, pace and history -->
-    <string name="options_time_minutes">%1$d min</string>
-    <string name="options_time_hours">%1$s h</string>
-    <string name="options_time_hours_minutes">%1$d h %2$d min</string>
     <string name="options_today">Hoy</string>
     <string name="options_yesterday">Ayer</string>
     <string name="options_streak_none">Aún no hay racha</string>
