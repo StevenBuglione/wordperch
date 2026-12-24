@@ -130,6 +130,7 @@ fn auto() -> String {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[expect(clippy::struct_excessive_bools, reason = "the stored preferences' own fields")]
 struct Preferences {
     #[serde(default = "auto")]
     default_model: String,
