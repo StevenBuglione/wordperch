@@ -35,6 +35,10 @@ class MiniPlayer extends ShelfPlayer {
   @override
   String get listeningBook => item.book.id;
   @override
+  String? get restingBook => item.player.canPause ? null : item.book.id;
+  @override
+  Listenable get sound => item.player;
+  @override
   Widget atCollapse(double fraction) => MiniPlayer(
     session,
     item,
