@@ -45,7 +45,6 @@ class LiveVoicesState extends State<LiveVoices> {
   late PageController pages = _controller();
   late final sampler = VoiceSampler(desk, widget.talk.sound!.samples);
   Timer? settling, listening, pulse;
-  final clock = Stopwatch()..start();
 
   List<SpeechVoice> get voices => agent?.voices ?? const [];
   bool get asks => agent?.allowed == false;
@@ -61,10 +60,19 @@ class LiveVoicesState extends State<LiveVoices> {
   void initState() {
     super.initState();
     sampler.addListener(_sampled);
+    _try();
+  }
+
+  void _try() {
+    final now = agent;
+    widget.talk.trying = now == null || voices.isEmpty
+        ? null
+        : (now, voices[page].id);
   }
 
   @override
   void dispose() {
+    widget.talk.trying = null;
     settling?.cancel();
     listening?.cancel();
     pulse?.cancel();
@@ -80,13 +88,10 @@ class LiveVoicesState extends State<LiveVoices> {
     final waiting = sampler.loading != null;
     widget.feel(0, waiting: waiting);
     if (sampler.playing == null) return;
-    pulse = Timer.periodic(const Duration(milliseconds: 33), (_) {
-      final at = clock.elapsedMilliseconds / 1000;
-      widget.feel(
-        .3 + .3 * math.sin(at * 9).abs() + .25 * math.sin(at * 3.1).abs(),
-        waiting: false,
-      );
-    });
+    pulse = Timer.periodic(
+      const Duration(milliseconds: 33),
+      (_) => widget.feel(math.max(sampler.level, .01), waiting: false),
+    );
   }
 
   void _hear() {
@@ -118,6 +123,7 @@ class LiveVoicesState extends State<LiveVoices> {
   void _arrived(int next) {
     Haptics.select();
     setState(() => page = next);
+    _try();
     _want();
     settling?.cancel();
     listening?.cancel();
@@ -151,6 +157,7 @@ class LiveVoicesState extends State<LiveVoices> {
       page = _of(next.voice);
       pages = _controller();
     });
+    _try();
     WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
     _want();
     unawaited(choice.save());

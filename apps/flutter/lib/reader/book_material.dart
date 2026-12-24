@@ -8,6 +8,7 @@ import '../ui/wp_glyph.dart';
 import 'book_overview.dart';
 import 'components.dart';
 import 'i18n/language.dart';
+import 'i18n/language_names.dart';
 
 class BookSynopsis extends StatelessWidget {
   const BookSynopsis(
@@ -74,22 +75,7 @@ class BookInformation extends StatelessWidget {
     final w = context.words;
     final about = detail.about;
     final people = detail.writers;
-    final languages = {
-      'en': w.libraryLanguageEn,
-      'fr': w.libraryLanguageFr,
-      'de': w.libraryLanguageDe,
-      'es': w.libraryLanguageEs,
-      'it': w.libraryLanguageIt,
-      'pt': w.libraryLanguagePt,
-      'nl': w.libraryLanguageNl,
-      'ja': w.libraryLanguageJa,
-      'zh': w.libraryLanguageZh,
-      'ru': w.libraryLanguageRu,
-      'la': w.libraryLanguageLa,
-      'el': w.libraryLanguageEl,
-      'sv': w.libraryLanguageSv,
-      'pl': w.libraryLanguagePl,
-    };
+    final languages = languageNames(w);
     final d = displayOf(context);
     final phone = d.mobile && !d.short;
     Widget fact(String label, Widget child) {

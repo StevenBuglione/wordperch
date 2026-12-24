@@ -9,6 +9,7 @@ import 'package:wordperch_playground/data/biometrics.dart';
 import 'package:wordperch_playground/data/voice_agents.dart';
 import 'package:wordperch_playground/reader/admin/owner_voices.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/reader/i18n/language_names.dart';
 
 const _voice = OwnerVoice(
   id: 'far',
@@ -102,6 +103,25 @@ void main() {
   test('a refusal says why', () async {
     final done = await turnOn(answers: [(409, 'voice_agreement_changed')]);
     expect((done.on, done.problem), (false, w.adminOwnerVoiceChanged));
+  });
+
+  test('a language is named only among voices that speak several', () {
+    SpeechVoice voice(String? language) =>
+        SpeechVoice(id: '$language', name_: '$language', language: language);
+    List<String?> named(List<SpeechVoice> voices) => [
+      for (final voice in voices) voiceLanguage(w, voices, voice),
+    ];
+    expect(named([voice('en'), voice('en-GB'), voice(null)]), [
+      null,
+      null,
+      null,
+    ]);
+    expect(named([voice('en'), voice('es-MX'), voice('nb'), voice(null)]), [
+      'English',
+      'Spanish',
+      null,
+      null,
+    ]);
   });
 
   test('a voice that waits for its owner is offered but never current', () {

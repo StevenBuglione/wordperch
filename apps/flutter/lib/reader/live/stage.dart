@@ -106,6 +106,7 @@ class _LiveStageState extends State<LiveStage>
     _notice(real, state?.input ?? 0);
     talk.stage.advance(real);
     talk.motion.still = MediaQuery.disableAnimationsOf(context);
+    talk.motion.wear(talk.colors);
     final moved = talk.motion.advance(
       seconds,
       choosing
@@ -331,9 +332,7 @@ class _LiveStageState extends State<LiveStage>
                   Haptics.press();
                   talk.expand();
                 },
-                Center(
-                  child: LiveOrb(talk.motion, tint: tint, size: cornerOrb),
-                ),
+                Center(child: LiveOrb(talk.motion, size: cornerOrb)),
                 grow: false,
               ),
             ),

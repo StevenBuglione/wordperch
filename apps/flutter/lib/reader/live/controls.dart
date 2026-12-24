@@ -367,7 +367,7 @@ class LiveControlsState extends State<LiveControls>
                 opacity: _still
                     ? widget.lift.clamp(0, 1)
                     : const Interval(0, .1).transform(widget.lift.clamp(0, 1)),
-                child: LiveOrb(talk.motion, tint: widget.tint, size: orb.width),
+                child: LiveOrb(talk.motion, size: orb.width),
               ),
             ),
           ),

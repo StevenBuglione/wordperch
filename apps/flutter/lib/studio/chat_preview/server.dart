@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import '../../data/api.dart';
 import '../../reader/voice/conversation.dart';
 import '../sample_owner_voice.dart';
+import '../sample_speech.dart';
 import 'answers.dart';
 import 'cards.dart';
 import 'chats.dart';
@@ -426,7 +427,7 @@ class ChatPreviewClient extends http.BaseClient {
     }
     if (path.endsWith('/sample') && path.startsWith('me/voice/')) {
       samples++;
-      return http.StreamedResponse(Stream.value(List.filled(148000, 0)), 200);
+      return http.StreamedResponse(Stream.value(sampleSpeech), 200);
     }
     if (await stageCover(path) case final cover?) {
       return http.StreamedResponse(Stream.value(cover), 200);

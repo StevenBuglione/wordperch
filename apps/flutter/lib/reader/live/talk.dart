@@ -9,6 +9,7 @@ import '../../data/voice_receipts.dart';
 import '../../domain/reader_citation.dart';
 import '../../domain/stage_event.dart';
 import '../../domain/thinking.dart';
+import '../../ui/orb_light.dart' show OrbColors;
 import '../composer/desk.dart';
 import '../composer/extras.dart';
 import '../i18n/language.dart';
@@ -22,6 +23,7 @@ import '../voice/scope.dart';
 import '../voice/status.dart';
 import '../voice/talk.dart';
 import '../voice/voice_choice.dart';
+import '../voice/voice_colors.dart';
 import 'motion.dart';
 import 'place.dart';
 import 'stage.dart';
@@ -56,7 +58,8 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   final ChatDesk desk;
   final ListeningDock? listening;
   final ReadAt? read;
-  final motion = LiveMotion();
+  late final motion = LiveMotion(colors);
+  (VoiceAgentInfo, String?)? trying;
 
   @override
   void notifyListeners() {
@@ -128,6 +131,10 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   VoiceAgentInfo? get agent => talk?.agent ?? _joined ?? voices?.offer.current;
+  OrbColors get colors => switch (trying) {
+    (final agent, final voice) => voiceColors(agent, voice),
+    null => voiceColors(agent, agent?.voice),
+  };
   LiveVoice? get state => talk?.state.value;
   bool get muted => _spoken && !(talk?.microphoneOpen ?? false);
   bool get canType => !leaving && (talk?.canType ?? false);

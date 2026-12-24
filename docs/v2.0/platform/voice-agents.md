@@ -393,6 +393,29 @@ reopens the call without the falling pair. On an iPhone the rising pair waits ab
 settled. The app makes both sounds itself, in
 [`tones.dart`](../../../apps/flutter/lib/reader/voice/tones.dart).
 
+### A color for every voice
+
+Each voice has its own pair of colors, in Settings, in a call's voice page and on every orb of a live call.
+`lib/reader/voice/voice_colors.dart` is the only place that decides it. A plugin has no field for it, and a reader has no
+setting.
+
+- The palette has 28 pairs. A voice's id picks where to start looking, and the first free pair that differs enough from
+  the voice before it is taken. No two voices of a service share a pair, and the answer depends only on the service's
+  list of voices, so every device agrees.
+- A voice added at the end of the list leaves the others as they were. One added in the middle can move some of them.
+- A service with more than 28 voices gets new combinations of the same colors.
+- `marin`, and a service that names no voice, get teal and gold.
+
+`LiveMotion.wear` changes the color, and `advance` blends to it over 0.7 seconds by turning through the hues. The blend
+runs while the call is muted and with reduced motion too, because it moves nothing. The name is always shown and read
+aloud beside the color.
+
+The Voice page in Settings draws the call's own `LiveOrb`. Its light follows the loudness of the sample
+(`lib/domain/loudness.dart`). Only the voice in the middle moves at rest, and two move during a swipe. All of them stop
+when the page is covered or the orbs are scrolled out of sight, and with reduced motion until a sample plays.
+
+The page names a voice's language only when the service's voices speak more than one.
+
 ### Changing the voice during a call
 
 **Voice** is one of the call's buttons, next to Mute, also while it is muted or the microphone failed. It shows the
