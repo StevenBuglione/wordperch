@@ -28,6 +28,9 @@ final direct = powersOf(store: false);
 const words = ReaderStrings('en');
 
 const allowedInStores = {
+  Operation.reviewAgentAccess,
+  Operation.approveAgentAccess,
+  Operation.refuseAgentAccess,
   Operation.adminAgentRuntime,
   Operation.getAdminPlugins,
   Operation.adminPluginEnable,

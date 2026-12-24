@@ -1,9 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/api/models.g.dart'
+    show AgentRequest;
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/reader/account_enrollment.dart';
 import 'package:wordperch_playground/reader/account_preferences.dart';
 import 'package:wordperch_playground/reader/activity_page.dart';
+import 'package:wordperch_playground/reader/admin/agent_access.dart';
 import 'package:wordperch_playground/reader/admin/household_devices.dart';
 import 'package:wordperch_playground/reader/admin/matches.dart';
 import 'package:wordperch_playground/reader/admin/permissions.dart';
@@ -692,6 +695,20 @@ final phonePages = <PhonePage>[
   PhonePage(
     'A person’s devices',
     (t) => t.prefer(HouseholdDevicesPage(t.api, 'user', 'A reader')),
+  ),
+  PhonePage(
+    'Letting an agent in',
+    (t) => t.prefer(
+      AgentApprovalPage(
+        t.api,
+        const AgentRequest(
+          id: 'agent-1',
+          name_: 'Agent on study',
+          expiresAt: 0,
+        ),
+        'BCDF2345',
+      ),
+    ),
   ),
   PhonePage('Trusted devices', (t) => t.prefer(TrustedDevicesPage(t.api))),
   PhonePage('Matching copies', (t) => t.show(LibraryMatches(t.api))),
