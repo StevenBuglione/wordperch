@@ -482,4 +482,16 @@
     <string name="library_check_again">⟦Çĥéçķ åĝåîñ ŏñé⟧</string>
     <string name="library_add_books">⟦Åđđ ƀööķš ŏñé⟧</string>
     <string name="library_add_books_note">⟦Åđđ å ļîƀŕåŕý åñđ îţš ƀööķš åþþéåŕ ĥéŕé ƒöŕ éʋéŕýöñé ýöû šĥåŕé îţ ŵîţĥ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧</string>
+    <string name="library_unread_short">⟦Ûñŕéåđ ŏñ⟧</string>
+    <string name="library_on_this_phone">⟦Öñ ţĥîš þĥöñé ŏñé⟧</string>
+    <string name="library_collections">⟦Çöļļéçţîöñš ŏñé⟧</string>
+    <string name="library_newest_first">⟦Ñéŵéšţ ƒîŕšţ ŏñé⟧</string>
+    <string name="library_sort_menu">⟦Šöŕţ åñđ ʋîéŵ ŏñé⟧</string>
+    <string name="library_view_covers">⟦Çöʋéŕš ŏñ⟧</string>
+    <string name="library_view_list">⟦Ļîšţ ŏ⟧</string>
+    <string name="library_finished_of">⟦%1$d öƒ %2$d ƒîñîšĥéđ ŏñé⟧</string>
+    <plurals name="library_all_books_count">
+        <item quantity="one">⟦Ýöûŕ %1$d ƀööķ ŏñé⟧</item>
+        <item quantity="other">⟦Åļļ %1$d ƀööķš ŏñé⟧</item>
+    </plurals>
 </resources>

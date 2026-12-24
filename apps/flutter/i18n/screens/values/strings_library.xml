@@ -519,4 +519,17 @@
     <string name="library_check_again">Check again</string>
     <string name="library_add_books">Add books</string>
     <string name="library_add_books_note">Add a library and its books appear here for everyone you share it with.</string>
+    <!-- The phone's Library, Authors and Series (#376) -->
+    <string name="library_unread_short">Unread</string>
+    <string name="library_on_this_phone">On this phone</string>
+    <string name="library_collections">Collections</string>
+    <string name="library_newest_first">Newest first</string>
+    <string name="library_sort_menu">Sort and view</string>
+    <string name="library_view_covers">Covers</string>
+    <string name="library_view_list">List</string>
+    <string name="library_finished_of">%1$d of %2$d finished</string>
+    <plurals name="library_all_books_count">
+        <item quantity="one">Your %1$d book</item>
+        <item quantity="other">All %1$d books</item>
+    </plurals>
 </resources>

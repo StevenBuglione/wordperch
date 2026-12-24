@@ -34,6 +34,45 @@ class Accounts {
   Future<void> signOut() => api.signOut();
 }
 
+class CoverRef {
+  const CoverRef({
+    required this.id,
+    required this.title,
+    this.author,
+    this.status = 'unread',
+    this.percent = 0,
+    this.named = true,
+  });
+  CoverRef.wire(wire.CoverBook book)
+    : named = true,
+      id = book.id,
+      title = book.title,
+      author = book.author,
+      status = book.status.wire,
+      percent = book.progressPercent ?? 0;
+  CoverRef.of(CatalogBook book)
+    : named = true,
+      id = book.id,
+      title = book.title,
+      author = book.author,
+      status = book.status,
+      percent = book.percent;
+  final String id, title, status;
+  final String? author;
+  final int percent;
+  final bool named;
+}
+
+class BookWriter {
+  const BookWriter(this.id, this.name);
+  final String id, name;
+
+  static List<BookWriter> all(List<wire.BookAuthor>? authors) => [
+    for (final author in authors ?? const <wire.BookAuthor>[])
+      BookWriter('${author.id.value}', author.name_),
+  ];
+}
+
 class CatalogBook {
   CatalogBook.fromJson(Json book)
     : id = book['id'] as String,
@@ -55,6 +94,15 @@ class CatalogBook {
       number = book['number'] as num?,
       year = book['year'] as int?,
       status = book['status'] as String? ?? 'unread',
+      rating = book['rating'] as String?,
+      finishedAt = book['finishedAt'] as int?,
+      firstPublished = book['firstPublished'] as int?,
+      chapterWordsLeft = book['chapterWordsLeft'] as int?,
+      writers = [
+        for (final row in book['authors'] as List<Object?>? ?? const [])
+          if (row case {'id': final Object id, 'name': final String name})
+            BookWriter('$id', name),
+      ],
       percent = book['progressPercent'] as int? ?? 0;
 
   CatalogBook.shelf(wire.ShelfBook book)
@@ -65,8 +113,13 @@ class CatalogBook {
       chapters = null,
       minutes = null,
       minutesLeft = null,
-      words = null,
+      words = book.words,
       wordsLeft = null,
+      rating = book.rating?.wire,
+      finishedAt = book.finishedAt,
+      firstPublished = book.firstPublished,
+      chapterWordsLeft = null,
+      writers = BookWriter.all(book.authors),
       library = book.library,
       author = book.author,
       series = book.series,
@@ -86,6 +139,11 @@ class CatalogBook {
       minutesLeft = book.minutesLeft,
       words = book.words,
       wordsLeft = book.wordsLeft,
+      rating = book.rating?.wire,
+      finishedAt = book.finishedAt,
+      firstPublished = book.firstPublished,
+      chapterWordsLeft = book.chapterWordsLeft,
+      writers = BookWriter.all(book.authors),
       library = book.library,
       author = book.author,
       series = null,
@@ -101,6 +159,9 @@ class CatalogBook {
   String? get volumeNumber =>
       number?.toString().replaceFirst(RegExp(r'\.0$'), '');
   final int? year, chapter, chapters, minutes, minutesLeft, words, wordsLeft;
+  final int? finishedAt, firstPublished, chapterWordsLeft;
+  final String? rating;
+  final List<BookWriter> writers;
   final int percent;
 }
 

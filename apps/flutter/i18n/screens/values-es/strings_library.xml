@@ -514,4 +514,16 @@
     <string name="library_check_again">Volver a comprobar</string>
     <string name="library_add_books">Añadir libros</string>
     <string name="library_add_books_note">Añade una biblioteca y sus libros aparecerán aquí para todas las personas con quienes la compartas.</string>
+    <string name="library_unread_short">Sin leer</string>
+    <string name="library_on_this_phone">En este teléfono</string>
+    <string name="library_collections">Colecciones</string>
+    <string name="library_newest_first">Más recientes primero</string>
+    <string name="library_sort_menu">Ordenar y ver</string>
+    <string name="library_view_covers">Portadas</string>
+    <string name="library_view_list">Lista</string>
+    <string name="library_finished_of">%1$d de %2$d terminados</string>
+    <plurals name="library_all_books_count">
+        <item quantity="one">Tu %1$d libro</item>
+        <item quantity="other">Los %1$d libros</item>
+    </plurals>
 </resources>

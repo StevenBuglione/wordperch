@@ -20,6 +20,11 @@ class CollectionRef {
       count = group.books,
       author = group.author,
       series = null,
+      letter = group.letter,
+      sortName = null,
+      status = group.status?.wire ?? 'unread',
+      covers = _covers(group.covers, group.cover, group.name_),
+      missing = group.missing ?? const [],
       read = group.read ?? 0;
   CollectionRef.author(wire.Author author)
     : type = GroupType.author,
@@ -29,9 +34,28 @@ class CollectionRef {
       count = author.books,
       author = null,
       series = author.series,
+      letter = author.letter,
+      sortName = author.sortName,
+      status = author.status ?? 'unread',
+      covers = _covers(author.covers, author.cover, author.name_),
+      missing = const [],
       read = author.read ?? 0;
+
+  static List<CoverRef> _covers(
+    List<wire.CoverBook>? covers,
+    String? cover,
+    String name,
+  ) => [
+    if (covers != null)
+      ...covers.map(CoverRef.wire)
+    else if (cover != null)
+      CoverRef(id: cover, title: name, named: false),
+  ];
   final GroupType type;
-  final String name, id;
+  final String name, id, status;
+  final String? letter, sortName;
+  final List<CoverRef> covers;
+  final List<int> missing;
   final String? cover, author;
   final int? count, series;
   final int read;
@@ -95,16 +119,17 @@ class Browse {
   const Browse(this.api);
   final Api api;
   ApiCalls get _calls => ApiCalls(api);
-  Future<List<CollectionRef>> index(GroupType type) async => switch (type) {
-    GroupType.series => [
-      for (final g in (await _calls.readerSeries()).series)
-        CollectionRef.series(g),
-    ],
-    GroupType.author => [
-      for (final a in (await _calls.readerAuthors()).authors)
-        CollectionRef.author(a),
-    ],
-  };
+  Future<List<CollectionRef>> index(GroupType type, {int? covers}) async =>
+      switch (type) {
+        GroupType.series => [
+          for (final g in (await _calls.readerSeries(covers: covers)).series)
+            CollectionRef.series(g),
+        ],
+        GroupType.author => [
+          for (final a in (await _calls.readerAuthors(covers: covers)).authors)
+            CollectionRef.author(a),
+        ],
+      };
 
   Future<CollectionDetail> group(GroupType type, String id) async =>
       switch (type) {
@@ -115,8 +140,8 @@ class Browse {
           await _calls.readerAuthorDetail(id: id),
         ),
       };
-  Future<Matches> search(String query) async =>
-      Matches(await _calls.readerSearch(query: query.trim()));
+  Future<Matches> search(String query, {int? covers}) async =>
+      Matches(await _calls.readerSearch(query: query.trim(), covers: covers));
   Future<Json> debrief(String id, int chapter) => api.get(
     Operation.getBooksIdDebrief,
     path: {'id': id},

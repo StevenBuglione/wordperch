@@ -1,0 +1,139 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/catalog.dart';
+import '../../domain/cover_title.dart';
+import '../../kit.dart';
+import '../artwork.dart';
+import '../library_session.dart';
+import 'cover_faces.dart';
+
+class SeatedCover extends StatelessWidget {
+  const SeatedCover(
+    this.session,
+    this.book,
+    this.height, {
+    this.widest,
+    super.key,
+  });
+  final LibrarySession session;
+  final CoverRef book;
+  final double height;
+  final double? widest;
+
+  static Size measure(CoverFace? face, double height, double? widest) {
+    final shape = face?.shape ?? 2 / 3;
+    final width = math.min(height * shape, widest ?? height * .84);
+    return Size(width, width / shape);
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: CoverFaces.of(session).watch(book.id),
+    builder: (context, face, _) {
+      final size = measure(face, height, widest);
+      return _Seat(
+        size,
+        height,
+        child: CoverImage(
+          session,
+          book.id,
+          width: size.width,
+          height: size.height,
+          reveal: true,
+          fallback: PlainCover(
+            coverTitle(book.title),
+            size.width,
+            author: book.author,
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _Seat extends StatelessWidget {
+  const _Seat(this.size, this.height, {required this.child});
+  final Size size;
+  final double height;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final paper = Tones.of(context) == Tones.paper;
+    final radius = BorderRadius.circular(
+      (size.shortestSide * .035).clamp(2, 8),
+    );
+    return ExcludeSemantics(
+      child: Container(
+        width: size.width,
+        height: size.height,
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: [
+            BoxShadow(
+              color: Color(paper ? 0x33000000 : 0x73000000),
+              offset: Offset(0, height * .035),
+              blurRadius: height * .085,
+            ),
+            BoxShadow(
+              color: Color(paper ? 0x24000000 : 0x40000000),
+              offset: const Offset(0, 1),
+              blurRadius: 2,
+            ),
+          ],
+        ),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: radius,
+          border: Border.all(
+            width: .5,
+            color: Color(paper ? 0x26000000 : 0x2effffff),
+          ),
+        ),
+        child: ClipRRect(borderRadius: radius, child: child),
+      ),
+    );
+  }
+}
+
+class CoverPile extends StatelessWidget {
+  const CoverPile(
+    this.session,
+    this.books,
+    this.height, {
+    this.step = 9,
+    super.key,
+  });
+  final LibrarySession session;
+  final List<CoverRef> books;
+  final double height, step;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = books.take(3).toList();
+    if (shown.isEmpty) return SizedBox(height: height);
+    return ValueListenableBuilder(
+      valueListenable: CoverFaces.of(session).watch(shown.first.id),
+      builder: (context, face, _) => SizedBox(
+        width:
+            SeatedCover.measure(face, height, null).width +
+            step * (shown.length - 1),
+        height: height,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            for (final (i, book) in shown.indexed.toList().reversed)
+              PositionedDirectional(
+                key: ValueKey(book.id),
+                start: i == 0 ? 0 : null,
+                end: i == 0 ? null : step * (shown.length - 1 - i),
+                bottom: 0,
+                child: SeatedCover(session, book, height * (1 - i * .09)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
