@@ -22,9 +22,11 @@ SIZES = {
 
 
 def inspect_controls(page, folder, preset, width, height, phone):
-    expect(button(page, "Contents")).to_be_in_viewport(timeout=15000)
     # This check turns on the accessibility tree, as a screen reader does. An upright phone then keeps its controls.
     kept = phone and width < height
+    # A phone on its side keeps only Display while its controls are hidden.
+    resting = "Display" if phone and not kept else "Contents"
+    expect(button(page, resting)).to_be_in_viewport(timeout=15000)
     if kept:
         expect(button(page, "More")).to_be_in_viewport()
     else:
@@ -58,7 +60,7 @@ def inspect_controls(page, folder, preset, width, height, phone):
     expect(button(page, "Focus")).to_have_count(0)
     if not kept:
         expect(button(page, "More")).to_have_count(0)
-    expect(button(page, "Contents")).to_be_in_viewport()
+    expect(button(page, resting)).to_be_in_viewport()
 
 
 def inspect_focus(page, folder, preset, width, height, phone, *, enter, play):
