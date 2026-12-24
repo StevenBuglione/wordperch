@@ -96,7 +96,12 @@ def accessible(page):
 def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=(), service_workers='allow'):
     context = browser.new_context(viewport=dict(width=width, height=height), service_workers=service_workers)
     context.set_default_timeout(9000)
-    context.on("weberror", lambda e: errors.append(str(e.error)[:120]))
+    # The app reports how it ran as its page goes away. WebKit refuses that request and writes this line itself, which
+    # Playwright passes on as a page error, split at the first colon. The app keeps the report and sends it again.
+    refused = ("Fetch API cannot load http", origin.removeprefix("http:/") +
+               "/api/v2/me/diagnostics/reports due to access control checks.")
+    context.on("weberror", lambda e: errors.append(str(e.error)[:120])
+               if (e.error.name, e.error.message) != refused else None)
     page = context.new_page()
 
     def inspect(req):
