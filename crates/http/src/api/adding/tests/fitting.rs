@@ -27,7 +27,7 @@ impl Home {
         field(&details, "authors").clone()
     }
 
-    async fn quotes(&self, who: &str, book: &str) -> usize {
+    pub(super) async fn quotes(&self, who: &str, book: &str) -> usize {
         let notes = self.get(who, &format!("books/{book}/notes")).await;
         notes["notes"].as_array().unwrap().len()
     }

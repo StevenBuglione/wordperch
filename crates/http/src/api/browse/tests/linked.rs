@@ -118,19 +118,6 @@ impl Linked {
         }
     }
 
-    pub(in crate::api) async fn sync(&self) {
-        let done = "SELECT count(*) FROM catalog_sync WHERE finished_at>0";
-        let running = "SELECT count(*) FROM server_job WHERE state IN ('queued','running')";
-        catalog_sync::round(&self.house.server, &Arc::default()).await.unwrap();
-        for _ in 0..200 {
-            if self.house.count(done) > 0 && self.house.count(running) == 0 {
-                return;
-            }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
-        panic!("the library was not synced");
-    }
-
     pub(in crate::api) fn allow_only(&self, section: &str) {
         self.house
             .db
