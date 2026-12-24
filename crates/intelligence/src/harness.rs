@@ -316,6 +316,9 @@ impl Running {
             return false;
         };
         if let Some(watch) = &mut self.watch {
+            if let Some(pause) = Watch::pause_before(&text) {
+                tokio::time::sleep(pause).await;
+            }
             watch.wrote(&text);
         }
         self.pipe.write(&text).await;

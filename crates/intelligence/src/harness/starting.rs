@@ -6,6 +6,8 @@ use wordperch_harness_api::Terminal;
 
 const PASSING: [&str; 1] = ["authenticating"];
 const LASTS: Duration = Duration::from_secs(15);
+const SETTLES: Duration = Duration::from_secs(3);
+const PRESS: &str = r#"{"do":"press""#;
 const NEVER_READY: [&str; 4] = ["unknown_page", "no_status", "not_started", "not_listening"];
 const LONGEST_NAME: usize = 32;
 const MOST_STEPS: usize = 60;
@@ -130,8 +132,12 @@ impl Watch {
         Some(line)
     }
 
+    pub(super) fn pause_before(text: &str) -> Option<Duration> {
+        text.starts_with(PRESS).then_some(SETTLES)
+    }
+
     pub(super) fn wrote(&mut self, text: &str) {
-        if text.starts_with(r#"{"do":"press""#) {
+        if text.starts_with(PRESS) {
             self.note("key pressed");
         } else if text.starts_with(r#"{"do":"sound""#)
             && let Some(step) = self.once(READER_SOUND)
@@ -292,6 +298,15 @@ mod tests {
                 "failed refused other_words",
             ]
         );
+    }
+
+    #[test]
+    fn only_a_key_waits_for_the_program_to_settle() {
+        let press = json!({"do": "press", "key": "start"}).to_string();
+        assert_eq!(Watch::pause_before(&press), Some(SETTLES));
+        for order in [json!({"do": "sound", "pcm": ""}), json!({"do": "hush"})] {
+            assert_eq!(Watch::pause_before(&order.to_string()), None);
+        }
     }
 
     #[test]
