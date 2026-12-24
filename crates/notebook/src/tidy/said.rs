@@ -5,6 +5,9 @@ pub(super) const LONGEST_STORY: usize = 1_800;
 const LONGEST_TITLE: usize = 120;
 const LONGEST_ASK: usize = 200;
 const SENTENCES: usize = 4;
+const SENTENCES_IN_A_PARAGRAPH: usize = 4;
+const SENTENCES_KEPT_TOGETHER: usize = 3;
+const WORDS_IN_A_QUOTE: usize = 3;
 
 fn ends(c: char) -> bool {
     matches!(c, '.' | '!' | '?' | '\u{3002}' | '\u{ff01}' | '\u{ff1f}')
@@ -14,13 +17,49 @@ fn asks(c: char) -> bool {
     matches!(c, '?' | '\u{ff1f}' | '\u{61f}' | '\u{37e}')
 }
 
+fn closes(word: &str) -> bool {
+    let word = word.trim_end_matches(['"', '\'', ')', '\u{201d}', '\u{2019}']);
+    word.ends_with(ends) && word.chars().filter(|c| c.is_alphanumeric()).count() > 2
+}
+
 fn sentences(text: &str) -> usize {
-    let words: Vec<&str> = text.split_whitespace().collect();
-    let closes = |word: &&str| {
-        let word = word.trim_end_matches(['"', '\'', ')', '\u{201d}', '\u{2019}']);
-        word.ends_with(ends) && word.chars().filter(|c| c.is_alphanumeric()).count() > 2
-    };
-    words.iter().filter(|word| closes(word)).count().max(1)
+    text.split_whitespace().filter(|word| closes(word)).count().max(1)
+}
+
+pub(super) fn most_notes(scraps: usize) -> usize {
+    (4 + scraps / 5).min(8)
+}
+
+pub(super) fn line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+pub(super) fn paragraphs(text: &str) -> String {
+    let mut out: Vec<String> = Vec::new();
+    for paragraph in text.lines().map(line).filter(|line| !line.is_empty()) {
+        if sentences(&paragraph) <= SENTENCES_IN_A_PARAGRAPH {
+            out.push(paragraph);
+            continue;
+        }
+        let (mut words, mut closed) = (Vec::new(), 0);
+        for word in paragraph.split(' ') {
+            words.push(word);
+            closed += usize::from(closes(word));
+            if closed == SENTENCES_KEPT_TOGETHER {
+                out.push(words.join(" "));
+                (words, closed) = (Vec::new(), 0);
+            }
+        }
+        if !words.is_empty() {
+            out.push(words.join(" "));
+        }
+    }
+    out.join("\n\n")
+}
+
+pub(super) fn quoted(text: &str) -> impl Iterator<Item = &str> {
+    let marks = text.split(['"', '\u{201c}', '\u{201d}']).skip(1).step_by(2);
+    marks.filter(|quote| quote.split_whitespace().count() >= WORDS_IN_A_QUOTE)
 }
 
 fn listed(text: &str) -> bool {
@@ -78,6 +117,27 @@ mod tests {
         ] {
             assert!(!one_idea(text), "{text}");
         }
+    }
+
+    #[test]
+    fn a_story_is_read_in_short_paragraphs_however_it_was_sent() {
+        let told = "Mara lit the lamp. She waited for Mr. Lind. ";
+        assert_eq!(paragraphs(&format!("{told}\n\n{told}")).split("\n\n").count(), 2);
+        let wall = told.repeat(4);
+        let broken = paragraphs(&wall);
+        assert_eq!(broken.split("\n\n").count(), 3);
+        assert_eq!(line(&broken), line(&wall));
+    }
+
+    #[test]
+    fn a_few_scraps_make_a_few_notes_and_many_make_no_more_than_eight() {
+        assert_eq!([1, 4, 11, 26, 400].map(most_notes), [4, 4, 6, 8, 8]);
+    }
+
+    #[test]
+    fn words_in_double_quotes_are_somebodys_and_a_single_word_is_not() {
+        let text = "You wrote \"he made it all up\" beside the word \u{201c}ink\u{201d}.";
+        assert_eq!(quoted(text).collect::<Vec<_>>(), ["he made it all up"]);
     }
 
     #[test]

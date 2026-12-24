@@ -83,12 +83,13 @@ One thing to look for in the live chat: the app orders thinking and tools as the
 | `notes renew-owner` | A new session for the lab server's made-up owner, when the old one ran out. It refuses any folder, owner or book that isn't the lab's, never shows the code, and checks that the provider connections stayed. |
 | `notes status` | Whether each program is signed in, and how many requests were made. |
 | `notes run codex --sessions the-last-bell-short --approved` | These sessions, live, after the owner approved the trial. |
+| `… --again you` | The same sessions once more, from the notebook as it was the first time. For comparing two versions of the instructions. The result is kept beside the first one, under this name. |
 
 - **What happens.** The runner puts one book on the shelf with what its reader left behind, as if they stopped an hour ago. The server notices it, asks the model, judges the answer and files the notes, as it would for a reader. Before a later session, everything moves a day back. Only one book ever has something to tidy.
 - **The limit.** The owner approved 20 requests on December 23, 2026, at most 12 of them to Claude. `notes-trial.json` counts each start before it can happen, and each further call the program shows: every reply of Claude after its first, and every look in the book or reconnection by ChatGPT. One too many is refused, or ends the server. ChatGPT's program doesn't report the calls it makes inside one start, so there may be more than were counted.
 - **When it stops.** At any word about a limit, terms or payment, at any failed answer, when a program starts without being counted, and when the runner can't read what it sent. The owner allowed one exception: Claude's `allowed_warning`, which comes with an answer. Each is kept with the result. The trial ends if Claude uses paid extra usage, and before it could.
 - **What it keeps.** The answers, the pages they became, the tokens and the time, in the lab's `results`. The books are made up, so the words can be kept.
-- **What it judges.** The server's own judge refuses an answer whole and names the reason. The runner then marks what is missing, invented or not linked, as `tools/dev/notebook-tidy` does.
+- **What it judges.** The server's own judge refuses an answer or leaves out a part of it, and names each reason. The runner then marks what is missing, invented or not linked, as `tools/dev/notebook-tidy` does, and every line that says "the reader" or "I".
 
 ## Retired device-side previews
 
