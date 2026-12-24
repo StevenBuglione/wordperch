@@ -154,3 +154,54 @@ pub enum AuthorSourceKind {
 pub struct Authors {
     pub authors: Vec<Author>,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[wire(
+    inline,
+    description = "found shows the best that the library and the sources have, own shows what an admin put there, and nothing shows none until an admin decides otherwise. Later lookups never change own or nothing."
+)]
+pub enum AuthorChoice {
+    #[serde(rename = "found")]
+    Found,
+    #[serde(rename = "own")]
+    Own,
+    #[serde(rename = "nothing")]
+    Nothing,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthorChoices {
+    pub biography: AuthorChoice,
+    pub portrait: AuthorChoice,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminAuthor {
+    pub id: String,
+    pub choices: AuthorChoices,
+    #[wire(optional, description = "What readers see now. Left out when there is none.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub biography: Option<AuthorBiography>,
+    #[wire(optional, description = "What readers see now. Left out when there is none.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub portrait: Option<AuthorPortrait>,
+    #[wire(optional)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub years: Option<AuthorYears>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AuthorBiographyText {
+    #[wire(
+        min_length = 1,
+        max_length = 4000,
+        description = "Plain text. Markup and web addresses are taken out."
+    )]
+    pub text: String,
+    #[wire(optional, max_length = 35, description = "The text's language, such as en or pt-BR.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+}

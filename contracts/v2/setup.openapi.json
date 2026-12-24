@@ -8353,6 +8353,174 @@
         }
       }
     },
+    "/api/v2/admin/authors/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The author's id, as the list of authors gives it.",
+          "schema": {"type": "string"}
+        }
+      ],
+      "get": {
+        "operationId": "adminAuthor",
+        "summary": "What is shown about an author, and what an admin chose.",
+        "responses": {
+          "200": {
+            "description": "The author as readers see them now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminAuthor"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/authors/{id}/biography": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The author's id, as the list of authors gives it.",
+          "schema": {"type": "string"}
+        }
+      ],
+      "put": {
+        "operationId": "adminAuthorBiographyReplace",
+        "summary": "Shows an admin's own text instead of what the library and the sources say.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AuthorBiographyText"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The author as readers see them now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminAuthor"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "adminAuthorBiographyRemove",
+        "summary": "Shows no biography. Nothing found later brings one back.",
+        "responses": {
+          "200": {
+            "description": "The author as readers see them now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminAuthor"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/authors/{id}/biography/found": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The author's id, as the list of authors gives it.",
+          "schema": {"type": "string"}
+        }
+      ],
+      "post": {
+        "operationId": "adminAuthorBiographyFound",
+        "summary": "Forgets the admin's choice and shows what the library and the sources say.",
+        "responses": {
+          "200": {
+            "description": "The author as readers see them now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminAuthor"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/authors/{id}/portrait": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The author's id, as the list of authors gives it.",
+          "schema": {"type": "string"}
+        }
+      ],
+      "put": {
+        "operationId": "adminAuthorPortraitReplace",
+        "summary": "Shows an admin's own picture instead of what the library and the sources have. At most 10 MB.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The author as readers see them now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminAuthor"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "adminAuthorPortraitRemove",
+        "summary": "Shows no portrait. Nothing found later brings one back.",
+        "responses": {
+          "200": {
+            "description": "The author as readers see them now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminAuthor"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/authors/{id}/portrait/found": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The author's id, as the list of authors gives it.",
+          "schema": {"type": "string"}
+        }
+      ],
+      "post": {
+        "operationId": "adminAuthorPortraitFound",
+        "summary": "Forgets the admin's choice and shows what the library and the sources have.",
+        "responses": {
+          "200": {
+            "description": "The author as readers see them now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminAuthor"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/ai/tasks": {
       "get": {
         "operationId": "listAdminAiTasks",
@@ -11303,6 +11471,23 @@
         "properties": {"requests": {"type": "array", "items": {"$ref": "#/components/schemas/AdminApprovalRequest"}}}
       },
       "AdminApprovalStatus": {"type": "string", "enum": ["waiting", "approved", "refused"]},
+      "AdminAuthor": {
+        "type": "object",
+        "required": ["id", "choices"],
+        "properties": {
+          "id": {"type": "string"},
+          "choices": {"$ref": "#/components/schemas/AuthorChoices"},
+          "biography": {
+            "$ref": "#/components/schemas/AuthorBiography",
+            "description": "What readers see now. Left out when there is none."
+          },
+          "portrait": {
+            "$ref": "#/components/schemas/AuthorPortrait",
+            "description": "What readers see now. Left out when there is none."
+          },
+          "years": {"$ref": "#/components/schemas/AuthorYears"}
+        }
+      },
       "AdminCredential": {
         "type": "object",
         "additionalProperties": false,
@@ -12993,6 +13178,36 @@
           },
           "language": {"type": "string", "description": "The text's language, such as en or pt-BR, when it is known."},
           "source": {"$ref": "#/components/schemas/AuthorSource"}
+        }
+      },
+      "AuthorBiographyText": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text"],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Plain text. Markup and web addresses are taken out.",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "language": {"type": "string", "description": "The text's language, such as en or pt-BR.", "maxLength": 35}
+        }
+      },
+      "AuthorChoices": {
+        "type": "object",
+        "required": ["biography", "portrait"],
+        "properties": {
+          "biography": {
+            "type": "string",
+            "description": "found shows the best that the library and the sources have, own shows what an admin put there, and nothing shows none until an admin decides otherwise. Later lookups never change own or nothing.",
+            "enum": ["found", "own", "nothing"]
+          },
+          "portrait": {
+            "type": "string",
+            "description": "found shows the best that the library and the sources have, own shows what an admin put there, and nothing shows none until an admin decides otherwise. Later lookups never change own or nothing.",
+            "enum": ["found", "own", "nothing"]
+          }
         }
       },
       "AuthorDetail": {

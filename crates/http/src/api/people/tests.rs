@@ -57,6 +57,18 @@ impl Shelf {
         panic!("the library's writers were not kept after a sync");
     }
 
+    async fn sync_again(&self) {
+        let house = &self.ada.house;
+        house.server.people.asked.lock().unwrap().clear();
+        for old in [
+            "UPDATE catalog_sync SET started_at=0, finished_at=0",
+            "DELETE FROM person_detail WHERE origin='library'",
+        ] {
+            house.db.execute(old, []).unwrap();
+        }
+        self.sync().await;
+    }
+
     async fn ask(&self, path: &str) -> Value {
         let reply = self.ada.house.call("GET", path, &self.ada.cookie, Value::Null).await;
         assert_eq!(reply.status, 200, "{path}: {}", reply.body);
@@ -71,6 +83,24 @@ impl Shelf {
 
     async fn id_of(&self, name: &str) -> String {
         self.author(name).await["id"].as_str().unwrap().replace('/', "%2F")
+    }
+
+    async fn admin(&self, method: &str, path: &str, body: Value) -> (u16, Value) {
+        let house = &self.ada.house;
+        let reply = house.call(method, path, &house.owner, body).await;
+        (reply.status, reply.body)
+    }
+
+    async fn upload(&self, path: &str, bytes: &'static [u8]) -> u16 {
+        let sent = Request::builder()
+            .method("PUT")
+            .uri(format!("/api/v2/{path}"))
+            .header(header::ORIGIN, "https://reader.example.test")
+            .header(header::COOKIE, &self.ada.house.owner)
+            .header(header::CONTENT_TYPE, "application/octet-stream")
+            .body(Body::from(bytes))
+            .unwrap();
+        self.ada.house.send(sent).await.status
     }
 
     async fn picture(&self, path: &str) -> Sent {
@@ -153,4 +183,90 @@ async fn a_writer_whose_books_the_reader_may_not_see_shows_nothing() {
     shelf.ada.allow_only("@north/99");
     let hidden = shelf.picture(&format!("authors/{id}/portrait")).await;
     assert_eq!(hidden.status, 404);
+}
+
+#[tokio::test]
+async fn what_an_admin_writes_or_removes_outlives_the_next_sync() {
+    let shelf = Shelf::new().await;
+    let id = shelf.id_of(AUTHORS[0].name).await;
+    let admin = format!("admin/authors/{id}");
+    let (status, before) = shelf.admin("GET", &admin, Value::Null).await;
+    assert_eq!(status, 200, "{before}");
+    assert_eq!(before["choices"], json!({ "biography": "found", "portrait": "found" }));
+
+    let words = json!({ "text": "<b>Our</b> own words.", "language": "en" });
+    let (status, own) = shelf.admin("PUT", &format!("{admin}/biography"), words).await;
+    assert_eq!(status, 200, "{own}");
+    assert_eq!(own["choices"]["biography"], "own");
+    let (_, gone) = shelf.admin("DELETE", &format!("{admin}/portrait"), Value::Null).await;
+    assert_eq!(
+        (gone["choices"]["portrait"].as_str(), gone.get("portrait")),
+        (Some("nothing"), None)
+    );
+
+    shelf.sync_again().await;
+    let shown = shelf.ask(&format!("authors/{id}")).await;
+    let source = json!({ "kind": "admin", "name": "" });
+    assert_eq!(
+        shown["biography"],
+        json!({ "text": "Our own words.", "language": "en", "source": source })
+    );
+    assert_eq!(shown.get("portrait"), None);
+    assert_eq!(shelf.picture(&format!("authors/{id}/portrait")).await.status, 404);
+
+    for field in ["biography", "portrait"] {
+        let (status, _) = shelf
+            .admin("POST", &format!("{admin}/{field}/found"), Value::Null)
+            .await;
+        assert_eq!(status, 200, "{field}");
+    }
+    assert_eq!(shelf.admin("GET", &admin, Value::Null).await.1, before);
+}
+
+#[tokio::test]
+async fn an_admins_own_portrait_is_shown_from_the_database() {
+    let shelf = Shelf::new().await;
+    let id = shelf.id_of(AUTHORS[1].name).await;
+    assert_eq!(
+        shelf.upload(&format!("admin/authors/{id}/portrait"), b"a photo").await,
+        200
+    );
+    let version = shelf.author(AUTHORS[1].name).await["portrait"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(shelf.ada.house.count("SELECT count(*) FROM person_portrait"), 1);
+    let sent = shelf.picture(&format!("authors/{id}/portrait?v={version}")).await;
+    assert_eq!(
+        (sent.status, sent.bytes.as_slice()),
+        (200, b"a large picture".as_slice())
+    );
+}
+
+#[tokio::test]
+async fn only_an_admin_changes_an_author_and_only_one_who_wrote_something() {
+    let shelf = Shelf::new().await;
+    let id = shelf.id_of(AUTHORS[0].name).await;
+    let path = format!("admin/authors/{id}/biography");
+    let words = json!({ "text": "Mine." });
+    let reader = shelf
+        .ada
+        .house
+        .call("PUT", &path, &shelf.ada.cookie, words.clone())
+        .await;
+    assert!(matches!(reader.status, 401 | 403), "{}", reader.status);
+    for missing in ["7", "@north%2F999", "@nowhere%2F7", "@"] {
+        let path = format!("admin/authors/{missing}/biography");
+        assert_eq!(shelf.admin("PUT", &path, words.clone()).await.0, 404, "{missing}");
+    }
+    for wrong in [
+        json!({ "text": "" }),
+        json!({ "text": "<p></p>" }),
+        json!({ "text": "a".repeat(4001) }),
+        json!({ "text": "Mine.", "language": "not a language" }),
+    ] {
+        assert_eq!(shelf.admin("PUT", &path, wrong.clone()).await.0, 422, "{wrong}");
+    }
+    let sent = shelf.admin("PUT", &format!("admin/authors/{id}/portrait"), words).await;
+    assert_eq!(sent.0, 415);
 }

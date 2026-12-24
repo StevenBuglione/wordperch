@@ -396,6 +396,38 @@ enum AdminApprovalStatus {
   String toJson() => wire;
 }
 
+final class AdminAuthor {
+  const AdminAuthor({
+    required this.id,
+    required this.choices,
+    this.biography,
+    this.portrait,
+    this.years,
+  });
+
+  factory AdminAuthor.fromJson(Json json) => AdminAuthor(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    choices: switch (json['choices']) { final v? => AuthorChoices.fromJson(v as Json), _ => throw const FormatException('choices') },
+    biography: switch (json['biography']) { null => null, final v => AuthorBiography.fromJson(v as Json) },
+    portrait: switch (json['portrait']) { null => null, final v => AuthorPortrait.fromJson(v as Json) },
+    years: switch (json['years']) { null => null, final v => AuthorYears.fromJson(v as Json) },
+  );
+
+  final String id;
+  final AuthorChoices choices;
+  final AuthorBiography? biography;
+  final AuthorPortrait? portrait;
+  final AuthorYears? years;
+
+  Json toJson() => {
+    'id': id,
+    'choices': choices.toJson(),
+    if (biography != null) 'biography': biography!.toJson(),
+    if (portrait != null) 'portrait': portrait!.toJson(),
+    if (years != null) 'years': years!.toJson(),
+  };
+}
+
 enum AdminCredentialKind {
   library('library'),
   intelligence('intelligence');
@@ -4546,6 +4578,78 @@ final class AuthorBiography {
     'text': text,
     if (language != null) 'language': language!,
     'source': source.toJson(),
+  };
+}
+
+final class AuthorBiographyText {
+  const AuthorBiographyText({
+    required this.text,
+    this.language,
+  });
+
+  factory AuthorBiographyText.fromJson(Json json) => AuthorBiographyText(
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+    language: switch (json['language']) { null => null, final v => v as String },
+  );
+
+  final String text;
+  final String? language;
+
+  Json toJson() => {
+    'text': text,
+    if (language != null) 'language': language!,
+  };
+}
+
+enum AuthorChoicesBiography {
+  found('found'),
+  own('own'),
+  nothing('nothing');
+
+  const AuthorChoicesBiography(this.wire);
+  final String wire;
+
+  static AuthorChoicesBiography fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown AuthorChoicesBiography: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+enum AuthorChoicesPortrait {
+  found('found'),
+  own('own'),
+  nothing('nothing');
+
+  const AuthorChoicesPortrait(this.wire);
+  final String wire;
+
+  static AuthorChoicesPortrait fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown AuthorChoicesPortrait: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class AuthorChoices {
+  const AuthorChoices({
+    required this.biography,
+    required this.portrait,
+  });
+
+  factory AuthorChoices.fromJson(Json json) => AuthorChoices(
+    biography: switch (json['biography']) { final v? => AuthorChoicesBiography.fromJson(v), _ => throw const FormatException('biography') },
+    portrait: switch (json['portrait']) { final v? => AuthorChoicesPortrait.fromJson(v), _ => throw const FormatException('portrait') },
+  );
+
+  final AuthorChoicesBiography biography;
+  final AuthorChoicesPortrait portrait;
+
+  Json toJson() => {
+    'biography': biography.toJson(),
+    'portrait': portrait.toJson(),
   };
 }
 

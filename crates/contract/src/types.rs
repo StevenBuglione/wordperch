@@ -75,7 +75,8 @@ pub use auth::{
     NewPasswordRequest, OidcMethod, PasskeyChallenge, PasskeyFinish, PasskeyPassword, SignInMethods,
 };
 pub use authors::{
-    Author, AuthorBiography, AuthorDetail, AuthorPortrait, AuthorSource, AuthorSourceKind, AuthorYears, Authors,
+    AdminAuthor, Author, AuthorBiography, AuthorBiographyText, AuthorChoice, AuthorChoices, AuthorDetail,
+    AuthorPortrait, AuthorSource, AuthorSourceKind, AuthorYears, Authors,
 };
 pub use books::{
     AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab, AskTabEntriesItem,
