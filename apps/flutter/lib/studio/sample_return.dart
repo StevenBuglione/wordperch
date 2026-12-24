@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:uuid/uuid.dart';
 
 import '../data/api.dart';
 import 'sample_novel.dart';
@@ -125,7 +126,14 @@ class SampleReturn {
 
   http.Response reply(String method, Json body) {
     if (method != 'POST') return _lines([_page(writes ? 'unasked' : 'none')]);
-    asked.add(body['operationId'] as String);
+    final id = body['operationId'];
+    if (body.length != 1 ||
+        id is! String ||
+        id != id.toLowerCase() ||
+        !Uuid.isValidUUID(fromString: id)) {
+      return http.Response(jsonEncode({'code': 'invalid_question'}), 422);
+    }
+    asked.add(id);
     return _lines(
       writes ? [_page('making'), _page('ready')] : [_page('none')],
       streamed: true,

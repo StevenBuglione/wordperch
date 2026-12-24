@@ -68,8 +68,8 @@ class SampleReturns implements CatchUps {
   }
 
   @override
-  Stream<BookReturn> ask(String book, String operation) async* {
-    asked.add(operation);
+  Stream<BookReturn> ask(String book) async* {
+    asked.add(book);
     yield _is(CatchUpAnswer.making);
     await writing.future;
     yield _is(ends);

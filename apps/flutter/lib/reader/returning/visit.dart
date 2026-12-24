@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../data/catch_ups.dart';
 import '../../domain/catch_up.dart';
@@ -116,7 +115,7 @@ class ReturnVisit extends ChangeNotifier {
     if (_asking || _closed || !(_found?.askable ?? false)) return;
     _asking = true;
     try {
-      await for (final next in source.ask(book, const Uuid().v4())) {
+      await for (final next in source.ask(book)) {
         if (_closed) return;
         _found = next;
         notifyListeners();

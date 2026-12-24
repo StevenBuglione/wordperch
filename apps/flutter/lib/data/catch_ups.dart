@@ -1,3 +1,5 @@
+import 'package:uuid/uuid.dart';
+
 import '../domain/catch_up.dart';
 import '../domain/returning.dart';
 import 'api.dart';
@@ -6,7 +8,7 @@ import 'api/models.g.dart' as wire;
 
 abstract interface class CatchUps {
   Future<BookReturn> look(String book);
-  Stream<BookReturn> ask(String book, String operation);
+  Stream<BookReturn> ask(String book);
 }
 
 class ServerCatchUps implements CatchUps {
@@ -21,10 +23,10 @@ class ServerCatchUps implements CatchUps {
       bookReturn(await _calls.readerCatchUp(id: book, reader: reader));
 
   @override
-  Stream<BookReturn> ask(String book, String operation) => _calls
+  Stream<BookReturn> ask(String book) => _calls
       .readerAskCatchUp(
         id: book,
-        body: wire.CatchUpAsk(operationId: operation),
+        body: wire.CatchUpAsk(operationId: const Uuid().v4()),
         reader: reader,
         requestTimeout: _patience,
       )
