@@ -57,7 +57,7 @@ After an update of nixpkgs, compare the named library's licence with its text in
 
 `SOURCES.txt` promises `wordperch-<version>-sources.tar` wherever a bundle is offered. `nix build .#wordperch-bundle-sources` gathers what goes in it. A release has to publish that archive beside its bundles.
 
-Sizes on December 24, 2026: the x86-64 bundle is 124 MB, and about 352 MB unpacked. The day before it was 86 MB. Three parts explain the difference: the letters of scripts Inter and Newsreader don't have ([#351](https://github.com/StevenBuglione/wordperch/issues/351)), the program that makes the secure address, and a larger server.
+Sizes on December 24, 2026: the x86-64 bundle is 127 MB, and about 361 MB unpacked with the manager. The day before it was 86 MB. Three parts explain the difference: the letters of scripts Inter and Newsreader don't have ([#351](https://github.com/StevenBuglione/wordperch/issues/351)), the program that makes the secure address, and a larger server.
 
 | Part | In the bundle | Unpacked |
 |---|---|---|
@@ -70,9 +70,9 @@ Sizes on December 24, 2026: the x86-64 bundle is 124 MB, and about 352 MB unpack
 | Manager, outside the archive so that it can start | 10 MB | 10 MB |
 | Secure address program | 7 MB | 21 MB |
 
-The parts were packed one by one to measure them, so they add up to a little more than the whole.
+The parts were measured earlier that day, when the bundle was 124 MB. They were packed one by one, so they add up to a little more than the whole.
 
-The web reader holds each large file twice, plain and as `.gz`. The `.gz` copies take 18 MB of the bundle, the largest saving left that costs no feature. `tools/release/bundle` leaves out the engine's debug tables and the engine the reader never picks. The server is built with the quick household settings, without link-time optimization. What a slower build for bundles would save hasn't been measured. The private pdfium closure is the price of using the exact pdfium the PDF tests were recorded with. The programs need nothing newer than `GLIBC_2.28`.
+The web reader holds each large file twice, plain and as `.gz`. The `.gz` copies take 18 MB of the bundle, the largest saving left that costs no feature. `tools/release/bundle` leaves out the engine's debug tables and the engine the reader never picks. The server is built with the quick household settings, without link-time optimization. A slower build for bundles, with fat link-time optimization and one codegen unit, would take about 7 MB off the bundle and 39 MB off the installed size: the server packs to 25.2 MB instead of 30.1 MB, the content helper to 1.9 MB instead of 2.3 MB, and the manager, which isn't packed, is 8.0 MB instead of 10.0 MB. The programs took 12 minutes to build that way from nothing. The private pdfium closure is the price of using the exact pdfium the PDF tests were recorded with. The programs need nothing newer than `GLIBC_2.28`.
 
 ### Signatures
 
