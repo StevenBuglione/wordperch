@@ -1,5 +1,6 @@
 use workspace_hack as _;
 
+pub mod outside;
 pub mod service;
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};

@@ -217,6 +217,7 @@ fn the_command_looks_for_the_names_the_macros_make() {
         include_str!("../../harness/src/rehearsal.rs"),
         include_str!("../../rust/src/contract/background_music.rs"),
         include_str!("../../rust/src/contract/backup_storage.rs"),
+        include_str!("../../rust/src/contract/facts.rs"),
         include_str!("../../rust/src/contract/reading_assistant.rs"),
     ];
     for (one, source) in SHIPPED.iter().zip(sources) {
