@@ -38,6 +38,14 @@ The program checks the address before it says `ready`: the certificate has to be
 
 The server's own address on the home network keeps working in every case. An address the owner set up themselves is never replaced: the server answers `address_exists` and the program isn't started.
 
+## In the app
+
+**Your server → Secure address**, on the phone. It asks one question, "Who will use this server?", with "Just my devices" chosen. "Family too" first says that anyone on the internet can then reach the sign-in page. One progress bar follows the steps, and **Open Tailscale** opens the link of the step that needs a person. The page keeps looking while the server restarts.
+
+Once the address works, the page shows it, when the sign-in ends and who may connect. Changing that or turning the address off asks first. An address the owner set up is shown and can't be changed there. The row is hidden on a server that has neither.
+
+**Your server** itself warns from 14 days before the sign-in ends, and when the address has stopped working. Both warnings lead to the page. `test/server_address_test.dart` covers all of this. Tablets, the web on a computer and TVs have no design of their own for it yet.
+
 ## What is private and what isn't
 
 - Certificates are public. The name of the server and of the tailnet appear in the public certificate logs. The name is `shelf-` and six random letters, so it doesn't say what runs there.

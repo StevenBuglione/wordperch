@@ -26,6 +26,7 @@ import 'admin/place.dart';
 import 'admin/plugins.dart';
 import 'admin/problems.dart';
 import 'admin/readers.dart';
+import 'admin/server_address.dart';
 import 'admin/server_home.dart';
 import 'admin/settings.dart';
 import 'admin/slots.dart';
@@ -227,6 +228,7 @@ class _OwnerPage extends State<OwnerPage> {
       OwnerPlace.automations => MetadataJobs(api),
       OwnerPlace.customPlugins => CustomPluginsBody(api),
       OwnerPlace.music => OwnerMusic(api, phone ? openPhone : move),
+      OwnerPlace.address => SecureAddress(api),
     };
   }
 

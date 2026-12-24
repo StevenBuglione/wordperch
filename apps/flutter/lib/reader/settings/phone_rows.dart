@@ -428,7 +428,7 @@ class PreferenceIcon extends StatelessWidget {
       'xray' || 'plugins' || 'customPlugins' => 0xff00a5b9,
       'notes' || 'keys' => 0xffe8aa00,
       'notifications' || 'home' || 'problems' => 0xffff3c32,
-      'connections' || 'server' || 'claim' => 0xff34b781,
+      'connections' || 'server' || 'claim' || 'address' => 0xff34b781,
       'devices' || 'readers' => 0xff3979ea,
       _ => 0xff787880,
     });

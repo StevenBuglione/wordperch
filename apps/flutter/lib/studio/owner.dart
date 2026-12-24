@@ -1,5 +1,6 @@
 import '../data/api.dart';
 import 'music/folders.dart';
+import 'sample_address.dart';
 import 'sample_folders.dart';
 import 'sample_market.dart';
 import 'sample_plugins.dart';
@@ -148,6 +149,7 @@ class SampleOwner {
   final folders = SampleFolders();
   final musicFolders = SampleMusicFolders();
   final upkeep = SampleUpkeep();
+  final address = SampleAddress();
   String? _match;
   final _keys = <Json>[];
   static const _agentCode = 'BCDF2345';
@@ -219,6 +221,7 @@ class SampleOwner {
       if (result != null) return result;
     }
     if (upkeep.reply(method, path) case final answer?) return answer;
+    if (address.reply(method, path, input) case final answer?) return answer;
     if (method == 'GET') return _read(path);
     if (path == 'admin/sign-in/groups' && method == 'PUT' && input is List) {
       return _page('admin/sign-in')..['groups'] = input;

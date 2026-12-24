@@ -39,6 +39,7 @@ import 'package:wordperch_playground/reader/passkey_settings.dart';
 import 'package:wordperch_playground/reader/tab_settings.dart';
 import 'package:wordperch_playground/studio/music/replies.dart';
 
+import 'address_pages.dart';
 import 'backup_pages.dart';
 import 'lock.dart';
 import 'music.dart';
@@ -684,6 +685,7 @@ final phonePages = <PhonePage>[
   _server('Server update', '', ['Updates']),
   _server('A backup', 'backups', ['Nightly · 1.2 GB']),
   ...backupPages,
+  ...addressPages,
   _server('Messages', 'feedback'),
   _music('Music on the server', (t) => t.visit(['admin', 'music'])),
   _music('Add a music folder', (t) async {

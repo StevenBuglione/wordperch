@@ -9,6 +9,7 @@ import 'backups.dart';
 import 'common.dart';
 import 'music.dart';
 import 'place.dart';
+import 'server_address.dart';
 import 'server_status.dart';
 import 'server_update.dart';
 
@@ -33,20 +34,33 @@ class _ServerHomeState extends State<ServerHome> with KeepsFresh<ServerHome> {
   Api get api => widget.api;
   ValueChanged<OwnerPlace> get open => widget.open;
   late bool music = OwnerMusic.known(api) ?? false;
+  late bool address = SecureAddress.known(api) ?? false;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_lookForMusic());
+    unawaited(look());
   }
 
   @override
-  Future<void> look() => _lookForMusic();
-
-  Future<void> _lookForMusic() async {
-    final offered = await OwnerMusic.offered(api);
-    if (mounted && offered != music) setState(() => music = offered);
+  Future<void> look() async {
+    final (songs, secure) = await (
+      OwnerMusic.offered(api),
+      SecureAddress.offered(api),
+    ).wait;
+    if (!mounted || (songs, secure) == (music, address)) return;
+    setState(() {
+      music = songs;
+      address = secure;
+    });
   }
+
+  bool _shows(OwnerPlace place) => switch (place) {
+    OwnerPlace.advanced => false,
+    OwnerPlace.music => music,
+    OwnerPlace.address => address,
+    _ => true,
+  };
 
   @override
   Widget build(BuildContext context) => Column(
@@ -57,8 +71,7 @@ class _ServerHomeState extends State<ServerHome> with KeepsFresh<ServerHome> {
         for (final place in OwnerPlace.server)
           if (place == OwnerPlace.backups)
             PlaceRow(place, (_) => BackupsPage.open(context, api))
-          else if (place != OwnerPlace.advanced &&
-              (place != OwnerPlace.music || music))
+          else if (_shows(place))
             PlaceRow(place, open),
         ServerUpdateRow(
           api,

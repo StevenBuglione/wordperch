@@ -1,6 +1,6 @@
 import 'wire_values.dart';
 
-enum ServerFix { backUp, backups, libraries, plugins, update }
+enum ServerFix { backUp, backups, libraries, plugins, update, address }
 
 class ServerAlert {
   const ServerAlert(this.id, this.kind, this.since, this.name, this.fix);
@@ -16,6 +16,7 @@ class ServerAlert {
       'open_libraries' => ServerFix.libraries,
       'open_plugins' => ServerFix.plugins,
       'open_update' => ServerFix.update,
+      'open_address' => ServerFix.address,
       _ => null,
     },
   );
@@ -29,6 +30,8 @@ class ServerAlert {
     'library_silent',
     'approval_waiting',
     'server_update',
+    'address_trouble',
+    'sign_in_ends',
   };
 
   final String id, kind, name;

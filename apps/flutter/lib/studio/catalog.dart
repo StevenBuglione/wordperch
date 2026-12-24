@@ -83,6 +83,7 @@ const scenes = <String, Entry>{
   'adminKeys': ('Administration', 'API keys', ['admin', 'keys']),
   'adminFeedback': ('Administration', 'Feedback', ['admin', 'feedback']),
   'adminSettings': ('Administration', 'Settings', ['admin', 'settings']),
+  'adminAddress': ('Administration', 'Secure address', ['admin', 'address']),
   'adminBackups': ('Administration', 'Backups', ['admin', 'backups']),
   'adminAdvanced': ('Administration', 'Advanced', ['admin', 'advanced']),
   'components': ('Design system', 'Components', []),

@@ -8,6 +8,7 @@ import '../i18n/language.dart';
 import '../settings/fresh.dart';
 import '../settings/phone_rows.dart';
 import '../settings/route.dart';
+import 'address_words.dart';
 import 'agent_program_row.dart';
 import 'backups.dart';
 import 'common.dart';
@@ -107,6 +108,8 @@ class _ServerAlertsState extends State<ServerAlerts>
         widget.open(OwnerPlace.libraries);
       case ServerFix.plugins:
         widget.open(OwnerPlace.plugins);
+      case ServerFix.address:
+        widget.open(OwnerPlace.address);
       case ServerFix.update:
         final data = await widget.api.get(Operation.serverUpdate);
         if (mounted) await showServerUpdate(context, ServerUpdate.from(data));
@@ -191,6 +194,18 @@ _Words _words(ReaderStrings w, ServerAlert alert) => switch (alert.kind) {
     title: w.careApproval(alert.name),
     note: w.careApprovalNote,
   ),
+  'address_trouble' => (
+    title: w.careAddress,
+    note: addressFault(w, alert.name) ?? w.addressFaultStopped,
+  ),
+  'sign_in_ends' => (
+    title: switch (alert.name) {
+      '0' => w.careSignInToday,
+      '1' => w.careSignInTomorrow,
+      final days => w.careSignInEnds(days),
+    },
+    note: w.addressAgainNote,
+  ),
   _ => (title: w.careUpdate(alert.name), note: w.careUpdateNote),
 };
 
@@ -200,6 +215,7 @@ String _fixLabel(ReaderStrings w, ServerFix fix) => switch (fix) {
   ServerFix.libraries => w.careOpenLibrary,
   ServerFix.plugins => w.careOpenPlugins,
   ServerFix.update => w.careOpenUpdate,
+  ServerFix.address => w.careOpenAddress,
 };
 
 class _AlertCard extends StatelessWidget {
@@ -213,7 +229,11 @@ class _AlertCard extends StatelessWidget {
     final w = context.words;
     final tones = ProgramTones(context);
     final words = _words(w, alert);
-    final calm = {'server_update', 'approval_waiting'}.contains(alert.kind);
+    final calm = {
+      'server_update',
+      'approval_waiting',
+      'sign_in_ends',
+    }.contains(alert.kind);
     final since = dateAt(context, alert.since);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
