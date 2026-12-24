@@ -16,7 +16,12 @@ import 'common.dart';
 import 'phone_style.dart';
 
 class AgentEntry extends StatefulWidget {
-  const AgentEntry(this.api, {this.takeCode, required this.approved, super.key});
+  const AgentEntry(
+    this.api, {
+    this.takeCode,
+    required this.approved,
+    super.key,
+  });
   final Api api;
   final String? Function()? takeCode;
   final VoidCallback approved;
@@ -59,8 +64,9 @@ class _AgentEntry extends State<AgentEntry> {
           title: context.words.agentAccessTitle,
           sheet: false,
           reduced: MediaQuery.disableAnimationsOf(context),
-          builder: (_) =>
-              PhoneOwnerStyle(child: AgentApprovalPage(widget.api, agent, code)),
+          builder: (_) => PhoneOwnerStyle(
+            child: AgentApprovalPage(widget.api, agent, code),
+          ),
         ),
       );
       if (decided == null || !mounted) return;
@@ -161,22 +167,30 @@ class _AgentApprovalPage extends State<AgentApprovalPage> {
       PhoneGroup([
         PhoneRow(widget.agent.name_, emphasis: true),
       ], footer: w.agentAccessOnlyIfYours),
-      PhoneGroup([
-        for (final words in [
-          w.agentAccessCanServer,
-          w.agentAccessCanLibraries,
-          w.agentAccessCanPeople,
-          w.agentAccessCanMessages,
-        ])
-          line(words, allowed: true),
-      ], title: w.agentAccessCan, indent: 62),
-      PhoneGroup([
-        for (final words in [
-          w.agentAccessCannotRead,
-          w.agentAccessCannotAdmins,
-        ])
-          line(words, allowed: false),
-      ], title: w.agentAccessCannot, indent: 62),
+      PhoneGroup(
+        [
+          for (final words in [
+            w.agentAccessCanServer,
+            w.agentAccessCanLibraries,
+            w.agentAccessCanPeople,
+            w.agentAccessCanMessages,
+          ])
+            line(words, allowed: true),
+        ],
+        title: w.agentAccessCan,
+        indent: 62,
+      ),
+      PhoneGroup(
+        [
+          for (final words in [
+            w.agentAccessCannotRead,
+            w.agentAccessCannotAdmins,
+          ])
+            line(words, allowed: false),
+        ],
+        title: w.agentAccessCannot,
+        indent: 62,
+      ),
       PhoneGroup([
         PhoneChoice(
           w.agentAccessFor,
@@ -199,7 +213,7 @@ class _AgentApprovalPage extends State<AgentApprovalPage> {
         PhoneRow(
           w.agentAccessRefuse,
           disclosure: false,
-          tint: busy ? tones.secondary : warning,
+          tint: busy ? tones.secondary : Theme.of(context).colorScheme.error,
           onTap: busy ? null : () => decide(allow: false),
         ),
       ]),
