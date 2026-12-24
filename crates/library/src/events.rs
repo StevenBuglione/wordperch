@@ -10,6 +10,16 @@ pub const HIGHLIGHT_CREATED: &str = "highlight.created";
 pub const NOTE_CREATED: &str = "note.created";
 const TEXT_EVENTS: [&str; 2] = [HIGHLIGHT_CREATED, NOTE_CREATED];
 
+pub(crate) fn added<'a>(principal: &'a str, work: &'a str) -> Event<'a> {
+    Event {
+        principal,
+        kind: BOOK_ADDED,
+        subject: work,
+        book: work,
+        data: "{}",
+    }
+}
+
 pub fn emit_to_all(db: &Connection, kind: &str, subject: &str, book: &str, now: i64) -> Result<()> {
     let readers: Vec<String> = db
         .prepare_cached("SELECT DISTINCT principal_id FROM automation WHERE events LIKE ?")?

@@ -1,4 +1,5 @@
 use workspace_hack as _;
+mod adding;
 mod files;
 mod index;
 mod metadata;

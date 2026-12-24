@@ -14,6 +14,7 @@ import 'data/this_device.dart';
 import 'data/web_history.dart';
 import 'data/web_letters.dart';
 import 'data/web_look.dart';
+import 'data/web_opening.dart';
 import 'domain/ai_account.dart';
 import 'domain/setup_plan.dart';
 import 'reader/application.dart';
@@ -122,6 +123,7 @@ Future<void> startReader({Widget Function(Widget)? wrap}) async {
     invitation: invitation,
     wearPage: wearPage,
     systemBlur: systemBlursTop(),
+    opening: WebOpening.find(),
     navigate: (target) => web.window.location.assign(target.toString()),
   );
   runApp(

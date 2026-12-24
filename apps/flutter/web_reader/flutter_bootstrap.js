@@ -1,4 +1,12 @@
+// Flutter's loader asks a small canvas what the browser can draw, then drops it. When the browser cleared that canvas
+// away, often in the middle of the opening, the graphics process stood still for 100 to 200 ms on a busy computer with an
+// NVIDIA card (#386). Held here, it is never cleared away.
+const askCanvas = HTMLCanvasElement.prototype.getContext;
+HTMLCanvasElement.prototype.getContext = function (...kind) {
+  return window.wordperchAsked = askCanvas.apply(this, kind);
+};
 {{flutter_js}}
+HTMLCanvasElement.prototype.getContext = askCanvas;
 {{flutter_build_config}}
 // Flutter puts a range label on its semantics wrapper. Native range
 // inputs need an explicit association for VoiceOver and keyboard users.
@@ -31,7 +39,6 @@ new MutationObserver(changes => {
 // A standalone Home Screen app may omit the Safari version altogether.
 const webKit = navigator.vendor === 'Apple Computer, Inc.' ||
   (/AppleWebKit/.test(navigator.userAgent) && !/(Chrome|Chromium|Edg)\//.test(navigator.userAgent));
-window.wordperchWebKit = webKit;
 function webKitWasm() {
   const version = /Version\/(\d+)\.(\d+)/.exec(navigator.userAgent);
   if (version && (+version[1] < 26 || (+version[1] === 26 && +version[2] < 2))) return false;

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use super::routes::{Assisted, Devices, Keys, Library, Linked, Route, Setup, SignIn};
 use super::table::admits;
 use super::{
-    Api, access, account, address, admin_access, agent_access, agents, ai, ai_accounts, ai_settings, alerts,
+    Api, access, account, adding, address, admin_access, agent_access, agents, ai, ai_accounts, ai_settings, alerts,
     annotations, ask, assistant, automations, backups, books, catalog, compress, copies, covers, detail, diagnostics,
     display, home, jobs, keys, library_setup, limit, marketplace, mcp, metadata, music, new_password, note_pages, oidc,
     opds, owner, plugins, push, readers, reading, reading_apps, script_keys, sessions, setup, setup_progress, sign_in,
@@ -150,6 +150,7 @@ impl<S: Services> Api<S> {
     async fn library(self: &Arc<Self>, request: Request, route: Library) -> Reply {
         match route {
             Library::Readers(route) => built(|| readers::serve(self, request, route)).await,
+            Library::Adding(route) => Ok(built(|| adding::serve(self, request, route)).await),
             Library::Account(route) => built(|| account::serve(self, request, route)).await,
             Library::Catalog(route) => built(|| catalog::serve(self, request, route)).await,
             Library::Annotation(route) => built(|| annotations::serve(self, request, route)).await,

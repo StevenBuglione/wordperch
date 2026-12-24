@@ -11,6 +11,7 @@ import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/diagnostics/reports.dart';
 import '../data/offline/storage.dart' show ownerKey;
+import '../data/page_opening.dart';
 import '../data/reader_account.dart';
 import '../data/system_shelf.dart';
 import '../domain/ai_account.dart';
@@ -18,6 +19,7 @@ import '../domain/device_report.dart' show screenName;
 import '../kit.dart';
 import '../ui/clear_top.dart';
 import '../ui/clock_ink.dart';
+import '../ui/glass_ink.dart';
 import '../ui/ground.dart';
 import '../ui/keyboard_drag.dart';
 import '../ui/page_edge.dart';
@@ -33,13 +35,16 @@ import 'finish_account.dart';
 import 'home_outline.dart';
 import 'i18n/language.dart';
 import 'offline_home.dart';
+import 'opening_curtain.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
+import 'page_arrival.dart';
 import 'pair_screen.dart';
 import 'perch/director.dart';
 import 'perch/farewell.dart';
 import 'perch/ghost.dart';
 import 'perch/look.dart';
 import 'portrait_dock.dart';
+import 'quiet_warm_up.dart';
 import 'session_host.dart';
 import 'setup_page.dart';
 import 'signed_in_check.dart';
@@ -74,7 +79,9 @@ class ReaderApplication extends StatefulWidget {
     this.changeServer,
     this.perch,
     this.browser = kIsWeb,
+    this.opening,
   });
+  final PageOpening? opening;
   final PerchDirector? perch;
   final Api api;
   final String? invitation, signInCode, setupCode;
@@ -122,8 +129,24 @@ class _ReaderApplication extends State<ReaderApplication>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.style?.addListener(_restyle);
+    if (widget.opening case final opening?) {
+      dropInk.led = true;
+      perch
+        ..plain = opening.plain
+        ..meet(() => opening.clock);
+    }
     start = _restore();
   }
+
+  Widget _curtained(Widget child) => switch (widget.opening) {
+    final opening? => OpeningCurtain(
+      opening,
+      carriesOn: () => perch.onStage && perch.waiting,
+      handOver: perch.takeOver,
+      child: QuietWarmUp(opening, child: child),
+    ),
+    _ => child,
+  };
 
   Widget _edged(Color canvas, Widget child) {
     final page = SystemBlur(
@@ -324,7 +347,7 @@ class _ReaderApplication extends State<ReaderApplication>
                       ClockTap(
                         child: DevelopmentMark(
                           widget.api,
-                          child: KeyboardDrag(child!),
+                          child: _curtained(KeyboardDrag(child!)),
                         ),
                       ),
                     ),
@@ -367,6 +390,15 @@ class _ReaderApplication extends State<ReaderApplication>
         : ToneGround(tones.navigationCanvas, child: HomeOutline(shape));
   }
 
+  Widget _arriving(_Start s, WidgetBuilder page) {
+    final library =
+        (s.reader?.libraryAvailable ?? false) &&
+        (widget.style?.settings.welcomed ?? true);
+    final toHome = library && link.key == 'home' && s.offline == null;
+    final shown = Builder(builder: page);
+    return toHome ? shown : Arrived(library: library, child: shown);
+  }
+
   Widget _screen(double safeBottom, EdgeInsets? phoneInsets) {
     final phone = phoneInsets != null;
     Widget inside(Widget page, {required bool kept}) => SafeArea(
@@ -388,122 +420,125 @@ class _ReaderApplication extends State<ReaderApplication>
         kept: !phone,
         Pending(
           start,
-          (s) => Builder(
-            builder: (context) {
-              if (s.offline case final saved?) {
-                return OfflineHome(widget.api.server, saved, reset);
-              }
-              if (!widget.api.isDisplay) {
-                final route = generation == 0
-                    ? widget.startPath
-                    : const <String>[];
-                final ownerPath = route.firstOrNull == 'admin';
-                final setup =
-                    route.firstOrNull == 'setup' ||
-                    (s.entrance?.resumeSetup == true &&
-                        !setupLater &&
-                        phoneSetup(context, access)) ||
-                    s.entrance?.form == AccessForm.claim;
-                if (setup ||
-                    (ownerPath &&
-                        s.reader == null &&
-                        s.entrance?.admin != true)) {
-                  routes.root(ReaderLocation.setup);
-                  perch.step = null;
-                  return SetupPage(
-                    access,
-                    reading: s.reader != null,
-                    code: generation == 0 ? widget.setupCode : null,
-                    begun: generation == 0 && widget.setupBegun,
-                    changeServer: widget.changeServer,
-                    later: postponeSetup,
-                    done: reset,
-                    openAdmin: () => showPage<void>(
-                      context,
-                      OwnerPage(access, reader: s.reader != null),
-                      location: ReaderLocation.admin,
-                    ),
-                  );
-                }
-                if (ownerPath) {
-                  routes.root(ReaderLocation(route, 'Administration'));
-                  return OwnerPage(
-                    access,
-                    reader: s.reader != null,
-                    initial: route.elementAtOrNull(1),
-                  );
-                }
-              }
-              if (s.reader case final reader?) {
-                perch.leave();
-                if (!reader.libraryAvailable && !widget.api.isDisplay) {
-                  entered = true;
-                  _watch(reader);
-                  return _finishing(reader, EmptyLibrary(access, reader));
-                }
-                final style = StyleScope.of(context);
-                if (!widget.api.isDisplay &&
-                    style != null &&
-                    !style.settings.welcomed) {
-                  return Welcome(reader.name);
-                }
-                entered = true;
-                _watch(reader);
-                final workspace = Builder(
-                  builder: (context) => MediaQuery(
-                    data: MediaQuery.of(
-                      context,
-                    ).copyWith(viewInsets: phoneInsets),
-                    child: ApprovalWatch(
-                      widget.api,
-                      child: Workspace(
-                        access,
-                        reader,
-                        reset,
-                        safeBottom: safeBottom,
-                        initial: link,
-                        takeHandoff: widget.browser ? widget.takeHandoff : null,
-                        takePair: widget.browser ? widget.takePair : null,
-                        takeAgent: widget.browser ? widget.takeAgent : null,
-                      ),
-                    ),
+          (s) => _arriving(s, (context) {
+            if (s.offline case final saved?) {
+              return OfflineHome(widget.api.server, saved, reset);
+            }
+            if (!widget.api.isDisplay) {
+              final route = generation == 0
+                  ? widget.startPath
+                  : const <String>[];
+              final ownerPath = route.firstOrNull == 'admin';
+              final setup =
+                  route.firstOrNull == 'setup' ||
+                  (s.entrance?.resumeSetup == true &&
+                      !setupLater &&
+                      phoneSetup(context, access)) ||
+                  s.entrance?.form == AccessForm.claim;
+              if (setup ||
+                  (ownerPath &&
+                      s.reader == null &&
+                      s.entrance?.admin != true)) {
+                routes.root(ReaderLocation.setup);
+                perch.step = null;
+                return SetupPage(
+                  access,
+                  reading: s.reader != null,
+                  code: generation == 0 ? widget.setupCode : null,
+                  begun: generation == 0 && widget.setupBegun,
+                  changeServer: widget.changeServer,
+                  later: postponeSetup,
+                  done: reset,
+                  openAdmin: () => showPage<void>(
+                    context,
+                    OwnerPage(access, reader: s.reader != null),
+                    location: ReaderLocation.admin,
                   ),
                 );
-                return inside(
-                  widget.api.isDisplay
-                      ? workspace
-                      : _finishing(reader, workspace),
-                  kept: phone,
+              }
+              if (ownerPath) {
+                routes.root(ReaderLocation(route, 'Administration'));
+                return OwnerPage(
+                  access,
+                  reader: s.reader != null,
+                  initial: route.elementAtOrNull(1),
                 );
               }
-              if (widget.api.isDisplay) {
-                return PairScreen(widget.api, reset, widget.changeServer);
+            }
+            if (s.reader case final reader?) {
+              perch.leave();
+              if (!reader.libraryAvailable && !widget.api.isDisplay) {
+                entered = true;
+                _watch(reader);
+                return _finishing(reader, EmptyLibrary(access, reader));
               }
-              routes.root(
-                link.key == 'home' ? ReaderLocation.signIn : link.public,
+              final style = StyleScope.of(context);
+              if (!widget.api.isDisplay &&
+                  style != null &&
+                  !style.settings.welcomed) {
+                return Welcome(reader.name);
+              }
+              entered = true;
+              _watch(reader);
+              final workspace = Builder(
+                builder: (context) => MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(viewInsets: phoneInsets),
+                  child: ApprovalWatch(
+                    widget.api,
+                    child: Workspace(
+                      access,
+                      reader,
+                      reset,
+                      safeBottom: safeBottom,
+                      initial: link,
+                      takeHandoff: widget.browser ? widget.takeHandoff : null,
+                      takePair: widget.browser ? widget.takePair : null,
+                      takeAgent: widget.browser ? widget.takeAgent : null,
+                    ),
+                  ),
+                ),
               );
-              return AccessPage(
-                access,
-                s.entrance!,
-                reset,
-                perch: perch,
-                invitation: generation == 0 ? widget.invitation : null,
-                navigate: widget.navigate,
-                changeServer: widget.changeServer,
-                resumeSetup: s.entrance!.resumeSetup
-                    ? () {
-                        setupLater = false;
-                        reset();
-                      }
-                    : null,
+              return inside(
+                widget.api.isDisplay
+                    ? workspace
+                    : _finishing(reader, workspace),
+                kept: phone,
               );
-            },
-          ),
+            }
+            if (widget.api.isDisplay) {
+              return PairScreen(widget.api, reset, widget.changeServer);
+            }
+            routes.root(
+              link.key == 'home' ? ReaderLocation.signIn : link.public,
+            );
+            return AccessPage(
+              access,
+              s.entrance!,
+              reset,
+              perch: perch,
+              invitation: generation == 0 ? widget.invitation : null,
+              navigate: widget.navigate,
+              changeServer: widget.changeServer,
+              resumeSetup: s.entrance!.resumeSetup
+                  ? () {
+                      setupLater = false;
+                      reset();
+                    }
+                  : null,
+            );
+          }),
           waiting: perch.onStage && perchSignIn(context)
               ? PerchWaiting(perch)
               : _opening(),
-          retry: reset,
-          alternative: widget.changeServer,
+          failure: (error) => Arrived(
+            child: Notice(
+              humanError(error),
+              retry: reset,
+              alternative: widget.changeServer,
+            ),
+          ),
         ),
       ),
     );

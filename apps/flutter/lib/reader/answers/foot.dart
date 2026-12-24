@@ -10,8 +10,8 @@ import '../../ui/glass_menu.dart';
 import '../../ui/haptics.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
-import '../components.dart';
 import '../composer/desk.dart';
+import '../composer/notice_room.dart';
 import '../i18n/language.dart';
 import 'doors.dart';
 import 'keep.dart';
@@ -138,7 +138,7 @@ class AnswerFoot extends StatelessWidget {
     await Clipboard.setData(
       ClipboardData(text: copiedAnswer(context.words, body, sources)),
     );
-    if (context.mounted) toast(context, context.words.composerCopied);
+    if (context.mounted) tellAt(desk, context, context.words.composerCopied);
   }
 
   @override

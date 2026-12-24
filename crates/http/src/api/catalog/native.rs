@@ -2,15 +2,15 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use wordperch_accounts_api::{reader::Reader as _, upstream::Upstream as _};
-use wordperch_folders_api::{Folders as _, Job, NATIVE, NativeProvider as _};
+use wordperch_folders_api::{Files, Folders as _, NATIVE, NativeProvider as _, adding::Adding as _};
 use wordperch_kavita_api::client::Adapt as _;
 use wordperch_library_api::catalog::sync::{Finish, Sync as _};
 use wordperch_library_provider_api::LibrarySection;
-use wordperch_store::{Error, Result, now, now_millis};
+use wordperch_store::{Error, Result, Store, now, now_millis};
 use zeroize::Zeroizing;
 
 use super::{Api, Reader, Services, Stop, Upstream};
-use crate::api::access::granted;
+use crate::api::access::{Asking, granted};
 
 #[derive(Debug)]
 struct Cached<P> {
@@ -52,40 +52,14 @@ pub(super) async fn open<S: Services>(
                 if !S::AccountsReader::still_current(db, &grant, NATIVE, now())? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                let mut sections = S::Folders::sections(db)?;
-                let ids = sections.iter().map(|s| s.id.clone()).collect::<Vec<_>>();
-                let granted = granted::<S>(db, p, asking.as_deref())?;
-                let allowed = S::AccountsUpstream::scoped_sections(granted.libraries.as_deref(), NATIVE, &ids);
-                sections.retain(|s| allowed.contains(&s.id));
-                Ok((sections, granted.download))
+                allowed::<S>(db, p, asking.as_deref())
             })?;
-            if let Some(hit) = held.iter().find(|hit| hit.principal == *p && hit.sections == sections) {
-                return Ok((hit.snapshot.clone(), sections, can_download));
-            }
-            let snapshot = store.write(|tx| -> Result<_> {
-                let snapshot = S::FolderProvider::open(
-                    tx,
-                    state.store()?,
-                    state.config.state.join("library-files"),
-                    p,
-                    &sections,
-                )?;
-                project::<S>(tx, &snapshot, p, &sections)?;
-                Ok(snapshot)
-            })?;
-            held.retain(|hit| hit.principal != *p);
-            if held.len() >= 4 {
-                held.remove(0);
-            }
-            held.push(Cached {
-                principal: p.clone(),
-                sections: sections.clone(),
-                snapshot: snapshot.clone(),
-            });
+            let snapshot = listed(&state, store, &mut held, p, &sections)?;
             Ok((snapshot, sections, can_download))
         })
         .await?;
     Ok(Upstream {
+        missed: Vec::new(),
         source: reader.clone(),
         others: Vec::new(),
         kavita: S::KavitaClient::local(snapshot),
@@ -94,6 +68,77 @@ pub(super) async fn open<S: Services>(
         can_download,
         age: None,
     })
+}
+
+fn allowed<S: Services>(
+    db: &rusqlite::Connection,
+    principal: &str,
+    asking: Option<&Asking>,
+) -> Result<(Vec<LibrarySection>, bool)> {
+    let mut sections = S::Folders::sections(db)?;
+    let ids = sections.iter().map(|s| s.id.clone()).collect::<Vec<_>>();
+    let granted = granted::<S>(db, principal, asking)?;
+    let allowed = S::AccountsUpstream::scoped_sections(granted.libraries.as_deref(), NATIVE, &ids);
+    sections.retain(|s| allowed.contains(&s.id));
+    sections.extend(S::Adding::own_sections(db, principal)?);
+    Ok((sections, granted.download))
+}
+
+pub(in crate::api) fn sections<S: Services>(db: &rusqlite::Connection, principal: &str) -> Result<Vec<LibrarySection>> {
+    Ok(allowed::<S>(db, principal, None)?.0)
+}
+
+fn listed<S: Services>(
+    api: &Api<S>,
+    store: &Store,
+    held: &mut Vec<Cached<S::FolderProvider>>,
+    principal: &str,
+    sections: &[LibrarySection],
+) -> Result<S::FolderProvider> {
+    if let Some(hit) = held
+        .iter()
+        .find(|hit| hit.principal == *principal && hit.sections == sections)
+    {
+        return Ok(hit.snapshot.clone());
+    }
+    let snapshot = store.write(|tx| -> Result<_> {
+        let snapshot = S::FolderProvider::open(tx, api.store()?, api.library_files(), principal, sections)?;
+        project::<S>(tx, &snapshot, principal, sections)?;
+        Ok(snapshot)
+    })?;
+    held.retain(|hit| hit.principal != *principal);
+    if held.len() >= 4 {
+        held.remove(0);
+    }
+    held.push(Cached {
+        principal: principal.to_owned(),
+        sections: sections.to_vec(),
+        snapshot: snapshot.clone(),
+    });
+    Ok(snapshot)
+}
+
+pub(in crate::api) async fn list<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<()> {
+    let (state, person) = (Arc::clone(api), principal.to_owned());
+    api.db(move |store| {
+        let mut held = state
+            .folders
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let sections = store.read(|db| sections::<S>(db, &person))?;
+        listed(&state, store, &mut held, &person, &sections).map(drop)
+    })
+    .await
+}
+
+impl<S: Services> Api<S> {
+    pub(in crate::api) fn library_files(&self) -> Files {
+        Files {
+            root: self.config.state.join("library-files"),
+            originals: self.prepare.dirs.originals(),
+        }
+    }
 }
 
 fn project<S: Services>(
@@ -150,19 +195,9 @@ async fn scan<S: Services>(api: &Arc<Api<S>>) -> Duration {
         return delay;
     };
     for section in sections {
-        let root = api.config.state.join("library-files");
+        let files = api.library_files();
         let result = api
-            .db(move |store| {
-                S::Folders::scan(
-                    store,
-                    Job {
-                        root: &root,
-                        connection: &section.id,
-                    },
-                    256,
-                    now(),
-                )
-            })
+            .db(move |store| S::Folders::scan(store, files.job(&section.id), 256, now()))
             .await;
         if let Ok(report) = result {
             if report.remaining > 0 {

@@ -14,6 +14,7 @@ pub(super) fn unavailable() -> Stop {
 
 impl<S: Services> Api<S> {
     pub(super) async fn serves_books(&self) -> bool {
+        use wordperch_accounts_api::household::Household as _;
         use wordperch_library_api::members::Members as _;
         if self.serves_library().await {
             return true;
@@ -21,8 +22,14 @@ impl<S: Services> Api<S> {
         let Ok(store) = self.store() else { return false };
         tokio::task::spawn_blocking(move || {
             store
-                .read(|db| Ok::<_, Error>(S::LibraryMembers::libraries(db, false)?))
-                .is_ok_and(|list| list.libraries.iter().any(|l| !l.first && l.state != "disabled"))
+                .read(|db| {
+                    let connected = S::LibraryMembers::libraries(db, false)?
+                        .libraries
+                        .iter()
+                        .any(|library| !library.first && library.state != "disabled");
+                    Ok::<_, Error>(connected || S::AccountsHousehold::progress(db)?.readers > 0)
+                })
+                .unwrap_or(false)
         })
         .await
         .unwrap_or(false)

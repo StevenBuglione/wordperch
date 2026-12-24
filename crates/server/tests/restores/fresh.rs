@@ -58,7 +58,7 @@ impl Server {
         self.sql("DELETE FROM server_setting WHERE name LIKE 'plugins.%'");
     }
 
-    fn signs_in(&self, name: &str) -> String {
+    pub(crate) fn signs_in(&self, name: &str) -> String {
         let account = json!({"username": name, "password": PASSWORD});
         let reply = self.ask("POST", "auth/wordperch", None, Some(&account));
         assert_eq!(reply.status, 200, "{}", reply.body);

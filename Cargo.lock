@@ -6833,6 +6833,7 @@ name = "wordperch-folders-api"
 version = "0.0.0"
 dependencies = [
  "serde",
+ "serde_json",
  "wordperch-core",
  "wordperch-library-provider-api",
  "workspace-hack",

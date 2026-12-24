@@ -1,0 +1,106 @@
+use std::collections::HashSet;
+use std::path::Path;
+
+use rusqlite::Connection;
+use wordperch_folders_api::Metadata;
+use wordperch_folders_api::adding::{
+    Added, Adding, Announcement, At, Audience, Check, Details, Edit, Forgotten, Library, Part, Places, Reason, There,
+};
+use wordperch_library_provider_api::LibrarySection;
+use wordperch_store::{Result, Sqlite, Store};
+
+use super::{check, details, files, items, library, tidy};
+use crate::Folders;
+
+impl Adding<Sqlite> for Folders {
+    #[inline]
+    fn announce(
+        db: &Connection,
+        at: At<'_>,
+        file: Announcement<'_>,
+        there: Option<&There>,
+        free: u64,
+    ) -> Result<Added> {
+        items::announce(db, at, file, there, free)
+    }
+    #[inline]
+    fn items(db: &Connection, at: At<'_>) -> Result<Vec<Added>> {
+        items::items(db, at)
+    }
+    #[inline]
+    fn item(db: &Connection, at: At<'_>, id: &str) -> Result<Added> {
+        items::item(db, at, id)
+    }
+    #[inline]
+    fn receive(store: &Store, at: At<'_>, id: &str, part: Part<'_>, free: u64) -> Result<Added> {
+        items::receive(store, at, id, part, free)
+    }
+    #[inline]
+    fn waiting(db: &Connection) -> Result<Vec<(String, String)>> {
+        items::waiting(db)
+    }
+    #[inline]
+    fn check(store: &Store, at: At<'_>, id: &str, how: &Check<'_, Sqlite>) -> Result<Added> {
+        check::run(store, at, id, how)
+    }
+    #[inline]
+    fn give_up(db: &Connection, at: At<'_>, id: &str, reason: Reason) -> Result<()> {
+        items::fail(db, at, id, reason)
+    }
+    #[inline]
+    fn there(db: &Connection, sections: &[String], digest: &str) -> Result<Option<String>> {
+        library::there(db, sections, digest)
+    }
+    #[inline]
+    fn show_to(db: &Connection, at: At<'_>, id: &str, audience: Audience, how: &Library<'_, Sqlite>) -> Result<()> {
+        library::show_to(db, at, id, audience, how)
+    }
+    #[inline]
+    fn remove(db: &Connection, at: At<'_>, id: &str) -> Result<()> {
+        tidy::remove(db, at, id)
+    }
+    #[inline]
+    fn library(db: &Connection, owner: Option<&str>) -> Result<Option<String>> {
+        library::library(db, owner)
+    }
+    #[inline]
+    fn open_library(db: &Connection, connection: &str, owner: Option<&str>) -> Result<()> {
+        library::open_library(db, connection, owner)
+    }
+    #[inline]
+    fn own_sections(db: &Connection, reader: &str) -> Result<Vec<LibrarySection>> {
+        library::own_sections(db, reader)
+    }
+    #[inline]
+    fn forget(db: &Connection, reader: &str, now: i64) -> Result<Option<Forgotten>> {
+        tidy::forget(db, reader, now)
+    }
+    #[inline]
+    fn kept(db: &Connection) -> Result<HashSet<String>> {
+        tidy::kept(db)
+    }
+    #[inline]
+    fn tidy(store: &Store, places: &Places, now: i64) -> Result<usize> {
+        tidy::run(store, places, now)
+    }
+    #[inline]
+    fn details(db: &Connection, entry: &str) -> Result<Details> {
+        details::details(db, entry)
+    }
+    #[inline]
+    fn metadata(db: &Connection, entry: &str) -> Result<Option<Metadata>> {
+        details::metadata(db, entry)
+    }
+    #[inline]
+    fn edit(db: &Connection, edit: Edit<'_>) -> Result<()> {
+        details::edit(db, edit)
+    }
+    #[inline]
+    fn take_back(db: &Connection, entry: &str, field: &str, now: i64) -> Result<()> {
+        details::take_back(db, entry, field, now)
+    }
+    #[inline]
+    fn free(folder: &Path) -> Result<u64> {
+        files::free(folder)
+    }
+}

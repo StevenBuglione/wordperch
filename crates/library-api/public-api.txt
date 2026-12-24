@@ -66,6 +66,7 @@ catalog::states::trait States< D : Db >::fn section_words (db : & D :: Conn , ed
 catalog::states::trait States< D : Db >::fn series_changed_at (db : & D :: Conn , connection : & str , series : & str) -> Result < Option < String > , D :: Error >
 catalog::states::trait States< D : Db >::fn started < S : std :: hash :: BuildHasher > (states : & HashMap < String , BookState , S > , order : & [String]) -> Vec < String >
 catalog::states::trait States< D : Db >::fn summaries (db : & D :: Conn , principal : & str , books : & [String]) -> Result < HashMap < String , Summary > , D :: Error >
+catalog::sync::# [derive (Debug , Clone , Copy , PartialEq , Eq , PartialOrd , Ord , Serialize)] # [serde (rename_all = "lowercase")] pub enum Arriving { Loading , Slow , Failed , }
 catalog::sync::# [derive (Debug , Clone , Copy)] pub struct Finish < 'a > { pub principal : & 'a str , pub connection : & 'a str , pub generation : i64 , pub restricted : bool , pub libraries : & 'a [String] , }
 catalog::sync::# [derive (Debug , Clone , PartialEq , Eq)] pub struct SyncState { pub started_at : i64 , pub finished_at : Option < i64 > , pub series_total : i64 , pub series_done : i64 , pub failure : Option < String > , pub limit : Option < AgeLimit > , }
 catalog::sync::impl SyncState::fn running (& self) -> bool
@@ -107,10 +108,13 @@ contract::shelves::fn an_offline_grant_lasts_until_revoked_or_stale < D , L > (d
 copies::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Copy { pub id : String , pub work : String , pub series : String , pub chapter : String , pub connection : String , }
 copies::trait Copies< D : Db >
 copies::trait Copies< D : Db >::fn all (db : & D :: Conn , connection : & str) -> Result < Vec < Copy > , D :: Error >
+copies::trait Copies< D : Db >::fn alone (db : & D :: Conn , connection : & str , chapter : & str) -> Result < bool , D :: Error >
 copies::trait Copies< D : Db >::fn candidates (db : & D :: Conn , work : & str , principal : & str , edition : Option < & str >) -> Result < Vec < Copy > , D :: Error >
 copies::trait Copies< D : Db >::fn find_or_create (db : & D :: Conn , connection : & str , series : & str , chapter : & str , now : i64 , identified : impl FnOnce () -> Result < Option < String > , D :: Error > ,) -> Result < Copy , D :: Failure >
 copies::trait Copies< D : Db >::fn first_of (db : & D :: Conn , connection : & str , series : & str) -> Result < Option < Copy > , D :: Error >
+copies::trait Copies< D : Db >::fn listed (db : & D :: Conn , connection : & str , chapter : & str) -> Result < Option < (String , String) > , D :: Error >
 copies::trait Copies< D : Db >::fn of (db : & D :: Conn , connection : & str , work : & str) -> Result < Option < Copy > , D :: Error >
+copies::trait Copies< D : Db >::fn open_to_all (db : & D :: Conn , book : & str) -> Result < Option < String > , D :: Error >
 events::# [derive (Debug , Clone , Copy)] pub struct Event < 'a > { pub principal : & 'a str , pub kind : & 'a str , pub subject : & 'a str , pub book : & 'a str , pub data : & 'a str , }
 events::const BOOK_FINISHED: & str
 events::const CHAPTER_COMPLETED: & str
@@ -167,7 +171,7 @@ home::cinema::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct
 home::cinema::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Passage { pub text : String , pub chapter : Option < i32 > , }
 home::cinema::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Shelf { pub id : & 'static str , pub title : String , pub why : Option < String > , pub theme : Option < String > , pub accent : Option < String > , pub lead : bool , pub books : Vec < Book > , }
 home::cinema::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Summary { pub edition : String , pub author : Option < String > , pub href : Option < String > , pub percent : i32 , pub checkpoint : bool , pub position : Position , pub recency : i64 , pub offset : i32 , pub saved_at : i64 , }
-home::cinema::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Home { pub device_name : Option < String > , pub reader_name : String , pub can_read : bool , pub featured : Option < Book > , pub books : Vec < Book > , pub notes : Vec < Entry > , pub presentation : Option < () > , pub reading : Vec < Book > , pub up_next : Vec < Book > , pub catch_up : Vec < CatchUp > , pub passage : Option < Passage > , pub shelves : Vec < Shelf > , pub library_offline : bool , pub no_library : bool , }
+home::cinema::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Home { pub device_name : Option < String > , pub reader_name : String , pub can_read : bool , pub featured : Option < Book > , pub books : Vec < Book > , pub notes : Vec < Entry > , pub presentation : Option < () > , pub reading : Vec < Book > , pub up_next : Vec < Book > , pub catch_up : Vec < CatchUp > , pub passage : Option < Passage > , pub shelves : Vec < Shelf > , pub library_offline : bool , pub no_library : bool , # [serde (skip_serializing_if = "Option::is_none")] pub arriving : Option < Arriving > , # [serde (skip_serializing_if = "Vec::is_empty")] pub arriving_from : Vec < String > , }
 home::cinema::impl Book::fn at (self , href : String , at : & Position) -> Self
 home::cinema::impl Book::fn cinema (id : & str , title : & str , library : & str , summary : Option < & Summary > , cover_path : String) -> Self
 home::cinema::trait Cinema< D : Db >
@@ -247,6 +251,7 @@ members::impl AdminLibraries::fn books (& self) -> Option < i64 >
 members::trait Members< D : Db >
 members::trait Members< D : Db >::fn change (db : & D :: Conn , id : & str , enabled : Option < bool > , reader_accounts : Option < bool > , now : i64 ,) -> Result < () , D :: Failure >
 members::trait Members< D : Db >::fn connect (db : & D :: Conn , name : & str , location : & str , provider : & str , installation : Option < & str > , now : i64 ,) -> Result < String , D :: Failure >
+members::trait Members< D : Db >::fn drop_private (db : & D :: Conn , id : & str) -> Result < () , D :: Failure >
 members::trait Members< D : Db >::fn libraries (db : & D :: Conn , served : bool) -> Result < AdminLibraries , D :: Error >
 members::trait Members< D : Db >::fn names (db : & D :: Conn) -> Result < Vec < (String , String) > , D :: Error >
 members::trait Members< D : Db >::fn order (db : & D :: Conn , ids : & [String] , now : i64) -> Result < () , D :: Failure >
@@ -289,7 +294,7 @@ notes::trait Notes< D : Db >
 notes::trait Notes< D : Db >::fn book_of (db : & D :: Conn , note : & str) -> Result < String , D :: Failure >
 notes::trait Notes< D : Db >::fn change (db : & D :: Conn , principal : & str , id : & str , body : & str , now : i64 , expected : Option < i32 > ,) -> Result < Note , D :: Failure >
 notes::trait Notes< D : Db >::fn chapter (db : & D :: Conn , edition : & str , href : & str) -> Result < Option < i32 > , D :: Error >
-notes::trait Notes< D : Db >::fn delete (db : & D :: Conn , principal : & str , id : & str) -> Result < () , D :: Failure >
+notes::trait Notes< D : Db >::fn delete (db : & D :: Conn , principal : & str , id : & str , expected : Option < i32 >) -> Result < () , D :: Failure >
 notes::trait Notes< D : Db >::fn discard_draft (db : & D :: Conn , principal : & str , id : & str) -> Result < () , D :: Error >
 notes::trait Notes< D : Db >::fn drafts (db : & D :: Conn , principal : & str) -> Result < Vec < Draft > , D :: Error >
 notes::trait Notes< D : Db >::fn edition_for (db : & D :: Conn , principal : & str , book : & str) -> Result < Option < String > , D :: Error >

@@ -9,7 +9,7 @@ use flate2::write::GzEncoder;
 use super::account::Mine;
 use super::routes::{Assisted, Library, Route};
 use super::support::is_json;
-use super::{account, ai, annotations, assistant, books, catalog, detail, edition, home, prepare, reading};
+use super::{account, adding, ai, annotations, assistant, books, catalog, detail, edition, home, prepare, reading};
 
 const SMALLEST: u64 = 1_400;
 const INLINE: usize = 64 * 1024;
@@ -79,6 +79,7 @@ const fn shown(route: &Library) -> bool {
                     | edition::Route::Section(_)
             )
         ),
+        Library::Adding(route) => matches!(route, adding::Route::List),
         Library::Readers(_)
         | Library::Cover(_)
         | Library::Owner(_)

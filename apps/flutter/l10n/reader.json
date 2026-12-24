@@ -6127,6 +6127,30 @@
     "en": "Turn on %1$s voice",
     "es": "Activar la voz de %1$s"
   },
+  "libraryLoadingBooks": {
+    "en": "Loading your books",
+    "es": "Cargando tus libros"
+  },
+  "libraryLoadingBooksNote": {
+    "en": "They’ll show up here by themselves.",
+    "es": "Aparecerán aquí solos."
+  },
+  "librarySlow": {
+    "en": "Your library is slow to answer",
+    "es": "Tu biblioteca tarda en responder"
+  },
+  "librarySlowNote": {
+    "en": "Your books will show up here once it answers.",
+    "es": "Tus libros aparecerán aquí cuando responda."
+  },
+  "libraryBooksFailed": {
+    "en": "Your books didn’t load",
+    "es": "Tus libros no se cargaron"
+  },
+  "libraryBooksFailedNote": {
+    "en": "Try again, or ask the person who runs your server.",
+    "es": "Inténtalo de nuevo o pregunta a quien administra tu servidor."
+  },
   "marketTurnOffTitle": {
     "en": "Turn off %1$s?",
     "es": "¿Desactivar %1$s?"
@@ -6227,85 +6251,33 @@
     "en": "Live voice through your own service needs its plugin. The address and key are kept.",
     "es": "La voz en directo con tu propio servicio necesita su complemento. La dirección y la clave se conservan."
   },
-  "agentAccessTitle": {
-    "en": "Let an AI agent in",
-    "es": "Dejar entrar a un agente de IA"
+  "libraryLoadingFrom": {
+    "en": "Loading books from %1$s",
+    "es": "Cargando libros de %1$s"
   },
-  "agentAccessEnterCode": {
-    "en": "An agent on another computer can look after this server for a while. Enter the code it shows you.",
-    "es": "Un agente en otro ordenador puede cuidar de este servidor durante un tiempo. Escribe el código que te muestra."
+  "librarySlowOne": {
+    "en": "%1$s is slow to answer",
+    "es": "%1$s tarda en responder"
   },
-  "agentAccessCode": {
-    "en": "Code from the agent",
-    "es": "Código del agente"
+  "librarySlowTwo": {
+    "en": "%1$s and %2$s are slow to answer",
+    "es": "%1$s y %2$s tardan en responder"
   },
-  "agentAccessContinue": {
-    "en": "Continue",
-    "es": "Continuar"
+  "librarySlowSome": {
+    "en": "Some libraries are slow to answer",
+    "es": "Algunas bibliotecas tardan en responder"
   },
-  "agentAccessNoneWaiting": {
-    "en": "No agent is waiting with that code. Ask it for a new one.",
-    "es": "Ningún agente espera con ese código. Pídele uno nuevo."
+  "librarySlowSomeNote": {
+    "en": "Your books will show up here once they answer.",
+    "es": "Tus libros aparecerán aquí cuando respondan."
   },
-  "agentAccessAllowed": {
-    "en": "%1$s can look after your server.",
-    "es": "%1$s puede cuidar de tu servidor."
+  "libraryFailedFrom": {
+    "en": "Books from %1$s didn’t load",
+    "es": "Los libros de %1$s no se cargaron"
   },
-  "agentAccessOnlyIfYours": {
-    "en": "Let it in only if you started this agent yourself.",
-    "es": "Déjalo entrar solo si has iniciado tú este agente."
-  },
-  "agentAccessCan": {
-    "en": "It can",
-    "es": "Puede"
-  },
-  "agentAccessCannot": {
-    "en": "It can’t",
-    "es": "No puede"
-  },
-  "agentAccessCanServer": {
-    "en": "Check your server, change its settings and make backups",
-    "es": "Revisar tu servidor, cambiar sus ajustes y hacer copias de seguridad"
-  },
-  "agentAccessCanLibraries": {
-    "en": "Change your libraries and the home page",
-    "es": "Cambiar tus bibliotecas y la página de inicio"
-  },
-  "agentAccessCanPeople": {
-    "en": "See who reads here and change what they may do",
-    "es": "Ver quién lee aquí y cambiar lo que puede hacer"
-  },
-  "agentAccessCanMessages": {
-    "en": "Read and answer messages people send you",
-    "es": "Leer y responder los mensajes que te envían"
-  },
-  "agentAccessCannotRead": {
-    "en": "Open anyone’s books, notes or chats",
-    "es": "Abrir los libros, las notas o los chats de nadie"
-  },
-  "agentAccessCannotAdmins": {
-    "en": "Make keys or change who is an admin",
-    "es": "Crear claves o cambiar quién es administrador"
-  },
-  "agentAccessFor": {
-    "en": "For",
-    "es": "Durante"
-  },
-  "agentAccess_7Days": {
-    "en": "7 days",
-    "es": "7 días"
-  },
-  "agentAccessEnds": {
-    "en": "Its access ends on %1$s. You can remove it sooner under API keys.",
-    "es": "Su acceso termina el %1$s. Puedes quitarlo antes en Claves de API."
-  },
-  "agentAccessAllow": {
-    "en": "Let it in",
-    "es": "Dejar entrar"
-  },
-  "agentAccessRefuse": {
-    "en": "Don’t let it in",
-    "es": "No dejar entrar"
+  "libraryFailedSome": {
+    "en": "Some of your books didn’t load",
+    "es": "Algunos de tus libros no se cargaron"
   },
   "readerThemesSettings": {
     "en": "Themes & Settings",
@@ -6626,5 +6598,85 @@
   "composerShorter": {
     "en": "Less room",
     "es": "Menos espacio"
+  },
+  "agentAccessTitle": {
+    "en": "Let an AI agent in",
+    "es": "Dejar entrar a un agente de IA"
+  },
+  "agentAccessEnterCode": {
+    "en": "An agent on another computer can look after this server for a while. Enter the code it shows you.",
+    "es": "Un agente en otro ordenador puede cuidar de este servidor durante un tiempo. Escribe el código que te muestra."
+  },
+  "agentAccessCode": {
+    "en": "Code from the agent",
+    "es": "Código del agente"
+  },
+  "agentAccessContinue": {
+    "en": "Continue",
+    "es": "Continuar"
+  },
+  "agentAccessNoneWaiting": {
+    "en": "No agent is waiting with that code. Ask it for a new one.",
+    "es": "Ningún agente espera con ese código. Pídele uno nuevo."
+  },
+  "agentAccessAllowed": {
+    "en": "%1$s can look after your server.",
+    "es": "%1$s puede cuidar de tu servidor."
+  },
+  "agentAccessOnlyIfYours": {
+    "en": "Let it in only if you started this agent yourself.",
+    "es": "Déjalo entrar solo si has iniciado tú este agente."
+  },
+  "agentAccessCan": {
+    "en": "It can",
+    "es": "Puede"
+  },
+  "agentAccessCannot": {
+    "en": "It can’t",
+    "es": "No puede"
+  },
+  "agentAccessCanServer": {
+    "en": "Check your server, change its settings and make backups",
+    "es": "Revisar tu servidor, cambiar sus ajustes y hacer copias de seguridad"
+  },
+  "agentAccessCanLibraries": {
+    "en": "Change your libraries and the home page",
+    "es": "Cambiar tus bibliotecas y la página de inicio"
+  },
+  "agentAccessCanPeople": {
+    "en": "See who reads here and change what they may do",
+    "es": "Ver quién lee aquí y cambiar lo que puede hacer"
+  },
+  "agentAccessCanMessages": {
+    "en": "Read and answer messages people send you",
+    "es": "Leer y responder los mensajes que te envían"
+  },
+  "agentAccessCannotRead": {
+    "en": "Open anyone’s books, notes or chats",
+    "es": "Abrir los libros, las notas o los chats de nadie"
+  },
+  "agentAccessCannotAdmins": {
+    "en": "Make keys or change who is an admin",
+    "es": "Crear claves o cambiar quién es administrador"
+  },
+  "agentAccessFor": {
+    "en": "For",
+    "es": "Durante"
+  },
+  "agentAccess_7Days": {
+    "en": "7 days",
+    "es": "7 días"
+  },
+  "agentAccessEnds": {
+    "en": "Its access ends on %1$s. You can remove it sooner under API keys.",
+    "es": "Su acceso termina el %1$s. Puedes quitarlo antes en Claves de API."
+  },
+  "agentAccessAllow": {
+    "en": "Let it in",
+    "es": "Dejar entrar"
+  },
+  "agentAccessRefuse": {
+    "en": "Don’t let it in",
+    "es": "No dejar entrar"
   }
 }

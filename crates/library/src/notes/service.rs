@@ -23,8 +23,8 @@ impl wordperch_library_api::notes::Notes<Sqlite> for crate::Library {
     }
 
     #[inline]
-    fn delete(db: &Connection, principal: &str, id: &str) -> Result<()> {
-        super::delete(db, principal, id)
+    fn delete(db: &Connection, principal: &str, id: &str, expected: Option<i32>) -> Result<()> {
+        super::delete(db, principal, id, expected)
     }
 
     #[inline]

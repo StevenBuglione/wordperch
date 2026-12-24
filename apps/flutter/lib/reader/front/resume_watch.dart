@@ -1,6 +1,7 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../ui/top_row.dart';
 import '../library_session.dart';
 import '../portrait_dock.dart';
 
@@ -77,13 +78,14 @@ class _ResumeWatchState extends State<ResumeWatch> {
       return false;
     }
     final middle = box.localToGlobal(box.size.center(Offset.zero)).dy;
-    final view = MediaQuery.of(context);
+    final view = MediaQueryData.fromView(View.of(context));
+    final top = view.viewPadding.top + TopRow.least;
     final edge = before ? 0 : ResumeWatch.slack;
     final floor =
         view.size.height -
         PortraitDock.floor(view.viewPadding.bottom) -
         PortraitDock.tabs;
-    return middle > view.viewPadding.top + edge && middle < floor - edge;
+    return middle > top + edge && middle < floor - edge;
   }
 
   void _tell() {

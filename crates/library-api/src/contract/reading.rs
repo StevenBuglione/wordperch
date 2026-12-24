@@ -209,10 +209,27 @@ where
     assert_eq!((one, edition.as_str()), (note.clone(), EDITION));
     assert!(held("one as another reader", <L as Notes<D>>::one(db, OTHER, &note.id))?.is_none());
     assert_eq!(held("book of", <L as Notes<D>>::book_of(db, &note.id))?, BOOK);
-    held("delete", <L as Notes<D>>::delete(db, READER, &quiet.id))?;
+    refused(
+        "delete a changed note",
+        <L as Notes<D>>::delete(db, READER, &quiet.id, Some(quiet.revision + 1)),
+        "note_changed",
+    )?;
+    assert_eq!(
+        held("book of a kept note", <L as Notes<D>>::book_of(db, &quiet.id))?,
+        BOOK
+    );
+    held(
+        "delete",
+        <L as Notes<D>>::delete(db, READER, &quiet.id, Some(quiet.revision)),
+    )?;
+    refused(
+        "delete a gone note by revision",
+        <L as Notes<D>>::delete(db, READER, &quiet.id, Some(quiet.revision)),
+        "note_not_found",
+    )?;
     refused(
         "delete again",
-        <L as Notes<D>>::delete(db, READER, &quiet.id),
+        <L as Notes<D>>::delete(db, READER, &quiet.id, None),
         "note_not_found",
     )?;
     refused(
