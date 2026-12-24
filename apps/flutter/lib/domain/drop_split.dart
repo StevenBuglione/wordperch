@@ -41,5 +41,5 @@ abstract final class DropSplit {
     return Rect.fromLTWH(left, drop.center.dy - tag / 2, wide, tag);
   }
 
-  static double named(double out) => ((out - .62) / .38).clamp(0.0, 1.0);
+  static double named(double out) => ((out - .82) / .18).clamp(0.0, 1.0);
 }

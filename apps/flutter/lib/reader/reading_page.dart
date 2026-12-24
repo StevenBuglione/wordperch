@@ -1121,6 +1121,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           minimize: widget.minimize == null ? null : minimize,
           transferred: () => transferred,
           ready: (now) => setState(() => listener = now),
+          tapped: () => controls ? hide() : reveal(),
         ),
       );
     }

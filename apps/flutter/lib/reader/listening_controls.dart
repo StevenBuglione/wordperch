@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/phone_transport.dart';
+import '../ui/wp_glyph.dart';
 import 'corners/gives_way.dart';
 import 'i18n/language.dart';
 import 'listen_controller.dart';
@@ -82,7 +83,7 @@ class ListeningControls extends StatelessWidget {
               child: Center(
                 child: AnimatedSwitcher(
                   duration: fast,
-                  child: Icon(
+                  child: WpGlyph(
                     icon,
                     key: ValueKey(icon),
                     size: play ? 54 : 42,
@@ -170,7 +171,7 @@ class ListeningControls extends StatelessWidget {
           ?bookmark,
           SizedBox.square(
             dimension: 44,
-            child: Icon(
+            child: WpGlyph(
               Icons.more_horiz,
               size: 23,
               color: ink.withValues(alpha: 2 * expanded - 1),
@@ -325,7 +326,7 @@ class ListeningControls extends StatelessWidget {
                     else
                       SizedBox.square(
                         dimension: 44,
-                        child: Icon(
+                        child: WpGlyph(
                           Icons.format_list_bulleted_rounded,
                           color: ink,
                         ),
