@@ -23,6 +23,7 @@ class BookFact {
 }
 
 const byYou = 'Changed by you';
+const bySomeone = 'Changed in WordPerch';
 const openLibrary = 'From Open Library';
 const county = 'From County Libraries';
 const inFile = 'From the file';
@@ -118,6 +119,17 @@ const connectedFacts = BookFacts(
     BookFact('Language', 'English', _fromKavita),
     BookFact('Kind', 'Literary fiction', openLibrary),
   ],
+  library: 'Kavita',
+);
+
+final connectedToReader = BookFacts(
+  blueRoom,
+  _fromKavita,
+  [
+    const BookFact('Title', 'The Blue Room', bySomeone),
+    ...connectedFacts.main.skip(1),
+  ],
+  connectedFacts.more,
   library: 'Kavita',
 );
 
