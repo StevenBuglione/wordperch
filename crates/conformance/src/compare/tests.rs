@@ -279,3 +279,115 @@ fn only_a_waiting_or_running_backup_is_masked() {
         open_backup(&listed("failed", 1)).body
     );
 }
+
+const PERIOD: u64 = 60;
+
+fn counted(limit: u64, replies: &[(u64, u64)]) -> Vec<Exchange> {
+    let reply = |(remaining, reset): &(u64, u64)| {
+        let numbers = [limit, *remaining, *reset].map(|n| n.to_string());
+        let mut e = exchange(&[
+            ("x-ratelimit-limit", &numbers[0]),
+            ("x-ratelimit-remaining", &numbers[1]),
+            ("x-ratelimit-reset", &numbers[2]),
+        ]);
+        e.target = "/api/v2/pairings".into();
+        e
+    };
+    replies.iter().map(reply).collect()
+}
+
+fn told(a: &[Exchange], b: &[Exchange]) -> Vec<String> {
+    let one_way = exchanges(a, b, &mut ids(), &mut ids());
+    let other_way = exchanges(b, a, &mut ids(), &mut ids());
+    assert_eq!(one_way.len(), other_way.len(), "{one_way:?} {other_way:?}");
+    one_way.into_iter().map(|difference| difference.what).collect()
+}
+
+#[test]
+fn a_window_that_ends_on_one_server_only_is_no_difference() {
+    let stays = counted(
+        180,
+        &[
+            (118, 1000),
+            (117, 1000),
+            (116, 1000),
+            (115, 1000),
+            (179, 1090),
+            (178, 1090),
+        ],
+    );
+    let ends = counted(
+        180,
+        &[
+            (118, 990),
+            (179, 1050),
+            (178, 1050),
+            (177, 1050),
+            (176, 1050),
+            (175, 1050),
+        ],
+    );
+    let found = told(&stays, &ends);
+    assert!(found.is_empty(), "{found:?}");
+    let next = counted(
+        180,
+        &[
+            (118, 990),
+            (179, 1050),
+            (178, 1050),
+            (177, 1050),
+            (179, 1110),
+            (178, 1110),
+        ],
+    );
+    let found = told(&stays, &next);
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
+fn a_real_change_in_what_is_left_is_still_found() {
+    let kept = counted(180, &[(118, 1000), (117, 1000), (116, 1000)]);
+    for (why, changed) in [
+        (
+            "another count in the first window",
+            counted(180, &[(117, 1000), (116, 1000), (115, 1000)]),
+        ),
+        (
+            "a request that costs two",
+            counted(180, &[(118, 1000), (116, 1000), (115, 1000)]),
+        ),
+        (
+            "one that costs two in a new window",
+            counted(180, &[(118, 990), (179, 990 + PERIOD), (177, 990 + PERIOD)]),
+        ),
+        (
+            "one that costs nothing",
+            counted(180, &[(118, 990), (179, 990 + PERIOD), (179, 990 + PERIOD)]),
+        ),
+        (
+            "a new window that isn't full",
+            counted(180, &[(118, 990), (150, 990 + PERIOD), (149, 990 + PERIOD)]),
+        ),
+        (
+            "a window that ends early",
+            counted(180, &[(118, 990), (179, 990 + PERIOD / 2), (178, 990 + PERIOD / 2)]),
+        ),
+    ] {
+        assert!(!told(&kept, &changed).is_empty(), "{why}");
+    }
+    let both_new = counted(180, &[(118, 1000), (179, 1000 + PERIOD)]);
+    let half_new = counted(180, &[(118, 1000), (90, 1000 + PERIOD)]);
+    assert!(
+        !told(&both_new, &half_new).is_empty(),
+        "a full window beside a half one"
+    );
+}
+
+#[test]
+fn another_limit_is_found_in_any_window() {
+    let kept = counted(180, &[(118, 1000), (117, 1000)]);
+    let raised = counted(200, &[(118, 990), (199, 990 + PERIOD)]);
+    let found = told(&kept, &raised);
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert!(found.iter().all(|what| what.contains("x-ratelimit-limit")), "{found:?}");
+}
