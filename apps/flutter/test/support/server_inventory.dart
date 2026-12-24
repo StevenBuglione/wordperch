@@ -42,10 +42,12 @@ class ServerScenario {
     this.path = const ['admin'],
     this.state = 'owner',
     this.inside = const [],
+    this.store = false,
   });
   final String name, state;
   final Map<String, Object> replies;
   final List<String> path, inside;
+  final bool store;
 
   ServerScenario within(List<String> pages) =>
       ServerScenario(name, replies, path: path, state: state, inside: pages);
@@ -61,6 +63,7 @@ class ServerScenario {
       screen: const Size(402, 3200),
       state: state,
       path: path,
+      store: store,
       replies: {
         ...replies,
         '*': (http.BaseRequest request) {
@@ -101,22 +104,25 @@ class ServerScenario {
           SemanticsAction.tap,
         );
         await tour.settle();
-        actions[name] = (calls: [...calls], opens: _title(tour));
+        actions[name] = (calls: [...calls], opens: _plain(_title(tour)));
       });
     }
     return PageInventory(facts, actions);
   }
 
-  static String _plain(String label) => label.trim().replaceFirst(
-    RegExp(r'(?<=First noticed: ).*'),
-    'a date and time',
+  static final _moment = RegExp(
+    r'(?:Today|Yesterday|[A-Z][a-z]{2} \d{1,2}(?:, \d{4})?), '
+    r'\d{1,2}:\d{2}\s[AP]M',
   );
+
+  static String _plain(String label) =>
+      label.trim().replaceAll(_moment, 'a date and time');
 
   static String _title(PhoneTour tour) {
     for (final element in find.byType(SettingsHeading).evaluate()) {
-      if (ModalRoute.of(element)?.isCurrent ?? false) {
-        return (element.widget as SettingsHeading).title;
-      }
+      final title = (element.widget as SettingsHeading).title;
+      if (title.isEmpty) continue;
+      if (ModalRoute.of(element)?.isCurrent ?? false) return title;
     }
     for (final element in find.byType(Semantics).evaluate()) {
       final said = (element.widget as Semantics).properties;
@@ -143,7 +149,8 @@ Map<String, SemanticsNode> tappables(WidgetTester tester) {
     final data = node.getSemanticsData();
     if (data.hasAction(SemanticsAction.tap)) {
       final name = '${data.label}\n${data.tooltip}'.trim().split('\n').first;
-      if (name.isNotEmpty) found.putIfAbsent(name, () => node);
+      final plain = ServerScenario._plain(name);
+      if (plain.isNotEmpty) found.putIfAbsent(plain, () => node);
     }
     node.visitChildren((child) {
       look(child);

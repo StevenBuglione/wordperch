@@ -679,5 +679,865 @@
         "opens": "Role"
       }
     }
+  },
+  "Backups: nine nights": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Backups",
+      "Copies elsewhere",
+      "Copy backups to storage",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "Last backup",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "Saved backups",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Copy backups to storage": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: one by hand": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Backups",
+      "Copies elsewhere",
+      "Copy backups to storage",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "Last backup",
+      "Made by you · 900 KB",
+      "Restore from storage",
+      "Saved backups",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Copy backups to storage": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: before a restore": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Backups",
+      "Before a restore · 900 KB",
+      "Copies elsewhere",
+      "Copy backups to storage",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "No backup yet",
+      "Restore from storage",
+      "Saved backups",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "Your server makes the first one by itself. You can also start it now.",
+      "a date and time"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Copy backups to storage": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: none yet": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Backups",
+      "Copies elsewhere",
+      "Copy backups to storage",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "No backup yet",
+      "Restore from storage",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "Your server makes the first one by itself. You can also start it now."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Copy backups to storage": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      }
+    }
+  },
+  "Backups: none, and none at night": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Back up now to keep a copy of everyone’s books, notes and reading places.",
+      "Backups",
+      "Copies elsewhere",
+      "Copy backups to storage",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "Nightly backups are turned off on this server.",
+      "No backup yet",
+      "Restore from storage"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Copy backups to storage": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      }
+    }
+  },
+  "Backups: the last one failed": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Backups",
+      "Copies elsewhere",
+      "Copy backups to storage",
+      "Free some space on your server.",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "Last backup",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "Saved backups",
+      "The last backup didn’t finish",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Copy backups to storage": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: waiting to start": {
+    "facts": [
+      "Back",
+      "Backup is about to start",
+      "Backups",
+      "Copies elsewhere",
+      "Copy backups to storage",
+      "Everyone can keep reading. You can leave this page.",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "Last backup",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "Saved backups",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Copy backups to storage": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: making one": {
+    "facts": [
+      "Back",
+      "Backing up",
+      "Backups",
+      "Copies elsewhere",
+      "Copy backups to storage",
+      "Everyone can keep reading. You can leave this page.",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "Last backup",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "Saved backups",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Copy backups to storage": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: a restore that failed": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Backups",
+      "Copies elsewhere",
+      "Copy backups to storage",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "Last backup",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "Saved backups",
+      "The backup wasn’t restored",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "Your server still has what it had before. Nothing was lost. Try the backup before it.",
+      "a date and time"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Copy backups to storage": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: Backup copies": {
+    "facts": [
+      "Back",
+      "Back up and copy now",
+      "Backups",
+      "Copies elsewhere",
+      "Each backup is encrypted, then copied here. Only your recovery key opens the copies.",
+      "Last backup",
+      "Last copy",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "Saved backups",
+      "Storage",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time",
+      "home-backups"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up and copy now": {
+        "calls": [
+          "POST /api/v2/admin/backup-storage/copy"
+        ],
+        "opens": "Backups"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "Storage": {
+        "calls": [],
+        "opens": "Storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: Sending a backup copy": {
+    "facts": [
+      "Back",
+      "Back up and copy now",
+      "Backups",
+      "Copies elsewhere",
+      "Each backup is encrypted, then copied here. Only your recovery key opens the copies.",
+      "Everyone can keep reading. You can leave this page.",
+      "Last backup",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "Saved backups",
+      "Sending a copy",
+      "Storage",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time",
+      "home-backups"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up and copy now": {
+        "calls": [
+          "POST /api/v2/admin/backup-storage/copy"
+        ],
+        "opens": "Backups"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "Storage": {
+        "calls": [],
+        "opens": "Storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: Backup copies that fail": {
+    "facts": [
+      "Back",
+      "Back up and copy now",
+      "Backups",
+      "Copies elsewhere",
+      "Each backup is encrypted, then copied here. Only your recovery key opens the copies.",
+      "Last backup",
+      "Last copy",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "Saved backups",
+      "Storage",
+      "The last copy didn’t get there",
+      "The storage refused the key. Check it, and that it may write, read and delete in this bucket. If it worked before, the storage may be full. WordPerch tries again every hour.",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time",
+      "home-backups"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up and copy now": {
+        "calls": [
+          "POST /api/v2/admin/backup-storage/copy"
+        ],
+        "opens": "Backups"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "Storage": {
+        "calls": [],
+        "opens": "Storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: Backup copies with the plugin off": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Backups",
+      "Copies elsewhere",
+      "Each backup is encrypted, then copied here. Only your recovery key opens the copies.",
+      "Last backup",
+      "Last copy",
+      "New backups aren’t being copied. The copies already made stay where they are. Tap to turn it on.",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "S3 storage is turned off",
+      "Saved backups",
+      "Storage",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time",
+      "home-backups"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Install S3 storage first"
+      },
+      "S3 storage is turned off": {
+        "calls": [],
+        "opens": "Install S3 storage first"
+      },
+      "Storage": {
+        "calls": [],
+        "opens": "Storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: Backup copies after a restore": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Backups",
+      "Backups aren’t being copied to storage",
+      "Copies elsewhere",
+      "If this server breaks or gets lost, its backups go with it. WordPerch can send an encrypted copy of each one to S3 storage you rent or run.",
+      "Last backup",
+      "Nightly · 1.2 GB",
+      "Restore from storage",
+      "Saved backups",
+      "Set up copying again",
+      "This server was restored from a backup, and no backup holds your storage’s address and keys. If you used copying before, set it up again.",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "Set up copying again": {
+        "calls": [],
+        "opens": "Copy backups to storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Backups: Backup copies not confirmed": {
+    "facts": [
+      "Back",
+      "Back up now",
+      "Backups",
+      "Copies elsewhere",
+      "Each backup is encrypted, then copied here. Only your recovery key opens the copies.",
+      "Finish setting up copies",
+      "Last backup",
+      "Nightly · 1.2 GB",
+      "Nothing is copied until you confirm your recovery key.",
+      "Restore from storage",
+      "Saved backups",
+      "Storage",
+      "Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.",
+      "a date and time",
+      "home-backups"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Back up now": {
+        "calls": [
+          "POST /api/v2/admin/jobs/backup"
+        ],
+        "opens": "Backups"
+      },
+      "Finish setting up copies": {
+        "calls": [],
+        "opens": "Confirm your recovery key"
+      },
+      "Restore from storage": {
+        "calls": [],
+        "opens": "Restore from storage"
+      },
+      "Storage": {
+        "calls": [],
+        "opens": "Storage"
+      },
+      "a date and time": {
+        "calls": [],
+        "opens": "a date and time"
+      }
+    }
+  },
+  "Plugins: as they come": {
+    "facts": [
+      "3 available",
+      "AI",
+      "Ask about your books with your Claude plan",
+      "Back",
+      "ChatGPT",
+      "Claude",
+      "Get",
+      "Get, Claude",
+      "Get, S3 storage",
+      "Get, Stump",
+      "Get, Your own voice service",
+      "Installed",
+      "Kavita",
+      "Keeps encrypted copies of your backups away from home",
+      "Libraries",
+      "More",
+      "Music files",
+      "Open Library",
+      "OpenRouter / API keys",
+      "Plugin updates",
+      "Plugins",
+      "Read the books on your Stump server",
+      "S3 storage",
+      "Stump",
+      "Talk about your books through a voice server you choose",
+      "To add one from a file or another source, open Advanced, then Custom plugins.",
+      "Update",
+      "Update, ChatGPT",
+      "Update, OpenRouter / API keys",
+      "Voices",
+      "Your own voice service"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "ChatGPT": {
+        "calls": [],
+        "opens": "ChatGPT"
+      },
+      "Claude": {
+        "calls": [],
+        "opens": "Claude"
+      },
+      "Get, Claude": {
+        "calls": [],
+        "opens": "Claude"
+      },
+      "Get, S3 storage": {
+        "calls": [],
+        "opens": "S3 storage"
+      },
+      "Get, Stump": {
+        "calls": [],
+        "opens": "Stump"
+      },
+      "Get, Your own voice service": {
+        "calls": [],
+        "opens": "Your own voice service"
+      },
+      "Kavita": {
+        "calls": [],
+        "opens": "Kavita"
+      },
+      "Music files": {
+        "calls": [],
+        "opens": "Music files"
+      },
+      "Open Library": {
+        "calls": [],
+        "opens": "Open Library"
+      },
+      "OpenRouter / API keys": {
+        "calls": [],
+        "opens": "OpenRouter / API keys"
+      },
+      "Plugin updates": {
+        "calls": [],
+        "opens": "Plugin updates"
+      },
+      "S3 storage": {
+        "calls": [],
+        "opens": "S3 storage"
+      },
+      "Stump": {
+        "calls": [],
+        "opens": "Stump"
+      },
+      "Update, ChatGPT": {
+        "calls": [],
+        "opens": "ChatGPT"
+      },
+      "Update, OpenRouter / API keys": {
+        "calls": [],
+        "opens": "OpenRouter / API keys"
+      },
+      "Your own voice service": {
+        "calls": [],
+        "opens": "Your own voice service"
+      }
+    }
+  },
+  "Plugins: after a restore": {
+    "facts": [
+      "3 available",
+      "Back",
+      "Get",
+      "Get, Kavita",
+      "Home Lab",
+      "It isn’t on this server now. Its settings are still here.",
+      "Kavita",
+      "On before, not on this server now",
+      "Plugin updates",
+      "Plugins",
+      "This copy of WordPerch doesn’t include it. Add its file under Custom plugins. Its settings are still here.",
+      "To add one from a file or another source, open Advanced, then Custom plugins."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Get, Kavita": {
+        "calls": [],
+        "opens": "Kavita"
+      },
+      "Home Lab": {
+        "calls": [],
+        "opens": "Home Lab"
+      },
+      "Kavita": {
+        "calls": [],
+        "opens": "Kavita"
+      },
+      "Plugin updates": {
+        "calls": [],
+        "opens": "Plugin updates"
+      }
+    }
+  },
+  "Plugins: one waits": {
+    "facts": [
+      "3 available",
+      "Back",
+      "Installed",
+      "Needs your OK",
+      "Open Library",
+      "Plugin updates",
+      "Plugins",
+      "Review",
+      "Review, Open Library",
+      "To add one from a file or another source, open Advanced, then Custom plugins."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Open Library": {
+        "calls": [],
+        "opens": "Open Library"
+      },
+      "Plugin updates": {
+        "calls": [],
+        "opens": "Plugin updates"
+      },
+      "Review, Open Library": {
+        "calls": [],
+        "opens": "Open Library"
+      }
+    }
+  },
+  "Plugins: one has a newer version": {
+    "facts": [
+      "3 available",
+      "Back",
+      "Installed",
+      "Kavita",
+      "Plugin updates",
+      "Plugins",
+      "To add one from a file or another source, open Advanced, then Custom plugins.",
+      "Update",
+      "Update, Kavita"
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Kavita": {
+        "calls": [],
+        "opens": "Kavita"
+      },
+      "Plugin updates": {
+        "calls": [],
+        "opens": "Plugin updates"
+      },
+      "Update, Kavita": {
+        "calls": [],
+        "opens": "Kavita"
+      }
+    }
+  },
+  "Plugins: from a store": {
+    "facts": [
+      "Back",
+      "ChatGPT",
+      "Installed",
+      "Kavita",
+      "Music files",
+      "Open Library",
+      "Open in browser",
+      "OpenRouter / API keys",
+      "Plugins",
+      "Update available",
+      "You add plugins on your server’s web page."
+    ],
+    "actions": {
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "ChatGPT": {
+        "calls": [],
+        "opens": "ChatGPT"
+      },
+      "Kavita": {
+        "calls": [],
+        "opens": "Kavita"
+      },
+      "Music files": {
+        "calls": [],
+        "opens": "Music files"
+      },
+      "Open Library": {
+        "calls": [],
+        "opens": "Open Library"
+      },
+      "Open in browser": {
+        "calls": [],
+        "opens": "Plugins"
+      },
+      "OpenRouter / API keys": {
+        "calls": [],
+        "opens": "OpenRouter / API keys"
+      }
+    }
   }
 }
