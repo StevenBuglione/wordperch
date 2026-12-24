@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';
 import '../data/api.dart';
+import '../data/api/models.g.dart' show HomeHighlight;
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/system_shelf.dart';
@@ -977,6 +978,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           : null,
       resume: displayOf(context).couch ? resume : null,
       listen: (book) => read(book, null, null, true),
+      passage: (mark) => unawaited(openMark(mark)),
       listeningBook: listening.visibleItem?.book.id,
     ),
     Destination.library => LibraryTab(
@@ -1078,6 +1080,21 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             )
           : notebookViews(context),
   };
+
+  Future<void> openMark(HomeHighlight mark) async {
+    try {
+      final book = await session.catalog.book(mark.bookId);
+      if (!mounted) return;
+      switch (mark.href) {
+        case final href?:
+          visitPassage(book, href, mark.quote);
+        case null:
+          open(book);
+      }
+    } on ApiFailure catch (failure) {
+      if (mounted) toast(context, humanError(failure));
+    }
+  }
 
   void visitPassage(CatalogBook book, String href, String? quote) => unawaited(
     read(

@@ -20,6 +20,7 @@ import 'library_sections.dart';
 import 'parts.dart';
 import 'reading_button.dart';
 import 'reading_length.dart';
+import 'search_group_books.dart';
 import 'seated_cover.dart';
 
 class SearchFound extends StatefulWidget {
@@ -109,9 +110,16 @@ class _SearchFoundState extends State<SearchFound> {
     final shown = all || books.length <= _few + 1 ? books : books.take(_few);
     final others = books.isNotEmpty || series.isNotEmpty || authors.isNotEmpty;
     return [
-      if (promoted != null)
-        _BestGroup(widget.session, promoted, () => widget.group(promoted))
-      else if (best != null)
+      if (promoted != null) ...[
+        _BestGroup(widget.session, promoted, () => widget.group(promoted)),
+        FoundGroupBooks(
+          widget.session,
+          promoted,
+          widget.open,
+          () => widget.group(promoted),
+          key: ValueKey((promoted.type, promoted.id)),
+        ),
+      ] else if (best != null)
         _BestBook(widget.session, best, widget.open),
       if (others) ...[
         gap(34),
@@ -124,7 +132,10 @@ class _SearchFoundState extends State<SearchFound> {
             last: book == books.last && series.isEmpty && authors.isEmpty,
           ),
         if (shown.length < books.length)
-          _More(books.length, () => setState(() => all = true)),
+          MoreFound(
+            words.studyShowAll(books.length),
+            () => setState(() => all = true),
+          ),
         for (final one in series)
           _SeriesFound(widget.session, one, () => widget.group(one)),
         for (final one in authors)
@@ -324,37 +335,6 @@ class _SeriesFound extends StatelessWidget {
               WpGlyph(Icons.chevron_right, size: 16, color: quiet(context)),
             ],
           ),
-        ),
-      ),
-      radius: UiCorner.cell,
-      grow: false,
-    );
-  }
-}
-
-class _More extends StatelessWidget {
-  const _More(this.count, this.run);
-  final int count;
-  final VoidCallback run;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = context.words.studyShowAll(count);
-    return Press(
-      label,
-      run,
-      Container(
-        width: double.infinity,
-        constraints: const BoxConstraints(minHeight: 48),
-        padding: const EdgeInsets.symmetric(
-          horizontal: UiEdge.page,
-          vertical: 10,
-        ),
-        child: text(
-          label,
-          PhoneText.body.size,
-          color: Tones.of(context).accent,
-          tracking: -.3,
         ),
       ),
       radius: UiCorner.cell,

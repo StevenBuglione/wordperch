@@ -307,9 +307,6 @@
     <string name="options_note_order_chapter">Chapter</string>
 
     <!-- Your reading: statistics, streak, pace and history -->
-    <string name="options_time_minutes">%1$d min</string>
-    <string name="options_time_hours">%1$s h</string>
-    <string name="options_time_hours_minutes">%1$d h %2$d min</string>
     <string name="options_today">Today</string>
     <string name="options_yesterday">Yesterday</string>
     <string name="options_streak_none">No streak yet</string>
