@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:material_ui/material_ui.dart';
 
@@ -191,7 +193,17 @@ class _FillPainter extends CustomPainter {
 }
 
 class MenuChoice extends StatefulWidget {
-  const MenuChoice(this.name, this.run, {required this.child, super.key});
+  const MenuChoice(
+    this.name,
+    this.run, {
+    required this.child,
+    this.slides = true,
+    this.rests,
+    super.key,
+  });
+  static const rest = Duration(milliseconds: 600);
+  final bool slides;
+  final VoidCallback? rests;
   final String name;
   final VoidCallback run;
   final Widget child;
@@ -241,9 +253,9 @@ class MenuChoiceState extends State<MenuChoice> {
       widget.name,
       widget.run,
       SlideRow(
-        run: widget.run,
+        run: widget.slides ? widget.run : () {},
         builder: (_, {required under}) =>
-            _Under(this, under: under, child: widget.child),
+            _Under(this, under: under && widget.slides, child: widget.child),
       ),
       pointerFeedback: false,
       radius: MenuLook.round,
@@ -262,11 +274,23 @@ class _Under extends StatefulWidget {
 }
 
 class _UnderState extends State<_Under> {
+  Timer? _rests;
+
+  @override
+  void dispose() {
+    _rests?.cancel();
+    super.dispose();
+  }
+
   @override
   void didUpdateWidget(_Under old) {
     super.didUpdateWidget(old);
     if (old.under == widget.under) return;
+    _rests?.cancel();
     if (widget.under) {
+      if (widget.row.widget.rests case final rests?) {
+        _rests = Timer(MenuChoice.rest, rests);
+      }
       widget.row._all?.hold(widget.row);
     } else {
       widget.row._all?.letGo(widget.row);

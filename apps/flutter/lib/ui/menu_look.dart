@@ -16,9 +16,9 @@ class MenuLook {
   static const width = 250.0, widest = 346.0, inset = 10.0;
   static const row = 42.0, tiles = 58.0, gap = 22.0, rule = 14.0;
   static const words = 17.0, small = 13.0, value = 15.0;
-  static const mark = 23.0, tile = 26.0, tick = 18.0, arrow = 16.0;
+  static const mark = 23.0, tile = 26.0, tick = 18.0, arrow = 17.0;
   static const markStart = 9.0, markRoom = 45.0;
-  static const bare = 18.0, end = 14.0;
+  static const bare = 18.0, end = 14.0, arrowEnd = 12.0;
   static const round = 21.0;
 
   bool get large => grown > 1.3;

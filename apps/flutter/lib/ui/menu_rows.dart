@@ -14,6 +14,8 @@ class MenuRows<T> extends StatelessWidget {
     this.top = const [],
     this.inside,
     this.back,
+    this.enter,
+    this.turned,
     this.heading,
     super.key,
   });
@@ -22,6 +24,8 @@ class MenuRows<T> extends StatelessWidget {
   final ValueChanged<GlassMenuItem<T>> choose;
   final GlassMenuItem<T>? inside;
   final VoidCallback? back;
+  final void Function(GlassMenuItem<T> item, BuildContext row)? enter;
+  final Animation<double>? turned;
   final String? heading;
 
   @override
@@ -44,11 +48,15 @@ class MenuRows<T> extends StatelessWidget {
             MenuChoice(
               MaterialLocalizations.of(context).backButtonTooltip,
               back!,
+              slides: false,
               child: _Line(
                 look,
                 parent.label,
-                icon: Icons.chevron_left,
+                icon: parent.icon,
+                symbol: parent.symbol,
                 bold: true,
+                opens: true,
+                turned: turned,
               ),
             ),
             _Rule(look),
@@ -89,18 +97,27 @@ class MenuRows<T> extends StatelessWidget {
 
   Widget _row(MenuLook look, GlassMenuItem<T> item) => Semantics(
     checked: item.checked,
-    child: MenuChoice(
-      [item.label, ?item.detail].join(', '),
-      () => choose(item),
-      child: _Line(
-        look,
-        item.label,
-        icon: item.icon,
-        symbol: item.symbol,
-        detail: item.detail,
-        red: item.destructive,
-        ticked: item.checked ?? false,
-        opens: item.submenu != null,
+    child: Builder(
+      builder: (row) => MenuChoice(
+        [item.label, ?item.detail].join(', '),
+        () => switch (enter) {
+          final enter? when item.submenu != null => enter(item, row),
+          _ => choose(item),
+        },
+        rests: switch (enter) {
+          final enter? when item.submenu != null => () => enter(item, row),
+          _ => null,
+        },
+        child: _Line(
+          look,
+          item.label,
+          icon: item.icon,
+          symbol: item.symbol,
+          detail: item.detail,
+          red: item.destructive,
+          ticked: item.checked ?? false,
+          opens: item.submenu != null,
+        ),
       ),
     ),
   );
@@ -141,7 +158,9 @@ class _Line extends StatelessWidget {
     this.red = false,
     this.ticked = false,
     this.opens = false,
+    this.turned,
   });
+  final Animation<double>? turned;
   final MenuLook look;
   final String label;
   final IconData? icon;
@@ -168,10 +187,10 @@ class _Line extends StatelessWidget {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: MenuLook.row),
       child: Padding(
-        padding: const EdgeInsetsDirectional.only(
+        padding: EdgeInsetsDirectional.only(
           top: 9,
           bottom: 9,
-          end: MenuLook.end,
+          end: opens ? MenuLook.arrowEnd : MenuLook.end,
         ),
         child: Row(
           children: [
@@ -211,10 +230,14 @@ class _Line extends StatelessWidget {
             if (opens || ticked)
               Padding(
                 padding: const EdgeInsetsDirectional.only(start: 6),
-                child: MenuMark(
-                  ticked ? Icons.check : Icons.chevron_right,
-                  size: (ticked ? MenuLook.tick : MenuLook.arrow) * side,
-                  color: quiet,
+                child: _Turning(
+                  turned,
+                  child: MenuMark(
+                    ticked ? Icons.check : Icons.chevron_right,
+                    size: (ticked ? MenuLook.tick : MenuLook.arrow) * side,
+                    color: opens ? ink : quiet,
+                    strong: opens,
+                  ),
                 ),
               ),
           ],
@@ -222,6 +245,26 @@ class _Line extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Turning extends StatelessWidget {
+  const _Turning(this.by, {required this.child});
+  final Animation<double>? by;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => switch (by) {
+    final by? => RotationTransition(
+      turns: by.drive(
+        Tween(
+          begin: 0,
+          end: Directionality.of(context) == TextDirection.rtl ? -.25 : .25,
+        ),
+      ),
+      child: child,
+    ),
+    null => child,
+  };
 }
 
 class _Rule extends StatelessWidget {
