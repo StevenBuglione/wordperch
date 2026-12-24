@@ -187,10 +187,10 @@ class _Line extends StatelessWidget {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: MenuLook.row),
       child: Padding(
-        padding: const EdgeInsetsDirectional.only(
+        padding: EdgeInsetsDirectional.only(
           top: 9,
           bottom: 9,
-          end: MenuLook.end,
+          end: opens ? MenuLook.arrowEnd : MenuLook.end,
         ),
         child: Row(
           children: [
@@ -235,7 +235,8 @@ class _Line extends StatelessWidget {
                   child: MenuMark(
                     ticked ? Icons.check : Icons.chevron_right,
                     size: (ticked ? MenuLook.tick : MenuLook.arrow) * side,
-                    color: quiet,
+                    color: opens ? ink : quiet,
+                    strong: opens,
                   ),
                 ),
               ),
