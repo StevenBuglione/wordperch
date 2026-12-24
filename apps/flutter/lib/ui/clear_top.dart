@@ -366,7 +366,7 @@ class _FadeLayer extends ShaderMaskLayer {
 
 class _SoftLayer extends BackdropShaderLayer {
   _SoftLayer(super.program);
-  static final source = ShaderSource('shaders/veil.frag');
+  static final source = ShaderSource('shaders/veil.frag', strips: true);
   static void prepare() => source.prepare();
 
   late Rect area;
@@ -374,6 +374,9 @@ class _SoftLayer extends BackdropShaderLayer {
 
   @override
   Rect? get window => area;
+
+  @override
+  List<Object?> get described => [area, until, blur];
 
   @override
   void write(ui.FragmentShader shader, ScreenPlace screen) {
