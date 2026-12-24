@@ -1,6 +1,7 @@
 """Open a private fixture book through the production web reader."""
 
 import os
+import re
 import shutil
 
 from playwright.sync_api import sync_playwright
@@ -32,8 +33,8 @@ def verify_reader(origin, reader_cookie, book, edition):
         assert page.locator('meta[name="wordperch-flutter-reader"]').get_attribute("content") == "1"
         accessible(page)
         button(page, "Display").wait_for()
-        button(page, "Reading mode").wait_for()
-        button(page, "The Glass Harbor, About the book").wait_for()
+        page.get_by_role("button", name=re.compile("^Reading mode( |$)")).first.wait_for()
+        page.get_by_role("group", name="The Glass Harbor", exact=True).first.wait_for()
         assert "A📖 red bird The bell rang. Don’t turn." in page.locator("body").aria_snapshot()
         assert not errors, errors
         browser.close()

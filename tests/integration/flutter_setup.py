@@ -23,6 +23,12 @@ class SetupLibrary(ComparisonBooks):
         super().do_GET()
 
 
+def page_error(errors, error):
+    # WebKit reports a device report that a navigation cancels as an access failure.
+    if not str(error).endswith("due to access control checks."):
+        errors.append(type(error).__name__)
+
+
 def verify(browser, width, height):
     with fixture_server(compare=True) as (_, books, server, _, env, wp):
         books.RequestHandlerClass = SetupLibrary
@@ -36,7 +42,7 @@ def verify(browser, width, height):
         page = browser.new_page(viewport={"width": width, "height": height})
         page.set_default_timeout(9500)
         errors = []
-        page.on("pageerror", lambda e: errors.append(type(e).__name__))
+        page.on("pageerror", lambda e: page_error(errors, e))
 
         def enter(label, value):
             page.get_by_role("textbox", name=label, exact=True).click()
@@ -103,7 +109,7 @@ def verify_phone(browser, screens=None, text=1):
                                  f"document.documentElement.style.fontSize = '{16 * text}px')")
         page.set_default_timeout(15000)
         errors = []
-        page.on("pageerror", lambda e: errors.append(type(e).__name__))
+        page.on("pageerror", lambda e: page_error(errors, e))
         count = 0
 
         def shot(name):
