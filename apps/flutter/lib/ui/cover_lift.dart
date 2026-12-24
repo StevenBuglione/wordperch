@@ -13,7 +13,7 @@ abstract final class LiftLook {
   static const wait = Duration(milliseconds: 680);
   static const swells = Duration(milliseconds: 700);
   static const swell = Interval(1 / 14, 1, curve: Curves.easeOut);
-  static const waiting = 1.08, lifted = 1.143, sharpens = 1.015;
+  static const swelling = 14.6, lifting = 25.7, most = 1.15, sharpens = 1.015;
   static const rises = SpringDescription(mass: 1, stiffness: 1089, damping: 66);
   static const lands = SpringDescription(
     mass: 1,
@@ -24,15 +24,22 @@ abstract final class LiftLook {
   static const clears = Duration(milliseconds: 280);
   static const dimming = Cubic(.4, .5, .5, .9);
   static const clearing = Cubic(.3, .5, .4, 1);
-  static const gap = 14.0, side = 8.0, smallest = .4;
+  static const gap = 16.0, side = 16.0, smallest = .4;
+
+  static double waiting(Size cover) => _grown(cover, swelling);
+  static double lifted(Size cover) => _grown(cover, lifting);
+
+  static double _grown(Size cover, double by) =>
+      cover.isEmpty ? 1 : math.min(most, 1 + by / cover.longestSide);
 
   static double shade(Tones tones) => tones == Tones.paper ? .2 : .48;
 
   static Rect place(Rect rest, {required double menu, required Rect room}) {
     final space = room.height - gap - menu;
-    final tall = rest.height * lifted;
+    final grown = lifted(rest.size);
+    final tall = rest.height * grown;
     final fits = math.max(smallest, math.min(1.0, space / tall));
-    final size = rest.size * lifted * fits;
+    final size = rest.size * grown * fits;
     final cover = _within(
       Rect.fromCenter(
         center: rest.center,
@@ -99,6 +106,11 @@ class CoverHold {
       ? Offset.zero
       : _moved * ((size.value - 1) / (_given - 1)).clamp(0.0, 1.0);
 
+  Size get _still => switch (_cover?.context.findRenderObject()) {
+    final RenderBox box when box.hasSize => box.size,
+    _ => Size.zero,
+  };
+
   void _grew() {
     if (_finger != null && size.value > LiftLook.sharpens) sharp.value = true;
   }
@@ -109,7 +121,7 @@ class CoverHold {
     _from = touch.position;
     size
         .animateTo(
-          LiftLook.waiting,
+          LiftLook.waiting(_still),
           duration: LiftLook.swells,
           curve: LiftLook.swell,
         )
@@ -138,7 +150,7 @@ class CoverHold {
     final cover = _cover?.context.findRenderObject();
     final sheet = _cover?._sheet.currentContext?.findRenderObject();
     if (cover is! RenderBox || sheet is! RenderLiftSheet) return null;
-    final image = sheet.copy(ratio * LiftLook.lifted);
+    final image = sheet.copy(ratio * LiftLook.lifted(cover.size));
     if (image == null) return null;
     final picture = LiftedPicture(
       image,
@@ -250,7 +262,7 @@ class _CoverLiftState extends State<CoverLift> {
           valueListenable: hold.sharp,
           child: widget.child,
           builder: (_, sharp, child) =>
-              CoverDetail(sharp ? LiftLook.lifted : 1, child: child!),
+              CoverDetail(sharp ? LiftLook.most : 1, child: child!),
         ),
       ),
       builder: (_, child) {

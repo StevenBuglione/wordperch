@@ -67,7 +67,9 @@ class CoverMenuState extends State<CoverMenu> with TickerProviderStateMixin {
   );
   late final _rise = AnimationController.unbounded(
     vsync: this,
-    value: (widget.picture.grown - 1) / (LiftLook.lifted - 1),
+    value:
+        (widget.picture.grown - 1) /
+        (LiftLook.lifted(widget.picture.rest.size) - 1),
   );
   late final _shift = AnimationController.unbounded(vsync: this, value: 1);
   bool _still = false, _opens = false, _closes = false;
@@ -89,7 +91,7 @@ class CoverMenuState extends State<CoverMenu> with TickerProviderStateMixin {
       math.max(LiftLook.side, safe.left),
       math.max(8, safe.top),
       size.width - math.max(LiftLook.side, safe.right),
-      size.height - math.max(12, safe.bottom) - .5,
+      size.height - safe.bottom - LiftLook.gap,
     );
     _placed();
     if (_opens) return;

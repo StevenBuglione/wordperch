@@ -34,6 +34,19 @@ Future<void> _wait(WidgetTester tester, int milliseconds) async {
 }
 
 void main() {
+  test('Covers grow as they do on iOS, whatever their size', () {
+    for (final (cover, waiting, lifted) in const [
+      (Size(60, 90), 1.152, 1.144),
+      (Size(88, 132), 1.111, 1.150),
+      (Size(120, 180), 1.081, 1.143),
+      (Size(190, 270), 1.058, 1.096),
+      (Size(250, 370), 1.040, 1.069),
+    ]) {
+      expect(LiftLook.waiting(cover), closeTo(waiting, .007));
+      expect(LiftLook.lifted(cover), closeTo(lifted, .007));
+    }
+  });
+
   setUpAll(PhoneTour.loadFonts);
 
   group('A held cover finds its place', () {
@@ -74,7 +87,7 @@ void main() {
         final above = place.top - LiftLook.gap - menu >= room.top - .01;
         expect(below || above, isTrue, reason: '$rest');
         expect(place.top, greaterThanOrEqualTo(room.top - .01));
-        final whole = rest.height * LiftLook.lifted;
+        final whole = rest.height * LiftLook.lifted(rest.size);
         expect(
           place.height,
           whole + LiftLook.gap + menu <= room.height
@@ -97,7 +110,10 @@ void main() {
           final finger = await tester.startGesture(rest.center);
           await _wait(tester, 640);
           final waiting = _seen(tester, cover);
-          expect(waiting.width / rest.width, closeTo(1.08, .005));
+          expect(
+            waiting.width / rest.width,
+            closeTo(LiftLook.waiting(rest.size), .005),
+          );
           expect(waiting.center, within(distance: .1, from: rest.center));
           expect(find.byType(CoverMenu), findsNothing);
 
@@ -107,7 +123,10 @@ void main() {
           await _wait(tester, 700);
           expect(menu.dim, 1);
           expect(LiftLook.shade(menu.tones), shade);
-          expect(_lifted(tester).width / rest.width, closeTo(1.143, .002));
+          expect(
+            _lifted(tester).width / rest.width,
+            closeTo(LiftLook.lifted(rest.size), .002),
+          );
 
           await finger.up();
           await _wait(tester, 100);
@@ -155,11 +174,14 @@ void main() {
       final finger = await tester.startGesture(_seen(tester, cover).center);
       await _wait(tester, 300);
       final grown = _seen(tester, cover).width;
-      expect(grown, greaterThan(rest.width * 1.03));
+      expect(grown, greaterThan(rest.width * 1.02));
       await finger.moveBy(const Offset(0, -24));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
-      expect(_seen(tester, cover).width, greaterThan(rest.width * 1.02));
+      expect(
+        _seen(tester, cover).width,
+        inExclusiveRange(rest.width * 1.01, grown + .01),
+      );
       await _wait(tester, 900);
       expect(find.byType(CoverMenu), findsNothing);
       await finger.moveBy(const Offset(0, 24));
@@ -200,7 +222,10 @@ void main() {
       final picture = tester.widget<CoverMenu>(find.byType(CoverMenu)).picture;
       await tester.tap(find.text('About the book'));
       await tester.pump();
-      expect(_seen(tester, cover).width, closeTo(rest.width * 1.143, 1));
+      expect(
+        _seen(tester, cover).width,
+        closeTo(rest.width * LiftLook.lifted(rest.size), 1),
+      );
       await tester.pump(const Duration(milliseconds: 16));
       expect(picture.shown.value, isFalse);
       await tour.settle();
@@ -259,10 +284,10 @@ void main() {
               held++;
               expect(cover.overlaps(menu), isFalse, reason: where);
               expect(cover.top, greaterThanOrEqualTo(58.9), reason: where);
-              expect(cover.left, greaterThanOrEqualTo(7.9), reason: where);
+              expect(cover.left, greaterThanOrEqualTo(15.9), reason: where);
               expect(
                 cover.right,
-                lessThanOrEqualTo(screen.width - 7.9),
+                lessThanOrEqualTo(screen.width - 15.9),
                 reason: where,
               );
               expect(
