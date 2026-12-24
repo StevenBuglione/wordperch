@@ -17,13 +17,13 @@ use serde_json::{Value, json};
 use wordperch_intelligence::catalog::ModelOption;
 use wordperch_intelligence::gate::scripted::Scripted;
 use wordperch_intelligence::gate::{self, Call, Choice, Library, Route};
-use wordperch_intelligence::providers::task::{self, Draft, StudyItem, TaskRequest, TaskResult};
 use wordperch_intelligence::rules::study::{StudyHistory, StudyPage, StudyRequest};
 use wordperch_intelligence::study::operations::{Operations, Plan, STALE, Save};
 use wordperch_intelligence::study::{model, settings, store as kept};
 use wordperch_intelligence::tasks::model::TaskProvider;
 use wordperch_intelligence::tasks::store::Tasks;
 use wordperch_intelligence::tasks::wire::{Mode, Wire};
+use wordperch_providers::task::{self, Draft, StudyItem, TaskRequest, TaskResult};
 use wordperch_store::Error;
 use wordperch_store::{DATABASE_FILE, Store, migrations};
 
@@ -260,30 +260,45 @@ async fn a_model_writes_a_grounded_study_set_through_the_gate() {
     ]})
     .to_string();
     let provider = Scripted::answering(&set);
-    let draft = model::draft::<Domains>(gate::Local::new(&tasks, None, &Open, &provider, true), call(), &task)
-        .await
-        .unwrap();
+    let draft = model::draft::<Domains>(
+        gate::Local::new(&tasks, None, &Open, &provider, true),
+        read,
+        call(),
+        &task,
+    )
+    .await
+    .unwrap();
     assert_ne!(draft.items.len(), 0);
     assert_eq!(
         (draft.items[0].source, draft.items[0].answer.as_str()),
         (0, "Mara rose")
     );
     assert!(matches!(
-        model::study_draft(&task, "no JSON"),
+        model::study_draft(read, &task, "no JSON"),
         Err(Error::Failure(model::UNAVAILABLE))
     ));
-    let off = model::draft::<Domains>(gate::Local::new(&tasks, None, &Open, &provider, false), call(), &task).await;
+    let off = model::draft::<Domains>(
+        gate::Local::new(&tasks, None, &Open, &provider, false),
+        read,
+        call(),
+        &task,
+    )
+    .await;
     assert!(off.is_err(), "a provider that may not run sends nothing");
+}
+
+fn read(task: &TaskRequest, text: &str) -> Option<Draft> {
+    wordperch_providers::formats::RouterFormat::of(task)?.draft(text, "")
 }
 
 struct Writing;
 
-impl gate::Account<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for Writing {
+impl gate::Account<wordperch_store::Sqlite> for Writing {
     fn run<'a>(
         &'a self,
         _reader: &'a str,
         request: TaskRequest,
-        receipt: &'a dyn gate::Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence>,
+        receipt: &'a dyn gate::Receipt<wordperch_store::Sqlite>,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<TaskResult, Error>> + Send + 'a>> {
         Box::pin(async move {
             receipt.sending().await?;
@@ -343,12 +358,12 @@ async fn an_account_writes_a_study_set_as_one_task_with_its_receipt() {
 
 struct Failing;
 
-impl gate::Account<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for Failing {
+impl gate::Account<wordperch_store::Sqlite> for Failing {
     fn run<'a>(
         &'a self,
         _reader: &'a str,
         _request: TaskRequest,
-        receipt: &'a dyn gate::Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence>,
+        receipt: &'a dyn gate::Receipt<wordperch_store::Sqlite>,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<TaskResult, Error>> + Send + 'a>> {
         Box::pin(async move {
             receipt.sending().await?;
@@ -422,12 +437,12 @@ async fn a_tickets_receipt_stays_open_for_the_ticket_to_settle() {
 
 struct Streaming;
 
-impl gate::Account<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for Streaming {
+impl gate::Account<wordperch_store::Sqlite> for Streaming {
     fn run<'a>(
         &'a self,
         _reader: &'a str,
         request: TaskRequest,
-        receipt: &'a dyn gate::Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence>,
+        receipt: &'a dyn gate::Receipt<wordperch_store::Sqlite>,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<TaskResult, Error>> + Send + 'a>> {
         Box::pin(async move {
             receipt.sending().await?;

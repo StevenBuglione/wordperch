@@ -1,8 +1,8 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use wordperch_intelligence_api::providers::BoxFuture;
-use wordperch_intelligence_api::providers::turns::{Opened, ToolFn, Turn, Turns};
+use wordperch_providers_api::BoxFuture;
+use wordperch_providers_api::turns::{Opened, ToolFn, Turn, Turns};
 
 pub const ADDRESS: &str = "10.89.0.3";
 pub const TOKEN: &str = "wpt_test";

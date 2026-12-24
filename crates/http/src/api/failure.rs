@@ -1,4 +1,4 @@
-use wordperch_intelligence_api::providers;
+use wordperch_providers_api as providers;
 
 pub(crate) fn failure_status(code: &str) -> Option<u16> {
     refusals(code)

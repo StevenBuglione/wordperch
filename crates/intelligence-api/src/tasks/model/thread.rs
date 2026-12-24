@@ -1,8 +1,8 @@
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::message::{Message, ToolCall};
-use super::{ModelChoice, ReasoningSource, Step, Task};
+use super::message::Message;
+use super::{ModelChoice, ReasoningSource, Step, Task, ToolCall};
 use crate::tasks::wire::{Mode, Obj, Wire};
 
 #[derive(Debug, Clone, PartialEq, Eq)]

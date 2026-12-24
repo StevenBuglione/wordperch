@@ -178,7 +178,7 @@ class Conversation:
     def __init__(self, lab, profile, harness, clock, answer=None, pretend=None):
         self.clock, self.lab = clock, lab
         about = {k: v for k, v in harness["terminal"].items() if k not in ("environment", "files", "rules")}
-        # What the server adds, in crates/intelligence/src/harness/starting.rs.
+        # What the server adds, in crates/providers/src/harness/starting.rs.
         about["keys"] = {**about["keys"], "stop": "\x1b"}
         about["transcripts"] = {"told": "/.gemini/antigravity/", "written": "/.gemini/antigravity-cli/"}
         about["guard"] = {"calls": "/tool_calls"}

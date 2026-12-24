@@ -1,8 +1,8 @@
 use std::sync::atomic::AtomicBool;
 
-use wordperch_intelligence_api::providers::task::Aloud;
 use wordperch_intelligence_api::tasks::model::ModelChoice;
 use wordperch_intelligence_api::voice::session::{Backing, Question};
+use wordperch_providers_api::task::Aloud;
 
 use super::super::private_books::{hide, library, tells_nothing};
 use super::remembering::{Heard, put};

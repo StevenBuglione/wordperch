@@ -11,7 +11,6 @@ pub mod gate;
 pub mod generation;
 pub mod openrouter;
 pub mod preferences;
-pub mod providers;
 pub mod rules;
 pub mod settings;
 pub mod spaces;
@@ -29,11 +28,6 @@ pub trait Hosts<D: wordperch_core::db::Db>: Sized + Send + Sync + 'static {
     type Operations: study::operations::Operations<D, Self>;
     type Ticket: study::operations::Ticket<D, Self>;
     type Cache: study::cache::Cache<D, Self>;
-    type Accounts: providers::accounts::Accounts<D, Self>;
-    type CodexProvider: providers::codex::CodexProvider<D, Self>;
-    type AccountRoute: providers::routes::AccountRoute<D, Self> + gate::Account<D, Self>;
-    type Choice: assistant::models::Choice<D, Self>;
     type OpenRouterList: catalog::OpenRouterList<D, Self>;
-    type ReaderProviders: providers::readers::ReaderProviders<D, Self>;
     type Subscription: tasks::store::Subscription<D, Self>;
 }
