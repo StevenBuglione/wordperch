@@ -166,7 +166,9 @@ pub(in crate::api) async fn author_detail<S: Services>(
     id: String,
 ) -> Result<axum::response::Response, Stop> {
     let (reader, upstream, view) = detail_reader(api, parts, display, &id, "author_not_found").await?;
-    Ok(ok(&author_of(api, &reader, &upstream, view, id).await?))
+    let author = author_of(api, &reader, &upstream, view, id).await?;
+    api.people.opened.add(&reader.connection, &author.id);
+    Ok(ok(&author))
 }
 
 pub(in crate::api) async fn app_author<S: Services>(

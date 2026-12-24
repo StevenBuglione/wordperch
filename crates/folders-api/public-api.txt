@@ -67,6 +67,7 @@ adding::trait Adding< D : Db >::fn take_back (db : & D :: Conn , entry : & str ,
 adding::trait Adding< D : Db >::fn take_down (db : & D :: Conn , entry : & str , now : i64) -> Result < () , D :: Failure >
 adding::trait Adding< D : Db >::fn there (db : & D :: Conn , sections : & [String] , digest : & str) -> Result < Option < String > , D :: Failure >
 adding::trait Adding< D : Db >::fn tidy (store : & D :: Store , places : & Places , now : i64 , clear : & Clear < '_ , D >) -> Result < usize , D :: Failure >
+adding::trait Adding< D : Db >::fn unfitted (db : & D :: Conn , entry : & str) -> Result < Option < Metadata > , D :: Failure >
 adding::trait Adding< D : Db >::fn waiting (db : & D :: Conn) -> Result < Vec < (String , String) > , D :: Failure >
 const NATIVE: & str
 const UPLOAD_LIMIT: usize

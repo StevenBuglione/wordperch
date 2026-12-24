@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:material_ui/material_ui.dart';
 
+import '../data/reading_settings.dart';
 import '../domain/text_anchor.dart';
+import 'diagnostics/turn_frames.dart';
 import 'kept_place.dart';
 import 'page_layout.dart';
 import 'page_room.dart';
@@ -51,6 +53,7 @@ class BookScrollState extends State<BookScroll> {
   int? _held;
   bool _queued = false, _moved = false, _ended = false;
 
+  late final _frames = TurnFrames(r.editions.api);
   ReadingSession get r => widget.r;
   Iterable<_Chapter> get _chapters => [..._above.reversed, _first, ..._below];
 
@@ -295,6 +298,7 @@ class BookScrollState extends State<BookScroll> {
   ) => NotificationListener<ScrollNotification>(
     onNotification: (n) {
       if (n.depth == 0 && n is ScrollUpdateNotification && _scroll.hasClients) {
+        _frames.moved(PageTurn.scroll);
         _queue(
           user:
               _scroll.position.userScrollDirection != ScrollDirection.idle ||

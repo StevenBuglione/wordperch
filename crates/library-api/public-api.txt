@@ -134,6 +134,19 @@ copies::trait Copies< D : Db >::fn listed (db : & D :: Conn , connection : & str
 copies::trait Copies< D : Db >::fn of (db : & D :: Conn , connection : & str , work : & str) -> Result < Option < Copy > , D :: Error >
 copies::trait Copies< D : Db >::fn open_to_all (db : & D :: Conn , book : & str) -> Result < Option < String > , D :: Error >
 copies::trait Copies< D : Db >::fn private (db : & D :: Conn , work : & str) -> Result < bool , D :: Error >
+cover_checks::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum CoverState { None , Replaced , Original , }
+cover_checks::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Due { pub copy : String , pub series : String , pub chapter : String , pub changed : String , }
+cover_checks::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Seen { pub digest : Vec < u8 > , pub checked : Option < Checked > , }
+cover_checks::impl CoverState::const fn name (self) -> & 'static str
+cover_checks::trait CoverChecks< D : Db >
+cover_checks::trait CoverChecks< D : Db >::fn choose_cover (db : & D :: Conn , principal : & str , book : & str , original : bool , now : i64) -> Result < () , D :: Error >
+cover_checks::trait CoverChecks< D : Db >::fn cover_states (db : & D :: Conn , principal : & str , books : & [& str]) -> Result < HashMap < String , CoverState > , D :: Error >
+cover_checks::trait CoverChecks< D : Db >::fn due (db : & D :: Conn , view : & View , after : Option < & str > , limit : usize , now : i64) -> Result < Vec < Due > , D :: Error >
+cover_checks::trait CoverChecks< D : Db >::fn due_count (db : & D :: Conn , view : & View , now : i64) -> Result < usize , D :: Error >
+cover_checks::trait CoverChecks< D : Db >::fn ever_seen (db : & D :: Conn , view : & View) -> Result < bool , D :: Error >
+cover_checks::trait CoverChecks< D : Db >::fn find_borrowed (db : & D :: Conn) -> Result < usize , D :: Error >
+cover_checks::trait CoverChecks< D : Db >::fn keep (db : & D :: Conn , book : & Due , seen : Option < & Seen > , now : i64) -> Result < () , D :: Error >
+cover_checks::trait CoverChecks< D : Db >::fn replaced_file (db : & D :: Conn , copy : & str , digest : & [u8]) -> Result < Option < Due > , D :: Error >
 events::# [derive (Debug , Clone , Copy)] pub struct Event < 'a > { pub principal : & 'a str , pub kind : & 'a str , pub subject : & 'a str , pub book : & 'a str , pub data : & 'a str , }
 events::const BOOK_FINISHED: & str
 events::const CHAPTER_COMPLETED: & str
@@ -240,7 +253,7 @@ home::cinema::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct
 home::cinema::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Shelf { pub id : & 'static str , pub title : String , pub why : Option < String > , pub theme : Option < String > , pub accent : Option < String > , pub lead : bool , pub books : Vec < Book > , }
 home::cinema::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Writer { pub id : serde_json :: Value , pub name : String , }
 home::cinema::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Summary { pub edition : String , pub author : Option < String > , pub href : Option < String > , pub percent : i32 , pub checkpoint : bool , pub position : Position , pub recency : i64 , pub offset : i32 , pub saved_at : i64 , }
-home::cinema::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Home { pub device_name : Option < String > , pub reader_name : String , pub can_read : bool , pub featured : Option < Book > , pub books : Vec < Book > , pub notes : Vec < Entry > , pub presentation : Option < () > , pub reading : Vec < Book > , pub up_next : Vec < Book > , pub catch_up : Vec < CatchUp > , pub passage : Option < Passage > , pub shelves : Vec < Shelf > , # [serde (skip_serializing_if = "Option::is_none")] pub highlight : Option < BroughtBack > , pub library_offline : bool , pub no_library : bool , }
+home::cinema::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Home { pub device_name : Option < String > , pub reader_name : String , pub can_read : bool , pub featured : Option < Book > , pub books : Vec < Book > , pub notes : Vec < Entry > , pub presentation : Option < () > , pub reading : Vec < Book > , pub up_next : Vec < Book > , pub catch_up : Vec < CatchUp > , pub passage : Option < Passage > , pub shelves : Vec < Shelf > , # [serde (skip_serializing_if = "Option::is_none")] pub highlight : Option < BroughtBack > , pub library_offline : bool , pub no_library : bool , # [serde (skip_serializing_if = "Option::is_none")] pub arriving : Option < Arriving > , # [serde (skip_serializing_if = "Vec::is_empty")] pub arriving_from : Vec < String > , }
 home::cinema::impl Book::fn at (self , href : String , at : & Position) -> Self
 home::cinema::impl Book::fn cinema (id : & str , title : & str , library : & str , summary : Option < & Summary > , cover_path : String) -> Self
 home::cinema::impl Home::fn each_book (& mut self) -> impl Iterator < Item = & mut Book >
@@ -405,7 +418,7 @@ people::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Field { Biog
 people::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Kind { Admin , Library , Source , }
 people::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Size { Small , Large , }
 people::# [derive (Debug , Clone , Copy)] pub struct Person < 'a > { pub connection : & 'a str , pub id : & 'a str , }
-people::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Details { pub biography : Option < Biography > , pub portrait : Option < Portrait > , pub years : Option < Years > , }
+people::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Details { pub biography : Option < Biography > , pub portrait : Option < Portrait > , pub years : Option < Years > , pub sort_name : Option < String > , }
 people::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct SourceCredit { pub name : String , pub link : Option < String > , pub licence : Option < String > , pub licence_link : Option < String > , pub creator : Option < String > , }
 people::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct SourceSaid { pub source : String , pub credit : SourceCredit , pub biography : Option < SourceText > , pub born : Option < i64 > , pub died : Option < i64 > , pub sort_name : Option < String > , pub pictured : bool , }
 people::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct SourceText { pub text : String , pub language : Option < String > , pub credit : SourceCredit , }
