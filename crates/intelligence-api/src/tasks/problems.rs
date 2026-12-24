@@ -1,4 +1,4 @@
-use crate::providers::codes;
+use wordperch_providers_api::codes;
 
 use super::model::{Refusal, Status, Task, TaskError};
 

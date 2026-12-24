@@ -9,12 +9,12 @@ use wordperch_store::{Error, Result};
 
 use crate::gate::{self, Gated};
 use crate::preferences;
-use crate::providers::routes::AccountRoute;
 use wordperch_intelligence_api::assistant::models::Chat;
+use wordperch_providers_api::routes::AccountRoute;
 
-use crate::providers::task::{AnswerForm, Draft, TaskRequest, TaskResult, Turn};
 use crate::tasks::model::TaskProvider;
 use crate::threads::ACCOUNT_PREFIX;
+use wordperch_providers_api::task::{AnswerForm, Draft, TaskRequest, TaskResult, Turn};
 
 pub const UNAVAILABLE: &str = "local_provider_unavailable";
 
@@ -346,7 +346,7 @@ impl Runner<'_> {
     }
 }
 
-fn moments(citations: Vec<crate::providers::task::Citation>) -> Vec<DraftMoment> {
+fn moments(citations: Vec<wordperch_providers_api::task::Citation>) -> Vec<DraftMoment> {
     citations
         .into_iter()
         .filter_map(|c| {

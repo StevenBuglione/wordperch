@@ -5,11 +5,11 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use wordperch_agents::sha256;
 use wordperch_harness_api::Harnesses as _;
-use wordperch_intelligence::providers::agreements::{self, Agreements};
-use wordperch_intelligence::providers::readers::ReaderProviders;
-use wordperch_intelligence::providers::{AccountProvider as _, AccountStatus, Disconnection, Draft, Problem, Surface};
-use wordperch_intelligence_api::providers::readers::Agreement;
 use wordperch_plugins::harness::Installed;
+use wordperch_providers::agreements::{self, Agreements};
+use wordperch_providers::readers::ReaderProviders;
+use wordperch_providers::{AccountProvider as _, AccountStatus, Disconnection, Draft, Problem, Surface};
+use wordperch_providers_api::readers::Agreement;
 use wordperch_store::Error;
 use wordperch_testkit::engine::{Program, Reaction, Transcript};
 
@@ -411,7 +411,7 @@ async fn nothing_connects_or_answers_before_an_adult_agrees() {
         }))
     };
     let readers = asking(disclosure.clone());
-    let code = |ending: &str| wordperch_intelligence_api::providers::code(&supplied.id, ending);
+    let code = |ending: &str| wordperch_providers_api::code(&supplied.id, ending);
     let refusal = |error: Error| {
         let Error::Failure(code) = &error else {
             panic!("{error:?}")

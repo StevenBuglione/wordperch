@@ -1,11 +1,11 @@
 use crate::Hosts;
-use crate::providers::task::{TaskRequest, TaskResult};
 use crate::tasks::model::TaskProvider;
 use crate::tasks::store::Link;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use wordperch_core::db::Db;
+use wordperch_providers_api::task::{TaskRequest, TaskResult};
 pub mod ledger;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -71,7 +71,7 @@ pub fn dispatching<T: Dispatch + 'static>(ticket: Option<Arc<T>>) -> Option<Arc<
 pub fn run_refusal(account: Option<&str>) -> &'static str {
     match account {
         None => "local_provider_unavailable",
-        Some(id) => crate::providers::code(id, "unavailable"),
+        Some(id) => wordperch_providers_api::code(id, "unavailable"),
     }
 }
 

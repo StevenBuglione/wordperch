@@ -4,15 +4,15 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use wordperch_intelligence_api::providers::turns::{TURN_SECONDS, Used};
+use wordperch_providers_api::turns::{TURN_SECONDS, Used};
 use wordperch_signals::turn::Asked;
 use wordperch_store::{Error, Result, Sqlite};
 
-use crate::providers::task::Draft;
-use crate::providers::{TaskRequest, TaskResult};
 use crate::tasks::model::{Origin, Sent, StepKind};
 use crate::tasks::problems::{BUDGET, STOPPED};
 use crate::tasks::store::{Handle, Start, Tasks};
+use wordperch_providers_api::task::Draft;
+use wordperch_providers_api::{TaskRequest, TaskResult};
 
 mod ledger;
 pub mod scripted;

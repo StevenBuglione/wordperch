@@ -15,20 +15,20 @@ use wordperch_server::Domains;
 use support::store::{Open, store};
 use wordperch_intelligence::assistant::models::{self, Runner};
 use wordperch_intelligence::gate::{self, Gated, Outcome, Receipt};
-use wordperch_intelligence::providers::accounts::Entry;
-use wordperch_intelligence::providers::readers::ReaderProviders;
-use wordperch_intelligence::providers::routes::{self, AccountRoute};
-use wordperch_intelligence::providers::task::{AnswerForm, Citation, StudyItem, StudySpec};
-use wordperch_intelligence::providers::{
-    AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Draft, Failure, Problem, SignIn,
-    TaskRequest, TaskResult,
-};
 use wordperch_intelligence::rules::ask::{self, ANSWER_LAYOUTS, Asked, Draft as AskDraft, DraftMoment, UNANSWERED};
 use wordperch_intelligence::rules::scope::{Passage, Scope};
 use wordperch_intelligence::tasks::model::{Event, Status, TaskKind};
 use wordperch_intelligence::tasks::store::{Start, Tasks};
 use wordperch_intelligence_api::assistant::models::Chat;
 use wordperch_intelligence_api::rules::history::History;
+use wordperch_providers::accounts::Entry;
+use wordperch_providers::readers::ReaderProviders;
+use wordperch_providers::routes::{self, AccountRoute};
+use wordperch_providers::task::{AnswerForm, Citation, StudyItem, StudySpec};
+use wordperch_providers::{
+    AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Draft, Failure, Problem, SignIn,
+    TaskRequest, TaskResult,
+};
 use wordperch_store::Error;
 use wordperch_store::Store;
 
@@ -455,7 +455,7 @@ async fn a_conversations_prose_streams_onto_its_task() {
 
 #[tokio::test]
 async fn a_chat_without_a_book_is_answered_and_its_receipt_names_none() {
-    use wordperch_intelligence_api::providers::task::Turn;
+    use wordperch_providers_api::task::Turn;
 
     let (_dir, store) = store();
     accepted(&store);

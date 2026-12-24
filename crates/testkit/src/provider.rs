@@ -12,9 +12,9 @@ pub use declaration::{
 };
 pub use watch::SecretWatch;
 pub use wordperch_intelligence_api::gate::Usage;
-pub use wordperch_intelligence_api::providers::task::Citation;
-pub use wordperch_intelligence_api::providers::task::{Draft, TaskRequest, TaskResult};
-pub use wordperch_intelligence_api::providers::{AccountStatus, BoxFuture, Disconnection, Failure, Problem, SignIn};
+pub use wordperch_providers_api::task::Citation;
+pub use wordperch_providers_api::task::{Draft, TaskRequest, TaskResult};
+pub use wordperch_providers_api::{AccountStatus, BoxFuture, Disconnection, Failure, Problem, SignIn};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outcome {

@@ -1,8 +1,8 @@
 use crate::gate::Account;
 use crate::gate::Call;
 use crate::gate::Gated;
-use crate::providers::task::TaskRequest;
 use crate::rules::study::StudyDraft;
+use wordperch_providers_api::task::TaskRequest;
 use wordperch_store::Result;
 
 impl wordperch_intelligence_api::study::model::ModelCalls<wordperch_store::Sqlite, crate::Intelligence>

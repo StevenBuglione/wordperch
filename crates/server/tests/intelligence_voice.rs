@@ -49,9 +49,9 @@ mod world;
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use wordperch_intelligence::providers::codex;
 use wordperch_intelligence::voice::session::Limits;
 use wordperch_intelligence::voice::{self, Incoming, Outgoing};
+use wordperch_providers::codex;
 use wordperch_server::Domains;
 use wordperch_voice_api::checks;
 

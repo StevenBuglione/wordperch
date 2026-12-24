@@ -17,13 +17,13 @@ use serde_json::{Value, json};
 use wordperch_intelligence::catalog::ModelOption;
 use wordperch_intelligence::gate::scripted::Scripted;
 use wordperch_intelligence::gate::{self, Call, Choice, Library, Route};
-use wordperch_intelligence::providers::task::{self, Draft, StudyItem, TaskRequest, TaskResult};
 use wordperch_intelligence::rules::study::{StudyHistory, StudyPage, StudyRequest};
 use wordperch_intelligence::study::operations::{Operations, Plan, STALE, Save};
 use wordperch_intelligence::study::{model, settings, store as kept};
 use wordperch_intelligence::tasks::model::TaskProvider;
 use wordperch_intelligence::tasks::store::Tasks;
 use wordperch_intelligence::tasks::wire::{Mode, Wire};
+use wordperch_providers::task::{self, Draft, StudyItem, TaskRequest, TaskResult};
 use wordperch_store::Error;
 use wordperch_store::{DATABASE_FILE, Store, migrations};
 

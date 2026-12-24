@@ -27,12 +27,12 @@ use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::{AgentRuntime, Installation};
 use wordperch_agents::service::Engines;
 use wordperch_agents::tar::{self, TarEntry};
-use wordperch_intelligence::providers::codex::{
+use wordperch_providers::codex::{
     self, CodexProvider, Times, Vault, account, compact, device_prompt, passage_answer, refusal, setting_off,
 };
-use wordperch_intelligence::providers::hosting::Hosting;
-use wordperch_intelligence::providers::readers::ReaderProviders;
-use wordperch_intelligence::providers::{
+use wordperch_providers::hosting::Hosting;
+use wordperch_providers::readers::ReaderProviders;
+use wordperch_providers::{
     AccountProvider, AccountStatus, Disconnection, Draft, Failure, Problem, Surface, TaskRequest,
 };
 use wordperch_store::{DATABASE_FILE, Store, migrations};
@@ -117,7 +117,7 @@ async fn world() -> World {
     let vault = Vault::new(
         Arc::clone(&store),
         Arc::new(move || Some(Arc::clone(&aead))),
-        wordperch_intelligence::providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
+        wordperch_providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
     );
     let runs = Arc::new(AgentRuns::default());
     let facts = ImageFacts {
@@ -129,7 +129,7 @@ async fn world() -> World {
         signed: None,
     };
     let hosting = Hosting {
-        desk: wordperch_intelligence::providers::desk::Desk::at(
+        desk: wordperch_providers::desk::Desk::at(
             wordperch_testkit::turns::ADDRESS,
             wordperch_testkit::turns::OneTurn::shared(),
         ),
@@ -482,9 +482,9 @@ async fn no_credential_reaches_a_failure_a_debug_line_or_the_run_log() {
 #[tokio::test]
 async fn the_operators_plan_explains_through_the_gate_and_lists_its_models() {
     use wordperch_intelligence::gate::{self, Gated};
-    use wordperch_intelligence::providers::routes;
-    use wordperch_intelligence::providers::task::StudyItem;
     use wordperch_intelligence::tasks::store::Tasks;
+    use wordperch_providers::routes;
+    use wordperch_providers::task::StudyItem;
 
     let world = world().await;
     world.link(&auth("acct-1", 1)).await;

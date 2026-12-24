@@ -2,7 +2,7 @@ use std::sync::{Mutex, Weak};
 
 use tokio::sync::watch;
 use wordperch_core::utf16;
-use wordperch_intelligence_api::providers::turns::{Limit, Used};
+use wordperch_providers_api::turns::{Limit, Used};
 use wordperch_signals::event::Outcome;
 use wordperch_signals::hub::{Forget, forget};
 use wordperch_signals::turn::{Begun, Ended, Turn};

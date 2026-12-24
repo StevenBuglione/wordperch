@@ -28,7 +28,7 @@ pub struct Chat {
     pub about: Option<String>,
     pub known: Option<String>,
     pub passages: Vec<String>,
-    pub aloud: Option<crate::providers::task::Aloud>,
+    pub aloud: Option<wordperch_providers_api::task::Aloud>,
 }
 
 pub trait ModelsCalls<D: Db, I: Hosts<D>> {

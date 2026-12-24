@@ -1,5 +1,4 @@
 use crate::assistant::models::Choice;
-use crate::providers::routes::AccountRoute;
 use crate::rules::ask::AskAnswer;
 use crate::rules::ask::Draft as AskDraft;
 use crate::rules::ask::Pending;
@@ -9,6 +8,7 @@ use crate::tasks::model::TaskProvider;
 use rusqlite::Connection;
 use std::sync::Arc;
 use wordperch_intelligence_api::assistant::models::{Chat, Runner};
+use wordperch_providers_api::routes::AccountRoute;
 use wordperch_store::Result;
 
 impl wordperch_intelligence_api::assistant::models::Choice<wordperch_store::Sqlite, crate::Intelligence> for Choice {

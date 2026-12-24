@@ -134,9 +134,9 @@ impl wordperch_http::Services for Wired {
         host: Option<&std::sync::Arc<wordperch_agents::host::AgentHost>>,
         harnesses: std::sync::Arc<dyn wordperch_harness_api::Harnesses>,
         openrouter_api: String,
-        turns: std::sync::Arc<dyn wordperch_intelligence_api::providers::turns::Turns>,
-    ) -> wordperch_intelligence::providers::accounts::Accounts {
-        wordperch_intelligence::wiring::accounts::<<Self as wordperch_http::Services>::AccountsVault>(
+        turns: std::sync::Arc<dyn wordperch_providers_api::turns::Turns>,
+    ) -> wordperch_providers::accounts::Accounts {
+        wordperch_providers::wiring::accounts::<<Self as wordperch_http::Services>::AccountsVault>(
             store,
             aead,
             host,
@@ -147,7 +147,7 @@ impl wordperch_http::Services for Wired {
     }
 
     fn openrouter_models() -> wordperch_intelligence::catalog::OpenRouterList {
-        wordperch_intelligence::wiring::openrouter_list()
+        wordperch_providers::wiring::openrouter_list()
     }
 
     fn harnesses(plugins: Option<Self::PluginHost>) -> std::sync::Arc<dyn wordperch_harness_api::Harnesses> {
@@ -157,12 +157,12 @@ impl wordperch_http::Services for Wired {
     fn agent_plans(
         harnesses: std::sync::Arc<dyn wordperch_harness_api::Harnesses>,
     ) -> wordperch_agents::host::PlanSource {
-        wordperch_intelligence::providers::plans::source(harnesses)
+        wordperch_providers::plans::source(harnesses)
     }
 
     fn supplied_programs(
         harnesses: std::sync::Arc<dyn wordperch_harness_api::Harnesses>,
     ) -> wordperch_agents::recipes::supplied::SuppliedFn {
-        wordperch_intelligence::providers::plugged::supplied(harnesses)
+        wordperch_providers::plugged::supplied(harnesses)
     }
 }

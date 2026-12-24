@@ -368,11 +368,11 @@ mod tests {
             "plugins/harnesses",
             "plugins/voice-agents",
             "plugins/sdk/harness/src",
-            "crates/intelligence/src/harness",
+            "crates/providers/src/harness",
         ] {
             sources(&root.join(folder), &mut files);
         }
-        files.push(root.join("crates/intelligence/src/harness.rs"));
+        files.push(root.join("crates/providers/src/harness.rs"));
         let mut told = 0;
         let mut unnamed = Vec::new();
         for file in files {

@@ -31,13 +31,11 @@ use wordperch_agents::service::Engines;
 use wordperch_agents::sha256;
 use wordperch_agents::updates::HarnessPlan;
 use wordperch_harness_api::{Harnesses, Loaded, Pending, Supplied};
-use wordperch_intelligence::providers::hosting::Hosting;
-use wordperch_intelligence::providers::plugged::{self, PluggedProvider, Times};
-use wordperch_intelligence::providers::{
-    AccountProvider as _, AccountStatus, Disconnection, Draft, Problem, TaskRequest,
-};
-use wordperch_intelligence_api::providers::turns::Turns;
 use wordperch_plugins::harness::Installed;
+use wordperch_providers::hosting::Hosting;
+use wordperch_providers::plugged::{self, PluggedProvider, Times};
+use wordperch_providers::{AccountProvider as _, AccountStatus, Disconnection, Draft, Problem, TaskRequest};
+use wordperch_providers_api::turns::Turns;
 use wordperch_testkit::engine::{FakeEngine, Program, Reaction, Transcript};
 use wordperch_testkit::registry::Registry;
 
@@ -219,7 +217,7 @@ impl World {
             signed: None,
         };
         Hosting {
-            desk: wordperch_intelligence::providers::desk::Desk::at(wordperch_testkit::turns::ADDRESS, turns),
+            desk: wordperch_providers::desk::Desk::at(wordperch_testkit::turns::ADDRESS, turns),
             runtime: Some(self.runtime.clone()),
             verified: Arc::new(move |_| {
                 let facts = facts.clone();

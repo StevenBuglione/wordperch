@@ -288,7 +288,7 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
         host: Option<&Arc<wordperch_agents::host::AgentHost>>,
         harnesses: Arc<dyn wordperch_harness_api::Harnesses>,
         openrouter_api: String,
-        turns: Arc<dyn wordperch_intelligence_api::providers::turns::Turns>,
+        turns: Arc<dyn wordperch_providers_api::turns::Turns>,
     ) -> hosts::Accounts<Self>;
     fn openrouter_models() -> hosts::OpenRouterList<Self>;
     fn harnesses(plugins: Option<Self::PluginHost>) -> Arc<dyn wordperch_harness_api::Harnesses>;
@@ -447,9 +447,9 @@ impl Services for Tested {
         host: Option<&Arc<wordperch_agents::host::AgentHost>>,
         harnesses: Arc<dyn wordperch_harness_api::Harnesses>,
         openrouter_api: String,
-        turns: Arc<dyn wordperch_intelligence_api::providers::turns::Turns>,
-    ) -> wordperch_intelligence::providers::accounts::Accounts {
-        wordperch_intelligence::wiring::accounts::<<Self as Services>::AccountsVault>(
+        turns: Arc<dyn wordperch_providers_api::turns::Turns>,
+    ) -> wordperch_providers::accounts::Accounts {
+        wordperch_providers::wiring::accounts::<<Self as Services>::AccountsVault>(
             store,
             aead,
             host,
@@ -460,7 +460,7 @@ impl Services for Tested {
     }
 
     fn openrouter_models() -> wordperch_intelligence::catalog::OpenRouterList {
-        wordperch_intelligence::wiring::openrouter_list()
+        wordperch_providers::wiring::openrouter_list()
     }
 
     fn harnesses(plugins: Option<Self::PluginHost>) -> Arc<dyn wordperch_harness_api::Harnesses> {
@@ -468,12 +468,12 @@ impl Services for Tested {
     }
 
     fn agent_plans(harnesses: Arc<dyn wordperch_harness_api::Harnesses>) -> wordperch_agents::host::PlanSource {
-        wordperch_intelligence::providers::plans::source(harnesses)
+        wordperch_providers::plans::source(harnesses)
     }
 
     fn supplied_programs(
         harnesses: Arc<dyn wordperch_harness_api::Harnesses>,
     ) -> wordperch_agents::recipes::supplied::SuppliedFn {
-        wordperch_intelligence::providers::plugged::supplied(harnesses)
+        wordperch_providers::plugged::supplied(harnesses)
     }
 }

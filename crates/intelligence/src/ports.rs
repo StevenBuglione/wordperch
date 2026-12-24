@@ -34,11 +34,11 @@ impl wordperch_intelligence_api::Hosts<wordperch_store::Sqlite> for crate::Intel
     type Operations = crate::study::operations::Operations;
     type Ticket = crate::study::operations::Ticket;
     type Cache = crate::study::cache::Cache;
-    type Accounts = crate::providers::accounts::Accounts;
-    type CodexProvider = crate::providers::codex::CodexProvider;
-    type AccountRoute = crate::providers::routes::AccountRoute;
+    type Accounts = wordperch_providers_api::accounts::Accounts;
+    type CodexProvider = wordperch_providers_api::codex::CodexProvider;
+    type AccountRoute = wordperch_providers_api::routes::AccountRoute;
     type Choice = crate::assistant::models::Choice;
     type OpenRouterList = crate::catalog::OpenRouterList;
-    type ReaderProviders = crate::providers::readers::ReaderProviders;
+    type ReaderProviders = wordperch_providers_api::readers::ReaderProviders;
     type Subscription = crate::tasks::store::Subscription;
 }

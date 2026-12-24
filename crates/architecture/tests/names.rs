@@ -28,17 +28,17 @@ const ALLOWED: &[Allowed] = &[
         why: "a log line",
     },
     Allowed {
-        file: "crates/intelligence/src/providers/codex.rs",
+        file: "crates/providers/src/codex.rs",
         text: "Codex's container did not start",
         why: "a log line",
     },
     Allowed {
-        file: "crates/intelligence/src/providers/opencode.rs",
+        file: "crates/providers/src/opencode.rs",
         text: "the key relay refused a completion from OpenCode",
         why: "a log line",
     },
     Allowed {
-        file: "crates/intelligence/src/providers/codex.rs",
+        file: "crates/providers/src/codex.rs",
         text: "pub const DEFAULT_MODEL: &str = \"Codex\";",
         why: "the id of a saved model choice, shown as ChatGPT's choice",
     },

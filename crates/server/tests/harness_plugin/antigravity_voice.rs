@@ -5,12 +5,12 @@ use serde_json::{Value, json};
 use wordperch_agents::sha256;
 use wordperch_harness_api::{Conversation, Input, Outcome, Output, Problem, Tools};
 use wordperch_intelligence::gate::{self, Receipt};
-use wordperch_intelligence::providers::accounts::{Accounts, Wiring};
-use wordperch_intelligence::providers::plugged::voice::{OFF, OWNER_ONLY};
-use wordperch_intelligence::providers::questions::Asked;
-use wordperch_intelligence::providers::{AccountProvider as _, Disconnection};
 use wordperch_intelligence::tasks::model::TaskKind;
 use wordperch_intelligence::tasks::store::{Handle, Start, Tasks};
+use wordperch_providers::accounts::{Accounts, Wiring};
+use wordperch_providers::plugged::voice::{OFF, OWNER_ONLY};
+use wordperch_providers::questions::Asked;
+use wordperch_providers::{AccountProvider as _, Disconnection};
 use wordperch_store::{Error, Store};
 use wordperch_testkit::engine::{Program, Reaction, Transcript};
 use wordperch_testkit::turns::{ADDRESS, OneTurn, TOKEN};
@@ -179,7 +179,7 @@ pub(super) async fn booth() -> Booth {
         hosting,
         openrouter_api: String::new(),
         relay: Arc::new(|| Box::pin(async { Err(wordperch_agents::Error::refused("no relay")) })),
-        keys: wordperch_intelligence::providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
+        keys: wordperch_providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
     };
     let id = agy.world.supplied().id.clone();
     Booth {
