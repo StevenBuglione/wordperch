@@ -78,22 +78,23 @@ class CornersHost extends StatelessWidget {
         ReadingWay.listen => shown || heard,
         ReadingWay.page => shown || heard,
       };
-      final corners = ToneScope(
+      final route = ModalRoute.of(context);
+      final arrives = way == ReadingWay.listen && route is ReaderRoute<Object?>;
+      return ToneScope(
         tones,
         child: Material(
           type: MaterialType.transparency,
-          child: Builder(builder: (context) => _corners(context, up, strength)),
+          child: FadedGlass.over(
+            arrives
+                ? route.animation!.drive(
+                    CurveTween(
+                      curve: const Interval(.55, .95, curve: Curves.easeOut),
+                    ),
+                  )
+                : kAlwaysCompleteAnimation,
+            Builder(builder: (context) => _corners(context, up, strength)),
+          ),
         ),
-      );
-      final route = ModalRoute.of(context);
-      if (way != ReadingWay.listen || route is! ReaderRoute<Object?>) {
-        return corners;
-      }
-      return FadedGlass.over(
-        route.animation!.drive(
-          CurveTween(curve: const Interval(.55, .95, curve: Curves.easeOut)),
-        ),
-        corners,
       );
     },
   );

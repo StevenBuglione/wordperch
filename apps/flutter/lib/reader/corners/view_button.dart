@@ -34,13 +34,15 @@ class ViewButton extends StatefulWidget {
 class _Drop {
   _Drop(TickerProvider ticker)
     : out = AnimationController.unbounded(vsync: ticker),
-      swell = AnimationController.unbounded(vsync: ticker);
-  final AnimationController out, swell;
+      swell = AnimationController.unbounded(vsync: ticker),
+      name = AnimationController.unbounded(vsync: ticker);
+  final AnimationController out, swell, name;
   late ReadingWay way;
 
   void dispose() {
     out.dispose();
     swell.dispose();
+    name.dispose();
   }
 }
 
@@ -51,13 +53,14 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
   late final Listenable _motion = Listenable.merge([
     _hold.motion,
     _seen,
-    for (final drop in _drops) ...[drop.out, drop.swell],
+    for (final drop in _drops) ...[drop.out, drop.swell, drop.name],
   ]);
   late var _face = widget.way;
   Timer? _wait;
   int? _pointer;
   Offset _from = Offset.zero;
   bool _open = false, _still = false, _wasOpen = false, _slid = false;
+  bool _named = false;
   _Drop? _under, _picked;
 
   bool get open => _open;
@@ -103,15 +106,23 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
   }
 
   void _arrive() {
+    if (_open && !_still && !_named && _drops.every(_parted)) {
+      _named = true;
+      for (final drop in _drops) {
+        drop.name.spring(1, UiSpring.slide, still: false);
+      }
+    }
     final picked = _picked;
-    if (picked == null || picked.out.value > .34) return;
+    if (picked == null || picked.out.value > .5) return;
     _picked = null;
     setState(() => _face = picked.way);
   }
 
+  bool _parted(_Drop drop) => drop.out.value >= DropSplit.parted;
+
   void _show() {
     if (_open) return;
-    Haptics.press();
+    Haptics.open();
     _picked = null;
     setState(() {
       if (_drops.every((drop) => drop.out.value.abs() < .05)) {
@@ -134,9 +145,11 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
 
   void _spread() {
     final to = _open ? 1.0 : 0.0;
+    _named = false;
     if (_still) {
       for (final drop in _drops) {
         drop.out.value = 1;
+        drop.name.value = 1;
       }
       unawaited(_open ? _seen.forward() : _seen.reverse());
       return;
@@ -145,9 +158,10 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
     for (final (i, drop) in _drops.indexed) {
       drop.out.spring(
         to,
-        _open ? (i == 0 ? UiSpring.slide : UiSpring.fold) : UiSpring.lower,
+        _open ? (i == 0 ? UiSpring.slide : UiSpring.fold) : UiSpring.sheet,
         still: false,
       );
+      if (!_open) drop.name.spring(0, UiSpring.lower, still: false);
     }
   }
 
@@ -241,12 +255,6 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
   bool _back(BuildContext context) =>
       Directionality.of(context) == TextDirection.rtl;
 
-  double _named(_Drop drop) => _still
-      ? 1
-      : DropSplit.named(
-          _open || drop == _picked ? drop.out.value : drop.out.value - .3,
-        );
-
   List<GlassShape> _shapes(Map<ReadingWay, double> widths, bool toLeft) {
     final home = Rect.fromCircle(center: widget.home, radius: 22);
     final held = _hold.place(home);
@@ -267,8 +275,8 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
       );
     }
     for (final (i, drop) in _drops.indexed) {
-      final named = _named(drop);
-      if (named <= 0) continue;
+      final named = drop.name.value;
+      if (named <= .01) continue;
       final tag = DropSplit.label(
         _box(i, drop),
         widths[drop.way]!,
@@ -276,7 +284,12 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
         toLeft: toLeft,
       );
       shapes.add(
-        GlassShape(tag, tag.height / 2, presence: _seen.value * named, body: 1),
+        GlassShape(
+          tag,
+          tag.height / 2,
+          presence: _seen.value * named.clamp(0, 1),
+          body: 1,
+        ),
       );
     }
     return shapes;
@@ -295,7 +308,8 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
   double _body(double out) =>
       const Interval(.05, .6).transform(out.clamp(0, 1)) * _seen.value;
 
-  double _melt() => _still ? 0 : DropSplit.melt(_average);
+  double _melt() =>
+      _still ? 0 : DropSplit.melt(_average, named: _drops.first.name.value);
 
   static TextStyle _writing(BuildContext context) => type(
     15,
@@ -402,16 +416,15 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
     Map<ReadingWay, double> widths,
     bool toLeft,
   ) {
-    final box = _box(i, drop), named = _named(drop);
-    final seen = _still
-        ? _seen.value
-        : const Interval(.3, .7).transform(drop.out.value.clamp(0, 1));
+    final box = _box(i, drop), named = drop.name.value;
+    final seen = _still ? _seen.value : DropSplit.seen(drop.out.value);
     final name = drop.way.named(words);
     return [
       Positioned.fromRect(
         rect: DropSplit.label(box, widths[drop.way]!, named, toLeft: toLeft),
         child: Opacity(
-          opacity: _seen.value * const Interval(.45, 1).transform(named),
+          opacity:
+              _seen.value * const Interval(.45, 1).transform(named.clamp(0, 1)),
           child: ExcludeSemantics(
             child: OverflowBox(
               minWidth: 0,
@@ -435,7 +448,10 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
           child: _target(
             label: name,
             run: () => _choose(drop),
-            child: CornerSymbol(drop.way.mark),
+            child: Transform.scale(
+              scale: .72 + .28 * seen,
+              child: CornerSymbol(drop.way.mark),
+            ),
           ),
         ),
       ),
