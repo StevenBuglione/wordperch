@@ -14,6 +14,7 @@ mod read;
 mod record;
 mod tidy;
 mod undo;
+mod whole;
 mod writing;
 
 use serde_json::Value;
@@ -21,7 +22,7 @@ use wordperch_contract::types::{
     BookJournal, NotePage, NotePageChanged, NotePageHistory, NotePageUndone, NotePages, NoteScrap, NotebookHome,
 };
 use wordperch_notebook_api::{
-    Applied, Asking, Edits, Markdown, Outcome, Packet, Ports, Restored, Search, Tidied, Tidying, Writing,
+    Applied, Asking, Edits, Markdown, Outcome, Packet, Ports, Restored, Search, Tidied, Tidying, Whole, Writing,
 };
 use wordperch_store::{Connection, Result, Sqlite};
 
@@ -128,6 +129,32 @@ impl wordperch_notebook_api::Notebook<Sqlite> for Notebook {
         now: i64,
     ) -> Result<Tidied> {
         tidy::tidy::<P>(db, reader, packet, tidying, now)
+    }
+
+    #[inline]
+    fn whole<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str, finished: i64) -> Result<Option<Whole>> {
+        whole::whole::<P>(db, reader, book, finished)
+    }
+
+    #[inline]
+    fn asking_whole(whole: &Whole) -> Asking {
+        whole::asking(whole)
+    }
+
+    #[inline]
+    fn judged_whole(whole: &Whole, answer: &Value) -> std::result::Result<Option<Tidying>, &'static str> {
+        whole::judged(whole, answer)
+    }
+
+    #[inline]
+    fn save_whole<P: Ports<Sqlite>>(
+        db: &Connection,
+        reader: &str,
+        whole: &Whole,
+        written: &Tidying,
+        now: i64,
+    ) -> Result<Tidied> {
+        whole::save::<P>(db, reader, whole, written, now)
     }
 
     #[inline]

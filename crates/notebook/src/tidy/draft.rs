@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 use wordperch_contract::types::{
-    NoteBlockInput, NoteChangeBlock, NoteInsertBlock, NoteOperation, NoteSource, NoteSpan,
+    NoteBlockInput, NoteChangeBlock, NoteInsertBlock, NoteOperation, NoteRemoveBlock, NoteSource, NoteSpan,
 };
 use wordperch_core::utf16;
 use wordperch_notebook_api::{Draft, NewPage, Operation, PAGE_LINK, PageEdit, Place, Step};
@@ -30,6 +30,7 @@ pub(crate) struct Words {
     pub(crate) fields: BTreeMap<String, Value>,
     pub(crate) spans: Vec<NoteSpan>,
     pub(crate) sources: Vec<NoteSource>,
+    pub(crate) places: Vec<Place>,
 }
 
 impl Words {
@@ -40,6 +41,7 @@ impl Words {
             fields: BTreeMap::new(),
             spans: Vec::new(),
             sources: Vec::new(),
+            places: Vec::new(),
         }
     }
 
@@ -86,7 +88,8 @@ impl Steps {
     }
 
     pub(crate) fn add(&mut self, page: &str, block: &str, words: Words, after: Option<&str>) {
-        let places = vec![self.place.clone()];
+        let mut places = words.places;
+        places.insert(0, self.place.clone());
         let input = NoteBlockInput {
             id: Some(block.to_owned()),
             kind: words.kind.to_owned(),
@@ -108,6 +111,18 @@ impl Steps {
                 places,
             }),
             Some(Step::Delete(_)) | None => {}
+        }
+    }
+
+    pub(crate) fn remove(&mut self, page: &str, block: &str) {
+        if let Some(Step::Edit(edit)) = self.steps.iter_mut().find(|step| id(step) == page) {
+            edit.operations.push(Operation {
+                operation: NoteOperation::Remove(NoteRemoveBlock {
+                    r#type: "remove".to_owned(),
+                    block: block.to_owned(),
+                }),
+                places: Vec::new(),
+            });
         }
     }
 

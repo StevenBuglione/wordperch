@@ -83,7 +83,7 @@ pub trait UsageCalls<D: Db, I: Hosts<D>> {
     fn reconcilable(db: &D::Conn, reader: &str, id: &str) -> Result<Option<(String, String)>, D::Failure>;
     fn resolve(db: &D::Conn, reader: &str, id: &str, not_charged: bool) -> Result<Receipt, D::Failure>;
     fn resting<C: Config<D>>(db: &D::Conn, reader: &str, now: i64) -> Result<Option<Resting>, D::Failure>;
-    fn set_aside(db: &D::Conn, reader: &str, book: &str) -> Result<Option<i64>, D::Failure>;
+    fn set_aside(db: &D::Conn, reader: &str, book: &str, heading: &str) -> Result<Option<i64>, D::Failure>;
     fn postponed(problem: &str) -> bool;
     fn set_privacy(db: &D::Conn, reader: &str, book: &str, change: &Privacy) -> Result<Privacy, D::Failure>;
     fn summary<C: Config<D>>(db: &D::Conn, reader: &str, now: i64) -> Result<Summary, D::Failure>;

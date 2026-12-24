@@ -1,6 +1,7 @@
 mod account;
 mod events;
 mod models;
+mod plan;
 
 #[cfg(test)]
 mod tests;

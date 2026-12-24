@@ -5,6 +5,7 @@ mod change;
 pub mod contract;
 mod ports;
 mod tidy;
+mod whole;
 mod writing;
 
 pub use change::{Applied, Draft, Edits, NewPage, Operation, Outcome, PageEdit, Place, Step};
@@ -12,6 +13,7 @@ pub use ports::{Asked, NotedBook, Ports, Spot};
 pub use tidy::{
     Asking, Excerpt, KnownBlock, KnownPage, OpenQuestion, Packet, Passage, Reading, StorySoFar, Tidied, Tidying,
 };
+pub use whole::{ElsewhereNote, KeptNote, Whole};
 pub use writing::{Beside, Line, LineKind, Tweak, Wish, Writing};
 
 use serde_json::Value;
@@ -76,6 +78,17 @@ pub trait Notebook<D: Db> {
         reader: &str,
         packet: &Packet,
         tidying: &Tidying,
+        now: i64,
+    ) -> Result<Tidied, D::Failure>;
+
+    fn whole<P: Ports<D>>(db: &D::Conn, reader: &str, book: &str, finished: i64) -> Result<Option<Whole>, D::Failure>;
+    fn asking_whole(whole: &Whole) -> Asking;
+    fn judged_whole(whole: &Whole, answer: &Value) -> Result<Option<Tidying>, &'static str>;
+    fn save_whole<P: Ports<D>>(
+        db: &D::Conn,
+        reader: &str,
+        whole: &Whole,
+        written: &Tidying,
         now: i64,
     ) -> Result<Tidied, D::Failure>;
 

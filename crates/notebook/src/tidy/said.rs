@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use wordperch_core::utf16;
 
-pub(super) const LONGEST_NOTE: usize = 420;
+pub(crate) const LONGEST_NOTE: usize = 420;
 pub(super) const LONGEST_STORY: usize = 1_800;
 const LONGEST_TITLE: usize = 120;
 const LONGEST_ASK: usize = 200;
@@ -122,7 +122,7 @@ fn listed(text: &str) -> bool {
         .any(|mark| text.starts_with(mark))
 }
 
-pub(super) fn one_idea(text: &str) -> bool {
+pub(crate) fn one_idea(text: &str) -> bool {
     let text = text.trim();
     !text.is_empty()
         && !text.contains('\n')
@@ -131,7 +131,7 @@ pub(super) fn one_idea(text: &str) -> bool {
         && sentences(text) <= SENTENCES
 }
 
-pub(super) fn question(text: &str) -> bool {
+pub(crate) fn question(text: &str) -> bool {
     one_idea(text) && text.trim().ends_with(asks)
 }
 
@@ -139,7 +139,7 @@ pub(super) fn short_question(text: &str) -> bool {
     question(text) && utf16::utf16_len(text) <= LONGEST_ASK && text.chars().filter(|c| asks(*c)).count() == 1
 }
 
-pub(super) fn title(text: &str) -> bool {
+pub(crate) fn title(text: &str) -> bool {
     let text = text.trim();
     !text.is_empty() && !text.contains('\n') && utf16::utf16_len(text) <= LONGEST_TITLE
 }

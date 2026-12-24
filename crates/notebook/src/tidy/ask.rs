@@ -92,7 +92,7 @@ fn instructions(packet: &Packet) -> String {
     parts.into_iter().flatten().collect::<Vec<_>>().join("\n\n")
 }
 
-fn scrap(number: usize, scrap: &NoteScrap) -> String {
+pub(crate) fn scrap(number: usize, scrap: &NoteScrap) -> String {
     let chapter = scrap
         .chapter
         .map_or_else(String::new, |chapter| format!(", chapter {chapter}"));
@@ -149,7 +149,7 @@ fn told(story: &StorySoFar) -> String {
     }
 }
 
-fn numbered<T>(items: &[T], line: impl Fn(usize, &T) -> String) -> String {
+pub(crate) fn numbered<T>(items: &[T], line: impl Fn(usize, &T) -> String) -> String {
     let lines = items.iter().enumerate().map(|(at, item)| line(at + 1, item));
     lines.collect::<Vec<_>>().join("\n")
 }
@@ -190,7 +190,7 @@ fn prompt(packet: &Packet) -> String {
         .join("\n\n")
 }
 
-fn object(fields: &[(&str, Value)]) -> Value {
+pub(crate) fn object(fields: &[(&str, Value)]) -> Value {
     let names: Vec<&str> = fields.iter().map(|(name, _)| *name).collect();
     let fields: serde_json::Map<String, Value> = fields
         .iter()
@@ -199,7 +199,7 @@ fn object(fields: &[(&str, Value)]) -> Value {
     json!({"type": "object", "properties": fields, "required": names, "additionalProperties": false})
 }
 
-fn list(of: &Value) -> Value {
+pub(crate) fn list(of: &Value) -> Value {
     json!({"type": "array", "items": of})
 }
 

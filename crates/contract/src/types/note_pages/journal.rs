@@ -69,6 +69,19 @@ pub struct BookJournal {
         description = "Send it back as before for older scraps; absent when these are the last."
     )]
     pub next: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "True when the reader has finished the book and can ask for what they kept to be put on one page. Absent otherwise."
+    )]
+    pub can_make_one_page: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OnePageRequest {
+    #[wire(description = "A new UUID, used as the task's id. Sending it twice gives the same task.")]
+    pub operation_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

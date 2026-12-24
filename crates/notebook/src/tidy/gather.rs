@@ -44,11 +44,10 @@ pub(crate) fn new_scraps<P: Ports<Sqlite>>(
     Ok(scraps)
 }
 
-fn operation(reader: &str, book: &str, scraps: &[NoteScrap]) -> String {
-    let mut ids: Vec<&str> = scraps.iter().map(|scrap| scrap.id.as_str()).collect();
+pub(crate) fn operation(parts: &[&str], mut ids: Vec<&str>) -> String {
     ids.sort_unstable();
     let mut hash = Sha256::new();
-    for part in [reader, book].into_iter().chain(ids) {
+    for part in parts.iter().copied().chain(ids) {
         hash.update(part.as_bytes());
         hash.update([0]);
     }
@@ -72,6 +71,7 @@ pub(crate) fn packet<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str
     };
     let books = read::same_books::<P>(db, reader, &work)?;
     let mut held = pages::<P>(db, reader, &books)?;
+    held.retain(|held| held.page.kind != "book");
     let (story, told) = story(db, &place, &mut held)?;
     let (questions, waiting) = questions(&held);
     let asked: Vec<&str> = questions
@@ -89,7 +89,7 @@ pub(crate) fn packet<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str
     let fresh = untold::<P>(db, told.as_ref(), &reading)?;
     let may_ask = !waiting && !record::asked_since(db, reader, now - BETWEEN_QUESTIONS)?;
     Ok(Some(Packet {
-        operation: operation(reader, &work, &scraps),
+        operation: operation(&[reader, &work], scraps.iter().map(|scrap| scrap.id.as_str()).collect()),
         title: P::title(db, &work)?,
         about: record::taken_for(db, reader, &written(&books)?)?,
         pages: relevant(held, &scraps),
@@ -105,12 +105,12 @@ pub(crate) fn packet<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str
     }))
 }
 
-struct Held {
-    page: KnownPage,
-    chapter: Option<i64>,
+pub(crate) struct Held {
+    pub(crate) page: KnownPage,
+    pub(crate) chapter: Option<i64>,
 }
 
-fn pages<P: Ports<Sqlite>>(db: &Connection, reader: &str, books: &[String]) -> Result<Vec<Held>> {
+pub(crate) fn pages<P: Ports<Sqlite>>(db: &Connection, reader: &str, books: &[String]) -> Result<Vec<Held>> {
     let only = Only {
         books: Some(books),
         ..Only::default()
@@ -122,7 +122,7 @@ fn pages<P: Ports<Sqlite>>(db: &Connection, reader: &str, books: &[String]) -> R
     Ok(held)
 }
 
-fn known(page: NotePage) -> Held {
+pub(crate) fn known(page: NotePage) -> Held {
     Held {
         chapter: page.page.chapter,
         page: KnownPage {
@@ -265,6 +265,11 @@ fn untold<P: Ports<Sqlite>>(db: &Connection, told: Option<&Place>, reading: &Rea
 fn spread(from: &[usize], most: usize) -> impl Iterator<Item = usize> {
     let (count, most) = (from.len(), most.min(from.len()));
     (0..most).filter_map(move |at| from.get((at * 2 + 1) * count / (most * 2)).copied())
+}
+
+pub(crate) fn spread_passages(reading: &Reading, scraps: &[NoteScrap]) -> Vec<Excerpt> {
+    let whole: Vec<usize> = (0..reading.read.len()).collect();
+    excerpts(reading, scraps, &whole)
 }
 
 fn excerpts(reading: &Reading, scraps: &[NoteScrap], fresh: &[usize]) -> Vec<Excerpt> {

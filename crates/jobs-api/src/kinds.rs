@@ -92,7 +92,14 @@ pub const NOTEBOOK_TIDY: Kind = Kind {
     reasons: &[],
 };
 
-pub const KINDS: [&Kind; 4] = [&CATALOG_SYNC, &PDF_PAGES, &BACKUP, &NOTEBOOK_TIDY];
+pub const NOTEBOOK_WHOLE: Kind = Kind {
+    id: "notebook_whole",
+    lanes: 1,
+    pausable: false,
+    reasons: &[],
+};
+
+pub const KINDS: [&Kind; 5] = [&CATALOG_SYNC, &PDF_PAGES, &BACKUP, &NOTEBOOK_TIDY, &NOTEBOOK_WHOLE];
 
 #[derive(Debug, Clone, Copy)]
 pub struct Registered {
@@ -105,6 +112,7 @@ impl Registered {
         match id {
             "backup" => Some(&BACKUP),
             "notebook_tidy" => Some(&NOTEBOOK_TIDY),
+            "notebook_whole" => Some(&NOTEBOOK_WHOLE),
             "pdf_pages" if self.library => Some(&PDF_PAGES),
             "catalog_sync" if self.library && self.catalog_syncs => Some(&CATALOG_SYNC),
             _ => None,

@@ -123,11 +123,12 @@ A scrap is new until a tidying has looked at it, for up to 21 days. Undoing the 
 
 ### How much it may use
 
-It sends at most one request for a book after each stop, and at most **six in 24 hours for each reader**. The server counts them from the receipts, **Try again** included. There is no setting for it.
+It sends at most one tidying request for a book after each stop, and one more, once, when a book is finished and [put on one page](#a-finished-book-on-one-page). Together they are at most **six in 24 hours for each reader**. The server counts them from the receipts, **Try again** and pages asked for by hand included. There is no setting for it.
 
 It also rests, for as long as any of these is true, so what is left of the plan is the reader's own:
 
 - The reader's account refused a request of any kind in the last 24 hours, because its plan or credit was used up. A refusal from another account doesn't count if the reader chose one account.
+- The account's program said that four fifths of the plan or more is used, and that limit hasn't started over. Only Claude's says so ([how](../platform/harness-contract.md#how-much-of-the-plan-is-used)). The newest thing it said in the last 24 hours counts.
 - Four fifths of a limit is used: the requests the server's owner allows in a day or a month, or the money the reader allows in a day.
 
 Nothing is lost by resting. No job is made, the scraps stay new, and the loop looks again every minute. While something waits, the notebook's home says why in `resting`: `daily` or `plan`. There is no notification.
@@ -229,7 +230,7 @@ On December 23 and 24, 2026, a live trial sent the made-up sessions to both acco
 
 ChatGPT's program may make more calls inside one start than it shows. Its tokens are what it reported.
 
-**What an evening costs.** Reading one book in one sitting is one request, or none if nothing new was left. Two sittings, or two books, are two. In the trial Claude's program made a second call inside its one request in both long sessions, and in no shorter one.
+**What an evening costs.** Reading one book in one sitting is one request, or none if nothing new was left. Two sittings, or two books, are two. The evening a book is finished costs one more for its page. That page's request was never sent to a real account, so its size isn't known. In the trial Claude's program made a second call inside its one request in both long sessions, and in no shorter one.
 
 **First instructions.** 8 of 13 sessions were filed. Five were refused whole because of one unusable note: three times it replaced a line that wasn't the notes' own, twice it named a scrap that doesn't exist. Notes said "the reader", or spoke as "I". One session got 26 notes.
 
@@ -242,6 +243,37 @@ ChatGPT's program may make more calls inside one start than it shows. Its tokens
 | Claude, chapters 4 and 5 | 11 | 8 | a link to a page that doesn't exist |
 
 Every new line was read against the book. None was invented and none came from later chapters. Three sessions are a small sample, and one novel. ChatGPT rewrote the reader's own questions, answered one by its scrap and cut a passage inside its quotation marks, and Claude retold two questions. The server now puts all of these right. The recorded answers are kept in `tests/fixtures/notebook-tidy/recorded`, and `replaying.rs` files them again from an empty notebook. What is still weak: neither program linked the two pairs of pages the fixtures ask for.
+
+## A finished book on one page
+
+[#331](https://github.com/StevenBuglione/wordperch/issues/331) puts what a reader kept from a finished book on one page: what they made of it, who and what mattered, what they wondered, where they changed their mind and where it meets another book they have read. It follows the reader's **Keep my notes for me**, like tidying.
+
+**When it is made.** The tidying loop looks for books finished in the last two days. Once the reader has stopped reading and the last session's notes are filed, the book gets one `notebook_whole` job for that finish. It keeps to [the same limits](#how-much-it-may-use) as tidying: it waits while notes rest, and a chat or a call goes first. If it has to wait longer than those two days, it is no longer made by itself. A book like that, or one finished earlier, gets its page when the reader asks: its journal shows **Put this book on one page**, and the page has **Bring it up to date**. The request answers with a task that can be followed and stopped in Activity as "One page for" and the book's title. While one is under way for a book, asking again gives the same task. Asking by hand works while the plan is nearly full or the switch is off, but not once the day's six are used.
+
+**What is sent.** Everything the reader kept and has reached, filed or not, and the notes made from it. Up to 120 scraps and 160 lines of notes go, within 36,000 characters, with what the reader wrote themselves first. Passages from the book go along to help the model understand and can't be a source. It uses the same account, limits, privacy checks and receipt as tidying. The answer may be 9,000 tokens at most.
+
+**What is checked.** Every statement names the scraps or notes it came from, and the server looks each one up. The chapter comes from the source and never from the model. An answer is refused as a whole if a statement has no source or names one that wasn't sent, if it tells of something the reader hasn't reached, if a text holds more than one idea, or if both sides of a changed mind come from the same source.
+
+**How it is stored.** It is an ordinary page of kind `book`, so undo, search, export, backup and [forgetting a book](#when-the-book-goes) work as they do for any page. Its blocks say what they are in their fields:
+
+| `part` | Other fields |
+|---|---|
+| `made` | |
+| `thing` | `name`, `thing` (`person`, `place`, `thing` or `idea`), `chapter`, `ends` |
+| `tie` | `one`, `other`, `chapter`, `ends` |
+| `wondered` | `answer`, and `answered` with the sources that gave it |
+| `changed` | `about`, `pair`, `side` (`before` or `after`) |
+| `meets` | `book` and `title` of the other book |
+
+`own` marks the reader's own words. `pages` lists the note pages a line came from when it has no closer source. `kept` is how many scraps there were. An app that doesn't know the parts shows the lines as text.
+
+**Changing it by hand.** **Edit** opens the same page in the page editor. An update replaces only the lines WordPerch wrote by itself. A line the reader changed, by hand or by asking in a chat or a talk, stays as they left it, and neither it nor a line they removed is said again.
+
+**Reading again.** The page's lines carry the place the reader had reached. When they start the book again, a model can't read lines from later than where they are now. The reader still sees the whole page.
+
+**Little to go on.** With fewer than five notes, the page says so and shows what there is. A book the reader kept nothing from gets no page.
+
+**Where it meets another book.** Up to four lines from each of the newest note pages about the reader's other books go along, up to 9,000 characters in all. Such a line names a source in both books, and the other book may be mentioned nowhere else on the page. It carries the reader's place in both, so a model can't read it when either book is private or the reader hasn't reached that far again. Making the other book private, or forgetting it, removes these lines and takes them out of the page's history. The rest of the page stays.
 
 ## API
 
@@ -256,7 +288,8 @@ Every new line was read against the book. None was invented and none came from l
 | `GET /api/v2/me/notebook/pages/{page}/changes?before=` | What was changed, newest first, 50 at a time |
 | `GET /api/v2/me/notebook/pages/{page}/markdown` | The page as Markdown |
 | `POST /api/v2/me/notebook/changes/{change}/undo` | Undoes one change, across every page it touched, and says what it left alone |
-| `GET /api/v2/me/notebook/books/{book}?before=` | A book's journal: its pages, open questions and scraps not filed yet |
+| `GET /api/v2/me/notebook/books/{book}?before=` | A book's journal: its pages, open questions, scraps not filed yet, and `canMakeOnePage` once it can be put on one page |
+| `POST /api/v2/me/notebook/books/{book}/one-page` | Puts a finished book on one page or brings that page up to date, and returns the task |
 
 - **Order and nesting.** Blocks come in the order they are read. `depth` says how far one is nested under the blocks before it.
 - **Kinds** are the names the app's editor uses: `paragraph`, `heading`, `list`, `ordered`, `checklist`, `callout`, `divider`, `passage`, `link`, `character`, `table`, `research` and `prompt`, plus `picture`. A `prompt` is an open question until its `answer` field is filled in.
@@ -319,6 +352,10 @@ Every line can also be moved from its menu, and from VoiceOver's actions, withou
 
 To check it, run `flutter test test/page_writer_test.dart test/note_page_test.dart test/domain/notebook` in `apps/flutter`, and `tests/integration/flutter_notes_tab.py` against a server and the release reader. In Studio, the scenes are `notes`, `journal`, `notePage`, `notePageLong` (500 lines) and `notesOlder`. The sample pages are made up.
 
+### The finished book
+
+`lib/reader/notebook/page/whole.dart` shows a page of kind `book`, and `lib/domain/notebook/whole_book.dart` turns its blocks into what [`FinishedBookBody`](#the-visual-pieces) draws. Tapping a statement opens the passage, note, chat or page it came from, or a list if there are several. A line with no source shows only if the reader wrote it. **Talk about it** opens a chat about the book, and the orb talks about the open page. `flutter test test/whole_book_test.dart` checks the rules, and `tests/integration/flutter_notebook_whole.py` opens it for a novel and a book of ideas.
+
 ### Talking to a page
 
 The orb floats at the bottom of a page when the reader can use a voice and the server has the chat. It is the same call as the one in a book or a chat, with the same orb, so a call that is already on goes along to the page.
@@ -335,7 +372,7 @@ The orb floats at the bottom of a page when the reader can use a voice and the s
 
 ## The visual pieces
 
-`SpokenLine` is on the page, for [talking to a page](#talking-to-a-page). The others are not in the app yet. They wait for the finished book, tidying and own rules. Their words are in `lib/reader/notebook/visual_words.dart`.
+`SpokenLine` is on the page, for [talking to a page](#talking-to-a-page). `FinishedBookBody` is on [the finished book](#the-finished-book). The others are not in the app yet. They wait for tidying and own rules. Their words are in `lib/reader/notebook/visual_words.dart`.
 
 `apps/flutter/lib/ui/notebook/visuals` holds the parts that move. Each takes plain values from `lib/domain/notebook_visuals`, the book's `CoverTint` and a `NotebookCopy` for its words. None of them knows the server.
 
