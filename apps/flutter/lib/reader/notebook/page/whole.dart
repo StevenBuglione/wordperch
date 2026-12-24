@@ -10,6 +10,7 @@ import '../../../domain/notebook/note_page.dart';
 import '../../../domain/notebook/whole_book.dart';
 import '../../../domain/notebook_visuals/note_source.dart';
 import '../../../kit.dart';
+import '../../../ui/clear_top.dart';
 import '../../../ui/haptics.dart';
 import '../../../ui/notebook/visuals/finished_book_body.dart';
 import '../../components.dart';
@@ -174,57 +175,70 @@ class _WholeBookViewState extends State<WholeBookView> {
         fit: StackFit.expand,
         children: [
           NotesLight(widget.doors.session, page.card.book, strength: .5),
-          CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
-            ),
-            slivers: [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(22, edge.top + 74, 22, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text(page.title, style: look.titlePen.style),
-                      ),
-                      gap(20),
-                      NotesPills(
-                        write: widget.edit,
-                        writeLabel: w.pagesWholeEdit,
-                        talkLabel: w.pagesTalk,
-                        talk: widget.doors.ask == null
-                            ? null
-                            : () => unawaited(_ask()),
-                      ),
-                      gap(32),
-                    ],
-                  ),
-                ),
+          ClearTop(
+            clock: edge.top,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
               ),
-              FinishedBookBody(
-                book: whole.book,
-                tint: look.tint,
-                copy: ReaderNotebookCopy(w),
-                open: (sources) => unawaited(_from(sources)),
-              ),
-              if (making.running || making.offered)
+              slivers: [
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(22, 34, 22, 0),
-                    child: WholeRow(
-                      making,
-                      name: w.pagesWholeAgain,
-                      detail: w.pagesWholeAgainAbout,
-                      run: () => unawaited(_again()),
+                    padding: EdgeInsets.fromLTRB(
+                      UiEdge.page,
+                      edge.top + 74,
+                      UiEdge.page,
+                      0,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(page.title, style: look.titlePen.style),
+                        ),
+                        gap(20),
+                        NotesPills(
+                          write: widget.edit,
+                          writeLabel: w.pagesWholeEdit,
+                          talkLabel: w.pagesTalk,
+                          talk: widget.doors.ask == null
+                              ? null
+                              : () => unawaited(_ask()),
+                        ),
+                        gap(32),
+                      ],
                     ),
                   ),
                 ),
-              SliverToBoxAdapter(
-                child: SizedBox(height: PageTalk.orbRoom(context) + 40),
-              ),
-            ],
+                FinishedBookBody(
+                  book: whole.book,
+                  tint: look.tint,
+                  copy: ReaderNotebookCopy(w),
+                  open: (sources) => unawaited(_from(sources)),
+                ),
+                if (making.running || making.offered)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        UiEdge.page,
+                        34,
+                        UiEdge.page,
+                        0,
+                      ),
+                      child: WholeRow(
+                        making,
+                        name: w.pagesWholeAgain,
+                        detail: w.pagesWholeAgainAbout,
+                        run: () => unawaited(_again()),
+                      ),
+                    ),
+                  ),
+                SliverToBoxAdapter(
+                  child: SizedBox(height: PageTalk.orbRoom(context) + 40),
+                ),
+              ],
+            ),
           ),
           Positioned(
             top: edge.top + 8,
@@ -336,7 +350,7 @@ class _SourcesState extends State<_Sources> {
       title: context.words.pagesWholeSources,
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 22),
+          padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
           sliver: SliverList.builder(
             itemCount: widget.sources.length,
             itemBuilder: (context, i) {
