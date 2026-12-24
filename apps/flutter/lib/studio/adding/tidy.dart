@@ -10,10 +10,17 @@ class Side {
 }
 
 class Fix {
-  Fix(this.ask, this.sides, this.keeps, this.why, {this.person = true});
+  Fix(
+    this.ask,
+    this.sides,
+    this.keeps,
+    this.why, {
+    this.person = true,
+    this.guess = false,
+  });
   final String ask, keeps, why;
   final List<Side> sides;
-  final bool person;
+  final bool person, guess;
 }
 
 FrontBook _by(String title, String author) =>
@@ -37,6 +44,7 @@ final fixes = [
     ],
     'Jo Park',
     'Only a guess. The initial fits, and nothing else says so.',
+    guess: true,
   ),
   Fix(
     'These look like one series',

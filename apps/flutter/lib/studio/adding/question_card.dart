@@ -5,6 +5,7 @@ import '../front/jackets.dart';
 import '../front/pieces.dart';
 import 'arrival.dart';
 import 'arrival_card.dart';
+import 'field.dart';
 
 String noneOf(About about) => switch (about) {
   About.book => 'None of these',
@@ -12,55 +13,152 @@ String noneOf(About about) => switch (about) {
   About.author => 'Someone else',
 };
 
-class QuestionBody extends StatelessWidget {
-  const QuestionBody(this.arrival, this.question, {this.answer, super.key});
+class QuestionBody extends StatefulWidget {
+  const QuestionBody(
+    this.arrival,
+    this.question, {
+    this.answer,
+    this.inBook = false,
+    super.key,
+  });
   final Arrival arrival;
   final Question question;
   final ValueChanged<Choice?>? answer;
+  final bool inBook;
+
+  @override
+  State<QuestionBody> createState() => _QuestionBodyState();
+}
+
+class _QuestionBodyState extends State<QuestionBody> {
+  bool searching = false;
+
+  void _answer(Choice? choice) => (widget.answer ?? (_) {})(choice);
+
+  void _none() => widget.question.typed.isEmpty
+      ? _answer(null)
+      : setState(() => searching = true);
+
+  @override
+  Widget build(BuildContext context) {
+    final question = widget.question;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _head(context),
+        gap(20),
+        if (searching)
+          SearchAnswer(question, _answer)
+        else
+          ChoiceRow(question, _answer),
+        gap(18),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (searching)
+              Pill('Leave it as it is', () => _answer(null))
+            else
+              Pill(noneOf(question.about), _none),
+            if (!widget.inBook) Pill('Read it now', () {}),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _head(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 14,
+    children: [
+      if (!widget.inBook) ArrivingCover(widget.arrival, 78),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            text(
+              widget.question.ask,
+              20,
+              weight: FontWeight.w700,
+              tracking: -.5,
+              height: 1.16,
+            ),
+            gap(4),
+            text(
+              widget.question.clue,
+              15,
+              color: quietOnTint(context),
+              tracking: -.2,
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+class SearchAnswer extends StatefulWidget {
+  const SearchAnswer(this.question, this.answer, {super.key});
+  final Question question;
+  final ValueChanged<Choice?> answer;
+
+  @override
+  State<SearchAnswer> createState() => _SearchAnswerState();
+}
+
+class _SearchAnswerState extends State<SearchAnswer> {
+  late final words = TextEditingController(text: widget.question.typed);
+
+  @override
+  void dispose() {
+    words.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 14,
-        children: [
-          ArrivingCover(arrival, 78),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      Field(
+        words,
+        hint: switch (widget.question.about) {
+          About.book => 'Title, author or ISBN',
+          About.series => 'Name of the series',
+          About.author => 'Name of the author',
+        },
+        icon: Icons.search,
+      ),
+      gap(6),
+      for (final choice in widget.question.found)
+        Press(
+          '${choice.name}, ${choice.note}',
+          () => widget.answer(choice),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              spacing: 14,
               children: [
-                text(
-                  question.ask,
-                  20,
-                  weight: FontWeight.w700,
-                  tracking: -.5,
-                  height: 1.16,
-                ),
-                gap(4),
-                text(
-                  question.clue,
-                  15,
-                  color: quietOnTint(context),
-                  tracking: -.2,
+                SeatedCover(choice.covers.first, 60),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      text(
+                        choice.name,
+                        17,
+                        book: widget.question.about != About.series,
+                        tracking: -.2,
+                      ),
+                      gap(1),
+                      text(choice.note, 13, color: quietOnTint(context)),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-        ],
-      ),
-      gap(20),
-      ChoiceRow(question, answer ?? (_) {}),
-      gap(18),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          Pill(noneOf(question.about), () => (answer ?? (_) {})(null)),
-          Pill('Read it now', () {}),
-        ],
-      ),
+          radius: 10,
+          grow: false,
+        ),
     ],
   );
 }

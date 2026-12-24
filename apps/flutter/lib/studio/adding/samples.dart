@@ -21,6 +21,9 @@ final glassQuay = _bare('The Glass Quay', 'Mae Linden', 402);
 final smallHours = _bare('Small Hours', 'J. Park', 260);
 final idiot = _bare('The Idiot', 'Fyodor Dostoyevsky', 1410);
 final ledger = _bare('household_ledger_v3', '', 60);
+final henley = _bare('Poems', 'W. E. Henley', 130);
+final owen = _bare('Poems', 'Wilfred Owen', 80);
+final seeger = _bare('Poems', 'Alan Seeger', 140);
 final locked = _bare('Harbour Watch', '', 0);
 final paperTorn = _bare('The Yellow Wallpaper', 'Charlotte Perkins Gilman');
 final paperWindow = _bare('The Yellow Wallpaper', 'Charlotte Perkins Gilman');
@@ -71,10 +74,9 @@ final settings = <FrontBook, CoverSetting>{
     tornPaper,
     Color(0xff3a2509),
     size: 62,
-    top: 156,
+    top: 150,
     across: 320,
-    foot: 598,
-    footInk: Color(0xff2a1a04),
+    foot: 296,
   ),
   paperWindow: const CoverSetting(
     barredWindow,
@@ -88,10 +90,10 @@ final settings = <FrontBook, CoverSetting>{
   paperVines: const CoverSetting(
     creepingVines,
     Color(0xffffdf8c),
-    size: 50,
-    top: 226,
-    across: 250,
-    foot: 596,
+    size: 54,
+    top: 240,
+    across: 270,
+    foot: 366,
   ),
   paperRoom: const CoverSetting(
     yellowRoom,
@@ -113,6 +115,7 @@ const cloths = <String, int>{
   'The Idiot': 1,
   'household_ledger_v3': 6,
 };
+final _found = {henley: 0, owen: 4, seeger: 3};
 
 Future<Jackets> addingJackets() async {
   final all = await Jackets.load();
@@ -129,6 +132,7 @@ Future<Jackets> addingJackets() async {
   ]) {
     all.bind(book, cloths[book.title]!);
   }
+  _found.forEach(all.bind);
   return all;
 }
 
@@ -184,8 +188,15 @@ final unknown = Arrival(
   Coming.added,
   file: 'household_ledger_v3.pdf',
   book: ledger,
-  told: const Told('On your shelf. We found nothing more about it.'),
+  told: const Told('On your shelf. Nothing more was found about it.'),
   elsewhere: true,
+);
+final unknownToReader = Arrival(
+  Coming.added,
+  file: 'household_ledger_v3.pdf',
+  book: ledger,
+  told: const Told('On your shelf. Nothing more was found about it.'),
+  onlyYou: true,
 );
 const waiting = Arrival(
   Coming.paused,
@@ -226,6 +237,12 @@ final whichBook = Arrival(
       Choice('Emily Dickinson', '1890', [dickinson]),
       Choice('Oscar Wilde', '1881', [wilde]),
     ],
+    typed: 'Poems',
+    found: [
+      Choice('W. E. Henley', '1898, from Open Library', [henley]),
+      Choice('Wilfred Owen', '1920, from Open Library', [owen]),
+      Choice('Alan Seeger', '1916, from County Libraries', [seeger]),
+    ],
   ),
 );
 final whichSeries = Arrival(
@@ -254,12 +271,17 @@ final whichAuthor = Arrival(
       Choice('Jo Park', 'After Rain', [afterRain]),
       Choice('Lena Park', 'The Blue Room', [blueRoom]),
     ],
+    typed: 'J. Park',
+    found: [
+      Choice('Jo Park', '2 books', [afterRain]),
+      Choice('Lena Park', '1 book', [blueRoom]),
+    ],
   ),
 );
 final answered = Arrival(
   Coming.added,
   file: 'poems.epub',
   book: yeats,
-  told: const Told('Poems, by ', 'W. B. Yeats'),
+  told: const Told('Its cover and details are in.'),
   undo: true,
 );

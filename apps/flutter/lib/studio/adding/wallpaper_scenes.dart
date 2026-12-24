@@ -215,6 +215,15 @@ void creepingVines(Canvas c, Size s) {
     }
     c.restore();
   }
+  c
+    ..drawOval(
+      Rect.fromCenter(center: const Offset(210, 312), width: 318, height: 236),
+      fill(const Color(0xff0f1c16)),
+    )
+    ..drawOval(
+      Rect.fromCenter(center: const Offset(210, 312), width: 298, height: 216),
+      stroke(const Color(0xffc99a2e), 2.5),
+    );
   grain(c, s, 13, strength: .05);
 }
 

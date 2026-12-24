@@ -6,23 +6,40 @@ import '../front/library_page.dart';
 import 'arrival.dart';
 import 'arrival_card.dart';
 
-class AddingLibrary extends StatelessWidget {
+class AddingLibrary extends StatefulWidget {
   const AddingLibrary(this.arrival, {this.scroll, this.size, super.key});
   final Arrival? arrival;
   final ScrollController? scroll;
   final LibrarySize? size;
 
   @override
+  State<AddingLibrary> createState() => _AddingLibraryState();
+}
+
+class _AddingLibraryState extends State<AddingLibrary> {
+  Arrival? _away;
+
+  void _putAway(Arrival arrival) => setState(() => _away = arrival);
+
+  @override
   Widget build(BuildContext context) => FrontLibrary(
-    scroll: scroll,
-    size: size ?? LibrarySize.usual,
+    scroll: widget.scroll,
+    size: widget.size ?? LibrarySize.usual,
     add: () {},
-    above: switch (arrival) {
-      final now? => Padding(
-        padding: const EdgeInsets.only(top: 10, bottom: 12),
-        child: ArrivalCard(now),
+    above: switch (widget.arrival) {
+      final now? when now != _away => Semantics(
+        onDismiss: () => _putAway(now),
+        child: Dismissible(
+          key: ValueKey(now.file),
+          direction: DismissDirection.endToStart,
+          onDismissed: (_) => _putAway(now),
+          child: Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 12),
+            child: ArrivalCard(now),
+          ),
+        ),
       ),
-      null => null,
+      _ => null,
     },
   );
 }

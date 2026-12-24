@@ -83,6 +83,14 @@ final crossingFacts = BookFacts(
   onlyYou: true,
 );
 
+final poemsFacts = BookFacts(
+  poemsBare,
+  'Drawn by WordPerch',
+  const [BookFact('Title', 'Poems', inFile)],
+  const [BookFact('Language', 'English', inFile)],
+  onlyYou: true,
+);
+
 final ledgerFacts = BookFacts(
   ledger,
   'Drawn by WordPerch',

@@ -12,7 +12,17 @@ import 'arrival_card.dart';
 import 'cover_choice.dart';
 import 'samples.dart';
 
-enum Painting { ready, working, choosing, used, refused }
+enum Painting {
+  ready,
+  working,
+  choosing,
+  used,
+  refused;
+
+  bool get pictures => this == working || this == choosing;
+}
+
+const _high = 204.0;
 
 class PaintPage extends StatefulWidget {
   const PaintPage(this.stage, {this.scroll, this.chosen = 0, super.key});
@@ -36,7 +46,7 @@ class _PaintPageState extends State<PaintPage> {
       clipBehavior: Clip.none,
       padding: EdgeInsets.fromLTRB(
         20,
-        status - 24,
+        status + (widget.stage.pictures ? 4 : -24),
         20,
         PhoneChrome.clearanceOf(context) + 24,
       ),
@@ -89,9 +99,8 @@ class _PaintPageState extends State<PaintPage> {
   ];
 
   List<Widget> _working() => [
-    gap(6),
     const _Pairs([_Unpainted(), _Unpainted(), _Unpainted(), _Unpainted()]),
-    gap(28),
+    gap(22),
     _title('Painting'),
     gap(8),
     _note('You can leave. They’ll be waiting in the book’s details.'),
@@ -100,18 +109,17 @@ class _PaintPageState extends State<PaintPage> {
   ];
 
   List<Widget> _choosing() => [
-    gap(6),
     _Pairs([
       for (final (i, book) in _four.indexed)
         PickedCover(
           book,
           '',
           on: i == chosen,
-          height: 252,
+          height: _high,
           take: () => setState(() => chosen = i),
         ),
     ]),
-    gap(26),
+    gap(20),
     _main('Use this cover'),
     gap(14),
     Row(
@@ -141,7 +149,7 @@ class _PaintPageState extends State<PaintPage> {
         spacing: 14,
         children: [
           const SeatedCover(wallpaper, 84),
-          Pill('Go back to this one', () {}),
+          Pill('Go back to the original', () {}),
         ],
       ),
     ),
@@ -150,7 +158,7 @@ class _PaintPageState extends State<PaintPage> {
   List<Widget> _refused() => [
     _big(wallpaper),
     gap(26),
-    _title('Not today'),
+    _title('No more pictures for now'),
     gap(8),
     _note(
       'You’ve reached your ChatGPT plan’s limit for pictures. '
@@ -185,8 +193,8 @@ class _Unpainted extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Shimmer(
     Container(
-      width: 168,
-      height: 252,
+      width: _high * 2 / 3,
+      height: _high,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(6),
         color: Tones.of(context).ink.withValues(alpha: .13),

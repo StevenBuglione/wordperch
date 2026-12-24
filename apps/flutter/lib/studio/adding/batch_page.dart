@@ -295,7 +295,7 @@ class NeedRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         text(
-          arrival.question?.ask ?? arrival.file,
+          arrival.question?.ask ?? arrival.name,
           17,
           lines: 2,
           tracking: -.35,

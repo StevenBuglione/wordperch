@@ -5,6 +5,7 @@ import '../front/pieces.dart';
 import 'arrival_card.dart';
 import 'details_page.dart';
 import 'facts.dart';
+import 'field.dart';
 
 Future<void> editFact(BuildContext context, BookFact fact) =>
     smallSheet(context, EditBody(fact));
@@ -30,7 +31,6 @@ class _EditBodyState extends State<EditBody> {
 
   @override
   Widget build(BuildContext context) {
-    final tones = Tones.of(context);
     final fact = widget.fact;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -49,25 +49,7 @@ class _EditBodyState extends State<EditBody> {
           ],
         ),
         gap(16),
-        TextField(
-          controller: words,
-          minLines: 1,
-          maxLines: 6,
-          cursorColor: GlassSurface.selection(context),
-          style: type(17, color: tones.ink, tracking: -.35, optical: true),
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: tabFill(tones),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 15,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide.none,
-            ),
-          ),
-        ),
+        Field(words, lines: 6),
         if (fact.others.isNotEmpty) ...[
           gap(22),
           text('Also found', 13, color: quiet(context)),

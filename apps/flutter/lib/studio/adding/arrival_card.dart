@@ -284,7 +284,7 @@ class _More extends StatelessWidget {
       if (onlyYou)
         const GlassMenuItem(
           ArrivalChoice.share,
-          'Share with everyone here',
+          'Share with everyone',
           Icons.people_outline,
         ),
       const GlassMenuItem(

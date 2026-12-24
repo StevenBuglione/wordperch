@@ -17,10 +17,17 @@ class Choice {
 enum About { book, series, author }
 
 class Question {
-  const Question(this.about, this.ask, this.clue, this.choices);
+  const Question(
+    this.about,
+    this.ask,
+    this.clue,
+    this.choices, {
+    this.typed = '',
+    this.found = const [],
+  });
   final About about;
-  final String ask, clue;
-  final List<Choice> choices;
+  final String ask, clue, typed;
+  final List<Choice> choices, found;
 }
 
 class Arrival {

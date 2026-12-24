@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../reader/admin/common.dart' show confirm;
 import '../../reader/page_top.dart';
 import '../../reader/phone_chrome.dart';
 import '../../ui/reader_sheet.dart';
@@ -8,14 +9,24 @@ import '../../ui/wp_glyph.dart';
 import '../front/group_parts.dart';
 import '../front/jackets.dart';
 import '../front/pieces.dart';
+import 'arrival.dart';
 import 'arrival_card.dart';
 import 'cover_choice.dart';
 import 'edit_sheet.dart';
 import 'facts.dart';
+import 'question_card.dart';
 
 class DetailsPage extends StatelessWidget {
-  const DetailsPage(this.facts, {this.scroll, super.key});
+  const DetailsPage(
+    this.facts, {
+    this.asks,
+    this.admin = true,
+    this.scroll,
+    super.key,
+  });
   final BookFacts facts;
+  final Arrival? asks;
+  final bool admin;
   final ScrollController? scroll;
 
   @override
@@ -35,7 +46,13 @@ class DetailsPage extends StatelessWidget {
         gap(8),
         Center(child: Pill('Change cover', () => chooseCover(context, facts))),
         gap(26),
-        if (!facts.found) ...[const _NotFound(), gap(16)],
+        if (asks case final asks?) ...[
+          _Card(QuestionBody(asks, asks.question!, inBook: true)),
+          gap(16),
+        ] else if (!facts.found) ...[
+          _NotFound(admin: admin),
+          gap(16),
+        ],
         FactGroup(facts.main),
         gap(16),
         FactGroup(facts.more),
@@ -49,6 +66,8 @@ class DetailsPage extends StatelessWidget {
           if (facts.found)
             (Icons.undo, 'Go back to the file’s own details', null),
         ]),
+        gap(16),
+        Group([_Remove(facts)]),
       ],
     ),
   );
@@ -178,18 +197,68 @@ class ActionGroup extends StatelessWidget {
   ]);
 }
 
-class _NotFound extends StatelessWidget {
-  const _NotFound();
+Future<bool> askToRemove(
+  BuildContext context,
+  String title, {
+  required bool onlyYou,
+}) => confirm(
+  context,
+  'Remove “$title”?',
+  '${onlyYou ? 'It leaves your library.' : 'It leaves the library for everyone here.'} '
+      'Add the same file again and your place and notes come back.',
+  'Remove',
+  destructive: true,
+);
+
+class _Remove extends StatelessWidget {
+  const _Remove(this.facts);
+  final BookFacts facts;
+
+  @override
+  Widget build(BuildContext context) => Press(
+    'Remove from library',
+    () => askToRemove(context, facts.book.title, onlyYou: facts.onlyYou),
+    SizedBox(
+      width: double.infinity,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: text(
+          'Remove from library',
+          17,
+          tracking: -.35,
+          color: Tones.of(context).danger,
+        ),
+      ),
+    ),
+    radius: 10,
+    grow: false,
+  );
+}
+
+class _Card extends StatelessWidget {
+  const _Card(this.child);
+  final Widget child;
 
   @override
   Widget build(BuildContext context) => Container(
+    width: double.infinity,
     margin: const EdgeInsets.symmetric(horizontal: pageEdge),
     padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
       color: tabFill(Tones.of(context)),
       borderRadius: BorderRadius.circular(20),
     ),
-    child: Column(
+    child: child,
+  );
+}
+
+class _NotFound extends StatelessWidget {
+  const _NotFound({required this.admin});
+  final bool admin;
+
+  @override
+  Widget build(BuildContext context) => _Card(
+    Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         text(
@@ -200,14 +269,15 @@ class _NotFound extends StatelessWidget {
         ),
         gap(3),
         text(
-          'It has what the file says. Type in what you know, or add another '
-          'place to look.',
+          admin
+              ? 'It has what the file says. Type in what you know, or add '
+                    'another place to look.'
+              : 'It has what the file says. You can type in what you know.',
           15,
           color: quiet(context),
           tracking: -.2,
         ),
-        gap(14),
-        Pill('Add another place to look', () {}),
+        if (admin) ...[gap(14), Pill('Add another place to look', () {})],
       ],
     ),
   );

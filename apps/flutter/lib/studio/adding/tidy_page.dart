@@ -112,7 +112,7 @@ class _FixCard extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            Pill('Join as ${fix.keeps}', join, strong: true),
+            Pill('Join as ${fix.keeps}', join, strong: !fix.guess),
             Pill('Leave', leave),
           ],
         ),
@@ -160,11 +160,16 @@ class _Joined extends StatelessWidget {
       children: [
         const WpGlyph(Icons.check_circle_outline, size: 22),
         Expanded(
-          child: text(
-            '${fix.keeps}, '
-            '${plural(fix.sides.fold(0, (sum, one) => sum + one.count), 'book')}',
-            17,
-            tracking: -.35,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              text(fix.keeps, 17, book: fix.person, tracking: -.2),
+              text(
+                'Joined, ${plural(fix.sides.fold(0, (sum, one) => sum + one.count), 'book')}',
+                13,
+                color: quiet(context),
+              ),
+            ],
           ),
         ),
         Pill('Undo', undo),
