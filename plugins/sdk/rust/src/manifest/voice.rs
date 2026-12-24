@@ -53,6 +53,10 @@ pub struct AgentName {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is one independent thing a voice says it can do"
+)]
 pub struct VoiceSpec {
     pub path: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -92,7 +92,7 @@ fn only_a_repeat_of_the_opening_line_is_dropped() {
 #[test]
 fn a_voice_that_cannot_begin_waits_for_the_reader_and_is_never_typed_to() {
     let (mut opens, start) = (Opens::with(Purpose::CatchUp, false, "en", 10), Instant::now());
-    assert!(opens.lines.is_empty());
+    assert_eq!(opens.lines, Vec::<String>::new());
     assert_eq!(opens.wakes(start), None, "the reader takes their time");
     opens.heard("Catch me up", true, start);
     says(&mut opens, 1, "Jory rings the bell.", 5, start);

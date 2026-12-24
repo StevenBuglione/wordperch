@@ -34,7 +34,7 @@ impl Live<'_> {
         }
         if let (Some(opens), Some(fields)) = (&self.opens, connected.as_object_mut()) {
             fields.insert("purpose".to_owned(), opens.purpose.code().into());
-            fields.insert("speaksFirst".to_owned(), opens.first.into());
+            fields.insert("speaksFirst".to_owned(), opens.first().into());
         }
         if self.board.follows()
             && let Some(fields) = connected.as_object_mut()

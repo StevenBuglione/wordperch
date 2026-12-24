@@ -58,11 +58,8 @@ impl Script {
 
     fn typed(&mut self) -> Vec<String> {
         let said = std::iter::from_fn(|| self.said.try_recv().ok());
-        said.filter_map(|said| match said {
-            Input::Text(text) => Some(text),
-            _ => None,
-        })
-        .collect()
+        said.filter_map(|said| if let Input::Text(text) = said { Some(text) } else { None })
+            .collect()
     }
 
     fn answers(&self, answer: u32, text: &str) {
@@ -196,7 +193,10 @@ async fn the_owners_voice_service_speaks_first_and_soon() {
     let sounded = began.elapsed();
     assert!(of(&frames, "heard").is_empty(), "{frames:?}");
     println!("connected after {connected:?}, first sound after {sounded:?}");
-    assert!(sounded - connected < Duration::from_secs(1), "{sounded:?}");
+    assert!(
+        sounded.saturating_sub(connected) < Duration::from_secs(1),
+        "{sounded:?}"
+    );
     until(&mut device, "answer").await;
     device.say(json!({"type": "listen"})).await;
     say(&device, "Who keeps the key?").await;

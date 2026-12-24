@@ -20,7 +20,6 @@ const FINISHED: &str = "finished";
 
 pub(super) struct Opens {
     pub(super) purpose: Purpose,
-    pub(super) first: bool,
     lines: Vec<String>,
     unspoken: bool,
     echo: Option<u32>,
@@ -47,7 +46,6 @@ impl Opens {
     fn with(purpose: Purpose, first: bool, language: &str, quiet: i64) -> Self {
         Self {
             purpose,
-            first,
             lines: first.then(|| purpose::opening(purpose, language)).into_iter().collect(),
             unspoken: first,
             echo: None,
@@ -61,22 +59,19 @@ impl Opens {
     }
 
     fn echoed(&mut self, output: &Output) -> bool {
-        match output {
-            Output::Heard { turn, text, .. } => {
-                let text = utf16::trim(text);
-                let ours = |line: &String| line == text || line.contains(text) && self.doubtful(*turn);
-                let echoed = !text.is_empty() && self.lines.iter().any(ours);
-                if echoed {
-                    self.echo = Some(*turn);
-                }
-                echoed
-            }
-            Output::Audio { .. } | Output::Answer { .. } => {
-                self.unspoken = false;
-                false
-            }
-            _ => false,
+        if matches!(output, Output::Audio { .. } | Output::Answer { .. }) {
+            self.unspoken = false;
         }
+        let Output::Heard { turn, text, .. } = output else {
+            return false;
+        };
+        let text = utf16::trim(text);
+        let ours = |line: &String| line == text || line.contains(text) && self.doubtful(*turn);
+        let echoed = !text.is_empty() && self.lines.iter().any(ours);
+        if echoed {
+            self.echo = Some(*turn);
+        }
+        echoed
     }
 
     fn doubtful(&self, turn: u32) -> bool {
@@ -121,13 +116,17 @@ impl Opens {
     }
 
     fn due(&self) -> Option<Instant> {
-        let thinking = if self.first {
+        let thinking = if self.first() {
             self.purpose == Purpose::Remember && !self.spoke && !self.offered
         } else {
             !self.asked()
         };
         let patience = if thinking { self.quiet * 2 } else { self.quiet };
         self.silent.map(|silent| silent + patience)
+    }
+
+    pub(super) const fn first(&self) -> bool {
+        !self.lines.is_empty()
     }
 
     fn asked(&self) -> bool {
@@ -140,7 +139,7 @@ impl Opens {
 
     fn offers(&mut self) -> Option<&'static str> {
         let unanswered = self.purpose == Purpose::Remember && !self.spoke;
-        if !self.first || self.offered || self.asked() && !unanswered {
+        if !self.first() || self.offered || self.asked() && !unanswered {
             return None;
         }
         self.offered = true;

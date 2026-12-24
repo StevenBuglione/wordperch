@@ -7,10 +7,10 @@ use crate::json::Lookup as _;
 
 pub(super) fn purposeful(booth: &Booth<'_>) -> anyhow::Result<()> {
     let reader = booth.cx.reader();
-    let both = json!(["catchUp", "remember"]);
+    let purposes = json!(["catchUp", "remember"]);
     let agent = booth.agent()?;
     ensure!(
-        *agent.at("purposes") == both && agent.at("speaksFirst") == true,
+        *agent.at("purposes") == purposes && agent.at("speaksFirst") == true,
         "{agent}"
     );
     let plain = booth.client.get(reader, AVAILABILITY)?.expect(200)?;
@@ -20,7 +20,7 @@ pub(super) fn purposeful(booth: &Booth<'_>) -> anyhow::Result<()> {
     let about = about.json()?;
     let starts = about.get("purposes").is_some();
     ensure!(
-        !starts || *about.at("purposes") == both && about.at("speaksFirst") == true,
+        !starts || *about.at("purposes") == purposes && about.at("speaksFirst") == true,
         "{about}"
     );
     let open = |purpose: Value| {

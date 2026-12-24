@@ -307,12 +307,7 @@ impl<W: Stage> Spoken<W> {
             from,
             turn: 0,
         };
-        let connected = spoken.frame().await;
-        assert_eq!(
-            (&connected["type"], &connected["shows"]),
-            (&json!("connected"), &json!(book.is_some()))
-        );
-        assert_eq!(connected.get("speaksFirst"), begins.map(Value::from).as_ref());
+        catching_up::connected(&spoken.frame().await, book.is_some(), begins);
         spoken.app(json!({"type": "listen"})).await;
         spoken
     }

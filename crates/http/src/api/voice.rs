@@ -241,8 +241,9 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
     let Ok(id) = wordperch_store::uuid() else {
         return failed(socket, "an id").await;
     };
-    let saves = past.saves.is_some();
-    let (_ledger, known) = chat::remembered(api, &reader, &open, saves, &id).await.unzip();
+    let (_ledger, known) = chat::remembered(api, &reader, &open, past.saves.is_some(), &id)
+        .await
+        .unzip();
     let backing = backing(api, &held, &open, &picked, &past).await;
     let reading = reading::<S>(tasks.store(), held, &reader, &open);
     let talk = Talk::<S> {

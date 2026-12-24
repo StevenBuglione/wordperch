@@ -3,6 +3,11 @@ use wordperch_intelligence_api::voice::purpose::Recap;
 use super::*;
 use crate::api::voice::{about, recapped};
 
+pub(super) fn connected(frame: &Value, shows: bool, begins: Option<bool>) {
+    assert_eq!((&frame["type"], &frame["shows"]), (&json!("connected"), &json!(shows)));
+    assert_eq!(frame.get("speaksFirst"), begins.map(Value::from).as_ref());
+}
+
 pub(super) async fn recap(db: &rusqlite::Connection, asked: Option<&voice::Open>) -> Option<Recap> {
     let asked = asked.filter(|asked| asked.purpose.is_some())?;
     let recap = recapped(
