@@ -496,26 +496,26 @@ final class AddedBookFitted {
   const AddedBookFitted({
     required this.changes,
     required this.missing,
-    required this.double,
+    required this.double_,
     required this.undo,
   });
 
   factory AddedBookFitted.fromJson(Json json) => AddedBookFitted(
     changes: switch (json['changes']) { final v? => [for (final e in v as List) AddedBookChange.fromJson(e as Json)], _ => throw const FormatException('changes') },
     missing: switch (json['missing']) { final v? => [for (final e in v as List) (e as num).toInt()], _ => throw const FormatException('missing') },
-    double: switch (json['double']) { final v? => [for (final e in v as List) _number(e)], _ => throw const FormatException('double') },
+    double_: switch (json['double']) { final v? => [for (final e in v as List) _number(e)], _ => throw const FormatException('double') },
     undo: switch (json['undo']) { final v? => v as bool, _ => throw const FormatException('undo') },
   );
 
   final List<AddedBookChange> changes;
   final List<int> missing;
-  final List<double> double;
+  final List<double> double_;
   final bool undo;
 
   Json toJson() => {
     'changes': [for (final e in changes) e.toJson()],
     'missing': missing,
-    'double': double,
+    'double': double_,
     'undo': undo,
   };
 }
