@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/glass_tone.dart';
 import 'access_scope.dart';
 import 'adaptive.dart';
+import 'glass_layer.dart' show GlassBend;
 import 'tones.dart';
 
 enum PhoneGlass { clear, contrasted, solid, nightLens, dayLens }
@@ -113,7 +114,7 @@ class GlassLook {
   }
 
   static GlassLook? lensOf(BuildContext context) =>
-      !clear(context) || !ui.ImageFilter.isShaderFilterSupported
+      !clear(context) || !GlassBend.supported
       ? null
       : Tones.of(context) == Tones.paper
       ? dayLens

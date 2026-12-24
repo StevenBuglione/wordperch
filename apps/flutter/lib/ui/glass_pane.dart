@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../domain/glass_tone.dart';
 import 'glass_layer.dart';
 import 'glass_look.dart';
+import 'glass_shadow.dart';
 
 export 'glass_layer.dart' show GlassShape, GlassTouch;
 
@@ -318,19 +319,17 @@ class RenderGlass extends RenderProxyBox {
 class _GlassPainter {
   final _bent = <LayerHandle<BentGlassLayer>>[];
   final _own = BackdropKey();
-  final _windows = <LayerHandle<ClipRectLayer>>[];
   final _frosted = LayerHandle<BackdropFilterLayer>();
   final _outline = LayerHandle<ClipPathLayer>();
   final _pieces =
-      <(LayerHandle<ClipPathLayer>, LayerHandle<BackdropFilterLayer>)>[];
+      <
+        (LayerHandle<ClipRSuperellipseLayer>, LayerHandle<BackdropFilterLayer>)
+      >[];
   GlassLook? _frostedLook;
   ui.ImageFilter? _frost;
 
   void dispose() {
     for (final handle in _bent) {
-      handle.layer = null;
-    }
-    for (final handle in _windows) {
       handle.layer = null;
     }
     for (final (outline, frosted) in _pieces) {
@@ -366,11 +365,9 @@ class _GlassPainter {
         first,
         last > shapes.length ? shapes.length : last,
       );
+      BentGlassLayer? before;
       for (final pass in passes) {
-        if (_bent.length <= slot) {
-          _bent.add(LayerHandle());
-          _windows.add(LayerHandle());
-        }
+        if (_bent.length <= slot) _bent.add(LayerHandle());
         var layer = _bent[slot].layer;
         if (layer == null || layer.program != program || layer.pass != pass) {
           _bent[slot].layer = layer = BentGlassLayer(program, pass);
@@ -378,19 +375,15 @@ class _GlassPainter {
         layer
           ..look = look
           ..shapes = part
+          ..reach = look.reach(_around(part))
+          ..beside = before
           ..origin = offset
           ..melt = melt
           ..touch = touch
           ..mark = mark
           ..backdrop = backdrop ?? _own;
-        final glass = layer;
-        _windows[slot].layer = context.pushClipRect(
-          true,
-          offset,
-          look.reach(_around(part)),
-          (context, _) => context.addLayer(glass),
-          oldLayer: _windows[slot].layer,
-        );
+        context.addLayer(layer);
+        before = layer;
         slot++;
       }
     }
@@ -412,12 +405,12 @@ class _GlassPainter {
     layer
       ..filter = filter
       ..backdropKey = backdrop;
-    final path = Path()..addRSuperellipse(shape.outline(Offset.zero));
-    outline.layer = context.pushClipPath(
+    final edge = shape.outline(Offset.zero);
+    outline.layer = context.pushClipRSuperellipse(
       true,
       offset,
-      path.getBounds(),
-      path,
+      edge.outerRect,
+      edge,
       (context, _) => context.addLayer(layer),
       oldLayer: outline.layer,
     );
@@ -502,27 +495,17 @@ class _GlassPainter {
     GlassTouch? touch,
     BackdropKey? backdrop,
   ) {
-    const reach = GlassForm.shadeOutside * 1.6;
     for (final (i, shape) in shapes.indexed) {
       final tone = GlassTone.largeness(shape.box.shortestSide) > .5
           ? look.large
           : look.small;
       final edge = shape.outline(offset);
-      context.canvas
-        ..save()
-        ..clipPath(
-          Path()
-            ..fillType = PathFillType.evenOdd
-            ..addRect(edge.outerRect.inflate(reach + GlassForm.shadeDrop))
-            ..addRSuperellipse(edge),
-        )
-        ..drawRSuperellipse(
-          edge.shift(const Offset(0, GlassForm.shadeDrop)),
-          Paint()
-            ..color = Color.fromRGBO(0, 0, 0, tone.shade * shape.presence)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 13),
-        )
-        ..restore();
+      GlassShadow.paint(
+        context.canvas,
+        edge.outerRect,
+        shape.radius,
+        tone.shade * shape.presence,
+      );
       if (look.fill case final fill?) {
         context.canvas.drawRSuperellipse(
           edge,

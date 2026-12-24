@@ -170,9 +170,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     final shown = _style.shown;
     on ? shown.addListener(_changed) : shown.removeListener(_changed);
     final soft = _SoftLayer.source;
-    on
-        ? soft.addListener(markNeedsPaint)
-        : soft.removeListener(markNeedsPaint);
+    on ? soft.addListener(markNeedsPaint) : soft.removeListener(markNeedsPaint);
     on ? _style.ground?.add(this) : _style.ground?.remove(this);
   }
 
@@ -368,7 +366,7 @@ class _FadeLayer extends ShaderMaskLayer {
 
 class _SoftLayer extends BackdropShaderLayer {
   _SoftLayer(super.program);
-  static final source = ShaderSource('shaders/veil.frag');
+  static final source = ShaderSource('shaders/veil.frag', strips: true);
   static void prepare() => source.prepare();
 
   late Rect area;
@@ -376,6 +374,9 @@ class _SoftLayer extends BackdropShaderLayer {
 
   @override
   Rect? get window => area;
+
+  @override
+  List<Object?> get described => [area, until, blur];
 
   @override
   void write(ui.FragmentShader shader, ScreenPlace screen) {
