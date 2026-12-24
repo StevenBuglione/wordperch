@@ -419,6 +419,68 @@ void main() {
       expect(sent.last.$2['deviceSecret'], isFalse);
     });
 
+    group('a new password', () {
+      final sent = <Json>[];
+      Object answer = {'recoveryCode': 'fresh'};
+      late _Phone phone;
+      late AdminDoor door;
+      setUp(() {
+        sent.clear();
+        answer = {'recoveryCode': 'fresh'};
+        phone = _Phone();
+        door = AdminDoor(
+          serve((method, path, body) {
+            expect('$method $path', 'POST me/password');
+            sent.add(body);
+            return answer;
+          }),
+          biometrics: phone,
+        );
+        phone.secrets[door.secretName] = 'held';
+      });
+
+      test('needs only the phone’s own secret', () async {
+        expect(await door.choosePasswordHere('new words', 'why'), (
+          outcome: DoorResult.opened,
+          code: 'fresh',
+        ));
+        expect(sent.single, {
+          'newPassword': 'new words',
+          'deviceSecret': 'held',
+        });
+        expect(phone.secrets[door.secretName], 'held');
+      });
+
+      test('sends nothing when the phone’s prompt is dismissed', () async {
+        phone.cancels = true;
+        final result = await door.choosePasswordHere('new words', 'why');
+        expect(result.outcome, DoorResult.needsPassword);
+        expect(sent, isEmpty);
+      });
+
+      test('forgets a secret the server refuses', () async {
+        answer = (403, 'admin_proof_rejected');
+        final result = await door.choosePasswordHere('new words', 'why');
+        expect(result, (outcome: DoorResult.wrongPassword, code: null));
+        expect(phone.secrets, isEmpty);
+      });
+
+      test('takes the current password from anyone else', () async {
+        final result = await door.changePassword('old words', 'new words');
+        expect(result.code, 'fresh');
+        expect(sent.single, {
+          'newPassword': 'new words',
+          'password': 'old words',
+        });
+        answer = (429, 'admin_locked');
+        expect(
+          (await door.changePassword('old words', 'new words')).outcome,
+          DoorResult.locked,
+        );
+        expect(phone.secrets[door.secretName], 'held');
+      });
+    });
+
     test('a phone that can’t keep a secret never strands the owner', () async {
       final asked = <String>[];
       AdminDoor door(Biometrics phone) => AdminDoor(

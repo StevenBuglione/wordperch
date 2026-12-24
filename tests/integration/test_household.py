@@ -592,6 +592,51 @@ print({str(store)!r})
         with self.assertRaisesRegex(RuntimeError, "No snapshot records"):
             rollback()
 
+    def test_rollback_across_a_schema_change_stops_nothing_and_names_the_backup_to_restore(self):
+        with patch.dict(self.h["promote"].__globals__, service=lambda _: None, ready=lambda: None,
+                        rehearse=lambda *_: None), patch("builtins.print"):
+            self.h["promote"](201)
+        with closing(sqlite3.connect(self.db)) as conn:
+            conn.execute("insert into flyway_schema_history values(2, '43', 1)")
+            conn.commit()
+        held, backups = self.db.read_bytes(), sorted((self.root / "backups").iterdir())
+        before, = (self.root / "backups").glob("before-201-*")
+        calls = []
+        with patch.dict(self.h["rollback"].__globals__, service=calls.append), \
+                self.assertRaises(RuntimeError) as refused:
+            self.h["rollback"]()
+        self.assertIn("Nothing was changed", str(refused.exception))
+        self.assertIn(f"tools/release/household restore {before.name}", str(refused.exception))
+        self.assertEqual([], calls)
+        self.assertEqual("201", (self.root / "current").resolve().name)
+        self.assertEqual((held, backups), (self.db.read_bytes(), sorted((self.root / "backups").iterdir())))
+        with patch.dict(self.h["restore"].__globals__, service=calls.append, ready=lambda: None), patch("builtins.print"):
+            self.h["restore"](before.name)
+        self.assertEqual("200", (self.root / "current").resolve().name)
+        self.assertEqual("42", self.h["schema_of"](self.root / "data"))
+
+    def test_an_update_first_says_how_many_people_have_no_username(self):
+        self.assertIsNone(self.h["username_warning"](self.root / "data"))
+        with closing(sqlite3.connect(self.db)) as conn:
+            conn.executescript("""
+                drop table if exists library_reader; drop table if exists reader_account;
+                create table library_reader(id, active); create table reader_account(principal_id);
+                insert into library_reader values('ada', 1), ('ben', 1), ('cleo', 1), ('gone', 0);
+                insert into reader_account values('ada');
+            """)
+        self.assertEqual(2, self.h["without_username"](self.root / "data"))
+        order = []
+        with patch.dict(self.h["promote"].__globals__, service=lambda _: None, ready=lambda: None,
+                        rehearse=lambda *_: order.append("rehearse"), inspect=lambda *_, **__: None,
+                        backup=lambda reason: order.append(reason) or self.root), \
+                patch("builtins.print", side_effect=lambda *said, **_: order.append(said[0])):
+            self.h["promote"](201)
+        self.assertIn("without a WordPerch username: 2.", order[0])
+        self.assertEqual("trial", order[1])
+        with closing(sqlite3.connect(self.db)) as conn:
+            conn.executescript("insert into reader_account values('ben'), ('cleo');")
+        self.assertIsNone(self.h["username_warning"](self.root / "data"))
+
     def test_a_full_disk_never_switches_builds_or_publishes_a_partial_snapshot(self):
         calls = []
         live = self.db.read_bytes()
@@ -1713,11 +1758,11 @@ print({str(store)!r})
             with self.assertRaisesRegex(RuntimeError, "Served bytes differ"):
                 self.h["ready"]()
 
-    def flutter_candidate(self, *, mixed=False, name="flutter", extra=()):
+    def flutter_candidate(self, *, mixed=False, name="flutter", extra=(), before_typing=False):
         web = self.root / name
         web.mkdir()
         tool = runpy.run_path(str(ROOT / "apps/flutter/tool/offline_shell.py"))
-        fixtures = {"sw.js", "assets/fonts/inter.ttf", "canvaskit/chromium/canvaskit.wasm"}
+        fixtures = {"sw.js", "typing.js", "assets/fonts/inter.ttf", "canvaskit/chromium/canvaskit.wasm"}
         for name in tool["REQUIRED"] | fixtures | set(extra):
             source = ROOT / "apps/flutter/web_reader" / name
             if name.startswith("brand/") or name == "manifest.webmanifest":
@@ -1725,6 +1770,10 @@ print({str(store)!r})
             path = web / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(source.read_bytes() if source.is_file() else name.encode())
+        if before_typing:
+            index = web / "index.html"
+            index.write_text(index.read_text().replace('  <script src="typing.js"></script>\n', ""))
+            (web / "typing.js").unlink()
         if mixed:
             with (web / "index.html").open("ab") as html:
                 html.write(b'<meta name="wordperch-flutter-voice-lab" content="1">')
@@ -1749,6 +1798,15 @@ print({str(store)!r})
             self.assertNotIn(name, paths)
         (web / chunks[0]).write_bytes(b"stale")
         with self.assertRaisesRegex(ValueError, "do not match"):
+            verify(web)
+
+    def test_a_reader_from_before_the_typing_script_can_still_be_stepped_back_to(self):
+        verify = runpy.run_path(str(ROOT / "apps/flutter/tool/offline_shell.py"))["verify"]
+        self.assertNotIn("typing.js", verify(self.flutter_candidate(name="before", before_typing=True)))
+        web = self.flutter_candidate()
+        self.assertIn("typing.js", verify(web))
+        (web / "typing.js").unlink()
+        with self.assertRaisesRegex(ValueError, "missing Flutter reader asset: typing.js"):
             verify(web)
 
     def test_cannot_seal_a_reader_with_the_lab_marker(self):

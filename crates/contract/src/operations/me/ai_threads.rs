@@ -1,5 +1,7 @@
 use super::NOT_ACCEPTABLE;
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -12,7 +14,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "listReaderAiThreads",
                 summary: Some("The reader's saved AI conversations (#211), pinned first, then the most recently used."),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[
                     Parameter {
                         name: "book",
@@ -69,7 +71,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "createReaderAiThread",
                 summary: Some("Starts a conversation in one mode, about a book the reader may open."),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::UseAi),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -109,7 +111,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readReaderAiThread",
                 summary: Some("A thread and its messages, oldest first."),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -141,7 +143,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "changeReaderAiThread",
                 summary: Some("Renames, pins, archives or picks the model for a thread."),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -182,7 +184,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "deleteReaderAiThread",
                 summary: Some("Deletes a thread and its messages, stopping an answer being written."),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -214,7 +216,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 "Saves the reader's message and starts its answer as an AI task named by the operation id. The answer arrives on the task stream as a message event. A retry with the same operation id is the same send; one answer is written at a time (ai_thread_busy).",
             ),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -258,7 +260,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "stopReaderAiThread",
             summary: Some("Stops the answer being written in a thread; the thread saves that it was stopped."),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -294,7 +296,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerModelUsage",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "X-WordPerch-Reader",
                 location: Location::Header,
@@ -347,7 +349,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readerModelReceipt",
                 summary: None,
                 description: Some("Reads one of the reader's receipts again. Nothing is sent to a model."),
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -373,7 +375,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Marks an unknown request on a paid route as not charged, or clears the mark. It leaves the reader's totals and limits accordingly.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
                 body: Some(Body {
                     required: true,

@@ -11,7 +11,7 @@ fn muted(fault: &Value) -> Map<String, Value> {
 #[test]
 fn a_phone_can_say_which_step_failed() {
     for fault in ["start:-10875", "silent", "input:none", "session:560557684"] {
-        assert_eq!(code(&muted(&json!(fault))).as_deref(), Some(fault));
+        assert_eq!(code(&muted(&json!(fault)), "fault").as_deref(), Some(fault));
     }
 }
 
@@ -24,7 +24,7 @@ fn nothing_but_a_short_code_reaches_the_log() {
         json!("a".repeat(41)),
         json!("a\nb"),
     ] {
-        assert_eq!(code(&muted(&fault)), None, "{fault}");
+        assert_eq!(code(&muted(&fault), "fault"), None, "{fault}");
     }
-    assert_eq!(code(&Map::new()), None);
+    assert_eq!(code(&Map::new(), "why"), None);
 }

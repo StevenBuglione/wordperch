@@ -151,6 +151,7 @@ class _RenderGround extends RenderProxyBox {
             shape.radius * scale,
             presence: shape.presence,
             frost: shape.frost,
+            body: shape.body,
           ),
         );
       }
@@ -254,6 +255,7 @@ class RenderGlass extends RenderProxyBox {
             shape.radius.clamp(0, shape.box.shortestSide / 2),
             presence: shape.presence * presence,
             frost: shape.frost,
+            body: shape.body,
           ),
     ];
   }
@@ -494,9 +496,7 @@ class _GlassPainter {
     BackdropKey? backdrop,
   ) {
     for (final (i, shape) in shapes.indexed) {
-      final tone = GlassTone.largeness(shape.box.shortestSide) > .5
-          ? look.large
-          : look.small;
+      final tone = shape.largeness > .5 ? look.large : look.small;
       final edge = shape.outline(offset);
       GlassShadow.paint(
         context.canvas,
@@ -522,6 +522,7 @@ class _GlassPainter {
     }
   }
 
+  static const _drawn = .4;
   static const _steps = [0.0, .1, .2, .35, .5, .7, 1.0];
 
   void _rim(
@@ -562,7 +563,7 @@ class _GlassPainter {
       ).createShader(box);
     }
 
-    final over = look.pale ? GlassForm.dayLineOver * .75 : 0.0;
+    final over = look.pale ? GlassForm.dayLineOver * _drawn : 0.0;
     for (var inside = .5; inside < 3; inside++) {
       final glow = GlassForm.glowAt(inside) * light;
       canvas.drawPath(
@@ -586,7 +587,7 @@ class _GlassPainter {
         ..strokeWidth = GlassForm.lineWidth / 2
         ..shader = around(
           const Color(0xff000000),
-          (across) => over + (GlassForm.line * .75 - over) * across,
+          (across) => over + (GlassForm.line * _drawn - over) * across,
           upright: false,
         ),
     );

@@ -1,6 +1,6 @@
 use super::{
     Checkpoint, CheckpointRequest, Connection, KavitaProgress, ProgressLocator, RecoveryCode, RecoveryPreview, Result,
-    Saved, TvSave, kavita,
+    Saved, Stopped, TvSave, kavita,
 };
 use wordperch_store::Sqlite;
 
@@ -10,6 +10,11 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     #[inline]
     fn checkpoint(db: &Connection, user: &str, edition: &str) -> Result<Option<Checkpoint>> {
         super::checkpoint(db, user, edition)
+    }
+
+    #[inline]
+    fn stopped(db: &Connection, since: i64, quiet_from: i64) -> Result<Vec<Stopped>> {
+        super::stopped(db, since, quiet_from)
     }
 
     #[inline]

@@ -15,15 +15,15 @@ use super::super::Api;
 use super::super::account::{Call, Stop, early, ok, token};
 use super::super::book::with_book_titled;
 use super::super::catalog::reader;
-use super::super::edition::permitted;
 use super::super::reading::param;
 use super::super::running::{self, Calls};
 use super::{Description, answered, checked, choose, refused, scope_of, write_request};
 use crate::Services;
+use crate::api::access::Token;
 
 async fn person<S: Services>(
     api: &Arc<Api<S>>,
-    token: Option<String>,
+    token: Option<Token>,
     display: bool,
     book: &str,
     name: &str,
@@ -136,7 +136,6 @@ pub(super) async fn person_route<S: Services>(
     book: String,
     display: bool,
 ) -> Result<Response, Stop> {
-    permitted(api, parts, |p| p.intelligence).await?;
     let token = early(token(api, parts, display).await)?;
     let name = param(parts, "name").unwrap_or_default();
     Ok(ok(&person(api, token, display, &book, &name, None).await?))
@@ -148,7 +147,6 @@ pub(super) async fn describe_route<S: Services>(
     book: String,
     display: bool,
 ) -> Result<Response, Stop> {
-    permitted(api, &call.parts, |p| p.intelligence).await?;
     let (token, input): (_, Description) = write_request(api, call, display, "invalid_xray").await?;
     if !wordperch_core::reading::shared::is_uuid(&input.operation_id) {
         return Err(refused("invalid_xray"));

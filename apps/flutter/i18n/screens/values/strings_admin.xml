@@ -70,7 +70,6 @@
 
     <!-- Overview -->
     <string name="admin_attention_no_library">No library connected</string>
-    <string name="admin_attention_no_library_detail">Connect your Kavita server so readers can sign in.</string>
     <string name="admin_attention_connect">Connect</string>
     <plurals name="admin_attention_plugins_waiting">
         <item quantity="one">%1$s plugin is waiting for approval</item>
@@ -144,7 +143,6 @@
     <string name="admin_checking">Checking…</string>
     <string name="admin_replace_activate">Activate replacement</string>
     <string name="admin_replace_review">Review replacement</string>
-    <string name="admin_replace_done">Kavita replaced. This is library generation %1$d; readers sign in again.</string>
     <string name="admin_replace_changed">The review or Kavita installation changed. Review the replacement again.</string>
     <string name="admin_replace_needs_admin_key">Enter an Auth Key from a Kavita administrator.</string>
     <string name="admin_replace_unverified">Could not verify the replacement. Check the server address, certificate and verification key.</string>
@@ -172,7 +170,6 @@
     <string name="admin_reader_removed">Removed</string>
     <string name="admin_reader_signed_in">Signed in</string>
     <string name="admin_reader_signed_out">Signed out</string>
-    <string name="admin_sign_in_kavita_or_id">Kavita or ID</string>
     <string name="admin_permissions">Permissions</string>
     <string name="admin_paired_tvs">Paired TVs</string>
     <string name="admin_column_device">Device</string>
@@ -217,7 +214,6 @@
     <string name="admin_usage_cost_unknown">Cost unknown</string>
     <string name="admin_usage_unconfirmed_label">Unconfirmed</string>
     <string name="admin_usage_private">Totals only. What %1$s asked about, and which books, stays private to them.</string>
-    <string name="admin_permissions_note">These add to what %1$s's Kavita account allows. Reading data stays their own either way.</string>
     <string name="admin_limit_invalid">The daily limit can’t be more than the monthly limit.</string>
     <string name="admin_permissions_owner_again">Sign in as the owner again to change permissions.</string>
     <string name="admin_no_limit">No limit</string>
@@ -227,12 +223,7 @@
     <string name="admin_invite_owner_again">Sign in as the owner again to invite a reader.</string>
     <string name="admin_invite_failed">Could not create an invitation. Try again.</string>
     <string name="admin_cant_reach_server_sentence">Can't reach your server.</string>
-    <string name="admin_invite_intro">Readers sign in with their own Kavita account. An invitation lets one Kavita user in, once, even while this server takes no new readers.</string>
-    <string name="admin_invite_username">Kavita username</string>
-    <string name="admin_invite_username_placeholder">Their exact username in Kavita</string>
-    <string name="admin_invite_username_help">Use the name exactly as Kavita has it. Up to 80 characters.</string>
     <string name="admin_invitation_for">Invitation for %1$s</string>
-    <string name="admin_invite_share">Share the code or the link with %1$s. They sign in with their Kavita account; the code works once and expires in one hour.</string>
     <string name="admin_creating">Creating…</string>
     <string name="admin_create_another">Create another</string>
     <string name="admin_create_invite">Create invite</string>
@@ -572,7 +563,6 @@
     <string name="admin_set_by_groups">Set by %1$s's provider groups: %2$s. Saving a change here sets them by hand instead.</string>
     <string name="admin_set_by_hand">You set these by hand. The provider's groups don't change them.</string>
     <string name="admin_use_groups">Use groups</string>
-    <string name="admin_sign_in_email">Sign-in email</string>
     <string name="admin_saved">Saved.</string>
     <!-- %1$s is the reader's name. -->
     <string name="admin_sign_in_email_note">When %1$s signs in at your provider with this email, and the provider has verified it, their account is linked to them.</string>
@@ -592,7 +582,6 @@
     <string name="admin_email_in_use">Another reader already has that email.</string>
     <string name="admin_invalid_email">That doesn't look like an email address.</string>
     <string name="admin_invalid_group_permissions">Name each group once, in 128 characters at most.</string>
-    <string name="admin_sign_in_subtitle">How readers sign in: your identity provider, Kavita passwords and what each provider group may do.</string>
     <string name="admin_identity_provider">Identity provider</string>
     <string name="admin_issuer">Issuer</string>
     <string name="admin_issuer_url">Issuer URL</string>
@@ -610,19 +599,12 @@
     <string name="admin_register_at_provider">Register these at your provider:</string>
     <string name="admin_redirect_uri">Redirect URI</string>
     <string name="admin_backchannel_logout">Back-channel logout</string>
-    <string name="admin_provider_removed">Removed. Readers sign in with Kavita.</string>
     <!-- %1$s is the provider's name on the sign-in button. -->
     <string name="admin_provider_saved">Saved. Readers can sign in with %1$s.</string>
-    <string name="admin_kavita_passwords">Kavita passwords</string>
-    <string name="admin_sign_in_with_kavita">Sign in with Kavita</string>
     <string name="admin_password_forced">The server's environment keeps this on (WORDPERCH_PASSWORD_SIGN_IN=on).</string>
-    <string name="admin_password_only">Readers sign in with their Kavita password or key. Set up a provider to turn this off.</string>
     <!-- %1$s is the provider's name, or "your provider". -->
-    <string name="admin_password_also">Readers may use their Kavita password or key as well as %1$s.</string>
     <!-- %1$s is the provider's name, or "your provider". -->
-    <string name="admin_provider_only">Readers sign in with %1$s only. An invited reader still joins with Kavita once.</string>
     <string name="admin_your_provider">your provider</string>
-    <string name="admin_password_recovery">If the provider stops working, set WORDPERCH_PASSWORD_SIGN_IN=on on the server to sign in with Kavita again.</string>
     <string name="admin_permissions_by_group">Permissions by group</string>
     <string name="admin_permissions_by_group_note">Each sign-in sets a reader's permissions from their groups. A reader in several gets everything any of them allows. Readers you set by hand in Readers and devices keep your choice.</string>
     <plurals name="admin_group_libraries">

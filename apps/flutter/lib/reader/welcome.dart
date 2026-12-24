@@ -4,10 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/reading_settings.dart';
 import '../kit.dart';
-import '../ui/adaptive.dart';
 import '../ui/clear_top.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
+import 'perch/look.dart';
+import 'perch/pieces.dart';
+import 'perch/still.dart';
 
 class Welcome extends StatelessWidget {
   const Welcome(this.name, {super.key});
@@ -25,17 +27,17 @@ class Welcome extends StatelessWidget {
       onPressed: () => style.change((s) => s.welcome()),
       child: Text(context.words.libraryStartReading),
     );
-    if (displayOf(context).mobile) {
+    if (perchSignIn(context)) {
       final edge = MediaQuery.paddingOf(context);
       final room = EdgeInsets.fromLTRB(
         UiEdge.page,
-        edge.top + (short ? 12 : 32),
+        edge.top + (short ? 12 : 20),
         UiEdge.page,
-        edge.bottom + (short ? 12 : 32),
+        edge.bottom + (short ? 12 : 20),
       );
       return LayoutBuilder(
         builder: (context, box) => ClearTop(
-          clock: MediaQuery.paddingOf(context).top,
+          clock: edge.top,
           child: SingleChildScrollView(
             padding: room,
             child: ConstrainedBox(
@@ -49,9 +51,18 @@ class Welcome extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ..._choices(context, label, short),
-                      gap(16),
-                      start,
+                      PerchHeading(
+                        label,
+                        short ? null : context.words.setupWelcomeBody,
+                        bird: false,
+                      ),
+                      gap(short ? 16 : 24),
+                      const ReadingChoices(),
+                      gap(20),
+                      PerchButton(
+                        context.words.libraryStartReading,
+                        () => style.change((s) => s.welcome()),
+                      ),
                     ],
                   ),
                 ),

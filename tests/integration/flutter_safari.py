@@ -44,7 +44,7 @@ class Fixture(SimpleHTTPRequestHandler):
         values = {
             "/api/v2/setup/status": {"state": "ready"},
             "/api/v2/capabilities": {"libraryConfigured": True},
-            "/api/v2/auth/methods": {"kavita": True},
+            "/api/v2/auth/methods": {"wordPerch": True, "kavita": False},
         }
         if path in ("/api/v2/me", "/api/v2/admin/overview"):
             self.send_response(401)

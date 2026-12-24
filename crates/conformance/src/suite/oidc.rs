@@ -1,5 +1,5 @@
 mod callbacks;
-mod email;
+mod identity;
 mod settings;
 
 use std::collections::HashMap;
@@ -15,7 +15,7 @@ use super::{Context, Scenario, text};
 use crate::Oidc;
 use crate::client::{As, Reply};
 use callbacks::{back_channel, callbacks, linking};
-use email::{email_link, owner_group};
+use identity::{administrators, only_linked};
 use settings::{removal, settings};
 
 pub(super) fn scenarios() -> Vec<Scenario> {
@@ -29,12 +29,12 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             run: removal,
         },
         Scenario {
-            name: "oidc: a verified email links a reader at first sign-in",
-            run: email_link,
+            name: "oidc: an identity opens only the account it was linked to",
+            run: only_linked,
         },
         Scenario {
-            name: "oidc: the administrator group signs in the owner",
-            run: owner_group,
+            name: "oidc: the administrator group never opens the server",
+            run: administrators,
         },
         Scenario {
             name: "oidc: a callback must come back to the browser that started it",
@@ -348,6 +348,20 @@ fn reader_cookie(reply: &Reply) -> anyhow::Result<String> {
         &["Max-Age=34560000", "Path=/", "HttpOnly", "SameSite=Strict"],
     )?;
     Ok(format!("wordperch-reader={}", cookie.token()?))
+}
+
+fn link(cx: &Context<'_>, p: &Provider<'_>) -> anyhow::Result<()> {
+    let (outcome, reply) = sign_in(cx, p, cx.reader(), true)?;
+    ensure!(outcome == "oidc_linked", "linking ended with {outcome}");
+    nobody_signed_in(&reply)
+}
+
+fn nobody_signed_in(reply: &Reply) -> anyhow::Result<()> {
+    ensure!(
+        Cookie::of(reply, "wordperch-reader").is_none() && Cookie::of(reply, "wordperch-owner").is_none(),
+        "someone was signed in"
+    );
+    Ok(())
 }
 
 fn logout_post(cx: &Context<'_>, content_type: &str, body: String) -> anyhow::Result<Reply> {

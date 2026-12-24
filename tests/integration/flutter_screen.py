@@ -1,5 +1,5 @@
 """Watch the browser's own screen wake lock while a book opens, hides, returns and closes."""
-from playwright.sync_api import sync_playwright
+from browser import sync_playwright
 from flutter_reader import click, open_reader, reading_server
 
 WATCH = """(() => {

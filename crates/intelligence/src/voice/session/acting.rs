@@ -294,8 +294,8 @@ impl<'a> Acting<'a> {
     }
 
     fn ready<C: crate::Config>(&self) -> Result<String> {
-        if !(self.reading.signed_in)() {
-            return Err(Error::Failure("sign_in_required"));
+        if let Some(lost) = (self.reading.lost)() {
+            return Err(Error::Failure(lost.code()));
         }
         self.store.read(|db| {
             let newest: Option<String> = db

@@ -474,4 +474,5 @@ pub(super) async fn next_in_series<S: Services>(api: &Arc<Api<S>>, reader: &Read
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod tests;

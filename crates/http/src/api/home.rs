@@ -54,7 +54,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let (private, result) = match route {
         Route::Reader => (Private::Before, page::home(api, &call.parts, false).await),
         Route::Display => (Private::Before, page::home(api, &call.parts, true).await),
-        Route::Admin => (Private::After, admin::view(api, &call.parts).await),
+        Route::Admin => (Private::After, admin::view(api).await),
         Route::AdminChange => (Private::After, admin::change(api, &mut call).await),
         Route::AddDate => (Private::After, admin::add_date(api, &mut call).await),
         Route::RemoveDate(id) => (Private::After, admin::remove_date(api, &call.parts, id).await),

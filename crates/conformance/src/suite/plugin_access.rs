@@ -22,7 +22,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             run: bearer_keys,
         },
         Scenario {
-            name: "a plugin route takes a reader's key in their cookie",
+            name: "a plugin route refuses a key in the reader cookie",
             run: cookie_key,
         },
         Scenario {
@@ -124,56 +124,24 @@ fn cookie_key(cx: &Context<'_>) -> anyhow::Result<()> {
         install(cx, "view-lab", VIEW_LAB, &[])? == "ACTIVE",
         "view lab didn't start"
     );
-    let mine = cx.client.get(key, "/api/v2/me/plugins")?.expect(200)?;
-    ensure!(mine.json()?.is_object(), "{}", mine.json()?);
-    let settings = cx.client.get(key, &format!("{VIEWS}?slot=settings"))?.expect(200)?;
-    ensure!(
-        settings.json()?.at("views").as_array().map_or(0, Vec::len) == 1,
-        "{}",
-        settings.json()?
-    );
+    let settings = format!("{VIEWS}?slot=settings");
+    let suggestions = format!("/api/v2/books/{}/suggestions", cx.book);
+    for path in [
+        "/api/v2/me/plugins",
+        &settings,
+        &suggestions,
+        "/api/v2/providers",
+        HELLO,
+        AUTOMATIONS,
+    ] {
+        refused(&cx.client.get(key, path)?, 401, "sign_in_required")?;
+    }
     let add = json!({"slot": "settings", "action": "add"});
-    cx.client
-        .post(key, &format!("{VIEWS}/{VIEW_LAB}/counter/actions"), &add)?
-        .expect(200)?;
-    let place = format!("{VIEWS}?slot=reader&book={}&href=chapter-1.xhtml", cx.book);
-    let shown = cx.client.get(key, &place)?.expect(200)?;
-    ensure!(
-        shown
-            .json()?
-            .at("views")
-            .at(0)
-            .at("node")
-            .at("children")
-            .at(0)
-            .at("text")
-            == "title=withheld",
-        "{}",
-        shown.json()?
-    );
-    let found = cx
-        .client
-        .get(key, &format!("/api/v2/books/{}/suggestions", cx.book))?
-        .expect(200)?;
-    ensure!(*found.json()?.at("suggestions") == json!([]), "{}", found.json()?);
-    cx.client.get(key, "/api/v2/providers")?.expect(200)?;
-    refused(&cx.client.get(key, HELLO)?, 404, "plugin_endpoint_not_found")?;
-    cx.client.get(key, AUTOMATIONS)?.expect(200)?;
-    let list = cx.client.get(cx.reader(), READER_KEYS)?.expect(200)?;
-    ensure!(
-        list.json()?.at("keys").at(0).at("uses") == 0,
-        "a key in a cookie was logged: {}",
-        list.json()?
-    );
+    let action = format!("{VIEWS}/{VIEW_LAB}/counter/actions");
+    refused(&cx.client.post(key, &action, &add)?, 401, "sign_in_required")?;
     cx.client
         .delete(cx.reader(), &format!("{READER_KEYS}/{id}"))?
         .expect(204)?;
-    refused(&cx.client.get(key, "/api/v2/me/plugins")?, 401, "sign_in_required")?;
-    refused(
-        &cx.client.get(key, &format!("{VIEWS}?slot=settings"))?,
-        401,
-        "sign_in_required",
-    )?;
     remove(cx, VIEW_LAB)
 }
 

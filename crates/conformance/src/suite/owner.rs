@@ -94,7 +94,7 @@ fn device_now(cx: &Context<'_>) -> anyhow::Result<()> {
     let c = cx.client;
     for id in ["not-a-tv", "AAAAAAAA-0000-4000-8000-000000000000"] {
         refused(
-            &c.get(As::Nobody, &format!("/api/v2/devices/{id}/now"))?,
+            &c.get(cx.reader(), &format!("/api/v2/devices/{id}/now"))?,
             422,
             "invalid_display_request",
         )?;
@@ -242,7 +242,7 @@ fn accounts(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(&raw("application/json", long.as_bytes())?, 413, "request_too_large")?;
     refused(&raw("application/json", b"{")?, 400, "invalid_credential")?;
     refused(
-        &c.put(As::Nobody, &attic, &json!({"secret": " short\t "}))?,
+        &c.put(cx.reader(), &attic, &json!({"secret": " short\t "}))?,
         422,
         "invalid_credential",
     )?;

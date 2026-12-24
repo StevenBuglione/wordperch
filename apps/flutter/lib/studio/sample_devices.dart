@@ -2,6 +2,8 @@ import '../data/api.dart';
 import '../data/biometrics.dart';
 
 class SampleFace implements Biometrics, KeptSecrets {
+  SampleFace({this.known});
+  final String? known;
   final _kept = <String, String>{};
   @override
   Future<BiometricKind> available() async => BiometricKind.face;
@@ -10,7 +12,8 @@ class SampleFace implements Biometrics, KeptSecrets {
   @override
   Future<void> keep(String name, String secret) async => _kept[name] = secret;
   @override
-  Future<String?> release(String name, String reason) async => _kept[name];
+  Future<String?> release(String name, String reason) async =>
+      _kept[name] ?? known;
   @override
   Future<void> forget(String name) async => _kept.remove(name);
   @override
@@ -20,14 +23,20 @@ class SampleFace implements Biometrics, KeptSecrets {
 class SampleDevices {
   SampleDevices(this.state);
   final String state;
-  late bool linked = {'trustedPhone', 'newPhone', 'approval'}.contains(state);
+  late bool linked = {
+    'trustedPhone',
+    'facePhone',
+    'newPhone',
+    'approval',
+  }.contains(state);
   late bool trusted = linked && state != 'newPhone';
   late bool asking = state == 'approval';
   late bool open = state == 'owner';
   late final bool newOwner = state == 'newOwner';
   late final bool appointed = state == 'appointed';
-  String? username;
-  bool asked = false, redeemed = false, _keepsSecret = false;
+  late String? username = linked || state == 'account' ? 'alex' : null;
+  bool asked = false, redeemed = false;
+  late bool _keepsSecret = state == 'facePhone';
   static final int _now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
   static final notice = <String, dynamic>{
     'id': 'sign-in:tablet',
@@ -134,6 +143,12 @@ class SampleDevices {
         return <String, dynamic>{
           'recoveryCode': 'Studio-only-recovery-code-do-not-use-000000',
           if (_keepsSecret) 'deviceSecret': 'k' * 43,
+        };
+      case ('POST', 'me/password'):
+        if (body['password'] == 'wrong') return null;
+        _devices.removeWhere((d) => d['current'] != true);
+        return <String, dynamic>{
+          'recoveryCode': 'Studio-only-recovery-code-do-not-use-111111',
         };
       case ('POST', 'me/admin/request') when linked && !trusted:
         asked = true;

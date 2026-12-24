@@ -1,4 +1,6 @@
-use super::{Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use super::{
+    Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(super) const PATHS: &[PathItem] = &[
@@ -10,7 +12,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "readerRenewLoan",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "loan",
                 location: Location::Path,
@@ -46,7 +48,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "readerEndLoan",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "loan",
                 location: Location::Path,

@@ -74,7 +74,7 @@ class _GlassSurfaceState extends State<GlassSurface>
   int? _pointer;
   Animation<double>? _menu;
   final _sheet = GlobalKey();
-  bool _glass = false;
+  bool _glass = false, _away = false;
 
   bool get _small => _glass && MenuSource.fits(context.size);
 
@@ -107,11 +107,24 @@ class _GlassSurfaceState extends State<GlassSurface>
   }
 
   @override
-  ui.Image? face(double ratio) =>
-      switch (_sheet.currentContext?.findRenderObject()) {
-        final RenderInkSheet sheet => sheet.copy(ratio),
-        _ => null,
-      };
+  ui.Image? face(double ratio) => _away
+      ? null
+      : switch (_sheet.currentContext?.findRenderObject()) {
+          final RenderInkSheet sheet => sheet.copy(ratio),
+          _ => null,
+        };
+
+  @override
+  void deactivate() {
+    _away = true;
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _away = false;
+  }
 
   void _end(PointerEvent event) {
     if (_pointer != event.pointer) return;

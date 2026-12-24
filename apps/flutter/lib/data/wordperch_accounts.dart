@@ -34,17 +34,6 @@ class WordPerchAccounts {
 
   final ApiCalls _calls;
 
-  Future<({bool local, bool kavita})> invitationMethods() async {
-    final methods = await _calls.signInMethods();
-    final primary =
-        methods.kavita != false &&
-        (await _calls.capabilities()).libraryConfigured;
-    return (local: methods.wordPerch == true, kavita: primary);
-  }
-
-  Future<bool> supported() async =>
-      (await _calls.signInMethods()).wordPerch == true;
-
   Future<ReaderIdentity> signIn(String username, String password) async {
     final reader = await _calls.signInWordPerch(
       body: wire.AccountLogin(username: username.trim(), password: password),
@@ -52,15 +41,31 @@ class WordPerchAccounts {
     return ReaderIdentity.fromJson(reader.toJson());
   }
 
-  Future<String> invite(String username, {String? readerId}) async {
-    final result = await _calls.inviteAccount(
+  Future<String> invite(String username) async =>
+      (await _invite(username: username)).code;
+
+  Future<({String username, String code})> code(
+    String readerId, {
+    String? username,
+  }) => _invite(username: username, readerId: readerId);
+
+  Future<({String username, String code})> _invite({
+    String? username,
+    String? readerId,
+  }) async {
+    final made = await _calls.inviteAccount(
       body: wire.AccountInvitationRequest(
-        username: username.trim(),
+        username: username?.trim(),
         readerId: readerId,
       ),
     );
-    return result.code;
+    return (username: made.username ?? username!.trim(), code: made.code);
   }
+
+  Future<String> finish(String username, String password) async =>
+      (await _calls.finishAccount(
+        body: wire.AccountFinish(username: username.trim(), password: password),
+      )).recoveryCode;
 
   Future<String> enroll(String username, String password, String code) async {
     final result = await _calls.enrollAccount(

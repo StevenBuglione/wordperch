@@ -41,7 +41,7 @@ async fn library_accounts<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resu
     let token = if session.is_some() {
         session
     } else {
-        token(api, parts, false).await?
+        token(api, parts, false).await?.map(|token| token.to_string())
     };
     let rows = api
         .db(move |store| {

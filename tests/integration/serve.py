@@ -15,10 +15,9 @@ server is started on the copy, so both begin from identical data with the same s
 both. This is how crates/conformance compares two servers (#262), in the main gate.
 
 Each server's own CLI (`admin recover`, run against its own copy before it starts) issues it a recovery code, so a
-scenario can recover the owner on each. The prepared state also holds an invitation for the Kavita account `lapsed`
+scenario can recover the owner on each. The prepared state also holds an invitation for the username `lapsed`
 that expired an hour earlier, two libraries beside the first, books for the owner's works view (see
-owner_libraries) and jobs for Admin → Jobs (seeded_jobs). With --reader-admission closed the servers run without
-WORDPERCH_ALLOW_READER_ADMISSION, so a new Kavita account needs an invitation; the install is prepared the same way.
+owner_libraries) and jobs for Admin → Jobs (seeded_jobs).
 Apart from their ports, state folders and recovery codes, the servers of a pair are identical.
 
 Beside them runs a second set, one server of each kind again, on a fresh install: claimed by an owner, with no
@@ -29,13 +28,14 @@ The descriptor (JSON):
     {"servers": [{"name", "kind", "origin", "database", "pid", "startup_ms", "recovery_code", "exports"}...],
      "owner_cookie", "reader_cookie", "book", "kavita",
      "kavita_accounts": {"reader": {"key", "username", "password"}, "other": {...}},
-     "reader_admission": "open" | "closed", "expired_invitation",
+     "expired_invitation",
      "fresh": {"servers": [...], "owner_cookie"},
      "plugin_fixtures": {"greeter-v1": {"wasm"}, ...}}
 `plugin_fixtures` names each plugin fixture's WebAssembly component (#269, plugins/fixtures/<name>, committed), null
 where it isn't built.
-startup_ms runs from starting the process to its first ready health check. `reader` is the prepared reader's Kavita
-account; `other` is a second account that is not a reader yet; `third` is a reader whose first catalogue sync is
+startup_ms runs from starting the process to its first ready health check. Readers sign in with a WordPerch account
+named after their Kavita account and kavita_contract.PASSPHRASE. `reader` is the prepared reader's Kavita account;
+`other` is a second account no reader has connected yet; `third` is a reader whose first catalogue sync is
 held back (live_reader), so their library is always listed live. Kavita's login trades any one's username and
 password for its key.
 Cookies are `name=value` pairs. Everything is disposable and synthetic; no real account is involved.
@@ -112,12 +112,11 @@ def copy_state(source: Path, target: Path):
 
 
 def expired_invitation(state: Path):
-    """Adds an invitation for the Kavita account `lapsed` that expired an hour ago, and returns its code."""
+    """Adds an invitation for the username `lapsed` that expired an hour ago, and returns its code."""
     code = secrets.token_urlsafe(32)
     with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
-        (connection,) = db.execute("SELECT connection_id FROM library_active_source").fetchone()
-        db.execute("INSERT INTO reader_invitation VALUES(?,?,?,?)",
-                   (sha256(code.encode()).digest(), connection, "lapsed", int(time.time()) - 3600))
+        db.execute("INSERT INTO account_invitation(verifier,username,expires_at) VALUES(?,?,?)",
+                   (sha256(code.encode()).digest(), "lapsed", int(time.time()) - 3600))
     return code
 
 
@@ -648,8 +647,6 @@ def main():
     parser.add_argument("--server", choices=KINDS, default=server_kind())
     parser.add_argument("--pair", help="two kinds to compare: rust,rust")
     parser.add_argument("--oidc", action="store_true", help="sign in through a shared OpenID Connect stand-in")
-    parser.add_argument("--reader-admission", choices=("open", "closed"), default="open",
-                        help="whether a new Kavita account may sign in without an invitation (default: open)")
     arg = parser.parse_args()
     kinds = arg.pair.split(",") if arg.pair else [arg.server]
     if len(kinds) not in (1, 2) or any(k not in KINDS for k in kinds):
@@ -671,10 +668,8 @@ def main():
         tmp, env, kavita = wp.state, dict(wp.env), wp.env["WORDPERCH_KAVITA_URL"]
         # The server's VAPID key, made once here so every copy pushes with the same one.
         wp.request("me/push/config", session=wp.reader_session)
-        wp.request("auth/kavita", body={"key": KAVITA_ACCOUNTS["third"]["key"]})
+        wp.join("third", KAVITA_ACCOUNTS["third"]["key"])
         stop(wp.process)
-        if arg.reader_admission == "closed":
-            env.pop("WORDPERCH_ALLOW_READER_ADMISSION", None)
         lapsed = expired_invitation(tmp)
         owner_libraries(tmp, book)
         seeded_jobs(tmp)
@@ -699,7 +694,7 @@ def main():
             arg.out.write_text(json.dumps({
                 "servers": servers, "owner_cookie": wp.owner_session, "reader_cookie": wp.reader_session,
                 "prepared_at": prepared_at, "book": book, "kavita": kavita, "kavita_accounts": KAVITA_ACCOUNTS,
-                "reader_admission": arg.reader_admission, "expired_invitation": lapsed,
+                "expired_invitation": lapsed,
                 "fresh": {"servers": fresh_servers, "owner_cookie": fresh_owner},
                 "receivers": receivers.describe(), "plugin_fixtures": plugin_fixtures(),
                 **({"oidc": provider.describe()} if provider else {})}, indent=2) + "\n")

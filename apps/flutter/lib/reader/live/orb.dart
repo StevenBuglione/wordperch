@@ -7,7 +7,7 @@ import '../../ui/orb_light.dart';
 import '../../ui/wp_glyph.dart';
 import 'motion.dart';
 
-const cornerOrb = 52.0, cornerReach = 64.0;
+const cornerOrb = 52.0, cornerReach = 64.0, pageOrb = 68.0;
 
 double centreOrb(double tall) => (tall * .2014).clamp(84.0, 176.0);
 

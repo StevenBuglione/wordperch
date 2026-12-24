@@ -7,6 +7,7 @@ use wordperch_library_api::home::books::Series;
 use wordperch_library_api::home::cinema::{Book, Summary};
 use wordperch_library_api::{
     catalog::query::QueryCalls as _, copies::Copies as _, home::books::Books as _, home::cinema::Cinema as _,
+    works::Works as _,
 };
 use wordperch_reading_api::position::Position as _;
 use wordperch_store::now;
@@ -70,7 +71,7 @@ fn listed<S: Services>(
             continue;
         } else {
             let first = match S::LibraryCopies::first_of(tx, connection, &row.id)? {
-                Some(copy) => copy.work,
+                Some(copy) => S::LibraryWorks::canonical(tx, &copy.work)?,
                 None => S::LibraryCopies::find_or_create(tx, connection, &row.id, "0", now(), || Ok(None))?.work,
             };
             vec![first]

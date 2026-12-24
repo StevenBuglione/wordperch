@@ -85,7 +85,7 @@ class _ComparisonState extends State<Comparison> {
       }
     } on Object catch (e) {
       if (mounted) {
-        final known = e is ApiFailure ? aiProblem(e.code) : null;
+        final known = e is ApiFailure ? aiRefusal(e.code) : null;
         setState(
           () => problem = switch (e is ApiFailure ? e.code : '') {
             'intelligence_confirmation_required' =>

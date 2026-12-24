@@ -3,6 +3,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use anyhow::ensure;
 use serde_json::json;
 
+use super::accounts::{SIGN_IN, credentials};
 use super::{Context, Scenario, refused};
 use crate::client::{As, Client, Window};
 
@@ -104,11 +105,11 @@ pub(super) fn scenarios() -> Vec<Scenario> {
 
 fn exhaustion(cx: &Context<'_>) -> anyhow::Result<()> {
     let left = cx.pace("reader-sign-in", 1)?;
-    let path = "/api/v2/auth/kavita";
-    let malformed = json!({"key": "x"});
+    let path = SIGN_IN;
+    let malformed = json!({"username": "x"});
     for _ in 0..left {
         let reply = cx.client.post(As::Nobody, path, &malformed)?;
-        refused(&reply, 422, "invalid_key_format")?;
+        refused(&reply, 422, "invalid_account_request")?;
     }
     let window = cx.client.window("reader-sign-in");
     ensure!(
@@ -123,8 +124,7 @@ fn exhaustion(cx: &Context<'_>) -> anyhow::Result<()> {
         .and_then(|v| v.parse().ok())
         .ok_or_else(|| anyhow::anyhow!("a 429 without Retry-After seconds"))?;
     ensure!((1..=60).contains(&retry), "Retry-After {retry} is outside the window");
-    let account = cx.descriptor.account("reader")?;
-    let blocked = cx.client.post(As::Nobody, path, &json!({"key": account.key}))?;
+    let blocked = cx.client.post(As::Nobody, path, &credentials("reader"))?;
     refused(&blocked, 429, "request_rate_limited")?;
     Ok(())
 }

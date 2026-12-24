@@ -7,12 +7,16 @@ use wordperch_accounts_api::reader::Reader as _;
 use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use axum::response::Response;
+use serde::Serialize;
 use wordperch_accounts_api::reader;
+use wordperch_permissions_api::Permission;
 use wordperch_store::Store;
 
-use super::Api;
-use super::support::{Cookie, cookie, error, failure, failure_after_private, private_json, query};
+use super::support::{Cookie, cookie, cookie_first, error, failure, failure_after_private, private_json, query};
+use super::{Api, access};
 use crate::Services;
+
+const READER_COOKIE_SECONDS: i64 = reader::COOKIE_SECONDS;
 
 enum Me {
     Reader(reader::Profile),
@@ -23,7 +27,10 @@ enum Me {
 
 pub(super) async fn me<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     let reader = cookie(request.headers(), "wordperch-reader").map(str::to_owned);
-    let owner = cookie(request.headers(), "wordperch-owner").map(str::to_owned);
+    let administers = match access::of_request(&request) {
+        Ok(admitted) => admitted.may::<S>(Permission::ManageServer),
+        Err(e) => return failure(&e),
+    };
     let answer = api
         .db(move |store| {
             let now = wordperch_store::now();
@@ -31,9 +38,12 @@ pub(super) async fn me<S: Services>(api: &Arc<Api<S>>, request: Request) -> Resp
                 let profile = reader_profile::<S>(store, &token, now);
                 return Ok(profile.map_or_else(Me::ReaderFailed, Me::Reader));
             }
-            Ok(store
-                .read(|db| S::AccountsOwner::for_session(db, owner.as_deref(), now))?
-                .map_or(Me::Nobody, Me::Owner))
+            let name = if administers {
+                store.read(S::AccountsOwner::name)?
+            } else {
+                None
+            };
+            Ok(name.map_or(Me::Nobody, Me::Owner))
         })
         .await;
     match answer {
@@ -70,6 +80,24 @@ pub(super) async fn logout<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
         }
     }
     cleared(api, &origin)
+}
+
+pub(super) fn signed_in_reply<S: Services, T: Serialize>(
+    api: &Api<S>,
+    token: &str,
+    profile: &T,
+    origin: &str,
+) -> Response {
+    let cookie = Cookie {
+        name: "wordperch-reader",
+        value: token,
+        max_age: READER_COOKIE_SECONDS,
+        expires_epoch: false,
+        path: api.cookie_path(),
+        secure: origin.starts_with("https:"),
+        same_site: "Strict",
+    };
+    cookie_first(private_json(StatusCode::OK, profile), &cookie)
 }
 
 pub(super) fn cleared<S: Services>(api: &Api<S>, origin: &str) -> Response {
@@ -121,6 +149,7 @@ pub(super) fn reader_profile<S: Services>(
         role: "reader",
         library_available,
         word_perch_account: username.is_some().then_some(true),
+        finish_account: username.is_none().then_some(true),
         username,
         permissions,
     })

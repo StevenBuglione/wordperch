@@ -21,6 +21,7 @@ use wordperch_intelligence::tasks::store::Tasks;
 use wordperch_intelligence::voice::session::{Limits, Reading};
 use wordperch_intelligence::voice::{self, Incoming, Outgoing, Talk, Wire};
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
+use wordperch_intelligence_api::voice::Pages;
 use wordperch_intelligence_api::voice::acts::Floor;
 use wordperch_intelligence_api::voice::session::Ahead;
 
@@ -278,13 +279,13 @@ pub(crate) struct Device {
     pub(crate) session: tokio::task::JoinHandle<()>,
 }
 
-fn unmoved() -> Reading {
+pub(crate) fn unmoved() -> Reading {
     Reading {
         href: "c1.xhtml".into(),
         offset: 0,
         until: None,
         tracked: false,
-        signed_in: Arc::new(|| true),
+        lost: Arc::new(|| None),
     }
 }
 
@@ -405,6 +406,7 @@ impl World {
             model: None,
             shows: false,
             thinks: false,
+            pages: Pages::default(),
             spoken: true,
             language: "en".into(),
             voice: None,

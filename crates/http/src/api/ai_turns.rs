@@ -6,7 +6,9 @@ use wordperch_intelligence_api::providers::turns::{Limit, Opened, TURN_SECONDS, 
 use wordperch_intelligence_api::tasks::model::{ToolCall, ToolState};
 use wordperch_mcp_api::json::Json;
 use wordperch_mcp_api::tools::{Offers, Tool, Tools as _};
-use wordperch_mcp_api::turn::{self, Asked, Live, ToolEvent, TurnBudget, TurnFor, Unmet};
+use wordperch_mcp_api::turn::{
+    self, Asked, Live, LivePages, OpenPage, Said, Sight, Soon, ToolEvent, TurnBudget, TurnFor, Unmet, Wrote,
+};
 use wordperch_voice_api::LiveTools;
 
 use super::Api;
@@ -23,6 +25,14 @@ const BUDGET: TurnBudget = TurnBudget {
     whole_chars: 400_000,
 };
 
+const NOTHING: TurnBudget = TurnBudget {
+    calls: 0,
+    chars: 0,
+    seconds: TURN_SECONDS,
+    whole: 0,
+    whole_chars: 0,
+};
+
 const READS: &str = "get_chapter";
 const TALK: TurnBudget = TurnBudget {
     calls: 24,
@@ -31,6 +41,49 @@ const TALK: TurnBudget = TurnBudget {
     whole: 300,
     whole_chars: 1_200_000,
 };
+
+struct OnScreen(Arc<dyn LiveTools>);
+
+impl LivePages for OnScreen {
+    fn open(&self) -> Option<OpenPage> {
+        self.0.page().map(|open| OpenPage {
+            page: open.page,
+            line: open.block,
+        })
+    }
+
+    fn said(&self) -> Soon<Said> {
+        let said = self.0.said();
+        Box::pin(async move {
+            let said = said.await;
+            Said {
+                now: said.now,
+                before: said.before,
+                question: said.question,
+            }
+        })
+    }
+
+    fn wrote(&self, wrote: Wrote) -> Soon<Sight> {
+        let seen = self.0.wrote(wordperch_voice_api::Wrote {
+            page: wrote.page,
+            change: wrote.change,
+            revision: wrote.revision,
+        });
+        Box::pin(async move {
+            match seen.await {
+                wordperch_voice_api::Sight::Unknown => Sight::Unknown,
+                wordperch_voice_api::Sight::Showing => Sight::Showing,
+                wordperch_voice_api::Sight::Above => Sight::Above,
+                wordperch_voice_api::Sight::Below => Sight::Below,
+            }
+        })
+    }
+
+    fn picture(&self, name: &str) -> Option<String> {
+        self.0.picture(name)
+    }
+}
 
 fn live(tools: &Arc<dyn LiveTools>) -> Live {
     let listed = tools.offered().into_iter().map(|tool| Tool {
@@ -61,6 +114,7 @@ fn live(tools: &Arc<dyn LiveTools>) -> Live {
                 })
             })
         }),
+        pages: Arc::new(OnScreen(Arc::clone(tools))),
     }
 }
 
@@ -86,7 +140,10 @@ fn chapter(event: &ToolEvent) -> Option<i64> {
 fn shown<S: Services>(event: ToolEvent) -> ToolCall {
     let told = |name: &str| match event.tool.as_str() {
         "remember" => name == "text" && event.state == "done",
-        "list_chats" | "read_chat" | "forget" => false,
+        "list_chats" | "read_chat" | "forget" | "read_page" | "change_page" | "link_pages" | "undo_page_change" => {
+            false
+        }
+        "write_page" => name == "title",
         _ => true,
     };
     let args = event.args.iter().filter(|(name, _)| told(name));
@@ -121,13 +178,19 @@ impl<S: Services> Turns for Desk<S> {
         let acts = may_act && turn.book.as_deref().is_some_and(reaches);
         let chats = turn.book.is_some() && api.ledgers.of(&turn.reader, &turn.id).is_some();
         let mut names = S::McpTools::turn_names(Offers {
+            nothing: turn.bare,
             book: turn.book.is_some(),
             acts,
             chats,
             passage: turn.passage.is_some(),
+            pages: turn.thread.is_some() || live.is_some(),
         });
         names.extend(live.iter().flat_map(|live| live.tools.iter().map(|tool| tool.name)));
-        let budget = if turn.spoken { TALK } else { BUDGET };
+        let budget = match (turn.bare, turn.spoken) {
+            (true, _) => NOTHING,
+            (false, true) => TALK,
+            (false, false) => BUDGET,
+        };
         let asked = TurnFor {
             reader: turn.reader,
             book: turn.book,
@@ -138,6 +201,7 @@ impl<S: Services> Turns for Desk<S> {
             spoken: turn.spoken,
             acts,
             chats,
+            result_bytes: turn.result_bytes,
         };
         let listener = Box::new(move |event: ToolEvent| {
             if let Some((tools, chapter)) = tools.as_ref().zip(chapter(&event)) {

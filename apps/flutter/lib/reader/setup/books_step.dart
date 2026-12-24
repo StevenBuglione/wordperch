@@ -7,6 +7,7 @@ import '../../data/setup_books.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../market/part.dart';
+import '../perch/look.dart';
 import '../phone_sign_in.dart';
 import '../settings/phone_rows.dart';
 import 'problem.dart';
@@ -212,25 +213,31 @@ class _BooksStepState extends State<BooksStep> {
         onSecondary: widget.later,
         children: [
           PhoneGroup([
-            TextField(
-              controller: address,
-              enabled: !busy,
-              autocorrect: false,
-              keyboardType: TextInputType.url,
-              textInputAction: TextInputAction.next,
-              decoration: phoneCredential(context, w.setupKavitaAddress),
-              onChanged: (_) => setState(() => failure = null),
+            FieldName(
+              w.setupKavitaAddress,
+              TextField(
+                controller: address,
+                enabled: !busy,
+                autocorrect: false,
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.next,
+                decoration: phoneCredential(context, w.setupKavitaAddress),
+                onChanged: (_) => setState(() => failure = null),
+              ),
             ),
-            TextField(
-              controller: key,
-              enabled: !busy,
-              obscureText: true,
-              autocorrect: false,
-              enableSuggestions: false,
-              textInputAction: TextInputAction.go,
-              decoration: phoneCredential(context, w.setupPhoneKavitaKey),
-              onChanged: (_) => setState(() => failure = null),
-              onSubmitted: (_) => connect(),
+            FieldName(
+              w.setupPhoneKavitaKey,
+              TextField(
+                controller: key,
+                enabled: !busy,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                textInputAction: TextInputAction.go,
+                decoration: phoneCredential(context, w.setupPhoneKavitaKey),
+                onChanged: (_) => setState(() => failure = null),
+                onSubmitted: (_) => connect(),
+              ),
             ),
           ], footer: w.setupKavitaKeyHelp),
         ],

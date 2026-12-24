@@ -169,6 +169,7 @@ async fn a_lost_connection_is_named_and_a_time_limit_ends_the_talk() {
         max: 1,
         idle: 60,
         listen: 60,
+        recheck: 10,
     };
     let mut device = talk(&world, &server, limits).await;
     device.ended("time_limit").await;

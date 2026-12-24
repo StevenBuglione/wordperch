@@ -47,6 +47,8 @@ pub struct Incoming {
     pub shelves: Vec<Shelf>,
     #[serde(default)]
     pub music: Vec<Music>,
+    #[serde(default)]
+    pub notebook: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -283,6 +285,7 @@ pub struct Report {
     pub goals: i32,
     pub shelves: i32,
     pub music: i32,
+    pub pages: i32,
     pub already_here: i32,
     pub missing_books: Vec<String>,
     pub unplaced: Vec<String>,

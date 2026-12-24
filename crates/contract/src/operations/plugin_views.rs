@@ -1,4 +1,6 @@
-use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use super::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(super) const PATHS: &[PathItem] = &[
@@ -10,7 +12,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "pluginViews",
             summary: None,
             description: Some("Views plugins add to a slot, filtered by who is asking."),
-            public: false,
+            needs: Needs::Permission(Permission::UsePlugins),
             parameters: &[
                 Parameter {
                     name: "slot",
@@ -84,7 +86,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "Runs one of the view's declared actions for the reader (#107): a button, a switch or a choice. The plugin answers on the server with the view's new tree; nothing a plugin wrote runs on the device.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::UsePlugins),
             parameters: &[],
             body: Some(Body {
                 required: true,

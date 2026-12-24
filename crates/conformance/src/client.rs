@@ -54,7 +54,18 @@ pub struct Window {
 
 pub fn bucket(method: &str, path: &str) -> Option<&'static str> {
     match (method, path) {
-        ("POST", "/api/v2/auth/kavita") => Some("reader-sign-in"),
+        (
+            "POST",
+            "/api/v2/auth/wordperch"
+            | "/api/v2/auth/enroll"
+            | "/api/v2/auth/recover"
+            | "/api/v2/me/account"
+            | "/api/v2/auth/passkeys/register"
+            | "/api/v2/auth/passkeys/save"
+            | "/api/v2/auth/passkeys/challenge"
+            | "/api/v2/auth/passkeys/authenticate"
+            | "/api/v2/auth/passkeys/clear",
+        ) => Some("reader-sign-in"),
         ("POST", p) if p == "/api/v2/pairings" || p.starts_with("/api/v2/pairings/") => Some("display-pairing"),
         ("GET" | "POST", p)
             if [

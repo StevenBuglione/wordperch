@@ -2,16 +2,30 @@ use std::fmt::Debug;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Caller {
-    Owner,
-    Reader(String),
+    ServerCode,
+    Person { id: String, administers: bool },
     Plugin,
 }
 
 impl Caller {
+    pub fn person(id: impl Into<String>) -> Self {
+        Self::Person {
+            id: id.into(),
+            administers: false,
+        }
+    }
+
+    pub fn administrator(id: impl Into<String>) -> Self {
+        Self::Person {
+            id: id.into(),
+            administers: true,
+        }
+    }
+
     pub fn storage_prefix(&self) -> Option<String> {
         match self {
-            Self::Owner => Some("reader/owner/".into()),
-            Self::Reader(id) => Some(format!("reader/{id}/")),
+            Self::ServerCode => Some("reader/owner/".into()),
+            Self::Person { id, .. } => Some(format!("reader/{id}/")),
             Self::Plugin => None,
         }
     }

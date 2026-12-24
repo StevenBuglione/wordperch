@@ -11,7 +11,7 @@ use wordperch_store::Error;
 
 use super::super::super::Api;
 use super::super::super::book::{in_edition, with_book_titled};
-use super::super::super::catalog::scheduled;
+use super::super::super::catalog::for_agent;
 use super::super::super::study_ops::source_quiz;
 use super::{Fail, failure, open_to_ai};
 use crate::{Ports, Services};
@@ -25,7 +25,7 @@ pub(super) async fn recap<S: Services>(
 ) -> Result<String, Fail> {
     let book = args.required("book_id", 200)?;
     let (from, to) = (args.int("from", 1, 100_000)?, args.int("to", 1, 100_000)?);
-    let reader = scheduled(api, &access.principal).await?;
+    let reader = for_agent(api, &access.principal).await?;
     let title = with_book_titled(api, &reader, &book).await?;
     let access = access.clone();
     Ok(in_edition(api, &reader, move |db, principal, now| {
@@ -37,7 +37,7 @@ pub(super) async fn recap<S: Services>(
             return Err(Error::Failure("passage_allowance_used"));
         }
         let room = left.min(AGENT_RECAP_CHARS);
-        let told = match book_tools::recap(&scope, from, to, room) {
+        let told = match book_tools::recap(&scope, from, to, room, None) {
             Err(refused) if refused.0 == "turn_budget_used" => return Err(Error::Failure("recap_too_wide")),
             told => told?,
         };
@@ -74,7 +74,7 @@ pub(super) async fn start<S: Services>(
     if !access.allow_changes {
         return Err(failure("agent_changes_off"));
     }
-    let reader = scheduled(api, &access.principal).await?;
+    let reader = for_agent(api, &access.principal).await?;
     let title = with_book_titled(api, &reader, &book).await?;
     let quiz = Box::pin(source_quiz(api, &reader, &book, count)).await?;
     let access = access.clone();

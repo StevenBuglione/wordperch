@@ -1,3 +1,4 @@
+use crate::desk::PageDesk;
 use crate::json::Json;
 use crate::tokens::turn_shaped;
 use crate::tools::Tool;
@@ -72,11 +73,50 @@ pub struct Unmet {
     pub words: String,
 }
 
+pub type Soon<T> = Pin<Box<dyn Future<Output = T> + Send>>;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OpenPage {
+    pub page: String,
+    pub line: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Wrote {
+    pub page: String,
+    pub change: String,
+    pub revision: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Said {
+    pub now: String,
+    pub before: String,
+    pub question: String,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Sight {
+    #[default]
+    Unknown,
+    Showing,
+    Above,
+    Below,
+}
+
+pub trait LivePages: Send + Sync {
+    fn open(&self) -> Option<OpenPage>;
+    fn said(&self) -> Soon<Said>;
+    fn wrote(&self, wrote: Wrote) -> Soon<Sight>;
+    fn picture(&self, name: &str) -> Option<String>;
+}
+
 #[derive(Clone)]
 pub struct Live {
     pub tools: Vec<Tool>,
     pub call: LiveCall,
     pub question: LiveQuestion,
+    pub pages: Arc<dyn LivePages>,
 }
 
 impl std::fmt::Debug for Live {
@@ -96,6 +136,7 @@ pub struct TurnFor {
     pub spoken: bool,
     pub acts: bool,
     pub chats: bool,
+    pub result_bytes: Option<u32>,
 }
 
 pub struct TurnGrant {
@@ -108,6 +149,7 @@ pub struct TurnGrant {
     pub spoken: bool,
     pub acts: bool,
     pub chats: bool,
+    pub result_bytes: Option<u32>,
     pub budget: TurnBudget,
     pub listener: Listener,
     pub expires: Instant,
@@ -116,6 +158,7 @@ pub struct TurnGrant {
     pub chars: AtomicI32,
     pub whole_chars: AtomicI32,
     pub revoked: AtomicBool,
+    pub desk: Mutex<PageDesk>,
 }
 
 impl std::fmt::Debug for TurnGrant {
@@ -144,6 +187,10 @@ impl TurnGrant {
         let turn = self.calls.fetch_add(1, Ordering::AcqRel) + 1;
         let n = self.whole.fetch_add(1, Ordering::AcqRel) + 1;
         (turn <= self.budget.calls && n <= self.budget.whole).then(|| format!("call-{n}"))
+    }
+
+    pub fn desk(&self) -> std::sync::MutexGuard<'_, PageDesk> {
+        self.desk.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn renew(&self) {
@@ -211,6 +258,7 @@ impl TurnTokens {
             spoken,
             acts,
             chats,
+            result_bytes,
         } = turn;
         assert!(!turn.trim().is_empty() && turn.chars().count() <= 100, "turn");
         let secret = prefixed_secret(TURN_TOKEN_PREFIX)?;
@@ -224,6 +272,7 @@ impl TurnTokens {
             spoken,
             acts,
             chats,
+            result_bytes,
             budget,
             listener,
             expires: Instant::now() + Duration::from_secs(budget.seconds + GRACE_SECONDS),
@@ -232,6 +281,7 @@ impl TurnTokens {
             chars: AtomicI32::new(0),
             whole_chars: AtomicI32::new(0),
             revoked: AtomicBool::new(false),
+            desk: Mutex::default(),
         };
         let mut grants = self.grants();
         grants.retain(|_, g| g.live());

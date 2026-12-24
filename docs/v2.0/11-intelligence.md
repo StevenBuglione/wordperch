@@ -49,7 +49,7 @@ Use a quiet, accessible model button inside the active task. The picker groups f
 | --- | --- |
 | Automatic | Rank tested models inside the authorized connection and destination. Show the resolved selection before sending. Never select a replacement after a failed dispatch. |
 | Balanced, Fast or Best quality | Use measured task quality and latency from the qualification suite. Omit recommendations without evidence. A reader can pin a particular model. |
-| Private | Use verified local inference only, with source-based results if unavailable. **Keep this book private** overrides all preferences, notifications, comparisons and schedules. |
+| Private | Use source-based results only. No model sees the book, wherever it runs. **Keep this book private** overrides all preferences, notifications, comparisons and schedules. |
 | Compare | Opt in to an additional model for the same bounded source. Give each answer its own provenance, cost and citations. Do not forward one provider's answer to the other. |
 | Personalization | Sync safe preferences and favorites by reader. Keep credentials, biometric decisions, device trust and view state on the relevant device. Restore a missing favorite as unavailable. |
 
