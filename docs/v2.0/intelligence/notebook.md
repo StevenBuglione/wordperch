@@ -125,7 +125,7 @@ A scrap is new until a tidying has looked at it, for up to 21 days. Undoing the 
 
 ### How much it may use
 
-It sends at most one request for a book after each stop, and at most **six in 24 hours for each reader**. The server counts them from the receipts, **Try again** included. There is no setting for it.
+It sends at most one tidying request for a book after each stop, and one more, once, when a book is finished and [put on one page](#a-finished-book-on-one-page). Together they are at most **six in 24 hours for each reader**. The server counts them from the receipts, **Try again** and pages asked for by hand included. There is no setting for it.
 
 It also rests, for as long as any of these is true, so what is left of the plan is the reader's own:
 
@@ -232,7 +232,7 @@ On December 23 and 24, 2026, a live trial sent the made-up sessions to both acco
 
 ChatGPT's program may make more calls inside one start than it shows. Its tokens are what it reported.
 
-**What an evening costs.** Reading one book in one sitting is one request, or none if nothing new was left. Two sittings, or two books, are two. In the trial Claude's program made a second call inside its one request in both long sessions, and in no shorter one.
+**What an evening costs.** Reading one book in one sitting is one request, or none if nothing new was left. Two sittings, or two books, are two. The evening a book is finished costs one more for its page. That page's request was never sent to a real account, so its size isn't known. In the trial Claude's program made a second call inside its one request in both long sessions, and in no shorter one.
 
 **First instructions.** 8 of 13 sessions were filed. Five were refused whole because of one unusable note: three times it replaced a line that wasn't the notes' own, twice it named a scrap that doesn't exist. Notes said "the reader", or spoke as "I". One session got 26 notes.
 
@@ -248,9 +248,9 @@ Every new line was read against the book. None was invented and none came from l
 
 ## A finished book on one page
 
-[#331](https://github.com/StevenBuglione/wordperch/issues/331) puts what a reader kept from a finished book on one page: what they made of it, who and what mattered, what they wondered, where they changed their mind and where it meets another book they have read. The same switch as tidying turns it on, so it is off until the owner says otherwise.
+[#331](https://github.com/StevenBuglione/wordperch/issues/331) puts what a reader kept from a finished book on one page: what they made of it, who and what mattered, what they wondered, where they changed their mind and where it meets another book they have read. It follows the same two switches as tidying: the server's, and the reader's **Keep my notes for me**.
 
-**When it is made.** The tidying loop looks for books finished in the last two days. Once the reader has stopped reading and the last session's notes are filed, the book gets one `notebook_whole` job for that finish. A book finished earlier gets its page when the reader asks: its journal shows **Put this book on one page**, and the page has **Bring it up to date**. The request answers with a task that can be followed and stopped in Activity as "One page for" and the book's title. While one is under way for a book, asking again gives the same task.
+**When it is made.** The tidying loop looks for books finished in the last two days. Once the reader has stopped reading and the last session's notes are filed, the book gets one `notebook_whole` job for that finish. It keeps to [the same limits](#how-much-it-may-use) as tidying: it waits while notes rest, and a chat or a call goes first. If it has to wait longer than those two days, it is no longer made by itself. A book like that, or one finished earlier, gets its page when the reader asks: its journal shows **Put this book on one page**, and the page has **Bring it up to date**. The request answers with a task that can be followed and stopped in Activity as "One page for" and the book's title. While one is under way for a book, asking again gives the same task. Asking by hand works while the plan is nearly full or the switch is off, but not once the day's six are used.
 
 **What is sent.** Everything the reader kept and has reached, filed or not, and the notes made from it. Up to 120 scraps and 160 lines of notes go, within 36,000 characters, with what the reader wrote themselves first. Passages from the book go along to help the model understand and can't be a source. It uses the same account, limits, privacy checks and receipt as tidying. The answer may be 9,000 tokens at most.
 
