@@ -3,7 +3,8 @@
 #
 # roles:
 #   build     tools/dev/remote run may send builds and checks here
-#   ios       has Xcode and the signing setup for tools/release/ios-*
+#   ios       has Xcode and the signing setup for tools/release/ios-*. Without the build role, it refuses
+#             server, plugin, web and Android builds
 #   android   has the pinned Android SDK and can run an emulator
 #   no-dev    never run development work here (the household server)
 # slots: how many jobs at once; 1 means tools/dev/remote takes a lock per job.
@@ -12,7 +13,11 @@
 # min_free_gb: tools/dev/remote refuses work when the home volume has less free space (default 25).
 #        A WordPerch build keeps about 17 GB of Gradle caches.
 # job_memory: the most memory one job may use, as systemd writes it (default "60%" of the machine's memory).
+# job_cpus: how many processors one job may use (default: no limit).
 # job_minutes: how long one job may run before it is stopped (default 180).
+# local: true for this computer. It needs no ssh, and dir must be an absolute folder on a disk with room.
+#        Its jobs give way to your own programs, and can't reach your session or its containers (needs bwrap).
+# hide: with local, more folders its jobs must not see, such as the data of a server you use.
 # relay: true when the machine has no internet; its HTTPS downloads go through this computer per job.
 # relay_port: the machine's loopback port for that relay (default 18443).
 
@@ -21,6 +26,16 @@ ssh = "you@workstation.local"
 roles = ["build", "android"]
 slots = 4
 dir = "wordperch-remote"
+
+[machines.here]
+local = true
+roles = ["build"]
+slots = 2
+job_cpus = 8
+job_memory = "30G"
+min_free_gb = 100
+dir = "/big/disk/wordperch-builds"
+hide = ["~/wordperch-stable"]
 
 [machines.mac]
 ssh = "you@mac.local"

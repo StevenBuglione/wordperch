@@ -8,6 +8,7 @@ from pathlib import Path
 import runpy
 import shlex
 import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -47,6 +48,47 @@ class Limits(unittest.TestCase):
         self.assertEqual(done.returncode, 124)
         self.assertIn("Stopped: the job ran longer than", done.stderr)
 
+    def test_a_job_uses_no_more_processors_than_it_may(self):
+        done = job("cat /sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup)/cpu.max", job_cpus=3)
+        self.assertEqual(done.stdout, "300000 100000\n")
+
+    def test_jobs_on_this_computer_give_way_to_its_own_programs(self):
+        done = job("cat /sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup)/../cpu.weight", local=True)
+        self.assertEqual(done.stdout, "20\n")
+
+    def test_jobs_on_this_computer_cannot_reach_its_session_or_hidden_folders(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "library.sqlite3").write_text("mine")
+            session = shlex.quote(SESSION["XDG_RUNTIME_DIR"])
+            look = f"ls -A {session} {shlex.quote(tmp)} | grep -v :; systemctl --user is-system-running; podman ps; kill -0 {os.getpid()}"
+            done = job(look, local=True, hide=[tmp])
+            self.assertEqual(done.stdout.strip(), "offline" if "offline" in done.stdout else "")
+            self.assertNotEqual(done.returncode, 0)
+            self.assertEqual(Path(tmp, "library.sqlite3").read_text(), "mine")
+
+    def test_this_computer_builds_in_a_copy_and_brings_results_back(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, big = Path(tmp, "repo"), Path(tmp, "big disk")
+            repo.mkdir()
+            git = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid"]
+            subprocess.run([*git, "init", "-q"], cwd=repo, check=True)
+            (repo / "kept.txt").write_text("kept")
+            (repo / ".gitignore").write_text("web\n")
+            (repo / "web").mkdir()
+            (repo / "web/page").write_text("built")
+            subprocess.run([*git, "add", "."], cwd=repo, check=True)
+            subprocess.run([*git, "commit", "-qm", "one"], cwd=repo, check=True)
+            inventory = Path(tmp, "machines.toml")
+            inventory.write_text(f'[machines.here]\nlocal = true\nroles = ["build"]\nmin_free_gb = 0\ndir = "{big}"\n')
+            start = ("import runpy, sys; tool = runpy.run_path(sys.argv[1]); main = tool['main']; "
+                     "main.__globals__['SLICE'] = 'wordperchtest.slice'; sys.argv = sys.argv[1:]; main()")
+            env = {**SESSION, "WORDPERCH_MACHINES": str(inventory), "HOME": tmp}
+            build = "mkdir -p out && cat kept.txt web/page > out/result && pwd"
+            done = subprocess.run([sys.executable, "-c", start, str(ROOT / "tools/dev/remote"), "run", "here", "--back", "out", "--with", "web",
+                                   "--", "sh", "-c", build], cwd=repo, env=env, text=True, capture_output=True, timeout=60)
+            self.assertEqual((done.returncode, done.stdout.split("\n")[0]), (0, str(big / "repo")), done.stderr)
+            self.assertEqual((repo / "out/result").read_text(), "keptbuilt")
+
 
 class Refusals(unittest.TestCase):
     def test_a_machine_that_cannot_set_limits_runs_nothing(self):
@@ -54,6 +96,19 @@ class Refusals(unittest.TestCase):
         done = subprocess.run(["bash", "-c", broken + limited({}, "echo ran")], text=True, capture_output=True, timeout=20)
         self.assertEqual((done.returncode, done.stdout), (96, ""))
         self.assertIn("so nothing ran", done.stderr)
+
+    def test_a_mac_for_ios_builds_nothing_else(self):
+        for command in ("tools/dev/rust-gate check", "nice -n 10 bash -c 'cd x; cargo build'", "flutter build web --wasm",
+                        "tools/dev/flutter-reader", "./gradlew assemble", "nix build .#wordperch-server"):
+            self.assertTrue(remote["NOT_IOS"].search(command), command)
+        for command in ("./tools/release/ios-archive --check", "flutter build ios --simulator", "bash apps/flutter/tool/p27/ref.sh",
+                        "xcodebuild -scheme Runner", "bash reader.sh 8973", "tools/dev/flutter-native ios"):
+            self.assertFalse(remote["NOT_IOS"].search(command), command)
+
+    def test_this_computer_needs_a_folder_outside_the_checkout(self):
+        for folder in ("", "builds", str(ROOT / "builds")):
+            with self.assertRaises(SystemExit):
+                remote["place"]({"local": True, "dir": folder})
 
 
 if __name__ == "__main__":
