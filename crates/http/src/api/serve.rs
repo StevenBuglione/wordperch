@@ -11,8 +11,7 @@ use super::{
     annotations, ask, assistant, automations, backups, books, catalog, compress, copies, covers, detail, diagnostics,
     display, glance, home, jobs, keys, library_setup, limit, marketplace, mcp, metadata, music, new_password,
     note_pages, oidc, opds, owner, plugins, push, readers, reading, reading_apps, script_keys, sessions, setup,
-    setup_progress, sign_in,
-    signed_in, speech, study, study_ops, updates, voice,
+    setup_progress, sign_in, signed_in, speech, study, study_ops, updates, voice,
 };
 use crate::Services;
 

@@ -69,7 +69,7 @@ class CardWords extends StatelessWidget {
                 ),
               ),
             ),
-          if (share case final done?) CardProgress(done),
+          if (share case final done?) CardProgress(title, done),
           if (action case final words?) ...[
             const SizedBox(height: 14),
             CardButton(words, act),
@@ -82,7 +82,8 @@ class CardWords extends StatelessWidget {
 }
 
 class CardProgress extends StatelessWidget {
-  const CardProgress(this.share, {super.key});
+  const CardProgress(this.title, this.share, {super.key});
+  final String title;
   final double share;
 
   @override
@@ -92,6 +93,7 @@ class CardProgress extends StatelessWidget {
       borderRadius: BorderRadius.circular(3),
       child: LinearProgressIndicator(
         value: share,
+        semanticsLabel: title,
         minHeight: 6,
         color: Tones.of(context).accent,
         backgroundColor: Tones.of(context).ink.withValues(alpha: .14),

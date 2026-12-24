@@ -265,6 +265,9 @@ void main() {
       final step = find.textContaining('Trying the new version');
       final heard = tester.getSemantics(step).getSemanticsData();
       expect(heard.flagsCollection.isLiveRegion, isTrue);
+      final bar = tester.getSemantics(find.byType(LinearProgressIndicator));
+      expect(bar.label, 'Updating to WordPerch 0.2.0');
+      expect(bar.value, contains('38'));
     });
     semantics.dispose();
   });
