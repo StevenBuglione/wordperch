@@ -7,7 +7,8 @@ import 'package:wordperch_playground/domain/notebook/note_page.dart';
 class FakePages implements PagesRemote {
   final pages = <String, NotePage>{};
   final seen = <String>[];
-  bool offline = false, dropReply = false;
+  bool offline = false, dropReply = false, merges = false;
+  Future<void>? slowSend, slowReply;
   int? refuse;
   String refusal = 'refused';
   bool expired = false;
@@ -39,6 +40,7 @@ class FakePages implements PagesRemote {
   @override
   Future<Edited> edit(String id, Map<String, dynamic> body) async {
     _reach();
+    await slowSend;
     final page = pages[id];
     if (page == null) throw const ApiFailure(404, 'notebook_page_not_found');
     final operation = body['operationId'] as String;
@@ -46,7 +48,7 @@ class FakePages implements PagesRemote {
       return (card: page.card, change: operation, blocks: page.blocks);
     }
     if (refuse case final status?) throw ApiFailure(status, refusal);
-    if (body['revision'] != page.revision) {
+    if (!merges && body['revision'] != page.revision) {
       throw const ApiFailure(409, 'notebook_changed');
     }
     seen.add(operation);
@@ -90,6 +92,7 @@ class FakePages implements PagesRemote {
       }
     }
     final next = pages[id] = page.copy(card: card, blocks: blocks);
+    await slowReply;
     if (dropReply) {
       dropReply = false;
       throw const ApiFailure(0, 'lost');

@@ -282,9 +282,8 @@
     <string name="options_privacy_checked">Checked the current setting on your server.</string>
     <string name="options_privacy_verify_failed">Couldn’t verify privacy. Check your connection.</string>
     <string name="options_privacy_keep_private">Keep this book private</string>
-    <string name="options_privacy_confirm">Allow personal AI for this book again? Nothing is sent by changing this setting.</string>
-    <string name="options_privacy_on_note">Only sources and models on this server are available for this book on your profile. Notes WordPerch tidied from it are gone. Notes written in a chat or talk are still here, but AI can’t see them.</string>
-    <string name="options_privacy_off_note">Turn on to block personal AI for this book across your devices. Notes WordPerch tidied from it will be removed. Notes written in a chat or talk stay, but AI can’t see them.</string>
+    <string name="options_privacy_confirm">Let AI see this book again? Changing this setting sends nothing.</string>
+    <string name="options_privacy_note">No AI can see a private book or its notes, not even AI on your server. Notes WordPerch tidied from it are removed. Everything else stays.</string>
     <string name="options_privacy_use_usual">Use usual settings</string>
     <string name="options_privacy_check">Check privacy</string>
     <string name="options_privacy_checking">Checking privacy…</string>

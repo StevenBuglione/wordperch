@@ -1,40 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wordperch_playground/data/access.dart';
-import 'package:wordperch_playground/data/api.dart';
-import 'package:wordperch_playground/data/catalog.dart';
-import 'package:wordperch_playground/data/notebook/page_desk.dart';
-import 'package:wordperch_playground/data/notebook/page_store.dart';
 import 'package:wordperch_playground/domain/notebook/block.dart';
 import 'package:wordperch_playground/domain/notebook/clear_view.dart';
 import 'package:wordperch_playground/domain/notebook/note_page.dart';
 import 'package:wordperch_playground/domain/notebook/steps.dart';
-import 'package:wordperch_playground/reader/composer/desk.dart';
-import 'package:wordperch_playground/reader/i18n/language.dart';
-import 'package:wordperch_playground/reader/library_session.dart';
-import 'package:wordperch_playground/reader/live/talk.dart';
-import 'package:wordperch_playground/reader/notebook/doors.dart';
-import 'package:wordperch_playground/reader/notebook/page/view.dart';
-import 'package:wordperch_playground/reader/voice/open_note.dart';
 
 import 'queue_fixture.dart';
 import 'support/fake_pages.dart';
-
-class _Talk extends LiveTalk {
-  _Talk(super.desk, this.pages);
-  final PageDesk pages;
-  @override
-  OpenNote get note => _note;
-  late final _note = OpenNote(pages.reach);
-  @override
-  bool get reachable => true;
-  @override
-  void getReady() {}
-}
+import 'support/talking_page.dart';
 
 void main() {
   testWidgets('every note is in the clear before it is said to be there', (
@@ -52,61 +27,13 @@ void main() {
           PageBlock(id: 'l$i', text: 'Line $i of what is already here'),
       ],
     );
-    final pages = PageDesk(
-      remote,
-      PageStore(MemoryStore(), 'r'),
-      calm: Duration.zero,
-    );
-    final session = LibrarySession(
-      Access(
-        Api(
-          Uri.parse('http://localhost'),
-          client: MockClient((_) async => http.Response('{}', 404)),
-        ),
-        browser: false,
-      ),
-      ReaderIdentity.fromJson({
-        'id': 'r',
-        'name': 'Reader',
-        'role': 'reader',
-        'permissions': {'intelligence': false},
-      }),
-    );
-    final desk = ChatDesk(
-      session,
-      consent: () async => true,
-      connect: () async {},
-      phrase: (action) => action.name,
-      store: MemoryStore(),
-    );
-    final live = _Talk(desk, pages);
-    final writer = pages.open('p');
-    await t.pumpWidget(
-      MaterialApp(
-        locale: const Locale('en'),
-        supportedLocales: [const Locale('en')],
-        localizationsDelegates: const [
-          ReaderStringsDelegate(),
-          ...GlobalMaterialLocalizations.delegates,
-        ],
-        home: NotePageView(
-          NotesDoors(
-            session: session,
-            visit: (_, _, _) {},
-            ask: null,
-            library: () {},
-            live: live,
-          ),
-          writer,
-        ),
-      ),
-    );
-    await t.pump(const Duration(seconds: 1));
+    final open = await TalkingPage.open(t, remote, MemoryStore());
+    final pages = open.pages;
 
     Future<Sight?> lands(String change, int revision) async {
       Sight? sight;
       unawaited(
-        live.note.shows('p', change, revision).then((seen) => sight = seen),
+        open.note.shows('p', change, revision).then((seen) => sight = seen),
       );
       for (var i = 0; i < 200 && sight == null; i++) {
         await t.pump(const Duration(milliseconds: 16));
@@ -185,11 +112,6 @@ void main() {
     await t.pump(const Duration(milliseconds: 600));
     pages.close(writing);
 
-    await t.pumpWidget(const SizedBox());
-    pages.close(writer);
-    live.dispose();
-    desk.dispose();
-    pages.dispose();
-    await t.pump(const Duration(seconds: 10));
+    await open.close();
   });
 }

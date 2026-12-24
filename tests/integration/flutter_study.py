@@ -50,7 +50,7 @@ def verify(engine, width, height):
             expect(field).to_have_count(0)
             choose_tab(page, "Practice")
             click(page, "Reveal answer")
-            expect(page.get_by_text(saved, exact=True)).to_be_visible()
+            expect(page.locator("flt-semantics-host").get_by_text(saved, exact=True)).to_be_visible()
             click(page, "Try again")
             assert not posts, posts
             choose_tab(page, "Explain")
