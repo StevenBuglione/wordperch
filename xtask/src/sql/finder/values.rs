@@ -161,17 +161,21 @@ pub(super) fn lazily_formatted(expr: &Expr) -> Option<&Macro> {
     let Some(Expr::Closure(closure)) = call.args.first() else {
         return None;
     };
-    let body = match &*closure.body {
-        Expr::Block(block) => match block.block.stmts.as_slice() {
-            [syn::Stmt::Expr(last, None)] => last,
-            [syn::Stmt::Macro(only)] if only.semi_token.is_none() => return Some(&only.mac),
-            _ => return None,
-        },
-        body => body,
+    let Expr::Block(block) = &*closure.body else {
+        return formatted(&closure.body);
     };
-    match body {
-        Expr::Macro(ExprMacro { mac, .. }) => Some(mac),
+    match block.block.stmts.as_slice() {
+        [syn::Stmt::Expr(last, None)] => formatted(last),
+        [syn::Stmt::Macro(only)] if only.semi_token.is_none() => Some(&only.mac),
         _ => None,
+    }
+}
+
+fn formatted(expr: &Expr) -> Option<&Macro> {
+    if let Expr::Macro(ExprMacro { mac, .. }) = expr {
+        Some(mac)
+    } else {
+        None
     }
 }
 
