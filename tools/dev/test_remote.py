@@ -247,6 +247,34 @@ class Refusals(unittest.TestCase):
             self.assertIn("/work/repo on elsewhere", done.stderr)
             self.assertEqual([p.name for p in there.iterdir()], [remote["CHECKOUT"]])
 
+    def test_a_result_that_does_not_come_back_fails_and_says_why(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, tools = Path(tmp, "repo"), Path(tmp, "tools")
+            repo.mkdir()
+            tools.mkdir()
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-q", "--allow-empty",
+                            "-m", "one"], cwd=repo, check=True)
+            inventory = Path(tmp, "machines.toml")
+            inventory.write_text(f'[machines.here]\nlocal = true\nroles = ["build"]\nmin_free_gb = 0\ndir = "{tmp}/big"\n')
+            # Copies there work. The copy back meets a full disk, or another failure.
+            fake = Path(tools, "rsync")
+            fake.write_text('#!/bin/sh\ncase "$*" in *--files-from*) cat >/dev/null; exit 0 ;; esac\n'
+                            'echo "rsync: [receiver] write failed: $WHY" >&2; exit 11\n')
+            fake.chmod(0o755)
+            start = ("import runpy, sys; tool = runpy.run_path(sys.argv[1]); main = tool['main']; "
+                     "main.__globals__['execute'] = lambda *a, **k: {}; sys.argv = sys.argv[1:]; main()")
+            for why, told, ended, code in (("No space left on device (28)", "no space on this computer", 0, 1),
+                                           ("Input/output error (5)", "rsync ended with 11", 0, 1),
+                                           ("No space left on device (28)", "no space on this computer", 7, 7)):
+                done = subprocess.run([sys.executable, "-c", start.format(ended), str(ROOT / "tools/dev/remote"), "run", "here", "--back", "out",
+                                       "--", "true"], cwd=repo, text=True, capture_output=True, timeout=60,
+                                      env={**os.environ, "WORDPERCH_MACHINES": str(inventory), "WHY": why,
+                                           "PATH": f"{tools}:{os.environ['PATH']}"})
+                self.assertEqual(done.returncode, code, done.stderr)
+                self.assertIn(why, done.stderr)
+                self.assertEqual(done.stderr.splitlines()[-1], f"remote: couldn't copy out back: {told}")
+
     def test_this_computer_needs_a_folder_outside_the_checkout(self):
         for folder in ("", "builds", str(ROOT / "builds")):
             with self.assertRaises(SystemExit):

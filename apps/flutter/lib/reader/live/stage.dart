@@ -30,6 +30,7 @@ String liveStatus(ReaderStrings words, LiveTalk live) => switch (live.phase) {
   LivePhase.listening || LivePhase.thinking when live.stage.reading != null =>
     words.liveReading(live.stage.reading),
   LivePhase.connecting => words.composerConnecting,
+  LivePhase.listening when live.state?.missed ?? false => words.voiceMissed,
   LivePhase.listening => words.composerLiveListening,
   LivePhase.thinking => words.composerThinking,
   LivePhase.speaking => words.composerSpeaking,
@@ -426,7 +427,8 @@ class _LiveStageState extends State<LiveStage>
   String? _problem(BuildContext context) => switch (talk.problem) {
     LiveProblem.microphone => context.words.composerMicDenied,
     LiveProblem.unopened => context.words.composerMicFailed,
-    LiveProblem.dropped => context.words.composerLost,
+    LiveProblem.dropped =>
+      talk.stopped(context.words) ?? context.words.composerLost,
     LiveProblem.refused =>
       talk.refusal(context.words) ?? context.words.composerLost,
     _ => null,

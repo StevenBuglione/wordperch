@@ -11,7 +11,7 @@ use wordperch_agents::sandbox::{Network, Role, Run};
 use wordperch_harness_api::{Loaded, Supplied, Supply, Terminal, ToolServer};
 
 use super::unavailable;
-use crate::harness::{Program, as_the_helper_reads};
+use crate::harness::{Program, described};
 use crate::providers::Failure;
 use crate::providers::hosting::Hosting;
 
@@ -64,8 +64,8 @@ fn talking(
     arguments: &[String],
     provider: &str,
 ) -> Run {
-    let described = as_the_helper_reads(terminal).description(&supply.version, answer);
-    let within = [described, BINARY.to_owned()];
+    let told = described(terminal, &supply.version, answer);
+    let within = [told, BINARY.to_owned()];
     let arguments: Vec<String> = within.into_iter().chain(arguments.iter().cloned()).collect();
     let mut run = run(supply, image, &arguments, provider);
     run.entrypoint = Some(vec![TERMINAL.to_owned()]);

@@ -20,7 +20,7 @@ const (
 	mostTranscript = 64 << 10
 	// How often the transcript is looked at for new lines.
 	glance = 50 * time.Millisecond
-	// How long the program has to end by itself, twice: after its own stop command, and after being told to quit.
+	// How long the program has to end by itself after being told to quit.
 	farewell = 2 * time.Second
 	// How long the terminal waits between a typed command and Enter, so that it doesn't look like pasted text.
 	keystroke = 120 * time.Millisecond
@@ -56,6 +56,7 @@ const (
 	whyNoListener = "not_listening"
 	whyRefused    = "refused"
 	whyAsking     = "asks_permission"
+	whyUnguarded  = "not_guarded"
 	whyUnknown    = "unknown_order"
 	whyPage       = "unknown_page"
 	whyChanged    = "changed_page"
@@ -69,7 +70,7 @@ const (
 )
 
 const (
-	// How long the program may show that it needs an answer before the conversation ends. Nothing here can answer.
+	// How long the program may show that it needs an answer before it gets one, which is always no.
 	mostAsking = 1500 * time.Millisecond
 	// How long the microphone must be down, with nothing else saying that voice is on, before voice counts as over.
 	mostSilent = 2 * time.Second
@@ -97,9 +98,15 @@ type server struct {
 	stopping   bool
 	seen       map[string]bool
 	asking     time.Time
-	busy       bool
-	failed     bool
-	born       time.Time
+	// declining is set while a prompt is being refused, and wanted is the last tool the program wanted to use.
+	declining bool
+	wanted    string
+	// proven is set once the program has run one of the hooks that guard its tools.
+	proven  bool
+	program int
+	busy    bool
+	failed  bool
+	born    time.Time
 	// While a page is being answered, a new state waits, so that WordPerch hears of the answer first.
 	turning bool
 	held    *Event
@@ -133,6 +140,10 @@ func (s *server) press(name string) {
 		s.fail(whyUnknown, name)
 		return
 	}
+	if name == "start" && !s.loaded() {
+		s.abandon(whyUnguarded, "")
+		return
+	}
 	s.mu.Lock()
 	if s.failed && name != "stop" {
 		s.mu.Unlock()
@@ -150,11 +161,20 @@ func (s *server) press(name string) {
 	s.typing.Lock()
 	defer s.typing.Unlock()
 	body, enter := strings.CutSuffix(text, "\r")
-	s.ours.WriteString(body)
-	if enter {
-		time.Sleep(keystroke)
-		s.ours.WriteString("\r")
+	if enter && s.prompted() {
+		s.fail(whyAsking, "")
+		return
 	}
+	s.ours.WriteString(body)
+	if !enter {
+		return
+	}
+	time.Sleep(keystroke)
+	if s.prompted() {
+		s.fail(whyAsking, "")
+		return
+	}
+	s.ours.WriteString("\r")
 }
 
 func (s *server) order(line []byte) {
@@ -216,7 +236,7 @@ func (s *server) status(report []byte) {
 		s.fail(whyVersion, next.Version)
 	}
 	if next.Asking {
-		s.fail(whyAsking, "")
+		go s.decline()
 	}
 	if changed && next.State != "" {
 		s.tell(next)
@@ -304,7 +324,7 @@ func (s *server) watch() {
 	case unheard:
 		s.fail(whyNoListener, "")
 	case asks:
-		s.fail(whyAsking, "")
+		go s.decline()
 	case over:
 		s.voiceIs(false, "microphone")
 	}
@@ -325,7 +345,7 @@ func (s *server) follow(done <-chan struct{}) {
 		}
 		s.watch()
 		s.mu.Lock()
-		current := s.transcript
+		current := s.d.written(s.transcript)
 		s.mu.Unlock()
 		if current != path {
 			path, at, held = current, 0, nil
@@ -343,6 +363,7 @@ func (s *server) follow(done <-chan struct{}) {
 			}
 			held = []byte(rest)
 			if line != "" && len(line) <= mostTranscript {
+				s.calls(line)
 				s.tell(Event{Event: "transcript", Line: line})
 			}
 		}
@@ -350,6 +371,18 @@ func (s *server) follow(done <-chan struct{}) {
 			held = nil
 		}
 	}
+}
+
+// written is where the transcript really is.
+func (d Description) written(path string) string {
+	if _, err := os.Lstat(path); err == nil || d.Transcripts == nil || d.Transcripts.Told == "" {
+		return path
+	}
+	elsewhere := strings.Replace(path, d.Transcripts.Told, d.Transcripts.Written, 1)
+	if _, err := os.Lstat(elsewhere); err == nil {
+		return elsewhere
+	}
+	return path
 }
 
 func after(path string, at int64) []byte {
@@ -385,6 +418,12 @@ func (s *server) serves(connection net.Conn) {
 	}
 	if g.Tool == statusTool {
 		defer connection.Close()
+		if g, asks := guarded(g.Tool, g.Arguments); asks {
+			reply(Answer{Accepted: true})
+			report, _ := io.ReadAll(io.LimitReader(in, mostLine))
+			s.guard(g, report, connection)
+			return
+		}
 		// The program may run its status command and nothing else, whoever asked it to.
 		if !slices.Equal(g.Arguments, []string{"-c", s.d.Status.Command}) {
 			reply(Answer{Why: "only the status command runs here"})
@@ -455,36 +494,33 @@ func environment(folder string) []string {
 	return append(kept, "PATH="+filepath.Join(folder, "bin"), "TERM=xterm-256color")
 }
 
-// end stops the program: with its own command if voice is on, then by asking it to quit, then by force.
-func (s *server) end(program int, gone <-chan struct{}) {
-	wait := func() bool {
-		select {
-		case <-gone:
-			return true
-		case <-time.After(allowed(farewell)):
-			return false
-		}
-	}
+// end stops the program: it refuses what the program still asks for, asks it to quit and then ends it by force. No key
+// it presses can approve anything.
+func (s *server) end(gone <-chan struct{}) {
 	s.mu.Lock()
-	on := s.voice
 	s.stopping = true
 	s.mu.Unlock()
-	if on {
-		s.press("stop")
-		for limit := time.Now().Add(allowed(farewell)); time.Now().Before(limit); time.Sleep(glance) {
-			s.mu.Lock()
-			on = s.voice
-			s.mu.Unlock()
-			if !on {
-				break
-			}
+	if s.prompted() {
+		go s.decline()
+		for limit := time.Now().Add(allowed(refusalShows)); s.prompted() && time.Now().Before(limit); {
+			time.Sleep(glance)
 		}
 	}
 	for _, signal := range []syscall.Signal{syscall.SIGTERM, syscall.SIGKILL} {
-		syscall.Kill(-program, signal)
-		if wait() {
+		s.signal(signal)
+		select {
+		case <-gone:
 			return
+		case <-time.After(allowed(farewell)):
 		}
+	}
+}
+
+func (s *server) signal(signal syscall.Signal) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.program > 0 {
+		syscall.Kill(-s.program, signal)
 	}
 }
 
@@ -522,6 +558,9 @@ func serve(d Description, folder string, command []string, in io.Reader, out io.
 	if err != nil {
 		return 1, err
 	}
+	s.mu.Lock()
+	s.program = program
+	s.mu.Unlock()
 	gone, code := make(chan struct{}), 0
 	go func() {
 		code = reap(program)
@@ -546,7 +585,7 @@ func serve(d Description, folder string, command []string, in io.Reader, out io.
 		for lines.Scan() {
 			s.order(lines.Bytes())
 		}
-		s.end(program, gone)
+		s.end(gone)
 	}()
 	<-gone
 	s.tell(Event{Event: "exited"})

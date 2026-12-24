@@ -44,6 +44,7 @@ typedef LiveVoice = ({
   LivePhase phase,
   LiveProblem? problem,
   bool muted,
+  bool missed,
   double input,
   double output,
   LiveCaption? reader,
@@ -80,6 +81,7 @@ LiveVoice liveVoice(
   phase: _shown(talk, lingers),
   problem: _problem(talk),
   muted: !talk.microphoneOpen,
+  missed: talk.missed,
   input: talk.microphoneOpen ? input : 0,
   output: output,
   reader: talk.hearing.trim().isNotEmpty

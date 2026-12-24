@@ -132,8 +132,15 @@ unmodified program a terminal and a sound device, and exchanges JSON lines with 
 | `environment`, `files`, `rules` | What a conversation adds to the program's surroundings. The files get `$toolsUrl` and `$toolsToken`, and are put back when the conversation ends. Since plugin API 2.4 (`"apiMinor": 4`) a field whose whole value is `$voice` gets the picked voice, and is left out when there is none. |
 
 The version in the status must be the one in `supply`. Another version ends the conversation. While the program speaks,
-its microphone is silent. The reader interrupts by tapping. A program that asks for a permission is stopped, because
-nobody can answer it.
+its microphone is silent. The reader interrupts by tapping. A permission it asks for is refused
+with Escape, and the conversation goes on. If the prompt stays, the program is ended.
+
+**Guarding a program's tools.** Since plugin API 2.5 (`"apiMinor": 5`) a plugin can put hooks into the program's own settings through `files`. The helper answers
+three commands: `wordperch-guard` before a request to the model, `wordperch-allow` before a tool and `wordperch-used` after
+one. The last two take the JSON pointer of the tool's name and the names that may run. Every other name is refused. When a
+plugin's files hold `wordperch-allow`, the server also makes the helper check that the hooks were loaded before it presses
+`start`, and that they ran before a tool did. The reply format is Antigravity CLI's, and so are the log line and the
+folders the server passes on, in `crates/intelligence/src/harness/starting.rs`. A second program needs its own.
 
 **A state a start passes through.** A program may report `authenticating` for a moment at every start, while it reads its
 saved sign-in. The server, not the plugin, decides when that means signed out, because a translator has no clock. It keeps
