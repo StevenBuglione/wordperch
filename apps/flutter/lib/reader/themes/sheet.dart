@@ -227,38 +227,46 @@ class _ThemesSheetState extends State<ThemesSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (r.edition.layout == 'pdf') OriginalPages(r),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 10,
-          children: [
-            Expanded(child: SizeButtons(edit)),
-            if (!r.focus && !r.listening) _turn(context),
-            _shade(context),
-          ],
-        ),
-        gap(8),
-        BrightnessRow(edit),
+        if (r.listening)
+          BrightnessRow(edit, beside: _shade(context))
+        else ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 10,
+            children: [
+              Expanded(child: SizeButtons(edit)),
+              if (!r.focus) _turn(context),
+              _shade(context),
+            ],
+          ),
+          gap(8),
+          BrightnessRow(edit),
+        ],
         gap(8),
         ThemeTiles(edit),
         if (copies.isNotEmpty) ...[gap(10), SavedLooks(edit, copies)],
-        gap(14),
-        Press(
-          w.rsvpCustomize,
-          () => _show(customize: true),
-          Container(
-            constraints: const BoxConstraints(minHeight: 50),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: ShapeDecoration(
-              color: themeFill(context),
-              shape: const StadiumBorder(),
-            ),
-            child: text(w.rsvpCustomize, 17, bold: true, tracking: -.3),
-          ),
-          feel: true,
-          grow: false,
-        ),
+        if (!r.listening) ...[gap(14), _customize(context)],
       ],
+    );
+  }
+
+  Widget _customize(BuildContext context) {
+    final w = context.words;
+    return Press(
+      w.rsvpCustomize,
+      () => _show(customize: true),
+      Container(
+        constraints: const BoxConstraints(minHeight: 50),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: ShapeDecoration(
+          color: themeFill(context),
+          shape: const StadiumBorder(),
+        ),
+        child: text(w.rsvpCustomize, 17, bold: true, tracking: -.3),
+      ),
+      feel: true,
+      grow: false,
     );
   }
 
