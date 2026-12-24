@@ -70,7 +70,7 @@ class _TalkSettingsState extends State<TalkSettings> {
   }
 
   Future<void> setUp() async {
-    await showPage<void>(
+    await openPreference<void>(
       context,
       OwnerPage(widget.session.access, reader: true, initial: 'intelligence'),
       location: ReaderLocation.admin,

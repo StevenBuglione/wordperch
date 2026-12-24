@@ -109,30 +109,70 @@ SignedInDevice device(
   String id,
   SignedInDeviceKind kind, {
   bool here = false,
-}) => SignedInDevice(id: id, kind: kind, current: here);
+  DateTime? active,
+  DateTime? signedIn,
+}) => SignedInDevice(
+  id: id,
+  kind: kind,
+  current: here,
+  lastActiveAt: _seconds(active),
+  signedInAt: _seconds(signedIn),
+);
+
+int? _seconds(DateTime? at) =>
+    at == null ? null : at.millisecondsSinceEpoch ~/ 1000;
 
 void main() {
   test('devices are grouped once each, with this one apart', () {
+    final now = DateTime(2026, 12, 22);
     final groups = DeviceGroups([
       device('here', SignedInDeviceKind.phone, here: true),
-      device('tablet', SignedInDeviceKind.tablet),
-      device('phone', SignedInDeviceKind.phone),
-      device('tv', SignedInDeviceKind.tv),
-      device('web', SignedInDeviceKind.browser),
-      device('old', SignedInDeviceKind.unknown),
-    ]);
+      device('tablet', SignedInDeviceKind.tablet, active: now),
+      device('phone', SignedInDeviceKind.phone, active: now),
+      device('tv', SignedInDeviceKind.tv, active: now),
+      device('web', SignedInDeviceKind.browser, active: now),
+      device('old', SignedInDeviceKind.unknown, active: now),
+    ], now);
     expect(groups.here!.id, 'here');
     expect(groups.handhelds.map((d) => d.id), ['tablet', 'phone']);
     expect(groups.tvs.single.id, 'tv');
     expect(groups.browsers.single.id, 'web');
     expect(groups.unknown.single.id, 'old');
+    expect(groups.unused, isEmpty);
     expect(groups.alone, isFalse);
     expect(
       DeviceGroups([
         device('here', SignedInDeviceKind.phone, here: true),
-      ]).alone,
+      ], now).alone,
       isTrue,
     );
+  });
+
+  test('a device unused for 90 days is set apart and still listed once', () {
+    final now = DateTime(2026, 12, 22);
+    DateTime ago(int days) => now.subtract(Duration(days: days));
+    final groups = DeviceGroups([
+      device('here', SignedInDeviceKind.phone, here: true),
+      device('used', SignedInDeviceKind.tv, active: ago(89)),
+      device('stale', SignedInDeviceKind.tv, active: ago(91)),
+      device('fresh', SignedInDeviceKind.browser, signedIn: ago(2)),
+      device('never', SignedInDeviceKind.unknown),
+    ], now);
+    expect(groups.here!.id, 'here');
+    expect(groups.tvs.single.id, 'used');
+    expect(groups.browsers.single.id, 'fresh');
+    expect(groups.unknown, isEmpty);
+    expect(groups.unused.map((d) => d.id), ['stale', 'never']);
+    expect(groups.alone, isFalse);
+  });
+
+  test('an emulator is not shown by its build name', () {
+    for (final name in ['sdk_google_atv64_x86_64', 'sdk_gphone64_arm64']) {
+      expect(isEmulatorName(name), isTrue);
+    }
+    for (final name in ['BRAVIA 4K VH2', 'SM-S921B', 'Alex’s iPhone', 'TV']) {
+      expect(isEmulatorName(name), isFalse);
+    }
   });
 
   test('last activity reads as people say it', () {

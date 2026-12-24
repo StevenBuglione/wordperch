@@ -60,6 +60,7 @@ const placeFiles = {
 
 const plainFiles = [
   '$settings/phone_settings.dart',
+  'lib/reader/intelligence/phone_activity.dart',
   '$settings/ask_history.dart',
   '$settings/reading_aloud.dart',
   '$settings/talk.dart',
@@ -107,6 +108,7 @@ void main() {
     'account',
     'inbox',
     'activity',
+    'aiActivity',
     'theme',
     'intelligence',
     'devices',
@@ -114,11 +116,18 @@ void main() {
     'library',
     'help',
   ];
-  List<String> joined(String row) => [...everyone]..insert(8, row);
+  List<String> joined(String row) => [...everyone]..insert(9, row);
 
-  test('Settings has ten rows for an admin and nine for everyone else', () {
+  test('Settings has eleven rows for an admin and ten for everyone else', () {
     expect(rows(const ServerStanding(linked: true)), joined('server'));
     expect(rows(const ServerStanding()), everyone);
+  });
+
+  test('AI activity is only for someone who can ask', () {
+    const reader = ServerStanding();
+    final rows = SettingsRow.visible(reader, asks: false);
+    expect(rows, isNot(contains(SettingsRow.aiActivity)));
+    expect(rows, hasLength(everyone.length - 1));
   });
 
   test('Your server stays while the account is the admin or it is open', () {

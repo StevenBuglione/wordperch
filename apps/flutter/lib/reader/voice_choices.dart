@@ -148,6 +148,11 @@ class _VoicesState extends State<VoiceChoices> {
       flat: true,
     );
     final tv = displayOf(context).couch;
+    final phone = displayOf(context).mobile;
+    final tick = SizedBox.square(
+      dimension: 19,
+      child: p.voice == id ? const WpGlyph(Icons.check, size: 19) : null,
+    );
     return Row(
       children: [
         Expanded(
@@ -162,12 +167,7 @@ class _VoicesState extends State<VoiceChoices> {
                 child: Row(
                   spacing: 8,
                   children: [
-                    SizedBox.square(
-                      dimension: 19,
-                      child: p.voice == id
-                          ? const WpGlyph(Icons.check, size: 19)
-                          : null,
-                    ),
+                    if (!phone) tick,
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -178,6 +178,7 @@ class _VoicesState extends State<VoiceChoices> {
                         ],
                       ),
                     ),
+                    if (phone) tick,
                   ],
                 ),
               ),

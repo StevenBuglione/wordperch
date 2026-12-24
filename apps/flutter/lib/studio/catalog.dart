@@ -104,6 +104,7 @@ const states = {
   'owner': 'Sample owner',
   'restricted': 'Ask restricted',
   'noAccount': 'No AI account',
+  'activity': 'AI at work, and one request to fix',
   'trustedPhone': 'Phone that opens Your server',
   'newPhone': 'New phone for the admin',
   'newOwner': 'Owner who hasn’t entered a code',

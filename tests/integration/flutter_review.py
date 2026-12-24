@@ -838,7 +838,7 @@ async def phone_preferences(page, display, initial, args, steps, timed=False):
 
 
 async def phone_admin(page, display, initial, args, steps):
-    assert {"Refresh", "Close administration"} <= set(initial["controls"])
+    assert "Close administration" in initial["controls"] and "Refresh" not in initial["controls"]
     for step, _, scene in steps:
         name = f"{display}-admin-{step}"
         await sample_step(page, "ownerReview/" + step, name, args.output)

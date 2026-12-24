@@ -9,6 +9,9 @@ bool inSettingsSheet(BuildContext context) {
   return route is SettingsDetail && route.sheet;
 }
 
+bool staysInSettingsSheet(BuildContext context) =>
+    inSettingsSheet(context) || ModalRoute.of(context) is ModalBottomSheetRoute;
+
 Color preferenceBackground(BuildContext context, {bool sheet = false}) {
   final tone = Tones.of(context);
   return tone == Tones.phoneDark && (sheet || inSettingsSheet(context))
@@ -71,7 +74,7 @@ class SettingsDetail<T> extends CupertinoPageRoute<T> {
       children: [
         FadeTransition(
           opacity: animation,
-          child: const ColoredBox(color: Colors.black),
+          child: const ToneGround(Colors.black),
         ),
         content,
       ],

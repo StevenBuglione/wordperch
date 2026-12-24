@@ -3931,6 +3931,30 @@
     "en": "Unknown device",
     "es": "Dispositivo desconocido"
   },
+  "devicesUnused": {
+    "en": "Not used lately",
+    "es": "Sin uso últimamente"
+  },
+  "devicesUnusedNote": {
+    "en": "Not used for 90 days or more. They stay signed in until you sign them out.",
+    "es": "Sin uso desde hace 90 días o más. Siguen con la sesión iniciada hasta que la cierres."
+  },
+  "devicesUnusedSignOut": {
+    "en": "Sign out all of these",
+    "es": "Cerrar sesión en todos estos"
+  },
+  "devicesUnusedSignOutAsk": {
+    "en": "Sign out the devices not used lately?",
+    "es": "¿Cerrar sesión en los dispositivos sin uso reciente?"
+  },
+  "devicesUnusedSignOutNote": {
+    "en": "They delete their saved books the next time they connect. TVs need a new code.",
+    "es": "Eliminarán sus libros guardados la próxima vez que se conecten. Los televisores necesitarán un código nuevo."
+  },
+  "devicesEmulator": {
+    "en": "Test device",
+    "es": "Dispositivo de prueba"
+  },
   "devicesNotUsedYet": {
     "en": "Not used recently",
     "es": "Sin uso reciente"
@@ -4279,6 +4303,10 @@
     "en": "Save your recovery code first",
     "es": "Guarda antes tu código de recuperación"
   },
+  "accountKind": {
+    "en": "WordPerch account",
+    "es": "Cuenta de WordPerch"
+  },
   "accountSignsInAs": {
     "en": "WordPerch account: %1$s",
     "es": "Cuenta de WordPerch: %1$s"
@@ -4430,6 +4458,30 @@
   "phoneAiAccounts": {
     "en": "AI accounts",
     "es": "Cuentas de IA"
+  },
+  "phoneModelNote": {
+    "en": "Used for recaps, quizzes, X-Ray and word help. A new chat starts with the model you last chose in a chat.",
+    "es": "Se usa en resúmenes, cuestionarios, X-Ray y ayuda con palabras. Un chat nuevo empieza con el modelo que elegiste por última vez en un chat."
+  },
+  "phoneUsageCost": {
+    "en": "Cost, last 30 days",
+    "es": "Coste, últimos 30 días"
+  },
+  "phoneRequestUncertain": {
+    "en": "We couldn’t confirm whether this was charged.",
+    "es": "No pudimos confirmar si se cobró."
+  },
+  "phoneRequestsNote": {
+    "en": "The last 20 requests from the past 30 days. Book text and answers aren’t kept here.",
+    "es": "Las últimas 20 solicitudes de los últimos 30 días. Aquí no se guardan el texto de los libros ni las respuestas."
+  },
+  "phoneUsageNote": {
+    "en": "Requests you sent to a model. Requests and costs has the details of each one.",
+    "es": "Solicitudes que enviaste a un modelo. En Solicitudes y costes están los detalles de cada una."
+  },
+  "serverConnectionDetails": {
+    "en": "Connection details",
+    "es": "Detalles de la conexión"
   },
   "phoneOneModel": {
     "en": "Use this model everywhere",
@@ -5350,5 +5402,25 @@
   "modelFree": {
     "en": "Free",
     "es": "Gratis"
+  },
+  "phoneAiActivity": {
+    "en": "AI activity",
+    "es": "Actividad de la IA"
+  },
+  "phoneAiActivityNeedsYou": {
+    "en": "Needs you",
+    "es": "Te necesita"
+  },
+  "phoneAiActivityEmptyTitle": {
+    "en": "Nothing in the last week",
+    "es": "Nada en la última semana"
+  },
+  "phoneAiActivityEmpty": {
+    "en": "Answers, recaps and quizzes show here while they’re being written, and for a week after.",
+    "es": "Las respuestas, los resúmenes y los cuestionarios aparecen aquí mientras se escriben y durante una semana más."
+  },
+  "phoneAiRequests": {
+    "en": "Requests and costs",
+    "es": "Solicitudes y costes"
   }
 }

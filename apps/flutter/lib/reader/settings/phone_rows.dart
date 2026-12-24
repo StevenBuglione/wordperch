@@ -140,6 +140,7 @@ class PhoneRow extends StatelessWidget {
     this.onTap,
     this.leading,
     this.trailing,
+    this.below,
     this.disclosure = true,
     this.emphasis = false,
     this.inset = true,
@@ -150,7 +151,7 @@ class PhoneRow extends StatelessWidget {
   });
   final String title;
   final String? value, subtitle;
-  final Widget? leading, trailing;
+  final Widget? leading, trailing, below;
   final VoidCallback? onTap;
   final bool disclosure, emphasis, inset;
   final bool? selected;
@@ -201,6 +202,8 @@ class PhoneRow extends StatelessWidget {
               tracking: -.1,
             ),
           ),
+        if (below case final under?)
+          Padding(padding: const EdgeInsets.only(top: 6), child: under),
       ],
     );
     return Semantics(
@@ -311,10 +314,19 @@ class UnreadCount extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
     maxScaleFactor: 1.4,
-    child: ValueListenableBuilder(valueListenable: unread, builder: _badge),
+    child: ValueListenableBuilder(
+      valueListenable: unread,
+      builder: (_, count, _) => CountBadge(count),
+    ),
   );
+}
 
-  Widget _badge(BuildContext context, int count, Widget? _) {
+class CountBadge extends StatelessWidget {
+  const CountBadge(this.count, {super.key});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
     if (count == 0) return const SizedBox.shrink();
     final tall = MediaQuery.textScalerOf(context).scale(24);
     return Container(
@@ -352,7 +364,7 @@ class PreferenceIcon extends StatelessWidget {
       'identity' ||
       'updates' ||
       'inbox' => 0xff087fff,
-      'intelligence' || 'automations' => 0xff9b50ed,
+      'intelligence' || 'aiActivity' || 'automations' => 0xff9b50ed,
       'voice' || 'feedback' || 'music' => 0xffef3261,
       'xray' || 'plugins' || 'customPlugins' => 0xff00a5b9,
       'notes' || 'keys' => 0xffe8aa00,

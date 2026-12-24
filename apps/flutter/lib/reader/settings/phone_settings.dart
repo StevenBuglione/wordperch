@@ -10,6 +10,7 @@ import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../inbox.dart';
+import '../intelligence/activity_standing.dart';
 import '../library_session.dart';
 import '../owner_page.dart' if (dart.library.js_interop) '../owner_web.dart';
 import '../primary_bar.dart';
@@ -32,6 +33,7 @@ extension SettingsRowLook on SettingsRow {
     SettingsRow.account => Icons.person_outline,
     SettingsRow.inbox => Icons.inbox_outlined,
     SettingsRow.activity => Icons.insights,
+    SettingsRow.aiActivity => Icons.history_rounded,
     SettingsRow.theme => Icons.format_size,
     SettingsRow.intelligence => Icons.auto_awesome_outlined,
     SettingsRow.devices => Icons.devices_rounded,
@@ -45,6 +47,7 @@ extension SettingsRowLook on SettingsRow {
     SettingsRow.account => w.settingsAccount,
     SettingsRow.inbox => w.appTabInbox,
     SettingsRow.activity => w.clientReadingActivity,
+    SettingsRow.aiActivity => w.phoneAiActivity,
     SettingsRow.theme => w.phoneThemeText,
     SettingsRow.intelligence => w.phoneAiVoice,
     SettingsRow.devices => w.settingsSectionDevices,
@@ -65,6 +68,7 @@ extension SettingsRowLook on SettingsRow {
     SettingsRow.account => PhoneAccountPage(session),
     SettingsRow.inbox => Inbox(session, open),
     SettingsRow.activity => ActivityPage(session, open),
+    SettingsRow.aiActivity => aiActivityPage(session),
     SettingsRow.theme => PhoneThemePage(session),
     SettingsRow.intelligence => PhoneAiPage(session),
     SettingsRow.devices => devicesPage(session),
@@ -120,8 +124,7 @@ class _PhoneSettingsState extends State<PhoneSettings> {
   Future<void> open(SettingsRow row) async {
     await Navigator.of(context).push(
       SettingsDetail<void>(
-        sheet:
-            !row.administers && ModalRoute.of(context) is ModalBottomSheetRoute,
+        sheet: staysInSettingsSheet(context),
         builder: (_) => row.page(session, widget.open),
         settings: RouteSettings(arguments: row.location(context.words)),
         reduced: MediaQuery.disableAnimationsOf(context),
@@ -159,16 +162,18 @@ class _PhoneSettingsState extends State<PhoneSettings> {
     final w = context.words;
     final sheet = ModalRoute.of(context) is ModalBottomSheetRoute;
     final name = session.reader.name;
-    final rows = SettingsRow.visible(standing);
+    final rows = SettingsRow.visible(standing, asks: session.activity != null);
     Widget item(SettingsRow row, int? paired) => PhoneRow(
       row.title(w),
       leading: PreferenceIcon(row.name, row.icon),
       value: row == SettingsRow.devices && paired != 0
           ? paired?.toString()
           : null,
-      trailing: row == SettingsRow.inbox
-          ? UnreadCount(session.account.unread)
-          : null,
+      trailing: switch (row) {
+        SettingsRow.inbox => UnreadCount(session.account.unread),
+        SettingsRow.aiActivity => ActivityStanding(session.activity!),
+        _ => null,
+      },
       onTap: () => unawaited(open(row)),
     );
     Widget group(Set<SettingsRow> wanted, [int? paired]) => PhoneGroup(
@@ -202,7 +207,11 @@ class _PhoneSettingsState extends State<PhoneSettings> {
               onTap: () => unawaited(open(SettingsRow.account)),
             ),
           ], elevated: sheet),
-          group({SettingsRow.inbox, SettingsRow.activity}),
+          group({
+            SettingsRow.inbox,
+            SettingsRow.activity,
+            SettingsRow.aiActivity,
+          }),
           group({SettingsRow.theme, SettingsRow.intelligence}),
           group({
             SettingsRow.devices,

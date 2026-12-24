@@ -1,5 +1,6 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/settings/route.dart';
 import 'package:wordperch_playground/ui/clock_ink.dart';
 import 'package:wordperch_playground/ui/ground.dart';
 
@@ -46,6 +47,40 @@ void main() {
     expect(shown.last, Brightness.dark);
     scroll.jumpTo(0);
     await tester.pump();
+    expect(shown.last, Brightness.light);
+  });
+
+  testWidgets('a page inside Settings leaves a clock that can be read', (
+    tester,
+  ) async {
+    final shown = <Brightness>[];
+    final keeper = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(390, 844),
+          padding: EdgeInsets.only(top: 60),
+        ),
+        child: MaterialApp(
+          navigatorKey: keeper,
+          builder: (_, child) => ClockInk(
+            resting: Brightness.dark,
+            show: shown.add,
+            child: child!,
+          ),
+          home: const ToneGround(Colors.white),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(shown.last, Brightness.dark);
+    keeper.currentState!.push(
+      SettingsDetail<void>(
+        builder: (_) => const ToneGround(Colors.white),
+        reduced: true,
+      ),
+    );
+    await tester.pumpAndSettle();
     expect(shown.last, Brightness.light);
   });
 }

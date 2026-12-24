@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import '../settings/heading.dart';
 import 'card.dart';
 import 'common.dart';
 import 'folders.dart';
@@ -153,7 +154,7 @@ class OwnerLibraries extends StatelessWidget {
             OwnerAction(
               'Review duplicates',
               Icons.copy_outlined,
-              () => showPage<void>(c, LibraryMatches(api)),
+              () => openPreference<void>(c, LibraryMatches(api)),
             ),
           ],
           if (targets.isNotEmpty) LibraryInbox(page, targets),
@@ -258,12 +259,19 @@ class OwnerLibraries extends StatelessWidget {
               context.words.adminReplaceKavita,
               'Review the new connection first. Your current library stays active during review.',
             ),
-            actions([
-              OutlinedButton(
-                onPressed: () => kavita(c, page, true),
-                child: Text(context.words.adminReplaceReviewNew),
-              ),
-            ]),
+            if (displayOf(c).readerChrome)
+              OwnerAction(
+                context.words.adminReplaceReviewNew,
+                Icons.link,
+                () => kavita(c, page, true),
+              )
+            else
+              actions([
+                OutlinedButton(
+                  onPressed: () => kavita(c, page, true),
+                  child: Text(context.words.adminReplaceReviewNew),
+                ),
+              ]),
           ],
         ],
       );
@@ -320,12 +328,48 @@ class _Summary extends StatelessWidget {
         ),
       if (library['location'] != library['name'])
         if (displayOf(context).readerChrome)
-          SelectableText(
-            library['location'] as String,
-            style: type(15, color: Tones.of(context).secondary),
-          )
+          _Location(library['location'] as String)
         else
           SelectableText(library['location'] as String),
     ],
   );
+}
+
+class _Location extends StatefulWidget {
+  const _Location(this.address);
+  final String address;
+
+  @override
+  State<_Location> createState() => _LocationState();
+}
+
+class _LocationState extends State<_Location> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = Tones.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          expanded: _open,
+          child: TextButton.icon(
+            onPressed: () => setState(() => _open = !_open),
+            iconAlignment: IconAlignment.end,
+            icon: WpGlyph(
+              _open ? Icons.expand_less : Icons.expand_more,
+              size: 18,
+            ),
+            label: Text(context.words.serverConnectionDetails),
+          ),
+        ),
+        if (_open)
+          SelectableText(
+            widget.address,
+            style: type(15, color: tone.secondary),
+          ),
+      ],
+    );
+  }
 }

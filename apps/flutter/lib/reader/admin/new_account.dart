@@ -28,7 +28,7 @@ Future<NewAccountResult> openNewAccount(
   final result = await Navigator.of(context).push<NewAccountResult>(
     SettingsDetail<NewAccountResult>(
       title: context.words.finishAccountTitle,
-      sheet: false,
+      sheet: staysInSettingsSheet(context),
       reduced: MediaQuery.disableAnimationsOf(context),
       builder: (_) => NewAccountPage(door, name, afterCode: afterCode),
     ),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/marketplace.dart';
 import '../admin/common.dart';
 import '../i18n/language.dart';
+import '../settings/fresh.dart';
 import '../settings/heading.dart';
 
 class MarketPage extends StatelessWidget {
@@ -14,7 +15,7 @@ class MarketPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => displayOf(context).mobile
-      ? PhoneSettingsPage(title, children)
+      ? FreshScope(child: PhoneSettingsPage(title, children))
       : PreferencePage(
           title,
           Align(
@@ -48,7 +49,8 @@ class Live<T extends Object> extends StatefulWidget {
   State<Live<T>> createState() => LiveState<T>();
 }
 
-class LiveState<T extends Object> extends State<Live<T>> {
+class LiveState<T extends Object> extends State<Live<T>>
+    with KeepsFresh<Live<T>> {
   Timer? _timer;
   T? _value;
   String? _failure;
@@ -81,6 +83,9 @@ class LiveState<T extends Object> extends State<Live<T>> {
     _timer?.cancel();
     _timer = Timer(wait, reload);
   }
+
+  @override
+  Future<void> look() => reload();
 
   Future<void> reload() async {
     if (!mounted || changing) return;
