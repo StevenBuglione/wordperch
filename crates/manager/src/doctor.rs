@@ -236,7 +236,7 @@ impl<H: Host> Installer<H> {
         })
     }
 
-    fn ask(&self, words: &[&str]) -> Result<String, Problem> {
+    pub(crate) fn ask(&self, words: &[&str]) -> Result<String, Problem> {
         let words: Vec<_> = words.iter().map(Into::into).collect();
         let (run, _lock) = self.server_command(&words)?;
         self.host

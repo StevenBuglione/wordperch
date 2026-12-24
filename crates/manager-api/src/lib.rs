@@ -7,16 +7,21 @@ mod code;
 pub mod contract;
 mod problem;
 mod request;
+mod setup;
 mod step;
 
 pub use answer::{
-    Answer, Change, Connection, KeptWrites, Note, Operation, Outcome, Release, Result as Answered, Service, Status,
-    schema,
+    Answer, Asked, Change, Connection, KeptWrites, Note, Operation, Outcome, Release, Result as Answered, Service,
+    Status, schema,
 };
 pub use checkup::{Before, Check, Checkup, Condition, Entry, Finding, Logs, More};
 pub use code::{Code, Exit, catalogue};
 pub use problem::{Details, Problem};
 pub use request::{Bundle, Install, Removal, Start, Trust};
+pub use setup::{
+    Books, BooksAnswer, BooksFound, Guide, LibraryState, Need, Part, PartFound, PartState, Setup, SetupFacts,
+    SetupFile, SetupState, Shelves,
+};
 pub use step::{Kind, Progress, Step};
 
 pub trait Watch {
@@ -35,6 +40,7 @@ pub trait Manager {
     fn stop(&self, dry_run: bool) -> Result<Change, Problem>;
     fn uninstall(&self, removal: &Removal) -> Result<Change, Problem>;
     fn status(&self) -> Result<Status, Problem>;
+    fn setup(&self, request: &Setup, guide: &dyn Guide) -> Result<SetupState, Problem>;
     fn connect(&self) -> Result<Connection, Problem>;
     fn doctor(&self, fix: bool) -> Result<Checkup, Problem>;
     fn logs(&self, number: Option<i64>) -> Result<Logs, Problem>;

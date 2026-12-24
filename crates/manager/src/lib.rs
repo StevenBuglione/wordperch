@@ -17,6 +17,8 @@ mod remove;
 mod rollback;
 mod run;
 mod settings;
+mod setup;
+mod shelves;
 mod status;
 mod steps;
 mod uninstall;
@@ -27,7 +29,8 @@ use std::io;
 use std::path::PathBuf;
 
 use wordperch_manager_api::{
-    Bundle, Change, Checkup, Code, Connection, Install, Logs, Manager, Problem, Removal, Start, Status, Trust, Watch,
+    Bundle, Change, Checkup, Code, Connection, Guide, Install, Logs, Manager, Problem, Removal, Setup, SetupState,
+    Start, Status, Trust, Watch,
 };
 
 pub use health::{Expected, Reach};
@@ -86,6 +89,10 @@ impl<H: Host> Manager for Installer<H> {
 
     fn status(&self) -> Result<Status, Problem> {
         self.look()
+    }
+
+    fn setup(&self, request: &Setup, guide: &dyn Guide) -> Result<SetupState, Problem> {
+        self.guide_setup(request, guide)
     }
 
     fn connect(&self) -> Result<Connection, Problem> {

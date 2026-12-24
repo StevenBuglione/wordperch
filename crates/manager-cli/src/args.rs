@@ -43,6 +43,51 @@ pub(crate) struct Source {
 }
 
 #[derive(Debug, Args)]
+pub(crate) struct Guided {
+    #[arg(
+        long,
+        value_name = "BUNDLE",
+        help = "The WordPerch bundle, if WordPerch isn't installed yet"
+    )]
+    pub(crate) file: Option<PathBuf>,
+    #[arg(long, help = "Accept a bundle nobody signed, such as one you built yourself")]
+    pub(crate) unsigned: bool,
+    #[arg(
+        long,
+        value_name = "FILE",
+        help = "Also trust bundles signed with this cosign public key"
+    )]
+    pub(crate) key: Option<PathBuf>,
+    #[arg(long, value_parser = clap::value_parser!(u16).range(1024..), help = "The port it answers on, 8785 unless you choose another")]
+    pub(crate) port: Option<u16>,
+    #[arg(
+        long,
+        value_name = "URL",
+        help = "The secure address people use, such as https://books.example.com. The phone app needs one"
+    )]
+    pub(crate) address: Option<String>,
+    #[arg(
+        long,
+        value_name = "FOLDER",
+        conflicts_with = "books_later",
+        help = "A folder on this computer that holds books. WordPerch only reads it"
+    )]
+    pub(crate) books: Option<PathBuf>,
+    #[arg(long, help = "Set up without books for now")]
+    pub(crate) books_later: bool,
+    #[arg(
+        long,
+        value_name = "FILE",
+        help = "Read these answers from a JSON file. An option given here wins"
+    )]
+    pub(crate) config: Option<PathBuf>,
+    #[arg(long, help = "Don't wait for the person. Give the link and stop")]
+    pub(crate) no_wait: bool,
+    #[command(flatten)]
+    pub(crate) plan: Plan,
+}
+
+#[derive(Debug, Args)]
 pub(crate) struct Plan {
     #[arg(long, help = "Say what would happen, without doing it")]
     pub(crate) dry_run: bool,
@@ -50,6 +95,11 @@ pub(crate) struct Plan {
 
 #[derive(Debug, Subcommand)]
 pub(crate) enum Command {
+    #[command(
+        about = "Set WordPerch up from start to finish, and continue where it stopped",
+        long_about = "Installs WordPerch if it isn't, starts it, adds your books and shows the link and QR code with which a person makes their account. Run it again at any time: it does only what is left."
+    )]
+    Setup(Box<Guided>),
     #[command(about = "Install WordPerch for you, without administrator rights")]
     Install {
         #[command(flatten)]
@@ -117,6 +167,8 @@ pub(crate) enum Command {
         #[command(flatten)]
         plan: Plan,
     },
+    #[command(about = "Print instructions for an AI agent that looks after this server")]
+    Skill,
     #[command(about = "Print the JSON Schema of every --json answer")]
     Schema,
     #[command(about = "Run one of the server's own commands", hide = true)]
@@ -168,6 +220,8 @@ pub(crate) enum Work {
 impl Command {
     pub(crate) fn name(&self) -> &'static str {
         match self {
+            Self::Setup(_) => "setup",
+            Self::Skill => "skill",
             Self::Install { .. } => "install",
             Self::Update { .. } => "update",
             Self::Rollback { .. } => "rollback",
@@ -218,7 +272,11 @@ mod tests {
             .collect();
         assert!(commands.len() > 10);
         for command in commands {
-            let command = command.replace("<bundle>", "x.tar").replace("<another port>", "8800");
+            let command = command
+                .replace("<bundle>", "x.tar")
+                .replace("<another port>", "8800")
+                .replace("<folder>", "/books")
+                .replace("<https address>", "https://books.example.com");
             match Line::try_parse_from(std::iter::once("wordperch").chain(command.split_whitespace())) {
                 Ok(line) => assert!(
                     !matches!(&line.command, Command::Own(args) if args.first().is_none_or(|word| word != "backup")),

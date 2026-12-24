@@ -35,7 +35,7 @@ impl<H: Host> Installer<H> {
         let outcome = match operation.kind {
             Kind::Update => self.run_update(&mut operation, &mut record),
             Kind::Rollback => self.run_rollback(&mut operation, &mut record),
-            Kind::Install => Err(Problem::new(
+            Kind::Install | Kind::Setup => Err(Problem::new(
                 Code::RecordUnreadable,
                 "An install is never left for later.",
             )),
@@ -83,6 +83,9 @@ impl<H: Host> Installer<H> {
             | Step::Start
             | Step::Ready
             | Step::Keep
+            | Step::Address
+            | Step::Books
+            | Step::Person
             | Step::Done => {}
         }
         if operation.step < Step::Switch

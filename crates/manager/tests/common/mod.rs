@@ -1,6 +1,7 @@
 #![allow(dead_code, reason = "each test file uses its own part of the stand-in computer")]
 
 mod home;
+pub(crate) mod person;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -13,7 +14,7 @@ use std::time::Duration;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use wordperch_manager::{Expected, Host, Installer, Outside, Place, Reach, Run, SERVICE, UPDATER};
-use wordperch_manager_api::{Bundle, Check, Code, Finding, Problem, Service, Step, Trust};
+use wordperch_manager_api::{Bundle, Check, Code, Finding, LibraryState, Problem, Service, Step, Trust};
 use wordperch_store::snapshot::{self, Sources};
 use wordperch_store::{DATABASE_FILE, Migrator, Store, migrations};
 use wordperch_testkit::registry::Registry;
@@ -88,6 +89,7 @@ struct State {
     failed_backups: u32,
     still_starting: u32,
     stops: u32,
+    visit: person::Visit,
 }
 
 #[derive(Debug, Clone)]
@@ -192,6 +194,7 @@ impl Computer {
         );
         let mut state = self.inner();
         state.codes += 1;
+        state.visit.is_given_a_code();
         let answer = if state.owner.is_some() {
             serde_json::json!({ "link": format!("{origin}/reader/"), "needsOwner": false, "expiresAt": null })
         } else {
@@ -338,6 +341,12 @@ impl Host for Computer {
                     .map_err(|error| said(&error))
             }
             ["admin", "link"] => return Ok(self.link(run)),
+            ["admin", "setup"] => return Ok(self.setup_facts()),
+            ["admin", "books", folder] => return Ok(self.add_books(folder)),
+            ["admin", "books-later"] => {
+                self.inner().visit.library = Some(LibraryState::Later);
+                Ok(())
+            }
             ["admin", "check"] => return Ok(self.check(run)),
             ["admin", "problems"] => return Ok(RECORDED.to_owned()),
             ["admin", "problems", _] => return Ok(r#"{"entries":[]}"#.to_owned()),
@@ -405,7 +414,13 @@ impl Host for Computer {
         Ok(self.inner().space.unwrap_or(u64::MAX))
     }
 
-    fn pause(&self, _: Duration) {}
+    fn kavita(&self) -> Option<String> {
+        Some("http://127.0.0.1:5000".to_owned())
+    }
+
+    fn pause(&self, _: Duration) {
+        self.time_passes();
+    }
 
     fn passed(&self, step: Step, point: &'static str) {
         let here = (step, point.to_owned());

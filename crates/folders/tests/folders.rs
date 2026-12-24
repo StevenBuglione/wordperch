@@ -147,3 +147,90 @@ fn resume_after_restart_skips_unchanged_files_and_excludes_links() {
     );
     assert_eq!(store.read(|db| Folders::list(db, "source")).unwrap().len(), 1000);
 }
+
+fn elsewhere() -> (tempfile::TempDir, tempfile::TempDir, Store) {
+    let (dir, store) = fixture(false);
+    store
+        .write(|db| -> wordperch_store::Result<()> {
+            db.execute_batch(
+                "INSERT INTO library_connection(id,base_url) VALUES('home','folder:home');
+                INSERT INTO library_member(connection_id,key,name,provider,position,owner_link,added_at) VALUES('home','h','Home','folder',2,X'',0)",
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    let home = tempfile::tempdir().unwrap();
+    fs::create_dir_all(home.path().join("Novels/Ada")).unwrap();
+    fs::write(home.path().join("Novels/Ada/first.epub"), BOOK).unwrap();
+    fs::write(home.path().join("Novels/notes.txt"), b"not a book").unwrap();
+    (dir, home, store)
+}
+
+#[test]
+fn a_folder_anywhere_on_the_computer_can_be_a_read_only_library() {
+    let (dir, home, store) = elsewhere();
+    let folder = home.path().join("Novels");
+    let adopt = |folder: &std::path::Path| store.write(|tx| Folders::adopt(tx, "home", dir.path(), folder));
+    assert_eq!(adopt(&folder).unwrap(), 1);
+    let job = Job {
+        root: dir.path(),
+        connection: "home",
+    };
+    assert_eq!(Folders::scan(&store, job, 10, 5).unwrap().indexed, 1);
+    let books = store.read(|db| Folders::list(db, "home")).unwrap();
+    assert_eq!(books[0].path, "Ada/first.epub");
+    assert!(
+        store
+            .read(|db| Folders::content(db, job, &books[0].id, u64::MAX))
+            .is_ok()
+    );
+    Folders::upload(dir.path(), "file.epub", BOOK).unwrap();
+    let item = Folders::inbox(dir.path()).unwrap().pop().unwrap();
+    assert!(
+        store
+            .read(|db| Folders::accept(db, job, &item.name, &item.stamp))
+            .is_err(),
+        "WordPerch never writes to it"
+    );
+    fs::rename(&folder, home.path().join("Moved")).unwrap();
+    fs::create_dir(&folder).unwrap();
+    assert!(
+        Folders::scan(&store, job, 10, 6).is_err(),
+        "another folder took its name"
+    );
+    assert_eq!(store.read(|db| Folders::list(db, "home")).unwrap().len(), 1);
+}
+
+#[test]
+fn the_servers_own_folder_and_missing_folders_are_never_adopted() {
+    let (dir, home, store) = elsewhere();
+    let adopt = |folder: &std::path::Path| {
+        let said = store.write(|tx| Folders::adopt(tx, "home", dir.path(), folder));
+        format!("{:?}", said.unwrap_err())
+    };
+    symlink(dir.path(), home.path().join("link")).unwrap();
+    for own in [
+        dir.path().to_owned(),
+        dir.path().join("Books"),
+        dir.path().parent().unwrap().to_owned(),
+        home.path().join("link"),
+        "/".into(),
+    ] {
+        assert!(adopt(&own).contains("folder_holds_server"), "{}", own.display());
+    }
+    for missing in ["Nothing", "Novels/notes.txt"] {
+        assert!(adopt(&home.path().join(missing)).contains("folder_unavailable"));
+    }
+    let named = store.write(|db| {
+        Folders::connect(
+            db,
+            Job {
+                root: dir.path(),
+                connection: "home",
+            },
+            home.path().to_str().unwrap(),
+            false,
+        )
+    });
+    assert!(named.is_err(), "a browser can only name a folder inside library-files");
+}

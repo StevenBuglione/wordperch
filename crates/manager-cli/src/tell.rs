@@ -1,0 +1,179 @@
+use std::cell::Cell;
+use std::io::{self, BufRead as _, IsTerminal as _, Write as _};
+use std::path::{Path, PathBuf};
+
+use wordperch_manager_api::{Asked, Books, Guide, Need, Progress, Shelves, Watch};
+
+use crate::picture::Picture;
+use crate::words;
+
+const WIDTH: u8 = 20;
+
+pub(crate) struct Teller {
+    json: bool,
+    live: bool,
+    asks: bool,
+    drawn: Cell<bool>,
+}
+
+impl Teller {
+    pub(crate) fn new(json: bool) -> Self {
+        let live = !json && io::stderr().is_terminal();
+        Self {
+            json,
+            live,
+            asks: live && io::stdin().is_terminal(),
+            drawn: Cell::new(false),
+        }
+    }
+
+    pub(crate) fn is_watched(&self) -> bool {
+        !self.json
+    }
+
+    pub(crate) fn finish(&self) {
+        if self.drawn.take() {
+            drop(write!(io::stderr(), "\r\u{1b}[2K"));
+        }
+    }
+}
+
+impl Drop for Teller {
+    fn drop(&mut self) {
+        self.finish();
+    }
+}
+
+fn bar(progress: &Progress) -> String {
+    let full = usize::from(progress.percent.min(100) / (100 / WIDTH));
+    let empty = usize::from(WIDTH) - full;
+    format!(
+        "[{}{}] {:>3}%  {}",
+        "#".repeat(full),
+        "-".repeat(empty),
+        progress.percent,
+        progress.message
+    )
+}
+
+pub(crate) fn with_code(need: &Need) -> Need {
+    Need {
+        qr: need
+            .phone
+            .then(|| Picture::of(&need.link))
+            .flatten()
+            .map(|picture| picture.text()),
+        ..need.clone()
+    }
+}
+
+impl Watch for Teller {
+    fn told(&self, progress: &Progress) {
+        let mut out = io::stderr();
+        let written = if self.json {
+            writeln!(out, "{}", serde_json::to_string(progress).unwrap_or_default())
+        } else if self.live {
+            self.drawn.set(true);
+            write!(out, "\r\u{1b}[2K{}", bar(progress))
+        } else {
+            writeln!(out, "{}...", progress.message)
+        };
+        drop(written.and_then(|()| out.flush()));
+    }
+}
+
+impl Guide for Teller {
+    fn needs(&self, need: &Need) {
+        self.finish();
+        let mut out = io::stderr();
+        if self.json {
+            let asked = Asked {
+                person: with_code(need),
+            };
+            drop(writeln!(out, "{}", serde_json::to_string(&asked).unwrap_or_default()));
+        } else {
+            drop(words::need(&mut out, need, words::window(&io::stderr())));
+            drop(writeln!(
+                out,
+                "\nWaiting for you. You can stop this with Ctrl+C and continue later with wordperch setup.\n"
+            ));
+        }
+    }
+
+    fn books(&self, found: &Shelves) -> Option<Books> {
+        if !self.asks {
+            return None;
+        }
+        self.finish();
+        let mut out = io::stderr();
+        drop(words::shelves(&mut out, found));
+        drop(write!(
+            out,
+            "\nType a number or the path of another folder. Press Enter to choose your books in the app: "
+        ));
+        drop(out.flush());
+        let mut typed = String::new();
+        drop(io::stdin().lock().read_line(&mut typed));
+        let home = std::env::var_os("HOME").map(PathBuf::from);
+        chosen(typed.trim(), found, home.as_deref())
+    }
+}
+
+fn chosen(typed: &str, found: &Shelves, home: Option<&Path>) -> Option<Books> {
+    if typed.is_empty() {
+        return None;
+    }
+    let numbered = typed
+        .parse::<usize>()
+        .ok()
+        .and_then(|number| found.folders.get(number.checked_sub(1)?));
+    let folder = match numbered {
+        Some(found) => PathBuf::from(&found.folder),
+        None => at_home(Path::new(typed), home),
+    };
+    Some(Books::Folder(folder))
+}
+
+pub(crate) fn at_home(path: &Path, home: Option<&Path>) -> PathBuf {
+    match (path.strip_prefix("~"), home) {
+        (Ok(rest), Some(home)) => home.join(rest),
+        _ => path.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use wordperch_manager_api::{BooksFound, Kind, Step};
+
+    use super::*;
+
+    #[test]
+    fn the_bar_fills_as_the_work_goes_on() {
+        let start = bar(&Progress::of(Kind::Setup, Step::Unpack));
+        let end = bar(&Progress::of(Kind::Setup, Step::Done));
+        assert_eq!(start, "[###-----------------]  15%  Unpacking it");
+        assert_eq!(end, "[####################] 100%  Done");
+        for step in Step::UPDATE.windows(2) {
+            let share = |step| Progress::of(Kind::Update, step).percent;
+            assert!(share(step[0]) < share(step[1]), "{step:?}");
+        }
+    }
+
+    #[test]
+    fn an_answer_is_a_number_from_the_list_or_a_folder() {
+        let found = Shelves {
+            folders: vec![BooksFound {
+                folder: "/home/ada/Novels".to_owned(),
+                books: 3,
+            }],
+            kavita: None,
+        };
+        let answer = |typed| chosen(typed, &found, Some(Path::new("/home/ada")));
+        let folder = |path: &str| Some(Books::Folder(path.into()));
+        assert_eq!(answer("1"), folder("/home/ada/Novels"));
+        assert_eq!(answer("~/Comics"), folder("/home/ada/Comics"));
+        assert_eq!(answer("/srv/books"), folder("/srv/books"));
+        assert_eq!(answer("7"), folder("7"));
+        assert_eq!(answer(""), None);
+    }
+}

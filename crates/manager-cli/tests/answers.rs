@@ -122,3 +122,30 @@ fn the_page_of_problems_is_the_catalogue() {
         "run this test again with UPDATE_PUBLIC_API=1 after changing the catalogue"
     );
 }
+
+#[test]
+fn the_skill_in_the_repository_is_the_one_the_program_prints() {
+    let kept = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../deploy/skill/SKILL.md");
+    let printed = Home::new().asks(&["skill"]).stdout;
+    if std::env::var_os("UPDATE_PUBLIC_API").is_some() {
+        fs::create_dir_all(kept.parent().unwrap()).unwrap();
+        fs::write(&kept, &printed).unwrap();
+    }
+    assert!(
+        fs::read(&kept).unwrap() == printed,
+        "run this test again with UPDATE_PUBLIC_API=1 after changing a command or skill.md"
+    );
+}
+
+#[test]
+fn setup_without_a_server_or_a_bundle_says_what_to_give_it() {
+    let home = Home::new();
+    let (status, answer) = home.answer(&["--json", "setup", "--no-wait"]);
+    let problem = answer.get("problem").unwrap();
+    assert_eq!(
+        (status, problem.get("code").unwrap()),
+        (4, &Value::from("not_installed"))
+    );
+    assert_eq!(problem.get("fix").unwrap(), "wordperch setup --file <bundle>");
+    assert!(home.is_empty());
+}

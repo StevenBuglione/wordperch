@@ -38,6 +38,7 @@ pub trait Host {
     fn trial(&self, run: &Run, expected: &Expected, limit: Duration) -> Result<(), String>;
     fn ready(&self, expected: &Expected) -> Result<(), String>;
     fn reach(&self, expected: &Expected) -> Result<(), Reach>;
+    fn kavita(&self) -> Option<String>;
     fn reads_records(&self, manager: &Path, root: &Path) -> bool;
     fn is_port_free(&self, port: u16) -> bool;
     fn free_port(&self) -> io::Result<u16>;
@@ -248,6 +249,10 @@ impl Host for System {
 
     fn reach(&self, expected: &Expected) -> Result<(), Reach> {
         health::reach(expected)
+    }
+
+    fn kavita(&self) -> Option<String> {
+        health::kavita()
     }
 
     fn reads_records(&self, manager: &Path, root: &Path) -> bool {

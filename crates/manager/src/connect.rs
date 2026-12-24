@@ -61,7 +61,7 @@ fn why_no_phone(link: &str) -> Note {
     note(why, None, true)
 }
 
-fn phone_reads(link: &str) -> bool {
+pub(crate) fn phone_reads(link: &str) -> bool {
     let address = link.split_once('#').map_or(link, |(address, _)| address);
     let Some((host, path)) = address
         .strip_prefix("https://")

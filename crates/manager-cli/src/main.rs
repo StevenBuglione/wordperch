@@ -1,7 +1,10 @@
 use workspace_hack as _;
 
 mod args;
+mod guided;
 mod picture;
+mod skill;
+mod tell;
 mod words;
 
 use std::ffi::OsString;
@@ -14,28 +17,13 @@ use clap::error::ErrorKind;
 use wordperch_manager::bundle::{self, Contents, Database};
 use wordperch_manager::{Installer, Outside, Place, System, host};
 use wordperch_manager_api::{
-    Answer, Answered, Bundle, Code, Exit, Install, Manager as _, Problem, Progress, Removal, Start, Trust, Watch,
-    schema,
+    Answer, Answered, Bundle, Code, Exit, Install, Manager as _, Problem, Removal, Start, Trust, schema,
 };
 
 use crate::args::{Command, Line, Source, Work};
+use crate::tell::Teller;
 
 const VERSION: &str = include_str!("../../../VERSION");
-
-struct Teller {
-    json: bool,
-}
-
-impl Watch for Teller {
-    fn told(&self, progress: &Progress) {
-        let line = if self.json {
-            serde_json::to_string(progress).unwrap_or_default()
-        } else {
-            format!("{}...", progress.message)
-        };
-        drop(writeln!(io::stderr(), "{line}"));
-    }
-}
 
 fn main() -> ExitCode {
     drop(wordperch_net::provider().install_default());
@@ -88,6 +76,7 @@ fn status(answer: &Answer) -> u8 {
     match (&answer.problem, &answer.result) {
         (Some(problem), _) => problem.code.exit().status(),
         (None, Some(Answered::Checkup(found))) if !found.healthy => Exit::NeedsAttention.status(),
+        (None, Some(Answered::Setup(state))) if !state.finished && state.is_real() => Exit::NeedsAttention.status(),
         (None, _) => 0,
     }
 }
@@ -112,7 +101,7 @@ fn finish(json: bool, answer: &Answer) -> ExitCode {
 }
 
 fn run(line: Line) -> Result<Said, Problem> {
-    let teller = Teller { json: line.json };
+    let teller = Teller::new(line.json);
     let manager = || installer(line.folder.as_deref());
     let changed = |change| Said::Answer(Box::new(Answered::Change(change)));
     Ok(match line.command {
@@ -122,6 +111,13 @@ fn run(line: Line) -> Result<Said, Problem> {
                 .map_err(|error| Problem::new(Code::Failed, format!("The bundle couldn't be made: {error}.")))?;
             Said::Nothing
         }
+        Command::Setup(given) => {
+            let request = guided::request(*given, teller.is_watched())?;
+            let mut state = manager()?.setup(&request, &teller)?;
+            state.person = state.person.as_ref().map(tell::with_code);
+            Said::Answer(Box::new(Answered::Setup(state)))
+        }
+        Command::Skill => Said::Text(skill::text()),
         Command::Status => Said::Answer(Box::new(Answered::Status(manager()?.status()?))),
         Command::Connect => Said::Answer(Box::new(Answered::Connection(manager()?.connect()?))),
         Command::Install {

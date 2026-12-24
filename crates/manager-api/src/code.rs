@@ -38,6 +38,32 @@ impl Exit {
     }
 }
 
+impl Exit {
+    pub const ALL: [Self; 8] = [
+        Self::Unexpected,
+        Self::Arguments,
+        Self::BundleRefused,
+        Self::NotReadyForIt,
+        Self::Busy,
+        Self::WentBack,
+        Self::NotRunning,
+        Self::NeedsAttention,
+    ];
+
+    pub const fn meaning(self) -> &'static str {
+        match self {
+            Self::Unexpected => "Something unexpected failed.",
+            Self::Arguments => "The command line has a mistake.",
+            Self::BundleRefused => "The bundle was refused. Nothing changed.",
+            Self::NotReadyForIt => "The computer or the installation isn't ready for this. Nothing changed.",
+            Self::Busy => "Another change is running.",
+            Self::WentBack => "The change didn't work, and the version before is running.",
+            Self::NotRunning => "The server isn't running or isn't ready.",
+            Self::NeedsAttention => "The command worked. doctor found something broken, or setup isn't finished.",
+        }
+    }
+}
+
 macro_rules! codes {
     ($($code:ident { $exit:ident, retry: $retry:literal, person: $person:literal, cause: $cause:literal, fix: $fix:expr })*) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -203,6 +229,10 @@ codes! {
         cause: "Open Your server to see what's new and how to update.", fix: Some("wordperch update --file <bundle>") }
     ServerCheckFailed { NotRunning, retry: true, person: false,
         cause: "The installed version couldn't look at its own settings and data, or is older than this check.", fix: Some("journalctl --user -u wordperch.service -n 50") }
+    BooksRefused { NotReadyForIt, retry: false, person: false,
+        cause: "Name a folder that you can read and that is apart from WordPerch's own. WordPerch only reads it.", fix: Some("wordperch setup --books <folder>") }
+    AddressRefused { Arguments, retry: false, person: false,
+        cause: "It must start with https:// and hold only a name and perhaps a port, such as https://books.example.com.", fix: Some("wordperch setup --address <https address>") }
     EntryMissing { Arguments, retry: false, person: false,
         cause: "The server's records have no problem with that number. They are kept for a limited time.", fix: Some("wordperch logs") }
     RecordUnreadable { Unexpected, retry: false, person: true,

@@ -27,6 +27,9 @@ pub(crate) enum Line {
     Link,
     Check,
     Problems(Option<i64>),
+    SetupFacts,
+    AddBooks(PathBuf),
+    NoBooksYet,
     BackUpNow,
     Recover,
     Appoint(Option<String>, Option<String>),
@@ -62,6 +65,9 @@ impl Line {
             (["admin", "claim"], _) => Self::Claim,
             (["admin", "link"], _) => Self::Link,
             (["admin", "check"], _) => Self::Check,
+            (["admin", "setup"], _) => Self::SetupFacts,
+            (["admin", "books", _], [_, _, folder]) => Self::AddBooks(folder.into()),
+            (["admin", "books-later"], _) => Self::NoBooksYet,
             (["admin", "problems"], _) => Self::Problems(None),
             (["admin", "problems", number], _) => number
                 .parse()
@@ -107,6 +113,9 @@ pub(crate) fn run(line: Line) -> ExitCode {
         Line::Link => link(),
         Line::Check => crate::checkup::check(),
         Line::Problems(number) => crate::checkup::problems(number),
+        Line::SetupFacts => crate::setup::facts(),
+        Line::AddBooks(folder) => crate::setup::add_books(&folder),
+        Line::NoBooksYet => crate::setup::no_books_yet(),
         Line::BackUpNow => crate::checkup::back_up_now(),
         Line::Recover => issue(true),
         Line::Appoint(reader, phone) => crate::appoint::command(reader.as_deref(), phone.as_deref()),
@@ -378,6 +387,9 @@ mod tests {
         assert_eq!(line(&["admin", "check"]), Line::Check);
         assert_eq!(line(&["admin", "problems"]), Line::Problems(None));
         assert_eq!(line(&["admin", "problems", "7"]), Line::Problems(Some(7)));
+        assert_eq!(line(&["admin", "setup"]), Line::SetupFacts);
+        assert_eq!(line(&["admin", "books", "/b"]), Line::AddBooks("/b".into()));
+        assert_eq!(line(&["admin", "books-later"]), Line::NoBooksYet);
         assert_eq!(line(&["backup", "now"]), Line::BackUpNow);
         assert_eq!(line(&["admin", "init-key"]), Line::InitKey);
         let words = |reader: Option<&str>, phone: Option<&str>| {
@@ -418,6 +430,9 @@ mod tests {
             &["admin", "Claim"],
             &["admin", "link", "now"],
             &["admin", "check", "now"],
+            &["admin", "setup", "now"],
+            &["admin", "books"],
+            &["admin", "books-later", "now"],
             &["admin", "problems", "all"],
             &["backup", "now", "s"],
             &["admin", "appoint", "--help"],

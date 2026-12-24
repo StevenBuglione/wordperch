@@ -16,6 +16,9 @@ workspace = true
 [dependencies]
 wordperch-harness-api = { path = "../harness-api" }
 wordperch-folders = { path = "../folders" }
+wordperch-folders-api = { path = "../folders-api" }
+wordperch-library-api = { path = "../library-api" }
+serde.workspace = true
 rustls.workspace = true
 anyhow.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }

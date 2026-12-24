@@ -28,6 +28,10 @@ impl wordperch_folders_api::Folders<Sqlite> for Folders {
         index::connect(tx, job, directory, writable)
     }
     #[inline]
+    fn adopt(tx: &Transaction<'_>, connection: &str, state: &Path, folder: &Path) -> Result<usize> {
+        index::adopt(tx, connection, state, folder)
+    }
+    #[inline]
     fn scan(store: &Store, job: Job<'_>, budget: usize, now: i64) -> Result<Report> {
         scan::run(store, job, budget, now)
     }

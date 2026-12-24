@@ -1,7 +1,9 @@
-use std::io::{self, IsTerminal as _, Write};
+use std::io::{self, IsTerminal, Write};
+use std::os::fd::AsFd;
 
 use wordperch_manager_api::{
-    Answered, Change, Checkup, Condition, Connection, Entry, Logs, Note, Outcome, Problem, Release, Service, Status,
+    Answered, Change, Checkup, Condition, Connection, Entry, Logs, Need, Note, Outcome, PartState, Problem, Release,
+    Service, SetupState, Shelves, Status,
 };
 
 use crate::picture::Picture;
@@ -99,24 +101,29 @@ fn status(out: &mut dyn Write, status: &Status) -> io::Result<()> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Window {
+pub(crate) enum Window {
     None,
     Columns(usize),
 }
 
-fn window() -> Window {
+pub(crate) fn window(screen: &(impl IsTerminal + AsFd)) -> Window {
     let plain = std::env::var_os("TERM").is_none_or(|kind| kind == "dumb");
-    if plain || !io::stdout().is_terminal() {
+    if plain || !screen.is_terminal() {
         return Window::None;
     }
-    let columns = rustix::termios::tcgetwinsize(io::stdout()).map_or(0, |size| usize::from(size.ws_col));
+    let columns = rustix::termios::tcgetwinsize(screen).map_or(0, |size| usize::from(size.ws_col));
     Window::Columns(if columns == 0 { 80 } else { columns })
 }
 
 fn connection(out: &mut dyn Write, made: &Connection, window: Window) -> io::Result<()> {
-    if made.phone
+    code_and_link(out, &made.link, made.phone, window)?;
+    notes(out, &made.notes)
+}
+
+fn code_and_link(out: &mut dyn Write, link: &str, phone: bool, window: Window) -> io::Result<()> {
+    if phone
         && let Window::Columns(columns) = window
-        && let Some(picture) = Picture::of(&made.link)
+        && let Some(picture) = Picture::of(link)
     {
         if picture.width() > columns {
             writeln!(
@@ -129,8 +136,63 @@ fn connection(out: &mut dyn Write, made: &Connection, window: Window) -> io::Res
             writeln!(out, "Scan this in the WordPerch app, or open the link in a browser:")?;
         }
     }
-    writeln!(out, "  {}", made.link)?;
-    notes(out, &made.notes)
+    writeln!(out, "  {link}")
+}
+
+pub(crate) fn need(out: &mut dyn Write, need: &Need, window: Window) -> io::Result<()> {
+    writeln!(out, "{}\n", need.reason)?;
+    code_and_link(out, &need.link, need.phone, window)?;
+    if need.holds_code {
+        writeln!(out, "\nThe link works once, for 15 minutes.")?;
+    }
+    Ok(())
+}
+
+pub(crate) fn shelves(out: &mut dyn Write, found: &Shelves) -> io::Result<()> {
+    if found.folders.is_empty() {
+        writeln!(out, "No folder with books was found in your home folder.")?;
+    } else {
+        writeln!(out, "Folders with books:")?;
+    }
+    for (number, folder) in found.folders.iter().enumerate() {
+        let word = if folder.books == 1 { "book" } else { "books" };
+        writeln!(out, "  {}. {} ({} {word})", number + 1, folder.folder, folder.books)?;
+    }
+    if let Some(kavita) = &found.kavita {
+        writeln!(
+            out,
+            "Kavita answers at {kavita}. Connect it in the app, with your Kavita key."
+        )?;
+    }
+    Ok(())
+}
+
+fn setup(out: &mut dyn Write, state: &SetupState, window: Window) -> io::Result<()> {
+    let is_plan = state.parts.iter().any(|part| part.state == PartState::Planned);
+    let headline = match (is_plan, state.finished) {
+        (true, _) => "Nothing has changed. This is what would happen:",
+        (false, true) => "WordPerch is ready.",
+        (false, false) => "Setup isn't finished yet. Run wordperch setup to continue.",
+    };
+    writeln!(out, "{headline}\n")?;
+    for part in &state.parts {
+        let mark = match part.state {
+            PartState::Done => "ok",
+            PartState::Planned => "will",
+            PartState::Waiting => "to do",
+            PartState::Later => "later",
+        };
+        writeln!(out, "{mark:>5}  {}", part.message)?;
+    }
+    if let Some(found) = &state.shelves {
+        writeln!(out)?;
+        shelves(out, found)?;
+    }
+    if let Some(person) = &state.person {
+        writeln!(out)?;
+        need(out, person, window)?;
+    }
+    notes(out, &state.notes)
 }
 
 fn checkup(out: &mut dyn Write, checkup: &Checkup) -> io::Result<()> {
@@ -229,8 +291,9 @@ fn entry(out: &mut dyn Write, found: &Entry) -> io::Result<()> {
 pub(crate) fn answer(out: &mut dyn Write, answered: &Answered) -> io::Result<()> {
     match answered {
         Answered::Status(found) => status(out, found),
+        Answered::Setup(state) => setup(out, state, window(&io::stdout())),
         Answered::Change(done) => change(out, done),
-        Answered::Connection(made) => connection(out, made, window()),
+        Answered::Connection(made) => connection(out, made, window(&io::stdout())),
         Answered::Checkup(found) => checkup(out, found),
         Answered::Logs(found) => logs(out, found),
     }

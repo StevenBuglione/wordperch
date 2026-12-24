@@ -5,6 +5,12 @@
     },
     {
       "$ref": "#/$defs/Progress"
+    },
+    {
+      "$ref": "#/$defs/Asked"
+    },
+    {
+      "$ref": "#/$defs/SetupFile"
     }
   ],
   "title": "What wordperch prints with --json",
@@ -55,6 +61,9 @@
       "anyOf": [
         {
           "$ref": "#/$defs/Status"
+        },
+        {
+          "$ref": "#/$defs/SetupState"
         },
         {
           "$ref": "#/$defs/Connection"
@@ -242,7 +251,8 @@
       "enum": [
         "install",
         "update",
-        "rollback"
+        "rollback",
+        "setup"
       ]
     },
     "Step": {
@@ -259,6 +269,9 @@
         "keep",
         "undo",
         "goBack",
+        "address",
+        "books",
+        "person",
         "done"
       ]
     },
@@ -362,6 +375,8 @@
         "copy_gone",
         "server_update",
         "server_check_failed",
+        "books_refused",
+        "address_refused",
         "entry_missing",
         "record_unreadable",
         "failed"
@@ -461,6 +476,197 @@
       "required": [
         "message",
         "needsPerson"
+      ]
+    },
+    "SetupState": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string"
+        },
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "finished": {
+          "type": "boolean",
+          "description": "Whether people can sign in and read. If not, run the same command again to continue."
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PartFound"
+          }
+        },
+        "person": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Need"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a person has to do now, if anything."
+        },
+        "shelves": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Shelves"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What setup found while no books are chosen yet."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Note"
+          }
+        }
+      },
+      "required": [
+        "folder",
+        "finished",
+        "parts",
+        "notes"
+      ]
+    },
+    "PartFound": {
+      "type": "object",
+      "properties": {
+        "part": {
+          "$ref": "#/$defs/Part"
+        },
+        "state": {
+          "$ref": "#/$defs/PartState"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "part",
+        "state",
+        "message"
+      ]
+    },
+    "Part": {
+      "type": "string",
+      "enum": [
+        "server",
+        "address",
+        "books",
+        "owner"
+      ]
+    },
+    "PartState": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "done"
+          ]
+        },
+        {
+          "type": "string",
+          "const": "planned",
+          "description": "Only with --dry-run: what setup would do."
+        },
+        {
+          "type": "string",
+          "const": "waiting",
+          "description": "Setup isn't finished without it."
+        },
+        {
+          "type": "string",
+          "const": "later",
+          "description": "It can be done at any time. The server works without it."
+        }
+      ]
+    },
+    "Need": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "description": "Why only a person can do this, in words to show them."
+        },
+        "link": {
+          "type": "string",
+          "description": "What the person opens. While holdsCode is true, whoever opens it first owns the server: show it to nobody else and never log or save it."
+        },
+        "holdsCode": {
+          "type": "boolean"
+        },
+        "expiresAt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64",
+          "description": "When the link stops working, in Unix seconds."
+        },
+        "phone": {
+          "type": "boolean",
+          "description": "Whether the phone app can read the link. If not, it opens in a browser."
+        },
+        "qr": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The link as a QR code in lines of text, for a fixed-width font. Missing when the phone app can't read it."
+        }
+      },
+      "required": [
+        "reason",
+        "link",
+        "holdsCode",
+        "phone"
+      ]
+    },
+    "Shelves": {
+      "type": "object",
+      "properties": {
+        "folders": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BooksFound"
+          },
+          "description": "Folders with books in this person's home, the fullest first."
+        },
+        "kavita": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The address of a Kavita library that answers. A person connects it in the app."
+        }
+      },
+      "required": [
+        "folders"
+      ]
+    },
+    "BooksFound": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string"
+        },
+        "books": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "folder",
+        "books"
       ]
     },
     "Connection": {
@@ -833,6 +1039,13 @@
         "step": {
           "$ref": "#/$defs/Step"
         },
+        "percent": {
+          "type": "integer",
+          "format": "uint8",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "About how far along it is, from 0 to 100."
+        },
         "message": {
           "type": "string"
         }
@@ -840,9 +1053,74 @@
       "required": [
         "kind",
         "step",
+        "percent",
         "message"
       ]
+    },
+    "Asked": {
+      "type": "object",
+      "properties": {
+        "person": {
+          "$ref": "#/$defs/Need"
+        }
+      },
+      "required": [
+        "person"
+      ]
+    },
+    "SetupFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The bundle to install. A path that isn't absolute starts at this file's folder."
+        },
+        "unsigned": {
+          "type": "boolean",
+          "description": "Accept a bundle nobody signed. Only for one you built or whose source you trust.",
+          "default": false
+        },
+        "key": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Another cosign public key to trust."
+        },
+        "port": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint16",
+          "minimum": 1024,
+          "maximum": 65535
+        },
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The secure address people will use, such as https://books.example.com."
+        },
+        "books": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A folder on this computer that holds books. WordPerch only reads it."
+        },
+        "booksLater": {
+          "type": "boolean",
+          "description": "Set up without books for now.",
+          "default": false
+        }
+      }
     }
   },
-  "description": "An Answer is the one document on standard output. Progress goes to standard error, one document per line."
+  "description": "An Answer is the one document on standard output. Progress, and Asked while setup waits for a person, go to standard error, one document per line. SetupFile is what `wordperch setup --config` reads."
 }

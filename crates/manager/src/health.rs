@@ -7,6 +7,11 @@ use crate::bundle::sha256;
 const CONNECT: Duration = Duration::from_secs(2);
 const ANSWER: Duration = Duration::from_secs(10);
 const LONGEST_RELEASE: usize = 64 * 1024;
+const KAVITA: [&str; 3] = [
+    "http://127.0.0.1:5000",
+    "http://kavita:5000",
+    "http://kavita.local:5000",
+];
 const LARGEST: usize = 4 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -90,6 +95,36 @@ pub(crate) fn reach(expected: &Expected) -> Result<(), Reach> {
         let same = release.version == expected.version && release.build == i64::from(expected.build);
         if same { Ok(()) } else { Err(Reach::Elsewhere) }
     })
+}
+
+pub(crate) fn kavita() -> Option<String> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .ok()?;
+    let found = runtime.block_on(first_kavita(&KAVITA));
+    runtime.shutdown_background();
+    found
+}
+
+async fn first_kavita(places: &[&str]) -> Option<String> {
+    let client = wordperch_net::client(CONNECT, CONNECT)?;
+    for place in places {
+        let Ok(mut answer) = client.get(*place).send().await else {
+            continue;
+        };
+        let mut page = Vec::new();
+        while let Ok(Some(part)) = answer.chunk().await {
+            page.extend_from_slice(&part);
+            if page.len() > LONGEST_RELEASE {
+                break;
+            }
+        }
+        if String::from_utf8_lossy(&page).contains("<title>Kavita</title>") {
+            return Some((*place).to_owned());
+        }
+    }
+    None
 }
 
 async fn ask(expected: &Expected) -> Result<(), String> {

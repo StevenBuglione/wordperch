@@ -79,6 +79,7 @@ pub trait Folders<D: Db> {
     fn sections(db: &D::Conn) -> Result<Vec<LibrarySection>, D::Failure>;
     fn folders(db: &D::Conn, root: &Path) -> Result<Vec<Folder>, D::Failure>;
     fn connect(tx: &D::Tx<'_>, job: Job<'_>, directory: &str, writable: bool) -> Result<(), D::Failure>;
+    fn adopt(tx: &D::Tx<'_>, connection: &str, state: &Path, folder: &Path) -> Result<usize, D::Failure>;
     fn scan(store: &D::Store, job: Job<'_>, budget: usize, now: i64) -> Result<Report, D::Failure>;
     fn list(db: &D::Conn, connection: &str) -> Result<Vec<Entry>, D::Failure>;
     fn correct(

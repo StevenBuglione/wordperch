@@ -10,22 +10,39 @@ Put the WordPerch file, called a bundle, on the computer. Take the `wordperch` c
 
 ```sh
 tar -xf wordperch-0.1.0-9001-linux-x86_64.tar wordperch
-./wordperch install --file wordperch-0.1.0-9001-linux-x86_64.tar
+./wordperch setup --file wordperch-0.1.0-9001-linux-x86_64.tar
 ```
+
+It installs WordPerch, starts it, asks which folder holds your books and shows a link. Open the link in a browser and create your account. The command notices when you are done. If you stop it, run `wordperch setup` again and it continues.
 
 If you built the bundle yourself, add `--unsigned`. WordPerch then says that it runs a local build. Never add it to a file from somewhere else.
 
-WordPerch starts now and each time the computer starts. On some systems, such as Fedora, an administrator has to allow that once. The answer then shows the command. To set it up, run:
+WordPerch starts now and each time the computer starts. On some systems, such as Fedora, an administrator has to allow that once. The answer then shows the command.
 
-```sh
-wordperch connect
-```
+The link works once, for 15 minutes, and whoever opens it first owns the server, so share it with nobody else. `wordperch setup` shows a new one when it stops working.
 
-It prints a link that makes you the owner. Open it in a browser. The link works once, for 15 minutes, and whoever opens it first owns the server, so share it with nobody else. Run the command again for a new one.
+Your books stay where they are. WordPerch only reads the folder you choose and looks there for new books every minute. To add a folder later, run `wordperch setup --books ~/Books`.
 
 You can delete the small `wordperch` file next to the bundle. The installed command is in `~/.local/bin`. If your terminal doesn't find `wordperch`, sign out and in again.
 
 To choose another port, add `--port 8800`.
+
+To install without the questions, use `./wordperch install --file` with the same bundle.
+
+### Answer everything ahead of time
+
+`wordperch setup --config setup.json` reads the answers from a file. Every line is optional, and paths can start at the file's own folder or with `~`:
+
+```json
+{
+  "file": "wordperch-0.1.0-9001-linux-x86_64.tar",
+  "port": 8785,
+  "address": "https://books.example.com",
+  "books": "~/Books"
+}
+```
+
+`"booksLater": true` sets it up without books. The file never holds a password, because you create your account in the app.
 
 ## See how it is doing
 
@@ -41,7 +58,7 @@ It shows the version, the address, whether the server works, and what to do if s
 wordperch connect
 ```
 
-Once the server has a secure address, one that starts with `https`, this also shows a QR code for the phone app. The app can't use an address without `https`, so until then the command says so and shows only the link. After someone owns the server, the link is just its address, and the phone asks you to sign in.
+Once the server has a secure address, one that starts with `https`, this also shows a QR code for the phone app. The app can't use an address without `https`, so until then the command says so and shows only the link. If a reverse proxy with a certificate already leads to this server, run `wordperch setup --address https://books.example.com`. After someone owns the server, the link is just its address, and the phone asks you to sign in.
 
 ## Update
 
@@ -120,6 +137,8 @@ It checks the server, its data, its address and its backups. For each problem it
 | It starts when you sign in, not with the computer | Run the `loginctl` command it shows. It needs an administrator |
 
 ## Scripts and agents
+
+`wordperch skill` prints instructions for an AI agent that sets up or looks after the server. The same text is in [the skill file](skill/SKILL.md). An agent never needs your password: it shows you the link and waits.
 
 Every command takes `--json` and prints one document. Progress goes to standard error. `wordperch schema` prints the [JSON Schema](../contracts/manager/v1.schema.json). Errors have a fixed `code`, `safeToRetry` and `needsPerson`, and [this page](../docs/v2.0/platform/server-errors.md) lists every code. Start with `wordperch doctor --json`. [The design](../docs/v2.0/platform/server-manager.md#answers-for-people-and-programs) lists the exit statuses.
 

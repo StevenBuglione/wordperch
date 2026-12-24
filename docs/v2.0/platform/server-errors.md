@@ -66,6 +66,8 @@ The command, the server's admin pages and this page take their problems from one
 | `copy_gone` | WordPerch sent a new one. If you didn't delete it yourself, check who else can use that storage. |  | Yes | Yes | 4 |
 | `server_update` | Open Your server to see what's new and how to update. | `wordperch update --file <bundle>` | Yes | No | 4 |
 | `server_check_failed` | The installed version couldn't look at its own settings and data, or is older than this check. | `journalctl --user -u wordperch.service -n 50` | Yes | No | 7 |
+| `books_refused` | Name a folder that you can read and that is apart from WordPerch's own. WordPerch only reads it. | `wordperch setup --books <folder>` | No | No | 4 |
+| `address_refused` | It must start with https:// and hold only a name and perhaps a port, such as https://books.example.com. | `wordperch setup --address <https address>` | No | No | 2 |
 | `entry_missing` | The server's records have no problem with that number. They are kept for a limited time. | `wordperch logs` | No | No | 2 |
 | `record_unreadable` | The installation's own records are damaged or were made by a newer manager. |  | No | Yes | 1 |
 | `failed` | Something on this computer refused a step WordPerch needs. |  | Yes | No | 1 |

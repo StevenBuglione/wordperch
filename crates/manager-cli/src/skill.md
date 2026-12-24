@@ -1,0 +1,95 @@
+---
+name: wordperch-server
+description: Install, set up, check, repair and update a WordPerch reading server on this Linux computer with the wordperch command. Use it when someone wants WordPerch running, connected to their phone, updated or fixed.
+---
+
+# Look after a WordPerch server
+
+WordPerch is a reading app with its own server. One command, `wordperch`, does everything here. The goal is a server that runs, holds the person's books and is open on their phone.
+
+## Rules
+
+- Run it as the person whose server it is, without `sudo`.
+- Add `--json` and read the answer, not the words meant for people.
+- Never ask for, type or store a password, a key or a setup code. The person enters those in the app.
+- A setup link holds a code that makes whoever opens it the owner. Show it only to the person you work for, and don't save it.
+- Don't read the installation's `data` folder. It holds private notes and keys, and no command needs you to.
+- Don't pass `--unsigned` or `--delete-data` unless the person asked for exactly that.
+
+## Set up a server
+
+On a computer without WordPerch, take the command out of the bundle and begin:
+
+```
+tar -xf <bundle> wordperch
+./wordperch setup --file <bundle> --json --no-wait
+```
+
+A bundle nobody signed answers `bundle_unsigned`. Ask the person whether they built it or trust where it came from before you add `--unsigned`.
+
+The answer's `result.parts` says what is done and what isn't. Then:
+
+1. If `result.shelves` lists folders with books, ask the person which one to use. Run the first line for a folder, or the second if they want to add books later or in the app.
+
+   ```
+   wordperch setup --books <folder> --json --no-wait
+   wordperch setup --books-later --json --no-wait
+   ```
+
+2. If `result.person` is there, show the person its `reason` and `link`, and its `qr` in a fixed-width block if it has one. Each run with `--no-wait` makes a new link and ends the one before, so show the latest.
+3. Wait for them. This ends when they have finished, or when the link stops working after 15 minutes. It is safe to stop and run again.
+
+   ```
+   wordperch setup --json
+   ```
+
+4. Setup is done when `result.finished` is true.
+
+Only the person can create their account, sign in to another service and accept terms.
+
+If the address starts with `http://`, the link opens only in a browser on this computer. The phone app needs a secure address. When the person has one that leads to this server, such as a reverse proxy, give it to `wordperch setup --address`.
+
+## Fix a server
+
+```
+wordperch doctor --json
+wordperch doctor --fix --json
+wordperch logs --json
+wordperch logs <number> --json
+```
+
+`doctor` lists every check in `result.findings`, causes first. For each one that is `broken`, read its `problem`:
+
+- `fix` is the exact command to run. `doctor --fix` runs the safe ones for you.
+- `needsPerson` means a person has to act. Show them `message`, `cause` and `link`.
+- `safeToRetry` says whether the same command may be run again as it is.
+
+Run `doctor` again after a repair. Neither `doctor` nor `logs` contains passwords, keys, book text, notes or chats.
+
+## Update
+
+```
+wordperch update --file <bundle> --json
+```
+
+It tries the new version on a copy of the data first and goes back by itself if the new version doesn't work. `wordperch rollback` returns to the version before.
+
+## Read an answer
+
+With `--json`, standard output is one line:
+
+- `{"ok": true, "command": ..., "result": ...}`
+- `{"ok": false, "command": ..., "problem": {"code", "message", "cause", "fix", "safeToRetry", "needsPerson"}}`
+
+`code` never changes its meaning. Progress goes to standard error, one JSON document per line. `wordperch schema` prints the full schema.
+
+| Exit status | Meaning |
+| --- | --- |
+| 0 | It worked. |
+{statuses}
+
+Add `--dry-run` to any command that has it to see what it would do.
+
+## Commands
+
+{commands}

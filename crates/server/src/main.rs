@@ -8,6 +8,7 @@ mod commands;
 mod listening;
 mod password;
 mod relay;
+mod setup;
 
 use std::ffi::OsString;
 use std::fmt::Write as _;

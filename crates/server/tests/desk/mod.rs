@@ -1,3 +1,5 @@
+#![allow(dead_code, reason = "each test file uses its own part of the stand-in computer")]
+
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
@@ -11,7 +13,9 @@ use std::time::Duration;
 use serde_json::Value;
 use wordperch_manager::bundle::{self, Contents, Database, database_versions};
 use wordperch_manager::{Expected, Host, Installer, Outside, Place, Reach, Run, SERVER_PROGRAM, SERVICE, UPDATER};
-use wordperch_manager_api::{Bundle, Install, Manager as _, Problem, Service, Start, Step, Trust};
+use wordperch_manager_api::{
+    Bundle, Guide, Install, Manager as _, Problem, Service, Setup, SetupState, Start, Step, Trust,
+};
 use wordperch_store::DATABASE_FILE;
 use wordperch_store::rusqlite::Connection;
 
@@ -165,6 +169,10 @@ impl Host for Computer {
         self.inner().reach.map_or(Ok(()), Err)
     }
 
+    fn kavita(&self) -> Option<String> {
+        None
+    }
+
     fn reads_records(&self, _: &Path, _: &Path) -> bool {
         true
     }
@@ -191,13 +199,21 @@ impl Host for Computer {
 }
 
 impl Desk {
-    pub(crate) fn installed() -> Self {
+    pub(crate) fn clean() -> Self {
         let folder = tempfile::tempdir().unwrap();
         let computer = Computer {
             state: Arc::default(),
             home: folder.path().to_owned(),
         };
-        let desk = Self { folder, computer };
+        Self { folder, computer }
+    }
+
+    pub(crate) fn sets_up(&self, request: &Setup, guide: &dyn Guide) -> Result<SetupState, Problem> {
+        self.computer.installer().setup(request, guide)
+    }
+
+    pub(crate) fn installed() -> Self {
+        let desk = Self::clean();
         let request = Install {
             bundle: desk.bundle(1),
             port: Some(8785),
@@ -237,7 +253,7 @@ impl Desk {
         .unwrap();
     }
 
-    fn bundle(&self, build: u32) -> Bundle {
+    pub(crate) fn bundle(&self, build: u32) -> Bundle {
         let tree = self.path(&format!("tree-{build}"));
         for folder in ["bin", "web"] {
             fs::create_dir_all(tree.join(folder)).unwrap();
@@ -312,7 +328,7 @@ impl Desk {
         self.path("wordperch/data/key.tink")
     }
 
-    fn db(&self) -> Connection {
+    pub(crate) fn db(&self) -> Connection {
         Connection::open(self.state().join(DATABASE_FILE)).unwrap()
     }
 

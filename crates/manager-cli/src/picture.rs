@@ -40,6 +40,22 @@ impl Picture {
         runs.chain(["\u{1b}[0m\n".to_owned()]).collect()
     }
 
+    pub(crate) fn text(&self) -> String {
+        let is_dark = |x, y| self.shade(x, y) == DARK;
+        let line = |y: usize| -> String {
+            (0..self.width())
+                .map(|x| match (is_dark(x, y), is_dark(x, y + 1)) {
+                    (true, true) => '\u{2588}',
+                    (true, false) => '\u{2580}',
+                    (false, true) => '\u{2584}',
+                    (false, false) => ' ',
+                })
+                .collect()
+        };
+        let lines: Vec<String> = (0..self.width()).step_by(2).map(line).collect();
+        lines.join("\n")
+    }
+
     pub(crate) fn drawn(&self) -> String {
         (0..self.width()).step_by(2).map(|y| self.row(y)).collect()
     }
@@ -67,9 +83,18 @@ mod tests {
         rows
     }
 
-    fn read(drawn: &str) -> String {
+    fn seen_in_text(text: &str) -> Vec<Vec<u8>> {
+        let shade = |dark| if dark { DARK } else { LIGHT };
+        let mut rows = Vec::new();
+        for line in text.lines() {
+            rows.push(line.chars().map(|c| shade("\u{2588}\u{2580}".contains(c))).collect());
+            rows.push(line.chars().map(|c| shade("\u{2588}\u{2584}".contains(c))).collect());
+        }
+        rows
+    }
+
+    fn read(rows: &[Vec<u8>]) -> String {
         const SCALE: usize = 4;
-        let rows = seen(drawn);
         let (width, height) = (rows[0].len() * SCALE, rows.len() * SCALE);
         let mut image = rqrr::PreparedImage::prepare_from_greyscale(width, height, |x, y| {
             if rows[y / SCALE][x / SCALE] == DARK { 0 } else { 255 }
@@ -85,7 +110,9 @@ mod tests {
             serde_json::from_str(include_str!("../../../tests/fixtures/server-links.json")).unwrap();
         for example in shared.as_array().unwrap() {
             let link = example["link"].as_str().unwrap();
-            assert_eq!(read(&Picture::of(link).unwrap().drawn()), link);
+            let picture = Picture::of(link).unwrap();
+            assert_eq!(read(&seen(&picture.drawn())), link);
+            assert_eq!(read(&seen_in_text(&picture.text())), link);
         }
     }
 

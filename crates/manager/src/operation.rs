@@ -88,6 +88,7 @@ impl Operation {
             Kind::Update => "an update",
             Kind::Rollback => "a rollback",
             Kind::Install => "an install",
+            Kind::Setup => "setup",
         }
     }
 }

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::checkup::{Checkup, Logs};
 use crate::problem::Problem;
+use crate::setup::{Need, SetupFile, SetupState};
 use crate::step::{Kind, Progress, Step};
 
 pub(crate) const FORMAT: u32 = 1;
@@ -140,6 +141,7 @@ impl fmt::Debug for Connection {
 #[expect(clippy::large_enum_variant, reason = "one answer is made for each command")]
 pub enum Result {
     Status(Status),
+    Setup(SetupState),
     Connection(Connection),
     Checkup(Checkup),
     Logs(Logs),
@@ -187,6 +189,14 @@ impl Answer {
 enum Printed {
     Answer(Answer),
     Progress(Progress),
+    Person(Asked),
+    SetupFile(SetupFile),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Asked {
+    pub person: Need,
 }
 
 pub fn schema() -> serde_json::Value {
@@ -194,7 +204,7 @@ pub fn schema() -> serde_json::Value {
     schema.insert("title".to_owned(), "What wordperch prints with --json".into());
     schema.insert(
         "description".to_owned(),
-        "An Answer is the one document on standard output. Progress goes to standard error, one document per line."
+        "An Answer is the one document on standard output. Progress, and Asked while setup waits for a person, go to standard error, one document per line. SetupFile is what `wordperch setup --config` reads."
             .into(),
     );
     schema.to_value()

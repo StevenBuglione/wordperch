@@ -2,7 +2,7 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-use wordperch_manager_api::{Change, Code, Install, Note, Outcome, Problem, Progress, Release, Step, Watch};
+use wordperch_manager_api::{Change, Code, Install, Kind, Note, Outcome, Problem, Progress, Release, Step, Watch};
 
 use crate::files::{own_folder, private_folder};
 use crate::record::Installation;
@@ -115,27 +115,14 @@ impl<H: Host> Installer<H> {
         record.units = crate::units::paths(&self.outside).to_vec();
         record.add(&release);
         self.save(&record)?;
-        watch.told(&Progress {
-            kind: wordperch_manager_api::Kind::Install,
-            step: Step::Unpack,
-            message: Step::Unpack.words().to_owned(),
-        });
+        watch.told(&Progress::of(Kind::Install, Step::Unpack));
         self.unpack(&mut bundle, &release.name)?;
-        let mut notes = self.set_up(&mut record, &release)?;
+        let notes = self.set_up(&mut record, &release)?;
         let mut change = self.change(Outcome::Installed, Some(release.clone()));
         change.address = Some(self.address(&record)?);
         if request.start {
-            watch.told(&Progress {
-                kind: wordperch_manager_api::Kind::Install,
-                step: Step::Start,
-                message: Step::Start.words().to_owned(),
-            });
+            watch.told(&Progress::of(Kind::Install, Step::Start));
             self.start_and_check(&record, &release).map_err(|why| not_ready(&why))?;
-            notes.push(note(
-                "Open the address on this computer. The setup code is in the server's log, or make another one.",
-                Some("wordperch admin claim"),
-                true,
-            ));
         }
         change.notes = notes;
         Ok(change)
@@ -223,7 +210,7 @@ impl<H: Host> Installer<H> {
         self.save(record)?;
         notes.push(note(
             "To set it up, and to connect a phone:",
-            Some("wordperch connect"),
+            Some("wordperch setup"),
             true,
         ));
         Ok(notes)

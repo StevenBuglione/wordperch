@@ -149,6 +149,27 @@ A problem has a stable `code`, what happened, the likely cause, the command that
 
 A command never waits for typing without a terminal.
 
+## Setup
+
+`wordperch setup` ([#344](https://github.com/StevenBuglione/wordperch/issues/344)) goes from nothing to a server someone reads on. It keeps no progress of its own. Each run looks at what is there and does what is left, so stopping it at any point is safe.
+
+| Part | Done when | How |
+| --- | --- | --- |
+| `server` | It is installed and ready | `install`, or `start` |
+| `address` | People use an `https` address | `--address` writes `WORDPERCH_PUBLIC_ORIGIN` in `settings.env` and restarts the server. If it doesn't start, the file is put back. Setup finishes without one, and says the phone app needs it |
+| `books` | A library is connected, or someone chose to add books later | `--books`, `--books-later`, the question in a terminal, or the app |
+| `owner` | The server has an owner with a reading account | Only a person, through the link |
+
+The rules for books and the account are the ones the phone's setup uses, in `crates/accounts/src/household.rs`. The manager asks the installed server for them with `admin setup`, so the two never disagree.
+
+**Finding books.** Setup counts books in the folders of the person's home and of their documents folder, whatever those are called. It doesn't follow links or open hidden folders, looks at no more than 60,000 entries and shows the five fullest. A folder with only PDFs isn't offered, because those are usually papers. It also looks for Kavita on this computer and at `kavita` and `kavita.local`, on port 5000. Connecting Kavita needs a key, so a person does that in the app. Setup never picks a folder by itself: everyone who reads on the server can see what is in it.
+
+**Waiting.** Setup looks every two seconds, for up to an hour. In a terminal, a link that stopped working is replaced on the screen. With `--json`, the link is printed at once to standard error as `{"person": ...}`, and setup ends when the link stops working, with a new one in its answer. `--no-wait` gives the link in the answer and ends. Running `setup --json` after that waits for the same link. It doesn't make another, which would end the one the person is looking at.
+
+A setup that isn't finished ends with status 8.
+
+**The skill.** `wordperch skill` prints instructions for an agent. The prose is in `crates/manager-cli/src/skill.md`. The commands, options and exit statuses come from the program itself, and a test runs every command the text shows through the argument parser. `deploy/skill/SKILL.md` is the same text, checked by a test.
+
 ## What is wrong, and what to do
 
 `wordperch doctor` checks everything an installed server needs and lists it with causes before what follows from them. Each finding is good, fixed, a notice, broken or unknown, and one that isn't good carries a problem as above. If a person has to act in the app, `link` opens the right page. The list is meant to be enough on its own: follow each `fix` in order, look again, and hand over what still says `needsPerson`.
