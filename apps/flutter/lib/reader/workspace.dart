@@ -154,14 +154,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   bool sidebar = false;
   ChatHub? _hub;
   ChatHub get hub => _hub ??=
-      ChatHub(
-          context,
-          session,
-          resumes: true,
-          opened: rememberChat,
-          listening: listening,
-          read: read,
-        )
+      ChatHub(context, session, resumes: true, opened: rememberChat, read: read)
         ..live.on.addListener(called)
         ..desk.writing.addListener(wrote);
   ChatRooms? _rooms;
@@ -186,7 +179,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         (!again || showingHistory || newChatOn(context))) {
       return composeChat();
     }
-    if (newChat && next == Destination.ask && again && !showingHistory) {
+    if (next == Destination.ask && again && !showingHistory) {
       hub.desk.writing.value = true;
       return;
     }
@@ -1008,7 +1001,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       toggleHistory: showHistory,
       onThread: rememberChat,
       open: openChat,
-      activityButton: displayOf(context).mobile || displayOf(context).narrow
+      activityButton: displayOf(context).narrow
           ? ActivityButton(session, openChat)
           : null,
     ),
@@ -1102,9 +1095,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     final account = AccountBadge(
       widget.reader.name,
       profile,
-      unread: d.mobile ? session.account.unread : null,
+      unread: d.mobile ? session.attention : null,
     );
-    final activity = ActivityButton(session, openChat);
+    final activity = d.mobile
+        ? const SizedBox.shrink()
+        : ActivityButton(session, openChat);
     final body = IndexedStack(
       key: pageStack,
       index: selected.index,

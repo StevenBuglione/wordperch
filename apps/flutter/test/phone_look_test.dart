@@ -1,0 +1,180 @@
+import 'dart:math' as math;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/ui/motion.dart';
+import 'package:wordperch_playground/ui/tokens.dart';
+import 'package:wordperch_playground/ui/tones.dart';
+import 'package:wordperch_playground/ui/typography.dart';
+
+import 'support/page_look.dart';
+import 'support/page_measure.dart';
+import 'support/phone_pages.dart';
+import 'support/phone_tour.dart';
+import 'support/steady_binding.dart';
+
+final _corners = {
+  UiCorner.small,
+  UiCorner.cell,
+  UiCorner.card,
+  UiCorner.lifted,
+  UiCorner.group,
+  UiCorner.menu,
+  UiCorner.sheet,
+  UiCorner.floating,
+};
+
+const _drawnWords = {
+  'lib/reader/focus/word.dart': 'one word fills the page',
+  'lib/reader/focus/chapter_turn.dart': 'the last word of a chapter',
+  'lib/reader/focus/appearance_themes.dart': 'letters that show a size',
+  'lib/reader/page_display.dart': 'letters that show a size',
+  'lib/reader/page_typography.dart': 'words in the size being chosen',
+  'lib/reader/typefaces.dart': 'words in the font being chosen',
+  'lib/reader/lock/password_entry.dart': 'digits as large as their keys',
+  'lib/reader/composer/chips.dart': 'a quotation mark',
+  'lib/reader/primary_bar.dart': 'a letter as large as its circle',
+  'lib/reader/note_list.dart': 'a title on a small cover',
+};
+
+const _drawnCorners = {
+  'lib/reader/artwork.dart': 'a cover',
+  'lib/reader/cover_press.dart': 'a cover',
+  'lib/reader/chats/cover.dart': 'a cover',
+  'lib/reader/cover_wall.dart': 'a cover',
+  'lib/reader/note_list.dart': 'a cover',
+  'lib/reader/search_groups.dart': 'a cover',
+  'lib/reader/music/cover.dart': 'an album cover',
+  'lib/reader/music/rows.dart': 'an album cover',
+  'lib/reader/intelligence/provider_tile.dart': 'an icon',
+  'lib/reader/lock/mark.dart': 'an icon',
+  'lib/reader/market/parts.dart': 'an icon',
+  'lib/reader/activity_page.dart': 'a control Apple draws',
+  'lib/ui/actions.dart': 'a round button',
+};
+
+const _reds = {'ffcf6679', 'ffff453a', 'ffb3261e', 'ffff0000', 'ffc0271f'};
+
+bool _drawn(Map<String, String> places, Look look) =>
+    places.containsKey(look.owner.split(':').first);
+
+Iterable<String> _strays(List<Look> looks) sync* {
+  final sizes = {for (final size in PhoneText.values) size.size};
+  for (final look in looks) {
+    final amount = double.tryParse(look.value.split(' ').first) ?? 0;
+    final wrong = switch (look.kind) {
+      'words' => !sizes.contains(amount) && !_drawn(_drawnWords, look),
+      'corner' => !_corners.contains(amount) && !_drawn(_drawnCorners, look),
+      'ink' || 'fill' => _reds.contains(look.value),
+      _ => false,
+    };
+    if (wrong) {
+      yield '${look.kind} ${look.value} at ${look.owner} “${look.what}”';
+    }
+  }
+  final starts = [
+    for (final look in looks)
+      if (look.kind == 'words' && look.place.left > 0 && look.place.left < 26)
+        look,
+  ];
+  if (starts.isEmpty) return;
+  final first = starts.reduce((a, b) => b.place.left < a.place.left ? b : a);
+  final edge = first.place.left.round();
+  if (edge != UiEdge.page && edge != UiEdge.group) {
+    yield 'words start at $edge at ${first.owner} “${first.what}”';
+  }
+}
+
+void main() {
+  SteadyTestBinding.ensureInitialized();
+  setUpAll(PhoneTour.loadFonts);
+
+  group('Sizes, corners, reds and edges come from the kit', () {
+    for (final page in phonePages) {
+      testWidgets(page.name, (tester) async {
+        await PhoneTour.run(
+          tester,
+          (tour) async {
+            await page.open(tour);
+            final strays = {..._strays(PageLook(tester).found)};
+            final position = PageMeasure(tester).position;
+            for (var i = 0; i < 8 && position != null; i++) {
+              if (!position.maxScrollExtent.isFinite) break;
+              if (position.pixels >= position.maxScrollExtent) break;
+              position.jumpTo(
+                math.min(position.pixels + 600, position.maxScrollExtent),
+              );
+              await tour.settle(3);
+              strays.addAll(_strays(PageLook(tester).found));
+            }
+            expect(strays, isEmpty, reason: strays.join('\n'));
+          },
+          screen: const Size(402, 874),
+          state: page.state,
+          signedOut: page.signedOut,
+          welcomed: page.welcomed,
+          path: page.path,
+          layout: page.layout,
+          replies: page.replies,
+          music: page.sampleMusic,
+        );
+      });
+    }
+  });
+
+  test('A phone moves in one of six lengths', () {
+    for (var ms = UiMotion.phone.first; ms < UiMotion.phone.last; ms++) {
+      expect(UiMotion.phone, contains(phoneMotion(ms)));
+    }
+    expect(phoneMotion(245), 260);
+    expect(phoneMotion(60), 60);
+    expect(phoneMotion(1500), 1500);
+  });
+
+  testWidgets('A tablet keeps its own lengths', (tester) async {
+    for (final (size, length) in [
+      (const Size(402, 874), 260),
+      (const Size(1180, 820), 245),
+    ]) {
+      late Duration found;
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(size: size),
+          child: Builder(
+            builder: (context) {
+              found = motion(context, 245);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      expect(found.inMilliseconds, length);
+    }
+  });
+
+  testWidgets('A book title is as wide on paper as on black', (tester) async {
+    final widths = <double>[];
+    for (final tones in [Tones.phoneDark, Tones.paper]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(size: Size(402, 874)),
+            child: ToneScope(
+              tones,
+              child: Center(child: text('The missing bridge', 28, book: true)),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      widths.add(tester.getSize(find.text('The missing bridge')).width);
+    }
+    expect(widths.first, greaterThan(0));
+    expect(widths.last, widths.first);
+  });
+
+  test('Danger reads as red on black and on paper', () {
+    expect(Tones.phoneDark.danger, isNot(Tones.paper.danger));
+    expect(Tones.contrast.danger, Tones.contrast.ink);
+  });
+}

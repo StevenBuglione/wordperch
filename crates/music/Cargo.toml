@@ -1,6 +1,6 @@
 [package]
 name = "wordperch-music"
-description = "The owner's own music: folders read in place, scanned in the background and streamed, and who may listen."
+description = "Who may listen to each source of background music, and where each reader's music plays."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,11 +15,6 @@ workspace = true
 
 [dependencies]
 rusqlite.workspace = true
-rustix = { version = "1", features = ["fs"] }
-sha2 = "0.11"
-tempfile = "3"
-tokio = { version = "1", features = ["fs", "io-util", "rt", "sync"] }
-wordperch-content = { path = "../content" }
 wordperch-music-api = { path = "../music-api" }
 wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

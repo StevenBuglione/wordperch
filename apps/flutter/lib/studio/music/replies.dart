@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../../data/api.dart';
 import 'art.dart';
+import 'folders.dart';
 import 'sample.dart';
 
 class SampleMusic {
@@ -12,7 +13,7 @@ class SampleMusic {
   final String? step;
   final bool owner;
 
-  static const files = 'server', speakers = 'sample-speakers';
+  static const files = SampleMusicFolders.plugin, speakers = 'sample-speakers';
   static final _covers = <String, Future<Uint8List>>{};
   static final _tone = Uint8List(4096);
 
@@ -35,31 +36,8 @@ class SampleMusic {
   late String? _place = _elsewhere ? 'kitchen' : null;
   late bool _playing = _place != null && step != 'gone';
   int _volume = 42;
-  late final _folders = <Json>[
-    if (step != 'none') ...[
-      _folder('Albums', tracks: 1284),
-      _folder('Old drive', failure: 'music_folder_missing'),
-      _folder('Piano', tracks: 212, waiting: 428),
-    ],
-  ];
+  late final _folders = SampleMusicFolders(chosen: step != 'none');
   Set<String> _readers = {'u', 'mae', 'jory'};
-
-  static Json _folder(
-    String name, {
-    int tracks = 0,
-    int waiting = 0,
-    String? failure,
-  }) => {
-    'id': name,
-    'directory': name,
-    'tracks': tracks,
-    'playlists': 0,
-    'unplayable': 0,
-    'waiting': waiting,
-    'skipped': 0,
-    'scannedAt': 1,
-    'failure': ?failure,
-  };
 
   Json _choice(String id) {
     final item = _item(id)!;
@@ -216,11 +194,14 @@ class SampleMusic {
   };
 
   Json get _admin => {
-    'reachable': true,
-    'folders': _folders,
-    'available': ['Audiobooks', 'Radio recordings', 'Sound effects'],
     'sources': [
-      {'id': files, 'name': 'Your music', 'readers': _readers.toList()},
+      if (step != 'noPlugin')
+        {
+          'id': files,
+          'name': 'Music files',
+          'readers': _readers.toList(),
+          'folders': _folders.given,
+        },
     ],
   };
 
@@ -250,17 +231,11 @@ class SampleMusic {
         ],
       });
     }
+    if (_folders.reply(request.method, path, body) case final given?) {
+      return _json(given);
+    }
     if (path.startsWith('admin/music')) {
-      if (request.method == 'POST' && body['directory'] is String) {
-        _folders.add({
-          ..._folder(body['directory'] as String),
-          'scannedAt': null,
-        });
-      } else if (request.method == 'DELETE') {
-        _folders.removeWhere(
-          (folder) => folder['id'] == Uri.decodeComponent(parts.last),
-        );
-      } else if (body['readers'] case final List<dynamic> readers) {
+      if (body['readers'] case final List<dynamic> readers) {
         _readers = readers.cast<String>().toSet();
       }
       return _json(_admin);

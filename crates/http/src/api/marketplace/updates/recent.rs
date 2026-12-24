@@ -1,10 +1,13 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use wordperch_agents::host::AgentHost;
 use wordperch_agents::images::{ImageReport, ProgramImages};
 use wordperch_contract::types::{PluginChange, PluginChangeHow, PluginUpdateKind};
 use wordperch_plugins_api::market::{Changed, Decision, Market as _};
 
+use super::rows::Row;
+use super::run;
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
@@ -141,7 +144,8 @@ pub(in crate::api::marketplace) async fn back<S: Services>(
     let event = newest
         .filter(|event| asked(event) && event.parts.iter().all(|part| part.can_go_back))
         .ok_or_else(nothing_before)?;
-    let program = event.part(PluginUpdateKind::Program);
+    let alone = |program: &&PluginChange| !programs.host.recipes.brought_by_a_plugin(&program.id);
+    let program = event.part(PluginUpdateKind::Program).filter(alone);
     if let Some(program) = program {
         turn_round(&programs, &program.id).await?;
     }
@@ -153,7 +157,28 @@ pub(in crate::api::marketplace) async fn back<S: Services>(
         }
         return Err(refused(why));
     }
+    if let Some(plugin) = event.part(PluginUpdateKind::Plugin) {
+        mend(api, plugins, programs.host, plugin)?;
+    }
     program.map_or(Ok(()), |program| went_back(plugins, program))
+}
+
+fn mend<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins<S>,
+    host: Arc<AgentHost>,
+    left: &PluginChange,
+) -> Result<(), Stop> {
+    let connectors = plugins.market.connectors().map_err(refused)?;
+    let connector = connectors.into_iter().find(|connector| connector.plugin == left.id);
+    let Some(program) = connector.map(|connector| connector.program) else {
+        return Ok(());
+    };
+    if host.images.outlived_its_plugin(&program) {
+        let row = Row::going_back(left, program.clone());
+        run::after_going_back(api, host, &row, program);
+    }
+    Ok(())
 }
 
 async fn turn_round(programs: &Programs, program: &str) -> Result<(), Stop> {

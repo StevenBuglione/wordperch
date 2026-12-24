@@ -86,7 +86,7 @@ class _RoundEndState extends State<RoundEnd> {
               header: true,
               child: text(
                 summary,
-                inBook ? 31 : 26,
+                inBook ? 31 : onPhone(context, 22, 26),
                 book: inBook,
                 bold: true,
                 align: TextAlign.center,
@@ -103,7 +103,7 @@ class _RoundEndState extends State<RoundEnd> {
                     fit: BoxFit.scaleDown,
                     child: text(
                       score,
-                      inBook ? 30 : 22,
+                      inBook ? 30 : onPhone(context, 20, 22),
                       book: inBook,
                       weight: FontWeight.w600,
                     ),
@@ -122,7 +122,12 @@ class _RoundEndState extends State<RoundEnd> {
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child: text(score, tv ? 56 : 38, book: true),
+                    child: text(
+                      score,
+                      tv ? 56 : 38,
+                      phone: PhoneText.page,
+                      book: true,
+                    ),
                   ),
                 ),
               ],
@@ -163,7 +168,12 @@ class _RoundEndState extends State<RoundEnd> {
           ),
           if (recent.length > 1) ...[
             gap(20),
-            text(context.words.studyRecentRounds, tv ? 24 : 16, color: muted),
+            text(
+              context.words.studyRecentRounds,
+              tv ? 24 : 16,
+              color: muted,
+              phone: PhoneText.second,
+            ),
             gap(6),
             text(
               recent.take(5).toList().reversed.join('   ·   '),
@@ -176,9 +186,19 @@ class _RoundEndState extends State<RoundEnd> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (missed.isEmpty)
-            text(context.words.studyQuizAllCorrect, tv ? 34 : 24, book: true)
+            text(
+              context.words.studyQuizAllCorrect,
+              tv ? 34 : 24,
+              book: true,
+              phone: PhoneText.heading,
+            )
           else ...[
-            text(context.words.studyReview, tv ? 28 : 19, bold: true),
+            text(
+              context.words.studyReview,
+              tv ? 28 : 19,
+              bold: true,
+              phone: PhoneText.body,
+            ),
             for (final q in missed) ...[
               gap(14),
               text(
@@ -186,7 +206,7 @@ class _RoundEndState extends State<RoundEnd> {
                 tv
                     ? 26
                     : phone
-                    ? 22
+                    ? 20
                     : 18,
                 book: true,
                 height: 1.38,

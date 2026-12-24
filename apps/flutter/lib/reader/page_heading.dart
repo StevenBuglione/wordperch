@@ -68,6 +68,7 @@ class PageHeading extends StatelessWidget {
                       : d.w < 1100
                       ? 25
                       : 30,
+                  phone: d.short || slim ? PhoneText.body : PhoneText.heading,
                   bold: true,
                   color: foreground,
                   lines: d.short || slim || r.focus && !stacked ? 1 : 2,
@@ -141,7 +142,16 @@ class _PageLabel extends StatelessWidget {
     children: [
       if (centered && detail != null)
         SizedBox(height: MediaQuery.textScalerOf(context).scale(13) * 1.26),
-      Flexible(child: text(title, 16, bold: true, color: ink, lines: 1)),
+      Flexible(
+        child: text(
+          title,
+          16,
+          bold: true,
+          color: ink,
+          lines: 1,
+          phone: PhoneText.body,
+        ),
+      ),
       if (detail case final value?)
         Flexible(
           child: text(value, 13, color: ink.withValues(alpha: .73), lines: 1),
@@ -191,6 +201,7 @@ class TvPageHeading extends StatelessWidget {
               align: TextAlign.center,
               color: ink.withValues(alpha: .94),
               lines: 1,
+              phone: PhoneText.heading,
             ),
           ),
           Expanded(
@@ -203,6 +214,7 @@ class TvPageHeading extends StatelessWidget {
                 align: TextAlign.end,
                 color: ink.withValues(alpha: .72),
                 lines: 2,
+                phone: PhoneText.heading,
               ),
             ),
           ),

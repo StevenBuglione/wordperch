@@ -76,6 +76,7 @@ class ListeningGuide extends StatelessWidget {
                     bold: true,
                     lines: 1,
                     align: TextAlign.center,
+                    phone: PhoneText.body,
                   ),
                 ),
                 if (height >= 280)

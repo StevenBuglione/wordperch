@@ -62,7 +62,12 @@ class _ExportHighlights extends State<ExportHighlights> {
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      text(context.words.notesHighlightsExportLabel, 23, bold: true),
+      text(
+        context.words.notesHighlightsExportLabel,
+        23,
+        bold: true,
+        phone: PhoneText.heading,
+      ),
       gap(12),
       Text(
         '${widget.count} ${widget.filter.query.isEmpty ? '' : 'matching '}${widget.count == 1 ? 'highlight' : 'highlights'}',

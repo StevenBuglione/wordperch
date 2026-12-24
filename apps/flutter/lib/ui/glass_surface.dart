@@ -2,7 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
 import 'adaptive.dart';
+import 'glass_look.dart';
 import 'glass_pane.dart';
+import 'ground.dart';
+import 'ground_sheet.dart';
 import 'tones.dart';
 
 export 'glass_pane.dart' show GlassGroup;
@@ -22,7 +25,7 @@ class GlassSurface extends StatefulWidget {
 
   static Color quiet(BuildContext context, Color usual) =>
       displayOf(context).mobile && Tones.of(context) == Tones.paper
-      ? const Color(0xff403b35)
+      ? quietOnPaper
       : usual;
   static Color selection(BuildContext context) => switch (Tones.of(context)) {
     Tones.paper => const Color(0xff0057a8),
@@ -36,6 +39,7 @@ class GlassSurface extends StatefulWidget {
 
 class _GlassSurfaceState extends State<GlassSurface> {
   final _light = ValueNotifier<GlassTouch?>(null);
+  ValueNotifier<bool>? _pale;
   int? _pointer;
 
   void _end(PointerEvent event) {
@@ -48,6 +52,7 @@ class _GlassSurfaceState extends State<GlassSurface> {
   void dispose() {
     _pointer = null;
     _light.dispose();
+    _pale?.dispose();
     super.dispose();
   }
 
@@ -77,15 +82,18 @@ class _GlassSurfaceState extends State<GlassSurface> {
     }
     final amount = GlassFade._of(context);
     final still = MediaQuery.disableAnimationsOf(context);
+    final look = GlassLook.of(context);
+    final pale = _pale ??= ValueNotifier(look.pale);
     Widget inside = ClipRSuperellipse(
       borderRadius: corners,
-      child: widget.child,
+      child: look.turns ? GlassInk(pale, child: widget.child) : widget.child,
     );
     if (amount < 1) inside = Opacity(opacity: amount, child: inside);
     return GlassPane(
       shapes: (size) => [GlassShape(Offset.zero & size, radius)],
       presence: () => amount,
       touch: _light,
+      inks: [pale],
       child: OnGlass(
         child: Listener(
           behavior: HitTestBehavior.translucent,
@@ -107,6 +115,85 @@ class _GlassSurfaceState extends State<GlassSurface> {
       ),
     );
   }
+}
+
+class GlassInk extends StatelessWidget {
+  const GlassInk(this.pale, {required this.child, super.key});
+  final ValueNotifier<bool> pale;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final around = Tones.of(context);
+    return Groundless(
+      child: ValueListenableBuilder(
+        valueListenable: pale,
+        child: child,
+        builder: (context, pale, child) {
+          final tones = around.onGlass(pale: pale);
+          return ToneScope(
+            tones,
+            around: around,
+            child: IconTheme.merge(
+              data: tones == around
+                  ? const IconThemeData()
+                  : IconThemeData(color: tones.ink),
+              child: child!,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class VeilInk extends StatefulWidget {
+  const VeilInk({required this.child, super.key});
+  final Widget child;
+
+  @override
+  State<VeilInk> createState() => _VeilInkState();
+}
+
+class _VeilInkState extends State<VeilInk> implements GroundWatcher {
+  GroundView? _view;
+  ValueNotifier<bool>? _pale;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _view?.remove(this);
+    _view = GroundSheet.of(context)?..add(this);
+  }
+
+  @override
+  void dispose() {
+    _view?.remove(this);
+    _pale?.dispose();
+    super.dispose();
+  }
+
+  @override
+  void look(GroundView view, Duration now) {
+    final box = context.findRenderObject(), sheet = view.box;
+    if (sheet == null || box is! RenderBox || !box.attached || !box.hasSize) {
+      return;
+    }
+    final spot = MatrixUtils.transformPoint(
+      box.getTransformTo(sheet),
+      box.size.center(Offset.zero),
+    );
+    final light = view.lightAt<Veil>(spot);
+    _pale?.value = light == null
+        ? Tones.of(context) == Tones.paper
+        : light > .5;
+  }
+
+  @override
+  Widget build(BuildContext context) => GlassInk(
+    _pale ??= ValueNotifier(Tones.of(context) == Tones.paper),
+    child: widget.child,
+  );
 }
 
 class GlassFade extends InheritedWidget {

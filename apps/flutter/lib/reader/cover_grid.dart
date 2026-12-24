@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/browse_layout.dart';
+import '../ui/ground.dart';
 import 'artwork.dart';
 import 'collection_chrome.dart';
 import 'components.dart';
@@ -20,6 +21,19 @@ double libraryInset(BuildContext context) {
   return d.discoveryEdge;
 }
 
+class LibraryGround extends StatelessWidget {
+  const LibraryGround(this.child, {super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => displayOf(context).mobile
+      ? ToneGround(
+          Tones.of(context).navigationCanvas,
+          child: Material(type: MaterialType.transparency, child: child),
+        )
+      : child;
+}
+
 Future<void> showBookGrid(BuildContext context, String title, CoverGrid grid) =>
     showPage<void>(
       context,
@@ -27,13 +41,15 @@ Future<void> showBookGrid(BuildContext context, String title, CoverGrid grid) =>
         context,
         Subpage.flowing(
           title,
-          (context) => CustomScrollView(
-            slivers: [
-              const SliverToBoxAdapter(child: HeadingRoom()),
-              const SliverToBoxAdapter(child: SizedBox(height: 16)),
-              grid,
-              const SliverToBoxAdapter(child: CollectionClearance()),
-            ],
+          (context) => LibraryGround(
+            CustomScrollView(
+              slivers: [
+                const SliverToBoxAdapter(child: HeadingRoom()),
+                const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                grid,
+                const SliverToBoxAdapter(child: CollectionClearance()),
+              ],
+            ),
           ),
         ),
       ),
@@ -166,7 +182,7 @@ class _LibraryTile extends StatelessWidget {
                 ? 21
                 : displayOf(context).panelLayout
                 ? 16
-                : 14,
+                : onPhone(context, 13, 14),
             lines: 1,
             color: muted,
           ),

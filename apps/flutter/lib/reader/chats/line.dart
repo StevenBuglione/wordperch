@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/pane_stack.dart';
 import '../../ui/shimmer.dart';
 import '../../ui/wp_glyph.dart';
@@ -85,7 +86,7 @@ class ChatLine extends StatelessWidget {
     if (chat.draft case final draft?)
       '${context.words.aiChatsDraft}, $draft'
     else
-      ?chat.said,
+      ?chatSaid(context, chat),
     if (chat.books.isNotEmpty) bookLine(context, chat.books),
     chatTime(context, chat.at, now),
   ].join(', ');
@@ -99,28 +100,45 @@ class ChatLine extends StatelessWidget {
       color: muted,
       tracking: -.05,
       lines: 1,
+      phone: PhoneText.note,
     );
     final said = chat.live
-        ? Shimmer(text(context.words.aiChatsWriting, 16, lines: 1))
+        ? Shimmer(
+            text(
+              context.words.aiChatsWriting,
+              16,
+              lines: 1,
+              phone: PhoneText.body,
+            ),
+          )
         : chat.draft != null && chat.found == null
         ? DraftWords(
             chat.draft!,
-            size: leading
-                ? 18
-                : snug
-                ? 16
-                : 16.5,
+            size: onPhone(
+              context,
+              17,
+              leading
+                  ? 18
+                  : snug
+                  ? 16
+                  : 16.5,
+            ),
             lines: lines,
             book: true,
           )
         : FoundWords(
-            chat.found ?? gist(chat.said ?? '', limit: leading ? 78 : 96),
+            chat.found ??
+                gist(chatSaid(context, chat) ?? '', limit: leading ? 78 : 96),
             words,
-            size: leading
-                ? 18
-                : snug
-                ? 16
-                : 16.5,
+            size: onPhone(
+              context,
+              17,
+              leading
+                  ? 18
+                  : snug
+                  ? 16
+                  : 16.5,
+            ),
             lines: lines,
           );
     return Column(
@@ -275,7 +293,12 @@ class PinnedLine extends StatelessWidget {
         ),
         if (chat.draft != null) ...[
           gap(8),
-          text(context.words.aiChatsDraft, 14, color: tone.accent),
+          text(
+            context.words.aiChatsDraft,
+            14,
+            color: tone.accent,
+            phone: PhoneText.second,
+          ),
         ],
       ],
     );

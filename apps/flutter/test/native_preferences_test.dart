@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
+import 'package:wordperch_playground/data/task_feed.dart';
 
 void main() {
   for (final path in [
@@ -37,6 +38,7 @@ void main() {
           series: 'book:book-id',
           read: read,
         );
+        expect(permitted.hasMatch(SeenActivity.key), isTrue);
         expect(unsupported, isEmpty);
         for (final key in [
           'session.cookies',

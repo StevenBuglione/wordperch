@@ -16,6 +16,14 @@ use crate::api::Api;
 const AI: &str = "intelligence";
 
 pub(in crate::api) async fn adopt<S: Services>(api: &Arc<Api<S>>, market: &S::PluginMarket) {
+    match market.adopt_waiting().await {
+        Ok(adopted) if adopted.is_empty() => {}
+        Ok(adopted) => tracing::info!(?adopted, "parts of the server already in use are now installed plugins"),
+        Err(why) => tracing::warn!(
+            ?why,
+            "a part of the server in use could not become a plugin; trying again next start"
+        ),
+    }
     let programs = in_use(api).await;
     take_over::<S>(market, &programs).await;
 }

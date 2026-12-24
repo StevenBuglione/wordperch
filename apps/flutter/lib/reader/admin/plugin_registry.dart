@@ -9,6 +9,7 @@ String describe(String value) => switch (value) {
   'library:read' => 'Read the library catalog',
   'storage' => 'Keep its own data on this server',
   'text:read' => 'Read book text',
+  'folders:read' => 'Read files in the folders you choose',
   'network:service' => 'Connect to the address you enter',
   _ when value.startsWith('network:') => 'Connect to ${value.substring(8)}',
   _ => value,
@@ -195,7 +196,12 @@ class _RegistryState extends State<_Registry> {
           children: [
             for (final entry in items(value, 'plugins'))
               panel([
-                text('${entry['name']} · ${entry['version']}', 16, bold: true),
+                text(
+                  '${entry['name']} · ${entry['version']}',
+                  16,
+                  bold: true,
+                  phone: PhoneText.body,
+                ),
                 Text('${entry['publisher']} · ${entry['description'] ?? ""}'),
                 permissions(context, entry),
                 if (entry['problem'] case final String issue) Text(issue),

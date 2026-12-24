@@ -14,11 +14,23 @@ class RidingTitles extends StatefulWidget {
 
 class _RidingTitlesState extends State<RidingTitles> {
   final offset = ValueNotifier<double>(0);
-  final large = <BuildContext>{};
+  final large = LargeTitles();
+  final laidOut = ValueNotifier<int>(0);
+  var _asked = false;
+
+  void _lookAgain() {
+    if (_asked) return;
+    _asked = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _asked = false;
+      if (mounted) laidOut.value++;
+    });
+  }
 
   bool _follow(ScrollMetrics metrics, int depth) {
     if (depth == 0 && metrics.axis == Axis.vertical) {
       offset.value = hiddenAbove(metrics);
+      _lookAgain();
     }
     return false;
   }
@@ -26,6 +38,7 @@ class _RidingTitlesState extends State<RidingTitles> {
   @override
   void dispose() {
     offset.dispose();
+    laidOut.dispose();
     super.dispose();
   }
 
@@ -35,15 +48,16 @@ class _RidingTitlesState extends State<RidingTitles> {
         onNotification: (note) => _follow(note.metrics, note.depth),
         child: NotificationListener<ScrollUpdateNotification>(
           onNotification: (note) => _follow(note.metrics, note.depth),
-          child: _Ride(offset, large, child: widget.child),
+          child: _Ride(offset, laidOut, large, child: widget.child),
         ),
       );
 }
 
 class _Ride extends InheritedWidget {
-  const _Ride(this.offset, this.large, {required super.child});
+  const _Ride(this.offset, this.laidOut, this.large, {required super.child});
   final ValueNotifier<double> offset;
-  final Set<BuildContext> large;
+  final ValueNotifier<int> laidOut;
+  final LargeTitles large;
 
   @override
   bool updateShouldNotify(_Ride old) =>
@@ -132,7 +146,7 @@ class SettledTitle extends StatelessWidget {
         return IgnorePointer(
           child: ExcludeSemantics(
             excluding: shown < 1,
-            child: GlassFade(shown, child: child!),
+            child: Opacity(opacity: shown, child: child),
           ),
         );
       },
@@ -140,44 +154,16 @@ class SettledTitle extends StatelessWidget {
   }
 }
 
-class StayingTitle extends StatelessWidget {
-  const StayingTitle(this.child, {this.leaving, super.key});
-  final Widget child;
-  final Animation<double>? leaving;
+class LargeTitles {
+  final here = <BuildContext>{};
+  bool metBefore = false;
 
-  static const _around = 14.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final ride = context.dependOnInheritedWidgetOfExactType<_Ride>();
-    if (ride == null) return child;
-    return Center(
-      heightFactor: 1,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            left: -_around,
-            right: -_around,
-            top: -10,
-            bottom: -10,
-            child: IgnorePointer(
-              child: ListenableBuilder(
-                listenable: Listenable.merge([ride.offset, leaving]),
-                child: const GlassSurface(child: SizedBox.expand()),
-                builder: (context, child) => GlassFade(
-                  (ride.offset.value / 16).clamp(0.0, 1.0) *
-                      (1 - (leaving?.value ?? 0)),
-                  child: child!,
-                ),
-              ),
-            ),
-          ),
-          child,
-        ],
-      ),
-    );
+  void arrive(BuildContext title) {
+    here.add(title);
+    metBefore = true;
   }
+
+  void leave(BuildContext title) => here.remove(title);
 }
 
 class LargeTitle extends StatefulWidget {
@@ -189,19 +175,19 @@ class LargeTitle extends StatefulWidget {
 }
 
 class _LargeTitleState extends State<LargeTitle> {
-  Set<BuildContext>? _large;
+  LargeTitles? _large;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _large?.remove(context);
+    _large?.leave(context);
     _large = context.dependOnInheritedWidgetOfExactType<_Ride>()?.large
-      ?..add(context);
+      ?..arrive(context);
   }
 
   @override
   void dispose() {
-    _large?.remove(context);
+    _large?.leave(context);
     super.dispose();
   }
 
@@ -254,13 +240,14 @@ class ArrivingTitle extends StatelessWidget {
   final double under;
 
   bool _passed(_Ride ride) {
-    for (final title in ride.large) {
+    if (ride.offset.value <= 0) return false;
+    for (final title in ride.large.here) {
       final box = title.findRenderObject();
       if (box is! RenderBox || !box.attached || !box.hasSize) continue;
       final bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
-      return ride.offset.value > 0 && bottom < under;
+      return bottom < under;
     }
-    return false;
+    return ride.large.metBefore;
   }
 
   @override
@@ -268,7 +255,7 @@ class ArrivingTitle extends StatelessWidget {
     final ride = context.dependOnInheritedWidgetOfExactType<_Ride>();
     if (ride == null) return const SizedBox.shrink();
     return ValueListenableBuilder(
-      valueListenable: ride.offset,
+      valueListenable: ride.laidOut,
       child: child,
       builder: (context, _, child) {
         final passed = _passed(ride);
@@ -279,7 +266,8 @@ class ArrivingTitle extends StatelessWidget {
               tween: Tween(end: passed ? 1 : 0),
               duration: motion(context, 180),
               child: child,
-              builder: (_, shown, child) => GlassFade(shown, child: child!),
+              builder: (_, shown, child) =>
+                  Opacity(opacity: shown, child: child),
             ),
           ),
         );

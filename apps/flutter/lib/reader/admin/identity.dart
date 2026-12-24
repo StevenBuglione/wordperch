@@ -226,17 +226,19 @@ class _GroupsState extends State<_Groups> {
                 context.words.clientPendingGroups,
                 16,
                 color: Tones.of(context).secondary,
+                phone: PhoneText.second,
               ),
             ),
           ),
         for (final g in rows)
           if (removed.contains(g))
             panel([
-              text(g['group'] as String, 18, bold: true),
+              text(g['group'] as String, 18, bold: true, phone: PhoneText.body),
               text(
                 context.words.clientPendingRemoval,
                 16,
                 color: Tones.of(context).secondary,
+                phone: PhoneText.second,
               ),
               TextButton(
                 onPressed: () => setState(() {

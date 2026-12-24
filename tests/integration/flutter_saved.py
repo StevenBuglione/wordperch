@@ -8,6 +8,9 @@ from flutter_reader import accessible, button, click, open_reader, reading_serve
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 SAVED = "JSON.parse(localStorage.getItem('wordperch.saved.books'))?.[0]"
+# How many entries the report that couldn't be sent holds.
+KEPT = """() => Object.keys(localStorage).filter(k => k.startsWith("wordperch.diagnostics."))
+  .map(k => JSON.parse(localStorage.getItem(k))).find(r => r.batch)?.inBatch ?? 0"""
 
 
 def verify_auto(browser):
@@ -54,6 +57,7 @@ def verify(browser, comic=False):
             page.wait_for_function("() => navigator.serviceWorker?.controller != null")
             page.context.set_offline(True)
             page.reload()
+            assert page.evaluate(KEPT) > 0, "The report the reload cut off was lost."
             accessible(page)
             expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
             page.get_by_role("button", name=re.compile("The Lantern")).first.click()

@@ -116,6 +116,7 @@ class WorkspaceFrame extends StatelessWidget {
                       32,
                       bold: true,
                       tracking: -.8,
+                      phone: PhoneText.title,
                     ),
                   ),
                   activity,

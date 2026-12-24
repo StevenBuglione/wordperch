@@ -25,8 +25,7 @@ void main() {
       },
     );
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
-      await tester.tap(find.text('Library').hitTestable().first);
-      await tour.settle();
+      await tour.steps(['Library', 'Books']);
       Rect glass() {
         final found = find.byType(GrowingGlass);
         final shape = tester.widget<GrowingGlass>(found).shape;
@@ -35,7 +34,10 @@ void main() {
         ).outerRect.shift(tester.getTopLeft(found));
       }
 
-      final button = find.bySemanticsLabel(RegExp('Sort')).hitTestable().first;
+      final button = find
+          .bySemanticsLabel(RegExp('^More filters'))
+          .hitTestable()
+          .first;
       taps.clear();
       await tester.tap(button);
       await tester.pump();
@@ -54,7 +56,10 @@ void main() {
       await tour.settle();
       final open = glass();
       expect(open.width, greaterThan(from.width));
-      expect(open.height, inInclusiveRange(120, 260));
+      final first = tester.getRect(find.text('All').hitTestable().last);
+      final last = tester.getRect(find.text('Author').hitTestable().last);
+      expect(first.top - open.top, inInclusiveRange(8, 40));
+      expect(open.bottom - last.bottom, inInclusiveRange(8, 40));
       expect(taps, ['HapticFeedbackType.lightImpact']);
       await tester.tap(find.text('Title').hitTestable());
       await tour.settle();

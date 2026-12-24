@@ -127,7 +127,14 @@ class StudyHeading extends StatelessWidget {
         Expanded(
           child: Semantics(
             header: true,
-            child: text(title, 31, book: true, tracking: -.6, bold: true),
+            child: text(
+              title,
+              31,
+              book: true,
+              tracking: -.6,
+              bold: true,
+              phone: PhoneText.title,
+            ),
           ),
         ),
         if (trailing != null)

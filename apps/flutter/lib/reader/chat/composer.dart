@@ -2,13 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
-import '../../ui/phone_composer.dart';
 import '../../ui/wp_glyph.dart';
 import '../ask_controller.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../speech_prompt.dart';
-import 'phone_input.dart';
 
 String chatPrompt(AskController m) {
   if (m.messages.isNotEmpty) return 'Ask a follow-up';
@@ -30,16 +28,13 @@ class ChatComposer extends StatefulWidget {
     required this.models,
     required this.send,
     this.pick,
-    this.talk,
-    this.cover,
     this.modelInHeader = false,
     this.phoneAsk = false,
     super.key,
   });
   final AskController controller;
   final VoidCallback models, send;
-  final VoidCallback? pick, talk;
-  final Widget? cover;
+  final VoidCallback? pick;
   final bool modelInHeader, phoneAsk;
   @override
   State<ChatComposer> createState() => _ChatComposerState();
@@ -48,7 +43,6 @@ class ChatComposer extends StatefulWidget {
 class _ChatComposerState extends State<ChatComposer> {
   bool editing = false;
   AskController get chat => widget.controller;
-  final _editor = GlobalKey();
 
   void hear(String words) {
     if (chat.busy || chat.responding) return;
@@ -61,49 +55,16 @@ class _ChatComposerState extends State<ChatComposer> {
     );
   }
 
-  String prompt({required bool phone}) {
+  String get prompt {
     if (chat.messages.isEmpty && chat.selection != null) {
       return context.words.aiPlaceholderExplain;
     }
-    if (!widget.modelInHeader && !phone || chat.messages.isNotEmpty) {
+    if (!widget.modelInHeader || chat.messages.isNotEmpty) {
       return chatPrompt(chat);
     }
     return chat.bookContext == null
         ? 'Ask anything'
         : context.words.studyAskAboutThisBook;
-  }
-
-  Widget phoneField() {
-    final hint = prompt(phone: true);
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.enter, meta: true):
-            widget.send,
-        const SingleActivator(LogicalKeyboardKey.enter, control: true):
-            widget.send,
-        const SingleActivator(LogicalKeyboardKey.escape): () =>
-            FocusManager.instance.primaryFocus?.unfocus(),
-      },
-      child: Semantics(
-        label: hint,
-        child: TextField(
-          key: _editor,
-          controller: chat.draft,
-          readOnly: chat.busy,
-          minLines: 1,
-          maxLines: 6,
-          style: type(17, color: Tones.of(context).ink, optical: true),
-          onChanged: changed,
-          textCapitalization: TextCapitalization.sentences,
-          keyboardType: TextInputType.multiline,
-          textInputAction: returnAddsLine
-              ? TextInputAction.newline
-              : TextInputAction.send,
-          onSubmitted: (_) => widget.send(),
-          decoration: composerInput(context, hint),
-        ),
-      ),
-    );
   }
 
   void changed(String s) {
@@ -114,7 +75,7 @@ class _ChatComposerState extends State<ChatComposer> {
   }
 
   Widget field(bool tv, bool short) {
-    final hint = prompt(phone: false);
+    final hint = prompt;
     if (tv && !editing) {
       return ValueListenableBuilder(
         valueListenable: chat.draft,
@@ -224,7 +185,9 @@ class _ChatComposerState extends State<ChatComposer> {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Flexible(child: text(label, tv ? 24 : 14, lines: 1)),
+        Flexible(
+          child: text(label, tv ? 24 : 14, lines: 1, phone: PhoneText.note),
+        ),
         if (!tv || widget.pick != null)
           IconButton(
             tooltip: 'Don’t include $label',
@@ -242,18 +205,6 @@ class _ChatComposerState extends State<ChatComposer> {
   Widget build(BuildContext context) {
     final display = displayOf(context);
     final tv = display.couch;
-    if (display.mobile) {
-      return PhoneChatInput(
-        chat,
-        field: phoneField(),
-        models: widget.models,
-        send: widget.send,
-        hear: hear,
-        pick: widget.pick,
-        talk: widget.talk,
-        cover: widget.cover,
-      );
-    }
     final label = chat.bookContext?['label'] as String?;
     final send = chat.responding
         ? circle(
@@ -437,7 +388,7 @@ class ChatModel extends StatelessWidget {
             tv
                 ? 26
                 : quiet
-                ? 14
+                ? onPhone(context, 13, 14)
                 : 15,
             color: quiet ? Tones.of(context).secondary : white,
             lines: 1,

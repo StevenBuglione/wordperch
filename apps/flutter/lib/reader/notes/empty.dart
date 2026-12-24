@@ -101,7 +101,12 @@ class EmptyNotebook extends StatelessWidget {
                     ],
                   ),
                 ),
-              text(w.notesEmptyTitle, tv ? 44 : 29, book: true),
+              text(
+                w.notesEmptyTitle,
+                tv ? 44 : 29,
+                book: true,
+                phone: PhoneText.title,
+              ),
               ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: tv ? 760 : 374),
                 child: text(
@@ -110,6 +115,7 @@ class EmptyNotebook extends StatelessWidget {
                   color: muted,
                   height: 1.45,
                   align: TextAlign.center,
+                  phone: PhoneText.second,
                 ),
               ),
               if (create != null)

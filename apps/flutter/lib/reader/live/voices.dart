@@ -11,6 +11,7 @@ import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../voice/sampler.dart';
 import '../voice/voice_choice.dart';
+import 'agreement.dart';
 import 'talk.dart';
 
 typedef VoicesFeel = void Function(double level, {required bool waiting});
@@ -21,8 +22,10 @@ class LiveVoices extends StatefulWidget {
     required this.above,
     required this.feel,
     required this.start,
+    required this.agree,
     super.key,
   });
+  final ValueChanged<VoiceAgentInfo> agree;
   final LiveTalk talk;
   final double above;
   final VoicesFeel feel;
@@ -42,7 +45,6 @@ class LiveVoicesState extends State<LiveVoices> {
   late PageController pages = _controller();
   late final sampler = VoiceSampler(desk, widget.talk.sound!.samples);
   Timer? settling, listening, pulse;
-  final clock = Stopwatch()..start();
 
   List<SpeechVoice> get voices => agent?.voices ?? const [];
   bool get asks => agent?.allowed == false;
@@ -58,10 +60,19 @@ class LiveVoicesState extends State<LiveVoices> {
   void initState() {
     super.initState();
     sampler.addListener(_sampled);
+    _try();
+  }
+
+  void _try() {
+    final now = agent;
+    widget.talk.trying = now == null || voices.isEmpty
+        ? null
+        : (now, voices[page].id);
   }
 
   @override
   void dispose() {
+    widget.talk.trying = null;
     settling?.cancel();
     listening?.cancel();
     pulse?.cancel();
@@ -77,13 +88,10 @@ class LiveVoicesState extends State<LiveVoices> {
     final waiting = sampler.loading != null;
     widget.feel(0, waiting: waiting);
     if (sampler.playing == null) return;
-    pulse = Timer.periodic(const Duration(milliseconds: 33), (_) {
-      final at = clock.elapsedMilliseconds / 1000;
-      widget.feel(
-        .3 + .3 * math.sin(at * 9).abs() + .25 * math.sin(at * 3.1).abs(),
-        waiting: false,
-      );
-    });
+    pulse = Timer.periodic(
+      const Duration(milliseconds: 33),
+      (_) => widget.feel(math.max(sampler.level, .01), waiting: false),
+    );
   }
 
   void _hear() {
@@ -115,6 +123,7 @@ class LiveVoicesState extends State<LiveVoices> {
   void _arrived(int next) {
     Haptics.select();
     setState(() => page = next);
+    _try();
     _want();
     settling?.cancel();
     listening?.cancel();
@@ -132,6 +141,10 @@ class LiveVoicesState extends State<LiveVoices> {
   }
 
   void _switch(VoiceAgentInfo next) {
+    if (next.turnOn != null || next.question == true) {
+      sampler.stop();
+      return widget.agree(next);
+    }
     if (next.connectable) return unawaited(widget.talk.signIn());
     if (next.id == agent?.id || next.problem != null) return;
     Haptics.select();
@@ -144,6 +157,7 @@ class LiveVoicesState extends State<LiveVoices> {
       page = _of(next.voice);
       pages = _controller();
     });
+    _try();
     WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
     _want();
     unawaited(choice.save());
@@ -168,6 +182,7 @@ class LiveVoicesState extends State<LiveVoices> {
                       weight: FontWeight.w700,
                       tracking: -.9,
                       lines: 1,
+                      phone: PhoneText.page,
                     ),
                   ),
                 )
@@ -210,6 +225,7 @@ class LiveVoicesState extends State<LiveVoices> {
                       14.5,
                       color: tone.coverCaption,
                       height: 1.3,
+                      phone: PhoneText.second,
                     ),
                   ),
               ],
@@ -219,26 +235,9 @@ class LiveVoicesState extends State<LiveVoices> {
         if (asks || widget.talk.asking)
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 14, 24, 4),
-            child: Press(
+            child: LiveAction(
               context.words.composerStartTalking,
               () => unawaited(_begin()),
-              Container(
-                constraints: const BoxConstraints(minHeight: 54),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: tone.ink,
-                  borderRadius: BorderRadius.circular(27),
-                ),
-                child: text(
-                  context.words.composerStartTalking,
-                  18,
-                  weight: FontWeight.w600,
-                  color: tone == Tones.paper
-                      ? Colors.white
-                      : const Color(0xff101012),
-                ),
-              ),
-              grow: false,
             ),
           ),
         gap(8),
@@ -329,6 +328,7 @@ class LiveVoicesState extends State<LiveVoices> {
                     tracking: -1,
                     height: 1.1,
                     lines: 1,
+                    phone: PhoneText.page,
                   ),
                 ),
                 if (voice.description case final about?) ...[
@@ -339,6 +339,7 @@ class LiveVoicesState extends State<LiveVoices> {
                     color: Tones.of(context).coverCaption,
                     align: TextAlign.center,
                     lines: 2,
+                    phone: PhoneText.body,
                   ),
                 ],
               ],
@@ -351,8 +352,16 @@ class LiveVoicesState extends State<LiveVoices> {
 
   Widget _agent(BuildContext context, VoiceAgentInfo each) {
     final tone = Tones.of(context);
+    final w = context.words;
     final chosen = each.id == agent?.id;
     final ready = each.problem == null;
+    final step = each.turnOn != null
+        ? w.adminTurnOn
+        : each.question == true
+        ? w.talkAnswer
+        : each.connectable
+        ? w.composerSignIn
+        : null;
     return Semantics(
       selected: chosen,
       child: Press(
@@ -378,7 +387,7 @@ class LiveVoicesState extends State<LiveVoices> {
                 gap(14),
                 Expanded(
                   child: Opacity(
-                    opacity: ready ? 1 : .6,
+                    opacity: ready || each.turnOn != null ? 1 : .6,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -389,25 +398,34 @@ class LiveVoicesState extends State<LiveVoices> {
                           weight: chosen ? FontWeight.w600 : null,
                         ),
                         text(
-                          ready || each.connectable
-                              ? context.words.composerGoesTo(each.destination)
-                              : each.reason ?? context.words.composerVoiceOff,
+                          each.turnOn != null
+                              ? w.talkTurnOnNote
+                              : each.question == true
+                              ? w.connectQuestionTitle(
+                                  each.provider ?? each.name_,
+                                )
+                              : ready || each.connectable
+                              ? w.composerGoesTo(each.destination)
+                              : each.reason ?? w.composerVoiceOff,
                           14.5,
                           color: tone.coverCaption,
                           height: 1.25,
+                          phone: PhoneText.second,
                         ),
                       ],
                     ),
                   ),
                 ),
+                if (chosen || step != null) gap(8),
                 if (chosen)
                   WpGlyph(Icons.check, size: 19, color: tone.accent)
-                else if (each.connectable)
+                else if (step != null)
                   text(
-                    context.words.composerSignIn,
+                    step,
                     16,
                     weight: FontWeight.w500,
                     color: tone.accent,
+                    phone: PhoneText.body,
                   ),
               ],
             ),
@@ -457,7 +475,13 @@ class _Standing extends StatelessWidget {
                 else if (icon case final icon?)
                   WpGlyph(icon, size: 17, color: tone.ink),
                 Flexible(
-                  child: text(words, 15.5, color: tone.ink, height: 1.25),
+                  child: text(
+                    words,
+                    15.5,
+                    color: tone.ink,
+                    height: 1.25,
+                    phone: PhoneText.second,
+                  ),
                 ),
               ],
             ),

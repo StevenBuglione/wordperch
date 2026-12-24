@@ -9,6 +9,7 @@ import 'menu_placement.dart';
 import 'menu_pull.dart';
 import 'motion.dart';
 import 'press.dart';
+import 'tokens.dart';
 import 'tones.dart';
 import 'typography.dart';
 import 'wp_glyph.dart';
@@ -94,118 +95,122 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>> {
     final warning = Theme.of(context).colorScheme.error;
     final items = current?.submenu ?? widget.items;
     final initial = tv ? items.whereType<GlassMenuItem<T>>().firstOrNull : null;
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (current != null)
-          Press(
-            MaterialLocalizations.of(context).backButtonTooltip,
-            back,
-            ConstrainedBox(
-              constraints: BoxConstraints(minHeight: tv ? 74 : 48),
-              child: Row(
-                spacing: 10,
-                children: [
-                  const WpGlyph(Icons.chevron_left, size: 21),
-                  Expanded(
-                    child: text(current.label, tv ? 26 : 17, bold: true),
-                  ),
-                ],
+    final content = IconTheme.merge(
+      data: IconThemeData(color: Tones.of(context).ink),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (current != null)
+            Press(
+              MaterialLocalizations.of(context).backButtonTooltip,
+              back,
+              ConstrainedBox(
+                constraints: BoxConstraints(minHeight: tv ? 74 : 48),
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    const WpGlyph(Icons.chevron_left, size: 21),
+                    Expanded(
+                      child: text(current.label, tv ? 26 : 17, bold: true),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          )
-        else if (widget.heading case final title?)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: text(
-                title,
-                tv ? 24 : 14,
-                weight: FontWeight.w600,
-                color: GlassSurface.quiet(context, muted),
-              ),
-            ),
-          ),
-        ?current?.body,
-        for (final item in items)
-          if (item == null)
-            Divider(
-              indent: 8,
-              endIndent: 8,
-              height: 13,
-              color: Tones.of(context).ink.withValues(alpha: .16),
             )
-          else
-            Semantics(
-              checked: item.checked,
-              child: Press(
-                item.label,
-                () {
-                  if (item.submenu != null) {
-                    item.onEnter?.call();
-                    setState(() => parents.add(item));
-                  } else if (widget.choose case final choose?) {
-                    choose(item.value as T);
-                  } else {
-                    Navigator.pop(context, item.value);
-                  }
-                },
-                Container(
-                  constraints: BoxConstraints(minHeight: tv ? 74 : 48),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    spacing: 12,
-                    children: [
-                      if (item.icon case final icon?)
-                        WpGlyph(
-                          icon,
-                          size: 20,
-                          color: item.destructive ? warning : null,
-                        )
-                      else if (item.checked != null)
-                        SizedBox.square(
-                          dimension: 19,
-                          child: item.checked!
-                              ? const WpGlyph(Icons.check, size: 19)
-                              : null,
-                        ),
-                      Expanded(
-                        child: text(
-                          item.label,
-                          tv ? 26 : 17,
-                          tracking: -.25,
-                          color: item.destructive ? warning : white,
-                        ),
-                      ),
-                      if (item.detail case final value?)
-                        text(
-                          value,
-                          tv ? 23 : 15,
-                          color: GlassSurface.quiet(context, muted),
-                        ),
-                      if (item.submenu != null)
-                        WpGlyph(
-                          Icons.chevron_right,
-                          size: 17,
-                          color: GlassSurface.quiet(
-                            context,
-                            Tones.of(context).secondary,
+          else if (widget.heading case final title?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: text(
+                  title,
+                  tv ? 24 : 14,
+                  weight: FontWeight.w600,
+                  color: GlassSurface.quiet(context, muted),
+                  phone: PhoneText.second,
+                ),
+              ),
+            ),
+          ?current?.body,
+          for (final item in items)
+            if (item == null)
+              Divider(
+                indent: 8,
+                endIndent: 8,
+                height: 13,
+                color: Tones.of(context).ink.withValues(alpha: .16),
+              )
+            else
+              Semantics(
+                checked: item.checked,
+                child: Press(
+                  item.label,
+                  () {
+                    if (item.submenu != null) {
+                      item.onEnter?.call();
+                      setState(() => parents.add(item));
+                    } else if (widget.choose case final choose?) {
+                      choose(item.value as T);
+                    } else {
+                      Navigator.pop(context, item.value);
+                    }
+                  },
+                  Container(
+                    constraints: BoxConstraints(minHeight: tv ? 74 : 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      spacing: 12,
+                      children: [
+                        if (item.icon case final icon?)
+                          WpGlyph(
+                            icon,
+                            size: 20,
+                            color: item.destructive ? warning : null,
+                          )
+                        else if (item.checked != null)
+                          SizedBox.square(
+                            dimension: 19,
+                            child: item.checked!
+                                ? const WpGlyph(Icons.check, size: 19)
+                                : null,
+                          ),
+                        Expanded(
+                          child: text(
+                            item.label,
+                            tv ? 26 : 17,
+                            tracking: -.25,
+                            color: item.destructive ? warning : white,
                           ),
                         ),
-                      if (item.icon != null && item.checked == true)
-                        const WpGlyph(Icons.check, size: 19),
-                    ],
+                        if (item.detail case final value?)
+                          text(
+                            value,
+                            tv ? 23 : 15,
+                            color: GlassSurface.quiet(context, muted),
+                          ),
+                        if (item.submenu != null)
+                          WpGlyph(
+                            Icons.chevron_right,
+                            size: 17,
+                            color: GlassSurface.quiet(
+                              context,
+                              Tones.of(context).secondary,
+                            ),
+                          ),
+                        if (item.icon != null && item.checked == true)
+                          const WpGlyph(Icons.check, size: 19),
+                      ],
+                    ),
                   ),
+                  first: item == initial,
+                  radius: onPhone(context, UiCorner.cell, 15),
                 ),
-                first: item == initial,
-                radius: 15,
               ),
-            ),
-      ],
+        ],
+      ),
     );
     if (!widget.items.any((item) => item?.submenu != null)) return content;
     return PopScope<Object?>(
@@ -406,7 +411,7 @@ class GlassMenuReveal extends StatelessWidget {
             scaleX: .15 + .85 * p,
             scaleY: .10 + .9 * p,
             child: GlassSurface(
-              radius: 25 + 72 * (1 - p) * (1 - p),
+              radius: UiCorner.menu + 72 * (1 - p) * (1 - p),
               overArtwork: true,
               child: body!,
             ),

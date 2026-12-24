@@ -17,6 +17,7 @@ enum SettingsRow {
   account,
   inbox,
   activity,
+  aiActivity,
   theme,
   intelligence,
   devices,
@@ -28,15 +29,19 @@ enum SettingsRow {
 
   bool get administers => this == server || this == claim;
 
-  bool shownTo(ServerStanding standing) => switch (this) {
+  bool shownTo(ServerStanding standing, {bool asks = true}) => switch (this) {
     server => standing.manages,
     claim => standing.invited,
+    aiActivity => asks,
     _ => true,
   };
 
-  static List<SettingsRow> visible(ServerStanding standing) => [
+  static List<SettingsRow> visible(
+    ServerStanding standing, {
+    bool asks = true,
+  }) => [
     for (final row in values)
-      if (row.shownTo(standing)) row,
+      if (row.shownTo(standing, asks: asks)) row,
   ];
 }
 
@@ -111,6 +116,7 @@ const settingsLinks = <String, SettingsRow>{
   'notes': SettingsRow.account,
   'inbox': SettingsRow.inbox,
   'activity': SettingsRow.activity,
+  'aiActivity': SettingsRow.aiActivity,
   'theme': SettingsRow.theme,
   'reading': SettingsRow.theme,
   'personalize': SettingsRow.theme,

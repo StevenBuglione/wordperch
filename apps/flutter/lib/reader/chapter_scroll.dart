@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/text_anchor.dart';
 import 'page_layout.dart';
 import 'page_room.dart';
-import 'passage_lift.dart';
 
 class ChapterScroll extends StatefulWidget {
   const ChapterScroll(
@@ -15,7 +14,6 @@ class ChapterScroll extends StatefulWidget {
     this.changed, {
     this.room,
     this.remote,
-    this.passage,
     this.selection,
     this.showContext = false,
     this.endReached,
@@ -23,7 +21,6 @@ class ChapterScroll extends StatefulWidget {
   });
   final PageLayout layout;
   final PageRoom? room;
-  final PassageWindow? passage;
   final ReadRange? selection;
   final bool showContext;
   final ValueChanged<ValueChanged<bool>>? remote;
@@ -144,69 +141,46 @@ class _ChapterScroll extends State<ChapterScroll> {
     );
   }
 
-  double get lift {
-    final window = widget.passage;
-    final range = widget.selection;
-    if (window == null || range == null || range.start >= range.end) {
-      return 0;
-    }
-    final origin =
-        base +
-        (scroll.hasClients && scroll.position.hasPixels
-            ? scroll.offset
-            : scroll.initialScrollOffset);
-    final first = geometry.lineAt(range.start);
-    if (first == null) return 0;
-    final top = first.top - origin;
-    if (top < 0 || top > widget.layout.size.height) return 0;
-    final last = geometry.lineAt(range.end - 1) ?? first;
-    return window.lift(top, last.bottom - origin);
-  }
-
   @override
-  Widget build(BuildContext context) => PassageLift(
-    widget.passage,
-    lift,
-    NotificationListener<ScrollNotification>(
-      onNotification: (n) {
-        if (n.depth == 0 &&
-            n is ScrollUpdateNotification &&
-            scroll.hasClients) {
-          queue(
-            scroll.position.userScrollDirection != ScrollDirection.idle ||
-                n.dragDetails != null,
-          );
-        }
-        return false;
-      },
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final top = widget.room?.top ?? 0, clear = widget.room?.clear ?? 0;
-          return CustomScrollView(
-            primary: false,
-            physics: widget.remote != null
-                ? const NeverScrollableScrollPhysics()
-                : null,
-            controller: scroll,
-            center: center,
-            anchor: top / box.maxHeight,
-            slivers: [
-              if (top > 0) SliverToBoxAdapter(child: SizedBox(height: top)),
-              if (origin > 0)
-                SliverList.builder(
-                  itemCount: origin,
-                  itemBuilder: (_, i) => tile(origin - i - 1),
-                ),
+  Widget build(
+    BuildContext context,
+  ) => NotificationListener<ScrollNotification>(
+    onNotification: (n) {
+      if (n.depth == 0 && n is ScrollUpdateNotification && scroll.hasClients) {
+        queue(
+          scroll.position.userScrollDirection != ScrollDirection.idle ||
+              n.dragDetails != null,
+        );
+      }
+      return false;
+    },
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final top = widget.room?.top ?? 0, clear = widget.room?.clear ?? 0;
+        return CustomScrollView(
+          primary: false,
+          physics: widget.remote != null
+              ? const NeverScrollableScrollPhysics()
+              : null,
+          controller: scroll,
+          center: center,
+          anchor: top / box.maxHeight,
+          slivers: [
+            if (top > 0) SliverToBoxAdapter(child: SizedBox(height: top)),
+            if (origin > 0)
               SliverList.builder(
-                key: center,
-                itemBuilder: (_, i) => tile(origin + i),
+                itemCount: origin,
+                itemBuilder: (_, i) => tile(origin - i - 1),
               ),
-              SliverToBoxAdapter(child: widget.end),
-              if (clear > 0) SliverToBoxAdapter(child: SizedBox(height: clear)),
-            ],
-          );
-        },
-      ),
+            SliverList.builder(
+              key: center,
+              itemBuilder: (_, i) => tile(origin + i),
+            ),
+            SliverToBoxAdapter(child: widget.end),
+            if (clear > 0) SliverToBoxAdapter(child: SizedBox(height: clear)),
+          ],
+        );
+      },
     ),
   );
 }

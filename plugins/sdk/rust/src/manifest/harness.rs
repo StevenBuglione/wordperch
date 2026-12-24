@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::protocol::Protocol;
+use super::protocol::{ALLOWANCE, Protocol};
 use super::supply::Supply;
 use super::terminal::{OwnerOnly, Terminal};
 use super::thinking::Thinking;
@@ -9,7 +9,7 @@ use super::voice::{VoiceName, voices};
 const MODEL: &str = "$model";
 const INSTRUCTIONS: &str = "$instructions";
 const SCHEMA: &str = "$schema";
-const VOICE: &str = "$voice";
+pub(super) const VOICE: &str = "$voice";
 pub(super) const TOOLS_URL: &str = "$toolsUrl";
 pub(super) const TOOLS_TOKEN: &str = "$toolsToken";
 const MOST_ARGUMENTS: usize = 80;
@@ -110,7 +110,7 @@ fn model(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b':' | b'/' | b'-'))
 }
 
-fn speaker(id: &str) -> bool {
+pub(super) fn speaker(id: &str) -> bool {
     model(id) && id.bytes().all(|b| !matches!(b, b':' | b'/'))
 }
 
@@ -199,11 +199,22 @@ impl HarnessSpec {
             || self.supply.as_ref().is_some_and(Supply::is_newer)
     }
 
+    pub fn places_voice(&self) -> bool {
+        self.terminal.as_ref().is_some_and(Terminal::places_voice)
+    }
+
     pub fn names_thinking(&self) -> bool {
         [&self.task, &self.conversation, &self.account, &self.models]
             .into_iter()
             .flatten()
             .any(|launch| launch.thinking.is_some())
+    }
+
+    pub fn allows_tools(&self) -> bool {
+        [&self.task, &self.conversation, &self.account, &self.models]
+            .into_iter()
+            .flatten()
+            .any(|launch| launch.protocol.mentions(ALLOWANCE))
     }
 
     pub fn listing(&self) -> Option<&Launch> {
@@ -221,9 +232,10 @@ impl HarnessSpec {
                 Argument::WhenKnown(group) => group.iter().any(|text| text.contains(VOICE)),
             })
         };
-        if !self.voices.is_empty() && !self.conversation.as_ref().is_some_and(takes) {
+        if !self.voices.is_empty() && !self.conversation.as_ref().is_some_and(takes) && !self.places_voice() {
             out.push(format!(
-                "harness.voices needs {VOICE} in a list of its own in harness.conversation.arguments"
+                "harness.voices needs {VOICE} in a list of its own in harness.conversation.arguments, or as a value in \
+                 harness.terminal.files"
             ));
         }
     }
@@ -395,7 +407,9 @@ mod tests {
         spec.conversation = Some(launch());
         assert_eq!(
             spec.problems(),
-            ["harness.voices needs $voice in a list of its own in harness.conversation.arguments"]
+            [
+                "harness.voices needs $voice in a list of its own in harness.conversation.arguments, or as a value in harness.terminal.files"
+            ]
         );
     }
 

@@ -61,6 +61,7 @@ class _ForgetBook extends State<ForgetBook> {
                 17.5,
                 color: muted,
                 tracking: -.18,
+                phone: PhoneText.body,
               ),
             ),
           ] else ...[

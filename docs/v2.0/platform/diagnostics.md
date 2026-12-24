@@ -69,6 +69,22 @@ A plugin gives its reason as a sentence, and a plugin isn't trusted to leave a r
 
 The server works out the form itself from the message, so no plugin is asked for it. It takes only the values that say what kind a message is (`type`, `subtype`, `method` and the types inside), never its text. A value longer than 40 characters or with anything but letters, digits, `.`, `_` and `/` becomes `unnamed`.
 
+**Where the time went** is in the everyday record of every answer, as names and milliseconds only. The first five are the parts of the wait before a program shows anything, one after the other. A program from a plugin has all five. The others are counted from the moment the question was asked, except `tools.ms`.
+
+| Field | What it holds |
+| --- | --- |
+| `wordperch.ai.checks.ms` | checking the image, the reader's sign-in folder, the way out and the tools' address |
+| `wordperch.ai.container.ms` | writing the program's settings, and making and starting its container |
+| `wordperch.ai.program.ms` | from the start of the container to the program's first message |
+| `wordperch.ai.session.ms` | from there until it has the question: connecting to WordPerch's tools, the vendor's sign-in and choosing the model |
+| `wordperch.ai.model.ms` | from the question to the first sign of work: a thought, a step or a word |
+| `wordperch.ai.asked.ms` | when the question left for the provider. Until then WordPerch was finding passages, or the question waited its turn |
+| `wordperch.ai.first_thought.ms` | when the first thinking arrived |
+| `wordperch.ai.tools.ms` | how long WordPerch's own tools worked in all. Two at once count once |
+| `wordperch.ai.last_tool.ms` | when the last of them ended |
+| `wordperch.ai.first_word.ms`, `wordperch.ai.last_word.ms` | when the first and the last piece of the answer arrived |
+| `wordperch.ai.pieces` | in how many pieces it arrived. One piece means the program sent its text only at the end |
+
 **Making a book private** deletes every development record about it for that reader, under every id the book goes by. The server also drops what a device sends about it later. An answer or a talk about the book that is still running records no more content, and only its everyday record remains.
 
 ## One id from tap to answer

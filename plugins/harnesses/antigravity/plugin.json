@@ -1,9 +1,9 @@
 {
   "id": "wordperch-antigravity",
   "name": "Antigravity",
-  "version": "1.1.1",
+  "version": "1.1.3",
   "api": 2,
-  "apiMinor": 3,
+  "apiMinor": 4,
   "description": "Answers with Google's own Antigravity CLI in WordPerch's sandbox, with each reader's own Google account.",
   "author": "WordPerch",
   "permissions": [],
@@ -70,7 +70,14 @@
                     }
                   ]
                 }
-              ]
+              ],
+              "_meta": {
+                "antigravity": {
+                  "eagerMcpServers": [
+                    "wordperch"
+                  ]
+                }
+              }
             }
           },
           {
@@ -112,6 +119,16 @@
               "outcome": {
                 "outcome": "selected",
                 "optionId": "$refusal"
+              }
+            }
+          },
+          {
+            "jsonrpc": "2.0",
+            "id": "$id",
+            "result": {
+              "outcome": {
+                "outcome": "selected",
+                "optionId": "$allowance"
               }
             }
           },
@@ -233,6 +250,45 @@
         ]
       }
     },
+    "voices": [
+      {
+        "id": "Fola",
+        "name": "Fola",
+        "description": "Clear and friendly"
+      },
+      {
+        "id": "Arlo",
+        "name": "Arlo"
+      },
+      {
+        "id": "Cleo",
+        "name": "Cleo"
+      },
+      {
+        "id": "Finn",
+        "name": "Finn"
+      },
+      {
+        "id": "Gero",
+        "name": "Gero"
+      },
+      {
+        "id": "Lora",
+        "name": "Lora"
+      },
+      {
+        "id": "Neno",
+        "name": "Neno"
+      },
+      {
+        "id": "Olin",
+        "name": "Olin"
+      },
+      {
+        "id": "Tari",
+        "name": "Tari"
+      }
+    ],
     "terminal": {
       "keys": {
         "start": "/voice live\r",
@@ -315,6 +371,7 @@
           },
           "voice": {
             "voiceMode": "live",
+            "voice": "$voice",
             "fullDuplex": false
           },
           "trustedWorkspaces": [
@@ -329,6 +386,89 @@
               "serverUrl": "$toolsUrl",
               "headers": {
                 "Authorization": "Bearer $toolsToken"
+              },
+              "tools": {
+                "list_chapters": {
+                  "eager": true
+                },
+                "get_chapter": {
+                  "eager": true
+                },
+                "search_book": {
+                  "eager": true
+                },
+                "xray": {
+                  "eager": true
+                },
+                "recap": {
+                  "eager": true
+                },
+                "list_notes": {
+                  "eager": true
+                },
+                "search_library": {
+                  "eager": true
+                },
+                "read_conversation": {
+                  "eager": true
+                },
+                "read_passage": {
+                  "eager": true
+                },
+                "list_chats": {
+                  "eager": true
+                },
+                "search_chats": {
+                  "eager": true
+                },
+                "read_chat": {
+                  "eager": true
+                },
+                "remember": {
+                  "eager": true
+                },
+                "forget": {
+                  "eager": true
+                },
+                "pause_reading": {
+                  "eager": true
+                },
+                "continue_reading": {
+                  "eager": true
+                },
+                "go_back": {
+                  "eager": true
+                },
+                "go_forward": {
+                  "eager": true
+                },
+                "go_to_chapter": {
+                  "eager": true
+                },
+                "return_to_place": {
+                  "eager": true
+                },
+                "bookmark_passage": {
+                  "eager": true
+                },
+                "write_note": {
+                  "eager": true
+                },
+                "undo_last": {
+                  "eager": true
+                },
+                "show": {
+                  "eager": true
+                },
+                "change": {
+                  "eager": true
+                },
+                "point": {
+                  "eager": true
+                },
+                "ask": {
+                  "eager": true
+                }
               }
             }
           }

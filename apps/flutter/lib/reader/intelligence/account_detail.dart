@@ -144,7 +144,12 @@ class _AccountDetailState extends State<AccountDetail> {
               if (notice != null)
                 Semantics(
                   liveRegion: true,
-                  child: text(notice!, 16, color: Tones.of(context).notice),
+                  child: text(
+                    notice!,
+                    16,
+                    color: Tones.of(context).notice,
+                    phone: PhoneText.body,
+                  ),
                 ),
               if (a.available && !tv) ...[
                 if (a.canStart || a.key)

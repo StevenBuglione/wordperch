@@ -173,6 +173,7 @@ class _RailState extends State<Rail> {
                                   : d.split
                                   ? 28
                                   : 23,
+                              phone: PhoneText.heading,
                               bold: true,
                             ),
                             WpGlyph(
@@ -191,7 +192,7 @@ class _RailState extends State<Rail> {
                         d.couch
                             ? 37
                             : d.mobile
-                            ? 21
+                            ? 20
                             : 26,
                         bold: true,
                         lines: 1,
@@ -204,6 +205,7 @@ class _RailState extends State<Rail> {
                         child: text(
                           widget.more!,
                           d.couch ? 25 : 16,
+                          phone: PhoneText.second,
                           lines: 1,
                           color: muted,
                         ),

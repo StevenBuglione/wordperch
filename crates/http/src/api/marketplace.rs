@@ -2,6 +2,7 @@ mod adoption;
 mod idle;
 mod install;
 mod items;
+mod mending;
 mod removal;
 mod updates;
 
@@ -92,6 +93,7 @@ fn update_route(method: &Method, rest: &str) -> Option<Route> {
 pub(super) fn start<S: Services>(api: &Arc<Api<S>>) {
     install::resume(api);
     idle::spawn(api);
+    mending::spawn(api);
 }
 
 pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {

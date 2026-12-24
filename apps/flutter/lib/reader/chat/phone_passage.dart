@@ -6,7 +6,6 @@ import '../../ui/adaptive.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
-import '../passage_lift.dart';
 import 'passage_deck.dart';
 
 enum PassageChoice { note, talk }
@@ -18,7 +17,6 @@ Future<PassageChoice?> showPhonePassage(
   bool selected = false,
   PassageDeckState<PassageChoice>? deck,
   bool canAnnotate = false,
-  ValueChanged<double>? onNoteHeight,
   Future<VoidCallback?>? talk,
 }) {
   FocusManager.instance.primaryFocus?.unfocus();
@@ -52,7 +50,7 @@ Future<PassageChoice?> showPhonePassage(
                     () => finish(null),
                   )
                 else
-                  circle(w.commonClose, Icons.close, () => finish(null)),
+                  const SizedBox(width: 44),
                 Expanded(
                   child: Semantics(
                     header: true,
@@ -63,21 +61,36 @@ Future<PassageChoice?> showPhonePassage(
                       tracking: -.3,
                       lines: 2,
                       align: TextAlign.center,
+                      phone: PhoneText.body,
                     ),
                   ),
                 ),
-                const SizedBox(width: 44),
+                if (embedded)
+                  const SizedBox(width: 44)
+                else
+                  circle(w.commonClose, Icons.close, () => finish(null)),
               ],
             ),
           ),
           Flexible(
             fit: embedded ? FlexFit.tight : FlexFit.loose,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 26),
+              padding: const EdgeInsets.fromLTRB(
+                UiEdge.page,
+                24,
+                UiEdge.page,
+                26,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  text(quote, 23, book: true, height: 1.36),
+                  text(
+                    quote,
+                    23,
+                    book: true,
+                    height: 1.36,
+                    phone: PhoneText.lead,
+                  ),
                   gap(20),
                   Row(
                     children: [
@@ -96,22 +109,21 @@ Future<PassageChoice?> showPhonePassage(
           ),
           if (canAnnotate)
             Padding(
-              padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
+              padding: const EdgeInsets.fromLTRB(
+                UiEdge.page,
+                0,
+                UiEdge.page,
+                20,
+              ),
               child: FutureBuilder<VoidCallback?>(
                 future: talk,
                 builder: (context, available) {
-                  final note = action(w.clientAddNote, Icons.edit_square, () {
-                    final sheet = c.findRenderObject();
-                    if (sheet is RenderBox && sheet.hasSize) {
-                      onNoteHeight?.call(
-                        embedded
-                            ? MediaQuery.sizeOf(c).height -
-                                  sheet.localToGlobal(Offset.zero).dy
-                            : sheet.size.height,
-                      );
-                    }
-                    finish(PassageChoice.note);
-                  }, primary: true);
+                  final note = action(
+                    w.clientAddNote,
+                    Icons.edit_square,
+                    () => finish(PassageChoice.note),
+                    primary: true,
+                  );
                   if (!available.hasData) {
                     return SizedBox(width: double.infinity, child: note);
                   }
@@ -163,14 +175,13 @@ class PhoneAskHeader extends StatelessWidget {
     required this.minimize,
     required this.restore,
     required this.source,
-    this.annotate,
     super.key,
   });
 
   final String title;
   final bool draggable;
   final VoidCallback close, minimize, restore;
-  final VoidCallback? expand, source, annotate;
+  final VoidCallback? expand, source;
 
   @override
   Widget build(BuildContext context) {
@@ -215,6 +226,7 @@ class PhoneAskHeader extends StatelessWidget {
                       weight: FontWeight.w600,
                       lines: large ? 3 : 2,
                       align: TextAlign.center,
+                      phone: PhoneText.body,
                     ),
                   ),
                   gap(4),
@@ -247,13 +259,10 @@ class PhoneAskHeader extends StatelessWidget {
                           close,
                         )
                       : tool(w.commonClose, Icons.close, close),
-                  if (!full && !large && annotate != null)
-                    tool(w.notesNewNote, Icons.edit_square, annotate!),
                 ],
               ),
             ),
-            if (!full && !large && annotate == null && source == null)
-              const SizedBox(width: 44),
+            if (!full && !large && source == null) const SizedBox(width: 44),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -287,19 +296,22 @@ class PhoneAttribution extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
     final linked = quote != null && quote!.trim().isNotEmpty;
-    final color = linked ? GlassSurface.selection(context) : tone.secondary;
+    final calm = displayOf(context).mobile;
+    final color = linked && !calm
+        ? GlassSurface.selection(context)
+        : tone.secondary;
     final line = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        WpGlyph(Icons.menu_book_outlined, size: 17, color: color),
+        WpGlyph(Icons.menu_book_outlined, size: calm ? 18 : 17, color: color),
         gap(7),
         Flexible(
           child: text(
             label,
-            14,
+            calm ? 17 : 13,
             lines: 2,
-            weight: FontWeight.w500,
-            color: color,
+            weight: calm ? null : FontWeight.w500,
+            color: calm && linked ? tone.ink : color,
           ),
         ),
         if (linked) ...[
@@ -327,15 +339,10 @@ class PhoneQuestionSlot extends InheritedWidget {
   const PhoneQuestionSlot(
     this.bar, {
     this.passage,
-    this.window,
     required super.child,
     super.key,
   });
   final ({String href, ReadRange range, String quote})? passage;
-  final PassageWindow? window;
-
-  static PassageWindow? windowOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<PhoneQuestionSlot>()?.window;
 
   static ReadRange? passageOf(BuildContext context, String href, String body) {
     final mark = context
@@ -355,9 +362,7 @@ class PhoneQuestionSlot extends InheritedWidget {
 
   @override
   bool updateShouldNotify(PhoneQuestionSlot oldWidget) =>
-      oldWidget.bar != bar ||
-      oldWidget.passage != passage ||
-      oldWidget.window != window;
+      oldWidget.bar != bar || oldWidget.passage != passage;
 }
 
 class PhoneQuestionBar extends StatelessWidget {

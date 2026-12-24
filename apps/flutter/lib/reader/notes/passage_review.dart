@@ -172,7 +172,14 @@ class _Passage extends StatelessWidget {
       spacing: 6,
       children: [
         text(label, PhoneType.detail, color: muted),
-        text(passage, 18, book: true, height: 1.4, lines: 12),
+        text(
+          passage,
+          18,
+          book: true,
+          height: 1.4,
+          lines: 12,
+          phone: PhoneText.body,
+        ),
         if (note.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),

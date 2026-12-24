@@ -9,6 +9,14 @@ class LiveField extends StatelessWidget {
   final TextEditingController typing;
   final FocusNode focus;
   final ValueChanged<String> send;
+  static const tall = 54.0, seat = 38.0, side = 16.0;
+
+  static Rect orb(double left, double bottom) => Rect.fromLTWH(
+    left + (tall - seat) / 2,
+    bottom - (tall + seat) / 2,
+    seat,
+    seat,
+  );
 
   void _send() {
     final words = typing.text.trim();
@@ -22,15 +30,20 @@ class LiveField extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
     return GlassSurface(
-      radius: 27,
+      radius: tall / 2,
       child: Material(
         type: MaterialType.transparency,
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(
               child: TextField(
                 controller: typing,
                 focusNode: focus,
+                minLines: 1,
+                maxLines: 5,
+                keyboardType: TextInputType.text,
+                textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _send(),
                 onTapOutside: (_) {},
                 textCapitalization: TextCapitalization.sentences,
@@ -39,7 +52,12 @@ class LiveField extends StatelessWidget {
                 decoration: InputDecoration(
                   filled: false,
                   isCollapsed: true,
-                  contentPadding: const EdgeInsets.fromLTRB(20, 15, 8, 15),
+                  contentPadding: const EdgeInsets.fromLTRB(
+                    seat + (tall - seat) / 2 + 12,
+                    15,
+                    8,
+                    15,
+                  ),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
@@ -52,7 +70,7 @@ class LiveField extends StatelessWidget {
               context.words.composerSend,
               _send,
               Padding(
-                padding: const EdgeInsets.all(7),
+                padding: const EdgeInsets.all((tall - 36) / 2),
                 child: Container(
                   width: 36,
                   height: 36,

@@ -1,7 +1,7 @@
 {
   "id": "wordperch-claude",
   "name": "Claude",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "api": 2,
   "apiMinor": 3,
   "description": "Runs AI tasks through the official Claude Code program in WordPerch's sandbox, with your own Claude sign-in.",

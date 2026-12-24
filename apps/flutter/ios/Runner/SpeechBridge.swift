@@ -30,8 +30,11 @@ final class SpeechBridge: NSObject, AVSpeechSynthesizerDelegate {
         self.stop()
         let local = input["local"] as? Bool == true
         let choice = input["voice"] as? String
-        let selected = choice.flatMap { AVSpeechSynthesisVoice(identifier: $0) }
-          ?? (local && choice != nil ? nil : AVSpeechSynthesisVoice(language: Locale.current.languageCode))
+        let found = choice.flatMap { AVSpeechSynthesisVoice(identifier: $0) }
+        let retired = found.map(self.isNovelty) ?? false
+        let selected = retired || choice == nil
+          ? self.usual
+          : found ?? (local ? nil : self.usual)
         if local && !self.voices.contains(where: { $0.identifier == selected?.identifier }) {
           reply(FlutterError(code: "missing_voice", message: nil, details: nil))
           return
@@ -58,8 +61,28 @@ final class SpeechBridge: NSObject, AVSpeechSynthesizerDelegate {
 
   private var voices: [AVSpeechSynthesisVoice] {
     let language = Locale.current.languageCode ?? "en"
-    return AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix(language) }
-      .sorted { a, b in a.quality == b.quality ? a.name < b.name : a.quality.rawValue > b.quality.rawValue }
+    return AVSpeechSynthesisVoice.speechVoices()
+      .filter { $0.language.hasPrefix(language) && !isNovelty($0) }
+      .sorted { a, b in
+        if a.quality != b.quality { return a.quality.rawValue > b.quality.rawValue }
+        if isSynthetic(a) != isSynthetic(b) { return isSynthetic(b) }
+        return a.name < b.name
+      }
+  }
+
+  private var usual: AVSpeechSynthesisVoice? {
+    let system = AVSpeechSynthesisVoice(language: Locale.current.languageCode)
+    let region = system?.language ?? Locale.current.identifier(.bcp47)
+    let better = voices.filter { $0.quality != .default }
+    return better.first { $0.language == region } ?? better.first ?? system ?? voices.first
+  }
+
+  private func isNovelty(_ voice: AVSpeechSynthesisVoice) -> Bool {
+    voice.voiceTraits.contains(.isNoveltyVoice)
+  }
+
+  private func isSynthetic(_ voice: AVSpeechSynthesisVoice) -> Bool {
+    voice.identifier.hasPrefix("com.apple.eloquence.")
   }
 
   private func stop() {

@@ -140,7 +140,13 @@ class RemoteBar extends StatelessWidget {
                           ),
                           if (chapter != null) ...[
                             gap(4),
-                            text(heading, 26, color: muted, lines: 1),
+                            text(
+                              heading,
+                              26,
+                              color: muted,
+                              lines: 1,
+                              phone: PhoneText.heading,
+                            ),
                           ],
                         ],
                       ),

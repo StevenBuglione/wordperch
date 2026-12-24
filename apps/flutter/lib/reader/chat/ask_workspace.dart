@@ -37,8 +37,6 @@ class AskWorkspace extends StatelessWidget {
         ? (d.w * .28).clamp(308.0, 380.0)
         : d.couch
         ? 690.0
-        : d.mobile
-        ? (d.w - 44).clamp(248.0, 450.0)
         : d.w.clamp(0.0, 480.0);
     final duration = motion(context, 265);
     final modal = history && !inline;
@@ -55,17 +53,12 @@ class AskWorkspace extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
           width: width,
-          child: Padding(
-            padding: d.mobile
-                ? MediaQuery.paddingOf(Navigator.of(context).context)
-                : EdgeInsets.zero,
-            child: Chats(
-              Conversations(session.api, session.reader.id),
-              feed: session.activity,
-              active: active,
-              close: () => toggle(false),
-              open: open,
-            ),
+          child: Chats(
+            Conversations(session.api, session.reader.id),
+            feed: session.activity,
+            active: active,
+            close: () => toggle(false),
+            open: open,
           ),
         ),
       ),
@@ -89,21 +82,19 @@ class AskWorkspace extends StatelessWidget {
                     Expanded(
                       child: Semantics(
                         header: true,
-                        child: d.mobile && title == words.appTabChats
-                            ? PhoneTitle(title, landscape: d.short)
-                            : text(
-                                title,
-                                title == words.appTabChats
-                                    ? d.couch
-                                          ? 44
-                                          : 34
-                                    : d.couch
-                                    ? 28
-                                    : 18,
-                                tracking: -1,
-                                lines: 1,
-                                bold: true,
-                              ),
+                        child: text(
+                          title,
+                          title == words.appTabChats
+                              ? d.couch
+                                    ? 44
+                                    : 34
+                              : d.couch
+                              ? 28
+                              : 18,
+                          tracking: -1,
+                          lines: 1,
+                          bold: true,
+                        ),
                       ),
                     ),
                     ?activityButton,
@@ -114,27 +105,17 @@ class AskWorkspace extends StatelessWidget {
                           if (!inline || !history)
                             circle(
                               words.composerHistory,
-                              d.mobile
-                                  ? Icons.access_time
-                                  : Icons.history_rounded,
+                              Icons.history_rounded,
                               () => toggle(true),
                               flat: true,
-                              size: d.couch
-                                  ? 64
-                                  : d.mobile
-                                  ? 48
-                                  : 44,
+                              size: d.couch ? 64 : 44,
                             ),
                           circle(
                             words.aiNewChat,
                             Icons.edit_square,
                             () => open(null),
                             flat: true,
-                            size: d.couch
-                                ? 64
-                                : d.mobile
-                                ? 48
-                                : 44,
+                            size: d.couch ? 64 : 44,
                           ),
                         ],
                       ),

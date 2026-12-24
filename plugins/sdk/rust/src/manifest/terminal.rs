@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::harness::{TOOLS_TOKEN, TOOLS_URL, ToolServer, names_tools};
+use super::harness::{TOOLS_TOKEN, TOOLS_URL, ToolServer, VOICE, names_tools, speaker};
 use super::pages::{self, Page};
 use super::supply::{file, path, plain, variable};
 
@@ -105,20 +105,48 @@ fn phrases(list: &[String]) -> bool {
     list.len() <= MOST && list.iter().all(known)
 }
 
-fn filled(value: &Value, tools: ToolServer<'_>) -> Option<Value> {
+fn placed(fields: &Map<String, Value>, tools: ToolServer<'_>, voice: Option<&str>) -> Option<Map<String, Value>> {
+    let known = |field: &Value| voice.is_some() || field != VOICE;
+    let fields = fields.iter().filter(|(_, field)| known(field));
+    fields
+        .map(|(name, field)| Some((name.clone(), filled(field, tools, voice)?)))
+        .collect()
+}
+
+fn filled(value: &Value, tools: ToolServer<'_>, voice: Option<&str>) -> Option<Value> {
     Some(match value {
+        Value::String(text) if text == VOICE => Value::from(voice?),
         Value::String(text) if names_tools(text) => Value::String(tools.place(text)?),
-        Value::Array(items) => Value::Array(items.iter().map(|item| filled(item, tools)).collect::<Option<_>>()?),
-        Value::Object(fields) => {
-            let fields = fields.iter();
-            let placed = fields.map(|(name, field)| Some((name.clone(), filled(field, tools)?)));
-            Value::Object(placed.collect::<Option<_>>()?)
-        }
+        Value::Array(items) => Value::Array(
+            items
+                .iter()
+                .map(|item| filled(item, tools, voice))
+                .collect::<Option<_>>()?,
+        ),
+        Value::Object(fields) => Value::Object(placed(fields, tools, voice)?),
         Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => value.clone(),
     })
 }
 
+fn voices(value: &Value) -> usize {
+    match value {
+        Value::Object(fields) => fields
+            .values()
+            .map(|field| usize::from(field == VOICE) + voices(field))
+            .sum(),
+        Value::Array(items) => items.iter().map(voices).sum(),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => 0,
+    }
+}
+
 impl Terminal {
+    pub fn places_voice(&self) -> bool {
+        self.files
+            .values()
+            .flat_map(Map::values)
+            .any(|field| field == VOICE || voices(field) > 0)
+    }
+
     pub fn description(&self, version: &str, answer: Option<bool>) -> String {
         serde_json::json!({
             "version": version,
@@ -138,14 +166,16 @@ impl Terminal {
         &self,
         usual: &BTreeMap<String, Map<String, Value>>,
         tools: ToolServer<'_>,
+        voice: Option<&str>,
         rules: &str,
     ) -> Option<Vec<(String, String)>> {
+        if voice.is_some_and(|id| !speaker(id)) {
+            return None;
+        }
         let mut files = usual.clone();
         for (name, fields) in &self.files {
             let file = files.entry(name.clone()).or_default();
-            for (field, value) in fields {
-                file.insert(field.clone(), filled(value, tools)?);
-            }
+            file.extend(placed(fields, tools, voice)?);
         }
         Some(self.written(&files, rules))
     }
@@ -234,6 +264,17 @@ impl Terminal {
                  by a path inside the reader's folder"
             ));
         }
+        let told: usize = self
+            .files
+            .values()
+            .map(|fields| voices(&Value::Object(fields.clone())))
+            .sum();
+        if texts.iter().map(|text| text.matches(VOICE).count()).sum::<usize>() != told {
+            out.push(format!(
+                "harness.terminal.files may use {VOICE} only as the whole value of a field, which is left out when no voice \
+                 is picked"
+            ));
+        }
         if ![TOOLS_URL, TOOLS_TOKEN]
             .iter()
             .all(|hole| texts.iter().any(|text| text.contains(hole)))
@@ -305,7 +346,7 @@ mod tests {
             token: "wpt_one",
         };
         let read = |files: Vec<(String, String)>| files.into_iter().collect::<BTreeMap<_, _>>();
-        let talking = read(terminal().talking(&usual, tools, "Be brief.").unwrap());
+        let talking = read(terminal().talking(&usual, tools, None, "Be brief.").unwrap());
         assert_eq!(talking[".example/settings.json"], r#"{"safe":true,"voice":true}"#);
         assert!(talking[".example/tools.json"].contains("Bearer wpt_one"));
         assert_eq!(talking[".example/RULES.md"], "Be brief.");
@@ -314,7 +355,40 @@ mod tests {
         assert_eq!(resting[".example/tools.json"], "{}");
         assert_eq!(resting[".example/RULES.md"], "");
         let broken = ToolServer { token: "a b", ..tools };
-        assert_eq!(terminal().talking(&usual, broken, ""), None);
+        assert_eq!(terminal().talking(&usual, broken, None, ""), None);
+    }
+
+    #[test]
+    fn the_picked_voice_reaches_the_files_and_no_voice_leaves_the_field_out() {
+        let mut one = terminal();
+        assert!(!one.places_voice());
+        let settings = json!({"voice": {"mode": "live", "speaker": "$voice"}});
+        let settings: Map<String, Value> = serde_json::from_value(settings).unwrap();
+        one.files.insert(".example/settings.json".into(), settings);
+        assert!(one.places_voice());
+        assert_eq!(one.problems(), Vec::<String>::new());
+        let tools = ToolServer {
+            url: "http://10.0.0.2:8090/mcp",
+            token: "wpt_one",
+        };
+        let placed = |voice| {
+            let files = one.talking(&BTreeMap::new(), tools, voice, "")?;
+            files.into_iter().find(|(name, _)| name == ".example/settings.json")
+        };
+        let text = |voice| placed(voice).unwrap().1;
+        assert_eq!(text(Some("Arlo")), r#"{"voice":{"mode":"live","speaker":"Arlo"}}"#);
+        assert_eq!(text(None), r#"{"voice":{"mode":"live"}}"#);
+        for bad in ["", "a b", "--loud", "a/b", "a\"b"] {
+            assert_eq!(placed(Some(bad)), None, "{bad}");
+        }
+        let resting = one.resting(&BTreeMap::new());
+        assert!(resting.iter().all(|(_, text)| !text.contains("$voice")));
+        for wrong in [json!("speak as $voice"), json!(["$voice"]), json!({"$voice": 1})] {
+            let mut one = one.clone();
+            let file = one.files.get_mut(".example/settings.json").unwrap();
+            file.insert("other".into(), wrong.clone());
+            assert_eq!(one.problems().len(), 1, "{wrong}");
+        }
     }
 
     #[test]

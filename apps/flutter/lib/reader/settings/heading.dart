@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoSliverRefreshControl;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
@@ -8,6 +10,7 @@ import '../../ui/riding_title.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
+import 'fresh.dart';
 import 'route.dart';
 
 Future<T?> openPreference<T>(
@@ -218,6 +221,8 @@ class PhoneSettingsPage extends StatelessWidget {
           ),
           slivers: [
             const SliverToBoxAdapter(child: HeadingRoom()),
+            if (FreshScope.of(context) case final fresh?)
+              CupertinoSliverRefreshControl(onRefresh: fresh.refresh),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 edge,
@@ -279,7 +284,7 @@ class SettingsHeading extends StatelessWidget {
   Widget _label(BuildContext context) {
     final name = text(
       title,
-      18,
+      17,
       weight: FontWeight.w600,
       tracking: -.12,
       lines: 2,
@@ -292,10 +297,9 @@ class SettingsHeading extends StatelessWidget {
           : FittedBox(fit: BoxFit.scaleDown, child: name),
     );
     final route = ModalRoute.of(context);
-    if (route is! SettingsDetail || route.reduced) return StayingTitle(label);
-    return StayingTitle(
-      leaving: route.secondaryAnimation,
-      FadeTransition(
+    if (route is! SettingsDetail || route.reduced) return VeilInk(child: label);
+    return VeilInk(
+      child: FadeTransition(
         opacity: route.secondaryAnimation!.drive(
           Tween<double>(begin: 1, end: 0).chain(
             CurveTween(curve: const Interval(0, .25, curve: Curves.easeOut)),

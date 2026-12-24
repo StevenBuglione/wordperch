@@ -134,7 +134,7 @@ class MiniPlayer extends ShelfPlayer {
                                         : d.short
                                         ? 15
                                         : portrait
-                                        ? 18 - collapse
+                                        ? 17
                                         : 17,
                                     height: portrait ? 1.15 : 1.26,
                                     weight: portrait

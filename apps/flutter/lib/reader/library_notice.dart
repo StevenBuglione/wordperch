@@ -1,14 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/discovery.dart';
+import '../domain/home_shape.dart';
+import '../domain/owner_place.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/top_row.dart';
 import '../ui/wp_glyph.dart';
-import 'components.dart' show showPage;
+import 'components.dart' show ReaderLocation, showPage;
+import 'device_style.dart';
+import 'home_outline.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'linked_libraries.dart';
+import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'phone_chrome.dart';
 
 class PhoneHomeTitle extends StatelessWidget {
@@ -47,7 +52,16 @@ class HomeStatus extends StatelessWidget {
   final bool failed, reconnect;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) {
+    if (home == null && !failed && HomeOutline.fits(context)) {
+      return HomeOutline(
+        StyleScope.of(context)?.settings.homeShape ?? const HomeShape(),
+      );
+    }
+    return _notice(context);
+  }
+
+  Widget _notice(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       if (displayOf(context).mobile) const PhoneHomeTitle(),
@@ -88,8 +102,19 @@ class LibraryNotice extends StatelessWidget {
   final Discovery? home;
   final bool failed, reconnect;
 
+  bool get _bare => switch (home) {
+    _ when failed || reconnect => false,
+    Discovery(:final noLibrary, :final offline) => !noLibrary && !offline,
+    null => true,
+  };
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FutureBuilder<bool>(
+    future: _bare ? session.admin : null,
+    builder: (context, admin) => _message(context, admin.data == true),
+  );
+
+  Widget _message(BuildContext context, bool admin) {
     final d = displayOf(context);
     final tv = d.couch;
     final wide = tv || d.tabletTools || d.wideBrowser;
@@ -118,7 +143,11 @@ class LibraryNotice extends StatelessWidget {
         w.clientLibraryOffline,
         w.libraryHomeOfflineNote,
       ),
-      _ => (Icons.library_books_outlined, w.libraryNoBooks, w.accessNoBooks),
+      _ => (
+        Icons.library_books_outlined,
+        w.libraryNoBooks,
+        admin ? w.libraryAddBooksNote : w.accessNoBooks,
+      ),
     };
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -156,6 +185,7 @@ class LibraryNotice extends StatelessWidget {
               weight: FontWeight.w700,
               tracking: -.55,
               align: TextAlign.center,
+              phone: PhoneText.heading,
             ),
           ),
           gap(6),
@@ -169,8 +199,9 @@ class LibraryNotice extends StatelessWidget {
             color: muted,
             align: TextAlign.center,
             height: 1.32,
+            phone: PhoneText.second,
           ),
-          gap(wide ? 24 : 6),
+          gap(wide ? 24 : 16),
           if (reconnect && !tv && !session.api.isDisplay) ...[
             action(
               'Your libraries',
@@ -178,6 +209,21 @@ class LibraryNotice extends StatelessWidget {
               () => showPage<void>(context, LibraryAccounts(session)),
               primary: true,
             ),
+            gap(12),
+          ],
+          if (admin) ...[
+            action(w.libraryAddBooks, Icons.add, () async {
+              await showPage<void>(
+                context,
+                OwnerPage(
+                  session.access,
+                  reader: true,
+                  initial: OwnerPlace.libraries.path,
+                ),
+                location: ReaderLocation.admin,
+              );
+              session.refresh();
+            }, primary: true),
             gap(12),
           ],
           GlassSurface(

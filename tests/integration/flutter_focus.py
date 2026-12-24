@@ -8,7 +8,7 @@ from zipfile import ZipFile
 from playwright.sync_api import expect, sync_playwright
 
 from flutter_markup import BOOKS
-from flutter_reader import button, click, open_reader, reading_server, speed
+from flutter_reader import button, click, open_reader, reading_modes, reading_server, speed
 
 
 def numbered_chapters(folder):
@@ -41,7 +41,7 @@ def verify(engine):
             page.on("request", record)
             page.on("response", lambda response: replies.append(response)
                     if urlsplit(response.url).path.endswith("/chapters/complete") else None)
-            click(page, "Reading mode")
+            reading_modes(page)
             click(page, "Focus")
             speed(page, 350)
             click(page, "Display")
@@ -52,8 +52,15 @@ def verify(engine):
             page.keyboard.press("Escape")
             click(page, "Play")
             expect(button(page, "Continue")).to_be_visible(timeout=30000)
-            expect(button(page, "Look back at Chapter 1")).to_be_visible()
-            click(page, "Pause")
+            # The next chapter starts by itself unless the reader waits.
+            click(page, "Wait")
+            expect(button(page, "Look back")).to_be_visible()
+            expect(button(page, "Done")).to_be_visible()
+            # Done leaves the book. A swipe down stays in this chapter.
+            page.mouse.move(195, 350)
+            page.mouse.down()
+            page.mouse.move(195, 450, steps=8)
+            page.mouse.up()
             expect(button(page, "Play")).to_be_visible()
             assert not completions, completions
             click(page, "Play")

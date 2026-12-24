@@ -33,7 +33,12 @@ Future<Bookmark?> printBookmarks(
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: text(context.words.readerBookmarks, 21, bold: true),
+                  child: text(
+                    context.words.readerBookmarks,
+                    21,
+                    bold: true,
+                    phone: PhoneText.lead,
+                  ),
                 ),
               ),
               if (displayOf(c).mobile)
@@ -114,7 +119,13 @@ Future<void> comicDisplay(BuildContext context, ReadingSession r, bool wide) {
       Widget heading(String name) => mobile
           ? Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-              child: text(name, 14, weight: FontWeight.w600, color: muted),
+              child: text(
+                name,
+                14,
+                weight: FontWeight.w600,
+                color: muted,
+                phone: PhoneText.second,
+              ),
             )
           : text(name, 20, bold: true);
       return Column(
@@ -201,9 +212,20 @@ class _IssueEnd extends State<IssueEnd> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            text(context.words.readerComicEnd, 16, color: muted),
+            text(
+              context.words.readerComicEnd,
+              16,
+              color: muted,
+              phone: PhoneText.second,
+            ),
             gap(8),
-            text(widget.book.title, 26, bold: true, align: TextAlign.center),
+            text(
+              widget.book.title,
+              26,
+              bold: true,
+              align: TextAlign.center,
+              phone: PhoneText.heading,
+            ),
             gap(24),
             FutureBuilder(
               future: next,
@@ -212,24 +234,38 @@ class _IssueEnd extends State<IssueEnd> {
                   return const CircularProgressIndicator();
                 }
                 final book = s.data?.book;
-                if (s.hasError) return text(humanError(s.error!), 16);
+                if (s.hasError) {
+                  return text(humanError(s.error!), 16, phone: PhoneText.body);
+                }
                 if (book == null) {
                   return text(
                     context.words.clientThisIsTheLastIssueInYour,
                     16,
                     color: muted,
+                    phone: PhoneText.second,
                   );
                 }
                 return Column(
                   children: [
-                    text(context.words.readerComicNextIssue, 16, color: muted),
+                    text(
+                      context.words.readerComicNextIssue,
+                      16,
+                      color: muted,
+                      phone: PhoneText.second,
+                    ),
                     gap(8),
-                    text(book.title, 22, align: TextAlign.center),
+                    text(
+                      book.title,
+                      22,
+                      align: TextAlign.center,
+                      phone: PhoneText.lead,
+                    ),
                     if (s.data!.skipped.isNotEmpty)
                       text(
                         'Missing issues · ${s.data!.skipped.join(", ")}',
                         16,
                         color: muted,
+                        phone: PhoneText.second,
                       ),
                     gap(16),
                     action(

@@ -48,7 +48,10 @@ class _Round extends State<PracticeNotes> {
         w.notesReview,
         (context) => Center(
           child: SingleChildScrollView(
-            padding: flowInsets(context, const EdgeInsets.all(24)),
+            padding: flowInsets(
+              context,
+              EdgeInsets.all(onPhone(context, UiEdge.page, 24)),
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               spacing: 16,
@@ -85,7 +88,10 @@ class _Round extends State<PracticeNotes> {
       (context) => Center(
         child: SingleChildScrollView(
           key: ValueKey((card.id, step)),
-          padding: flowInsets(context, const EdgeInsets.all(24)),
+          padding: flowInsets(
+            context,
+            EdgeInsets.all(onPhone(context, UiEdge.page, 24)),
+          ),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: tv ? 1120 : 730),
             child: Column(
@@ -106,7 +112,13 @@ class _Round extends State<PracticeNotes> {
                   tv ? 26 : 17,
                   bold: true,
                 ),
-                text(prompt, tv ? 40 : 27, book: true, height: 1.32),
+                text(
+                  prompt,
+                  tv ? 40 : 27,
+                  book: true,
+                  height: 1.32,
+                  phone: PhoneText.title,
+                ),
                 if (!revealed)
                   Align(
                     alignment: Alignment.centerLeft,
@@ -128,6 +140,7 @@ class _Round extends State<PracticeNotes> {
                       color: muted,
                       book: true,
                       height: 1.4,
+                      phone: PhoneText.lead,
                     ),
                   ),
                   Wrap(

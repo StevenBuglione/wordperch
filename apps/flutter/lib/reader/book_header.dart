@@ -100,7 +100,13 @@ class BookHeading extends StatelessWidget {
         !phone && seriesLine != null && series != null && tab == 0
         ? link(
             seriesLine,
-            text('$seriesLine  ›', tv ? 24 : 16, lines: 1, color: muted),
+            text(
+              '$seriesLine  ›',
+              tv ? 24 : 16,
+              lines: 1,
+              color: muted,
+              phone: PhoneText.second,
+            ),
             series,
           )
         : null;
@@ -179,6 +185,7 @@ class BookHeading extends StatelessWidget {
                   16,
                   color: Tones.of(context).coverCaption,
                   align: centered ? TextAlign.center : TextAlign.start,
+                  phone: PhoneText.body,
                 )
               else if (book.percent > 0)
                 BookProgress(detail)
@@ -207,6 +214,7 @@ class BookHeading extends StatelessWidget {
                   height: 1.36,
                   lines: 5,
                   color: muted,
+                  phone: PhoneText.heading,
                 )
               : null,
         ),
@@ -247,7 +255,12 @@ class _BookControls extends StatelessWidget {
       return PhoneBookActions(session, book, read: read, listen: listen);
     }
     if (tv && !detail.canRead) {
-      return text(w.libraryBookCantRead, 24, color: muted);
+      return text(
+        w.libraryBookCantRead,
+        24,
+        color: muted,
+        phone: PhoneText.heading,
+      );
     }
     return FutureBuilder<ReadingWay>(
       future: session.openingWay(book.id),
@@ -282,7 +295,7 @@ class _BookControls extends StatelessWidget {
                   alignment: Alignment.center,
                   height: size,
                   decoration: pane(),
-                  child: text(label, 16, color: muted),
+                  child: text(label, 16, color: muted, phone: PhoneText.second),
                 ),
               );
         final other = [

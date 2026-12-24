@@ -5,6 +5,7 @@ import '../../../domain/proposal/local.dart';
 import '../../../domain/proposal/validation.dart';
 import '../../../domain/study_entry.dart';
 import '../../../kit.dart';
+import '../../../ui/adaptive.dart';
 import '../../i18n/language.dart';
 import 'words.dart';
 
@@ -48,7 +49,7 @@ class ChangeCard extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 value: included,
                 onChanged: toggle,
-                title: text(title, 16, bold: true),
+                title: text(title, 16, bold: true, phone: PhoneText.body),
                 subtitle: text(w.plain(change), 13, color: muted, lines: 3),
               ),
             )
@@ -56,11 +57,18 @@ class ChangeCard extends StatelessWidget {
             Row(
               spacing: 10,
               children: [
-                Expanded(child: text(title, 16, bold: true)),
+                Expanded(
+                  child: text(title, 16, bold: true, phone: PhoneText.body),
+                ),
                 Flexible(
                   child: Semantics(
                     liveRegion: true,
-                    child: text(w.status(active.status), 14, color: muted),
+                    child: text(
+                      w.status(active.status),
+                      14,
+                      color: muted,
+                      phone: PhoneText.second,
+                    ),
                   ),
                 ),
               ],
@@ -74,10 +82,20 @@ class ChangeCard extends StatelessWidget {
               color: muted,
             ),
             if (change.answer != null) ...[
-              text(w.notesProposalQuestion(change.value), 16, height: 1.4),
-              text(w.notesProposalAnswer(change.answer), 16, height: 1.4),
+              text(
+                w.notesProposalQuestion(change.value),
+                16,
+                height: 1.4,
+                phone: PhoneText.body,
+              ),
+              text(
+                w.notesProposalAnswer(change.answer),
+                16,
+                height: 1.4,
+                phone: PhoneText.body,
+              ),
             ] else
-              text(change.value, 16, height: 1.4),
+              text(change.value, 16, height: 1.4, phone: PhoneText.body),
           ],
           if (change.sources.isNotEmpty)
             text(
@@ -90,7 +108,10 @@ class ChangeCard extends StatelessWidget {
               color: muted,
             ),
           if (active?.message case final ChangeMessage message)
-            Semantics(liveRegion: true, child: text(w.notice(message), 14)),
+            Semantics(
+              liveRegion: true,
+              child: text(w.notice(message), 14, phone: PhoneText.second),
+            ),
           if (active?.conflict case final now?) ...[
             Semantics(
               header: true,
@@ -101,6 +122,7 @@ class ChangeCard extends StatelessWidget {
               now.body.isEmpty ? w.notesHighlightOnly : noteText(now.body),
               16,
               height: 1.4,
+              phone: PhoneText.body,
             ),
             text(w.notesProposalWithChange, 13, color: muted),
             MarkedText(noteText(active!.rebased!), change),
@@ -154,6 +176,7 @@ class _Compare extends StatelessWidget {
           color: muted,
           lines: 6,
           height: 1.4,
+          phone: PhoneText.second,
         ),
       ],
     );
@@ -198,11 +221,11 @@ class MarkedText extends StatelessWidget {
         ? 0
         : body.lastIndexOf(value);
     if (start < 0 || !body.startsWith(value, start)) {
-      return text(body, 16, height: 1.4);
+      return text(body, 16, height: 1.4, phone: PhoneText.body);
     }
     return Text.rich(
       TextSpan(
-        style: type(16, height: 1.4, color: t.ink),
+        style: type(onPhone(context, 17, 16), height: 1.4, color: t.ink),
         children: [
           TextSpan(text: body.substring(0, start)),
           TextSpan(

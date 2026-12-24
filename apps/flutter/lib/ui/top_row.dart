@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import 'riding_title.dart';
-import 'title_capsule.dart';
+import 'small_title.dart';
 import 'typography.dart';
 
 class TopRow extends StatelessWidget {
@@ -25,7 +25,7 @@ class TopRow extends StatelessWidget {
   static double height(BuildContext context, {bool landscape = false}) =>
       math.max(
         least,
-        MediaQuery.textScalerOf(context).scale(landscape ? 27 : 36) * 1.15,
+        MediaQuery.textScalerOf(context).scale(landscape ? 28 : 34) * 1.15,
       );
 
   @override
@@ -34,16 +34,20 @@ class TopRow extends StatelessWidget {
     gap: gap,
     leading: leading,
     trailing: trailing,
-    large: RidingTitle(
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Semantics(
-          header: true,
-          child: PhoneTitle(title, landscape: landscape),
-        ),
-      ),
-    ),
-    title: SettledTitle(TitleCapsule(title, shrinks: true)),
+    large: leading != null
+        ? null
+        : RidingTitle(
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Semantics(
+                header: true,
+                child: PhoneTitle(title, landscape: landscape),
+              ),
+            ),
+          ),
+    title: leading == null
+        ? SettledTitle(SmallTitle(title, shrinks: true))
+        : Semantics(header: true, child: SmallTitle(title, shrinks: true)),
   );
 }
 

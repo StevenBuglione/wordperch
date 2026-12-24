@@ -126,7 +126,13 @@ class Notice extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          text(message, 18, color: muted, align: TextAlign.center),
+          text(
+            message,
+            18,
+            color: muted,
+            align: TextAlign.center,
+            phone: PhoneText.body,
+          ),
           if (retry != null) ...[
             gap(20),
             action(context.words.commonTryAgain, Icons.refresh, retry!),
@@ -185,7 +191,12 @@ Future<T?> showPanel<T>(BuildContext context, Widget child) {
             ),
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(22, 0, 22, 24),
+                padding: EdgeInsets.fromLTRB(
+                  onPhone(context, UiEdge.page, 22),
+                  0,
+                  onPhone(context, UiEdge.page, 22),
+                  24,
+                ),
                 child: SizedBox(
                   width: phone ? double.infinity : null,
                   child: child,
@@ -260,6 +271,7 @@ class Subpage extends StatelessWidget {
                     tv ? 40 : 30,
                     bold: true,
                     lines: 2,
+                    phone: PhoneText.title,
                   ),
                 ),
               ),

@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/browse.dart';
+import '../kit.dart';
 import '../ui/top_row.dart';
 import '../ui/wp_glyph.dart';
 import 'collection_chrome.dart';
 import 'collection_page.dart';
 import 'components.dart';
+import 'cover_grid.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'page_top.dart';
@@ -25,7 +27,9 @@ class GroupRow extends StatelessWidget {
       series ? Icons.collections_bookmark_outlined : Icons.person_outline,
     );
     final count = group.count;
+    final phone = displayOf(context).mobile;
     return ListTile(
+      minTileHeight: phone ? 72 : null,
       leading: SizedBox(
         width: 40,
         height: 54,
@@ -52,7 +56,11 @@ class GroupRow extends StatelessWidget {
           if (count != null) '${group.read} of $count read',
         ].join('  ·  '),
       ),
-      trailing: const WpGlyph(Icons.chevron_right),
+      trailing: WpGlyph(
+        Icons.chevron_right,
+        size: phone ? 18 : null,
+        color: phone ? Tones.of(context).secondary : null,
+      ),
       onTap: () => showGroup(context, session, open, group.type, group.id),
     );
   }
@@ -84,7 +92,8 @@ class _GroupIndex extends State<GroupIndex> {
     final title = widget.type == GroupType.author
         ? context.words.appTabAuthors
         : context.words.appTabSeries;
-    final heading = widget.tab && displayOf(context).mobile;
+    final phone = displayOf(context).mobile;
+    final heading = widget.tab && phone;
     Widget body(BuildContext context, double status) => Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -105,10 +114,22 @@ class _GroupIndex extends State<GroupIndex> {
                   SliverToBoxAdapter(child: SizedBox(height: status)),
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: phone
+                        ? const EdgeInsets.fromLTRB(20, 12, 20, 10)
+                        : const EdgeInsets.all(16),
                     child: TextField(
                       decoration: InputDecoration(
-                        prefixIcon: const WpGlyph(Icons.search),
+                        prefixIcon: WpGlyph(
+                          Icons.search,
+                          size: phone ? 20 : null,
+                        ),
+                        prefixIconConstraints: phone
+                            ? const BoxConstraints(minWidth: 42, minHeight: 44)
+                            : null,
+                        isDense: phone,
+                        contentPadding: phone
+                            ? const EdgeInsets.symmetric(vertical: 11)
+                            : null,
                         hintText: context.words.clientFindByName,
                       ),
                       onChanged: (v) =>
@@ -122,10 +143,13 @@ class _GroupIndex extends State<GroupIndex> {
                     child: Notice(context.words.clientNoMatches),
                   )
                 else
-                  SliverList.builder(
-                    itemCount: visible.length,
-                    itemBuilder: (_, i) =>
-                        GroupRow(widget.session, widget.open, visible[i]),
+                  SliverPadding(
+                    padding: EdgeInsets.symmetric(horizontal: phone ? 4 : 0),
+                    sliver: SliverList.builder(
+                      itemCount: visible.length,
+                      itemBuilder: (_, i) =>
+                          GroupRow(widget.session, widget.open, visible[i]),
+                    ),
                   ),
                 if (widget.tab)
                   SliverToBoxAdapter(
@@ -157,6 +181,6 @@ class _GroupIndex extends State<GroupIndex> {
             : null,
       );
     }
-    return Subpage.flowing(title, (context) => body(context, 0));
+    return Subpage.flowing(title, (context) => LibraryGround(body(context, 0)));
   }
 }

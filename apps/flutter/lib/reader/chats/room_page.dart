@@ -7,7 +7,7 @@ import '../../domain/chat_memory.dart';
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
 import '../../ui/riding_title.dart';
-import '../../ui/title_capsule.dart';
+import '../../ui/small_title.dart';
 import '../../ui/wp_glyph.dart';
 import '../composer/panels.dart' show pickHighlight;
 import '../i18n/language.dart';
@@ -167,7 +167,7 @@ class RoomPageState extends State<RoomPage> {
               child: Center(
                 child: ArrivingTitle(
                   under: PhoneChrome.statusOf(context) + 52,
-                  TitleCapsule(widget.room.name),
+                  SmallTitle(widget.room.name),
                 ),
               ),
             ),
@@ -244,6 +244,7 @@ class RoomPageState extends State<RoomPage> {
                       height: 1.36,
                       align: TextAlign.center,
                       color: Tones.of(context).coverCaption,
+                      phone: PhoneText.body,
                     ),
                   ),
                   if (act != null && run != null)
@@ -260,6 +261,7 @@ class RoomPageState extends State<RoomPage> {
                           color: ai
                               ? Tones.of(context).accent
                               : Theme.of(context).colorScheme.error,
+                          phone: PhoneText.body,
                         ),
                       ),
                       grow: false,
@@ -309,6 +311,7 @@ class RoomPageState extends State<RoomPage> {
                 height: 1.16,
                 lines: 3,
                 align: TextAlign.center,
+                phone: PhoneText.heading,
               ),
             ),
           ),
@@ -319,6 +322,7 @@ class RoomPageState extends State<RoomPage> {
               16,
               color: Tones.of(context).coverCaption,
               align: TextAlign.center,
+              phone: PhoneText.body,
             ),
           ],
         ],
@@ -373,14 +377,29 @@ class RoomPageState extends State<RoomPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 4,
                 children: [
-                  text(mark.quote, 18, book: true, height: 1.36, lines: 3),
+                  text(
+                    mark.quote,
+                    18,
+                    book: true,
+                    height: 1.36,
+                    lines: 3,
+                    phone: PhoneText.body,
+                  ),
                   if (mark.note.isNotEmpty)
-                    text(mark.note, 16, color: muted, height: 1.3, lines: 2)
+                    text(
+                      mark.note,
+                      16,
+                      color: muted,
+                      height: 1.3,
+                      lines: 2,
+                      phone: PhoneText.second,
+                    )
                   else if (mark.chapter case final chapter?)
                     text(
                       context.words.aiBookChapter(chapter),
                       14,
                       color: muted,
+                      phone: PhoneText.second,
                     ),
                 ],
               ),
@@ -451,12 +470,13 @@ class RoomPageState extends State<RoomPage> {
                                 lines: 2,
                                 align: TextAlign.center,
                                 color: Tones.of(context).coverCaption,
+                                phone: PhoneText.second,
                               ),
                             ),
                           ],
                         ),
                         grow: false,
-                        radius: 16,
+                        radius: UiCorner.card,
                       ),
                     ),
                 ],
@@ -507,7 +527,7 @@ class RoomPageState extends State<RoomPage> {
                 ),
               ),
               grow: false,
-              radius: 10,
+              radius: UiCorner.cell,
             );
           }
           final chat = shown[i];

@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
 import '../../ui/riding_title.dart';
-import '../../ui/title_capsule.dart';
+import '../../ui/small_title.dart';
 import '../../ui/top_row.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
@@ -165,7 +165,7 @@ class ChatSearchBar extends StatelessWidget {
                         end: enabled ? 116 : 60,
                         SettledTitle(
                           hold: t,
-                          TitleCapsule(w.appTabChats, shrinks: true),
+                          SmallTitle(w.appTabChats, shrinks: true),
                         ),
                       ),
                     ),
@@ -303,12 +303,14 @@ class FoundChats extends StatelessWidget {
                   weight: FontWeight.w700,
                   tracking: -.4,
                   align: TextAlign.center,
+                  phone: PhoneText.lead,
                 ),
                 text(
                   context.words.aiChatsNoneFoundBody,
                   16,
                   color: Tones.of(context).coverCaption,
                   align: TextAlign.center,
+                  phone: PhoneText.body,
                 ),
               ],
             ),
@@ -384,6 +386,7 @@ class ChatTile extends StatelessWidget {
                           14,
                           color: muted,
                           lines: 1,
+                          phone: PhoneText.note,
                         ),
                       ),
                       if (!large)
@@ -393,6 +396,7 @@ class ChatTile extends StatelessWidget {
                           color: muted,
                           tracking: -.05,
                           lines: 1,
+                          phone: PhoneText.note,
                         ),
                     ],
                   ),

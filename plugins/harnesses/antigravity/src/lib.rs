@@ -12,7 +12,50 @@ use wordperch_harness::{
     AccountState, Failure, Input, Operation, OperationKind, Output, Problem, Replies, Support, Translator,
 };
 
-const ASKS_FIRST: OverProtocol = OverProtocol { modes: &["default"] };
+const OWN_TOOLS: [&str; 36] = [
+    "ask_custom_permission",
+    "ask_permission",
+    "ask_question",
+    "browser_subagent",
+    "call_mcp_tool",
+    "command_status",
+    "define_subagent",
+    "delete_file",
+    "edit_file",
+    "execute_browser_javascript",
+    "find_by_name",
+    "generate_image",
+    "grep_search",
+    "invoke_subagent",
+    "list_dir",
+    "list_permissions",
+    "list_resources",
+    "manage_inbox",
+    "manage_subagents",
+    "manage_task",
+    "multi_replace_file_content",
+    "open_browser_url",
+    "read_browser_page",
+    "read_file",
+    "read_resource",
+    "read_url_content",
+    "replace_file_content",
+    "run_command",
+    "schedule",
+    "search_web",
+    "send_command_input",
+    "send_message",
+    "update_steps",
+    "view_file",
+    "write_file",
+    "write_to_file",
+];
+
+const ASKS_FIRST: OverProtocol = OverProtocol {
+    vendor: "antigravity",
+    modes: &["default"],
+    own_tools: &OWN_TOOLS,
+};
 
 #[derive(Debug)]
 enum Antigravity {

@@ -143,7 +143,10 @@ class CopyList extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(header: true, child: text(w.copiesChoose, 23, bold: true)),
+        Semantics(
+          header: true,
+          child: text(w.copiesChoose, 23, bold: true, phone: PhoneText.heading),
+        ),
         gap(18),
         PhoneGroup([
           for (final copy in copies)
@@ -176,7 +179,15 @@ class StorageDetails extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(header: true, child: text(w.copiesStorage, 23, bold: true)),
+        Semantics(
+          header: true,
+          child: text(
+            w.copiesStorage,
+            23,
+            bold: true,
+            phone: PhoneText.heading,
+          ),
+        ),
         gap(18),
         PhoneGroup([
           PhoneRow(w.copiesAddress, subtitle: storage.address),

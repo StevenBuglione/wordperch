@@ -282,7 +282,7 @@ class _BookIntroduction extends StatelessWidget {
                       ],
                     ),
                   ),
-                  radius: 10,
+                  radius: onPhone(context, UiCorner.cell, 10),
                 ),
         ),
         if (!compact && subtitle != null) ...[gap(4), subtitle],
@@ -337,6 +337,7 @@ class _PositionLabel extends StatelessWidget {
         lines: d.readerChrome ? null : 1,
         color: Tones.of(context).coverCaption,
         align: d.sideTitle ? TextAlign.start : TextAlign.center,
+        phone: PhoneText.body,
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n/language.dart';
+import '../settings/fresh.dart';
 import '../settings/phone_rows.dart';
 import 'backups.dart';
 import 'common.dart';
@@ -28,7 +29,7 @@ class ServerHome extends StatefulWidget {
   State<ServerHome> createState() => _ServerHomeState();
 }
 
-class _ServerHomeState extends State<ServerHome> {
+class _ServerHomeState extends State<ServerHome> with KeepsFresh<ServerHome> {
   Api get api => widget.api;
   ValueChanged<OwnerPlace> get open => widget.open;
   late bool music = OwnerMusic.known(api) ?? false;
@@ -38,6 +39,9 @@ class _ServerHomeState extends State<ServerHome> {
     super.initState();
     unawaited(_lookForMusic());
   }
+
+  @override
+  Future<void> look() => _lookForMusic();
 
   Future<void> _lookForMusic() async {
     final offered = await OwnerMusic.offered(api);
@@ -86,7 +90,8 @@ class ServerNameRow extends StatefulWidget {
   State<ServerNameRow> createState() => _ServerNameRowState();
 }
 
-class _ServerNameRowState extends State<ServerNameRow> {
+class _ServerNameRowState extends State<ServerNameRow>
+    with KeepsFresh<ServerNameRow> {
   String? name;
 
   @override
@@ -94,6 +99,9 @@ class _ServerNameRowState extends State<ServerNameRow> {
     super.initState();
     unawaited(_load());
   }
+
+  @override
+  Future<void> look() => _load();
 
   Future<void> _load() async {
     try {

@@ -184,10 +184,16 @@ class _ActivityPage extends State<ActivityPage> {
                     16,
                     color: muted,
                     align: TextAlign.center,
+                    phone: PhoneText.second,
                   ),
                 ],
                 gap(phone ? 32 : 44),
-                text(context.words.clientHistory, 24, bold: true),
+                text(
+                  context.words.clientHistory,
+                  24,
+                  bold: true,
+                  phone: PhoneText.heading,
+                ),
                 gap(8),
                 if (stats.books.isEmpty)
                   Notice(context.words.clientBooksAppearHereAsYouRead),
@@ -214,10 +220,21 @@ class _ActivityPage extends State<ActivityPage> {
             shape: phone ? const Border() : null,
             collapsedShape: phone ? const Border() : null,
             title: phone
-                ? text(row['title'] as String, 21, tracking: -.23)
+                ? text(
+                    row['title'] as String,
+                    21,
+                    tracking: -.23,
+                    phone: PhoneText.lead,
+                  )
                 : Text(row['title'] as String),
             subtitle: phone
-                ? text(description, 17.5, tracking: -.18, color: muted)
+                ? text(
+                    description,
+                    17.5,
+                    tracking: -.18,
+                    color: muted,
+                    phone: PhoneText.body,
+                  )
                 : Text(description),
             children: [
               ListTile(
@@ -296,17 +313,24 @@ class _Daily extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            text(context.words.libraryInboxToday, 16, color: muted),
+            text(
+              context.words.libraryInboxToday,
+              16,
+              color: muted,
+              phone: PhoneText.second,
+            ),
             gap(6),
             text(
               '${stats.minutes}${minutes == null ? '' : ' of $minutes'} min',
               36,
               book: true,
+              phone: PhoneText.page,
             ),
             if (books != null)
               text(
                 '${stats.periods['year']!['booksFinished'] ?? 0} of $books books this year',
                 16,
+                phone: PhoneText.body,
               ),
             gap(14),
             Row(

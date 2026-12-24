@@ -396,6 +396,7 @@ class _StudySurfaceState extends State<StudySurface> {
               page.sources.last['quote'] as String,
               tv ? 28 : 19,
               book: true,
+              phone: PhoneText.body,
             ),
             if (plan?.model != null)
               text('${plan!.recipient} · ${plan!.model}', size, color: muted),
@@ -416,7 +417,12 @@ class _StudySurfaceState extends State<StudySurface> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          text(context.words.clientContinueYourQuiz, tv ? 35 : 24, book: true),
+          text(
+            context.words.clientContinueYourQuiz,
+            tv ? 35 : 24,
+            book: true,
+            phone: PhoneText.heading,
+          ),
           gap(12),
           StudyMeter(page.results.length, page.questions.length),
           gap(18),
@@ -446,7 +452,12 @@ class _StudySurfaceState extends State<StudySurface> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          text(context.words.studyFallbackTitle, tv ? 34 : 23, book: true),
+          text(
+            context.words.studyFallbackTitle,
+            tv ? 34 : 23,
+            book: true,
+            phone: PhoneText.lead,
+          ),
           gap(12),
           text(
             context.words.clientThisAnswerDidnTPassWordPerchS,
