@@ -351,6 +351,7 @@ pub struct Supplied {
     pub kept: String,
     pub reader_pays: bool,
     pub lists_models: bool,
+    pub tool_result_bytes: Option<u32>,
     pub voice: Option<Voiced>,
     pub supply: Supply,
 }

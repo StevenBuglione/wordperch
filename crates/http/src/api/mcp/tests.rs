@@ -168,6 +168,7 @@ impl World {
             spoken: false,
             acts: false,
             chats: false,
+            result_bytes: None,
         };
         self.minted(asked, budget)
     }
@@ -402,6 +403,7 @@ async fn a_conversation_reads_the_passage_it_began_on() {
         spoken: true,
         acts: false,
         chats: false,
+        result_bytes: None,
     };
     let talk = world.minted(asked, PLENTY);
     let list = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"});
@@ -440,6 +442,39 @@ impl LivePages for NoPages {
 }
 
 #[tokio::test]
+async fn a_program_that_cuts_long_results_gets_a_chapter_in_pieces_that_fit() {
+    let world = World::new();
+    world.read_into_the_second_chapter();
+    let asked = TurnFor {
+        reader: "r1".into(),
+        book: Some(LANTERN.into()),
+        thread: None,
+        turn: "talk".into(),
+        live: None,
+        passage: None,
+        spoken: true,
+        acts: false,
+        chats: false,
+        result_bytes: Some(4_200),
+    };
+    let talk = world.minted(asked, PLENTY);
+    let whole = world.mint(Some(LANTERN), Some("t1"), "a", PLENTY);
+    let whole = world.told(&whole, "get_chapter", json!({"chapter": 1})).await;
+    let first = world.told(&talk, "get_chapter", json!({"chapter": 1})).await;
+    let mut text = first["text"].as_str().unwrap().to_owned();
+    let rest = first["rest"].as_array().unwrap();
+    assert!(!rest.is_empty(), "{first}");
+    for start in rest {
+        let piece = world
+            .told(&talk, "get_chapter", json!({"chapter": 1, "offset": start}))
+            .await;
+        assert!(piece.to_string().len() <= 4_200, "{piece}");
+        text.push_str(piece["text"].as_str().unwrap());
+    }
+    assert!(text.starts_with(whole["text"].as_str().unwrap()));
+}
+
+#[tokio::test]
 async fn a_tool_of_the_talk_itself_never_says_that_a_book_is_private() {
     let world = World::new();
     let stage = Tool {
@@ -472,6 +507,7 @@ async fn a_tool_of_the_talk_itself_never_says_that_a_book_is_private() {
         spoken: true,
         acts: false,
         chats: false,
+        result_bytes: None,
     };
     let talk = world.minted(asked, PLENTY);
     let private = "INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES('r1',?,1,?)";

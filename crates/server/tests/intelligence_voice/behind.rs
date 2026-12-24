@@ -102,7 +102,7 @@ fn the_agent_was_asked_as_the_reader(world: &World) {
     );
     let doing = voice::Doing {
         acts: true,
-        shows: true,
+        draws: voice::Draws::Often,
         pages: false,
     };
     let told = start["realtimeStartInstructions"].as_str().unwrap();

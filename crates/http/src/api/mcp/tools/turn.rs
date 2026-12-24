@@ -244,7 +244,11 @@ async fn book_tool<S: Services>(
                 .int("chapter", 1, 100_000)?
                 .ok_or_else(|| Bad::Arguments("chapter is required.".into()))?;
             let offset = args.int("offset", 0, 10_000_000)?.unwrap_or(0);
-            let read = move |b: Open<'_>| Ok(book_tools::chapter(b.scope, chapter, offset, CHAPTER_CHARS, left)?);
+            let page = book_tools::Page {
+                chars: CHAPTER_CHARS,
+                bytes: grant.result_bytes,
+            };
+            let read = move |b: Open<'_>| Ok(book_tools::chapter(b.scope, chapter, offset, page, left)?);
             in_book(api, grant, book, read).await
         }
         "search_book" => {
@@ -260,8 +264,9 @@ async fn book_tool<S: Services>(
         }
         "recap" => {
             let (from, to) = (args.int("from", 1, 100_000)?, args.int("to", 1, 100_000)?);
+            let most = grant.result_bytes;
             in_book(api, grant, book, move |b| {
-                Ok(book_tools::recap(b.scope, from, to, left)?)
+                Ok(book_tools::recap(b.scope, from, to, left, most)?)
             })
             .await
         }

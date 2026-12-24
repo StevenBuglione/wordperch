@@ -11,6 +11,7 @@ use wordperch_signals::Trace;
 use wordperch_voice_api::{Asked, LiveTool, LiveTools, OpenPage, Pending, Said, Sight, Unmet, Wrote};
 
 use crate::voice::board::Board;
+use crate::voice::stage::Draws;
 use crate::voice::{Doing, work};
 
 const ASK: &str = "ask_agent";
@@ -154,6 +155,7 @@ impl Helper {
             board: Arc::clone(&self.board),
             over: Arc::default(),
         });
+        let draws = if self.board.shows() { Draws::Often } else { Draws::Never };
         let asked = match question(arguments) {
             Some(text) => tokio::spawn(self.trace.clone().scope(self.backing.ask(Question {
                 id: id.clone(),
@@ -162,7 +164,7 @@ impl Helper {
                     guide: work(
                         Doing {
                             acts: false,
-                            shows: self.board.shows(),
+                            draws,
                             pages: self.board.follows(),
                         },
                         &self.language,

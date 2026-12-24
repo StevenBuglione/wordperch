@@ -28,6 +28,7 @@ fn asked(turn: &str) -> TurnFor {
         spoken: false,
         acts: false,
         chats: false,
+        result_bytes: None,
     }
 }
 
@@ -89,6 +90,7 @@ where
         spoken: false,
         acts: false,
         chats: false,
+        result_bytes: None,
         budget: TurnBudget::default(),
         listener: quiet(),
         expires: Instant::now(),

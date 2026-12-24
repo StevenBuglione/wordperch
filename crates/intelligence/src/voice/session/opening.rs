@@ -14,7 +14,7 @@ use crate::harness::why;
 use crate::tasks::model::{Sent, Status, TaskKind, TaskProvider};
 use crate::tasks::store::{Handle, Start};
 use crate::voice::board::Board;
-use crate::voice::stage::{self, Book};
+use crate::voice::stage::{self, Book, Draws};
 use crate::voice::{Doing, asks as asks_for, context, instructions, work};
 
 pub(super) const NOT_ALLOWED: &str = "voice_not_allowed";
@@ -43,10 +43,15 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
     let able = talk.agent.abilities();
     let voices = &able.voices;
     let asks = talk.backing.is_some() && able.functions;
+    let draws = match (shows, able.speaks_last) {
+        (false, _) => Draws::Never,
+        (true, false) => Draws::Often,
+        (true, true) => Draws::WhenAsked,
+    };
     let worked = || {
         let doing = Doing {
             acts: talk.reading.tracked && talk.book.is_some(),
-            shows,
+            draws,
             pages: talk.pages.follows,
         };
         work(doing, &talk.language, talk.known.as_deref(), talk.brief.as_deref())
@@ -58,14 +63,14 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
     } else {
         instructions(&offered, able.hands_off, &talk.language)
     };
-    let draws = able.functions && shows && !asks;
-    if draws {
-        said = format!("{said} {}", stage::HOW);
+    let calls = able.functions && shows && !asks;
+    if let Some(how) = draws.how().filter(|_| calls) {
+        said = format!("{said} {how}");
     }
     Conversation {
         functions: if asks {
             vec![helper::function()]
-        } else if draws {
+        } else if calls {
             functions()
         } else {
             Vec::new()

@@ -37,7 +37,7 @@ pub(super) async fn recap<S: Services>(
             return Err(Error::Failure("passage_allowance_used"));
         }
         let room = left.min(AGENT_RECAP_CHARS);
-        let told = match book_tools::recap(&scope, from, to, room) {
+        let told = match book_tools::recap(&scope, from, to, room, None) {
             Err(refused) if refused.0 == "turn_budget_used" => return Err(Error::Failure("recap_too_wide")),
             told => told?,
         };

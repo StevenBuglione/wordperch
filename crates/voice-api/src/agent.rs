@@ -85,6 +85,7 @@ pub struct Abilities {
     pub hands_off: bool,
     pub tools: bool,
     pub thinking: Thinking,
+    pub speaks_last: bool,
 }
 
 impl Abilities {
@@ -106,6 +107,7 @@ impl From<&VoiceSpec> for Abilities {
             hands_off: false,
             tools: false,
             thinking: spec.thinking.unwrap_or_default(),
+            speaks_last: false,
         }
     }
 }

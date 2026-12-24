@@ -144,6 +144,7 @@ impl TaskRequest {
             passage: None,
             spoken: false,
             bare: self.written.is_some(),
+            result_bytes: None,
         }
     }
 }
