@@ -148,6 +148,7 @@ A quantity that grows, with one point for each thing counted. The crowd spreads 
 - **Typing.** The orb sits at the start of the typed line. The line takes the whole width and grows to five lines, and Return sends.
 - **On a sideways phone.** The orb and the question take the left half and the controls the right, clear of the notch (`live/seats.dart`). Text in both grows to 1.3 times at most there, because the screen is only about 400 points tall.
 - **Muted.** While the controls are folded, an Unmute button stands by the orb.
+- **Back.** While the call fills the screen, Back, the browser's Back and Escape fold it into its orb and leave the page underneath alone (`live/back.dart`). The call takes a place on `ReaderNavigation`, which every way back asks first, and which adds a step to the browser's history. It isn't a route: about forty places ask whether their page is the current route, and a route over them would stop them, the call's own search for its orb's place among them. The app lock still comes first.
 - **The edges.** Nothing is painted behind the clock, the orb or its panel. Spoken words run to both edges, and the screen tells the clock how light it is.
 
 ## What stays in the chat

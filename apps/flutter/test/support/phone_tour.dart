@@ -100,6 +100,7 @@ class PhoneTour {
     Widget Function(Widget app, StudioLibrary library)? around,
     ChatPreviewState? chats,
     DeviceReports? reports,
+    BrowserHistory? history,
   }) async {
     final insets = screen.width > screen.height && screen.height < 510
         ? const FakeViewPadding(left: 59, right: 59, bottom: 21)
@@ -146,6 +147,7 @@ class PhoneTour {
         style: DeviceStyle(await ReadingSettings.open(null)),
         navigate: (_) {},
         startPath: path,
+        history: history,
       );
       await tester.pumpWidget(around?.call(app, library) ?? app);
       await tour.settle();
