@@ -7,9 +7,9 @@ import '../../../domain/notebook/picture_words.dart';
 import '../../../kit.dart';
 import '../../../ui/notebook/pen.dart';
 import '../../../ui/wp_glyph.dart';
-import '../../artwork.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../page_cover.dart';
 import 'look.dart';
 import 'picture.dart';
 
@@ -221,20 +221,14 @@ class PageLine extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (book != null) ...[
-                      SizedBox(
-                        width: 28,
-                        height: 42,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: CoverImage(
-                            session,
-                            book,
-                            width: 28,
-                            height: 42,
-                            fallback: ColoredBox(
-                              color: look.second.withValues(alpha: .4),
-                            ),
-                          ),
+                      PageCover(
+                        session,
+                        book,
+                        '',
+                        28,
+                        radius: 4,
+                        fallback: ColoredBox(
+                          color: look.second.withValues(alpha: .4),
                         ),
                       ),
                       gap(10),

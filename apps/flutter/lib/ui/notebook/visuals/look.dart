@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../access_scope.dart';
+import '../../adaptive.dart';
 import '../../cover_tint.dart';
 import '../../tokens.dart';
 import '../../tones.dart';
@@ -44,9 +45,15 @@ class NotebookLook {
     required this.hot,
     required this.onHot,
     required this.paper,
+    required this.phone,
   });
 
-  factory NotebookLook.from(Tones tone, CoverTint tint, {bool solid = false}) {
+  factory NotebookLook.from(
+    Tones tone,
+    CoverTint tint, {
+    bool solid = false,
+    required bool phone,
+  }) {
     final paper = tone == Tones.paper;
     final plain = solid || tone == Tones.contrast;
     final canvas = tone.navigationCanvas;
@@ -93,6 +100,7 @@ class NotebookLook {
       hot: hot,
       onHot: readableOn(hot, paper ? Colors.white : const Color(0xff101313)),
       paper: paper,
+      phone: phone,
     );
   }
 
@@ -102,11 +110,12 @@ class NotebookLook {
         tint,
         solid:
             AccessScope.opaque(context) || MediaQuery.highContrastOf(context),
+        phone: displayOf(context).mobile,
       );
 
   final Color ink, quiet, canvas, first, second, firstOrb, secondOrb;
   final Color surface, edge, pill, pillEdge, hair, hot, onHot;
-  final bool paper;
+  final bool paper, phone;
 
   static const pearl = Color(0xffe8e6dc);
   static const settle = Cubic(.2, .8, .2, 1);
@@ -148,6 +157,27 @@ class NotebookLook {
     height: 1.22,
     tracking: size * -.011,
   );
+
+  TextStyle named(double size, {Color? color}) => phone
+      ? type(
+          size,
+          weight: size < 22 ? FontWeight.w600 : FontWeight.w700,
+          optical: true,
+          color: color ?? ink,
+          height: 1.22,
+          tracking: size * (size < 22 ? -.02 : -.03),
+        )
+      : spoken(size, color: color);
+
+  TextStyle told(double size, {Color? color}) => phone
+      ? type(
+          size,
+          optical: true,
+          color: color ?? ink,
+          height: 1.3,
+          tracking: size * -.015,
+        )
+      : spoken(size, color: color);
 
   BoxDecoration card({double radius = UiCorner.card}) => BoxDecoration(
     color: surface,

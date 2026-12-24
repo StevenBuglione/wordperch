@@ -77,7 +77,7 @@ Future<Json?> editExistingNote(
                   child: text(
                     context.words.appTabNotes,
                     26,
-                    book: true,
+                    label: true,
                     phone: PhoneText.heading,
                   ),
                 ),
