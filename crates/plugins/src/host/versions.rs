@@ -3,9 +3,9 @@ use std::sync::Arc;
 
 use wordperch_contract::types::{PluginChangeHow, PluginInfo, PluginStatus, PluginUpdateKind};
 
+use super::package::{self, InvalidPlugin, Package};
 use super::{Host, HostError, lock};
-use crate::harness::{Bounds, Translator, loaded};
-use crate::package::{self, InvalidPlugin, Package};
+use crate::harness::loaded;
 use crate::state::{self, Record};
 use crate::versions::{self, Change, Choice, Previous};
 
@@ -127,8 +127,7 @@ impl Host {
             return Ok(());
         };
         let refused = || HostError::Package(InvalidPlugin("The plugin failed its check.".into()));
-        let translator =
-            Translator::of(self.0.engine.clone(), &package.component, Bounds::default()).map_err(|_| refused())?;
+        let translator = package.trial(&self.0.engine).map_err(|_| refused())?;
         loaded(manifest, spec, translator)
             .await
             .map(drop)

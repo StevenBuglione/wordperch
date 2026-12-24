@@ -2,10 +2,11 @@ use wordperch_library_api::offline::Offline as _;
 mod components;
 pub(super) mod native;
 mod sources;
-pub(super) use components::{connection, endpoint, present};
+pub(super) use components::{connection, endpoint, plugin_of, present};
 pub(super) use sources::{available, borrowed_books, combined};
 use std::collections::HashSet;
 use std::sync::Arc;
+use wordperch_accounts_api::devices::Devices as _;
 use wordperch_accounts_api::display::Display as _;
 use wordperch_accounts_api::keys::Keys as _;
 use wordperch_accounts_api::reader::Reader as _;
@@ -230,7 +231,7 @@ where
         .await?;
     let kavita = connection(api, &reader.connection, base)
         .await
-        .ok_or(Stop::Library("upstream_not_found"))?;
+        .map_err(|why| Stop::Library(why.or("upstream_not_found")))?;
     let (c, l) = (reader.connection.clone(), reader.linked.clone());
     let key = api
         .db(move |store| Ok(S::AccountsUpstream::key(store, &aead, &l, &c, now())))
@@ -577,7 +578,8 @@ async fn inbox<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> 
                     return Err(Error::Failure("sign_in_required"));
                 }
                 let borrowed = borrowed_books::<S>(tx, &g.id, &view, &c, now)?;
-                S::ReadingInbox::inbox(tx, &g.id, now, &mut |ids: &[String]| {
+                let device = S::AccountsDevices::id_of(tx, &g.digest)?;
+                S::ReadingInbox::inbox(tx, &g.id, device.as_deref(), now, &mut |ids: &[String]| {
                     let mut seen: HashSet<String> = S::LibraryCatalogQuery::view_visible_books(&view, tx, ids)?
                         .into_iter()
                         .collect();

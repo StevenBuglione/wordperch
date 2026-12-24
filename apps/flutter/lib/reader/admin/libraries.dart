@@ -2,14 +2,21 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/marketplace.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import '../market/part.dart';
 import '../settings/heading.dart';
 import 'card.dart';
 import 'common.dart';
 import 'folders.dart';
 import 'matches.dart';
 import 'phone_style.dart';
+
+PluginNeed? _needed(Json? row) => switch (row?['plugin']) {
+  final Json need => PluginNeed.fromJson(need),
+  _ => null,
+};
 
 class OwnerLibraries extends StatelessWidget {
   const OwnerLibraries(this.api, {super.key});
@@ -18,7 +25,9 @@ class OwnerLibraries extends StatelessWidget {
     BuildContext c,
     OwnerSectionState page,
     bool replace,
+    PluginNeed? need,
   ) async {
+    if (!await addPart(c, api, need) || !c.mounted) return;
     final fields = await ownerForm(
       c,
       replace ? c.words.adminReplaceKavita : c.words.adminConnectKavita,
@@ -69,6 +78,7 @@ class OwnerLibraries extends StatelessWidget {
   }
 
   Future<void> add(BuildContext c, OwnerSectionState page, Json kind) async {
+    if (!await addPart(c, api, _needed(kind)) || !c.mounted) return;
     final readOnly = kind['id'] == 'folder';
     final folder = readOnly ? await chooseFolder(c, page) : null;
     if (!c.mounted || (readOnly && folder == null)) return;
@@ -130,6 +140,10 @@ class OwnerLibraries extends StatelessWidget {
     return OwnerSection(api, Operation.adminLibraries, (c, value, page) {
       final all = items(value, 'libraries'),
           others = all.where((l) => l['first'] != true).toList();
+      final kinds = items(value, 'kinds');
+      final kavitaPart = _needed(
+        kinds.where((kind) => kind['id'] == 'kavita').firstOrNull,
+      );
       final targets = <String, String>{
         for (final l in others)
           if (l['kind'] == 'managed' && l['state'] != 'disabled')
@@ -159,7 +173,10 @@ class OwnerLibraries extends StatelessWidget {
           ],
           if (targets.isNotEmpty) LibraryInbox(page, targets),
           for (final first in all.where((l) => l['first'] == true))
-            panel([_Summary(first)]),
+            panel([
+              _Summary(first),
+              if (_needed(first) case final need?) _PluginAway(api, page, need),
+            ]),
           if (others.isNotEmpty)
             ReorderableListView.builder(
               buildDefaultDragHandles: false,
@@ -188,7 +205,10 @@ class OwnerLibraries extends StatelessWidget {
                     ],
                   ),
                   details: [
-                    if (l['state'] == 'unavailable') _UnavailableLibrary(page),
+                    if (_needed(l) case final need?)
+                      _PluginAway(api, page, need)
+                    else if (l['state'] == 'unavailable')
+                      _UnavailableLibrary(page),
                     if (enabled &&
                         (l['kind'] == 'managed' || l['kind'] == 'folder'))
                       FolderBooks(page, id),
@@ -241,7 +261,7 @@ class OwnerLibraries extends StatelessWidget {
               },
             ),
           OwnerActions([
-            for (final kind in items(value, 'kinds'))
+            for (final kind in kinds)
               (
                 label: 'Add ${kind['name']}',
                 icon: Icons.add,
@@ -251,7 +271,7 @@ class OwnerLibraries extends StatelessWidget {
               (
                 label: context.words.adminConnectKavita,
                 icon: Icons.link,
-                run: () => kavita(c, p, false),
+                run: () => kavita(c, p, false, kavitaPart),
               ),
           ]),
           if (connected) ...[
@@ -263,12 +283,12 @@ class OwnerLibraries extends StatelessWidget {
               OwnerAction(
                 context.words.adminReplaceReviewNew,
                 Icons.link,
-                () => kavita(c, page, true),
+                () => kavita(c, page, true, kavitaPart),
               )
             else
               actions([
                 OutlinedButton(
-                  onPressed: () => kavita(c, page, true),
+                  onPressed: () => kavita(c, page, true, kavitaPart),
                   child: Text(context.words.adminReplaceReviewNew),
                 ),
               ]),
@@ -277,6 +297,36 @@ class OwnerLibraries extends StatelessWidget {
       );
     });
   });
+}
+
+class _PluginAway extends StatelessWidget {
+  const _PluginAway(this.api, this.page, this.need);
+  final Api api;
+  final OwnerSectionState page;
+  final PluginNeed need;
+
+  Future<void> _bring(BuildContext context) async {
+    if (await addPart(context, api, need)) await page.reload();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      gap(8),
+      Text(context.words.libraryPluginNote),
+      TextButton(
+        onPressed: page.busy ? null : () => unawaited(_bring(context)),
+        child: Text(
+          need.off
+              ? context.words.marketTurnOn
+              : need.missing
+              ? context.words.marketInstall
+              : context.words.partOpen,
+        ),
+      ),
+    ],
+  );
 }
 
 class _UnavailableLibrary extends StatelessWidget {
@@ -313,13 +363,17 @@ class _Summary extends StatelessWidget {
           library['books'] != null)
         Text(
           [
-            switch (library['kind']) {
-              'managed' => 'WordPerch',
-              'folder' => 'Read-only folder',
-              final kind => kind,
-            },
+            if (_needed(library) == null)
+              switch (library['kind']) {
+                'managed' => 'WordPerch',
+                'folder' => 'Read-only folder',
+                final kind => kind,
+              },
             if (library['state'] == 'disabled') 'Paused',
-            if (library['state'] == 'unavailable') 'Needs attention',
+            if (_needed(library) case final need?)
+              partState(context.words, need)
+            else if (library['state'] == 'unavailable')
+              'Needs attention',
             if (library['books'] == 1)
               '1 book'
             else if (library['books'] != null)

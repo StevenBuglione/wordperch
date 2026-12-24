@@ -305,7 +305,7 @@ class Api {
       }
       String code = 'http_${reply.status}';
       try {
-        final value = reply.object['code'];
+        final value = reply.object['because'] ?? reply.object['code'];
         if (value is String && RegExp(r'^[a-z0-9_]{1,80}$').hasMatch(value)) {
           code = value;
         }

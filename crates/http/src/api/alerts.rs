@@ -243,8 +243,20 @@ fn tell<S: Services>(tx: &rusqlite::Transaction<'_>, started: &[Finding], now: i
 
 async fn shelves<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<Vec<Shelf>> {
     let served = api.serves_library().await;
-    api.db(move |store| store.read(|db| Ok(listed_shelves::<S>(db, served)?)))
-        .await
+    let listed = api
+        .db(move |store| store.read(|db| Ok(listed_shelves::<S>(db, served)?)))
+        .await?;
+    let mut running = Vec::new();
+    for shelf in listed {
+        let off = match super::catalog::plugin_of(&shelf.kind) {
+            Some(plugin) => super::marketplace::need(api, plugin).await.is_some(),
+            None => false,
+        };
+        if !off {
+            running.push(shelf);
+        }
+    }
+    Ok(running)
 }
 
 fn listed_shelves<S: Services>(db: &rusqlite::Connection, served: bool) -> rusqlite::Result<Vec<Shelf>> {

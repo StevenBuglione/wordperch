@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use wasmtime::Store;
-use wasmtime::component::{HasSelf, InstancePre, Linker};
+use wasmtime::component::{Component, HasSelf, InstancePre, Linker};
 use wordperch_testkit::provider::{
     AccountModel, Accounts, BoxFuture, Branding, Citation, Declaration, Destination, Disclosure, Draft, Execution,
     Failure, Modality, ModelDiscovery, ModelInfo, ModelSource, Outcome, Problem, Provider, Steer, Subject,
@@ -102,7 +102,7 @@ impl WasmProvider {
             .join("../../plugins/samples/hello-provider-contract/hello-provider-contract.wasm");
         let bytes = std::fs::read(path).expect("the sample component");
         let engine = wordperch_plugins::engine::engine().expect("an engine");
-        let component = wordperch_plugins::engine::compile(&engine, &bytes).expect("a component");
+        let component = Component::new(&engine, &bytes).expect("a component");
         let mut linker = Linker::new(&engine);
         ProviderPlugin::add_to_linker::<_, HasSelf<_>>(&mut linker, |state| state).expect("linked");
         let instance = linker.instantiate_pre(&component).expect("instantiable");

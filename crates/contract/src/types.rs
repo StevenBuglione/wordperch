@@ -18,6 +18,7 @@ mod me;
 mod metadata;
 mod music;
 mod note_drafts;
+mod note_pages;
 mod notebook;
 mod notes;
 mod pairings;
@@ -53,19 +54,19 @@ pub use admin::{
     MarketplaceItem, MarketplaceProgram, MarketplaceProgress, MarketplaceState, MarketplaceStep, MarketplaceStepName,
     MarketplaceStepState, MarketplaceUnread, MatchBook, ModelOption, NewLibrary, PersonRole, PluginChange,
     PluginChangeHow, PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange,
-    PluginFolder, PluginFolderChoice, PluginFolders, PluginInfo, PluginList, PluginPayer, PluginProblem, PluginProgram,
-    PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall,
-    PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus, PluginUpdate,
-    PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates, PluginUpdatesChange, PluginUpdatesStarted,
-    ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem,
-    ReaderUsage, RecoveryKeyConfirmation, RestoreStatus, RestoreStatusState, SavedBackup, SentCopy, ServerAddress,
-    ServerAlert, ServerAlerts, ServerBackups, ServerHealth, ServerInstall, ServerJob, ServerJobActionsItem,
-    ServerJobState, ServerJobs, ServerSettings, ServerSettingsReaderOpenCode, ServerUpdate, SettingInfo, SettingSpec,
-    SettingType, SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep, SourceReplacementInput,
-    SourceReplacementPreview, SourceReplacementPreviewArchived, SourceReplacementResult, TrustedAdminDevice,
-    TrustedAdminDevices, UsageSpend, UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches,
-    WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem, WorkMatchesLinksItemLink,
-    WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
+    PluginFolder, PluginFolderChoice, PluginFolders, PluginInfo, PluginList, PluginNeed, PluginPayer, PluginProblem,
+    PluginProgram, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput,
+    PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus,
+    PluginUpdate, PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates, PluginUpdatesChange,
+    PluginUpdatesStarted, ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage,
+    ReaderPermissionsPageLibrariesItem, ReaderUsage, RecoveryKeyConfirmation, RestoreStatus, RestoreStatusState,
+    SavedBackup, SentCopy, ServerAddress, ServerAlert, ServerAlerts, ServerBackups, ServerHealth, ServerInstall,
+    ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings, ServerSettingsReaderOpenCode,
+    ServerUpdate, SettingInfo, SettingSpec, SettingType, SettingsChange, SetupChange, SetupFound, SetupProgress,
+    SetupStep, SourceReplacementInput, SourceReplacementPreview, SourceReplacementPreviewArchived,
+    SourceReplacementResult, TrustedAdminDevice, TrustedAdminDevices, UsageSpend, UsageSummary, UsageSummaryCostsItem,
+    UsageSummaryLimits, WorkMatches, WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem,
+    WorkMatchesLinksItemLink, WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
 };
 pub use agent_requests::{AgentApproval, AgentAsk, AgentCode, AgentExchange, AgentOffer, AgentRequest};
 pub use assistant::{
@@ -161,6 +162,13 @@ pub use music::{
     MusicPlaying, MusicReaders, MusicRepeat, MusicSource, MusicSources,
 };
 pub use note_drafts::NoteDrafts;
+pub use note_pages::{
+    BookJournal, NoteAuthor, NoteBlock, NoteBlockInput, NoteChangeBlock, NoteInsertBlock, NoteMoveBlock, NoteOperation,
+    NotePage, NotePageCard, NotePageChange, NotePageChangeOrigin, NotePageChanged, NotePageConflict, NotePageEdit,
+    NotePageHistory, NotePageInput, NotePageKept, NotePageLink, NotePageTouched, NotePageUndone, NotePages,
+    NoteQuestion, NoteRemoveBlock, NoteScrap, NoteSetLayout, NoteSetTitle, NoteSource, NoteSpan, NotebookBook,
+    NotebookHome, NotebookInsight,
+};
 pub use notebook::{CardGrade, CardReview, DisplayCinemaNote, NotebookPage};
 pub use notes::{
     AcceptSuggestions, NotePlace, NoteRestore, NoteRevision, NoteRevisions, NoteSearchHit, NoteSuggestion,
@@ -190,9 +198,9 @@ pub use voice::agents::{
 pub use voice::{
     VoiceAction, VoiceAnswer, VoiceAt, VoiceCancel, VoiceChooseReplies, VoiceClientMessage, VoiceConfirm,
     VoiceConnected, VoiceDenied, VoiceDropped, VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceLooking, VoiceOpen,
-    VoiceOutcome, VoicePerformed, VoicePlace, VoicePlayed, VoiceQuestion, VoiceReceipt, VoiceReplies, VoiceSaved,
-    VoiceServerMessage, VoiceShow, VoiceSpan, VoiceSpeaking, VoiceStep, VoiceStopped, VoiceText, VoiceThinking,
-    VoiceTouch, VoiceUnclear, VoiceWorking,
+    VoiceOutOfSight, VoiceOutcome, VoicePage, VoicePainted, VoicePerformed, VoicePlace, VoicePlayed, VoiceQuestion,
+    VoiceReceipt, VoiceReplies, VoiceSaved, VoiceServerMessage, VoiceShow, VoiceSpan, VoiceSpeaking, VoiceStep,
+    VoiceStopped, VoiceText, VoiceThinking, VoiceTouch, VoiceUnclear, VoiceWorking, VoiceWrote,
 };
 
 pub fn register_all(registry: &mut crate::wire::Registry) {
@@ -203,6 +211,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     register_re_to_sa(registry);
     register_se_to_sp(registry);
     editions::register(registry);
+    note_pages::register(registry);
     notebook::register(registry);
     speech::register(registry);
     music::register(registry);
@@ -416,6 +425,7 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<PluginFolder>();
     registry.include::<PluginFolderChoice>();
     registry.include::<PluginFolders>();
+    registry.include::<PluginNeed>();
     registry.include::<PluginList>();
     registry.include::<PluginDeveloper>();
     registry.include::<PluginContract>();

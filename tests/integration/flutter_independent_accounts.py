@@ -149,9 +149,9 @@ def upgrade(browser):
         before, _ = wp.request("notebook", session=original)
         assert before["notes"]
         outdated, cookie = wp.request("auth/kavita", body={"key": "synthetic-reader"}, status=410)
-        assert outdated["code"] == "app_update_required" and not cookie
+        assert outdated["code"] == "not_in_this_app" and not cookie
 
-        # Signed in: the app asks on opening. Another device's older sign-in ends once the account exists.
+        # Signed in: the app asks on opening. The person's other devices stay signed in once the account exists.
         page = signed_in(browser, wp, original)
         page.get_by_role("heading", name="Finish your WordPerch account", exact=True).wait_for()
         focus_field(page, page.get_by_role("textbox", name="Username", exact=True))
@@ -166,7 +166,7 @@ def upgrade(browser):
         button(page, "Library").wait_for()
         page.close()
         assert wp.request("me", session=original)[0]["id"] == profile["id"]
-        wp.request("me", session=elsewhere, status=401)
+        assert wp.request("me", session=elsewhere)[0]["id"] == profile["id"]
         after, local = wp.sign_in("Rowan")
         assert after["id"] == profile["id"] and after["wordPerchAccount"]
         assert wp.request("notebook", session=local)[0]["notes"] == before["notes"]

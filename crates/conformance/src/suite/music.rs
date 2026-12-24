@@ -38,7 +38,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-fn quietly<'a>(cx: &Context<'a>, client: &'a Client) -> Context<'a> {
+pub(super) fn quietly<'a>(cx: &Context<'a>, client: &'a Client) -> Context<'a> {
     Context {
         client,
         ..Context::new(cx.client, cx.descriptor, cx.server, cx.state, cx.shared, cx.scenario)

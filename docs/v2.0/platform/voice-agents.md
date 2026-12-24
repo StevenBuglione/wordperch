@@ -16,9 +16,10 @@ answers.
 | **The owner's voice service** | The owner enters an address, an optional key, a model and voices under Admin › AI and X-Ray › Live voice | A service that speaks the common realtime events over a WebSocket, whether at home or online |
 | **A voice agent plugin** | A plugin that translates another format | The owner approves it and enters its service's address |
 
-A plugin is only needed when the service's format isn't supported already. The built-in realtime format is itself an
-included plugin, [`plugins/voice-agents/realtime`](../../../plugins/voice-agents/realtime), so the last two ways
-are the same code path.
+The common realtime format is itself a plugin, [`plugins/voice-agents/realtime`](../../../plugins/voice-agents/realtime),
+listed under Plugins as **Your own voice service**. Connecting a service installs it first, in the same flow. While it is
+turned off or removed, live voice through that service stops and Live voice says why. The address, key, model and voices
+are kept. So the last two ways are the same code path, and another plugin is only needed for another format.
 
 ## The contract
 
@@ -442,6 +443,24 @@ A voice that [only the owner may use](harness-contract.md) is listed while it's 
 its account. Its row says **Turn on**. In a call the points and **I agree** appear on the same page, then its voices. In
 `GET /api/v2/me/voice/agents` such an agent has `turnOn`, with the points and their version. `question` is true when the
 vendor's own question still waits for an answer, and the row says **Answer**.
+
+### Writing on a page
+
+An app that sends `pages` in `open`, together with `live`, can show what the agent writes in the
+[notebook](../intelligence/notebook.md#the-agents-tools) (#329). The server answers `pages` in `connected`. `open` can name
+the page and the block the reader has chosen.
+
+| Message | From | Meaning |
+| --- | --- | --- |
+| `page` | App | The page that is open now, and the chosen block. Without a page, the reader has left it. |
+| `wrote` | Server | The agent changed a page or undid a change: its `number`, the `page`, the `change` and the page's `revision` |
+| `painted` | App | That `wrote`, and every one before it, is on the page. `outOfSight` is `above` or `below` when the reader can't see this one |
+
+The tool answers the agent after `painted`, so the agent can't say something is written before it is there. If the
+page isn't open, or `painted` doesn't come in time, the tool says that the page was changed but isn't on screen. While the
+reader types or scrolls, the app leaves the page where it is and sends `outOfSight` for a change they can't see. The tool
+then gives the agent `onScreen: false` and `where`, which tells it to say that the change is further down or up. An app that
+doesn't send `pages` gets the same messages as before.
 
 ### For the screen
 

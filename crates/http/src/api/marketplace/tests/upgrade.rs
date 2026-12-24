@@ -67,10 +67,7 @@ impl Before {
     fn kept(&self) -> BTreeMap<String, String> {
         let mut kept = BTreeMap::new();
         for (table, columns) in [
-            (
-                "server_setting WHERE name NOT LIKE 'plugins.connector.%'",
-                "name || value",
-            ),
+            ("server_setting WHERE name NOT LIKE 'plugins.%'", "name || value"),
             ("reader_credential", "handle || provider || state"),
             ("plugin_change", "plugin_id || how"),
         ] {

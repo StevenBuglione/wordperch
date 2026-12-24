@@ -5,8 +5,8 @@ use super::table::{intelligence, pages, segment};
 use super::{
     Api, account, address, admin_access, agent_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask,
     assistant, automations, backups, books, catalog, copies, covers, detail, diagnostics, home, jobs, library_setup,
-    limit, marketplace, mcp, metadata, music, opds, owner, plugins, push, readers, reading, reading_apps, signed_in,
-    speech, study, study_ops, updates, voice,
+    limit, marketplace, mcp, metadata, music, note_pages, opds, owner, plugins, push, readers, reading, reading_apps,
+    signed_in, speech, study, study_ops, updates, voice,
 };
 use crate::Services;
 
@@ -33,6 +33,7 @@ pub(super) enum Setup {
     Logout,
     Capabilities,
     Retired,
+    LibrarySignIn,
     Progress,
     Change,
 }
@@ -104,6 +105,7 @@ pub(super) enum Linked {
     Agents(agents::Route),
     Speech(speech::Route),
     Music(music::Route),
+    NotePages(note_pages::Route),
     Backups(backups::Route),
     Copies(copies::Route),
     Alerts(alerts::Route),
@@ -156,7 +158,7 @@ impl Route {
     }
 
     pub(super) const fn answers_for_itself(&self) -> bool {
-        self.mcp() || self.opds() || matches!(self, Self::Setup(Setup::Retired))
+        self.mcp() || self.opds() || matches!(self, Self::Setup(Setup::Retired | Setup::LibrarySignIn))
     }
 
     pub(super) const fn manner(&self) -> Manner {
@@ -324,7 +326,8 @@ fn fixed(method: &Method, local: &str) -> Option<Route> {
         (&Method::POST, "auth/recover") => Route::SignIn(SignIn::Local(super::local::Route::Recover)),
         (&Method::POST, "auth/logout-all") => Route::SignIn(SignIn::Local(super::local::Route::Revoke)),
         (&Method::POST, "me/account") => Route::SignIn(SignIn::Local(super::local::Route::Finish)),
-        (&Method::POST, "auth/kavita" | "admin/reader-invitations") | (&Method::PUT, "admin/sign-in/password") => {
+        (&Method::POST, "auth/kavita") => Route::Setup(Setup::LibrarySignIn),
+        (&Method::POST, "admin/reader-invitations") | (&Method::PUT, "admin/sign-in/password") => {
             Route::Setup(Setup::Retired)
         }
         (&Method::GET, "admin/setup") => Route::Setup(Setup::Progress),
@@ -387,6 +390,9 @@ fn administered(method: &Method, local: &str) -> Found {
     }
     if local.starts_with("me/push/") {
         return Found::of(push::route(method, local).map(|route| Route::Linked(Linked::Push(route))));
+    }
+    if local == "me/notebook" || local.starts_with("me/notebook/") {
+        return Found::of(note_pages::route(method, local).map(|route| Route::Linked(Linked::NotePages(route))));
     }
     if local.starts_with("me/automations") {
         return Found::of(automations::route(method, local).map(|route| Route::Linked(Linked::Automations(route))));

@@ -27,7 +27,7 @@ use crate::tasks::model::StepKind;
 use crate::tasks::store::Handle;
 pub use wordperch_intelligence_api::voice::session::{INTERNAL, NORMAL, POLICY};
 pub use wordperch_intelligence_api::voice::session::{Incoming, Limits, Lost, Outgoing, Reading, Wire};
-use wordperch_intelligence_api::voice::whole;
+use wordperch_intelligence_api::voice::{Pages, whole};
 
 mod acting;
 mod answers;
@@ -378,6 +378,17 @@ impl Live<'_> {
                     self.saver.played(answer, usize::try_from(at).unwrap_or(usize::MAX));
                 }
             }
+            Some("page") => {
+                *idle_until = now() + self.limits.idle;
+                if let Some(news) = self.board.turned_to(Pages::read(&message, true)) {
+                    talking.say(Input::Noticed(news.to_owned())).await;
+                }
+            }
+            Some("painted") => {
+                if let Some(number) = whole(&message, "number").and_then(|n| u32::try_from(n).ok()) {
+                    self.board.painted(number, string(&message, "outOfSight").as_deref());
+                }
+            }
             Some("replies") => self.spoken = string(&message, "mode").as_deref() != Some("text"),
             Some("end") => return Some("ended"),
             _ => return send_all(socket, self.actions.told::<C>(&message)).await,
@@ -397,6 +408,7 @@ impl Live<'_> {
         self.answers.ask();
         self.moved_on();
         self.board.moved_on();
+        self.board.typed(&words);
         self.actions.wrote(&words);
         self.thinking.said(&words);
         self.saver.wrote(&words, Instant::now());

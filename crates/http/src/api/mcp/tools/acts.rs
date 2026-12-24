@@ -70,7 +70,7 @@ pub(super) fn command(name: &str, args: &Arguments<'_>) -> Result<Option<Command
     }))
 }
 
-fn own_words(message: &Message) -> String {
+pub(super) fn own_words(message: &Message) -> String {
     let texts = message.parts.iter().filter_map(|part| {
         if let Part::Text { text } = part {
             Some(text.as_str())
@@ -81,7 +81,7 @@ fn own_words(message: &Message) -> String {
     texts.collect::<Vec<_>>().join("\n")
 }
 
-async fn typed<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> Result<Typed, Fail> {
+pub(super) async fn messages<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> Result<Vec<Message>, Fail> {
     let thread = grant.thread.clone().ok_or_else(|| failure("no_thread_in_turn"))?;
     let (reader, threads) = (grant.reader.clone(), api.threads()?);
     let page = api
@@ -92,7 +92,12 @@ async fn typed<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> Result<Type
             })
         })
         .await?;
-    let newest = page.messages.iter().rev().find(|message| message.role == Role::Reader);
+    Ok(page.messages)
+}
+
+async fn typed<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> Result<Typed, Fail> {
+    let messages = messages(api, grant).await?;
+    let newest = messages.iter().rev().find(|message| message.role == Role::Reader);
     let own = newest.filter(|message| message.id == grant.turn);
     let message = own.ok_or_else(|| failure("voice_action_not_asked"))?;
     Ok(Typed {

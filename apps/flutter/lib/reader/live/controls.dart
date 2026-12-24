@@ -213,7 +213,18 @@ class LiveControlsState extends State<LiveControls>
   }
 
   List<_Control> _controls(ReaderStrings words) => [
-    if (trouble)
+    if (talk.signedOut != null)
+      (
+        label: words.voiceSignIn,
+        icon: Icons.login_rounded,
+        run: () {
+          Haptics.press();
+          unawaited(talk.openAccount());
+        },
+        on: false,
+        end: false,
+      )
+    else if (trouble)
       (
         label: words.composerTryAgain,
         icon: Icons.refresh,

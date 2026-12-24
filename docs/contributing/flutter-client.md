@@ -571,6 +571,8 @@ The release verifier derives allowed paths from the bundle, checks the entry pag
 
 For Firefox run `python3 tests/integration/flutter_firefox.py` on Linux with Xvfb and software OpenGL. It exercises deep links, history, focus, accessibility preferences and offline EPUB and comic checkpoints headlessly. Firefox 157 passed with the temporary server.
 
+Firefox loads the JavaScript build. On NVIDIA under Linux, `web_reader/flutter_bootstrap.js` makes it draw on an antialiased canvas ([#362](https://github.com/StevenBuglione/wordperch/issues/362)). Without it, each copy of the page for blurred glass took about 650 ms there. The setting used about 230 MB more graphics memory at phone size and 380 MB more at 1440 by 900. It isn't used on other graphics: on an Intel chip the copies were already quick, and it slowed the book page from 60 to about 51 frames a second. Firefox on macOS and Windows hasn't been measured. `tests/integration/reader_canvas.test.mjs` checks who gets the setting. `tests/integration/reader_firefox_canvas.py` checks the canvas a built reader draws on, so run it after changing the Flutter version.
+
 ### Saved books and offline startup
 
 Details → Keep on this device saves the reading text and chapter markup or all pages of a comic. Scanned PDFs still require the server. When downloads are permitted, saving a reading position also keeps the current text chapter and its successor. Settings → Saved books reports storage, retries pending positions and protects unsent positions on removal. A paired TV keeps no downloads.
@@ -631,6 +633,7 @@ Practice uses a temporary list. Again puts a prompt at the end. Only the separat
 
 - Check the Notebook list and split preview with `tests/integration/flutter_home.py --notebook --screens <new-directory>` on the local browser build.
 - Run `tests/integration/flutter_notebook.py` on the isolated Flutter distribution to check pin persistence, passage offsets, an exact tag, a single note write, a local proposal, explicit acceptance and undo in Chromium and WebKit.
+- Run `tests/integration/flutter_notes_tab.py` on the same distribution for the phone's Notes tab: a new page, a lost connection, an edit from elsewhere, delete, undo and the journal.
 - Run `test/notebook_workflows_test.dart`, `test/notebook_connected_test.dart` and `test/note_facts_test.dart` for the twelve layouts, AppFlowy and accessible editing, rotation, shortcuts and data rules.
 - Run `test/note_proposal_test.dart` and `test/note_proposal_ui_test.dart` for selection, rejection, interruption, conflicts, lost responses and revision-aware undo.
 

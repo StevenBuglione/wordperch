@@ -42,7 +42,7 @@ pub use libraries::{
 pub use marketplace::{
     Marketplace, MarketplaceCategory, MarketplaceGet, MarketplaceItem, MarketplaceProgram, MarketplaceProgress,
     MarketplaceState, MarketplaceStep, MarketplaceStepName, MarketplaceStepState, MarketplaceUnread, PluginChange,
-    PluginChangeHow, PluginUpdate, PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates,
+    PluginChangeHow, PluginNeed, PluginUpdate, PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates,
     PluginUpdatesChange, PluginUpdatesStarted,
 };
 pub use plugins::{

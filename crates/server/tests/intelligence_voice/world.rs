@@ -21,6 +21,7 @@ use wordperch_intelligence::tasks::store::Tasks;
 use wordperch_intelligence::voice::session::{Limits, Reading};
 use wordperch_intelligence::voice::{self, Incoming, Outgoing, Talk, Wire};
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
+use wordperch_intelligence_api::voice::Pages;
 use wordperch_intelligence_api::voice::acts::Floor;
 use wordperch_intelligence_api::voice::session::Ahead;
 
@@ -405,6 +406,7 @@ impl World {
             model: None,
             shows: false,
             thinks: false,
+            pages: Pages::default(),
             spoken: true,
             language: "en".into(),
             voice: None,

@@ -13,10 +13,6 @@ from kavita_contract import PASSPHRASE
 READING_MODE = re.compile("^Reading mode( (Page|Focus|Listen))?$")
 
 
-# An upright phone adds the mode in use to the button's name. Other layouts don't.
-READING_MODE = re.compile("^Reading mode( (Page|Focus|Listen))?$")
-
-
 def button(page, name):
     """A button by its whole name. The account button counts what is new."""
     if name == "Reading mode":
@@ -47,6 +43,12 @@ def click(page, name):
     page.wait_for_timeout(350)
 
 
+def older_notes(page):
+    """On a phone, every highlight and note is one step inside the Notes tab."""
+    page.get_by_role("button", name=re.compile("^All highlights and notes")).first.click()
+    page.wait_for_timeout(600)
+
+
 def expect_no_composer(page):
     """Without an AI account, a phone offers to connect one where the message box would be."""
     expect(button(page, "Connect an AI account")).to_be_visible()
@@ -75,6 +77,8 @@ def settings(page):
 def sign_out(page):
     """Sign out from the account menu, or from a phone's Settings, which ask first."""
     account = page.get_by_role("button", name=re.compile(r"^Account (?!\d+ new$)"))
+    # The menu or sheet is still arriving when this is called. Wait for whichever way out this layout offers.
+    expect(account.or_(button(page, "Sign out")).first).to_be_visible()
     if account.count():
         account.first.click()
         page.wait_for_timeout(350)
@@ -152,7 +156,8 @@ def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=(),
     click(page, "Start reading")
     click(page, "The Lantern")
     click(page, "Start" if width < 900 else "Start reading")
-    expect(button(page, "Reading mode").or_(button(page, "Next page")).first).to_be_visible()
+    modes = page.get_by_role("button", name=re.compile("^Reading mode( |$)")).first
+    expect(modes.or_(button(page, "Next page")).first).to_be_visible()
     expect(button(page, "Play")).to_have_count(0)
     return page
 
@@ -247,6 +252,8 @@ def verify():
                 click(page, "Back")
                 click(page, "Close")
             click(page, "Notebook")
+            if page.viewport_size["width"] < 600:
+                older_notes(page)
             click(page, "Chapter 1 The Lantern")
             click(page, "Edit note")
             question = page.get_by_role("textbox", name="Question", exact=True)

@@ -14,6 +14,7 @@ import '../ui/wp_glyph.dart';
 import 'account_enrollment.dart';
 import 'components.dart';
 import 'i18n/language.dart';
+import 'market/part.dart';
 import 'perch/look.dart';
 import 'setup/phone_setup.dart';
 import 'setup/problem.dart';
@@ -212,6 +213,16 @@ class _Step extends StatefulWidget {
 }
 
 class _StepState extends State<_Step> {
+  Future<void> _connect(String address, String key) async {
+    var ready = true;
+    try {
+      ready = await addPartById(context, session.api, kavitaPlugin);
+    } on Object {
+      ready = true;
+    }
+    if (ready && mounted) await session.connect(address, key);
+  }
+
   SetupSession get session => widget.state;
   String? invited;
   late final name = TextEditingController(
@@ -381,7 +392,7 @@ class _StepState extends State<_Step> {
             primary(
               context.words.setupConnectLibraryTitle,
               who.isNotEmpty && key.isNotEmpty
-                  ? () => s.connect(who, key)
+                  ? () => unawaited(_connect(who, key))
                   : null,
             ),
             skip(),

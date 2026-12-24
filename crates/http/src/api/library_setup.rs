@@ -10,7 +10,9 @@ use serde::{Deserialize, Serialize};
 use wordperch_accounts_api::household;
 use wordperch_core::utf16;
 use wordperch_kavita_api::client::Client;
+use wordperch_library_api::offline::PLUGIN_OFF;
 use wordperch_library_api::source::Reviewed;
+use wordperch_plugins_api::host::KAVITA;
 use wordperch_store::Error;
 
 use super::Api;
@@ -111,7 +113,10 @@ fn parsed<S: Services>(api: &Api<S>, origin: &str) -> Result<String, Stop> {
     S::LibrarySource::origin(origin, api.config.identity.allow_http).ok_or(fail("invalid_kavita_origin"))
 }
 
-fn client<S: Services>(api: &Api<S>, base: &str) -> Result<S::KavitaClient, Stop> {
+async fn client<S: Services>(api: &Arc<Api<S>>, base: &str) -> Result<S::KavitaClient, Stop> {
+    if super::marketplace::need(api, KAVITA).await.is_some() {
+        return Err(fail(PLUGIN_OFF));
+    }
     S::KavitaClient::new(base, api.config.kavita_ca.as_deref()).map_err(|_| fail("invalid_kavita_ca"))
 }
 
@@ -160,7 +165,7 @@ async fn connect<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Resp
         return Err(fail("kavita_origin_already_bound"));
     }
     key_loads(api)?;
-    let kavita = client(api, &base)?;
+    let kavita = client(api, &base).await?;
     let installation = kavita.installation(&key).await.map_err(upstream)?;
     let found = kavita.found(&key).await.map_err(upstream)?;
     let existing = existing.map(|e| e.id);
@@ -193,7 +198,7 @@ async fn preview<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Resp
     let key = checked(&input)?;
     let _setup = api.library_setup.lock().await;
     let base = parsed(api, &input.origin)?;
-    let kavita = client(api, &base)?;
+    let kavita = client(api, &base).await?;
     let (install_id, version) = administrator(&kavita, &key).await?;
     let libraries = kavita.library_names(&key).await.map_err(upstream)?.len();
     let preview = api
@@ -244,7 +249,7 @@ async fn activate<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Res
         })
         .await?;
     let base = parsed(api, &review.origin)?;
-    let kavita = client(api, &base)?;
+    let kavita = client(api, &base).await?;
     key_loads(api)?;
     let (verified, _) = administrator(&kavita, &key).await?;
     if review.install_id != verified {

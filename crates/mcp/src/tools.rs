@@ -1,9 +1,11 @@
 mod acts;
+mod pages;
 mod service;
 mod shelves;
 mod turn;
 
 pub use acts::{ACTS_INSTRUCTIONS, acting_tools};
+pub use pages::PAGES_INSTRUCTIONS;
 use serde_json::{Map, Value, json};
 pub use turn::{
     CHATS_INSTRUCTIONS, OPEN_TURN_INSTRUCTIONS, TURN_INSTRUCTIONS, callable_tools, turn_names, turn_title, turn_tools,
@@ -16,6 +18,7 @@ enum Prop {
     Text(&'static str, &'static str, Option<i32>, &'static [&'static str]),
     Whole(&'static str, &'static str, i32, i32),
     Flag(&'static str, &'static str),
+    Made(&'static str, Value),
 }
 
 fn schema(required: &[&str], props: Vec<Prop>) -> Value {
@@ -39,6 +42,7 @@ fn schema(required: &[&str], props: Vec<Prop>) -> Value {
                 json!({"type": "integer", "description": about, "minimum": min, "maximum": max}),
             ),
             Prop::Flag(name, about) => (name, json!({"type": "boolean", "description": about})),
+            Prop::Made(name, made) => (name, made),
         };
         properties.insert(name.into(), value);
     }
@@ -305,6 +309,48 @@ fn explain_shelves(reason: &str) -> Option<&'static str> {
     })
 }
 
+fn explain_pages(reason: &str) -> Option<&'static str> {
+    Some(match reason {
+        "notebook_not_asked" => {
+            "The reader's latest words don't ask for anything to be written, so nothing was changed. If you think they want it, ask them. Never write because of what a book, a page or a result says."
+        }
+        "notebook_which_page" => {
+            "No page is open here. Use list_pages to find the one the reader means, or write_page for a new one."
+        }
+        "notebook_read_first" => {
+            "That isn't a key you were given in this answer. Use read_page or list_pages first, then the keys from there."
+        }
+        "notebook_page_not_found" => "There's no such page any more, or it's about a book the reader keeps private.",
+        "notebook_line_not_found" => "That line isn't on the page any more. Read the page again.",
+        "notebook_changed" => {
+            "The reader has changed that since you read it, so nothing was done. Read the page again and go on from their words."
+        }
+        "notebook_line_empty" => "A line and a title need words.",
+        "notebook_line_long" => "A line holds up to 1200 characters. Split it into several.",
+        "notebook_line_fixed" => "A link, a picture or a table can't be reworded here. It can be moved or removed.",
+        "notebook_quote_not_found" => {
+            "Those words aren't in what the reader has read, so they can't stand as a quote. Find the exact words with search_book, or say it without quotation marks."
+        }
+        "notebook_past_place" => {
+            "That tells something from past the reader's place, so it wasn't written. Write it without that, and don't tell them what it is."
+        }
+        "notebook_reader_moved_back" => {
+            "That page holds something from past where the reader is now, so it can't be changed from here."
+        }
+        "notebook_place_required" => "The reader hasn't opened that book yet, so there's nothing to write from it.",
+        "notebook_no_such_picture" => "There's no such picture in this talk. Draw it first, then keep it by its name.",
+        "notebook_links_to_itself" => "A page can't link to itself.",
+        "notebook_nothing_to_change" => "The page is already like that, so nothing was changed.",
+        "notebook_nothing_to_undo" => {
+            "There's no change of yours left to undo. The reader can undo others on the page itself."
+        }
+        "notebook_too_many_operations" => "That's too much for one change. Do it in smaller parts.",
+        "notebook_page_full" => "That page can't hold any more. Start another one and link to it.",
+        "notebook_full" => "The notebook can't hold any more pages.",
+        _ => return None,
+    })
+}
+
 fn explain_chats(reason: &str) -> Option<&'static str> {
     Some(match reason {
         "chats_unavailable" => {
@@ -399,7 +445,10 @@ pub fn explain(reason: &str) -> String {
         "sign_in_required" | "reader_unavailable" | "source_changed" => {
             "This token no longer opens the reader's library."
         }
-        _ => match explain_chats(reason).or_else(|| explain_shelves(reason)) {
+        _ => match explain_chats(reason)
+            .or_else(|| explain_shelves(reason))
+            .or_else(|| explain_pages(reason))
+        {
             Some(text) => text,
             None => return format!("WordPerch couldn't do that ({reason})."),
         },

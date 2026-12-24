@@ -136,6 +136,7 @@ class HouseholdTest(unittest.TestCase):
         (store / "bin").mkdir(parents=True)
         (store / "bin/wordperch").write_text(program)
         (store / "bin/wordperch").chmod(0o755)
+        self.add_shelf(store)
         self.h["ROOTS"].mkdir(exist_ok=True)
         self.h["server_root"](number).symlink_to(store)
         plugin = self.root / "openlibrary.wasm"
@@ -144,6 +145,35 @@ class HouseholdTest(unittest.TestCase):
             self.h["stage"](number, commit, self.h["front_door"](Path(src)), web or self.root / "web",
                             self.root / "app.apk", ROOT / "deploy/household/start", store=store, plugins=[plugin])
         return self.h["release"](number)
+
+    @staticmethod
+    def add_shelf(store):
+        shelf = store / "share/wordperch/shelf"
+        shelf.mkdir(parents=True)
+        (shelf / "shelf.json").write_text(json.dumps({"format": 1, "items": [{"id": "lab", "file": "lab.wasm"}]}))
+        (shelf / "lab.wasm").write_bytes(b"\0asm synthetic plugin")
+        return shelf
+
+    def test_a_server_without_its_whole_plugin_shelf_is_never_released(self):
+        store = self.root / "nix/store/shelfless-wordperch-server"
+        (store / "bin").mkdir(parents=True)
+        (store / "bin/wordperch").write_text(STUB_SERVER)
+        stage = lambda: self.h["stage"](230, "fixture", self.root / "server", self.root / "web", store=store)
+        refused = lambda: self.assertRaisesRegex(RuntimeError, "doesn't have all its plugins")
+        with refused():
+            stage()
+        shelf = self.add_shelf(store)
+        self.h["require_shelf"](store)
+        (shelf / "lab.wasm").write_bytes(b"")
+        with refused():
+            stage()
+        (shelf / "lab.wasm").unlink()
+        with refused():
+            stage()
+        (shelf / "shelf.json").write_text('{"format": 1, "items": []}')
+        with refused():
+            stage()
+        self.assertFalse((self.h["BUILDS"] / "230").exists())
 
     def edit(self):
         with closing(sqlite3.connect(self.db)) as conn:
@@ -160,6 +190,7 @@ class HouseholdTest(unittest.TestCase):
         store = self.root / "nix/store/0123-wordperch-server-0.1.0"
         (store / "bin").mkdir(parents=True)
         (store / "bin/wordperch").write_text("server")
+        self.add_shelf(store)
         tools = self.root / "tools"
         tools.mkdir()
         seen = self.root / "nix-seen.json"
@@ -560,6 +591,51 @@ print({str(store)!r})
         # Nothing records what build 200 replaced.
         with self.assertRaisesRegex(RuntimeError, "No snapshot records"):
             rollback()
+
+    def test_rollback_across_a_schema_change_stops_nothing_and_names_the_backup_to_restore(self):
+        with patch.dict(self.h["promote"].__globals__, service=lambda _: None, ready=lambda: None,
+                        rehearse=lambda *_: None), patch("builtins.print"):
+            self.h["promote"](201)
+        with closing(sqlite3.connect(self.db)) as conn:
+            conn.execute("insert into flyway_schema_history values(2, '43', 1)")
+            conn.commit()
+        held, backups = self.db.read_bytes(), sorted((self.root / "backups").iterdir())
+        before, = (self.root / "backups").glob("before-201-*")
+        calls = []
+        with patch.dict(self.h["rollback"].__globals__, service=calls.append), \
+                self.assertRaises(RuntimeError) as refused:
+            self.h["rollback"]()
+        self.assertIn("Nothing was changed", str(refused.exception))
+        self.assertIn(f"tools/release/household restore {before.name}", str(refused.exception))
+        self.assertEqual([], calls)
+        self.assertEqual("201", (self.root / "current").resolve().name)
+        self.assertEqual((held, backups), (self.db.read_bytes(), sorted((self.root / "backups").iterdir())))
+        with patch.dict(self.h["restore"].__globals__, service=calls.append, ready=lambda: None), patch("builtins.print"):
+            self.h["restore"](before.name)
+        self.assertEqual("200", (self.root / "current").resolve().name)
+        self.assertEqual("42", self.h["schema_of"](self.root / "data"))
+
+    def test_an_update_first_says_how_many_people_have_no_username(self):
+        self.assertIsNone(self.h["username_warning"](self.root / "data"))
+        with closing(sqlite3.connect(self.db)) as conn:
+            conn.executescript("""
+                drop table if exists library_reader; drop table if exists reader_account;
+                create table library_reader(id, active); create table reader_account(principal_id);
+                insert into library_reader values('ada', 1), ('ben', 1), ('cleo', 1), ('gone', 0);
+                insert into reader_account values('ada');
+            """)
+        self.assertEqual(2, self.h["without_username"](self.root / "data"))
+        order = []
+        with patch.dict(self.h["promote"].__globals__, service=lambda _: None, ready=lambda: None,
+                        rehearse=lambda *_: order.append("rehearse"), inspect=lambda *_, **__: None,
+                        backup=lambda reason: order.append(reason) or self.root), \
+                patch("builtins.print", side_effect=lambda *said, **_: order.append(said[0])):
+            self.h["promote"](201)
+        self.assertIn("without a WordPerch username: 2.", order[0])
+        self.assertEqual("trial", order[1])
+        with closing(sqlite3.connect(self.db)) as conn:
+            conn.executescript("insert into reader_account values('ben'), ('cleo');")
+        self.assertIsNone(self.h["username_warning"](self.root / "data"))
 
     def test_a_full_disk_never_switches_builds_or_publishes_a_partial_snapshot(self):
         calls = []

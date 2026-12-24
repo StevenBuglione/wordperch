@@ -18,8 +18,16 @@ const BOBS: &str = "
     INSERT INTO voice_action(id,principal_id,book_id,kind,target_id,made,saved_at,undo_until)
         SELECT 'bobs-voice-1','r2',series_id,'note','bobs-note-1',1,1,9999999999 FROM reading_edition;
     INSERT INTO api_key(id,principal_id,kind,label,hint,verifier,scopes,created_at,expires_at)
-        VALUES('bobs-key-1','r2','script','Zephyrine key','zzzz',zeroblob(32),'library:read',1,9999999999);";
-const KEPT: [&str; 9] = [
+        VALUES('bobs-key-1','r2','script','Zephyrine key','zzzz',zeroblob(32),'library:read',1,9999999999);
+    INSERT INTO notebook_page(id,principal_id,book_id,kind,author,title,title_by,title_revision,title_change,layout,layout_by,layout_change,revision,created_at,updated_at,state_change)
+        SELECT 'bobs-page-1','r2',series_id,'page','reader','Zephyrine page','reader',1,'bobs-change-1','plain','reader','bobs-change-1',1,1,1,'bobs-change-1'
+        FROM reading_edition;
+    INSERT INTO notebook_block(page_id,id,sort,kind,text,author,revision,content_change,order_change)
+        VALUES('bobs-page-1','bobs-block-1','a','text','Zephyrine words','reader',1,'bobs-change-1','bobs-change-1');
+    INSERT INTO notebook_change(id,principal_id,operation,request,origin,summary,did,created_at)
+        VALUES('bobs-change-1','r2','bobs-operation-1','digest','reader','Zephyrine change','{}',1);
+    INSERT INTO notebook_change_page(change_id,page_id,position,revision,before) VALUES('bobs-change-1','bobs-page-1',0,1,'{}');";
+const KEPT: [&str; 12] = [
     "SELECT group_concat(id||quote||body||revision||updated_at) FROM reader_note WHERE principal_id='r2'",
     "SELECT group_concat(id||excerpt||utf16_offset) FROM reader_bookmark WHERE principal_id='r2'",
     "SELECT group_concat(id||body) FROM note_draft WHERE principal_id='r2'",
@@ -29,6 +37,9 @@ const KEPT: [&str; 9] = [
     "SELECT group_concat(id||parts) FROM ai_message WHERE principal_id='r2'",
     "SELECT group_concat(id||status||title) FROM ai_task WHERE principal_id='r2'",
     "SELECT group_concat(id||label||coalesce(revoked_at,'live')) FROM api_key WHERE principal_id='r2'",
+    "SELECT group_concat(id||title||revision||updated_at||coalesce(deleted_at,'kept')) FROM notebook_page WHERE principal_id='r2'",
+    "SELECT group_concat(id||text||revision) FROM notebook_block WHERE page_id='bobs-page-1'",
+    "SELECT group_concat(id||coalesce(undone_at,'stands')) FROM notebook_change WHERE principal_id='r2'",
 ];
 
 fn two_readers() -> World {
@@ -55,7 +66,9 @@ fn aimed(path: &str) -> String {
     let path = path
         .replace("{note}", "bobs-note-1")
         .replace("{bookmark}", "bobs-mark-1")
-        .replace("{draft}", "bobs-draft-1");
+        .replace("{draft}", "bobs-draft-1")
+        .replace("{page}", "bobs-page-1")
+        .replace("{change}", "bobs-change-1");
     filled(&id.map_or_else(|| path.clone(), |id| path.replace("{id}", id)))
 }
 
@@ -112,6 +125,19 @@ async fn an_admin_changes_nothing_of_another_persons_with_a_whole_request() {
         ("DELETE", "/api/v2/me/ai/threads/t3", Value::Null),
         ("DELETE", "/api/v2/notes/bobs-note-1", Value::Null),
         ("DELETE", "/api/v2/me/keys/bobs-key-1", Value::Null),
+        ("GET", "/api/v2/me/notebook/pages/bobs-page-1", Value::Null),
+        ("GET", "/api/v2/me/notebook/pages/bobs-page-1/changes", Value::Null),
+        ("GET", "/api/v2/me/notebook/pages/bobs-page-1/markdown", Value::Null),
+        (
+            "POST",
+            "/api/v2/me/notebook/pages/bobs-page-1/changes",
+            json!({
+                "operationId": "anns-operation-1", "revision": 1,
+                "operations": [{ "type": "change", "block": "bobs-block-1", "text": "mine" }]
+            }),
+        ),
+        ("POST", "/api/v2/me/notebook/changes/bobs-change-1/undo", Value::Null),
+        ("DELETE", "/api/v2/me/notebook/pages/bobs-page-1", Value::Null),
     ] {
         let (status, said) = asked(&world, method, path, &body).await;
         assert!(

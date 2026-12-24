@@ -4,7 +4,7 @@ use wordperch_crypto::{password, tokens::verifier};
 use wordperch_store::{CachedReads as _, Store};
 
 use super::new_password::{Replacement, SignedIn};
-use super::{SIGN_IN, adopt, by_digest, end_earlier, enrolled, open_session, profile};
+use super::{SIGN_IN, adopt, by_digest, enrolled, keep_other_devices, open_session, profile};
 use crate::{Error, Result, admin_trust, owner, secret_token, token_shaped};
 
 const INVALID_INVITE: Error = Error::Failure("invitation_invalid_or_expired");
@@ -209,7 +209,7 @@ impl<'a> Prepared<'a> {
         if let Some(session) = here {
             adopt(tx, session, now)?;
         }
-        end_earlier(tx, principal)
+        keep_other_devices(tx, principal)
     }
 
     fn replace(&self, tx: &Transaction<'_>, principal: &str, here: Option<&[u8; 32]>, now: i64) -> Result<()> {

@@ -151,6 +151,10 @@ impl Server {
             .env("WORDPERCH_ASSETS_DIR", root.join("assets"))
             .env("WORDPERCH_KEY_FILE", root.join("key"))
             .env("WORDPERCH_WEB_DIR", root.join("web"))
+            .env(
+                "WORDPERCH_SHELF_DIR",
+                concat!(env!("CARGO_MANIFEST_DIR"), "/../../plugins/shelf"),
+            )
             .env("WORDPERCH_PORT", self.port.to_string())
             .env("WORDPERCH_KAVITA_URL", self.kavita.base())
             .env("WORDPERCH_ALLOW_PRIVATE_HTTP", "true")

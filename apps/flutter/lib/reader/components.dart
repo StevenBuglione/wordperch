@@ -60,6 +60,9 @@ String humanError(Object e) {
     if (e.code == 'upstream_version') {
       return 'This library version isn’t supported.';
     }
+    if (e.code == 'library_plugin_off') {
+      return 'The plugin this library needs is turned off or isn’t installed. The person who runs your server can turn it on under Plugins.';
+    }
     if (e.code == 'upstream_unavailable') {
       return 'The library is offline. Try again in a moment.';
     }

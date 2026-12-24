@@ -11,6 +11,7 @@ use wordperch_accounts_api::owner::{Claim, Stay};
 use wordperch_core::utf16;
 
 use super::Api;
+use super::account_changes;
 use super::signed_in::session_token;
 use super::support::{Cookie, body, cookie_first, error, failure, private_json, text};
 use crate::Services;
@@ -76,12 +77,22 @@ pub(super) async fn claim<S: Services>(api: &Arc<Api<S>>, request: Request) -> R
             store.write(|tx| {
                 let now = wordperch_store::now();
                 let redeemer = S::AccountsAdminTrust::redeemer(tx, reader.as_deref(), now)?;
-                Ok((S::AccountsOwner::claim(tx, &code, &name, stay, now)?, redeemer))
+                let admins = S::AccountsAdminTrust::linked_accounts(tx)?;
+                let claim = S::AccountsOwner::claim(tx, &code, &name, stay, now)?;
+                let told = if matches!(claim, Claim::Success(_)) {
+                    account_changes::every_admin_ended::<S>(tx, &admins, now)?
+                } else {
+                    Vec::new()
+                };
+                Ok((claim, redeemer, told))
             })
         })
         .await;
     match result {
-        Ok((Claim::Success(session), redeemer)) => {
+        Ok((Claim::Success(session), redeemer, told)) => {
+            for told in told {
+                told.deliver(api);
+            }
             api.redeemed.replace(
                 wordperch_crypto::tokens::verifier(&session),
                 redeemer,
@@ -99,9 +110,9 @@ pub(super) async fn claim<S: Services>(api: &Arc<Api<S>>, request: Request) -> R
             };
             cookie_first(reply, &cookie)
         }
-        Ok((Claim::Invalid, _)) => error(StatusCode::UNAUTHORIZED, "claim_invalid_or_expired"),
-        Ok((Claim::Unavailable, _)) => error(StatusCode::CONFLICT, "owner_exists"),
-        Ok((Claim::RateLimited, _)) => error(StatusCode::TOO_MANY_REQUESTS, "issue_new_claim_code"),
+        Ok((Claim::Invalid, ..)) => error(StatusCode::UNAUTHORIZED, "claim_invalid_or_expired"),
+        Ok((Claim::Unavailable, ..)) => error(StatusCode::CONFLICT, "owner_exists"),
+        Ok((Claim::RateLimited, ..)) => error(StatusCode::TOO_MANY_REQUESTS, "issue_new_claim_code"),
         Err(e) => failure(&e),
     }
 }

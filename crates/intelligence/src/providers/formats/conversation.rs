@@ -3,7 +3,6 @@ use wordperch_core::utf16;
 use super::RouterFormat;
 use crate::providers::task::TaskRequest;
 
-pub(super) const CONVERSATION: &str = "conversation";
 pub(super) const CHAT_CHARS: usize = 24_000;
 
 const COMPANION: &str = "You are the reading companion inside WordPerch, an app for reading books. Answer the reader's \
@@ -129,11 +128,12 @@ pub(super) fn conversation(request: &TaskRequest) -> RouterFormat {
         .filter_map(|(heading, text)| Some(format!("# {heading}\n\n{}", text?)))
         .collect();
     RouterFormat {
-        name: CONVERSATION,
+        name: "conversation",
         budget: 1600,
         instruction: instruction(request),
         ask: Some(shown.join("\n\n")),
         schema: None,
+        whole: true,
         parse: Box::new(|_| None),
     }
 }

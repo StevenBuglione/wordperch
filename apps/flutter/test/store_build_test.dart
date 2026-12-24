@@ -76,6 +76,7 @@ const harmless = {'Only the person who installs it can use it for now.'};
 const absentInStores = {
   'Plugin updates',
   'A plugin',
+  'The S3 storage plugin',
   'Plugins from AI programs',
 };
 

@@ -242,6 +242,7 @@ class Device:
             return root.findtext("string[@name='cards.waiting." + who + "']")
 
         self.tap("Notebook")
+        self.tap("All highlights and notes", r"(?s)All highlights and notes.*")
         self.tap("Notebook tools")
         self.tap("Review cards")
         self.tap("Show answer")

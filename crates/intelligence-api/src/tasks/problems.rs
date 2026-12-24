@@ -6,8 +6,15 @@ pub const STOPPED: &str = "ai_task_stopped";
 pub const UNUSABLE: &str = "ai_answer_unusable";
 pub const EMPTY: &str = "ai_answer_empty";
 pub const BUDGET: &str = "ai_turn_budget";
+pub const NOTES_UNUSABLE: &str = "notebook_answer_unusable";
+pub const NOTES_CHANGED: &str = "notebook_changed";
+pub const NOTES_MOVED_BACK: &str = "notebook_reader_moved_back";
+pub const NOTES_FULL: &str = "notebook_full";
 
-pub const RETRYABLE: [&str; 12] = [
+pub const RETRYABLE: [&str; 15] = [
+    NOTES_UNUSABLE,
+    NOTES_CHANGED,
+    NOTES_MOVED_BACK,
     "provider_not_allowed",
     "local_provider_unavailable",
     "provider_outcome_unknown",
@@ -215,6 +222,14 @@ pub fn words(code: &str) -> &'static str {
         BUDGET => {
             "This question took more time or more looking up than one answer may use. Try again, or ask about less at once."
         }
+        NOTES_UNUSABLE => {
+            "WordPerch couldn't use what the model wrote, so nothing was added to your notebook. Try again."
+        }
+        NOTES_CHANGED => "Your notebook changed while these notes were being written, so nothing was added. Try again.",
+        NOTES_MOVED_BACK => {
+            "You went back in the book while these notes were being written, so nothing was added. Try again."
+        }
+        NOTES_FULL => "Your notebook is full. Delete a page you no longer need. Nothing was added.",
         "intelligence_conflict" => "Your reading place or AI settings changed. Start this again.",
         "ai_provider_not_found" => "Your server doesn't offer this AI account any more. Choose another in Settings.",
         "ai_thread_busy" => "This chat is still answering. Wait for it to finish, or stop it.",

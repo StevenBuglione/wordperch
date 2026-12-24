@@ -7,6 +7,7 @@ use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_intelligence_api::usage::UsageCalls as _;
+use wordperch_library_api::members::Members as _;
 use wordperch_library_api::offline::Offline as _;
 use wordperch_permissions_api::Role;
 use wordperch_plugins_api::host::Host as _;
@@ -27,6 +28,7 @@ use wordperch_library_api::showcase::Covers as _;
 use wordperch_store::{Error, now};
 
 use super::account::{Call, Private, Stop, finish, ok, sent_from_here};
+use super::account_changes::{self, Change};
 use super::support::{error, failure_after_private};
 use super::{Api, access};
 use crate::Ports;
@@ -82,7 +84,7 @@ struct Overview {
     version: &'static str,
     uptime_seconds: u64,
     kavita_origin: Option<String>,
-    books: Option<i32>,
+    books: Option<i64>,
     readers: i64,
     devices: i64,
     plugins: usize,
@@ -93,10 +95,14 @@ struct Overview {
 
 async fn overview<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     let served = api.serves_library().await;
-    let counts = api
-        .db(|store| store.read(|db| S::AccountsOwnerReaders::counts(db, now())))
+    let (counts, books) = api
+        .db(move |store| {
+            store.read(|db| {
+                let books = S::LibraryMembers::libraries(db, served)?.books();
+                Ok((S::AccountsOwnerReaders::counts(db, now())?, books))
+            })
+        })
         .await?;
-    let books = counts.books;
     let (plugins, plugins_waiting) = match api.plugin_host().await {
         None => (0, 0),
         Some(host) => {
@@ -171,13 +177,23 @@ async fn change_role<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String
         PersonRole::Reader => Role::Reader,
     };
     let admitted = access::of(&call.parts)?.clone();
-    api.db(move |store| {
-        store.write(|tx| {
-            admitted.still::<S>(tx)?;
-            S::AccountsAdminTrust::change_role(tx, &id, role, now())
+    let told = api
+        .db(move |store| {
+            store.write(|tx| {
+                admitted.still::<S>(tx)?;
+                let now = now();
+                let before = account_changes::role::<S>(tx, &id, now)?;
+                S::AccountsAdminTrust::change_role(tx, &id, role, now)?;
+                if before == Some(role) {
+                    return Ok(None);
+                }
+                account_changes::tell::<S>(tx, &admitted, &id, &Change::Role(role), now).map(Some)
+            })
         })
-    })
-    .await?;
+        .await?;
+    if let Some(told) = told {
+        told.deliver(api);
+    }
     readers(api).await
 }
 
@@ -288,13 +304,23 @@ async fn unlink<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Re
     sent_from_here(api, parts)?;
     reader_id::<S>(&id)?;
     let reader = id.clone();
-    api.db(move |store| {
-        store.write(|tx| {
-            known::<S>(tx, &reader)?;
-            S::AccountsOutside::unlink(tx, &reader)
+    let admitted = access::of(parts)?.clone();
+    let told = api
+        .db(move |store| {
+            store.write(|tx| {
+                known::<S>(tx, &reader)?;
+                let linked = S::AccountsOwnerReaders::oidc_linked(tx, &reader)?;
+                S::AccountsOutside::unlink(tx, &reader)?;
+                if !linked {
+                    return Ok(None);
+                }
+                account_changes::tell::<S>(tx, &admitted, &reader, &Change::ProviderUnlinked, now()).map(Some)
+            })
         })
-    })
-    .await?;
+        .await?;
+    if let Some(told) = told {
+        told.deliver(api);
+    }
     page(api, id).await
 }
 
@@ -437,7 +463,10 @@ fn memory_percent() -> Option<i64> {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod tests {
+    mod books;
+
     use super::*;
 
     const READER: &str = "5ef05d00-0000-4000-8000-000000000001";

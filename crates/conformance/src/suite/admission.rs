@@ -134,7 +134,12 @@ fn retired(cx: &Context<'_>) -> anyhow::Result<()> {
         let reply = cx
             .client
             .unlisted_payload(method, who, &target, Payload::Json(&body), &[])?;
-        refused(&reply, 410, "app_update_required")?;
+        let told = if target == "/api/v2/auth/kavita" {
+            "not_in_this_app"
+        } else {
+            "app_update_required"
+        };
+        refused(&reply, 410, told)?;
         ensure!(
             reply.header_values("set-cookie").is_empty(),
             "{target} signed someone in"

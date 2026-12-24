@@ -13,6 +13,7 @@ export '../data/api/models.g.dart'
         MarketplaceStepState,
         PluginChange,
         PluginChangeHow,
+        PluginNeed,
         PluginPayer,
         PluginUpdate,
         PluginUpdateFailure,
@@ -42,6 +43,17 @@ extension MarketplaceItemFacts on MarketplaceItem {
       (isUpdating || !isInstalling) &&
       state != MarketplaceState.stopped;
 
+  bool get isMissing => missing == true && !isInstalled && !isInstalling;
+
+  bool get needsItsFile => isMissing && state == MarketplaceState.unavailable;
+
+  bool get runs => switch (state) {
+    MarketplaceState.installed ||
+    MarketplaceState.update ||
+    MarketplaceState.needsSettings => installed != null,
+    _ => false,
+  };
+
   bool get isInstalling => state == MarketplaceState.installing;
 
   bool get isUpdating => isInstalling && program?.installed != null;
@@ -64,6 +76,11 @@ extension MarketplaceItemFacts on MarketplaceItem {
 
   MarketplaceAction allowed(PluginPowers powers) =>
       next.installs && !powers.install ? MarketplaceAction.open : next;
+}
+
+extension PluginNeedFacts on PluginNeed {
+  bool get off => state == MarketplaceState.off;
+  bool get missing => state == MarketplaceState.get;
 }
 
 extension MarketplaceProgressFacts on MarketplaceProgress {
@@ -93,19 +110,26 @@ class MarketplaceShelves {
          for (final item in found.items)
            if (item.isInstalled) item,
        ],
+       missing = [
+         for (final item in found.items)
+           if (item.isMissing) item,
+       ],
        categories = {
          if (powers.browse)
            for (final category in MarketplaceCategory.values)
              if (found.items
                      .where(
-                       (item) => item.category == category && !item.isInstalled,
+                       (item) =>
+                           item.category == category &&
+                           !item.isInstalled &&
+                           !item.isMissing,
                      )
                      .toList()
                  case final items when items.isNotEmpty)
                category: items,
        },
        busy = found.items.any((item) => item.isInstalling);
-  final List<MarketplaceItem> installed;
+  final List<MarketplaceItem> installed, missing;
   final Map<MarketplaceCategory, List<MarketplaceItem>> categories;
   final bool busy;
 }

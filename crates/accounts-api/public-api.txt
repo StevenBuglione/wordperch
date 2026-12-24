@@ -225,15 +225,16 @@ local::pub struct Enrolled { pub token : String , pub recovery_code : String , }
 local::pub struct Renewed { pub principal : String , pub recovery_code : String , pub ended : Vec < [u8 ; 32] > , }
 local::trait Local< D : Db >
 local::trait Local< D : Db >::fn choose_password (store : & D :: Store , request : NewPassword < '_ > , now : i64) -> Result < Renewed , D :: Failure >
-local::trait Local< D : Db >::fn end_replaced_sessions (tx : & D :: Tx < '_ >) -> Result < usize , D :: Failure >
 local::trait Local< D : Db >::fn enroll (store : & D :: Store , request : Enrollment < '_ > , now : i64) -> Result < Enrolled , D :: Failure >
 local::trait Local< D : Db >::fn enrolled (db : & D :: Conn , reader : & str) -> Result < bool , D :: Failure >
 local::trait Local< D : Db >::fn finish (store : & D :: Store , request : NewAccount < '_ > , now : i64) -> Result < String , D :: Failure >
 local::trait Local< D : Db >::fn invite (tx : & D :: Tx < '_ > , owner : Option < & str > , username : Option < & str > , reader : Option < & str > , now : i64 ,) -> Result < Invitation , D :: Failure >
+local::trait Local< D : Db >::fn keep_earlier_sessions (tx : & D :: Tx < '_ >) -> Result < usize , D :: Failure >
 local::trait Local< D : Db >::fn login (store : & D :: Store , username : & str , password : & str , now : i64) -> Result < String , D :: Failure >
 local::trait Local< D : Db >::fn profile (db : & D :: Conn , token : Option < & str > , now : i64) -> Result < Grant , D :: Failure >
 local::trait Local< D : Db >::fn recover (store : & D :: Store , username : & str , code : & str , password : & str , now : i64) -> Result < String , D :: Failure >
 local::trait Local< D : Db >::fn revoke (tx : & D :: Tx < '_ > , token : & str , now : i64) -> Result < String , D :: Failure >
+local::trait Local< D : Db >::fn unnamed (db : & D :: Conn) -> Result < bool , D :: Failure >
 local::trait Local< D : Db >::fn username (db : & D :: Conn , reader : & str) -> Result < Option < String > , D :: Failure >
 macro accounts_contract
 oidc::# [derive (Clone , PartialEq , Eq)] pub struct Identity { pub issuer : String , pub subject : String , pub role : Option < & 'static str > , pub sid : Option < String > , pub refresh_token : Option < String > , pub groups : Vec < String > , }
@@ -277,7 +278,7 @@ owner::impl Stay::const fn seconds (self) -> i64
 owner::trait Owner< D : Db >
 owner::trait Owner< D : Db >::fn claim (db : & D :: Tx < '_ > , token : & str , name : & str , stay : Stay , now : i64) -> Result < Claim , D :: Failure >
 owner::trait Owner< D : Db >::fn name (db : & D :: Conn) -> Result < Option < String > , D :: Failure >
-owner_readers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Counts { pub origin : Option < String > , pub books : Option < i32 > , pub readers : i64 , pub devices : i64 , }
+owner_readers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Counts { pub origin : Option < String > , pub readers : i64 , pub devices : i64 , }
 owner_readers::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] # [expect (clippy :: struct_excessive_bools , reason = "the admin wire format reports independent account, session, source and OIDC states")] pub struct Reader { pub id : String , pub name : String , pub active : bool , pub signed_in : bool , pub devices : Vec < Device > , pub oidc_linked : bool , pub word_perch_account : bool , pub credentials : Vec < Credential > , # [serde (serialize_with = "named")] pub role : Role , }
 owner_readers::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Credential { pub kind : String , pub provider : String , pub state : String , pub updated_at : i64 , }
 owner_readers::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Device { pub id : String , pub name : String , pub expires_at : i64 , }

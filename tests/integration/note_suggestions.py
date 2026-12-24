@@ -10,7 +10,7 @@ from uuid import uuid4
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from flutter_reader import accessible
+from flutter_reader import accessible, older_notes
 from intelligence_demo import STORY, fixture_server, painted, stop, synthetic_reading, wait_for_server
 
 
@@ -52,6 +52,8 @@ def check(browser, wp, reader, book, phone, screens):
         page.on("request", record)
         page.goto(wp.origin + "/reader/#/notebook")
         accessible(page)
+        if phone:
+            older_notes(page)
         row = page.get_by_role("button", name="1 suggested change", exact=True)
         row.wait_for()
         page.wait_for_timeout(450)

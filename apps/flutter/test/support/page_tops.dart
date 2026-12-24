@@ -20,7 +20,12 @@ String _span(Piece piece) =>
 
 bool _solid(Piece piece) => piece.place.height < _backdrop;
 
-List<String> _covered(PageMeasure page, Size screen, {required bool atTop}) {
+List<String> _covered(
+  PageMeasure page,
+  Size screen, {
+  required bool atTop,
+  bool level = false,
+}) {
   final area = switch (page.scroll) {
     final scroll? => placeOf(scroll)!,
     _ => Offset.zero & screen,
@@ -38,7 +43,7 @@ List<String> _covered(PageMeasure page, Size screen, {required bool atTop}) {
         : bar.place.center.dy > area.bottom - near;
     if (!beside) continue;
     for (final piece in scrolling) {
-      if (_overlap(piece, bar)) {
+      if (_overlap(piece, bar, level && atTop)) {
         wrong.add('${_span(piece)} is under ${_span(bar)}');
       }
     }
@@ -58,9 +63,10 @@ List<String> _covered(PageMeasure page, Size screen, {required bool atTop}) {
   return wrong;
 }
 
-bool _overlap(Piece piece, Piece bar) {
+bool _overlap(Piece piece, Piece bar, bool level) {
   final shared = piece.place.intersect(bar.place);
-  return shared.height > 1 && (piece.name != 'a picture' || shared.width > 1);
+  return shared.height > 1 &&
+      (piece.name != 'a picture' && !level || shared.width > 1);
 }
 
 List<String> _low(WidgetTester tester) => [
@@ -164,7 +170,7 @@ void checkPageTops(
           await photograph('rest');
           if (upward) await reach(top: true);
           found
-            ..addAll(_covered(measure, screen, atTop: true))
+            ..addAll(_covered(measure, screen, atTop: true, level: page.level))
             ..addAll(_low(tester))
             ..addAll(page.flows ? _cut(measure) : const []);
           seen.addAll(measure.kinds);

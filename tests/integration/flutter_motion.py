@@ -17,7 +17,7 @@ from time import monotonic, sleep
 
 from playwright.sync_api import expect, sync_playwright
 from flutter_home import SIZES
-from flutter_reader import accessible, button, reading_modes, reading_server
+from flutter_reader import accessible, button, older_notes, reading_modes, reading_server
 from flutter_startup import sample
 
 
@@ -146,6 +146,8 @@ def journey(browser, context, origin, size):
     page.close()
 
     page = enter("notebook")
+    if width < 845:
+        older_notes(page)
     expect(button(page, "New note")).to_be_in_viewport(timeout=15000)
     page.wait_for_timeout(500)
     tap(button(page, "New note"))

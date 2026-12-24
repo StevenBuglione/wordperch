@@ -11,8 +11,10 @@ import 'package:wordperch_playground/reader/settings/choose_password.dart';
 import 'package:wordperch_playground/reader/setup/owner_step.dart';
 import 'package:wordperch_playground/reader/setup/step_page.dart';
 import 'package:wordperch_playground/ui/scan_code.dart';
+import 'package:wordperch_playground/ui/tokens.dart';
 
 import 'support/first_start.dart';
+import 'support/page_look.dart';
 import 'support/phone_tour.dart';
 
 const _phone = Size(393, 852);
@@ -27,8 +29,52 @@ Color? _ground(WidgetTester tester) => tester
     )
     .backgroundColor;
 
+void _sharedSizes(WidgetTester tester, String step) {
+  final sizes = {for (final size in PhoneText.values) size.size};
+  final strays = [
+    for (final look in PageLook(tester).found)
+      if (look.kind == 'words' &&
+          !look.owner.startsWith('lib/reader/perch/entrance.dart') &&
+          !sizes.contains(double.parse(look.value.split(' ').first)))
+        '${look.value} at ${look.owner} “${look.what}”',
+  ];
+  expect(strays, isEmpty, reason: step);
+}
+
 void main() {
   setUpAll(PhoneTour.loadFonts);
+
+  testWidgets('connecting and scanning use the phone’s sizes', (tester) async {
+    await FirstStart.run(tester, (start) async {
+      start.director.finish();
+      await start.frames(4);
+      _sharedSizes(tester, 'the server step');
+      await tester.tap(find.text('Where do I find this?'));
+      await start.frames(20);
+      _sharedSizes(tester, 'where the address is');
+      Navigator.of(tester.element(find.text('You run the server'))).pop();
+      await start.frames(20);
+      await tester.tap(find.text('Scan QR code'));
+      await start.frames(20);
+      _sharedSizes(tester, 'the scanner');
+      await tester.tap(find.text('Enter the address instead'));
+      await start.frames(20);
+      await start.connect('books.example.com');
+      _sharedSizes(tester, 'the account step');
+      await tester.tap(find.text('Rosewood Library'));
+      await start.frames(20);
+      _sharedSizes(tester, 'the library menu');
+    });
+    await FirstStart.run(tester, (start) async {
+      start.replies['setup/status'] = {'state': 'claim_required'};
+      start.director.finish();
+      await start.frames(4);
+      await start.connect('books.example.com');
+      expect(find.text('Set up this server'), findsOne);
+      _sharedSizes(tester, 'a new server');
+    });
+  });
+
   Widget invitation(PhoneTour tour) => AccountEnrollment(
     tour.session.access,
     EnrollmentKind.invitation,

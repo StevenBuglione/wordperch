@@ -18,7 +18,7 @@ pub(super) fn before_serving<S: Services>(config: &ApiConfig) {
             return;
         }
     };
-    end_replaced_sessions::<S>(&store);
+    keep_earlier_sessions::<S>(&store);
     let Some((aead, connection)) = served::<S>(config, &store) else {
         return;
     };
@@ -28,11 +28,11 @@ pub(super) fn before_serving<S: Services>(config: &ApiConfig) {
     }
 }
 
-fn end_replaced_sessions<S: Services>(store: &wordperch_store::Store) {
-    match store.write(S::AccountsLocal::end_replaced_sessions) {
+fn keep_earlier_sessions<S: Services>(store: &wordperch_store::Store) {
+    match store.write(S::AccountsLocal::keep_earlier_sessions) {
         Ok(0) => {}
-        Ok(ended) => tracing::info!(ended, "ended sign-ins that a WordPerch account has replaced"),
-        Err(error) => tracing::warn!(%error, "replaced sign-ins could not be ended"),
+        Ok(kept) => tracing::info!(kept, "kept sign-ins from before WordPerch accounts"),
+        Err(error) => tracing::warn!(%error, "sign-ins from before WordPerch accounts could not be kept"),
     }
 }
 

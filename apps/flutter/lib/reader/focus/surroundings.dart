@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/focus_surroundings.dart';
 import '../../kit.dart';
+import '../live/clear.dart';
 
 typedef WordPlace = ({int start, int end, String text});
 
@@ -14,23 +15,28 @@ class WordSurroundings extends StatelessWidget {
     required this.bottom,
     required this.wordTop,
     required this.wordBottom,
+    this.side = 34,
     super.key,
   });
   final WordPlace place;
   final bool shown;
   final Color ink;
-  final double top, bottom, wordTop, wordBottom;
+  final double top, bottom, wordTop, wordBottom, side;
 
-  static const _size = 20.0, _leading = 1.4, _side = 34.0;
+  static const _size = 20.0, _leading = 1.4;
+
+  static TextScaler _scaler(BuildContext context) =>
+      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4);
+
+  static double line(BuildContext context) =>
+      _scaler(context).scale(_size) * _leading;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final scaler = MediaQuery.textScalerOf(
-        context,
-      ).clamp(maxScaleFactor: 1.4);
+      final scaler = _scaler(context);
       final size = scaler.scale(_size);
-      final perLine = ((box.maxWidth - 2 * _side) / (size * .45)).floor();
+      final perLine = ((box.maxWidth - 2 * side) / (size * .45)).floor();
       int lines(double room, int most) =>
           (room / (size * _leading)).floor().clamp(0, most);
       final above = lines(wordTop - top, 3),
@@ -46,7 +52,7 @@ class WordSurroundings extends StatelessWidget {
         value,
         textScaler: scaler,
         textAlign: TextAlign.center,
-        maxLines: most == 0 ? 1 : most,
+        maxLines: most,
         overflow: TextOverflow.clip,
         style: type(
           _size,
@@ -63,19 +69,25 @@ class WordSurroundings extends StatelessWidget {
             curve: curve,
             child: Stack(
               children: [
-                if (near.before.isNotEmpty)
+                if (above > 0 && near.before.isNotEmpty)
                   Positioned(
-                    left: _side,
-                    right: _side,
+                    left: side,
+                    right: side,
                     bottom: box.maxHeight - wordTop,
-                    child: _drift(-8, words(near.before, above)),
+                    child: _drift(
+                      -8,
+                      KeepClear(child: words(near.before, above)),
+                    ),
                   ),
-                if (near.after.isNotEmpty)
+                if (below > 0 && near.after.isNotEmpty)
                   Positioned(
-                    left: _side,
-                    right: _side,
+                    left: side,
+                    right: side,
                     top: wordBottom,
-                    child: _drift(8, words(near.after, below)),
+                    child: _drift(
+                      8,
+                      KeepClear(child: words(near.after, below)),
+                    ),
                   ),
               ],
             ),

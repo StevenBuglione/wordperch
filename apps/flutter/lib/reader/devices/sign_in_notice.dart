@@ -3,11 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/admin_door.dart';
 import '../../data/devices.dart';
 import '../../domain/news.dart';
+import '../admin/common.dart' show dateAt;
 import '../admin/decision.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../lock/scope.dart';
+import '../settings/heading.dart';
+import '../slots.dart';
 import 'approval_prompt.dart';
 
 Future<void> answerSecurityNotice(
@@ -28,7 +31,17 @@ Future<void> answerSecurityNotice(
     }
     final device = news.device;
     if (device == null) {
-      toast(context, w.devicesGone);
+      final look = await ownerDecision(
+        context,
+        news.title,
+        '${news.body}\n\n${dateAt(context, news.at)}',
+        w.devicesSeeYours,
+        dismiss: w.commonClose,
+        destructive: false,
+      );
+      if (look == true && context.mounted) {
+        await openPreference<void>(context, devicesPage(session));
+      }
       return;
     }
     final remove = await ownerDecision(

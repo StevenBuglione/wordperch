@@ -50,6 +50,7 @@ wordperch-notify = { path = "../notify" }
 wordperch-permissions = { path = "../permissions" }
 wordperch-plugins = { path = "../plugins" }
 wordperch-music = { path = "../music" }
+wordperch-notebook = { path = "../notebook" }
 wordperch-speech = { path = "../speech" }
 wordperch-store = { path = "../store" }
 zeroize = "1.9"

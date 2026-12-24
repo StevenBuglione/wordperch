@@ -26,8 +26,8 @@ impl wordperch_accounts_api::local::Local<Sqlite> for crate::Accounts {
     }
 
     #[inline]
-    fn end_replaced_sessions(tx: &Transaction<'_>) -> Result<usize> {
-        super::end_replaced_sessions(tx)
+    fn keep_earlier_sessions(tx: &Transaction<'_>) -> Result<usize> {
+        super::keep_earlier_sessions(tx)
     }
 
     #[inline]
@@ -48,6 +48,11 @@ impl wordperch_accounts_api::local::Local<Sqlite> for crate::Accounts {
     #[inline]
     fn revoke(tx: &Transaction<'_>, token: &str, now: i64) -> Result<String> {
         super::revoke(tx, token, now)
+    }
+
+    #[inline]
+    fn unnamed(db: &Connection) -> Result<bool> {
+        super::unnamed(db)
     }
 
     #[inline]

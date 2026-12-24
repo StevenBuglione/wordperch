@@ -83,6 +83,8 @@ A whole recovery needs six separate pieces. Each backup format leaves out someth
 
 `wordperch backup restore` always drops owner, reader and display sessions, the names of signed-in devices, the account linked for administration and its trusted devices, pending pairings, voice bookmark turns, shared-reading receipts and local provider grants. It also pauses metadata schedules and holds queued study and metadata jobs for review. The owner runs `wordperch admin recover`, then links their reading account again. Readers sign in again with their Kavita keys and need no new invitation. Displays pair again. It has no live database to compare with, so **a key or app password revoked after the backup works again**. Revoke it again.
 
+It also says which plugins the backup used. They come back from the server's own shelf at the next start, without internet. If this server doesn't have one of them, the restore still finishes and names what to install under **Plugins**, where it's listed first with its settings kept. See [After a restore](platform/plugin-marketplace.md#after-a-restore). The address and keys of S3 storage are never in a backup, so nothing is copied until you set it up again. **Backups** says so and offers it.
+
 [`tests/integration/offhost_restore.py`](../../tests/integration/offhost_restore.py) rehearses all of this with synthetic content:
 
 ```sh
@@ -188,7 +190,7 @@ Prefer a forward fix: build and promote a higher build number. Readers keep ever
    ```
 
    Its summary counts what it applied, what it kept because the restored server had a newer value, what it removed and what it skipped. For each thing a reader changed on both servers, the version saved later wins. A place compares save time then revision, a note compares its update time then revision, and study state and flashcard reviews compare their revision. A removal applies only where the row is still exactly as it was in the snapshot. Rows for a reader, book or edition the restored server does not know are skipped and named. Connect or rescan the library, then run the import again. It is safe to repeat. It refuses a file from another installation.
-5. **Check before readers resume.** Confirm readiness, then check each reader's places, notes and bookmarks. Readers sign in again, and TVs pair again. Re-link vault entries changed since the snapshot, and redo preferences, inbox replies and Intelligence history from that time, because the file does not carry them.
+5. **Check before readers resume.** Confirm readiness, then check each reader's places, notes and bookmarks. Readers sign in again, and TVs pair again. Re-link vault entries changed since the snapshot, and redo preferences, inbox replies, notebook pages and Intelligence history from that time, because the file does not carry them.
 
 `import-writes` needs a build that has the command. Builds made before December 14, 2026 do not. To roll back to one of those, restore with it and run the import with a newer build that knows the restored schema.
 

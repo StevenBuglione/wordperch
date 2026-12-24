@@ -46,13 +46,16 @@ exec "$release/rust/bin/wordperch" "$@"
 
 def packaged_server(dest):
     """A self-contained server folder at [dest] whose bin/wordperch runs the server WORDPERCH_TEST_SERVER names, for
-    checks that copy a release elsewhere. It holds the Rust binary and its content helper in rust/bin."""
+    checks that copy a release elsewhere. It holds the Rust binary and its content helper in rust/bin, and the
+    plugins that ship with it, as the Nix package does."""
     server_kind()
     rust = rust_server()
     (dest / "rust/bin").mkdir(parents=True)
     for program in (rust, rust.with_name("wordperch-content-helper")):
         if program.is_file():
             shutil.copy2(program, dest / "rust/bin" / program.name)
+    shelf = rust.parent.parent / "share/wordperch/shelf"
+    shutil.copytree(shelf if shelf.is_dir() else ROOT / "plugins/shelf", dest / "rust/share/wordperch/shelf")
     (dest / "bin").mkdir()
     (dest / "bin/wordperch").write_text(FRONT_DOOR)
     (dest / "bin/wordperch").chmod(0o700)

@@ -17,7 +17,7 @@ These are all the ways a reader session can be opened or kept. `crates/architect
 | `POST /api/v2/me/account` | The session already open here, from before accounts. It is kept | `local::enrollment::open` | `local::finish` |
 | `POST /api/v2/me/admin/account` | The same, for the person who runs the server | `local::enrollment::open` | `admin_access::account` |
 
-One function, `local::open_session`, writes a reader session, and it marks each one as opened by a WordPerch account. A session without that mark is from before. It works only until its reader has an account.
+One function, `local::open_session`, writes a reader session, and it marks each one as opened by a WordPerch account. A session without that mark is from before. It becomes one of the account's sessions when its reader makes an account, or at the first start after an update if they already had one.
 
 These don't open a reader session:
 
@@ -26,7 +26,7 @@ These don't open a reader session:
 - **Reader API keys and reading-app passwords** open what they were made for, in other programs. They don't open the app.
 - **The owner's code** opens the server, not a reader. See [the server computer](#the-person-who-runs-the-server).
 
-The ways to sign in before this answer HTTP 410 with `app_update_required`: `POST auth/kavita`, `POST admin/reader-invitations`, `PUT admin/sign-in/password` and `PUT admin/readers/{id}/sign-in`. An older app reads `auth/methods`, which says `kavita: false`, and shows only its WordPerch form.
+`POST auth/kavita` answers HTTP 410 with `not_in_this_app`, which every older app shows as “Do this on your server’s web page.” There the person uses a code from the admin. The other ways to sign in before this answer HTTP 410 with `app_update_required`: `POST admin/reader-invitations`, `PUT admin/sign-in/password` and `PUT admin/readers/{id}/sign-in`. An older app reads `auth/methods`. While anyone active has no username, it says `kavita: true`, so that app still offers the Kavita form, whose answer is the sentence above. Once everyone has one, it says `kavita: false` and the app shows only its WordPerch form. No library sign-in opens a session either way. `tools/release/household` says how many people have no username before an update, and **Your server → Readers** says it afterwards.
 
 ## First reader
 
@@ -48,7 +48,7 @@ A reader who signed in with Kavita, or only with an identity provider, moves acr
 - **Still signed in.** The app asks for a username and password when it opens, and again from the top of Settings. No invitation is needed. The reader ID, notes, progress, vault entries, permissions and paired TVs stay, and so does this sign-in.
 - **Signed out.** The admin opens the reader under **Your server → Readers** and makes a one-time code. It opens that reader only, once, within an hour.
 
-When the account is made, the reader's other sessions from before end. Those devices aren't told to erase anything, so reading and notes they haven't sent stay on them and are sent after signing in to the same reader. A restart of the server sweeps up any that are left. An outside identity stays linked only if it opened the session that made the account. Any other earlier link could have been made by matching an email, so it goes and can be linked again.
+When the first username is chosen, the reader's other devices stay signed in, and **Devices** signs any of them out. A session opened by a different outside identity ends, because that link may have been made by matching an email. Changing or resetting a password still signs the others out. Someone who already had an account before the update stays signed in on every device: the server's first start marks those sessions as theirs, and an app from before the update goes on working with them. An outside identity stays linked only if it opened the session that made the account. Any other earlier link could have been made by matching an email, so it goes and can be linked again.
 
 ### The person who runs the server
 

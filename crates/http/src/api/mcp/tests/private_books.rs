@@ -315,16 +315,27 @@ fn turns_ways(tool: &str) -> Vec<Value> {
         "remember" => vec![json!({"text": "Likes the ferry scenes most.", "kind": "view"})],
         "forget" => vec![json!({"item": "k1"}), json!({"item": "k2"})],
         "write_note" => vec![json!({"words": "Hm."})],
+        "list_pages" => vec![
+            json!({}),
+            json!({"query": "Riverside"}),
+            json!({"query": "ledger", "this_book": true}),
+        ],
+        "read_page" | "undo_page_change" => vec![json!({}), json!({"page": "p0000"})],
+        "write_page" => vec![json!({"title": "Tides", "lines": [{"text": "Zyra walked past."}]})],
+        "change_page" => vec![json!({"page": "p0000", "changes": [{"do": "add", "text": "Zyra walked past."}]})],
+        "link_pages" => vec![json!({"page": "p0000", "to": "p0001"})],
         new => panic!("say here how a chat could ask {new} about a private book"),
     }
 }
 
 fn every_turn_tool() -> BTreeSet<&'static str> {
     let every = Offers {
+        nothing: false,
         book: true,
         acts: true,
         chats: true,
         passage: true,
+        pages: true,
     };
     <Tested as Services>::McpTools::turn_names(every).into_iter().collect()
 }

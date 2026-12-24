@@ -23,7 +23,7 @@ pub use music::{MusicCapability, MusicControl, MusicList, MusicPlays, MusicSpec}
 
 pub use declared::{
     AGENT_HARNESS, BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DataUse, Declared, FOLDERS, FoldersSpec, KeyHeader,
-    KeyUse, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT, network_host,
+    KeyUse, LIBRARY, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT, network_host,
 };
 
 pub const API_MAJOR: i32 = 2;

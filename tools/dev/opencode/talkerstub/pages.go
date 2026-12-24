@@ -7,30 +7,62 @@ import (
 	"time"
 )
 
-// The pages Antigravity CLI 1.5.29 shows after the first sign-in, as they were seen on 22 December 2026. How it marks
-// an empty box or a button with the focus was not seen, so the tests cover more than one way.
+// The pages Antigravity CLI 1.5.29 shows after the first sign-in, recorded on 24 December 2026 from the real program in a
+// sandbox with no network and an invented sign-in. The button with the focus loses its brackets: [Done] becomes " Done "
+// in reverse, with the focus sign in front.
 const (
-	colours = `Welcome to Antigravity CLI!
-Choose your color scheme:
-  > terminal                                          Preview
-    light                                             func main() {
-    dark                                              }
+	colours = `
+
+
+
+
+
+
+Welcome to Antigravity CLI!
+
+Choose your color scheme:        ╭─────────────────────────────────────────────────────────────╮
+                                 │ > you: add a greeting function                              │
+  > terminal                     │                                                             │
+    light                        │   Here's the change:                                        │
+    solarized light              │                                                             │
+    colorblind-friendly light    │   3     import "fmt"                                        │
+    dark                         │   4                                                         │
+    solarized dark               │   5  -  func main() {                                       │
+    colorblind-friendly dark     │   5  +  func greet(name string) {                           │
+    tokyo night                  │   · dim: press Enter to continue                            │
+                                 ╰─────────────────────────────────────────────────────────────╯
+
     [Next]
+
   ↑/↓ Navigate · enter Confirm`
-	question = `Terms of Service & Data Use
+	question = `
+
+
+
+
+
+
+Terms of Service & Data Use
+
 AI coding agents are known to have certain security risks, including autonomous code execution, data exfiltration,
 prompt injection and supply chain risks. Ensure that you monitor and verify all actions taken by the agent.
+
 ------------------------------------------------------------------------------------------------------------------------
+
   %s %s Yes, I agree to help improve Antigravity CLI by allowing
       Google to collect and use my Interactions data,
       subject to the Google Antigravity CLI Terms of Service
       and Google Privacy Policy. I understand I can
       choose to opt out later whenever I want via my
       settings.
+
       Links:
       - Terms of Service: https://antigravity.google/terms
       - Privacy Policy: https://policies.google.com/privacy
-  %s   %s
+
+  %s    %s
+
+
   ↑/↓ Navigate · enter %s`
 	news = `What's new
   Something nobody has seen before, for Ada Lovelace
@@ -121,6 +153,8 @@ func (t *talker) firstRun(kind string) {
 			at++
 		case key == "[C" && at == 1:
 			at = 2
+		case key == "[D" && at == 2:
+			at = 1
 		case key == "[A" && at > 0:
 			at = 0
 		}
@@ -141,17 +175,25 @@ func (t *talker) ask(is func(string) bool, ticked bool, at int) {
 		}
 		return " "
 	}
-	button := func(name string, on bool) string {
+	button := func(name string, ink int, on bool) string {
 		switch {
 		case is("sign"):
-			return sign(on) + " " + name
-		case on && !is("plain"):
-			return "  \x1b[1;38;5;39m" + name + "\x1b[0m"
+			return sign(on) + " [" + name + "]"
+		case is("plain"):
+			return "  [" + name + "]"
+		case is("bright") && on:
+			return fmt.Sprintf("  \x1b[1;38;5;39m[%s]\x1b[0m", name)
+		case is("bright"):
+			return "  [" + name + "]"
+		case on:
+			return fmt.Sprintf("> \x1b[7;%dm %s \x1b[0m", ink, name)
 		}
-		return "  " + name
+		return fmt.Sprintf("  \x1b[1;%dm[%s]\x1b[0m", ink, name)
 	}
-	page := fmt.Sprintf(question, sign(at == 0), box[ticked], button("[Previous]", at == 1), button("[Done]", at == 2),
+	page := fmt.Sprintf(question, sign(at == 0), box[ticked], button("Previous", 34, at == 1), button("Done", 32, at == 2),
 		map[bool]string{true: "Toggle", false: "Confirm"}[at == 0])
+	page = strings.Replace(page, "Terms of Service & Data Use", "\x1b[1mTerms of Service & Data Use\x1b[0m", 1)
+	page = strings.Replace(page, "↑/↓ Navigate · enter ", "\x1b[1;94m↑/↓\x1b[0;90m Navigate · \x1b[1;94menter\x1b[0;90m ", 1) + "\x1b[0m"
 	if is("reworded") {
 		page = strings.Replace(page, "my Interactions data", "my Interactions data and voice", 1)
 	}

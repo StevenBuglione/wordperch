@@ -2,7 +2,7 @@
 import re
 from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
-from flutter_reader import button, choose_tab, click, focus_field, open_reader, reading_server
+from flutter_reader import button, choose_tab, click, focus_field, older_notes, open_reader, reading_server
 
 
 def verify(engine, width, height):
@@ -23,6 +23,8 @@ def verify(engine, width, height):
             click(page, "Close book")
             click(page, "Back")
             click(page, "Notebook")
+            if width < 845:
+                older_notes(page)
             click(page, "Chapter 1 The Lantern")
             click(page, "Edit note")
             # The browser's hidden autofill inputs keep the same names, outside the semantics tree.
@@ -48,7 +50,7 @@ def verify(engine, width, height):
             expect(field).to_have_count(0)
             choose_tab(page, "Practice")
             click(page, "Reveal answer")
-            expect(page.get_by_text(saved, exact=True)).to_be_visible()
+            expect(page.locator("flt-semantics-host").get_by_text(saved, exact=True)).to_be_visible()
             click(page, "Try again")
             assert not posts, posts
             choose_tab(page, "Explain")

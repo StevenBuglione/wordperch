@@ -7,6 +7,14 @@ class SampleFolders {
 
   static const kinds = [
     {
+      'id': 'kavita',
+      'name': 'Kavita',
+      'location': 'Server address',
+      'example': 'https://books.example.org',
+      'credential': 'Administrator API key',
+      'accounts': true,
+    },
+    {
       'id': 'wasm:sample',
       'name': 'Sample provider',
       'location': 'Library address',

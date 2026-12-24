@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
-use wordperch_library_api::offline::Offline as _;
+use wordperch_library_api::offline::{Offline as _, PLUGIN_OFF};
 
 use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_library_api::catalog::sync::Sync as _;
@@ -204,7 +204,7 @@ async fn resolve<S: Services>(
         Ok(Some(inputs)) => Ok(inputs),
         Ok(None) | Err(Reach::Reader) => Err(Stop::Failed("reader_signed_out".into())),
         Err(Reach::Library(code)) => Err(Stop::Failed(
-            if code == KEY_REJECTED {
+            if matches!(code, KEY_REJECTED | PLUGIN_OFF) {
                 code
             } else {
                 "library_unreachable"
@@ -249,7 +249,7 @@ pub(super) async fn with_upstream<S: Services>(
         .await?;
     let kavita = super::catalog::connection(api, connection, base)
         .await
-        .ok_or(Reach::Library("upstream_unavailable"))?;
+        .map_err(|why| Reach::Library(why.or("upstream_unavailable")))?;
     let (c, l, a) = (connection.to_owned(), linked.clone(), Arc::clone(&aead));
     let key = api
         .db(move |store| Ok(S::AccountsUpstream::key(store, &a, &l, &c, now())))

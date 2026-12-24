@@ -67,7 +67,7 @@ RUST_MIN_FREE_GB=20                       # refuse to build on a fuller disk
 - build folders whose worktree no longer exists (each folder records its worktree in `.worktree`);
 - the longest unused folders, while all of them together take more than 150 GB.
 
-A build holds its folder's `.in-use` lock until it ends, and a held folder is never removed. A folder used in the last three hours is only removed if its worktree is gone. A removed folder costs one full build.
+A build holds its folder's `.in-use` lock until it ends, and a held folder is never removed. A folder used in the last hour is only removed if its worktree is gone. A removed folder costs one full build.
 
 Once a day, `tools/dev/cargo` also trims forge's store to its cap and drops entries older than 21 days.
 
@@ -232,6 +232,8 @@ python3 tests/integration/conformance.py --load 30 --workers 8   # latency, thro
 | Readers' automations and push | [wordperch-notify](../../crates/notify), [decision record](../v2.0/platform/automations.md) |
 | Home's curated rows and the household edition | [home](../../crates/library/src/home), [decision record](../v2.0/platform/home-rows.md) |
 | Plugins: the WebAssembly host, views and signed registries | [wordperch-plugins](../../crates/plugins), [routes](../../crates/http/src/api/plugins), [views](../v2.0/platform/plugin-ui.md), [registries](../v2.0/platform/plugin-registry.md), [publisher guide](../v2.0/platform/plugin-publishing.md) |
+| Notebook pages: blocks, links, search, history and undo | [wordperch-notebook](../../crates/notebook), [the contract](../../crates/notebook-api), [routes](../../crates/http/src/api/note_pages.rs), [design and limits](../v2.0/intelligence/notebook.md) |
+| Tidying notes after reading: the request, the checks and the job | [tidy](../../crates/notebook/src/tidy), [the job](../../crates/http/src/api/tidying.rs), [the made-up books](../../tests/fixtures/notebook-tidy), [what it does and costs](../v2.0/intelligence/notebook.md#tidying) |
 | Background music: who may listen, places to play and a reader's choices. Music from files is [a plugin](../../plugins/music-files) | [wordperch-music](../../crates/music), [the contract](../../crates/music-api), [choices](../../crates/reading/src/music.rs), [routes](../../crates/http/src/api/music.rs), [design and limits](../v2.0/platform/background-music.md) |
 | Lending, offline reading, fonts and shelves | [loans](../../crates/library/src/loans.rs), [offline](../../crates/library/src/offline.rs), [fonts](../../crates/library/src/fonts.rs), [shelves](../../crates/library/src/shelves.rs); [lending](../v2.0/platform/lending.md), [offline](../v2.0/platform/offline.md), [fonts](../v2.0/platform/reader-fonts.md), [shelves](../v2.0/platform/shelves.md) |
 | Reading statistics, series volumes and large libraries | [stats](../../crates/reading/src/stats.rs), [browse](../../crates/http/src/api/browse.rs), [search](../../crates/library/src/catalog/search.rs); [statistics](../v2.0/platform/reading-stats.md), [volumes](../v2.0/platform/series-volumes.md), [large libraries](../v2.0/platform/large-libraries.md) |

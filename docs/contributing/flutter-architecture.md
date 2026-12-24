@@ -77,18 +77,6 @@ Set `PAGE_PICTURES` to a folder to save each page at rest, scrolled and at its e
 
 A cover that is loading or missing shows the book's title on a plain cover. On a phone those words are part of the picture, so they keep their size at large text. The title beside the cover grows instead.
 
-## The Perch sign-in page
-
-On a phone, connecting to a server and signing in are one page in `lib/reader/perch`. Tablets, the TV and wide browser windows keep `ServerStep` and the two-column `AccessPage`.
-
-- `PerchDirector` holds the clock, the step and the bird's reactions. `NativeReader` or `ReaderApplication` owns it for as long as nobody is signed in, so the picture carries on when the step changes.
-- `Stage` paints everything the openings share: the glow, rays, book, idle letters and bird. An opening is one file in `perch/openings` that overrides the hooks in `opening.dart`, plus one entry in `openings.dart`. It must match the common page from `openingEnd` on. `perch_scene_test.dart` compares the pixels in light and dark.
-- `OpeningOrder` in `lib/domain` decides which opening is next. The first on a device is always the first in the list. The rest are shuffled and none repeats until all have been seen. The device keeps only that order, under `signIn.openings`. A new saved key must also be added to the allow lists in `MainActivity.java` and `AppDelegate.swift`, or the apps can't read any of their settings.
-- Drawing stops in the background and behind another page, and drops to about 30 frames a second once the opening is over. Reduce Motion shows the finished page and doesn't use up an opening.
-- Signing in never waits for the picture. `PerchFarewell` draws the letters over Home without taking touches.
-- **Scan QR code** reads the links WordPerch already makes: the reader's address, `/reader/#/setup?code=…` and `/reader/#/join?invite=…`. `scannedCode` in `lib/native/installation.dart` accepts those and nothing else, over https only. The app then asks that server for its state, so a code never carries it. A new server gets its own step before anything is remembered or created.
-- The iPhone camera is `CodeScanner.swift`, which uses AVFoundation and looks for QR codes only. It runs from the tap on the button until a code is found, the page closes or the app leaves the screen. Other devices report no scanner and hide the button. The iPhone simulator has no camera: start the app with `WORDPERCH_SCAN` set to a link, and the scanner finds that link after two seconds. Device builds leave this out.
-
 ## Answers and models on a phone
 
 - **Tables:** `AnswerText` keeps a table on a phone when its header and first row fit the width at the reader's text size. Otherwise it draws a list: the first column is a heading, and each other cell is a line labelled with its column ([`answer_table.dart`](../../apps/flutter/lib/domain/answer_table.dart)). An empty first cell continues the group above. Only the first row decides, so a table never changes shape while its answer arrives, and an unfinished table waits until that row is whole. Other displays keep the table in a sideways scroller.
@@ -101,7 +89,7 @@ Everything that floats over a page on the phone is the same material: the bar, t
 
 - `lib/domain/glass_tone.dart` holds the numbers, measured from the native controls in the iOS 26.5 simulator over greys, plain colours and book covers. Apple takes one average brightness behind a whole piece and picks a colour rule for it: a body, how much of the light behind comes through and how much of its colour. Small pieces and menus have their own tables, each for dark and light appearance. Measure again after a new iOS version and change the numbers there. Every page and every platform follows.
 - A small piece also turns. In dark appearance it becomes light glass with dark marks when the page behind it passes a brightness of 220 of 255, and goes back below 148. In light appearance the two points are 124 and 52. The gap keeps it from flickering while covers scroll past. A menu never turns. Tone and turn follow one spring, `lib/domain/settling.dart`, with the response of the native one.
-- `lib/ui/ground_sheet.dart` answers how bright the page is under a rectangle, from the colours each `Grounded` part of the page reports. It is read at most 25 times a second. Pixels are never read back from the screen. A piece's own contents are left out through `Groundless`. Something new that covers much of a page, such as a picture, needs a `Grounded` around it, or the glass won't know about it.
+- `lib/ui/ground_sheet.dart` answers how bright the page is under a rectangle, from the colours each `Grounded` part of the page reports. It is read at most 25 times a second. Pixels are never read back from the screen. A cover's own colours come from a small copy of its picture. In a browser `small_picture_web.dart` makes that copy from the cover's file, because reading it from the graphics card stopped Safari for about 55 ms in the middle of a scroll. A piece's own contents are left out through `Groundless`. Something new that covers much of a page, such as a picture, needs a `Grounded` around it, or the glass won't know about it.
 - What sits on glass takes its colours from `Tones.of(context)` or from the text and glyph helpers, inside the glass. Then it turns with the piece.
 - `lib/ui/glass_pane.dart` draws it. With Impeller, on iPhone and on Android devices that use it, `shaders/glass.frag` reads what is behind the control, softens it, bends it near the edge, and adds the rim and the shadow. The browser and older Android devices can't run a shader over live content (`ImageFilter.isShaderFilterSupported` is false), so they get a blur with the same colour rule and a drawn rim, in the same shape and size.
 - `GlassGroup` draws neighbouring pieces in one pass. Pieces in a group run together as they meet, which is how the Search circle becomes the message box. Put buttons that share a row in one group. Fade a piece inside a group with `GlassFade`. An `Opacity` around it fades only its contents, because the group draws the glass.
@@ -175,6 +163,18 @@ The kit's numbers live in `lib/ui/tokens.dart`. Colors live in `lib/ui/tones.dar
 
 `test/menu_growth_test.dart` checks that a menu starts at its button, fits its choices, taps once and stays in place with Reduce Motion.
 
+## The Perch sign-in page
+
+On a phone, connecting to a server and signing in are one page in `lib/reader/perch`. Tablets, the TV and wide browser windows keep `ServerStep` and the two-column `AccessPage`.
+
+- `PerchDirector` holds the clock, the step and the bird's reactions. `NativeReader` or `ReaderApplication` owns it for as long as nobody is signed in, so the picture carries on when the step changes.
+- `Stage` paints everything the openings share: the glow, rays, book, idle letters and bird. An opening is one file in `perch/openings` that overrides the hooks in `opening.dart`, plus one entry in `openings.dart`. It must match the common page from `openingEnd` on. `perch_scene_test.dart` compares the pixels in light and dark.
+- `OpeningOrder` in `lib/domain` decides which opening is next. The first on a device is always the first in the list. The rest are shuffled and none repeats until all have been seen. The device keeps only that order, under `signIn.openings`. A new saved key must also be added to the allow lists in `MainActivity.java` and `AppDelegate.swift`, or the apps can't read any of their settings.
+- Drawing stops in the background and behind another page, and drops to about 30 frames a second once the opening is over. Reduce Motion shows the finished page and doesn't use up an opening.
+- Signing in never waits for the picture. `PerchFarewell` draws the letters over Home without taking touches.
+- **Scan QR code** reads the links WordPerch already makes: the reader's address, `/reader/#/setup?code=…` and `/reader/#/join?invite=…`. `scannedCode` in `lib/native/installation.dart` accepts those and nothing else, over https only. The app then asks that server for its state, so a code never carries it. A new server gets its own step before anything is remembered or created.
+- The iPhone camera is `CodeScanner.swift`, which uses AVFoundation and looks for QR codes only. It runs from the tap on the button until a code is found, the page closes or the app leaves the screen. Other devices report no scanner and hide the button. The iPhone simulator has no camera: start the app with `WORDPERCH_SCAN` set to a link, and the scanner finds that link after two seconds. Device builds leave this out.
+
 ## Screen readers behind a sheet
 
 Flutter 3.50.3 and 3.50.4 can throw `Null check operator used on a null value` in `PipelineOwner.flushSemantics` when a sheet, dialog or menu covers a page. It involves a button scrolled out of sight on the covered page, and depends on what else on that page changes in the same frames, so it comes and goes with timing. Only a phone with a screen reader or another accessibility service on runs that code. That frame's news for the screen reader is then lost. Flutter fixed it in [flutter/flutter#192724](https://github.com/flutter/flutter/pull/192724), which isn't in a stable release yet.
@@ -190,5 +190,7 @@ Run `tools/dev/flutter-review check` for a locked package restore, format check,
 ## Notebook package boundary
 
 Flutter 3.47.4 requires TextInputClient.onFocusReceived. The published package lacked this callback when the review pinned it. The review pins [unmodified upstream source](https://github.com/AppFlowy-IO/appflowy-editor/tree/81427fbf5bb9a744bf59d5559a1dd57c8902ecc6). Keep the lock and pin in sync. Replace the Git dependency with a tagged release once the selected SDK, browser input, keyboard and plugin tests pass. Distribution uses the [MPL 2.0](https://www.mozilla.org/en-US/MPL/2.0/) option. About → Open source licenses identifies the exact source. Retain upstream notices, make the covered source for the shipped version available, and include any changes to covered files.
+
+The phone's notebook pages don't use this editor. [Why, and how they save](../v2.0/intelligence/notebook.md#on-the-phone).
 
 The adapter in `apps/flutter/lib/ui/editor` translates a portable Paper to and from editor nodes. A Manuscript owns selection and transactions per opened note. Only the visible route may mount its editor. The archived experiments inject ReadingBlockBuilder through the optional block registry. Preserve a useful text fallback, reference identifiers and structured metadata in both directions. Test each component in a mixed document with navigation, edits and undo. Review clipboard and keyboard support on each target before enabling it for real notes. This editor dependency does not require AppFlowy Cloud, an account or a new storage service.

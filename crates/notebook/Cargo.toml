@@ -1,0 +1,29 @@
+[package]
+name = "wordperch-notebook"
+description = "The notebook: pages of blocks, their history, links and search, and undoing any change."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "domain"
+
+[lints]
+workspace = true
+
+[dependencies]
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+wordperch-contract = { path = "../contract" }
+wordperch-core = { path = "../core" }
+wordperch-library-api = { path = "../library-api" }
+wordperch-notebook-api = { path = "../notebook-api" }
+wordperch-store = { path = "../store" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+wordperch-notebook-api = { path = "../notebook-api", features = ["contract"] }

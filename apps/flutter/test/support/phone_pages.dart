@@ -44,6 +44,7 @@ import 'backup_pages.dart';
 import 'lock.dart';
 import 'music.dart';
 import 'phone_tour.dart';
+import 'plugin_pages.dart';
 
 class PhonePage {
   const PhonePage(
@@ -57,9 +58,10 @@ class PhonePage {
     this.replies = const {},
     this.flows = true,
     this.music = false,
+    this.level = false,
   });
   final String name, state;
-  final bool signedOut, welcomed, flows, music;
+  final bool signedOut, welcomed, flows, music, level;
   SampleMusic? get sampleMusic => music ? RecordedMusic(owner: true) : null;
   final List<String> path;
   final String? layout;
@@ -135,8 +137,25 @@ Future<void> _chooseMusic(PhoneTour tour) async {
 PhonePage _tabs(String name, List<String> steps, {String state = 'owner'}) =>
     PhonePage(name, (tour) => tour.steps(steps), state: state);
 
+const _older = 'All highlights and notes';
+
+PhonePage _page(String name, {String? line, List<String> then = const []}) =>
+    PhonePage(name, (tour) async {
+      await tour.visit(['notebook']);
+      await tour.tap('Why Mara trusts the map');
+      if (line != null) {
+        final words = find.textContaining(line, findRichText: true).first;
+        await tour.tester.tapAt(
+          tour.tester.getTopLeft(words) + const Offset(20, 10),
+        );
+        await tour.settle();
+      }
+      await tour.steps(then);
+    }, level: true);
+
 PhonePage _notes(String name, String tool) => PhonePage(name, (tour) async {
   await tour.visit(['notebook']);
+  await tour.tap(_older);
   tour.start(
     tour.tester.state<NotebookPageState>(find.byType(NotebookPage)).tool(tool),
   );
@@ -323,12 +342,12 @@ final phonePages = <PhonePage>[
   _link(
     'A note’s explanation',
     ['notebook'],
-    then: ['The missing bridge', 'Explain'],
+    then: [_older, 'The missing bridge', 'Explain'],
   ),
   _link(
     'A note’s practice',
     ['notebook'],
-    then: ['The missing bridge', 'Practice'],
+    then: [_older, 'The missing bridge', 'Practice'],
   ),
   PhonePage('Reading goals', (t) async {
     await t.show(ActivityPage(t.session, (_) {}));
@@ -361,6 +380,7 @@ final phonePages = <PhonePage>[
     'Models and privacy',
     ['notebook'],
     then: [
+      _older,
       'The missing bridge',
       'Explain',
       'Sources only',
@@ -373,13 +393,35 @@ final phonePages = <PhonePage>[
     (t) => t.show(Debrief(t.session, t.book, 1, (_, _) {})),
   ),
   _link('Notebook', ['notebook']),
-  _link('A note', ['notebook'], then: ['The missing bridge']),
+  _link('All highlights and notes', ['notebook'], then: [_older]),
+  _link('A journal', ['notebook'], then: ['The River Gate, journal']),
+  _link('Searching the notebook', ['notebook'], then: ['Search your notebook']),
+  _link('A new page', ['notebook'], then: ['New page']),
+  _page('A page'),
+  _page('A page, edited', line: 'The map is the only'),
+  _page(
+    'Moving a line',
+    line: 'The map is the only',
+    then: ['Move or change this line'],
+  ),
+  _page(
+    'Linking to a page',
+    line: 'The map is the only',
+    then: ['Move or change this line', 'Link to a page'],
+  ),
+  _page(
+    'A line from the book',
+    line: 'The map is the only',
+    then: ['Add a line from the book'],
+  ),
+  _page('Answering a question', then: ['Write an answer']),
+  _link('A note', ['notebook'], then: [_older, 'The missing bridge']),
   _link(
     'A note, edited',
     ['notebook'],
-    then: ['The missing bridge', 'Edit note'],
+    then: [_older, 'The missing bridge', 'Edit note'],
   ),
-  _link('A new note', ['notebook'], then: ['New note']),
+  _link('A new note', ['notebook'], then: [_older, 'New note']),
   _notes('Drafts', 'drafts'),
   _notes('Practice notes', 'practice'),
   _notes('Review cards', 'review'),
@@ -388,10 +430,11 @@ final phonePages = <PhonePage>[
   _link(
     'Searching notes',
     ['notebook'],
-    then: ['Search notes, books or #tags'],
+    then: [_older, 'Search notes, books or #tags'],
   ),
   PhonePage('Suggested changes to notes', (t) async {
     await t.visit(['notebook']);
+    await t.tap(_older);
     final notebook = t.tester.state<NotebookPageState>(
       find.byType(NotebookPage),
     );
@@ -686,6 +729,7 @@ final phonePages = <PhonePage>[
   _server('A backup', 'backups', ['Nightly · 1.2 GB']),
   ...backupPages,
   ...addressPages,
+  ...pluginPages,
   _server('Messages', 'feedback'),
   _music('Music on the server', (t) => t.visit(['admin', 'music'])),
   _music('Add a music folder', (t) async {

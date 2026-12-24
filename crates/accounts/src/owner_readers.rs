@@ -29,17 +29,8 @@ pub fn counts(db: &Connection, now: i64) -> Result<Counts> {
     let devices = db.query_row_cached("SELECT count(*) FROM display_device WHERE expires_at>?", [now], |row| {
         row.get(0)
     })?;
-    let total: Option<String> = db
-        .query_row_cached(
-            "SELECT value FROM server_setting WHERE name='catalog_total'",
-            [],
-            |row| row.get(0),
-        )
-        .optional()?;
-    let books = total.and_then(|text| wordperch_core::java::number::to_int_or_null(&text));
     Ok(Counts {
         origin: source.map(|(_, origin)| origin),
-        books,
         readers,
         devices,
     })

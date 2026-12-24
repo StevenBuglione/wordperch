@@ -66,12 +66,13 @@ pub trait Local<D: Db> {
     ) -> Result<Invitation, D::Failure>;
     fn enroll(store: &D::Store, request: Enrollment<'_>, now: i64) -> Result<Enrolled, D::Failure>;
     fn finish(store: &D::Store, request: NewAccount<'_>, now: i64) -> Result<String, D::Failure>;
-    fn end_replaced_sessions(tx: &D::Tx<'_>) -> Result<usize, D::Failure>;
+    fn keep_earlier_sessions(tx: &D::Tx<'_>) -> Result<usize, D::Failure>;
     fn login(store: &D::Store, username: &str, password: &str, now: i64) -> Result<String, D::Failure>;
     fn recover(store: &D::Store, username: &str, code: &str, password: &str, now: i64) -> Result<String, D::Failure>;
     fn choose_password(store: &D::Store, request: NewPassword<'_>, now: i64) -> Result<Renewed, D::Failure>;
     fn revoke(tx: &D::Tx<'_>, token: &str, now: i64) -> Result<String, D::Failure>;
     fn enrolled(db: &D::Conn, reader: &str) -> Result<bool, D::Failure>;
+    fn unnamed(db: &D::Conn) -> Result<bool, D::Failure>;
     fn username(db: &D::Conn, reader: &str) -> Result<Option<String>, D::Failure>;
     fn profile(db: &D::Conn, token: Option<&str>, now: i64) -> Result<Grant, D::Failure>;
 }

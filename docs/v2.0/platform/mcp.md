@@ -166,6 +166,12 @@ A chat page without a talk isn't connected to the reader yet, so its turns don't
 
 The words are matched in English and Spanish. A request in another language gets `voice_action_not_asked`.
 
+### Writing in the notebook
+
+Turns in a chat and in a talk also list six tools for the reader's notebook. They work only when the reader's own words ask
+for it, like the tools above. They, their refusals and their languages are described in
+[the notebook](../intelligence/notebook.md#the-agents-tools). A reader's own `wpa_` token doesn't get them.
+
 ## Alternatives considered
 
 - **The official MCP Rust SDK (`rmcp`) as the server.** The protocol subset WordPerch needs is small: `initialize`, `ping`, `tools/list` and `tools/call` over stateless HTTP, at the server's configured base path. It is a hand-written JSON-RPC layer in [`wordperch_mcp::rpc`](../../../crates/mcp/src/rpc.rs), so every reply matches its recorded vectors byte for byte. The official `rmcp` **client** is a test dependency and serves as the stand-in agent (`wordperch_testkit::mcp`), so interoperability is checked against the reference implementation.

@@ -5,6 +5,7 @@
 
 mod access;
 mod account;
+mod account_changes;
 mod address;
 mod admin_access;
 mod agent_access;
@@ -47,10 +48,12 @@ mod local;
 pub(crate) use fallback::{Respelled, decoded as decoded_segment};
 mod lists;
 mod marketplace;
+pub use marketplace::{copies_stop_with_a_restore, parts_in_a_backup};
 mod mcp;
 mod metadata;
 mod music;
 mod new_password;
+mod note_pages;
 mod oidc;
 mod opds;
 mod owner;
@@ -79,6 +82,7 @@ mod study;
 mod study_ops;
 pub(crate) mod support;
 mod table;
+mod tidying;
 mod tv;
 mod updates;
 mod upkeep;
@@ -125,7 +129,6 @@ pub struct ApiConfig {
 #[derive(Debug, Clone, Default)]
 pub struct Plugins {
     pub folder: PathBuf,
-    pub native_kavita: bool,
     pub shelf: wordperch_plugins_api::market::ShelfSource,
 }
 
@@ -133,6 +136,7 @@ pub struct Plugins {
 pub struct Intelligence {
     pub ai_providers: bool,
     pub comparisons: bool,
+    pub tidying: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -197,6 +201,7 @@ pub struct Api<S: Services> {
     music: music::State,
     voice: voice::Held,
     queue: jobs::Queue,
+    tidying: tokio::sync::Mutex<()>,
     backups: backups::State,
     copies: copies::State,
     alerts: alerts::State,
@@ -255,6 +260,7 @@ impl<S: Services> Api<S> {
             plugins: plugins::Held::default(),
             updating: marketplace::Updating::default(),
             queue: jobs::Queue::default(),
+            tidying: tokio::sync::Mutex::new(()),
             backups: backups::State::default(),
             copies: copies::State::default(),
             alerts: alerts::State::default(),
@@ -300,6 +306,7 @@ impl<S: Services> Api<S> {
         address::spawn(self);
         copies::spawn(self);
         updates::spawn(self);
+        tidying::spawn(self);
         study::spawn_sweep(self);
         push::spawn(self);
         automations::spawn(self);
@@ -369,6 +376,22 @@ impl<S: Services> Api<S> {
         use wordperch_intelligence_api::threads::Threads as _;
         if let Some(threads) = self.threads.get() {
             let changed = wordperch_intelligence_api::tasks::model::Event::Space(book.to_owned());
+            threads.tasks().announce(reader, changed);
+        }
+    }
+
+    fn pages_changed(&self, reader: &str, change: Option<&str>, pages: Vec<(String, i64)>) {
+        use wordperch_intelligence_api::tasks::store::Tasks as _;
+        use wordperch_intelligence_api::threads::Threads as _;
+        let Some(threads) = self.threads.get() else {
+            return;
+        };
+        for (page, revision) in pages {
+            let changed = wordperch_intelligence_api::tasks::model::Event::Notebook {
+                page,
+                revision,
+                change: change.map(str::to_owned),
+            };
             threads.tasks().announce(reader, changed);
         }
     }

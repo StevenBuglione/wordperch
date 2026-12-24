@@ -10,7 +10,7 @@ pub use revisions::{Kept, Revised, change, commit, restore, revisions};
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use wordperch_core::utf16;
 use wordperch_library_api::ReaderEdition;
-pub use wordperch_library_api::notes::{Draft, Input, Note, Place, Review, Revision, Revisions, Spot};
+pub use wordperch_library_api::notes::{Draft, Input, Note, Noted, Place, Review, Revision, Revisions, Spot};
 use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
@@ -44,6 +44,20 @@ pub fn one(db: &Connection, principal: &str, id: &str) -> rusqlite::Result<Optio
         read,
     )
     .optional()
+}
+
+pub fn noted_books(db: &Connection, principal: &str) -> rusqlite::Result<Vec<Noted>> {
+    db.prepare_cached(
+        "SELECT book_id, count(*), max(updated_at) FROM reader_note WHERE principal_id=? GROUP BY book_id",
+    )?
+    .query_map([principal], |r| {
+        Ok(Noted {
+            book: r.get(0)?,
+            notes: r.get(1)?,
+            updated_at: r.get(2)?,
+        })
+    })?
+    .collect()
 }
 
 pub fn for_book(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Vec<Note>> {

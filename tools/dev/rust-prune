@@ -7,7 +7,7 @@ Removes a folder of ROOT/build when
   - all of them together pass 150 GB (RUST_BUILD_MAX_GB): the longest unused go first.
 
 A build holds its folder's .in-use lock (tools/dev/rust-claim), and a held folder is never removed. Neither is one used in
-the last three hours, which protects builds started by an older checkout that takes no lock. Without --now it does
+the last hour, which protects builds started by an older checkout that takes no lock. Without --now it does
 nothing if it ran within the last hour.
 """
 import fcntl
@@ -20,7 +20,7 @@ import tempfile
 import time
 
 HOUR = 3600
-RECENT = 3 * HOUR
+RECENT = HOUR
 MARKS = (".worktree", ".in-use", ".seed-lock", ".rustc_info.json", "*/.cargo-lock", "*/.cargo-build-lock",
          "*/*/.cargo-lock", "*/*/.cargo-build-lock")
 

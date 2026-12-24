@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/voice_agents.dart';
@@ -13,6 +14,7 @@ import '../voice/live.dart';
 import 'agreement.dart';
 import 'backdrop.dart';
 import 'beat.dart';
+import 'clear.dart';
 import 'controls.dart';
 import 'field.dart';
 import 'orb.dart';
@@ -70,6 +72,7 @@ class _LiveStageState extends State<LiveStage>
   double sample = 0;
   bool fetching = false;
   Offset? held;
+  List<Rect> kept = const [], parts = const [];
   Alignment parked = Alignment.bottomRight;
   Rect origin = Rect.zero;
   ImageProvider? cover;
@@ -97,6 +100,7 @@ class _LiveStageState extends State<LiveStage>
   @override
   void dispose() {
     talk.removeListener(_follow);
+    ClearRoom.shared.rests(false);
     beat.stop();
     lift.dispose();
     typing.dispose();
@@ -164,7 +168,22 @@ class _LiveStageState extends State<LiveStage>
     );
     final home = _home();
     if ((home != null) != docked) setState(() => docked = home != null);
+    _makeRoom(home);
     return moved;
+  }
+
+  void _makeRoom(Rect? home) {
+    final resting = home == null && !reach.raised && !talk.leaving;
+    ClearRoom.shared.rests(resting);
+    if (!resting || held != null) return;
+    final stage = context.findRenderObject();
+    if (stage is! RenderBox || !stage.attached || !stage.hasSize) return;
+    final now = ClearRoom.shared.kept(stage);
+    if (listEquals(now, kept)) return;
+    setState(() {
+      kept = now;
+      parts = ClearRoom.shared.parts(stage);
+    });
   }
 
   static double _level(double raw) => ((raw - .34) / .5).clamp(0.0, 1.0);
@@ -275,7 +294,14 @@ class _LiveStageState extends State<LiveStage>
     );
     final at = held;
     if (at != null) return at & pill;
-    return parked.inscribe(pill, area);
+    return ClearRoom.place(
+      parked.inscribe(pill, area),
+      kept,
+      parts,
+      top: padding.top,
+      bottom: size.height - padding.bottom,
+      width: size.width,
+    );
   }
 
   void _place(Size size) {
@@ -326,7 +352,8 @@ class _LiveStageState extends State<LiveStage>
   Rect _seat() {
     final view = MediaQuery.of(context);
     final rest = _lastHome ?? _resting(view.size, view.padding);
-    final side = math.min(rest.shortestSide, corner);
+    final round = _lastHome != null && (rest.width - rest.height).abs() < 1;
+    final side = math.min(rest.shortestSide, round ? pageOrb : corner);
     return Rect.fromCenter(center: rest.center, width: side, height: side);
   }
 

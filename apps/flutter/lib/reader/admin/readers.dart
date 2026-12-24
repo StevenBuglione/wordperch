@@ -22,6 +22,10 @@ import 'receipt.dart';
 
 export '../../data/reader_link.dart' show invitationUrl;
 
+int withoutUsername(List<Json> readers) => readers
+    .where((r) => r['active'] == true && r['wordPerchAccount'] != true)
+    .length;
+
 Future<void> inviteAccount(BuildContext context, OwnerSectionState page) async {
   final w = context.words;
   final form = await ownerForm(
@@ -64,7 +68,7 @@ Future<void> giveSignInCode(
     final sure = await ownerDecision(
       context,
       w.readerCodeAsk(name),
-      w.readerCodeReplaces,
+      '${w.readerTold(name)}\n\n${w.readerCodeReplaces}',
       w.readerCodeMake,
       destructive: true,
     );
@@ -75,7 +79,7 @@ Future<void> giveSignInCode(
       w.readerCodeMake,
       [OwnerField('name', w.settingsUsername, value: suggestedUsername(name))],
       ok: w.readerCodeMake,
-      detail: w.readerCodeFirst(name),
+      detail: '${w.readerTold(name)}\n\n${w.readerCodeFirst(name)}',
     );
     if (form == null || !context.mounted) return;
     username = form['name']!.trim();
@@ -145,6 +149,8 @@ class OwnerReaders extends StatelessWidget {
             ]),
             section(context.words.adminReaders),
             if (all.isEmpty) empty(context.words.clientNoReadersYet),
+            if (withoutUsername(all) case final waiting when waiting > 0)
+              empty(context.words.readersUnnamed(waiting)),
             FutureBuilder<Reply>(
               future: api.call(Operation.adminIntelligenceUsage),
               builder: (_, snapshot) {

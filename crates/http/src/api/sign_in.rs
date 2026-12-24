@@ -157,7 +157,8 @@ pub(super) async fn methods<S: Services>(api: &Arc<Api<S>>) -> Response {
             store.read(|db| {
                 let env = &reader.config.identity;
                 let provider = S::AccountsIdentity::provider(db, env, key.as_deref())?;
-                Ok(json!({ "wordPerch": true, "kavita": false, "oidc": provider.map(|p| json!({ "name": p.name })) }))
+                let unnamed = S::AccountsLocal::unnamed(db)?;
+                Ok(json!({ "wordPerch": true, "kavita": unnamed, "oidc": provider.map(|p| json!({ "name": p.name })) }))
             })
         })
         .await;
