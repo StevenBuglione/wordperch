@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/answers/answer.dart';
+import 'package:wordperch_playground/reader/answers/card.dart';
 import 'package:wordperch_playground/reader/answers/keep.dart';
 import 'package:wordperch_playground/reader/answers/marks.dart';
 import 'package:wordperch_playground/reader/answers/passage.dart';
@@ -186,6 +187,42 @@ void main() {
       expect(find.text('Chapter 1'), findsOneWidget);
       expect(find.textContaining('Each time a wave broke'), findsOneWidget);
     });
+  });
+
+  testWidgets('a picture sits between the words, and the marks stay in order', (
+    tester,
+  ) async {
+    await answered(tester, 'card', (tour, desk) async {
+      final words = find.byType(AnswerProse);
+      expect(words, findsNWidgets(2));
+      final picture = find.byType(PictureCard);
+      expect(top(tester, picture), greaterThan(top(tester, words.first)));
+      expect(top(tester, words.last), greaterThan(top(tester, picture)));
+      await tester.tap(find.byType(SourceMark).last);
+      await tour.settle();
+      expect(
+        find.textContaining('The tide had turned', findRichText: true),
+        findsWidgets,
+      );
+    });
+  });
+
+  testWidgets('another chat goes by its name and a cut quote opens whole', (
+    tester,
+  ) async {
+    await answered(tester, 'earlier', (tour, desk) async {
+      expect(find.text('Who keeps the lamp at…'), findsOneWidget);
+      expect(find.text('Another chat'), findsNothing);
+      await tester.tap(find.byType(SourceMark).last);
+      await tour.settle();
+      expect(
+        find.textContaining(
+          'the lamp and turned the wick down',
+          findRichText: true,
+        ),
+        findsWidgets,
+      );
+    }, coming: true);
   });
 
   testWidgets('a reference opens at once with Reduce Motion', (tester) async {

@@ -58,6 +58,7 @@ fn answering(world: &World, (thread, turn): (Option<&str>, &str), spoken: bool, 
         acts: true,
         chats: false,
         live: None,
+        drawing: None,
         result_bytes: None,
     };
     let listener = Box::new(move |event| events.lock().unwrap().push(event));
@@ -265,6 +266,7 @@ async fn no_turn_can_write_a_note_or_a_bookmark_itself() {
         thread: Some("t1".into()),
         turn: "every".into(),
         live: None,
+        drawing: None,
         passage: Some("Mara walked past the stones.".into()),
         spoken: true,
         acts: true,

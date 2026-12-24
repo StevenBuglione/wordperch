@@ -6,6 +6,7 @@ use crate::rules::text::{any_of, is, is_letter, is_lower, is_space, lower, strin
 const STEM: usize = 4;
 const ENDING: usize = 3;
 const LONGEST_BESIDE: usize = 240;
+const LONGEST_REST: usize = 1_000;
 const TITLES: &[&str] = &["mr", "mrs", "ms", "dr", "st", "prof"];
 
 pub(super) type Span = (usize, usize);
@@ -120,6 +121,33 @@ pub(super) fn around(text: &[u16], (from, to): Span) -> (Option<String>, Option<
     )
 }
 
+pub(super) fn fitting(said: &[u16], most: usize) -> usize {
+    if said.len() <= most {
+        return said.len();
+    }
+    let room = said.get(..most).unwrap_or(said);
+    let word = room.iter().rposition(|&c| is_space(c)).filter(|&at| at > most / 2);
+    let halved = room.last().is_some_and(|c| (0xD800..0xDC00).contains(c));
+    let end = word.unwrap_or(room.len() - usize::from(halved));
+    let spaces = room.iter().take(end).rev().take_while(|&&c| is_space(c)).count();
+    end - spaces
+}
+
+pub(super) fn left_open(said: &[u16]) -> Vec<u16> {
+    said.iter().copied().chain([0x2026]).collect()
+}
+
+pub(super) fn rest_of(sentence: &[u16]) -> String {
+    let rest = trim(sentence);
+    let fits = fitting(rest, LONGEST_REST);
+    let shown = rest.get(..fits).unwrap_or(rest);
+    if fits < rest.len() {
+        string(&left_open(shown))
+    } else {
+        string(shown)
+    }
+}
+
 fn supporting(text: &[u16], claim: &[u16]) -> Option<Span> {
     let spans = sentences(text);
     let said: Vec<Vec<Vec<u16>>> = spans
@@ -216,6 +244,30 @@ mod tests {
         );
         assert_eq!(beside("Bell waits."), (Some("The tide turns.".to_owned()), None));
         assert_eq!(beside("Nobody comes."), (None, None));
+    }
+
+    #[test]
+    fn a_long_sentence_is_cut_at_a_word_and_keeps_its_rest() {
+        let said = u("The lamp went out and Mara waited on the wet landing.");
+        let cut = fitting(&said, 34);
+        let (shown, rest) = said.split_at(cut);
+        assert_eq!(string(&left_open(shown)), "The lamp went out and Mara waited…");
+        assert_eq!(rest_of(rest), "on the wet landing.");
+        assert_eq!(fitting(&said, said.len()), said.len());
+    }
+
+    #[test]
+    fn a_sentence_without_spaces_is_cut_between_letters() {
+        let said = u(&"\u{1F56F}".repeat(20));
+        assert_eq!(fitting(&said, 15), 14);
+        assert_eq!(string(said.get(..14).unwrap()), "\u{1F56F}".repeat(7));
+    }
+
+    #[test]
+    fn the_rest_of_an_endless_sentence_ends_too() {
+        let rest = rest_of(&u(&" and on".repeat(400)));
+        assert!(rest.starts_with("and on and"), "{rest}");
+        assert!(rest.ends_with('…') && rest.encode_utf16().count() <= LONGEST_REST + 1);
     }
 
     #[test]

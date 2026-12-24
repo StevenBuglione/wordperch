@@ -15,7 +15,12 @@ extension SourceWords on ReaderStrings {
       final more = sources.length - 1;
       return more == 0 ? first.site : '${first.site} +$more';
     }
-    if (first.kind == SourceKind.chat) return answerMarkChat;
+    if (first.kind == SourceKind.chat) {
+      final titles = {for (final source in sources) ?source.chatTitle};
+      if (titles.isEmpty) return answerMarkChat;
+      final more = titles.length - 1;
+      return '${shortName(titles.first)}${more == 0 ? '' : ' +$more'}';
+    }
     final spans = chapterSpans(sources);
     if (spans.isEmpty) {
       final label = first.label;
@@ -33,6 +38,9 @@ extension SourceWords on ReaderStrings {
 
   String placeOf(AnswerSource source) {
     if (source.kind == SourceKind.web) return source.site;
+    if (source.kind == SourceKind.chat) {
+      return source.chatTitle ?? answerMarkChat;
+    }
     final label = source.label.replaceAll(' · ', ', ');
     final title = source.title;
     return title == null || title == label ? label : '$label, $title';

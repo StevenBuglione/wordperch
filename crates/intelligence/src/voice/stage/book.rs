@@ -342,7 +342,16 @@ pub(super) mod tests {
         }
     }
 
+    pub(in crate::voice::stage) fn read() -> (Scope, &'static str, Ahead) {
+        loaded(&[FIRST, SECOND, THIRD])
+    }
+
     pub(in crate::voice::stage) fn with(chapters: &[&str]) -> Book {
+        let (scope, title, ahead) = loaded(chapters);
+        Book::new(scope, title, ahead).unwrap_or_else(|| unreachable!("the reader has read three chapters"))
+    }
+
+    fn loaded(chapters: &[&str]) -> (Scope, &'static str, Ahead) {
         let passage = |(chapter, text): (i32, &&str)| Passage {
             chapter,
             href: format!("c{chapter}.xhtml"),
@@ -355,8 +364,7 @@ pub(super) mod tests {
             passages: (1..).zip(chapters).map(passage).collect(),
             notes: Vec::new(),
         };
-        Book::new(scope, "The Lighthouse", ahead(false))
-            .unwrap_or_else(|| unreachable!("the reader has read three chapters"))
+        (scope, "The Lighthouse", ahead(false))
     }
 
     #[test]

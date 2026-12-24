@@ -184,6 +184,7 @@ impl CodexVoice {
             thread: behind.thread,
             id: behind.id,
             live: Some(behind.tools),
+            drawing: None,
             passage: None,
             spoken: true,
             bare: false,

@@ -46,6 +46,17 @@ impl PartialEq for Aloud {
 
 impl Eq for Aloud {}
 
+#[derive(Debug, Clone)]
+pub struct Drawing(pub Arc<dyn wordperch_voice_api::LiveTools>);
+
+impl PartialEq for Drawing {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for Drawing {}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Written {
     pub name: &'static str,
@@ -80,6 +91,7 @@ pub struct TaskRequest {
     pub max_cost: Option<i64>,
     pub prose: bool,
     pub aloud: Option<Aloud>,
+    pub drawing: Option<Drawing>,
     pub on_reference: TextFn,
     pub on_text: TextFn,
     pub on_reasoning: ReasoningFn,
@@ -119,6 +131,7 @@ impl TaskRequest {
             max_cost: None,
             prose: false,
             aloud: None,
+            drawing: None,
             on_reference: Arc::new(|_| {}),
             on_text: Arc::new(|_| {}),
             on_reasoning: Arc::new(|_, _| {}),
@@ -142,6 +155,7 @@ impl TaskRequest {
             thread: self.thread.clone(),
             id: self.turn.clone(),
             live: self.aloud.as_ref().map(|aloud| Arc::clone(&aloud.tools)),
+            drawing: self.drawing.as_ref().map(|drawing| Arc::clone(&drawing.0)),
             passage: None,
             spoken: false,
             bare: self.written.is_some(),

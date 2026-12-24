@@ -156,7 +156,7 @@ fn citation(label: String, at: Cited<'_>, n: Option<i32>) -> Part {
     }
 }
 
-fn opening(prose: &str) -> Option<String> {
+pub(super) fn opening(prose: &str) -> Option<String> {
     utf16::lines(prose)
         .into_iter()
         .map(|l| {
