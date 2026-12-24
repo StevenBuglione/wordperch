@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use wordperch_contract::types::{HarnessInstall, MarketplaceProgress, PluginUpdate, PluginUpdateKind};
+use wordperch_contract::types::{HarnessInstall, MarketplaceProgress, PluginChange, PluginUpdate, PluginUpdateKind};
 use wordperch_plugins_api::market::{Connector, Decision, Market as _};
 
 use crate::Services;
@@ -32,7 +32,7 @@ fn put_off(plugin: &PluginUpdate, program: &PluginUpdate) -> bool {
 fn joined(plugin: &PluginUpdate, program: &PluginUpdate) -> PluginUpdate {
     PluginUpdate {
         asks: [plugin.asks.as_slice(), program.asks.as_slice()].concat(),
-        terms: program.terms.clone(),
+        terms: program.terms.clone().or_else(|| plugin.terms.clone()),
         automatic: plugin.automatic && program.automatic,
         rejected: plugin.rejected || program.rejected,
         later: put_off(plugin, program),
@@ -66,6 +66,26 @@ impl Row {
             plugin: Some(plugin),
             program: Some(program),
         }
+    }
+
+    pub(super) fn going_back(left: &PluginChange, runs: String) -> Self {
+        let plugin = PluginUpdate {
+            kind: left.kind,
+            id: left.id.clone(),
+            name: left.name.clone(),
+            icon: left.icon.clone(),
+            from: left.to.clone(),
+            to: left.from.clone().unwrap_or_default(),
+            registry: None,
+            permissions: Vec::new(),
+            asks: Vec::new(),
+            terms: None,
+            automatic: false,
+            rejected: false,
+            later: false,
+            progress: None,
+        };
+        Self::of_plugin(plugin, Some(runs))
     }
 
     pub(super) fn part(&self, kind: PluginUpdateKind, id: &str) -> Option<&PluginUpdate> {
@@ -136,6 +156,7 @@ pub(super) fn program_part<S: Services>(
         .decision(kind, &recipe.id, &recipe.version)
         .map_err(refused)?;
     let rejected = decision == Some(Decision::Rejected);
+    let mending = programs.host.images.outlived_its_plugin(&recipe.id);
     Ok(Some(PluginUpdate {
         kind,
         id: recipe.id.clone(),
@@ -154,7 +175,7 @@ pub(super) fn program_part<S: Services>(
             Vec::new()
         },
         terms: changed.then(|| recipe.terms.clone()),
-        automatic: recipe.reviewed && !changed && !rejected,
+        automatic: !changed && (mending || (recipe.reviewed && !rejected)),
         rejected,
         later: decision == Some(Decision::Later),
         progress: phase(Some(&known)).map(|phase| items::installing(Some(phase))),
@@ -168,7 +189,9 @@ fn of_connector<S: Services>(
     connector: &Connector,
     plugin: Option<PluginUpdate>,
 ) -> Result<Option<Row>, Stop> {
-    let part = program_part(plugins, programs, connector)?;
+    let comes_with_it = plugin.is_some() && programs.host.recipes.brought_by_a_plugin(&connector.program);
+    let offered = |part: &PluginUpdate| !comes_with_it && (part.from != part.to || !part.asks.is_empty());
+    let part = program_part(plugins, programs, connector)?.filter(offered);
     let downloading = part.as_ref().and_then(|part| part.progress.clone());
     let mut row = match (plugin, part) {
         (Some(plugin), Some(program)) => Row::of_both(plugin, program),

@@ -7,6 +7,7 @@ import 'api/models.g.dart';
 export 'api/models.g.dart'
     show
         AdminMusic,
+        AdminMusicSource,
         BookMusic,
         BookMusicChange,
         BookMusicSet,
@@ -17,12 +18,27 @@ export 'api/models.g.dart'
         MusicCommand,
         MusicDestination,
         MusicDestinations,
-        MusicFolder,
         MusicItem,
         MusicItemKind,
         MusicPage,
         MusicPlaying,
         MusicSource;
+
+Future<void> letOwnerListen(Api api, String source) async {
+  final calls = ApiCalls(api);
+  final sources = (await calls.getAdminMusic()).sources;
+  final found = sources.where((known) => known.id == source).firstOrNull;
+  if (found == null) return;
+  String? me;
+  try {
+    me = (await api.get(Operation.currentOwner))['id'] as String?;
+  } on ApiFailure catch (_) {}
+  if (me == null || found.readers.contains(me)) return;
+  await calls.setAdminMusicReaders(
+    source: source,
+    body: MusicReaders(readers: [...found.readers, me]),
+  );
+}
 
 typedef TrackPart = ({Uint8List bytes, int length, String type, String? tag});
 

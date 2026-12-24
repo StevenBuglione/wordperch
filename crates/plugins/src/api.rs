@@ -8,7 +8,8 @@ use wordperch_backup_storage_api::{Failure as StorageFailure, Place, Storage};
 use wordperch_contract::types::{
     MarketplaceGet, PluginChange, PluginChangeHow, PluginDeveloper, PluginInfo, PluginUpdate, PluginUpdateKind,
 };
-use wordperch_plugins_api::host::{Inspected, Plugged, PluginPlayer, PluginSpeaker, VoiceFormat};
+use wordperch_plugins_api::folders::{Lent, Overview};
+use wordperch_plugins_api::host::{Inspected, NextChange, Plugged, PluginPlayer, PluginSpeaker, VoiceFormat};
 use wordperch_plugins_api::library::{Caller, Library};
 use wordperch_plugins_api::market::{Changed, Connector, Decision, Offers, Setup, ShelfSource};
 use wordperch_plugins_api::registry::Gate;
@@ -22,6 +23,7 @@ use wordperch_plugins_api::types::{
 use wordperch_store::{Sqlite, Store};
 
 use crate::bindings::wordperch::plugin::types;
+use crate::folders::Shared;
 use crate::host::{Host, HostError, Options};
 use crate::imports::Services;
 use crate::market::Market;
@@ -91,11 +93,12 @@ impl wordperch_plugins_api::host::Host<Sqlite> for Host {
     }
     type Services = Services;
 
-    fn services(store: Arc<Store>, library: Option<Arc<dyn Library>>) -> Result<Services, String> {
+    fn services(store: Arc<Store>, library: Option<Arc<dyn Library>>, folders: Lent) -> Result<Services, String> {
         let mut services = Services::new(store).map_err(|e| e.to_string())?;
         if let Some(library) = library {
             services.library = library;
         }
+        services.folders = Arc::new(Shared::new(folders.root).never_lending(folders.never));
         Ok(services)
     }
 
@@ -112,6 +115,14 @@ impl wordperch_plugins_api::host::Host<Sqlite> for Host {
     #[inline]
     fn watch(&self) {
         Self::watch(self);
+    }
+
+    fn next_change(&self, seen: Option<u64>) -> NextChange {
+        let mut changes = self.changes();
+        Box::pin(async move {
+            let next = changes.wait_for(|generation| Some(*generation) != seen).await;
+            next.ok().map(|generation| *generation)
+        })
     }
 
     #[inline]
@@ -171,6 +182,26 @@ impl wordperch_plugins_api::host::Host<Sqlite> for Host {
     #[inline]
     async fn uninstall(&self, id: &str, keep_data: bool) -> Result<bool, Plain> {
         Self::uninstall(self, id, keep_data).await.map_err(Into::into)
+    }
+
+    #[inline]
+    fn folders(&self, id: &str) -> Result<Option<Overview>, Plain> {
+        Self::folders(self, id).map_err(Plain::Store)
+    }
+
+    #[inline]
+    fn choose_folder(&self, id: &str, directory: &str) -> Result<(), Plain> {
+        Self::choose_folder(self, id, directory).map_err(Plain::Store)
+    }
+
+    #[inline]
+    fn remove_folder(&self, id: &str, folder: &str) -> Result<(), Plain> {
+        Self::remove_folder(self, id, folder).map_err(Plain::Store)
+    }
+
+    #[inline]
+    fn look_again(&self, id: &str) -> Result<(), Plain> {
+        Self::look_again(self, id).map_err(Plain::Store)
     }
 
     #[inline]
@@ -401,6 +432,10 @@ impl wordperch_plugins_api::market::Market<Sqlite> for Market {
     }
 
     #[inline]
+    async fn adopt_waiting(&self) -> Result<Vec<String>, Refused> {
+        Self::adopt_waiting(self).await.map_err(Into::into)
+    }
+
     async fn adopt(&self, programs: &[String]) -> Result<Vec<String>, Refused> {
         Self::adopt(self, programs).await.map_err(Into::into)
     }

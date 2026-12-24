@@ -319,7 +319,7 @@ void main() {
     final music = RecordedMusic(owner: true);
     await run(t, music: music, (tour) async {
       await tour.visit(['admin', 'music']);
-      expect(find.text('1,284 tracks'), findsOne);
+      expect(find.text('1,284 files'), findsOne);
       expect(find.text('Can’t find this folder'), findsOne);
       expect(find.text('You can always play it.'), findsOne);
       await tour.tap('Add a folder');
@@ -328,12 +328,18 @@ void main() {
       await tour.tap('Add Radio recordings');
       expect(
         music.asked,
-        contains('POST admin/music/folders {"directory":"Radio recordings"}'),
+        contains(
+          'POST admin/plugins/wordperch-music-files/folders '
+          '{"directory":"Radio recordings"}',
+        ),
       );
       expect(find.text('Radio recordings'), findsOne);
       await tour.tap('Sam');
       final sent = music.asked.lastWhere((a) => a.startsWith('PUT'));
-      expect(sent, startsWith('PUT admin/music/sources/server/readers'));
+      expect(
+        sent,
+        startsWith('PUT admin/music/sources/wordperch-music-files/readers'),
+      );
       expect(
         ((jsonDecode(sent.substring(sent.indexOf('{'))) as Map)['readers']
                 as List)
@@ -349,10 +355,19 @@ void main() {
           path == 'admin/music' && request.method == 'GET'
           ? http.Response(
               jsonEncode({
-                'reachable': true,
-                'folders': <Object>[],
-                'available': ['Albums'],
-                'sources': <Object>[],
+                'sources': [
+                  {
+                    'id': 'wordperch-music-files',
+                    'name': 'Music files',
+                    'readers': <String>[],
+                    'folders': {
+                      'label': 'Music folders',
+                      'reachable': true,
+                      'folders': <Object>[],
+                      'available': ['Albums'],
+                    },
+                  },
+                ],
               }),
               200,
             )
@@ -364,8 +379,22 @@ void main() {
       await tour.tap('Add Albums');
       expect(
         music.asked,
-        contains('PUT admin/music/sources/server/readers {"readers":["u"]}'),
+        contains(
+          'PUT admin/music/sources/wordperch-music-files/readers '
+          '{"readers":["u"]}',
+        ),
       );
+    });
+  });
+
+  testWidgets('Without a music plugin the owner is shown where to get one', (
+    t,
+  ) async {
+    final music = RecordedMusic(step: 'noPlugin', owner: true);
+    await run(t, music: music, (tour) async {
+      await tour.visit(['admin', 'music']);
+      expect(find.text('Add a folder'), findsNothing);
+      expect(find.text('See plugins'), findsOne);
     });
   });
 

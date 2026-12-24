@@ -40,7 +40,7 @@ mod signed_in;
 mod speech;
 mod voice;
 
-const EVERY: &[&[PathItem]] = &[
+const PATHS: &[&[PathItem]] = &[
     setup::PATHS,
     me::account::PATHS,
     me::ai_tasks::PATHS,
@@ -95,6 +95,7 @@ const EVERY: &[&[PathItem]] = &[
     admin::libraries::PATHS,
     admin::curation::PATHS,
     admin::plugins::PATHS,
+    admin::plugin_folders::PATHS,
     admin::marketplace::PATHS,
     home::PATHS,
     authors::PATHS,
@@ -121,7 +122,7 @@ const EVERY: &[&[PathItem]] = &[
 
 #[must_use]
 pub fn paths() -> Vec<&'static PathItem> {
-    EVERY.iter().copied().flatten().collect()
+    PATHS.iter().copied().flatten().collect()
 }
 
 #[must_use]

@@ -7,6 +7,7 @@ use wordperch_store::{Store, StoreError};
 pub const AUTOMATIC_BY_DEFAULT: bool = false;
 const AUTOMATIC: &str = "plugins.automatic_updates";
 const CONNECTOR: &str = "plugins.connector.";
+const ADOPT: &str = "plugins.adopt.";
 const RECENT: i64 = 20;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -287,4 +288,23 @@ pub(crate) fn connector_settled(store: &Store, program: &str) -> Result<bool, St
 
 pub(crate) fn settle_connector(store: &Store, program: &str) -> Result<(), StoreError> {
     set(store, &format!("{CONNECTOR}{program}"), "settled")
+}
+
+pub(crate) fn waiting(store: &Store) -> Result<Vec<String>, StoreError> {
+    store.read(|db| {
+        let mut query = db.prepare(
+            "SELECT name FROM server_setting WHERE name LIKE 'plugins.adopt.%' AND value='waiting' ORDER BY name",
+        )?;
+        let names = query.query_map([], |row| row.get::<_, String>(0))?;
+        let names = names.collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(names
+            .iter()
+            .filter_map(|name| name.strip_prefix(ADOPT))
+            .map(str::to_owned)
+            .collect())
+    })
+}
+
+pub(crate) fn adopted(store: &Store, id: &str) -> Result<(), StoreError> {
+    set(store, &format!("{ADOPT}{id}"), "done")
 }

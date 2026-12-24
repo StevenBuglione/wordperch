@@ -15,13 +15,13 @@ const LIMITS: Limits = Limits {
     output_bytes: 4 << 20,
 };
 
-pub(crate) trait Reader: Send + Sync + Debug {
+pub trait AudioReader: Send + Sync + Debug {
     fn tags(&self, songs: Vec<PathBuf>) -> Option<Vec<Option<Tags>>>;
     fn cover(&self, from: CoverIn, size: u32) -> Option<Vec<u8>>;
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Sandboxed;
+pub struct Sandboxed;
 
 fn halved(helper: &Helper, songs: &[PathBuf]) -> Option<Vec<Option<Tags>>> {
     match audio::tags(helper, songs.to_vec()) {
@@ -37,7 +37,7 @@ fn halved(helper: &Helper, songs: &[PathBuf]) -> Option<Vec<Option<Tags>>> {
     }
 }
 
-impl Reader for Sandboxed {
+impl AudioReader for Sandboxed {
     fn tags(&self, songs: Vec<PathBuf>) -> Option<Vec<Option<Tags>>> {
         halved(&Helper::locate(LIMITS).ok()?, &songs)
     }
