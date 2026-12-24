@@ -37,11 +37,7 @@ fn caught_up(cx: &Context<'_>) -> anyhow::Result<()> {
         (json!({"operationId": OPERATION, "place": 3}), 400),
         (json!({"operationId": "one"}), 422),
     ] {
-        refused(
-            &cx.client.post(cx.reader(), &path, &wrong)?,
-            status,
-            "invalid_question",
-        )?;
+        refused(&cx.client.post(cx.reader(), &path, &wrong)?, status, "invalid_question")?;
     }
     let missing = format!("/api/v2/books/{MISSING}/catch-up");
     refused(&cx.client.get(cx.reader(), &missing)?, 404, "book_not_found")?;

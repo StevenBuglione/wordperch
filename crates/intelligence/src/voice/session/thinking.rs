@@ -1,4 +1,3 @@
-
 use wordperch_harness_api::Thinking as Form;
 
 use super::Talk;

@@ -358,6 +358,20 @@ async fn home_says_where_the_reader_stopped() {
     assert_eq!(before["returning"]["lastReadAt"], 5);
     assert_eq!(before["returning"]["again"], json!(false));
     assert_eq!(before["returning"]["sentence"], Value::Null);
+    let page = async || {
+        let path = format!("books/{book}/catch-up");
+        ada.house.call("GET", &path, &ada.cookie, Value::Null).await.body
+    };
+    assert_eq!(page().await["again"], json!(false));
+    db.execute(
+        "INSERT INTO confirmed_reading_range VALUES(?,'e1','two',0,20)",
+        [&reader],
+    )
+    .unwrap();
+    let whole = home().await["featured"].clone();
+    assert_eq!(whole["id"], book, "{whole}");
+    assert_eq!(whole["returning"]["again"], json!(true), "read whole, never finished");
+    assert_eq!(page().await["again"], json!(true));
 }
 
 #[tokio::test]

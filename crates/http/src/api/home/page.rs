@@ -416,7 +416,8 @@ fn returning<S: Services>(tx: &Connection, principal: &str, book: Book, now: i64
         book: &book.id,
         edition,
     };
-    let sentence = if visits.finished {
+    let again = visits.finished || S::AiReturning::whole::<Ports<S>>(tx, whose)?;
+    let sentence = if again {
         None
     } else {
         S::AiReturning::sentence::<Ports<S>>(tx, whose)?
@@ -424,7 +425,7 @@ fn returning<S: Services>(tx: &Connection, principal: &str, book: Book, now: i64
     let returning = Returning {
         last_read_at: visits.last,
         minutes_read: visits.minutes,
-        again: visits.finished,
+        again,
         stopped: Some(Stopped {
             href: href.clone(),
             offset: book.offset,
