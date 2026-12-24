@@ -6,7 +6,7 @@ import '../domain/menu_drop.dart';
 import '../domain/menu_run.dart';
 
 class MenuMotion {
-  MenuMotion({required bool joined, MenuMotion? caught})
+  MenuMotion({required this.joined, MenuMotion? caught})
     : _closes = joined
           ? const DropRun(MenuDrop.closes)
           : const DropRun(MenuDrop.opens, back: true) {
@@ -19,6 +19,7 @@ class MenuMotion {
   }
 
   static const _opens = DropRun(MenuDrop.opens);
+  final bool joined;
   final DropRun _closes;
   DropRun _run = _opens;
   double _from = 0, _to = 1;
@@ -26,6 +27,8 @@ class MenuMotion {
   DropPlace? place;
   bool taken = false, left = false;
   double _seen = 0;
+  (DropRun, double, bool)? _at;
+  DropPose? _drawn;
 
   static const _appears = 58.0;
 
@@ -38,8 +41,13 @@ class MenuMotion {
   bool get closing => _to == 0 && !left && (shown?.isAnimating ?? false);
 
   DropPose pose(DropPlace place) {
-    final now = _run.pose(_ms, this.place = place);
-    return left ? now.emptied : now;
+    final at = (_run, _ms, left);
+    if (_drawn case final drawn? when at == _at && place == this.place) {
+      return drawn;
+    }
+    _at = at;
+    final now = _run.pose(at.$2, this.place = place);
+    return _drawn = left ? now.emptied : now;
   }
 
   bool get writes => !left && _run.writes(_ms);

@@ -241,7 +241,7 @@ class _GrowingMenuState extends State<GrowingMenu> {
       return motion.pose((
         button: _button(size),
         menu: Offset.zero & size,
-        joined: widget.source != null,
+        joined: motion.joined && widget.source != null,
       ));
     }
     return MenuDrop.opens.at(
