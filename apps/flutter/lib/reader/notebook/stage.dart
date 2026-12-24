@@ -153,7 +153,7 @@ class NotebookStageState extends State<NotebookStage> {
               fit: StackFit.expand,
               clipBehavior: Clip.none,
               children: [
-                NotesLight(widget.doors.session, about?.book, strength: .3),
+                NotesLight(widget.doors.session, about?.book, strength: .2),
                 widget.notes,
               ],
             ),

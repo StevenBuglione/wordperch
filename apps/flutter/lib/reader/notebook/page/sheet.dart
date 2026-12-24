@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../kit.dart';
+import '../../../ui/hint_ink.dart';
 import '../../../ui/reader_sheet.dart';
 import '../../../ui/wp_glyph.dart';
 
@@ -171,7 +172,7 @@ class SheetField extends StatelessWidget {
                         hintStyle: type(
                           17,
                           height: 1.35,
-                          color: tone.secondary,
+                          color: hintInk(context),
                         ),
                       ),
                     ),
