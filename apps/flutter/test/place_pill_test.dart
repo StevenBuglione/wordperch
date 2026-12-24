@@ -11,7 +11,9 @@ import 'package:wordperch_playground/reader/details.dart';
 import 'package:wordperch_playground/reader/held_card.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
+import 'package:wordperch_playground/ui/glass_pane.dart';
 import 'package:wordperch_playground/ui/glass_surface.dart';
+import 'package:wordperch_playground/ui/growing_glass.dart';
 
 import 'support/phone_tour.dart';
 
@@ -132,6 +134,34 @@ void main() {
       await tour.settle(20);
       expect(find.byType(HeldCard), findsNothing);
       expect(find.byType(ReadingPage).hitTestable(), findsOneWidget);
+    });
+  });
+
+  testWidgets('Close is back when the card has settled, never behind it', (
+    tester,
+  ) async {
+    await _reading(tester, (tour) async {
+      await tester.longPress(_pill);
+      await tour.settle(40);
+      final close = CornerRoom.of(tester.element(_pill)).close;
+      final card = find.byType(GrowingGlass);
+      double seen() =>
+          GlassFade.of(tester.element(find.byType(CornerSymbol).first));
+      await tester.tapAt(const Offset(201, 700));
+      var frames = 0;
+      while (card.evaluate().isNotEmpty) {
+        await tester.pump(const Duration(milliseconds: 8));
+        if (++frames > 200) fail('The card never closed.');
+        if (seen() < .004 || card.evaluate().isEmpty) continue;
+        final glass = RenderGlass.standing.firstWhere(
+          (g) => g.host.findAncestorWidgetOfExactType<GrowingGlass>() != null,
+        );
+        for (final shape in glass.shown) {
+          final at = shape.box.shift(glass.localToGlobal(Offset.zero));
+          expect(at.overlaps(close), isFalse, reason: '$at at ${seen()}');
+        }
+      }
+      expect(seen(), greaterThan(.9));
     });
   });
 
