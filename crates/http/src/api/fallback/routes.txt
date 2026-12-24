@@ -167,6 +167,19 @@ health
             (method:DELETE) *
         overview
           (method:GET) *
+        authors
+          {id}
+            (method:GET) *
+            biography
+              (method:PUT) *
+              (method:DELETE) *
+              found
+                (method:POST) *
+            portrait
+              (method:PUT) *
+              (method:DELETE) *
+              found
+                (method:POST) *
         libraries
           (method:GET) *
           (method:POST) *
@@ -674,6 +687,8 @@ health
           (method:GET) *
         authors
           {id}
+            portrait
+              (method:GET) *
             (method:GET) *
           (method:GET) *
         search
@@ -980,6 +995,8 @@ health
         (method:GET) *
       authors
         {id}
+          portrait
+            (method:GET) *
           (method:GET) *
         (method:GET) *
       search

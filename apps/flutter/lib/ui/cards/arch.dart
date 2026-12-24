@@ -81,7 +81,7 @@ class _ArgumentHallState extends State<ArgumentHall>
             onTapUp: (d) {
               final i = hit(d.localPosition, size);
               if (i < 0) return;
-              Haptics.commit();
+              Haptics.set();
               widget.pull(i == gone ? -1 : i);
             },
             onPanStart: (d) =>
@@ -92,7 +92,7 @@ class _ArgumentHallState extends State<ArgumentHall>
               if (drag > 90) {
                 final i = grip;
                 grip = -1;
-                Haptics.commit();
+                Haptics.set();
                 widget.pull(i);
               }
             },

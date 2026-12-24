@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 use wordperch_core::utf16;
+use wordperch_intelligence_api::assistant::pictures::citation;
 use wordperch_intelligence_api::rules::conversation::PICTURE;
 
 use crate::tasks::model::Part;
@@ -34,7 +35,7 @@ const fn wordy(c: char) -> bool {
     !c.is_whitespace()
 }
 
-fn whole_words(text: &str, at: usize) -> &str {
+pub(in crate::voice::session) fn whole_words(text: &str, at: usize) -> &str {
     let taken = utf16::take(text, at).len();
     let (before, after) = text.split_at_checked(taken).unwrap_or((text, ""));
     if after.starts_with(wordy) && before.ends_with(wordy) {
@@ -172,26 +173,6 @@ fn once_quoted(pictures: Vec<Value>) -> Vec<Value> {
         kept.push(picture);
     }
     kept
-}
-
-fn citation(picture: &Value) -> Option<Part> {
-    let place = picture.get("place").filter(|_| picture["source"] == "quoted")?;
-    let number = |value: &Value| value.as_i64().and_then(|n| i32::try_from(n).ok());
-    let chapter = number(&picture["chapter"])?;
-    Some(Part::Citation {
-        label: format!("Chapter {chapter}"),
-        chapter: Some(chapter),
-        quote: picture["quote"].as_str().map(str::to_owned),
-        before: None,
-        after: None,
-        href: place["href"].as_str().map(str::to_owned),
-        start: number(&place["start"]),
-        end: number(&place["end"]),
-        n: None,
-        origin: None,
-        thread: None,
-        message_id: None,
-    })
 }
 
 #[cfg(test)]

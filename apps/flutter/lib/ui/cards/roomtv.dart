@@ -108,7 +108,7 @@ class RoomTv extends StatelessWidget {
                   selected: i == mine,
                   child: GestureDetector(
                     onTap: () {
-                      Haptics.select();
+                      Haptics.selection();
                       pick(i);
                     },
                     child: AnimatedContainer(

@@ -143,7 +143,7 @@ Run `tests/integration/flutter_home.py --details --screens <new-directory>` with
 
 ## Finishing a chapter or book
 
-The last page exposes the existing completion and Look back controls. Only the server can credit a chapter. A seek never establishes coverage. Focus and Listen submit observed reading separately from the last saved position. Opening a chapter review requests the current reader’s moments from the server. Saving a moment retains its source and retries use the same note ID. Recap, Quiz and passage questions open a draft only when Intelligence is available.
+On a tablet, desktop web and TV, the last page of a chapter has the completion and Look back controls. On a phone the chapter simply ends, turning past it asks the server to count it, and only the end of the book has a page with Finish the book. Only the server can credit a chapter. A seek never establishes coverage. Focus and Listen submit observed reading separately from the last saved position. Opening a chapter review requests the current reader’s moments from the server. Saving a moment retains its source and retries use the same note ID. Recap, Quiz and passage questions open a draft only when Intelligence is available.
 
 `#/finished/<book>` reads an existing mark. Only explicit finish actions write it. Run `python3 tests/integration/flutter_finish.py` for the release browser checks, including a rating, read-only reload and a landscape review with the action footer still visible. The widget suite also exercises a rejected completion, a paired display and an account without Intelligence.
 
@@ -404,6 +404,28 @@ it doesn't have. By default it asks Google. WordPerch's reader asks its own serv
   says that they are missing, or takes a finished folder from `WORDPERCH_LETTERS`.
 - **After a Flutter upgrade.** The engine's list of files changes with the SDK, and `tools/dev/flutter-reader` stops when
   it no longer matches. Run `tools/letters/table.py write FLUTTER_ROOT` and commit `tools/letters/table.txt`.
+
+## Italics and code letters
+
+Inter and Newsreader each have a true italic, and code is set in JetBrains Mono. `pubspec.yaml` lists all three, so phones
+and TVs have them from the start. Their licences are on the open-source licences page (`lib/reader/licences.dart`).
+
+A browser would download 1.6 MB more before its first page. `tool/late_letters.py` therefore takes the three out of the
+built `FontManifest.json`, and `lib/data/late_letters.dart` brings them later.
+
+- **When.** They download at the first idle moment after the opening, five seconds after it at the latest, or as soon as
+  a chapter with italics opens.
+- **Without a jump.** New letters lay the text out again. They join only while nothing moves and no slanted or code words
+  are on screen (`lib/reader/letters_shown.dart`).
+- **Slow connections.** A chapter's text and styles are asked for together and shown together. The text waits half a second
+  at most for its styles and italics. After that the italics are slanted upright letters, and the true ones join with a
+  chapter that has none, a chapter opened from Contents, or when the book closes.
+- **Line height.** An italic or code word never moves its line. JetBrains Mono is taller than Inter, so `codeType` sets a
+  lower line height for it. `test/letters_test.dart` checks each size in use.
+- **Check.** `tests/integration/flutter_letters.py` watches them arrive in Chromium and WebKit, on a slow connection too.
+
+A page break depends on these letters, so `BookPages` keeps the letters in the key of its saved page counts. The counts are
+measured again when the letters change. A reading place is a position in the text, so it stays on the same word.
 
 ## Reader fonts
 
@@ -714,10 +736,11 @@ tools/dev/flutter-native emulator-release-id
 tools/dev/lock emulator-phone -- python3 tests/integration/flutter_native.py phone
 tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_editor.py phone
 tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_editor.py tablet
+tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_focus.py
 tools/dev/lock emulator-tv -- python3 tests/integration/flutter_native.py tv
 ```
 
-Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The `emulator-release-id` build is the debug app under the released application ID, for the phone check only. Use it only on a disposable emulator. It must never be distributed. The phone check seeds Reduce transparency and reading settings before the first launch, signs in to the synthetic server, checks the account preview, alerts, a saved book, Ask, Listen and Focus, and verifies that every setting persists after a restart. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
+Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The `emulator-release-id` build is the debug app under the released application ID, for the phone check only. Use it only on a disposable emulator. It must never be distributed. The phone check seeds Reduce transparency and reading settings before the first launch, signs in to the synthetic server, checks the account preview, alerts, a saved book, Ask, Listen and Focus, and verifies that every setting persists after a restart. The focus check presses Tab on the welcome page of the emulator build and fails if most of the screen changes: Android lays a light highlight over a focused view, and here that view is the whole app, so `MainActivity` turns it off. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
 
 ### Android TV compatibility
 

@@ -30,6 +30,8 @@ client::trait Client::fn login (& self , username : & str , password : & str) ->
 client::trait Client::fn metadata (& self , key : & str , series : & str) -> impl Future < Output = Result < SeriesMetadata , Failure > > + Send
 client::trait Client::fn new (base : & str , ca : Option < & Path >) -> Result < Self , TrustError >
 client::trait Client::fn newest_series (& self , key : & str , page : u32 , size : u32 , filter : Option < Filter > ,) -> impl Future < Output = Result < SeriesPage , Failure > > + Send
+client::trait Client::fn people (& self , key : & str) -> impl Future < Output = Result < Vec < PersonDetail > , Failure > > + Send
+client::trait Client::fn portrait (& self , key : & str , person : & str) -> impl Future < Output = Result < Cover , Failure > > + Send
 client::trait Client::fn progress (& self , key : & str , book : & str) -> impl Future < Output = Result < Option < ProgressLocator > , Failure > > + Send
 client::trait Client::fn reader_progress (& self , key : & str , chapter : & str ,) -> impl Future < Output = Option < wordperch_core :: reading :: kavita :: ProgressLocator > > + Send
 client::trait Client::fn reading_list_items (& self , key : & str , list : & str ,) -> impl Future < Output = Result < Vec < ReadingListItem > , Failure > > + Send
@@ -38,7 +40,6 @@ client::trait Client::fn reading_order (& self , key : & str , series : & str) -
 client::trait Client::fn remove_from_reading_list (& self , key : & str , list : & str , item : & str ,) -> impl Future < Output = Result < () , Failure > > + Send
 client::trait Client::fn search (& self , key : & str , query : & str) -> impl Future < Output = Result < Vec < SeriesRef > , Failure > > + Send
 client::trait Client::fn series (& self , key : & str , series : & str) -> impl Future < Output = Result < Series , Failure > > + Send
-client::trait Client::fn series_total (& self , key : & str , series : & str) -> impl Future < Output = Result < Option < i32 > , Failure > > + Send
 client::trait Client::fn stream (& self , key : & str , chapter : & str , limit : u64 , sink : & mut dyn ContentSink ,) -> impl Future < Output = Result < Receipt , Failure > > + Send
 client::trait Client::fn writers (& self , key : & str) -> impl Future < Output = Result < Vec < Person > , Failure > > + Send
 const VERSION: & str

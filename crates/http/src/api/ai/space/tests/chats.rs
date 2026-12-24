@@ -115,7 +115,7 @@ async fn every_model_gets_the_same_block() {
         .await;
     assert_eq!(world.known().unwrap(), small);
     assert!(small.contains("Wants to know who rang the ferry bell."), "{small}");
-    assert_eq!(world.script.asked.lock().unwrap().last().unwrap().names.len(), 19);
+    assert_eq!(world.script.asked.lock().unwrap().last().unwrap().names.len(), 20);
 }
 
 #[tokio::test]

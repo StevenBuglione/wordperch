@@ -3,9 +3,12 @@ import 'dart:math' as math;
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/late_letters.dart';
 import '../domain/text_anchor.dart';
+import '../domain/writing_direction.dart';
 import 'chapter_style.dart';
 import 'hyphenation.dart';
+import 'page_shape.dart';
 import 'paragraph_run.dart';
 
 typedef PageLine = ({int at, double top, double bottom});
@@ -30,7 +33,11 @@ class PageLayout {
     this.indent = 0,
     this.hyphens = const [],
     this.autoHyphens = false,
+    this.shape,
   }) : _markup = markup;
+  final PageShape? shape;
+  final int _letters = LateLetters.joined;
+  bool get stale => _letters != LateLetters.joined;
   final List<int> hyphens;
   final bool autoHyphens;
   final _runs = <(int, int), ParagraphRun>{};
@@ -46,6 +53,7 @@ class PageLayout {
       return;
     }
     _markup = updated;
+    shape?.markup = updated;
     _runs.clear();
   }
 
@@ -57,6 +65,18 @@ class PageLayout {
         f,
   ];
   ParagraphRun run(int start, int end) {
+    if (shape case final shape?) {
+      final key = (start, end);
+      final cached = _runs[key];
+      if (cached != null) return cached;
+      if (_runs.length >= 12) _runs.remove(_runs.keys.first);
+      return _runs[key] = ParagraphRun.shaped(
+        shape,
+        start,
+        end,
+        hyphens: shape.hyphens(start, end),
+      );
+    }
     ParagraphRun compose(List<int> points) => ParagraphRun(
       source,
       start,
@@ -104,7 +124,7 @@ class PageLayout {
           geometry.bottom >= geometry.position(offset) + size.height * 1.5) {
         return true;
       }
-      geometry._extend();
+      geometry.extend();
     } else {
       if (_breaks.last > offset || _breaks.last == source.length) return true;
       _breaks.add(_next(_breaks.last));
@@ -112,8 +132,72 @@ class PageLayout {
     return false;
   }
 
+  late final direction = WritingDirection.rightToLeft(source)
+      ? TextDirection.rtl
+      : TextDirection.ltr;
+  bool get counted => _breaks.last == source.length;
+  List<int> get starts => List.unmodifiable(_breaks.take(count));
+  int get count => math.max(1, _breaks.length - 1);
+  void countPage() {
+    if (!counted) _breaks.add(_next(_breaks.last));
+  }
+
+  double? get lettersPerPage =>
+      _breaks.length < 3 ? null : _breaks[_breaks.length - 2] / (count - 1);
+
+  int indexOf(int offset) {
+    while (_breaks.last <= offset && !counted) {
+      countPage();
+    }
+    return (lowerBound(_breaks, offset + 1) - 1).clamp(0, count - 1);
+  }
+
+  int startOf(int index) {
+    while (_breaks.length <= index + 1 && !counted) {
+      countPage();
+    }
+    return _breaks[index.clamp(0, count - 1)];
+  }
+
+  int near(double share) {
+    final at = (source.length * share).round().clamp(0, source.length);
+    return validOffsets(source, at, at) ? at : at - 1;
+  }
+
+  PageLayout like(String source, ChapterStyle? markup) => PageLayout(
+    source,
+    style,
+    scaler,
+    size,
+    markup: markup,
+    titleStyle: titleStyle,
+    dropCaps: dropCaps,
+    justify: justify,
+    gap: gap,
+    indent: indent,
+    autoHyphens: autoHyphens,
+    shape: shape?.like(source, markup),
+  );
+
   int _next(int start) {
-    final limit = math.min(source.length, start + 8192);
+    final around = shape;
+    if (around == null) return _fill(start, start + 8192);
+    final size = scaler.scale(style.fontSize!);
+    for (
+      var reach =
+          400 + (this.size.width * this.size.height) ~/ (size * size * .36);
+      ;
+      reach *= 2
+    ) {
+      final end = _fill(start, start + reach);
+      if (end < start + reach || end == source.length) {
+        return end == source.length ? end : around.blocks.pastGap(end);
+      }
+    }
+  }
+
+  int _fill(int start, int most) {
+    final limit = math.min(source.length, most);
     final end = validOffsets(source, start, limit) ? limit : limit - 1;
     final art = pictures(start, end);
     final cuts = <int>{start, ...art.map((f) => f.at), end}.toList()..sort();
@@ -221,9 +305,20 @@ class PageLayout {
       TextPainter(
         text: visual?.span ?? span(start, end),
         textAlign: alignment,
-        textDirection: TextDirection.ltr,
+        textDirection: direction,
         textScaler: scaler,
+        strutStyle: shape == null ? null : drawnLines,
       )..layout(maxWidth: math.max(1, size.width - 1));
+
+  static const drawnLines = StrutStyle(fontSize: 1, height: 1);
+
+  double leadOf(int start) {
+    final around = shape;
+    if (around == null || start == 0) return 0;
+    final index = around.blocks.indexAt(start);
+    if (index < 0 || around.blocks.all[index].start != start) return 0;
+    return around.gapBefore(index) * scaler.scale(style.fontSize!);
+  }
 
   ({int start, int end, int previous}) page(int position, {int columns = 1}) {
     assert(columns == 1 || columns == 2);
@@ -254,25 +349,27 @@ class ChapterGeometry {
   bool get complete =>
       _parts.isNotEmpty && _parts.last.end == layout.source.length;
   double get bottom => _parts.lastOrNull?.bottom ?? 0;
-  void _extend() {
+  int get count => _parts.length;
+
+  void extend() {
     final start = _parts.lastOrNull?.end ?? 0;
     final page = layout.page(start);
-    final base = bottom;
+    final lead = layout.leadOf(start), base = bottom + lead;
     final height = layout.measureLines(start, page.end, _lines.add, base: base);
-    _parts.add(ChapterPart(start, page.end, base, math.max(1.0, height)));
+    _parts.add(ChapterPart(start, page.end, base, math.max(1.0, height), lead));
   }
 
   ChapterPart? part(int index) {
     if (index < 0) return null;
     while (_parts.length <= index && !complete) {
-      _extend();
+      extend();
     }
     return index < _parts.length ? _parts[index] : null;
   }
 
   int indexAt(int offset) {
     while (!complete && (_parts.isEmpty || _parts.last.end <= offset)) {
-      _extend();
+      extend();
     }
     return _parts
         .lastIndexWhere((v) => v.start <= offset)
@@ -319,7 +416,7 @@ class ChapterGeometry {
   ReadRange visible(double start, double height) {
     final end = start + height;
     while (!complete && bottom <= end) {
-      _extend();
+      extend();
     }
     final first = _floor((v) => v.top <= start + .5) - 1;
     final after = _floor((v) => v.top < end - .5);
@@ -333,8 +430,8 @@ class ChapterGeometry {
 }
 
 class ChapterPart {
-  const ChapterPart(this.start, this.end, this.top, this.height);
+  const ChapterPart(this.start, this.end, this.top, this.height, this.lead);
   final int start, end;
-  final double top, height;
+  final double top, height, lead;
   double get bottom => top + height;
 }

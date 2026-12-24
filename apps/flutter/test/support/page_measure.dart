@@ -11,12 +11,12 @@ typedef Piece = ({Rect place, String name, bool scrolls});
 
 Rect? placeOf(Element element) {
   final box = element.findRenderObject();
-  return box is RenderBox && box.attached && box.hasSize
-      ? MatrixUtils.transformRect(
-          box.getTransformTo(null),
-          Offset.zero & box.size,
-        )
-      : null;
+  if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+  final place = MatrixUtils.transformRect(
+    box.getTransformTo(null),
+    Offset.zero & box.size,
+  );
+  return place.isFinite ? place : null;
 }
 
 String? _drawn(Element element) {

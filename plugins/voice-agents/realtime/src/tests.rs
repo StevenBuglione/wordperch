@@ -80,6 +80,7 @@ mod live_voice {
         Rehearsed {
             actions: spec().actions,
             typed: spec().typed,
+            opens: spec().opens,
             thinks: false,
             open: |operation| Rehearsal::new(greeted(operation, &greeting()), Voices::default()),
         }

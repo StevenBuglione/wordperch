@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/notebook/page_desk.dart';
 import 'package:wordperch_playground/data/notebook/page_writer.dart';
 import 'package:wordperch_playground/domain/notebook/block.dart';
+import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/notebook/page/picture.dart';
 import 'package:wordperch_playground/reader/notebook/page/tools.dart';
 import 'package:wordperch_playground/reader/notebook/page/view.dart';
@@ -17,8 +18,9 @@ void main() {
   Future<void> open(
     WidgetTester tester,
     String id,
-    Future<void> Function(PhoneTour tour, PageDesk desk) then,
-  ) => PhoneTour.run(tester, screen: const Size(422, 884), (tour) async {
+    Future<void> Function(PhoneTour tour, PageDesk desk) then, {
+    double textScale = 1,
+  }) => PhoneTour.run(tester, screen: const Size(422, 884), (tour) async {
     await tour.visit(['notebook']);
     final doors = tester
         .widget<NotebookStage>(find.byType(NotebookStage))
@@ -26,7 +28,7 @@ void main() {
     tour.start(openNotePage(tour.context, doors, id: id));
     await tour.settle(20);
     await then(tour, doors.session.pages);
-  });
+  }, textScale: textScale);
 
   PageWriter writer() => find
       .byType(NotePageView)
@@ -96,6 +98,61 @@ void main() {
     });
   });
 
+  for (final scale in [1.0, 1.35, 2.0]) {
+    testWidgets('a line that just fits stays clear of its handle at $scale', (
+      tester,
+    ) async {
+      await open(tester, 'trust', textScale: scale, (tour, desk) async {
+        Finder line(String words) =>
+            find.textContaining(words, findRichText: true);
+        Map<String, double> tops() => {
+          for (final words in [
+            'Mara traced',
+            'What the map gets',
+            'The bridge',
+            'Low tide',
+          ])
+            if (line(words).evaluate().isNotEmpty)
+              words: tester.getTopLeft(line(words).first).dy,
+        };
+        final before = tops();
+        expect(before, isNotEmpty);
+        await tester.tapAt(
+          tester.getTopLeft(line('The map is the only').first) +
+              const Offset(20, 10),
+        );
+        await tour.settle();
+        expect(tops(), before);
+        final bars = find.byWidgetPredicate(
+          (widget) => widget is CustomPaint && widget.size == const Size(17, 8),
+        );
+        final field = find.byType(EditableText);
+        final first = tester.widget<EditableText>(field).controller.text;
+        final start = first.substring(
+          0,
+          first.length - blocks().first.text.length,
+        );
+        var closest = double.infinity;
+        for (var more = 1; more < 110; more++) {
+          final typed = '$start${'l' * more}';
+          await tester.enterText(field, typed);
+          await tour.settle(2);
+          final pen = tester.state<EditableTextState>(field).renderEditable;
+          for (final box in pen.getBoxesForSelection(
+            TextSelection(baseOffset: start.length, extentOffset: typed.length),
+          )) {
+            final end = pen.localToGlobal(Offset(box.right, box.top)).dx;
+            final room = tester.getRect(bars).left - end;
+            closest = room < closest ? room : closest;
+          }
+        }
+        expect(blocks().first.text, 'l' * 109);
+        expect(closest, greaterThanOrEqualTo(6));
+        expect(closest, lessThan(20));
+      });
+    });
+  }
+
   testWidgets('choosing a line never changes how it wraps', (tester) async {
     await open(tester, 'trust', (tour, desk) async {
       double tall() => tester
@@ -131,6 +188,25 @@ void main() {
       expect(tools.bottom, lessThanOrEqualTo(884 - 336));
       expect(field.bottom, lessThan(tools.top));
       expect(field.top, greaterThan(59 + 44));
+    });
+  });
+
+  testWidgets('a notice stays off the line being typed', (tester) async {
+    await open(tester, 'long', (tour, desk) async {
+      final lines = find.textContaining('Line 5.', findRichText: true);
+      await tester.tapAt(tester.getCenter(lines.first));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await tour.settle(20);
+      toast(tester.element(find.byType(PageTools)), 'Your place changed.');
+      await tour.settle(20);
+      final notice = tester.getRect(find.text('Your place changed.'));
+      final field = tester.getRect(find.byType(EditableText));
+      expect(notice.overlaps(field), isFalse);
+      expect(
+        notice.bottom,
+        lessThan(tester.getRect(find.byType(PageTools)).top),
+      );
+      expect(notice.top, greaterThan(59 + 44));
     });
   });
 
@@ -195,7 +271,7 @@ void main() {
       await tour.settle();
       expect(blocks()[5].linked, isNull);
       await grip('Low tide comes');
-      await tour.tap('Delete this line');
+      await tour.tap('Delete line');
       expect(blocks().any((block) => block.id == moved), isFalse);
       await tour.tap('Undo');
       await tour.settle();
@@ -265,7 +341,7 @@ void main() {
     await open(tester, 'trust', (tour, desk) async {
       await tour.tap('More');
       await tour.settle(10);
-      await tour.tap('Delete this page');
+      await tour.tap('Delete page');
       await tour.settle(20);
       expect(tester.takeException(), isNull);
       expect(find.byType(NotePageView), findsNothing);

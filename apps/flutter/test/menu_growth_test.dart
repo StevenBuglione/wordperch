@@ -31,7 +31,7 @@ void main() {
       },
     );
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
-      await tour.steps(['Library', 'Books']);
+      await tour.allBooks();
       Rect glass() {
         final found = find.byType(GrowingGlass);
         final shape = tester.widget<GrowingGlass>(found).shape;
@@ -78,7 +78,7 @@ void main() {
       final last = tester.getRect(find.text('Author').hitTestable().last);
       expect(first.top - open.top, inInclusiveRange(8, 40));
       expect(open.bottom - last.bottom, inInclusiveRange(8, 40));
-      expect(taps, ['HapticFeedbackType.lightImpact']);
+      expect(taps, ['HapticFeedbackType.mediumImpact']);
       await tester.tap(find.text('Title').hitTestable());
       await tour.settle();
       expect(find.byType(GrowingGlass), findsNothing);
@@ -113,9 +113,53 @@ void main() {
     });
   });
 
+  testWidgets('a slow first frame never copies the menu before its words', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      await tour.allBooks();
+      await tester.tap(
+        find.bySemanticsLabel(RegExp('^More filters')).hitTestable().first,
+      );
+      await tester.pump();
+      final sheet = find.descendant(
+        of: find.byType(GrowingGlass),
+        matching: find.byType(SnapshotWidget),
+      );
+      final copied = <bool>[];
+      for (final late in [120, 16, 16]) {
+        await tester.pump(Duration(milliseconds: late));
+        final copies = tester
+            .widget<SnapshotWidget>(sheet)
+            .controller
+            .allowSnapshotting;
+        if (copies) expect(find.text('Author'), findsOneWidget);
+        copied.add(copies);
+      }
+      expect(copied.last, isTrue);
+      await tour.settle();
+    });
+  });
+
+  testWidgets('one frame longer than the opening still brings the words', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      await tour.allBooks();
+      await tester.tap(
+        find.bySemanticsLabel(RegExp('^More filters')).hitTestable().first,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+      expect(find.text('Author').hitTestable(), findsOneWidget);
+      await tour.settle();
+    });
+  });
+
   testWidgets('the choices are built after a light frame', (tester) async {
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
-      await tour.steps(['Library', 'Books']);
+      await tour.allBooks();
       final button = find
           .bySemanticsLabel(RegExp('^More filters'))
           .hitTestable()
@@ -144,7 +188,7 @@ void main() {
     tester,
   ) async {
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
-      await tour.steps(['Library', 'Books']);
+      await tour.allBooks();
       final place = tester.getCenter(filters().hitTestable().first);
       await tester.tapAt(place);
       await tester.pump();
@@ -168,7 +212,7 @@ void main() {
 
   testWidgets('the keyboard reaches the first choice at once', (tester) async {
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
-      await tour.steps(['Library', 'Books']);
+      await tour.allBooks();
       await tester.tapAt(tester.getCenter(filters().hitTestable().first));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
@@ -196,7 +240,7 @@ void main() {
 
   testWidgets('the choices are announced once the menu rests', (tester) async {
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
-      await tour.steps(['Library', 'Books']);
+      await tour.allBooks();
       await tester.tapAt(tester.getCenter(filters().hitTestable().first));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
@@ -217,7 +261,7 @@ void main() {
         const FakeAccessibilityFeatures(accessibleNavigation: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
-      await tour.steps(['Library', 'Books']);
+      await tour.allBooks();
       await tester.tapAt(tester.getCenter(filters().hitTestable().first));
       await tester.pump();
       List<String> spoken() => [

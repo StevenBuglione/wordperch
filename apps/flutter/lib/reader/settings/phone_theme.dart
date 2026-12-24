@@ -9,7 +9,6 @@ import '../../kit.dart';
 import '../account_controls.dart';
 import '../components.dart';
 import '../device_style.dart';
-import '../focus/appearance.dart';
 import '../i18n/language.dart';
 import '../i18n/language_picker.dart';
 import '../library_session.dart';
@@ -107,13 +106,6 @@ class PhoneThemePage extends StatelessWidget {
         ),
       ], footer: w.phoneTextNote),
       PhoneGroup([
-        PhoneRow(
-          w.phoneFocusTheme,
-          key: const ValueKey(PhoneSetting.focusTheme),
-          onTap: () => unawaited(
-            showFocusAppearance(context, session.focusProfile, look),
-          ),
-        ),
         LanguagePicker(
           session.account,
           key: const ValueKey(PhoneSetting.language),

@@ -181,7 +181,7 @@ class _PlacePictureState extends State<PlacePicture>
                           onTap: !scope.asks
                               ? null
                               : () {
-                                  Haptics.select();
+                                  Haptics.press();
                                   scope.touch(
                                     spot.id,
                                     null,

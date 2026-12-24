@@ -1,3 +1,5 @@
+mod people;
+
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -245,20 +247,8 @@ fn account_routes(request: &Request, account: &Account, visible: &[Series]) -> O
                 .map(|s| json!({"id": s.id, "name": s.name}))
                 .collect::<Vec<_>>(),
         )),
-        "Metadata/people-by-role" => {
-            let mut people: Vec<data::Person> = Vec::new();
-            for s in visible {
-                if !people.contains(&s.author) {
-                    people.push(s.author);
-                }
-            }
-            json(&Value::from(
-                people
-                    .iter()
-                    .map(|p| json!({"id": p.id, "name": p.name}))
-                    .collect::<Vec<_>>(),
-            ))
-        }
+        "Metadata/people-by-role" => people::listed(visible),
+        "Image/person-cover" => people::picture(request, visible),
         "Collection" => json(&Value::from(
             data::COLLECTIONS
                 .iter()

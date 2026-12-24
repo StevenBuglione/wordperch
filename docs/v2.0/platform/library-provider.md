@@ -22,6 +22,7 @@ For the optional Stump provider, see [Connect Stump](stump-component.md).
 | Connection | `installation(owner)` | Installation ID (null when the account may not see it), version and whether the credential administers the library. Setup and source replacement use it. |
 | Account linking | `account(link)`; `exchange(username, password)` with `PASSWORD_EXCHANGE` | A `ReaderLink` is one account's credential, kept encrypted by core. `account` returns a stable ID, the account's creation time (so a reused ID is caught), download rights and age limit. A limit whose rating is 0 is still a limit (only unrated books); an account without one returns none. Core owns reader identity; #91 moves links into the credential vault. |
 | Catalog | `libraries`, `catalog(page)`, `books(series)`, `readingOrder(series)`, `series(page, filter)`, `seriesDetail`, `seriesMetadata`, `search`, `authors`, `collections`, `cover` | `catalog` pages through every visible series in a stable order, each row with a `revision`. Core refetches `books` only for series whose revision changed. |
+| Writers | `people(link)`, `portrait(link, person)` | Optional. `people` lists every writer the account can see, with a biography where the library has one and whether it has a portrait. A library without them answers `upstream_unsupported`. A WebAssembly provider exports `library-people` through the `library-people-plugin` world. |
 | Content | `content(link, book, limit, sink)` | At most `limit` bytes; failures `download_denied`, `book_not_found`, `epub_size_limit`, `incomplete_epub`. |
 | Reading state | `progress(link, book)`; `writeProgress` with `PROGRESS_WRITE` | A `ProgressLocator`: spine section, anchor, a 0–1 fraction and an opaque locator (CFI or Readium), each optional. Core's own checkpoint wins; the library's is a fallback and, with #92, a copy. |
 | Changes | `changes(since)` with `CHANGE_FEED` | Without the capability, core compares catalog revisions. |
@@ -74,6 +75,28 @@ What this decided:
 - **Plugin API:** the contract is part of the plugin API (`wordperch:plugin@2.0.0`). Adding to it raises the minor. A breaking change raises the major.
 - **Native protocol:** the major is in the path (`/v1`). `GET /.well-known/wordperch-library` reports `protocol` as major.minor, the library's `kind` and its capabilities. Core refuses another major, ignores capabilities it does not know, and calls an optional operation only when its capability is listed. A minor only adds optional operations or optional fields.
 - **Capabilities are fixed for a provider's lifetime.** A library that gains one is reconnected, not reconfigured mid-session.
+
+## What is known about an author
+
+The server keeps one row for each field (biography, portrait, years) and each place it came from, in `person_detail`. Readers see the first that has something:
+
+1. **An admin's own choice.** Removing a biography or portrait is a choice too, and nothing found later brings it back until an admin asks for what was found.
+2. **The reader's library.**
+3. **Outside sources**, in their order. Nothing asks one yet ([#372](https://github.com/StevenBuglione/wordperch/issues/372)).
+
+After a reader's catalog sync, the server asks the library what it knows about its writers, at most once an hour for each reader. It then fetches missing portraits one at a time. A portrait is read again after seven days, because libraries don't say when a picture changed. An interrupted run goes on after the next sync.
+
+Text is made plain before it is stored: no markup, no web addresses, at most 4,000 characters. Portraits are drawn in the content helper process, so a damaged picture can't harm the server. Each is stored as two JPEGs, at most 240 and 1,200 pixels wide, without the photo's metadata. A library's portraits are files under the assets folder and aren't in a backup, because the next sync fetches them again. An admin's own portraits are in the database, so a backup holds them.
+
+A reader sees an author's details only if they may see one of the author's books. The same person in two libraries is two authors, each with their own details.
+
+| Library | Biography | Portrait | Years |
+| --- | --- | --- | --- |
+| Kavita 0.8.5 or newer | Yes | Yes | No |
+| Stump | No | No | No |
+| Folders | No | No | No |
+
+An admin who manages libraries uses `/api/v2/admin/authors/{id}`, with `biography` and `portrait` below it: `PUT` shows their own, `DELETE` shows none, and `POST …/found` goes back to what was found.
 
 ## Where the server stands
 

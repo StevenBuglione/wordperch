@@ -154,12 +154,13 @@ class _TvPageState extends State<TvPage> {
     final heading = chapter == null
         ? words.readerThisSection
         : words.readerNumberedChapter(chapter);
-    final ink = pageInk(r);
+    final ink = pageInk(context, r);
     final visible = widget.expanded;
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (!AccessScope.opaque(context) && PageTone.of(r) == PageTone.night)
+        if (!AccessScope.opaque(context) &&
+            PageTone.of(context, r) == PageTone.night)
           IgnorePointer(
             child: BookLight(
               widget.session,

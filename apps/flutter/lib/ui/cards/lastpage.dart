@@ -47,7 +47,7 @@ class _LastPageState extends State<LastPage> {
         }
       }
     }
-    Haptics.select();
+    Haptics.selection();
     widget.choose(best);
   }
 

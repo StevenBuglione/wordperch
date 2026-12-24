@@ -59,6 +59,7 @@ mod note_pages;
 mod oidc;
 mod opds;
 mod owner;
+mod people;
 mod plugins;
 pub use plugins::install_stopped as install_plugin;
 mod prepare;
@@ -213,6 +214,7 @@ pub struct Api<S: Services> {
     updates: S::Updates,
     activity: activity::Activity,
     home: home::State,
+    people: people::State,
     diagnostics: diagnostics::State<S::TelemetryRecords>,
     started: std::time::Instant,
     services: std::marker::PhantomData<fn() -> S>,
@@ -275,6 +277,7 @@ impl<S: Services> Api<S> {
             updates,
             activity: activity::Activity::default(),
             home: home::State::default(),
+            people: people::State::default(),
             started: std::time::Instant::now(),
             services: std::marker::PhantomData,
         }

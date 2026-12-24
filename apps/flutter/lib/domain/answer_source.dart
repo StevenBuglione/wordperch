@@ -1,3 +1,4 @@
+import 'chat_shelf.dart' show untitledChat;
 import 'wire_values.dart';
 
 enum SourceKind { book, web, chat }
@@ -46,20 +47,51 @@ class AnswerSource {
 
   bool get placed => href != null && start != null && onPage != null;
 
-  String? get onPage {
+  bool get cut {
     final said = quote, from = start, to = end;
-    if (said == null || said.trim().isEmpty || from == null || to == null) {
+    return said != null &&
+        from != null &&
+        to != null &&
+        said.endsWith('…') &&
+        said.length - 1 == to - from;
+  }
+
+  String? get onPage {
+    final said = quote;
+    if (said == null || said.trim().isEmpty || start == null || end == null) {
       return null;
     }
-    final cut = said.endsWith('…') && said.length - 1 == to - from;
     return cut ? said.substring(0, said.length - 1) : said;
   }
 
   String get site => siteOf(url ?? '');
+
+  static const _unnamed = {
+    'Another chat about this book',
+    'A chat from later in this book',
+    'A chat you deleted',
+    untitledChat,
+  };
+
+  String? get chatTitle {
+    final name = label.trim();
+    final known = kind == SourceKind.chat && thread != null;
+    return known && name.isNotEmpty && !_unnamed.contains(name) ? name : null;
+  }
 }
 
 String siteOf(String url) =>
     (Uri.tryParse(url)?.host ?? '').replaceFirst(RegExp('^www\\.'), '');
+
+String shortName(String name, {int most = 22}) {
+  if (name.length <= most) return name;
+  final cut = name.substring(0, most);
+  final word = cut.lastIndexOf(' ');
+  final kept = word < most ~/ 2
+      ? cut.substring(0, most - 1)
+      : cut.substring(0, word);
+  return '${kept.replaceFirst(RegExp(r'[\s,;:.–—-]+$'), '')}…';
+}
 
 List<AnswerSource> inBookOrder(Iterable<AnswerSource> sources) {
   final sorted = sources.indexed.toList()

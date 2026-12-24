@@ -191,7 +191,7 @@ async fn a_library_whose_plugin_is_away_says_so_and_opens_again_once_it_is_back(
     let server = house.started(Some(shelf())).await;
     assert_eq!(house.first_library(&server).await["plugin"], Value::Null);
     let remove = format!("admin/marketplace/{KAVITA}?signIns=keep");
-    let asked = json!({"version": "1.0.0", "permissions": ["library:provide", "library:write"]});
+    let asked = json!({"version": "1.1.0", "permissions": ["library:provide", "library:write"]});
     for (away, verb, back) in [
         (
             format!("admin/plugins/{KAVITA}/disable"),

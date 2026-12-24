@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
@@ -10,6 +12,7 @@ import 'data/reader_link.dart';
 import 'data/reading_settings.dart';
 import 'data/this_device.dart';
 import 'data/web_history.dart';
+import 'data/web_letters.dart';
 import 'data/web_look.dart';
 import 'domain/ai_account.dart';
 import 'domain/setup_plan.dart';
@@ -17,6 +20,7 @@ import 'reader/application.dart';
 import 'reader/awake.dart';
 import 'reader/device_style.dart';
 import 'reader/diagnostics/start.dart';
+import 'reader/letters_shown.dart';
 import 'ui/steady_semantics.dart';
 
 Future<void> main() => startReader();
@@ -123,4 +127,5 @@ Future<void> startReader({Widget Function(Widget)? wrap}) async {
   runApp(
     AwakeScope(screen: DeviceScreen(), child: wrap?.call(reader) ?? reader),
   );
+  unawaited(bringLateLetters(openingFinished));
 }

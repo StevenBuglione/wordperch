@@ -49,6 +49,8 @@ pub(super) struct Timings {
     turn: u32,
     said: Option<Instant>,
     waits: Vec<Duration>,
+    asked: Option<Instant>,
+    opened: Option<Duration>,
 }
 
 impl Timings {
@@ -59,7 +61,13 @@ impl Timings {
             turn: 0,
             said: None,
             waits: Vec::new(),
+            asked: None,
+            opened: None,
         }
+    }
+
+    pub(super) const fn opens(&mut self, now: Instant) {
+        self.asked = Some(now);
     }
 
     pub(super) fn heard(&mut self, turn: u32, text: &str, now: Instant) {
@@ -69,6 +77,9 @@ impl Timings {
     }
 
     pub(super) fn answers(&mut self, turn: u32, now: Instant) {
+        if let Some(asked) = self.asked.take() {
+            self.opened = Some(now.saturating_duration_since(asked));
+        }
         if let Some(said) = self.said.take() {
             self.turn = turn;
             self.waits.push(now.saturating_duration_since(said));
@@ -88,6 +99,7 @@ impl Timings {
             ending,
             seconds = self.began.elapsed().as_secs(),
             ready_ms = self.ready.as_millis(),
+            opening_ms = self.opened.map(|wait| wait.as_millis()),
             replies = self.waits.len(),
             reply_median_ms = median.map(|wait| wait.as_millis()),
             reply_worst_ms = worst.map(|wait| wait.as_millis()),

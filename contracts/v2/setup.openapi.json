@@ -871,6 +871,12 @@
             "in": "query",
             "description": "With a book, each of the reader's collections says whether it holds it.",
             "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+          },
+          {
+            "name": "covers",
+            "in": "query",
+            "description": "How many books to send with each entry for its covers. Without it none are sent.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 3}
           }
         ],
         "responses": {
@@ -1424,6 +1430,15 @@
       "get": {
         "operationId": "getVoiceAvailability",
         "description": "Whether this reader may talk with a live voice now, and if not, why. It describes the agent Talk would use; /api/v2/me/voice/agents lists them all. The session itself is the WebSocket at /api/v2/me/voice/live, from a trusted origin: the device opens with the book and its place, the server takes the passage from its own copy within what the reader has read, and speech is passed on only in a listening window the reader opened. Speech both ways is binary frames of 24 kHz 16-bit mono PCM. The server's text frames are connected, heard and answer (pieces as they come, then final with the whole line), action, dropped or denied with a code and reason, and ended. Nothing is recorded; the reader's history keeps one receipt with its start and end.",
+        "parameters": [
+          {
+            "name": "book",
+            "in": "query",
+            "required": false,
+            "description": "The book a conversation with a purpose would be about. The answer then lists `purposes`.",
+            "schema": {"type": "string", "minLength": 1, "maxLength": 128}
+          }
+        ],
         "responses": {
           "200": {
             "description": "Availability",
@@ -4179,6 +4194,14 @@
     "/api/v2/display/authors": {
       "get": {
         "operationId": "displayAuthors",
+        "parameters": [
+          {
+            "name": "covers",
+            "in": "query",
+            "description": "How many books to send with each entry for its covers. Without it none are sent.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 3}
+          }
+        ],
         "responses": {
           "200": {
             "description": "The writers in the paired reader's libraries",
@@ -4194,6 +4217,14 @@
     "/api/v2/display/series": {
       "get": {
         "operationId": "displaySeries",
+        "parameters": [
+          {
+            "name": "covers",
+            "in": "query",
+            "description": "How many books to send with each series for its covers, and which volumes are missing. Without it neither is sent.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 3}
+          }
+        ],
         "responses": {
           "200": {
             "description": "The Kavita collections the paired reader can see",
@@ -4261,11 +4292,56 @@
     "/api/v2/display/search": {
       "get": {
         "operationId": "displaySearch",
-        "parameters": [{"name": "query", "in": "query", "schema": {"type": "string", "maxLength": 100}}],
+        "parameters": [
+          {"name": "query", "in": "query", "schema": {"type": "string", "maxLength": 100}},
+          {
+            "name": "covers",
+            "in": "query",
+            "description": "How many books to send with each entry for its covers. Without it none are sent.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 3}
+          }
+        ],
         "responses": {
           "200": {
             "description": "Books, series and writers that match",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SearchResults"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/authors/{id}/portrait": {
+      "get": {
+        "operationId": "displayAuthorPortrait",
+        "description": "Served by WordPerch from its own copy. A reading device never contacts the source.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 275}},
+          {
+            "name": "size",
+            "in": "query",
+            "description": "small is at most 240 pixels wide, for lists; large at most 1,200. Never made larger than it is.",
+            "schema": {"type": "string", "enum": ["small", "large"], "default": "large"}
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "description": "The portrait's version. With the current one, the reply may be kept for a year.",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The author's portrait",
+            "content": {
+              "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
+              "image/png": {"schema": {"type": "string", "format": "binary"}},
+              "image/webp": {"schema": {"type": "string", "format": "binary"}}
+            }
           },
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
@@ -5069,6 +5145,12 @@
             "in": "query",
             "description": "With a book, each of the reader's collections says whether it holds it.",
             "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+          },
+          {
+            "name": "covers",
+            "in": "query",
+            "description": "How many books to send with each entry for its covers. Without it none are sent.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 3}
           }
         ],
         "responses": {
@@ -8521,6 +8603,174 @@
         }
       }
     },
+    "/api/v2/admin/authors/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The author's id, as the list of authors gives it.",
+          "schema": {"type": "string"}
+        }
+      ],
+      "get": {
+        "operationId": "adminAuthor",
+        "summary": "What is shown about an author, and what an admin chose.",
+        "responses": {
+          "200": {
+            "description": "The author as readers see them now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminAuthor"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/authors/{id}/biography": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The author's id, as the list of authors gives it.",
+          "schema": {"type": "string"}
+        }
+      ],
+      "put": {
+        "operationId": "adminAuthorBiographyReplace",
+        "summary": "Shows an admin's own text instead of what the library and the sources say.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AuthorBiographyText"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The author as readers see them now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminAuthor"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "adminAuthorBiographyRemove",
+        "summary": "Shows no biography. Nothing found later brings one back.",
+        "responses": {
+          "200": {
+            "description": "The author as readers see them now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminAuthor"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/authors/{id}/biography/found": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The author's id, as the list of authors gives it.",
+          "schema": {"type": "string"}
+        }
+      ],
+      "post": {
+        "operationId": "adminAuthorBiographyFound",
+        "summary": "Forgets the admin's choice and shows what the library and the sources say.",
+        "responses": {
+          "200": {
+            "description": "The author as readers see them now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminAuthor"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/authors/{id}/portrait": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The author's id, as the list of authors gives it.",
+          "schema": {"type": "string"}
+        }
+      ],
+      "put": {
+        "operationId": "adminAuthorPortraitReplace",
+        "summary": "Shows an admin's own picture instead of what the library and the sources have. At most 10 MB.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The author as readers see them now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminAuthor"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "adminAuthorPortraitRemove",
+        "summary": "Shows no portrait. Nothing found later brings one back.",
+        "responses": {
+          "200": {
+            "description": "The author as readers see them now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminAuthor"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/authors/{id}/portrait/found": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The author's id, as the list of authors gives it.",
+          "schema": {"type": "string"}
+        }
+      ],
+      "post": {
+        "operationId": "adminAuthorPortraitFound",
+        "summary": "Forgets the admin's choice and shows what the library and the sources have.",
+        "responses": {
+          "200": {
+            "description": "The author as readers see them now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminAuthor"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/ai/tasks": {
       "get": {
         "operationId": "listAdminAiTasks",
@@ -9410,6 +9660,14 @@
     "/api/v2/authors": {
       "get": {
         "operationId": "readerAuthors",
+        "parameters": [
+          {
+            "name": "covers",
+            "in": "query",
+            "description": "How many books to send with each entry for its covers. Without it none are sent.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 3}
+          }
+        ],
         "responses": {
           "200": {
             "description": "The writers in the reader's libraries, by name",
@@ -9444,9 +9702,55 @@
         "x-wordperch-display": "displayAuthorDetail"
       }
     },
+    "/api/v2/authors/{id}/portrait": {
+      "get": {
+        "operationId": "readerAuthorPortrait",
+        "description": "Served by WordPerch from its own copy. A reading device never contacts the source.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 275}},
+          {
+            "name": "size",
+            "in": "query",
+            "description": "small is at most 240 pixels wide, for lists; large at most 1,200. Never made larger than it is.",
+            "schema": {"type": "string", "enum": ["small", "large"], "default": "large"}
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "description": "The portrait's version. With the current one, the reply may be kept for a year.",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The author's portrait",
+            "content": {
+              "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
+              "image/png": {"schema": {"type": "string", "format": "binary"}},
+              "image/webp": {"schema": {"type": "string", "format": "binary"}}
+            }
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayAuthorPortrait"
+      }
+    },
     "/api/v2/series": {
       "get": {
         "operationId": "readerSeries",
+        "parameters": [
+          {
+            "name": "covers",
+            "in": "query",
+            "description": "How many books to send with each series for its covers, and which volumes are missing. Without it neither is sent.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 3}
+          }
+        ],
         "responses": {
           "200": {
             "description": "Kavita series with more than one book that the reader can see",
@@ -10264,7 +10568,15 @@
     "/api/v2/search": {
       "get": {
         "operationId": "readerSearch",
-        "parameters": [{"name": "query", "in": "query", "schema": {"type": "string", "maxLength": 100}}],
+        "parameters": [
+          {"name": "query", "in": "query", "schema": {"type": "string", "maxLength": 100}},
+          {
+            "name": "covers",
+            "in": "query",
+            "description": "How many books to send with each entry for its covers. Without it none are sent.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 3}
+          }
+        ],
         "responses": {
           "200": {
             "description": "Books, series, writers, and people met so far, that match",
@@ -11443,6 +11755,23 @@
         "properties": {"requests": {"type": "array", "items": {"$ref": "#/components/schemas/AdminApprovalRequest"}}}
       },
       "AdminApprovalStatus": {"type": "string", "enum": ["waiting", "approved", "refused"]},
+      "AdminAuthor": {
+        "type": "object",
+        "required": ["id", "choices"],
+        "properties": {
+          "id": {"type": "string"},
+          "choices": {"$ref": "#/components/schemas/AuthorChoices"},
+          "biography": {
+            "$ref": "#/components/schemas/AuthorBiography",
+            "description": "What readers see now. Left out when there is none."
+          },
+          "portrait": {
+            "$ref": "#/components/schemas/AuthorPortrait",
+            "description": "What readers see now. Left out when there is none."
+          },
+          "years": {"$ref": "#/components/schemas/AuthorYears"}
+        }
+      },
       "AdminCredential": {
         "type": "object",
         "additionalProperties": false,
@@ -13171,7 +13500,67 @@
           "series": {"type": ["integer", "null"]},
           "cover": {"type": ["string", "null"], "description": "The ID of one of their books, for a cover."},
           "read": {"type": "integer"},
-          "status": {"type": "string"}
+          "status": {"type": "string"},
+          "letter": {
+            "type": "string",
+            "description": "The letter to file under, A to Z without accents, or # for the rest.",
+            "minLength": 1,
+            "maxLength": 1
+          },
+          "sortName": {"type": "string", "description": "Surname first, only when a library or source gave it."},
+          "covers": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/CoverBook"},
+            "description": "Up to three books, when asked for with covers: the one being read, then the next, then the rest in order."
+          },
+          "portrait": {
+            "type": "string",
+            "description": "Present when there is a portrait. Ask for it with size=small and this as v; it changes when the picture does."
+          }
+        }
+      },
+      "AuthorBiography": {
+        "type": "object",
+        "required": ["text", "source"],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Plain text, never markup. A blank line separates paragraphs.",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "language": {"type": "string", "description": "The text's language, such as en or pt-BR, when it is known."},
+          "source": {"$ref": "#/components/schemas/AuthorSource"}
+        }
+      },
+      "AuthorBiographyText": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text"],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Plain text. Markup and web addresses are taken out.",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "language": {"type": "string", "description": "The text's language, such as en or pt-BR.", "maxLength": 35}
+        }
+      },
+      "AuthorChoices": {
+        "type": "object",
+        "required": ["biography", "portrait"],
+        "properties": {
+          "biography": {
+            "type": "string",
+            "description": "found shows the best that the library and the sources have, own shows what an admin put there, and nothing shows none until an admin decides otherwise. Later lookups never change own or nothing.",
+            "enum": ["found", "own", "nothing"]
+          },
+          "portrait": {
+            "type": "string",
+            "description": "found shows the best that the library and the sources have, own shows what an admin put there, and nothing shows none until an admin decides otherwise. Later lookups never change own or nothing.",
+            "enum": ["found", "own", "nothing"]
+          }
         }
       },
       "AuthorDetail": {
@@ -13183,7 +13572,68 @@
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/ShelfBook"}},
           "read": {"type": "integer", "minimum": 0},
           "reading": {"type": "integer", "minimum": 0},
-          "series": {"type": "integer", "minimum": 0}
+          "series": {"type": "integer", "minimum": 0},
+          "sortName": {"type": "string", "description": "Surname first, only when a library or source gave it."},
+          "biography": {
+            "$ref": "#/components/schemas/AuthorBiography",
+            "description": "Left out when nothing is known."
+          },
+          "portrait": {
+            "$ref": "#/components/schemas/AuthorPortrait",
+            "description": "Left out when there is no picture that may be shown."
+          },
+          "years": {"$ref": "#/components/schemas/AuthorYears", "description": "Left out when neither year is known."}
+        }
+      },
+      "AuthorPortrait": {
+        "type": "object",
+        "required": ["version", "width", "height", "source"],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "Ask for the picture with this as v. It changes when the picture does."
+          },
+          "width": {"type": "integer", "description": "The large picture's width in pixels.", "minimum": 1},
+          "height": {"type": "integer", "description": "The large picture's height in pixels.", "minimum": 1},
+          "source": {"$ref": "#/components/schemas/AuthorSource"}
+        }
+      },
+      "AuthorSource": {
+        "type": "object",
+        "required": ["kind", "name"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "library is the reader's own library, source an outside source a plugin asked, and admin something an admin put there.",
+            "enum": ["library", "source", "admin"]
+          },
+          "name": {
+            "type": "string",
+            "description": "The source as people know it, such as Wikipedia or Kavita. Empty for admin.",
+            "maxLength": 100
+          },
+          "link": {"type": "string", "description": "The page it comes from, always https."},
+          "licence": {
+            "type": "string",
+            "description": "The licence's short name, such as CC BY-SA 4.0 or Public domain. Always there for a portrait from an outside source."
+          },
+          "licenceLink": {"type": "string", "description": "The licence's own page, always https."},
+          "creator": {
+            "type": "string",
+            "description": "Who to credit: a picture's photographer or painter. Show it wherever the picture is shown large."
+          }
+        }
+      },
+      "AuthorYears": {
+        "type": "object",
+        "required": ["source"],
+        "properties": {
+          "born": {"type": "integer", "description": "The year of birth. A year before the common era is negative."},
+          "died": {
+            "type": "integer",
+            "description": "The year of death. Left out for someone who is alive and when it isn't known."
+          },
+          "source": {"$ref": "#/components/schemas/AuthorSource"}
         }
       },
       "Authors": {
@@ -13528,6 +13978,11 @@
           "pages": {"type": ["integer", "null"]},
           "words": {"type": ["integer", "null"]}
         }
+      },
+      "BookAuthor": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {"id": {"$ref": "#/components/schemas/ProviderId"}, "name": {"type": "string"}}
       },
       "BookDetail": {
         "type": "object",
@@ -13964,6 +14419,23 @@
         "properties": {
           "done": {"type": "integer", "description": "Bytes sent and read back so far", "minimum": 0},
           "total": {"type": "integer", "description": "0 until it is known", "minimum": 0}
+        }
+      },
+      "CoverBook": {
+        "type": "object",
+        "description": "A book that stands for its author, series, shelf or genre: enough to draw its cover.",
+        "required": ["id", "title", "status"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "title": {"type": "string"},
+          "author": {"type": "string"},
+          "status": {"type": "string", "enum": ["unread", "reading", "finished"]},
+          "progressPercent": {"type": "integer", "minimum": 1, "maximum": 100},
+          "coverState": {
+            "type": "string",
+            "enum": ["none", "replaced", "original"],
+            "description": "Left out while the library's cover is fine or unchecked. none: there is no cover file. replaced: the file is a printed page, a blank sheet or a picture shared by unrelated books, so a cover is drawn instead. original: it would be replaced, but this reader chose the file."
+          }
         }
       },
       "CreateMetadataBatchRequest": {
@@ -14925,6 +15397,10 @@
             "type": "array",
             "items": {"$ref": "#/components/schemas/HomeBook"},
             "description": "Books the reader queued to read next, newest first."
+          },
+          "highlight": {
+            "$ref": "#/components/schemas/HomeHighlight",
+            "description": "One of the reader's own highlights from more than 60 days ago, the same all day."
           }
         }
       },
@@ -14970,7 +15446,53 @@
           "note": {
             "type": ["string", "null"],
             "description": "A line about where the book falls, such as \"Book 4 isn't in your library\" under Next in your series (#136)."
+          },
+          "chapterWordsLeft": {
+            "type": "integer",
+            "description": "Words left from the reader's place to the end of the chapter they are in.",
+            "minimum": 0
+          },
+          "rating": {
+            "type": "string",
+            "enum": ["loved", "liked", "not"],
+            "description": "The signed-in reader's own rating."
+          },
+          "finishedAt": {
+            "type": "integer",
+            "description": "When the reader last finished the book, in seconds since 1970. Only for a finished book whose day is known.",
+            "format": "int64"
+          },
+          "authors": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/BookAuthor"},
+            "description": "Everyone who wrote the book, in the library's order. Each ID opens that author."
+          },
+          "firstPublished": {
+            "type": "integer",
+            "description": "The year the work first came out, negative for BC; year is the edition's."
+          },
+          "coverState": {
+            "type": "string",
+            "enum": ["none", "replaced", "original"],
+            "description": "Left out while the library's cover is fine or unchecked. none: there is no cover file. replaced: the file is a printed page, a blank sheet or a picture shared by unrelated books, so a cover is drawn instead. original: it would be replaced, but this reader chose the file."
           }
+        }
+      },
+      "HomeHighlight": {
+        "type": "object",
+        "required": ["id", "quote", "bookId", "bookTitle", "createdAt"],
+        "properties": {
+          "id": {"type": "string"},
+          "quote": {"type": "string"},
+          "bookId": {"type": "string"},
+          "bookTitle": {"type": "string"},
+          "author": {"type": "string"},
+          "chapter": {"type": "integer", "minimum": 1},
+          "href": {
+            "type": "string",
+            "description": "Where in the book: a section's href, then # and the offset of the passage"
+          },
+          "createdAt": {"type": "integer", "format": "int64"}
         }
       },
       "HomeNote": {
@@ -17576,7 +18098,12 @@
           "mine": {"type": "boolean"},
           "owner": {"type": ["string", "null"]},
           "holds": {"type": ["boolean", "null"]},
-          "updatedAt": {"type": "integer", "format": "int64"}
+          "updatedAt": {"type": "integer", "format": "int64"},
+          "covers": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/CoverBook"},
+            "description": "Up to three books, when asked for with covers: the one being read, then the next, then the rest in order."
+          }
         }
       },
       "ReaderShelves": {
@@ -18023,15 +18550,33 @@
           "authorId": {"oneOf": [{"$ref": "#/components/schemas/ProviderId"}, {"type": "null"}]},
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/ShelfBook"}},
           "summary": {"type": ["string", "null"]},
+          "summaryOf": {
+            "type": "string",
+            "enum": ["series", "book"],
+            "description": "Whose text summary is: the series' own, or that of the book summaryBook names. Left out without a summary."
+          },
+          "summaryBook": {
+            "type": "string",
+            "description": "The ID of the book the summary belongs to: the first in the series that has one. Only when summaryOf is book."
+          },
           "genres": {"type": "array", "items": {"type": "string"}},
           "firstYear": {"type": ["integer", "null"]},
           "lastYear": {"type": ["integer", "null"]},
           "next": {"type": ["string", "null"], "description": "The book to open next."},
+          "nextSummary": {"type": "string", "description": "The description of the book in next, when it has one."},
           "read": {"type": "integer", "minimum": 0},
           "missing": {
             "type": "array",
             "items": {"type": "integer", "minimum": 1},
             "description": "The whole volume numbers the reader's libraries lack, from the series' own numbering and its library's expected count (#136). Empty when none, or when the reader hides missing volumes."
+          },
+          "publishedFrom": {
+            "type": "integer",
+            "description": "When the first of its books came out, only if that is known of every book the reader can open."
+          },
+          "publishedTo": {
+            "type": "integer",
+            "description": "When the last of its books came out, only if that is known of every book the reader can open."
           }
         }
       },
@@ -18048,7 +18593,31 @@
           "firstYear": {"type": ["integer", "null"]},
           "lastYear": {"type": ["integer", "null"]},
           "read": {"type": "integer", "minimum": 0},
-          "status": {"type": "string", "enum": ["unread", "reading", "finished"]}
+          "status": {"type": "string", "enum": ["unread", "reading", "finished"]},
+          "letter": {
+            "type": "string",
+            "description": "The letter to file under, A to Z without accents, or # for the rest.",
+            "minLength": 1,
+            "maxLength": 1
+          },
+          "publishedFrom": {
+            "type": "integer",
+            "description": "When the first of its books came out, only if that is known of every book the reader can open."
+          },
+          "publishedTo": {
+            "type": "integer",
+            "description": "When the last of its books came out, only if that is known of every book the reader can open."
+          },
+          "covers": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/CoverBook"},
+            "description": "Up to three books, when asked for with covers: the one being read, then the next, then the rest in order."
+          },
+          "missing": {
+            "type": "array",
+            "items": {"type": "integer", "minimum": 1},
+            "description": "The whole volume numbers the reader's libraries lack, when asked for with covers. Left out when none, or when the reader hides them."
+          }
         }
       },
       "SeriesGroups": {
@@ -18725,6 +19294,31 @@
             "type": "string",
             "enum": ["unread", "reading", "finished"],
             "description": "From reading here, or the reader's progress in Kavita's own reader."
+          },
+          "words": {"type": "integer", "description": "Words in the book, as the library counts them.", "minimum": 1},
+          "rating": {
+            "type": "string",
+            "enum": ["loved", "liked", "not"],
+            "description": "The signed-in reader's own rating."
+          },
+          "finishedAt": {
+            "type": "integer",
+            "description": "When the reader last finished the book, in seconds since 1970. Only for a finished book whose day is known.",
+            "format": "int64"
+          },
+          "authors": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/BookAuthor"},
+            "description": "Everyone who wrote the book, in the library's order. Each ID opens that author."
+          },
+          "firstPublished": {
+            "type": "integer",
+            "description": "The year the work first came out, negative for BC; year is the edition's."
+          },
+          "coverState": {
+            "type": "string",
+            "enum": ["none", "replaced", "original"],
+            "description": "Left out while the library's cover is fine or unchecked. none: there is no cover file. replaced: the file is a printed page, a blank sheet or a picture shared by unrelated books, so a cover is drawn instead. original: it would be replaced, but this reader chose the file."
           }
         }
       },
@@ -19543,6 +20137,15 @@
             "type": "array",
             "items": {"type": "string"},
             "description": "What the reader can ask it to do. WordPerch checks and carries out each one."
+          },
+          "purposes": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The purposes a conversation with it can start with, for `purpose` in `open`."
+          },
+          "speaksFirst": {
+            "type": "boolean",
+            "description": "Whether it speaks first in a conversation with a purpose. When it can't, the call still starts, and the reader begins it: show them what to say, such as “Catch me up”. Present with `purposes`."
           }
         }
       },
@@ -19617,6 +20220,15 @@
               "voice_off",
               null
             ]
+          },
+          "purposes": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The purposes this reader can start a conversation about `book` with, such as `catchUp`. Empty without a book, and when there is no voice, the book is private from AI, its text isn't ready or nothing of it has been read. Show a button for one only when it is listed. Ignore one you don't know. It doesn't say whether the reader still has to agree to the voice: that is in `code`."
+          },
+          "speaksFirst": {
+            "type": "boolean",
+            "description": "Present with `purposes`: whether the voice speaks first. When false, the reader begins: show them what to say, such as “Catch me up”."
           }
         }
       },
@@ -19714,6 +20326,11 @@
           "pages": {
             "type": "boolean",
             "description": "The agent can write in the notebook in this session, and the app is told of it with `wrote`."
+          },
+          "purpose": {"type": "string", "description": "Why this conversation was started, as asked in `open`."},
+          "speaksFirst": {
+            "type": "boolean",
+            "description": "Present with `purpose`. True: an `answer` comes without a question before it. False: the voice waits for the reader, so show them what to say, such as “Catch me up”."
           }
         }
       },
@@ -19745,7 +20362,7 @@
       },
       "VoiceEnded": {
         "type": "object",
-        "description": "The session is over: `closed`, `ended`, `stopped`, `dropped`, `idle`, `time_limit` or `turn_limit` (the agent behind the voice worked too often), after so many seconds. The socket closes after it.",
+        "description": "The session is over: `closed`, `ended`, `stopped`, `dropped`, `idle`, `time_limit`, `turn_limit` (the agent behind the voice worked too often) `reading` (the reader agreed to go on: read aloud from `place`) or `finished` (a conversation that opened with a purpose is over and nothing plays), after so many seconds. The socket closes after it.",
         "required": ["type", "reason", "seconds"],
         "properties": {
           "type": {"type": "string", "const": "ended"},
@@ -19754,6 +20371,10 @@
           "turns": {
             "type": "integer",
             "description": "How many times the agent behind the voice worked. Sent to an app that asked for `shows`."
+          },
+          "place": {
+            "$ref": "#/components/schemas/VoicePlace",
+            "description": "With `reading`: where to read aloud from, the saved place unless the reader moved in this conversation. Silence what is left of the voice first."
           }
         }
       },
@@ -19893,6 +20514,10 @@
             "type": "boolean",
             "description": "Says the app can follow writing in the notebook: it gets `wrote`, answers each with `painted` and sends `page` as the reader opens and leaves pages. Needs `live`. A server that writes in this session says `pages` in `connected`."
           },
+          "purpose": {
+            "oneOf": [{"$ref": "#/components/schemas/VoicePurpose"}, {"type": "null"}],
+            "description": "Why the reader starts this conversation. `speaksFirst` in `connected` says who begins: the voice, without `listen` and without being asked, or the reader, because not every voice can. Needs `live` and a book, with `href` and `offset` at the saved place, not at the first line in view. Left out or null, the voice waits for the reader. A server that opens it this way repeats it in `connected`; one that doesn't know the purpose answers `denied` with `voice_purpose_unknown`, and an older one leaves it out of `connected`."
+          },
           "page": {
             "type": "string",
             "description": "The notebook page the reader has open. Used with `pages`.",
@@ -19989,6 +20614,11 @@
         "type": "string",
         "description": "Why an agent can't be used now.",
         "enum": ["off", "not_for_you", "signed_out", "unavailable"]
+      },
+      "VoicePurpose": {
+        "type": "string",
+        "description": "Why a conversation starts: `catchUp`, a short spoken recap up to the reader's place and an offer to go on, or `remember`, where the voice asks what the reader remembers and fills in the rest.",
+        "enum": ["catchUp", "remember"]
       },
       "VoiceQuestion": {
         "type": "object",

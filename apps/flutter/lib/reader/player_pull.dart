@@ -88,6 +88,14 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
     return -distance * expansionInset;
   }
 
+  static const _shownRoom = 300.0;
+  late final double carried = switch (lifted) {
+    null => 0,
+    final from => Curves.easeInOut.transform(
+      ((from.height - PortraitDock.height) / _shownRoom).clamp(0, 1),
+    ),
+  };
+
   double get expansionInset {
     final status = animation?.status;
     if ((dockBounds == null && lifted == null) ||
@@ -278,10 +286,11 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
         : openingDock
         ? const Interval(.05, .58, curve: Curves.easeInOut).transform(1 - t)
         : 1 -
-              (phone
-                      ? const Interval(.31, .89, curve: Curves.easeInOut)
-                      : const Interval(.06, .82, curve: Curves.easeInOut))
-                  .transform(rising && lifted != null ? expansionInset : t);
+              (1 - (rising ? carried : 0)) *
+                  (phone
+                          ? const Interval(.31, .89, curve: Curves.easeInOut)
+                          : const Interval(.06, .82, curve: Curves.easeInOut))
+                      .transform(rising && lifted != null ? expansionInset : t);
     final frost = phone ? 1 - const Interval(.72, .99).transform(t) : 1.0;
     final color = Tones.of(context).raised;
     final sheet = ClipRRect(

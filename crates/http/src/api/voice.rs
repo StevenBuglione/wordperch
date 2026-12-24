@@ -14,10 +14,12 @@ use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::rules::brief::{Near, brief};
+use wordperch_intelligence_api::rules::catch_up::{Since, catch_up};
 use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_intelligence_api::tasks::store::Tasks as _;
 use wordperch_intelligence_api::threads::Threads as _;
 use wordperch_intelligence_api::voice::VoiceCalls as _;
+use wordperch_intelligence_api::voice::purpose::{self, Purpose, Recap};
 use wordperch_intelligence_api::voice::session::SessionCalls as _;
 
 use agents::{Found, Picked};
@@ -39,7 +41,7 @@ use wordperch_store::{Error, now};
 use wordperch_voice_api::VoiceAgent;
 
 use super::account::{Call, Private, Stop, finish, ok, trusted};
-use super::support::{cookie, failure};
+use super::support::{cookie, failure, query};
 use super::{Api, access};
 use crate::Ports;
 use crate::Services;
@@ -126,6 +128,14 @@ fn refusal(found: &Found, saves: bool) -> Option<(&'static str, String)> {
     })
 }
 
+async fn starts<S: Services>(api: &Arc<Api<S>>, reader: String, book: Option<String>) -> Result<bool, Stop> {
+    let Some(book) = book else { return Ok(false) };
+    let starts = api
+        .db(move |store| store.read(|db| S::AiVoice::starts::<Ports<S>>(db, &reader, &book)))
+        .await?;
+    Ok(starts)
+}
+
 async fn availability<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let reader = agents::reader(api, parts).await?;
     let listed = agents::listed(api, &reader).await?;
@@ -135,12 +145,24 @@ async fn availability<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<R
         None => Some(("codex_voice_unavailable", voice::NONE.to_owned())),
         Some(picked) => refusal(&picked.found, false),
     };
-    Ok(ok(&json!({
+    let blocked = refusal
+        .as_ref()
+        .is_some_and(|(code, _)| *code != "voice_consent_required");
+    let opens = picked.as_ref().filter(|_| !blocked);
+    let opens = opens.map(|picked| picked.found.agent.abilities().opens);
+    let book = query(&parts.uri, "book").filter(|_| opens.is_some());
+    let starts = starts(api, reader, book).await?;
+    let mut told = json!({
         "available": refusal.is_none(),
         "account": picked.map_or_default(|picked| picked.found.agent.about().name.clone()),
         "code": refusal.as_ref().map(|r| r.0),
         "reason": refusal.map(|r| r.1),
-    })))
+    });
+    if let (true, Some(opens), Some(told)) = (starts, opens, told.as_object_mut()) {
+        told.insert("purposes".to_owned(), agents::purposes().into());
+        told.insert("speaksFirst".to_owned(), opens.into());
+    }
+    Ok(ok(&told))
 }
 
 struct Connection {
@@ -179,13 +201,7 @@ async fn live<S: Services>(api: &Arc<Api<S>>, mut call: Call) -> Response {
 
 async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket: &mut Socket) {
     if !connection.trusted {
-        drop(
-            socket
-                .outgoing
-                .send(Outgoing::Close(voice::session::POLICY, "untrusted_origin".into()))
-                .await,
-        );
-        return;
+        return closed(socket, voice::session::POLICY, "untrusted_origin").await;
     }
     let Some((token, reader)) = admitted(api, &connection, socket).await else {
         return;
@@ -200,9 +216,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
     let held = token.clone();
     let found = match fence(api, token, &open).await {
         Ok(found) => found,
-        Err(Fence::Denied(code)) => {
-            return S::AiVoiceSession::deny(socket, code, voice::passage_words(code)).await;
-        }
+        Err(Fence::Denied(code)) => return refused::<S>(socket, code).await,
         Err(Fence::Thrown) => return failed(socket, "the reader's place").await,
     };
     let tasks = match api.threads() {
@@ -210,19 +224,22 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         Err(_) => return failed(socket, "the tasks").await,
     };
     let brief = briefed(&found, picked.found.agent.as_ref());
+    let recap = recapped(&found, open.purpose).await;
+    if open.purpose.is_some() && recap.is_none() {
+        return refused::<S>(socket, purpose::NOTHING_READ).await;
+    }
     let place = found.read.as_ref().and_then(|read| read.up_to);
     let past = match chat::past(api, &reader, &open, place, picked.found.agent.as_ref()).await {
         Ok(past) => past,
-        Err(Stop::Fail(Error::Failure(code))) => {
-            return S::AiVoiceSession::deny(socket, code, voice::passage_words(code)).await;
-        }
+        Err(Stop::Fail(Error::Failure(code))) => return refused::<S>(socket, code).await,
         Err(_) => return failed(socket, "the chat so far").await,
     };
     let Ok(id) = wordperch_store::uuid() else {
         return failed(socket, "an id").await;
     };
-    let saves = past.saves.is_some();
-    let (_ledger, known) = chat::remembered(api, &reader, &open, saves, &id).await.unzip();
+    let (_ledger, known) = chat::remembered(api, &reader, &open, past.saves.is_some(), &id)
+        .await
+        .unzip();
     let backing = backing(api, &held, &open, &picked, &past).await;
     let reading = reading::<S>(tasks.store(), held, &reader, &open);
     let talk = Talk::<S> {
@@ -253,6 +270,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         reading,
         live: open.live,
         pages: open.pages,
+        purpose: recap,
         limits: voice::session::Limits::default(),
     };
     S::AiVoiceSession::talk::<Ports<S>>(talk, socket).await;
@@ -270,10 +288,32 @@ pub(in crate::api) fn briefed(
     async move { writing?.await.ok().flatten() }
 }
 
+pub(in crate::api) fn recapped(
+    found: &About,
+    purpose: Option<Purpose>,
+) -> impl Future<Output = Option<Recap>> + Send + use<> {
+    let known = purpose.zip(found.read.clone().zip(found.near));
+    let (since, title) = (found.since, found.title.clone());
+    let writing = known.map(|(purpose, (read, near))| {
+        tokio::task::spawn_blocking(move || {
+            let words = catch_up(&read, near, since, &title)?;
+            Some(Recap { purpose, words })
+        })
+    });
+    async move { writing?.await.ok().flatten() }
+}
+
+async fn refused<S: Services>(socket: &Socket, code: &'static str) {
+    S::AiVoiceSession::deny(socket, code, voice::passage_words(code)).await;
+}
+
 async fn failed(socket: &Socket, part: &str) {
     tracing::warn!(part, "a live talk could not be prepared");
-    let closed = Outgoing::Close(voice::session::INTERNAL, String::new());
-    drop(socket.outgoing.send(closed).await);
+    closed(socket, voice::session::INTERNAL, "").await;
+}
+
+async fn closed(socket: &Socket, code: u16, words: &str) {
+    drop(socket.outgoing.send(Outgoing::Close(code, words.to_owned())).await);
 }
 
 async fn backing<S: Services>(
@@ -389,6 +429,7 @@ pub(in crate::api) struct About {
     passage: String,
     read: Option<Scope>,
     near: Option<Near>,
+    since: Since,
     ahead: Ahead,
 }
 
@@ -405,7 +446,7 @@ async fn fence<S: Services>(api: &Arc<Api<S>>, token: Token, open: &voice::Open)
         return Err(Fence::Denied("invalid_question"));
     }
     let title = super::book::series_name(api, &reader, &book).await.map_err(thrown)?;
-    let edition = if open.shows || open.saves {
+    let edition = if open.shows || open.saves || open.purpose.is_some() {
         super::books::edition(api, &reader, &book).await.ok()
     } else {
         None
@@ -429,23 +470,42 @@ pub(in crate::api) fn about<S: Services>(
 ) -> wordperch_store::Result<About> {
     let passage = S::AiVoice::passage::<Ports<S>>(db, reader, book, &open.href, open.offset)?;
     let Some(edition) = edition else {
+        if open.purpose.is_some() {
+            return Err(Error::Failure("book_not_prepared"));
+        }
         return Ok(About {
             passage,
             ..About::default()
         });
     };
     let read = S::AiScope::read_scope::<Ports<S>>(db, reader, edition, book)?;
-    let (near, ahead) = if open.shows {
-        let near = S::AiVoice::near::<Ports<S>>(db, edition, &open.href, open.offset, &read)?;
-        (near, S::AiVoice::ahead::<Ports<S>>(db, reader, edition)?)
+    let near = if open.shows || open.purpose.is_some() {
+        S::AiVoice::near::<Ports<S>>(db, edition, &open.href, open.offset, &read)?
     } else {
-        (None, Ahead::default())
+        None
+    };
+    let ahead = if open.shows {
+        S::AiVoice::ahead::<Ports<S>>(db, reader, edition)?
+    } else {
+        Ahead::default()
+    };
+    let since = if open.purpose.is_none() {
+        Since::default()
+    } else if near.is_none() {
+        return Err(Error::Failure(purpose::NOTHING_READ));
+    } else {
+        let place = voice::Place {
+            href: open.href.clone(),
+            offset: open.offset,
+        };
+        S::AiVoice::since::<Ports<S>>(db, reader, edition, &place, &read)?
     };
     Ok(About {
         title: String::new(),
         passage,
         read: Some(read),
         near,
+        since,
         ahead,
     })
 }

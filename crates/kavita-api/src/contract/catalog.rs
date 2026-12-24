@@ -207,7 +207,6 @@ async fn books_come_in_reading_order<K: Client>(kavita: &K) -> Result<(), String
 }
 
 async fn metadata_and_progress_are_read<K: Client>(kavita: &K) -> Result<(), String> {
-    assert_eq!(held("series total", kavita.series_total(KEY, "42").await)?, Some(3));
     let metadata = held("metadata", kavita.metadata(KEY, "42").await)?;
     assert_eq!(metadata.summary.as_deref(), Some("A quiet harbour."));
     assert_eq!((metadata.release_year, metadata.total_count), (Some(2001), Some(3)));

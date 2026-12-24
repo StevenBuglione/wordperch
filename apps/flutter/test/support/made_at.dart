@@ -13,7 +13,11 @@ String? madeIn(Widget widget) {
   return file.startsWith(RegExp('lib/|test/')) ? '$file:${made['line']}' : null;
 }
 
-const _shared = {'lib/ui/typography.dart', 'lib/ui/press.dart'};
+const _shared = {
+  'lib/ui/typography.dart',
+  'lib/ui/press.dart',
+  'lib/ui/hold_menu.dart',
+};
 
 String madeAt(Element element) {
   String? place;

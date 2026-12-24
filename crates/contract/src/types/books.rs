@@ -54,6 +54,13 @@ pub struct BookAbout {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+pub struct BookAuthor {
+    pub id: ProviderId,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
 pub struct BookDetail {
     pub book: HomeBook,
     pub can_read: bool,
@@ -149,6 +156,39 @@ pub struct LentLoan {
 pub struct LoanCandidate {
     pub id: String,
     pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+#[wire(description = "A book that stands for its author, series, shelf or genre: enough to draw its cover.")]
+pub struct CoverBook {
+    #[wire(format = "uuid")]
+    pub id: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub author: Option<String>,
+    pub status: ShelfBookStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, minimum = 1, maximum = 100)]
+    pub progress_percent: Option<i64>,
+    #[wire(
+        description = "Left out while the library's cover is fine or unchecked. none: there is no cover file. replaced: the file is a printed page, a blank sheet or a picture shared by unrelated books, so a cover is drawn instead. original: it would be replaced, but this reader chose the file."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub cover_state: Option<CoverState>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[wire(inline)]
+pub enum CoverState {
+    #[serde(rename = "none")]
+    None,
+    #[serde(rename = "replaced")]
+    Replaced,
+    #[serde(rename = "original")]
+    Original,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -304,6 +344,45 @@ pub struct ShelfBook {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub status: Option<ShelfBookStatus>,
+    #[wire(description = "Words in the book, as the library counts them.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, minimum = 1)]
+    pub words: Option<i64>,
+    #[wire(description = "The signed-in reader's own rating.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub rating: Option<ShelfBookRating>,
+    #[wire(
+        description = "When the reader last finished the book, in seconds since 1970. Only for a finished book whose day is known."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, format = "int64")]
+    pub finished_at: Option<i64>,
+    #[wire(description = "Everyone who wrote the book, in the library's order. Each ID opens that author.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub authors: Option<Vec<BookAuthor>>,
+    #[wire(description = "The year the work first came out, negative for BC; year is the edition's.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub first_published: Option<i64>,
+    #[wire(
+        description = "Left out while the library's cover is fine or unchecked. none: there is no cover file. replaced: the file is a printed page, a blank sheet or a picture shared by unrelated books, so a cover is drawn instead. original: it would be replaced, but this reader chose the file."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub cover_state: Option<CoverState>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[wire(inline)]
+pub enum ShelfBookRating {
+    #[serde(rename = "loved")]
+    Loved,
+    #[serde(rename = "liked")]
+    Liked,
+    #[serde(rename = "not")]
+    Not,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]

@@ -154,7 +154,7 @@ class WelcomeBack extends StatelessWidget {
                     Expanded(
                       child: GestureDetector(
                         onTap: () {
-                          Haptics.select();
+                          Haptics.selection();
                           choose(i);
                         },
                         child: AnimatedContainer(
@@ -503,7 +503,7 @@ class _CoverDoorState extends State<CoverDoor>
 
   Future<void> enter() async {
     if (swing.isAnimating) return;
-    Haptics.commit();
+    Haptics.open();
     await swing.forward().orCancel;
     if (mounted) widget.open();
   }

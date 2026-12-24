@@ -118,7 +118,7 @@ class _ChoosePasswordPageState extends State<ChoosePasswordPage> {
       setState(() => proven = true);
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
-      Haptics.commit();
+      Haptics.success();
     }
     setState(() {
       busy = false;

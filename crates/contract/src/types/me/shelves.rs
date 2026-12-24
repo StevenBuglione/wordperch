@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::types::{ProviderId, ShelfBook};
+use crate::types::{CoverBook, ProviderId, ShelfBook};
 use crate::wire::Wire;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -39,6 +39,12 @@ pub struct ReaderShelf {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, format = "int64")]
     pub updated_at: Option<i64>,
+    #[wire(
+        description = "Up to three books, when asked for with covers: the one being read, then the next, then the rest in order."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub covers: Option<Vec<CoverBook>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]

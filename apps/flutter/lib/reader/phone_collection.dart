@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
+import '../ui/cover_lift.dart';
 import '../ui/riding_title.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
@@ -324,9 +325,11 @@ class _Jackets extends StatelessWidget {
             focus,
             'Details for ${focus.title}',
             () => open(focus),
-            linkedJacket(
-              context,
-              BookCover(session, focus, height, lifted: true),
+            CoverLift(
+              linkedJacket(
+                context,
+                BookCover(session, focus, height, lifted: true),
+              ),
             ),
           ),
         ],
@@ -364,7 +367,7 @@ class _Continue extends StatelessWidget {
         spacing: 14,
         children: [
           if (!series)
-            BookCover(session, book, 88)
+            CoverLift(BookCover(session, book, 88))
           else if (reading)
             SizedBox.square(
               dimension: 30,
@@ -417,6 +420,7 @@ class _Continue extends StatelessWidget {
             : row,
         radius: series ? 28 : 10,
         grow: false,
+        lifts: !series,
       );
     }
     return CoverPress(
@@ -435,7 +439,7 @@ class _Continue extends StatelessWidget {
         child: Row(
           spacing: 14,
           children: [
-            if (!series) BookCover(session, book, 78, lifted: true),
+            if (!series) CoverLift(BookCover(session, book, 78, lifted: true)),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -457,6 +461,7 @@ class _Continue extends StatelessWidget {
         ),
       ),
       radius: 21,
+      lifts: !series,
     );
   }
 }

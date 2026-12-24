@@ -170,6 +170,7 @@ impl<T: Translator, S: Service> Talk for Rehearsal<T, S> {
 pub struct Rehearsed<F> {
     pub actions: Vec<String>,
     pub typed: bool,
+    pub opens: bool,
     pub thinks: bool,
     pub open: F,
 }
@@ -208,6 +209,10 @@ impl<T: Translator, S: Service, F: Fn(Operation) -> Rehearsal<T, S>> Agent for R
         self.typed
     }
 
+    fn opens(&self) -> bool {
+        self.opens
+    }
+
     fn thinks(&self) -> bool {
         self.thinks
     }
@@ -220,6 +225,7 @@ pub fn rehearse<T: Translator, S: Service + Default>(
     Rehearsed {
         actions: spec.actions.clone(),
         typed: spec.typed,
+        opens: spec.opens,
         thinks: spec.thinking.is_some_and(Thinking::has_words),
         open: move |operation| Rehearsal::new(Bench::with(protocol.clone(), String::new(), operation), S::default()),
     }

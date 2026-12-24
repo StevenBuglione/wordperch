@@ -21,6 +21,7 @@ use wordperch_intelligence::voice::{self, Incoming, Outgoing, Talk, Wire};
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::voice::Pages;
 use wordperch_intelligence_api::voice::acts::Floor;
+use wordperch_intelligence_api::voice::purpose::{Purpose, Recap};
 use wordperch_intelligence_api::voice::session::Ahead;
 use wordperch_providers::codex::{CodexProvider, Times, Vault, compact};
 use wordperch_providers::hosting::Hosting;
@@ -335,6 +336,19 @@ impl World {
         })
     }
 
+    pub(crate) fn purposeful(
+        &self,
+        agent: Arc<dyn VoiceAgent>,
+        purpose: Purpose,
+        (limits, reading): (Limits, Reading),
+    ) -> Device {
+        let words = PASSAGE.to_owned();
+        Self::begins(Talk {
+            purpose: Some(Recap { purpose, words }),
+            ..self.asked(agent, "ann", limits, (true, true), reading)
+        })
+    }
+
     pub(crate) fn live_reading(&self, agent: Arc<dyn VoiceAgent>, reading: Reading) -> Device {
         self.conversation(agent, "ann", Limits::default(), (true, true), reading)
     }
@@ -405,6 +419,7 @@ impl World {
             shows: false,
             thinks: false,
             pages: Pages::default(),
+            purpose: None,
             spoken: true,
             language: "en".into(),
             voice: None,

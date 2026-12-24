@@ -8,8 +8,12 @@ def exercise(page, name):
     click(page, "Close book")
     click(page, "Back")
     click(page, "Library")
-    click(page, "More filters")
-    page.get_by_role("checkbox", name="Shelves", exact=True).click()
+    if page.viewport_size["width"] < 500:
+        click(page, "Sort and view")
+        click(page, "Collections")
+    else:
+        click(page, "More filters")
+        page.get_by_role("checkbox", name="Shelves", exact=True).click()
     click(page, "New smart shelf")
 
     def enter(field, text):

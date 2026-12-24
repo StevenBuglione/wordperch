@@ -27,7 +27,11 @@ use wordperch_intelligence_api::rules::history;
 use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_intelligence_api::rules::spaces::{settle_draft, settle_prose};
 use wordperch_intelligence_api::spaces::{SharedLedger, open as open_ledger};
+use wordperch_intelligence_api::voice::VoiceCalls as _;
+use wordperch_intelligence_api::voice::pictures::{Loaded, Sketches};
+use wordperch_providers_api::task::Drawing;
 use wordperch_store::{Error, now};
+use wordperch_voice_api::LiveTools;
 
 use super::Api;
 use super::access::Token;
@@ -270,6 +274,20 @@ async fn answered<S: Services>(
     Ok(S::AiModels::finish(pending.trusting(), drafted, true)?)
 }
 
+fn sketches<S: Services>(calls: &Calls<S>, title: &str) -> Arc<dyn Sketches> {
+    let (api, scope, title) = (Arc::clone(&calls.api), Arc::clone(&calls.scope), title.to_owned());
+    let (reader, edition) = (calls.reader.grant.id.clone(), calls.edition.clone());
+    S::AiVoice::sketches(Box::new(move || {
+        let store = api.store().ok()?;
+        let ahead = store.read(|db| S::AiVoice::ahead::<Ports<S>>(db, &reader, &edition));
+        Some(Loaded {
+            scope: scope.as_ref().clone(),
+            title: title.clone(),
+            ahead: ahead.ok()?,
+        })
+    }))
+}
+
 async fn conversation<S: Services>(
     calls: &Calls<S>,
     tasks: &Arc<Tasks<S>>,
@@ -302,6 +320,8 @@ async fn conversation<S: Services>(
         .within(None, Some(&chat.link), start, |handle| async move {
             let runner = calls.runner(calls.gated(tasks, Some(&handle), None));
             if choice.prose() {
+                let sketches = sketches(calls, title);
+                let drawing: Arc<dyn LiveTools> = Arc::<dyn Sketches>::clone(&sketches);
                 let whole = Chat {
                     title: utf16::take(question, LONGEST_QUESTION).into_owned(),
                     question: message_text(&chat.message),
@@ -310,10 +330,13 @@ async fn conversation<S: Services>(
                     known: pending.brief.known.clone(),
                     passages: pending.brief.excerpts.clone(),
                     aloud: None,
+                    drawing: Some(Drawing(drawing)),
                 };
                 let written = S::AiModels::run_chat::<Ports<S>>(&runner, choice, whole, operation).await;
                 let mut answer = S::AiModels::prose(pending, written)?;
-                settle_prose(&mut answer, &mut open_ledger(ledger));
+                let mut ledger = open_ledger(ledger);
+                settle_prose(&mut answer, &mut ledger);
+                ledger.pictures = sketches.pictures();
                 return Ok(answer);
             }
             let brief = &pending.brief;
