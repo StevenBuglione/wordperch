@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
 import 'adaptive.dart';
+import 'glass_hold.dart';
 import 'glass_pane.dart';
 import 'ground_sheet.dart';
 import 'tones.dart';
@@ -35,19 +36,28 @@ class GlassSurface extends StatefulWidget {
   State<GlassSurface> createState() => _GlassSurfaceState();
 }
 
-class _GlassSurfaceState extends State<GlassSurface> {
+class _GlassSurfaceState extends State<GlassSurface>
+    with TickerProviderStateMixin {
   final _light = ValueNotifier<GlassTouch?>(null);
+  GlassHold? _held;
   int? _pointer;
 
   void _end(PointerEvent event) {
     if (_pointer != event.pointer) return;
     _pointer = null;
     _light.value = null;
+    _held?.release(event);
+  }
+
+  bool get _swells {
+    final size = context.size;
+    return size != null && size.shortestSide <= 64;
   }
 
   @override
   void dispose() {
     _pointer = null;
+    _held?.dispose();
     _light.dispose();
     super.dispose();
   }
@@ -77,6 +87,7 @@ class _GlassSurfaceState extends State<GlassSurface> {
       );
     }
     final amount = GlassFade._of(context);
+    final hold = _held ??= GlassHold(this);
     final still = MediaQuery.disableAnimationsOf(context);
     Widget inside = ClipRSuperellipse(
       borderRadius: corners,
@@ -84,7 +95,11 @@ class _GlassSurfaceState extends State<GlassSurface> {
     );
     if (amount < 1) inside = Opacity(opacity: amount, child: inside);
     return GlassPane(
-      shapes: (size) => [GlassShape(Offset.zero & size, radius)],
+      shapes: (size) {
+        final rest = Offset.zero & size, now = hold.place(rest);
+        return [GlassShape(now, radius * now.shortestSide / rest.shortestSide)];
+      },
+      motion: hold.motion,
       presence: () => amount,
       touch: _light,
       child: OnGlass(
@@ -95,15 +110,17 @@ class _GlassSurfaceState extends State<GlassSurface> {
                   if (_pointer != null) return;
                   _pointer = event.pointer;
                   _light.value = GlassTouch(event.localPosition, .13);
+                  if (phone && _swells) hold.press(event, still: still);
                 }
               : null,
           onPointerMove: (event) {
             if (_pointer != event.pointer || still) return;
             _light.value = GlassTouch(event.localPosition, .13);
+            hold.move(event, still: still);
           },
           onPointerUp: _end,
           onPointerCancel: _end,
-          child: inside,
+          child: GlassCarry(hold, child: inside),
         ),
       ),
     );

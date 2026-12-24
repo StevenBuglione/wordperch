@@ -82,6 +82,13 @@ void main() {
     expect(bottom - player.bottom - PortraitDock.height, closeTo(798, 1));
   });
 
+  test('halfway down the player is nearly as narrow as the native one', () {
+    final half = PortraitDock.player(.5), end = PortraitDock.player(1);
+    expect(half.inset / end.inset, closeTo(.88, .03));
+    final row = PortraitDock.row(width, .5);
+    expect(row.width, lessThan(PortraitDock.tabs));
+  });
+
   test('the pieces melt together only while they move', () {
     expect(PortraitDock.melt(0), 0);
     expect(PortraitDock.melt(1), closeTo(0, .001));

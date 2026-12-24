@@ -28,6 +28,7 @@ class SpringCurve extends Curve {
 
   static final grow = SpringCurve(UiSpring.grow);
   static final shrink = SpringCurve(UiSpring.shrink);
+  static final lower = SpringCurve(UiSpring.lower);
   static final sheet = SpringCurve(UiSpring.sheet);
 
   late final Duration time = _settles();

@@ -127,7 +127,8 @@ The bar follows the one iPhone apps get from the system: a capsule with Home, Li
 | Selected tab | 83.7 × 54 for Home, four points inside the capsule. A tab with a longer label is wider | |
 
 - `PortraitDock` (`lib/reader/portrait_dock.dart`) holds the places. `TabRow` (`lib/ui/phone_tab_places.dart`) divides the capsule between the tabs by the width of their labels, and neighbours overlap to fit, as on iOS 27.2. Change numbers there, not in a widget.
-- `PhoneTabs` (`lib/ui/phone_tabs.dart`) draws the tabs and Search. The selection slides on a spring and stretches with its speed. Sliding a finger along the tabs carries a clear lens, and lifting the finger opens the tab under it.
+- `PhoneTabs` (`lib/ui/phone_tabs.dart`) draws the tabs and Search. The selection slides on a spring and stretches with its speed. A touch lifts a clear lens over the tab under the finger at once. Sliding carries it along, and lifting the finger opens the tab under it.
+- Glass under a finger swells by 16 points on its longest side, with everything on it, and leans a little toward a finger that moves away. `GlassPress` holds the measurements from iOS 27.2 and `GlassHold` runs the springs. Pieces taller than 64 points, such as menus, stay as they are. Reduce Motion turns it off.
 - `ScrollingPhoneBar` (`lib/reader/phone_bar.dart`) folds the bar while the page scrolls down. One spring moves all three pieces, and turning back mid-way starts from where they are, at the speed they have.
 - On a chat, the Search circle grows into the message box and the tabs tuck into a 50 point circle, on the same glass.
 - With Reduce Motion the pieces change places at once. The labels keep their size at large text, as the system's do, and the page's text grows around them.
@@ -152,12 +153,13 @@ The kit's numbers live in `lib/ui/tokens.dart`. Colors live in `lib/ui/tones.dar
 
 | Spring | Moves |
 | --- | --- |
-| `fold` | The bar as it folds and unfolds |
+| `fold` | The bar as it folds and unfolds. `PortraitDock` lets the widths run ahead of the way down, as on iOS 27.2 |
 | `slide` | The chosen tab |
 | `press`, `follow` | A tab under a finger |
+| `touch`, `release` | Glass swelling under a finger, and letting go |
 | `turn` | The message box changing shape |
-| `grow` | A menu opening, with a slight bounce |
-| `shrink` | A menu or a sheet closing, faster and without a bounce |
+| `grow`, `shrink` | A menu growing out of its button and going back, as on iOS 27.2 |
+| `lower` | A sheet closing, without a bounce |
 | `sheet` | A sheet opening |
 
 - `SpringCurve` turns a spring into a curve with its own length, for a route or an animation that takes a curve.

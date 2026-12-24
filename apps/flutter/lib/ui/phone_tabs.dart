@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/glass_press.dart';
+import 'glass_hold.dart';
 import 'glass_layer.dart' show GlassBend;
 import 'glass_look.dart';
 import 'glass_pane.dart';
@@ -77,6 +79,7 @@ class _PhoneTabsState extends State<PhoneTabs>
   bool dragging = false;
   List<double> _labels = const [0];
   final under = ValueNotifier<double?>(null);
+  late final _barHold = GlassHold(this), _searchHold = GlassHold(this);
   GroundView? _view;
   Rect? _chosen;
   Duration? _seen;
@@ -104,6 +107,8 @@ class _PhoneTabsState extends State<PhoneTabs>
     place.dispose();
     shown.dispose();
     held.dispose();
+    _barHold.dispose();
+    _searchHold.dispose();
     _view?.remove(this);
     under.dispose();
     super.dispose();
@@ -154,14 +159,33 @@ class _PhoneTabsState extends State<PhoneTabs>
     return _tabs(width).indexAt(logical);
   }
 
+  void _touch(PointerDownEvent event, double width) {
+    if (widget.chosen < 0 || pointer != null) return;
+    pointer = event.pointer;
+    crossed = _at(event.localPosition.dx, width).round();
+    held.spring(1, UiSpring.touch, still: still);
+    place.spring(crossed.toDouble(), UiSpring.press, still: still);
+  }
+
+  void _lift(PointerEvent event) {
+    if (event.pointer != pointer) return;
+    pointer = null;
+    if (dragging) return;
+    held.spring(0, UiSpring.slide, still: still);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || dragging || pointer != null || widget.chosen < 0) return;
+      if (crossed == widget.chosen) return;
+      place.spring(widget.chosen.toDouble(), UiSpring.slide, still: still);
+    });
+  }
+
   void _begin(DragStartDetails event, double width) {
     if (widget.chosen < 0) return;
     dragging = true;
-    crossed = widget.chosen;
-    held.spring(1, UiSpring.press, still: still);
+    held.spring(1, UiSpring.touch, still: still);
     place.spring(
       _at(event.localPosition.dx, width),
-      UiSpring.press,
+      UiSpring.follow,
       still: still,
     );
   }
@@ -209,6 +233,8 @@ class _PhoneTabsState extends State<PhoneTabs>
             held,
             fold?.motion,
             GlassBend.ready,
+            _barHold.motion,
+            _searchHold.motion,
           ]),
           builder: (context, _) => _bar(
             context,
@@ -247,18 +273,24 @@ class _PhoneTabsState extends State<PhoneTabs>
               shapes: (size) => [
                 if (places.presence > 0)
                   GlassShape(
-                    _directed(row, size.width),
-                    row.height / 2,
+                    _barHold.place(_directed(row, size.width)),
+                    _barHold.place(row).shortestSide / 2,
                     presence: places.presence,
                   ),
                 if (look != null)
-                  GlassShape(_directed(look, size.width), look.height / 2),
+                  GlassShape(
+                    _searchHold.place(_directed(look, size.width)),
+                    _searchHold.place(look).shortestSide / 2,
+                  ),
               ],
               melt: () => places.melt,
               mark: marked
                   ? (size) => GlassShape(
-                      _directed(chosen.shift(row.topLeft), size.width),
-                      chosen.height / 2,
+                      _barHold.carry(
+                        _directed(row, size.width),
+                        _directed(chosen.shift(row.topLeft), size.width),
+                      ),
+                      _barHold.carry(row, chosen.shift(row.topLeft)).height / 2,
                       presence: strength * places.presence,
                     )
                   : null,
@@ -274,22 +306,27 @@ class _PhoneTabsState extends State<PhoneTabs>
             child: Opacity(
               opacity: places.presence,
               child: Groundless(
-                child: Builder(
-                  builder: (context) {
-                    final tabs = _row(
-                      context,
-                      row.size,
-                      places.full,
-                      folded,
-                      start,
-                    );
-                    return folded == 0
-                        ? tabs
-                        : ClipRRect(
-                            borderRadius: BorderRadius.circular(row.height / 2),
-                            child: tabs,
-                          );
-                  },
+                child: _holding(
+                  _barHold,
+                  Builder(
+                    builder: (context) {
+                      final tabs = _row(
+                        context,
+                        row.size,
+                        places.full,
+                        folded,
+                        start,
+                      );
+                      return folded == 0
+                          ? tabs
+                          : ClipRRect(
+                              borderRadius: BorderRadius.circular(
+                                row.height / 2,
+                              ),
+                              child: tabs,
+                            );
+                    },
+                  ),
                 ),
               ),
             ),
@@ -302,31 +339,44 @@ class _PhoneTabsState extends State<PhoneTabs>
             height: look.height,
             child: Semantics(
               selected: search.selected,
-              child: Press(
-                search.title,
-                search.open,
-                Groundless(
-                  child: Center(
-                    child: Builder(
-                      builder: (context) {
-                        final tone = Tones.of(context);
-                        return NavigationMark(
-                          search.icon,
-                          search.selected ? chosenTabColor(context) : tone.ink,
-                          26 - 2 * folded,
-                        );
-                      },
+              child: _holding(
+                _searchHold,
+                Press(
+                  search.title,
+                  search.open,
+                  Groundless(
+                    child: Center(
+                      child: Builder(
+                        builder: (context) {
+                          final tone = Tones.of(context);
+                          return NavigationMark(
+                            search.icon,
+                            search.selected
+                                ? chosenTabColor(context)
+                                : tone.ink,
+                            26 - 2 * folded,
+                          );
+                        },
+                      ),
                     ),
                   ),
+                  grow: false,
+                  pointerFeedback: false,
                 ),
-                grow: false,
-                pointerFeedback: false,
               ),
             ),
           ),
       ],
     );
   }
+
+  Widget _holding(GlassHold hold, Widget child) => Listener(
+    onPointerDown: (event) => hold.press(event, still: still),
+    onPointerMove: (event) => hold.move(event, still: still),
+    onPointerUp: hold.release,
+    onPointerCancel: hold.release,
+    child: GlassCarry(hold, child: child),
+  );
 
   bool _shaded(BuildContext context) =>
       GlassLook.of(context).bends && GlassBend.ready.value != null;
@@ -351,8 +401,8 @@ class _PhoneTabsState extends State<PhoneTabs>
         middle + (size.height / 2 - middle) * folded,
         size.height / 2,
       ),
-      width: wide * (1 + stretch) + 14 * lens,
-      height: (size.height - 8) * (1 - stretch * .34) + 14 * lens,
+      width: wide * (1 + stretch) + GlassPress.swell * lens,
+      height: (size.height - 8) * (1 - stretch * .34) + GlassPress.swell * lens,
     );
   }
 
@@ -491,22 +541,27 @@ class _PhoneTabsState extends State<PhoneTabs>
               ),
             ),
           ),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
-          dragStartBehavior: DragStartBehavior.down,
-          onHorizontalDragStart: folded > 0
-              ? null
-              : (e) => _begin(e, size.width),
-          onHorizontalDragUpdate: folded > 0
-              ? null
-              : (e) => _drag(e, size.width),
-          onHorizontalDragEnd: (_) => _end(choose: true),
-          onHorizontalDragCancel: _end,
-          child: Stack(
-            fit: StackFit.expand,
-            clipBehavior: Clip.none,
-            children: [for (var i = 0; i < widget.tabs.length; i++) mark(i)],
+        Listener(
+          onPointerDown: folded > 0 ? null : (e) => _touch(e, size.width),
+          onPointerUp: _lift,
+          onPointerCancel: _lift,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            dragStartBehavior: DragStartBehavior.down,
+            onHorizontalDragStart: folded > 0
+                ? null
+                : (e) => _begin(e, size.width),
+            onHorizontalDragUpdate: folded > 0
+                ? null
+                : (e) => _drag(e, size.width),
+            onHorizontalDragEnd: (_) => _end(choose: true),
+            onHorizontalDragCancel: _end,
+            child: Stack(
+              fit: StackFit.expand,
+              clipBehavior: Clip.none,
+              children: [for (var i = 0; i < widget.tabs.length; i++) mark(i)],
+            ),
           ),
         ),
         if (bent != null && lens > .01)
