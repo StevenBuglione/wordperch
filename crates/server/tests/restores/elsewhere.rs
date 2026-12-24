@@ -105,7 +105,7 @@ impl Server {
     }
 }
 
-fn forget_the_last_folder_scan(facts: &mut std::collections::BTreeMap<&'static str, Rows>) {
+fn forget_the_last_folder_scan(facts: &mut BTreeMap<&'static str, Rows>) {
     for row in facts.get_mut("folder libraries").unwrap() {
         let [_, directory, writable, device, scanned_at, failure] = row.as_mut_slice() else {
             panic!("a folder library has six columns");
@@ -121,7 +121,7 @@ fn only_the_last_scan_of_a_folder_library_is_left_out_of_the_comparison() {
         let kept = ["native", directory, "1", "7"].map(|value| Some(value.to_owned()));
         let scan = [scanned, failure].map(|value| value.map(str::to_owned));
         let row: Vec<_> = kept.into_iter().chain(scan).collect();
-        let mut facts = std::collections::BTreeMap::from([("folder libraries", vec![row])]);
+        let mut facts = BTreeMap::from([("folder libraries", vec![row])]);
         forget_the_last_folder_scan(&mut facts);
         facts
     };

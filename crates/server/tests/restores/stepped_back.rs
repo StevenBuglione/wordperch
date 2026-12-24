@@ -9,6 +9,7 @@ const AI: [&str; 4] = [
     "wordperch-codex",
     "wordperch-opencode",
 ];
+const ADDED: [&str; 2] = ["openlibrary", "wordperch-music-files"];
 const MOVED: [&str; 2] = ["s3-storage", "wordperch-kavita"];
 const GUARD: &str = "import pathlib, runpy, sys
 household = runpy.run_path(sys.argv[1])
@@ -102,14 +103,17 @@ fn the_owners_server_upgrades_and_steps_back() {
     let older = PathBuf::from(std::env::var("WORDPERCH_OLDER_SERVER").unwrap());
     let mut lived = Lived::on(older.to_str().unwrap());
     lived.server.until("the books are listed", || lived.books().len() > 2);
+    for id in ADDED {
+        lived.server.adds(id);
+    }
     lived.server.stop();
     lived.server.has_todays_ai();
     lived.server.start();
-    let (books, kept, ai) = (lived.books(), lived.kept(), lived.server.plugins());
-    println!("before: {ai:?}");
+    let (books, kept, used) = (lived.books(), lived.kept(), lived.server.plugins());
+    println!("before: {used:?}");
     assert!(
-        ai.len() == 4 && ai.iter().all(|plugin| plugin.ends_with("ACTIVE")),
-        "{ai:?}"
+        used.len() == AI.len() + ADDED.len() && used.iter().all(|plugin| plugin.ends_with("ACTIVE")),
+        "{used:?}"
     );
     lived.still_works(&books[0]);
     lived.server.stop();
@@ -119,8 +123,8 @@ fn the_owners_server_upgrades_and_steps_back() {
     lived.server.start();
     let after = lived.server.plugins();
     println!("after: {after:?}");
-    assert!(ai.iter().all(|plugin| after.contains(plugin)), "{after:?}");
-    assert_eq!(after.len(), 6);
+    assert!(used.iter().all(|plugin| after.contains(plugin)), "{after:?}");
+    assert_eq!(after.len(), used.len() + MOVED.len());
     assert_eq!(
         MOVED.map(|id| lived.server.plugin(id)["state"].clone()),
         ["INSTALLED"; 2]
@@ -154,6 +158,6 @@ fn the_owners_server_upgrades_and_steps_back() {
     println!("the earlier build: {:?}", lived.server.plugins());
     assert_eq!((lived.books(), lived.kept()), (books.clone(), kept));
     let running = lived.server.plugins();
-    assert!(ai.iter().all(|plugin| running.contains(plugin)), "{running:?}");
+    assert!(used.iter().all(|plugin| running.contains(plugin)), "{running:?}");
     lived.still_works(&books[2]);
 }
