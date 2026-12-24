@@ -47,8 +47,9 @@ class FallbackParts extends StatelessWidget {
     if (parts.contains('q')) {
       return ClipRSuperellipse(borderRadius: round, child: frost);
     }
-    if (parts.contains('r'))
+    if (parts.contains('r')) {
       return ClipRRect(borderRadius: round, child: frost);
+    }
     return null;
   }
 }

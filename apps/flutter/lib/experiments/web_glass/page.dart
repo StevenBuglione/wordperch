@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -197,7 +196,7 @@ class _WebGlassPageState extends State<WebGlassPage>
               ),
               _glass(
                 (size) => [
-                  GlassShape(const Rect.fromLTWH(16, 59, 44, 44), 22),
+                  const GlassShape(Rect.fromLTWH(16, 59, 44, 44), 22),
                   GlassShape(Rect.fromLTWH(size.width - 60, 59, 44, 44), 22),
                 ],
               ),
@@ -264,7 +263,6 @@ class _WebGlassPageState extends State<WebGlassPage>
                 width: wide,
                 height: wide * 1.5,
                 fit: BoxFit.cover,
-                filterQuality: FilterQuality.medium,
               ),
       ),
       const SizedBox(height: 8),
