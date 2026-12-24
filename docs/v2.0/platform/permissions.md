@@ -136,3 +136,7 @@ Measured on December 23, 2026 with `cedar-policy` 4.16.0, without its default fe
 | A remembered answer | 0.06 µs |
 | Server binary, stripped `gate` profile | 89.8 MB, 4.4 MB more than without Cedar |
 | Added packages | 43, all under licences `deny.toml` already allowed |
+
+The whole branch, with its one check on every request, runs 0.47% more instructions per request than the version before it: 1,734,384 against 1,726,310. These are the medians of 16 runs of each, taken in turn on one machine with `tests/integration/conformance.py --replay 40`. Runs of the same version differ by up to 1.6%, so compare medians and never single runs.
+
+Three things keep it there. The permission an address needs is found in one walk of the address, not by comparing it with every operation. One statement finds a reader's session and library. One read answers everything about a library when it opens.
