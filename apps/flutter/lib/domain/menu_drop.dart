@@ -64,6 +64,7 @@ class MenuDrop {
 
   static const corner = 31.0;
   static const keeps = 33.0, turns = 40.0, dips = 3.93;
+  static const ahead = 17.0;
 
   static const opens = MenuDrop(
     time: Duration(milliseconds: 480),
@@ -224,14 +225,24 @@ class MenuDrop {
   static double _share(double now, double from, double to, double usual) =>
       (to - from).abs() < 1 ? usual : (now - from) / (to - from);
 
+  double _when(double shown) =>
+      (towardMenu ? shown : 1 - shown).clamp(0.0, 1.0) * time.inMilliseconds;
+
+  bool writes(double shown) {
+    final now = _when(shown);
+    return [
+      now,
+      now + ahead,
+    ].any((when) => _of(words, when, (step) => step.strength) > 0);
+  }
+
   DropPose at(
     double shown, {
     required Rect button,
     required Rect menu,
     required bool joined,
   }) {
-    final when =
-        (towardMenu ? shown : 1 - shown).clamp(0.0, 1.0) * time.inMilliseconds;
+    final when = _when(shown);
     double lay(double Function(DropLay) read) => _of(lays, when, read);
     double tip(double Function(DropTip) read) => _of(tips, when, read);
     final bend = _of(bends, when, (step) => step);

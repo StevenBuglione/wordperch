@@ -138,4 +138,16 @@ void main() {
   test('a menu with no glass button of its own has no tip', () {
     expect(pose(MenuDrop.closes, 200, joined: false).tip, isNull);
   });
+
+  test(
+    'words are written from a frame before they show until they are gone',
+    () {
+      bool opening(double ms) => MenuDrop.opens.writes(ms / 480);
+      bool closing(double ms) => MenuDrop.closes.writes(1 - ms / 500);
+      expect([0.0, 17.0, 33.0].map(opening), everyElement(isFalse));
+      expect([34.0, 50.0, 200.0, 480.0].map(opening), everyElement(isTrue));
+      expect([0.0, 50.0, 99.0].map(closing), everyElement(isTrue));
+      expect([101.0, 300.0, 500.0].map(closing), everyElement(isFalse));
+    },
+  );
 }

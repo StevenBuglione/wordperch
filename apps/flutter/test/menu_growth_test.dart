@@ -84,6 +84,34 @@ void main() {
     });
   });
 
+  testWidgets('the words are copied only while they can be seen', (
+    tester,
+  ) async {
+    await menu(tester, (tour, glass, taps) async {
+      final sheet = tester
+          .widget<SnapshotWidget>(
+            find.descendant(
+              of: find.byType(GrowingGlass),
+              matching: find.byType(SnapshotWidget),
+            ),
+          )
+          .controller;
+      expect(sheet.allowSnapshotting, isFalse);
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(sheet.allowSnapshotting, isFalse);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(sheet.allowSnapshotting, isTrue);
+      await tour.settle();
+      expect(sheet.allowSnapshotting, isFalse);
+      await tester.tapAt(const Offset(40, 700));
+      await tester.pump();
+      expect(sheet.allowSnapshotting, isTrue);
+      await tester.pump(const Duration(milliseconds: 470));
+      expect(sheet.allowSnapshotting, isFalse);
+      expect(find.byType(GrowingGlass), findsOneWidget);
+    });
+  });
+
   testWidgets('a button turns into its menu and comes back', (tester) async {
     await menu(tester, (tour, glass, taps) async {
       final button = glass();

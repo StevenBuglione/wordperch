@@ -80,6 +80,8 @@ class DropInkPainter extends SnapshotPainter {
     required this.motion,
     required this.pose,
     required this.icon,
+    required this.ratio,
+    required this.moves,
   }) {
     motion.addListener(notifyListeners);
     dropInk
@@ -89,6 +91,8 @@ class DropInkPainter extends SnapshotPainter {
   final Listenable motion;
   final PoseOf pose;
   final ui.Image? Function(double ratio) icon;
+  final ValueGetter<double> ratio;
+  final ValueGetter<bool> moves;
   ui.FragmentShader? _words, _icon;
 
   @override
@@ -106,7 +110,16 @@ class DropInkPainter extends SnapshotPainter {
     Offset offset,
     Size size,
     PaintingContextCallback painter,
-  ) => painter(context, offset);
+  ) {
+    if (!moves()) return painter(context, offset);
+    final now = pose(size);
+    if (now.words.strength > 0) painter(context, offset);
+    final canvas = context.canvas
+      ..save()
+      ..translate(offset.dx, offset.dy);
+    _button(canvas, now, ratio());
+    canvas.restore();
+  }
 
   @override
   void paintSnapshot(
@@ -121,7 +134,6 @@ class DropInkPainter extends SnapshotPainter {
     final canvas = context.canvas
       ..save()
       ..translate(offset.dx, offset.dy);
-    final program = dropInk.value;
     _face(
       canvas,
       now,
@@ -129,22 +141,25 @@ class DropInkPainter extends SnapshotPainter {
       image,
       size,
       pixelRatio,
-      _words ??= program?.fragmentShader(),
+      _words ??= dropInk.value?.fragmentShader(),
     );
-    if (now.icon.strength > 0) {
-      if (icon(pixelRatio) case final drawn?) {
-        _face(
-          canvas,
-          now,
-          now.icon,
-          drawn,
-          Size(drawn.width / pixelRatio, drawn.height / pixelRatio),
-          pixelRatio,
-          _icon ??= program?.fragmentShader(),
-        );
-      }
-    }
+    _button(canvas, now, pixelRatio);
     canvas.restore();
+  }
+
+  void _button(Canvas canvas, DropPose now, double ratio) {
+    if (now.icon.strength <= 0) return;
+    if (icon(ratio) case final drawn?) {
+      _face(
+        canvas,
+        now,
+        now.icon,
+        drawn,
+        Size(drawn.width / ratio, drawn.height / ratio),
+        ratio,
+        _icon ??= dropInk.value?.fragmentShader(),
+      );
+    }
   }
 
   void _face(

@@ -111,14 +111,22 @@ class _GrowingMenuState extends State<GrowingMenu> {
   late DropInkPainter _ink = _inkFor(widget.animation);
   ui.Image? _icon;
   bool _closes = false, _still = false, _solid = false;
+  double _ratio = 1;
 
-  DropInkPainter _inkFor(Animation<double> animation) =>
-      DropInkPainter(motion: animation, pose: _pose, icon: _drawn);
+  DropInkPainter _inkFor(Animation<double> animation) => DropInkPainter(
+    motion: animation,
+    pose: _pose,
+    icon: _drawn,
+    ratio: () => _ratio,
+    moves: () => _moves,
+  );
 
   @override
   void initState() {
     super.initState();
-    widget.animation.addStatusListener(_turned);
+    widget.animation
+      ..addStatusListener(_turned)
+      ..addListener(_copy);
     _turned(widget.animation.status);
   }
 
@@ -127,15 +135,20 @@ class _GrowingMenuState extends State<GrowingMenu> {
     super.didChangeDependencies();
     _still = MediaQuery.disableAnimationsOf(context);
     _solid = AccessScope.opaque(context);
-    _sheet.allowSnapshotting = _moves;
+    _ratio = MediaQuery.devicePixelRatioOf(context);
+    _copy();
   }
 
   @override
   void didUpdateWidget(GrowingMenu old) {
     super.didUpdateWidget(old);
     if (old.animation == widget.animation) return;
-    old.animation.removeStatusListener(_turned);
-    widget.animation.addStatusListener(_turned);
+    old.animation
+      ..removeStatusListener(_turned)
+      ..removeListener(_copy);
+    widget.animation
+      ..addStatusListener(_turned)
+      ..addListener(_copy);
     final before = _ink;
     _ink = _inkFor(widget.animation);
     WidgetsBinding.instance.addPostFrameCallback((_) => before.dispose());
@@ -144,7 +157,9 @@ class _GrowingMenuState extends State<GrowingMenu> {
 
   @override
   void dispose() {
-    widget.animation.removeStatusListener(_turned);
+    widget.animation
+      ..removeStatusListener(_turned)
+      ..removeListener(_copy);
     _ink.dispose();
     _sheet.dispose();
     _icon?.dispose();
@@ -152,6 +167,9 @@ class _GrowingMenuState extends State<GrowingMenu> {
   }
 
   bool get _moves => !_still && widget.animation.isAnimating;
+
+  void _copy() =>
+      _sheet.allowSnapshotting = _moves && _drop.writes(widget.animation.value);
 
   void _turned(AnimationStatus status) {
     switch (status) {
@@ -163,7 +181,7 @@ class _GrowingMenuState extends State<GrowingMenu> {
     }
     _icon?.dispose();
     _icon = null;
-    _sheet.allowSnapshotting = _moves;
+    _copy();
   }
 
   ui.Image? _drawn(double ratio) => _icon ??= widget.source?.face(ratio);
@@ -186,9 +204,10 @@ class _GrowingMenuState extends State<GrowingMenu> {
 
   bool get _joins => !_solid && GlassBend.ready.value != null;
 
+  MenuDrop get _drop => _closes && _joins ? MenuDrop.closes : MenuDrop.opens;
+
   DropPose _pose(Size size) {
-    final back = _closes && _joins;
-    return (back ? MenuDrop.closes : MenuDrop.opens).at(
+    return _drop.at(
       _still ? 1 : widget.animation.value,
       button: _button(size),
       menu: Offset.zero & size,
