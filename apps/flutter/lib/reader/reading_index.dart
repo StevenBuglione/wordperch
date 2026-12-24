@@ -8,6 +8,7 @@ import '../ui/reader_segments.dart';
 import '../ui/reader_sheet.dart';
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
+import 'page_toned.dart';
 import 'place_store.dart';
 import 'plugins/views.dart';
 import 'reading_session.dart';
@@ -26,7 +27,10 @@ Future<(int, int)?> showReadingIndex(
     maxWidth: displayOf(context).portraitTablet ? 650 : 760,
   ),
 
-  builder: (_) => ReadingIndex(r, places, offline: offline, saved: saved),
+  builder: (_) => PageToned(
+    r,
+    child: ReadingIndex(r, places, offline: offline, saved: saved),
+  ),
 );
 
 class ReadingIndex extends StatefulWidget {
