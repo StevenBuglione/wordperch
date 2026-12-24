@@ -8,7 +8,9 @@ use common::{Lab, fixture};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 use wordperch_plugins_api::host::Host;
-use wordperch_sources_api::records::{BookQuery, FactValue, Identifier, KnownWork, Level, PersonQuery, Question};
+use wordperch_sources_api::records::{
+    BookQuery, FactValue, Identifier, KnownWork, Level, PersonLookup, PersonQuery, Question,
+};
 use wordperch_sources_api::source::{Answer, Source};
 use wordperch_store::Sqlite;
 
@@ -105,9 +107,13 @@ async fn running(lab: &Lab, origin: &Origin) -> Arc<dyn Source> {
 }
 
 fn person(value: &str) -> Question {
-    Question::ReadPerson(Identifier {
-        kind: "lab".to_owned(),
-        value: value.to_owned(),
+    Question::ReadPerson(PersonLookup {
+        identifier: Identifier {
+            kind: "lab".to_owned(),
+            value: value.to_owned(),
+        },
+        languages: vec!["es".to_owned()],
+        otherwise: Some("en".to_owned()),
     })
 }
 
@@ -137,7 +143,11 @@ async fn a_person_comes_through_as_plain_text_with_only_what_the_plugin_said_it_
             identifiers: Vec::new(),
         }],
     });
-    for (question, path) in [(person("ann"), "/people/ann"), (find, "/find/people/Ann%20Reed")] {
+    let asked = [
+        (person("ann"), "/people/ann", vec!["es", "en"]),
+        (find, "/find/people/Ann%20Reed", vec!["en"]),
+    ];
+    for (question, path, languages) in asked {
         let answered = source.people(&question, PLENTY).await;
         assert_eq!(answered.requests, 1);
         let Answer::Found(people) = answered.answer else {
@@ -148,7 +158,13 @@ async fn a_person_comes_through_as_plain_text_with_only_what_the_plugin_said_it_
         assert_eq!(ann.names, ["Ann Reed"]);
         assert_eq!(ann.sort_name, None);
         assert_eq!(ann.years(), (Some(1901), None));
-        let biography = ann.biography.as_ref().expect("a biography");
+        let given: Vec<&str> = ann
+            .biographies
+            .iter()
+            .filter_map(|one| one.language.as_deref())
+            .collect();
+        assert_eq!(given, languages);
+        let biography = ann.biographies.first().expect("a biography");
         assert_eq!(biography.credit.creator.as_deref(), Some("A painter"));
         assert_eq!(biography.credit.link.as_deref(), Some("https://lab.example/page"));
         assert!(biography.text.starts_with("Ann Reed wrote."), "{}", biography.text);

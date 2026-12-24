@@ -13,6 +13,7 @@ use crate::api::signed_in::tests::{From, House, ORIGIN, Reply};
 mod keeping;
 mod seeing;
 mod sending;
+mod syncing;
 
 const PATH: &str = "me/added-books";
 
@@ -43,7 +44,10 @@ fn lantern() -> Vec<u8> {
 
 impl Home {
     async fn new() -> Self {
-        let house = House::new();
+        Self::of(House::new()).await
+    }
+
+    async fn of(house: House) -> Self {
         let ada = house.enroll("ada", From::OldApp).await;
         let bea = house.enroll("bea", From::OldApp).await;
         let carl = house.enroll("carl", From::OldApp).await;

@@ -193,10 +193,10 @@ class NameRow extends StatelessWidget {
           Expanded(
             child: text(
               name,
-              (written ? PhoneText.lead : PhoneText.body).size,
-              book: written,
+              PhoneText.body.size,
+              weight: written ? FontWeight.w600 : null,
               lines: giantText(context) ? 3 : 1,
-              tracking: written ? -.2 : -.35,
+              tracking: -.35,
             ),
           ),
           if (!largeText(context))

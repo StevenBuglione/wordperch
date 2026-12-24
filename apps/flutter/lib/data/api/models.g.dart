@@ -3261,6 +3261,26 @@ final class AiPart {
   };
 }
 
+final class AiPlanUse {
+  const AiPlanUse({
+    required this.used,
+    this.resetsAt,
+  });
+
+  factory AiPlanUse.fromJson(Json json) => AiPlanUse(
+    used: switch (json['used']) { final v? => (v as num).toInt(), _ => throw const FormatException('used') },
+    resetsAt: switch (json['resetsAt']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final int used;
+  final int? resetsAt;
+
+  Json toJson() => {
+    'used': used,
+    if (resetsAt != null) 'resetsAt': resetsAt!,
+  };
+}
+
 enum AiQuestionState {
   waiting('waiting'),
   given('given'),
@@ -4078,6 +4098,7 @@ final class AiTaskProvider {
     this.model,
     this.via,
     this.free = false,
+    this.plan,
   });
 
   factory AiTaskProvider.fromJson(Json json) => AiTaskProvider(
@@ -4088,6 +4109,7 @@ final class AiTaskProvider {
     model: switch (json['model']) { null => null, final v => v as String },
     via: switch (json['via']) { null => null, final v => v as String },
     free: switch (json['free']) { null => false, final v => v as bool },
+    plan: switch (json['plan']) { null => null, final v => AiPlanUse.fromJson(v as Json) },
   );
 
   final String id;
@@ -4097,6 +4119,7 @@ final class AiTaskProvider {
   final String? model;
   final String? via;
   final bool free;
+  final AiPlanUse? plan;
 
   Json toJson() => {
     'id': id,
@@ -4106,6 +4129,7 @@ final class AiTaskProvider {
     if (model != null) 'model': model!,
     if (via != null) 'via': via!,
     'free': free,
+    if (plan != null) 'plan': plan!.toJson(),
   };
 }
 
@@ -6394,6 +6418,7 @@ final class BookJournal {
     required this.scraps,
     required this.scrapCount,
     this.next,
+    this.canMakeOnePage,
   });
 
   factory BookJournal.fromJson(Json json) => BookJournal(
@@ -6405,6 +6430,7 @@ final class BookJournal {
     scraps: switch (json['scraps']) { final v? => [for (final e in v as List) NoteScrap.fromJson(e as Json)], _ => throw const FormatException('scraps') },
     scrapCount: switch (json['scrapCount']) { final v? => (v as num).toInt(), _ => throw const FormatException('scrapCount') },
     next: switch (json['next']) { null => null, final v => v as String },
+    canMakeOnePage: switch (json['canMakeOnePage']) { null => null, final v => v as bool },
   );
 
   final String book;
@@ -6415,6 +6441,7 @@ final class BookJournal {
   final List<NoteScrap> scraps;
   final int scrapCount;
   final String? next;
+  final bool? canMakeOnePage;
 
   Json toJson() => {
     'book': book,
@@ -6425,6 +6452,7 @@ final class BookJournal {
     'scraps': [for (final e in scraps) e.toJson()],
     'scrapCount': scrapCount,
     if (next != null) 'next': next!,
+    if (canMakeOnePage != null) 'canMakeOnePage': canMakeOnePage!,
   };
 }
 
@@ -10794,6 +10822,7 @@ final class IntelligencePreferences {
     this.openRouterFreeModel,
     this.openRouterFreeAcceptedAt,
     this.chatFavorites,
+    this.keepNotes = true,
   });
 
   factory IntelligencePreferences.fromJson(Json json) => IntelligencePreferences(
@@ -10806,6 +10835,7 @@ final class IntelligencePreferences {
     openRouterFreeModel: switch (json['openRouterFreeModel']) { null => null, final v => v as String },
     openRouterFreeAcceptedAt: switch (json['openRouterFreeAcceptedAt']) { null => null, final v => (v as num).toInt() },
     chatFavorites: switch (json['chatFavorites']) { null => null, final v => [for (final e in v as List) AiModelChoice.fromJson(e as Json)] },
+    keepNotes: switch (json['keepNotes']) { null => true, final v => v as bool },
   );
 
   final String? defaultModel;
@@ -10817,6 +10847,7 @@ final class IntelligencePreferences {
   final String? openRouterFreeModel;
   final int? openRouterFreeAcceptedAt;
   final List<AiModelChoice>? chatFavorites;
+  final bool keepNotes;
 
   Json toJson() => {
     if (defaultModel != null) 'defaultModel': defaultModel!,
@@ -10828,6 +10859,7 @@ final class IntelligencePreferences {
     if (openRouterFreeModel != null) 'openRouterFreeModel': openRouterFreeModel!,
     if (openRouterFreeAcceptedAt != null) 'openRouterFreeAcceptedAt': openRouterFreeAcceptedAt!,
     if (chatFavorites != null) 'chatFavorites': [for (final e in chatFavorites!) e.toJson()],
+    'keepNotes': keepNotes,
   };
 }
 
@@ -12666,6 +12698,30 @@ final class NewPasswordRequest {
   };
 }
 
+final class NewerNoteRule {
+  const NewerNoteRule({
+    required this.rule,
+    required this.words,
+    this.onlyIn,
+  });
+
+  factory NewerNoteRule.fromJson(Json json) => NewerNoteRule(
+    rule: switch (json['rule']) { final v? => v as String, _ => throw const FormatException('rule') },
+    words: switch (json['words']) { final v? => v as String, _ => throw const FormatException('words') },
+    onlyIn: switch (json['onlyIn']) { null => null, final v => v as String },
+  );
+
+  final String rule;
+  final String words;
+  final String? onlyIn;
+
+  Json toJson() => {
+    'rule': rule,
+    'words': words,
+    if (onlyIn != null) 'onlyIn': onlyIn!,
+  };
+}
+
 final class NextIssue {
   const NextIssue({
     required this.book,
@@ -12979,6 +13035,7 @@ final class NotePage {
     required this.blocks,
     required this.links,
     required this.linkedFrom,
+    this.shownAs,
   });
 
   factory NotePage.fromJson(Json json) => NotePage(
@@ -12986,18 +13043,21 @@ final class NotePage {
     blocks: switch (json['blocks']) { final v? => [for (final e in v as List) NoteBlock.fromJson(e as Json)], _ => throw const FormatException('blocks') },
     links: switch (json['links']) { final v? => [for (final e in v as List) NotePageLink.fromJson(e as Json)], _ => throw const FormatException('links') },
     linkedFrom: switch (json['linkedFrom']) { final v? => [for (final e in v as List) NotePageLink.fromJson(e as Json)], _ => throw const FormatException('linkedFrom') },
+    shownAs: switch (json['shownAs']) { null => null, final v => v as String },
   );
 
   final NotePageCard page;
   final List<NoteBlock> blocks;
   final List<NotePageLink> links;
   final List<NotePageLink> linkedFrom;
+  final String? shownAs;
 
   Json toJson() => {
     'page': page.toJson(),
     'blocks': [for (final e in blocks) e.toJson()],
     'links': [for (final e in links) e.toJson()],
     'linkedFrom': [for (final e in linkedFrom) e.toJson()],
+    if (shownAs != null) 'shownAs': shownAs!,
   };
 }
 
@@ -13610,6 +13670,66 @@ final class NoteRevisions {
   };
 }
 
+final class NoteRule {
+  const NoteRule({
+    required this.id,
+    required this.words,
+    this.book,
+    this.bookTitle,
+    required this.author,
+    this.setAsideBy,
+  });
+
+  factory NoteRule.fromJson(Json json) => NoteRule(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    words: switch (json['words']) { final v? => v as String, _ => throw const FormatException('words') },
+    book: switch (json['book']) { null => null, final v => v as String },
+    bookTitle: switch (json['bookTitle']) { null => null, final v => v as String },
+    author: switch (json['author']) { final v? => NoteAuthor.fromJson(v), _ => throw const FormatException('author') },
+    setAsideBy: switch (json['setAsideBy']) { null => null, final v => NewerNoteRule.fromJson(v as Json) },
+  );
+
+  final String id;
+  final String words;
+  final String? book;
+  final String? bookTitle;
+  final NoteAuthor author;
+  final NewerNoteRule? setAsideBy;
+
+  Json toJson() => {
+    'id': id,
+    'words': words,
+    if (book != null) 'book': book!,
+    if (bookTitle != null) 'bookTitle': bookTitle!,
+    'author': author.toJson(),
+    if (setAsideBy != null) 'setAsideBy': setAsideBy!.toJson(),
+  };
+}
+
+final class NoteRuleInput {
+  const NoteRuleInput({
+    this.id,
+    required this.words,
+    this.book,
+  });
+
+  factory NoteRuleInput.fromJson(Json json) => NoteRuleInput(
+    id: switch (json['id']) { null => null, final v => v as String },
+    words: switch (json['words']) { final v? => v as String, _ => throw const FormatException('words') },
+    book: switch (json['book']) { null => null, final v => v as String },
+  );
+
+  final String? id;
+  final String words;
+  final String? book;
+
+  Json toJson() => {
+    if (id != null) 'id': id!,
+    'words': words,
+    if (book != null) 'book': book!,
+  };
+}
+
 final class NoteScrap {
   const NoteScrap({
     required this.id,
@@ -13902,6 +14022,90 @@ final class NoteSuggestions {
   };
 }
 
+final class NoteTrial {
+  const NoteTrial({
+    required this.id,
+    required this.page,
+    this.rule,
+    this.layout,
+    required this.blocks,
+    required this.changes,
+  });
+
+  factory NoteTrial.fromJson(Json json) => NoteTrial(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    page: switch (json['page']) { final v? => v as String, _ => throw const FormatException('page') },
+    rule: switch (json['rule']) { null => null, final v => v as String },
+    layout: switch (json['layout']) { null => null, final v => v as String },
+    blocks: switch (json['blocks']) { final v? => [for (final e in v as List) NoteBlock.fromJson(e as Json)], _ => throw const FormatException('blocks') },
+    changes: switch (json['changes']) { final v? => v as bool, _ => throw const FormatException('changes') },
+  );
+
+  final String id;
+  final String page;
+  final String? rule;
+  final String? layout;
+  final List<NoteBlock> blocks;
+  final bool changes;
+
+  Json toJson() => {
+    'id': id,
+    'page': page,
+    if (rule != null) 'rule': rule!,
+    if (layout != null) 'layout': layout!,
+    'blocks': [for (final e in blocks) e.toJson()],
+    'changes': changes,
+  };
+}
+
+final class NoteTrialKept {
+  const NoteTrialKept({
+    required this.way,
+    this.change,
+  });
+
+  factory NoteTrialKept.fromJson(Json json) => NoteTrialKept(
+    way: switch (json['way']) { final v? => NotebookWay.fromJson(v as Json), _ => throw const FormatException('way') },
+    change: switch (json['change']) { null => null, final v => v as String },
+  );
+
+  final NotebookWay way;
+  final String? change;
+
+  Json toJson() => {
+    'way': way.toJson(),
+    if (change != null) 'change': change!,
+  };
+}
+
+final class NoteTrialRequest {
+  const NoteTrialRequest({
+    required this.operationId,
+    required this.page,
+    this.rule,
+    this.layout,
+  });
+
+  factory NoteTrialRequest.fromJson(Json json) => NoteTrialRequest(
+    operationId: switch (json['operationId']) { final v? => v as String, _ => throw const FormatException('operationId') },
+    page: switch (json['page']) { final v? => v as String, _ => throw const FormatException('page') },
+    rule: switch (json['rule']) { null => null, final v => v as String },
+    layout: switch (json['layout']) { null => null, final v => v as String },
+  );
+
+  final String operationId;
+  final String page;
+  final String? rule;
+  final String? layout;
+
+  Json toJson() => {
+    'operationId': operationId,
+    'page': page,
+    if (rule != null) 'rule': rule!,
+    if (layout != null) 'layout': layout!,
+  };
+}
+
 final class NotebookBook {
   const NotebookBook({
     required this.book,
@@ -13939,22 +14143,26 @@ final class NotebookHome {
     required this.recent,
     required this.books,
     this.worthKnowing,
+    this.resting,
   });
 
   factory NotebookHome.fromJson(Json json) => NotebookHome(
     recent: switch (json['recent']) { final v? => [for (final e in v as List) NotePageCard.fromJson(e as Json)], _ => throw const FormatException('recent') },
     books: switch (json['books']) { final v? => [for (final e in v as List) NotebookBook.fromJson(e as Json)], _ => throw const FormatException('books') },
     worthKnowing: switch (json['worthKnowing']) { null => null, final v => NotebookInsight.fromJson(v as Json) },
+    resting: switch (json['resting']) { null => null, final v => v as String },
   );
 
   final List<NotePageCard> recent;
   final List<NotebookBook> books;
   final NotebookInsight? worthKnowing;
+  final String? resting;
 
   Json toJson() => {
     'recent': [for (final e in recent) e.toJson()],
     'books': [for (final e in books) e.toJson()],
     if (worthKnowing != null) 'worthKnowing': worthKnowing!.toJson(),
+    if (resting != null) 'resting': resting!,
   };
 }
 
@@ -13963,22 +14171,42 @@ final class NotebookInsight {
     required this.text,
     required this.change,
     required this.page,
+    this.first,
   });
 
   factory NotebookInsight.fromJson(Json json) => NotebookInsight(
     text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
     change: switch (json['change']) { final v? => v as String, _ => throw const FormatException('change') },
     page: switch (json['page']) { final v? => v as String, _ => throw const FormatException('page') },
+    first: switch (json['first']) { null => null, final v => v as bool },
   );
 
   final String text;
   final String change;
   final String page;
+  final bool? first;
 
   Json toJson() => {
     'text': text,
     'change': change,
     'page': page,
+    if (first != null) 'first': first!,
+  };
+}
+
+final class NotebookLayoutInput {
+  const NotebookLayoutInput({
+    required this.layout,
+  });
+
+  factory NotebookLayoutInput.fromJson(Json json) => NotebookLayoutInput(
+    layout: switch (json['layout']) { final v? => v as String, _ => throw const FormatException('layout') },
+  );
+
+  final String layout;
+
+  Json toJson() => {
+    'layout': layout,
   };
 }
 
@@ -14006,6 +14234,42 @@ final class NotebookPage {
   };
 }
 
+final class NotebookWay {
+  const NotebookWay({
+    required this.layout,
+    required this.rules,
+    this.page,
+    this.bookTitle,
+    this.trial,
+    this.canTry,
+  });
+
+  factory NotebookWay.fromJson(Json json) => NotebookWay(
+    layout: switch (json['layout']) { final v? => v as String, _ => throw const FormatException('layout') },
+    rules: switch (json['rules']) { final v? => [for (final e in v as List) NoteRule.fromJson(e as Json)], _ => throw const FormatException('rules') },
+    page: switch (json['page']) { null => null, final v => NotePage.fromJson(v as Json) },
+    bookTitle: switch (json['bookTitle']) { null => null, final v => v as String },
+    trial: switch (json['trial']) { null => null, final v => NoteTrial.fromJson(v as Json) },
+    canTry: switch (json['canTry']) { null => null, final v => v as bool },
+  );
+
+  final String layout;
+  final List<NoteRule> rules;
+  final NotePage? page;
+  final String? bookTitle;
+  final NoteTrial? trial;
+  final bool? canTry;
+
+  Json toJson() => {
+    'layout': layout,
+    'rules': [for (final e in rules) e.toJson()],
+    if (page != null) 'page': page!.toJson(),
+    if (bookTitle != null) 'bookTitle': bookTitle!,
+    if (trial != null) 'trial': trial!.toJson(),
+    if (canTry != null) 'canTry': canTry!,
+  };
+}
+
 final class OidcMethod {
   const OidcMethod({
     required this.name_,
@@ -14019,6 +14283,22 @@ final class OidcMethod {
 
   Json toJson() => {
     'name': name_,
+  };
+}
+
+final class OnePageRequest {
+  const OnePageRequest({
+    required this.operationId,
+  });
+
+  factory OnePageRequest.fromJson(Json json) => OnePageRequest(
+    operationId: switch (json['operationId']) { final v? => v as String, _ => throw const FormatException('operationId') },
+  );
+
+  final String operationId;
+
+  Json toJson() => {
+    'operationId': operationId,
   };
 }
 

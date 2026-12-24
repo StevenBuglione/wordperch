@@ -90,6 +90,7 @@ class CollectionPage extends StatefulWidget {
 
 class _CollectionPage extends State<CollectionPage> {
   late Future<CollectionDetail> request;
+  String? language;
   bool get series => widget.type == GroupType.series;
   final filter = TextEditingController();
   final filterFocus = FocusNode();
@@ -106,12 +107,20 @@ class _CollectionPage extends State<CollectionPage> {
   @override
   void initState() {
     super.initState();
-    request = fetch();
     widget.session.addListener(refresh);
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final now = Localizations.localeOf(context).languageCode;
+    if (now == language) return;
+    language = now;
+    request = fetch();
+  }
+
   Future<CollectionDetail> fetch() =>
-      widget.session.browse.group(widget.type, widget.id);
+      widget.session.browse.group(widget.type, widget.id, language: language);
   void refresh() => setState(() {
     request = fetch();
   });
@@ -303,7 +312,7 @@ class _CollectionPage extends State<CollectionPage> {
                           text(
                             about,
                             19,
-                            book: true,
+                            book: !displayOf(context).mobile,
                             height: 1.45,
                             phone: PhoneText.body,
                           ),

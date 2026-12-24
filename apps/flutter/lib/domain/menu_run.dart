@@ -7,7 +7,7 @@ typedef DropPlace = ({Rect button, Rect menu, bool joined});
 
 class DropRun {
   const DropRun(this.way, {this.from = 0, this.back = false, this.caught});
-  final MenuDrop way;
+  final MenuWay way;
   final double from;
   final bool back;
   final DropCatch? caught;
@@ -116,6 +116,7 @@ List<double> _numbers(DropPose pose) {
       face.blur,
       face.bend,
     ],
+    pose.glass,
   ];
 }
 
@@ -151,5 +152,6 @@ DropPose _posed(List<double> n) {
     frost: share(10),
     words: face(11),
     icon: face(17),
+    glass: share(23),
   );
 }

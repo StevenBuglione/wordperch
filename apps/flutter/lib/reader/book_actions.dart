@@ -3,14 +3,18 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../data/book_privacy.dart';
 import '../data/catalog.dart';
+import '../data/lending.dart';
 import '../data/remote.dart';
 import '../kit.dart';
 import '../ui/glass_menu.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'adding/desk.dart';
+import 'book_keep.dart';
+import 'book_menu_answers.dart';
 import 'collections/membership.dart';
 import 'components.dart';
+import 'download_controls.dart';
 import 'i18n/language.dart';
 import 'inbox.dart';
 import 'intelligence/book_privacy.dart';
@@ -26,8 +30,12 @@ class BookActions extends StatefulWidget {
     this.book, {
     this.compact = false,
     this.preview = false,
+    this.asked,
+    this.answers,
     super.key,
   });
+  final BookMenuAnswers? answers;
+  final Future<Json>? asked;
   final bool compact, preview;
   final LibrarySession session;
   final CatalogBook book;
@@ -35,9 +43,47 @@ class BookActions extends StatefulWidget {
   State<BookActions> createState() => _BookActions();
 }
 
+class _Places {
+  _Places(BookMenuAnswers answers)
+    : screens = [
+        for (final screen in answers.screens)
+          if (answers.waitsFor(screen) || answers.on(screen) != null) screen,
+      ],
+      lends = !answers.loansKnown || answers.lends,
+      keeps = switch (answers.keep) {
+        final keep? when _here(answers) =>
+          keep.known ? keep.offered : keep.downloads.allowed,
+        _ => false,
+      };
+  final List<PairedScreen> screens;
+  final bool lends, keeps;
+
+  static bool _here(BookMenuAnswers answers) =>
+      answers.book.loan == null && answers.loans?.borrowed == null;
+}
+
 class _BookActions extends State<BookActions> {
-  late Future<Json> request = fetch();
+  static const _unanswered = <String, dynamic>{};
+  late Future<Json> request = widget.asked ?? fetch();
   bool busy = false;
+  BookMenuAnswers? _own;
+  late final BookMenuAnswers answers =
+      widget.answers ?? (_own = BookMenuAnswers(widget.session, widget.book));
+  late final _Places places = _Places(answers);
+  late final String lending = loanLabel(context, answers.loans);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.compact && !widget.preview) answers.ask();
+  }
+
+  @override
+  void dispose() {
+    _own?.dispose();
+    super.dispose();
+  }
+
   late final remote = RemoteControl(widget.session.api);
   late final devices = remote.live().catchError((Object _) => <RemoteNow>[]);
   Future<void> send(RemoteNow device) async {
@@ -52,7 +98,7 @@ class _BookActions extends State<BookActions> {
         toast(
           context,
           e is ApiFailure && e.code == 'display_not_on'
-              ? '${device.name} is off.'
+              ? context.words.libraryMenuTvOff(device.name)
               : humanError(e),
         );
       }
@@ -90,6 +136,15 @@ class _BookActions extends State<BookActions> {
     await widget.session.browse.change(widget.book.id, field, value);
   });
 
+  void readNext(Json marks) => change(() async {
+    final now = identical(marks, _unanswered) ? await request : marks;
+    await widget.session.browse.change(
+      widget.book.id,
+      'next',
+      now['next'] != true,
+    );
+  });
+
   void report() => openPreference<void>(
     context,
     FeedbackPage(widget.session.account, book: widget.book.id),
@@ -111,6 +166,86 @@ class _BookActions extends State<BookActions> {
     context,
     Membership(widget.session, widget.book.id, lists: lists),
   );
+
+  Future<void> openLoans(BookLoans loans) async {
+    final given = await showPage<bool>(
+      context,
+      LoanPage(answers.lending, loans, widget.session.refresh),
+    );
+    if (!mounted) return;
+    if (given == true) {
+      Navigator.pop(context, BookMenuResult.returned);
+    } else {
+      await answers.askLoans();
+    }
+  }
+
+  Future<void> keepBook(BookKeep keep) async {
+    await keep.change(keep.saved == null, keptPixels(context));
+    if (keep.notice case final notice?
+        when mounted && notice != KeepNotice.removed) {
+      toast(context, keepNotice(context, notice));
+    }
+  }
+
+  List<GlassMenuItem<VoidCallback>> late() => [
+    for (final screen in places.screens) _screenRow(screen),
+    if (places.lends) _loanRow(),
+    if (places.keeps) ?_keepRow(),
+  ];
+
+  GlassMenuItem<VoidCallback> _screenRow(PairedScreen screen) {
+    final now = answers.on(screen);
+    return GlassMenuItem(
+      now == null ? null : () => send(now),
+      context.words.libraryMenuReadOn(screen.name),
+      Icons.tv,
+      answer: now == null ? MenuAnswer.awaited : MenuAnswer.ready,
+    );
+  }
+
+  GlassMenuItem<VoidCallback> _loanRow() {
+    final loans = answers.lends ? answers.loans : null;
+    final label = loanLabel(context, loans);
+    return GlassMenuItem(
+      loans == null ? null : () => openLoans(loans),
+      label,
+      Icons.people_outline,
+      answer: loans == null ? MenuAnswer.awaited : MenuAnswer.ready,
+      room: [lending],
+      lines: label == lending ? null : 1,
+    );
+  }
+
+  GlassMenuItem<VoidCallback>? _keepRow() {
+    final keep = answers.keep;
+    if (keep == null) return null;
+    final w = context.words;
+    final saved = keep.saved != null;
+    final words = [
+      w.libraryKeepOnDevice,
+      w.clientSavingPercent(100),
+      w.clientRemoveDownload,
+    ];
+    return switch (keep.progress) {
+      final done? => GlassMenuItem(
+        null,
+        w.clientSavingPercent((100 * done).floor()),
+        Icons.download_outlined,
+        answer: MenuAnswer.working,
+        room: words,
+      ),
+      null => GlassMenuItem(
+        () => keepBook(keep),
+        saved ? words.last : words.first,
+        saved ? Icons.remove_circle_outline : Icons.download_outlined,
+        answer: keep.offered && answers.loans?.borrowed == null
+            ? MenuAnswer.ready
+            : MenuAnswer.awaited,
+        room: words,
+      ),
+    };
+  }
 
   Widget compact(Json marks) {
     final w = context.words;
@@ -141,7 +276,7 @@ class _BookActions extends State<BookActions> {
                   Icons.info_outline,
                 ),
               GlassMenuItem(
-                () => save('next', !next),
+                () => readNext(marks),
                 w.clientReadNext,
                 Icons.playlist_add,
                 checked: next ? true : null,
@@ -187,6 +322,7 @@ class _BookActions extends State<BookActions> {
                       ),
                   ],
                 ),
+                if (manage) ...late(),
                 null,
                 GlassMenuItem(
                   () => finished
@@ -227,22 +363,6 @@ class _BookActions extends State<BookActions> {
             heading: preview ? widget.book.title : null,
             choose: (run) => run(),
           ),
-          if (manage && !preview) ...[
-            FutureBuilder(
-              future: devices,
-              builder: (c, s) => Column(
-                children: [
-                  for (final device in s.data ?? const <RemoteNow>[])
-                    ListTile(
-                      leading: const WpGlyph(Icons.tv),
-                      title: Text('Read on ${device.name}'),
-                      onTap: () => send(device),
-                    ),
-                ],
-              ),
-            ),
-            loans,
-          ],
         ],
       ),
     );
@@ -252,7 +372,12 @@ class _BookActions extends State<BookActions> {
   Widget build(BuildContext context) => Pending(
     request,
     (marks) {
-      if (widget.compact) return compact(marks);
+      if (widget.compact) {
+        return ListenableBuilder(
+          listenable: answers,
+          builder: (_, _) => compact(marks),
+        );
+      }
       Widget toggle(String key, IconData icon, String add, String remove) {
         final active = marks[key] == true;
         return ListTile(
@@ -304,7 +429,7 @@ class _BookActions extends State<BookActions> {
                   for (final device in snapshot.data ?? const <RemoteNow>[])
                     ListTile(
                       leading: const WpGlyph(Icons.tv),
-                      title: Text('Read on ${device.name}'),
+                      title: Text(context.words.libraryMenuReadOn(device.name)),
                       onTap: busy ? null : () => send(device),
                     ),
                 ],
@@ -360,6 +485,7 @@ class _BookActions extends State<BookActions> {
         ],
       );
     },
+    initial: widget.preview ? _unanswered : null,
     retry: () => setState(() {
       request = fetch();
     }),

@@ -22,7 +22,7 @@ use bindings::exports::wordperch::plugin::facts as exports;
 
 pub use bindings::wordperch::plugin::fact_types::{
     Ask, Book, BookIdentifier, BookQuery, Contributor, Credit, CreditedText, Fact, FactValue, Identifier, KnownWork,
-    Level, Person, PersonQuery, Picture, Question, Reply, Request, SeriesPlace, Step,
+    Level, Person, PersonLookup, PersonQuery, Picture, Question, Reply, Request, SeriesPlace, Step,
 };
 
 pub const MOST_STEPS: usize = 8;
@@ -110,6 +110,16 @@ impl Identifier {
     }
 }
 
+impl From<Identifier> for PersonLookup {
+    fn from(identifier: Identifier) -> Self {
+        Self {
+            identifier,
+            languages: Vec::new(),
+            otherwise: None,
+        }
+    }
+}
+
 impl BookIdentifier {
     pub fn new(kind: &str, value: impl Into<String>, level: Level) -> Self {
         Self {
@@ -142,7 +152,7 @@ impl Person {
             works: Vec::new(),
             born: None,
             died: None,
-            biography: None,
+            biographies: Vec::new(),
             portrait: None,
             facts: Vec::new(),
         }

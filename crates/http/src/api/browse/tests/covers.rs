@@ -6,10 +6,12 @@ use serde_json::{Value, json};
 use wordperch_content::cover::{Checked, Verdict};
 use wordperch_content::helper::{Helper, JobResult, Limits, Reply};
 use wordperch_folders_api::Folders as _;
+use wordperch_library_api::cover_checks::{CoverChecks as _, Due, Seen};
 use wordperch_library_api::members::Members as _;
-use wordperch_store::now;
+use wordperch_store::{Error, now};
 
 use super::linked::Linked;
+use super::stocked::{PLAIN, Stocked, Volume};
 use crate::api::{catalog_sync, cover_checks, jobs};
 use crate::{Services, Tested};
 
@@ -30,13 +32,17 @@ fn found(verdict: Verdict) -> Reply {
     }
 }
 
-async fn checked(ada: &Linked) {
+async fn listed(ada: &Linked) {
     let server = &ada.house.server;
     jobs::recover(server).await;
     catalog_sync::spawn(server);
     cover_checks::spawn(server);
     let books = ada.house.call("GET", "books", &ada.cookie, Value::Null).await;
     assert_eq!(books.status, 200, "{}", books.body);
+}
+
+async fn checked(ada: &Linked) {
+    listed(ada).await;
     ended(ada, 1).await;
 }
 
@@ -112,6 +118,62 @@ async fn a_sync_checks_every_cover_once_and_a_reader_brings_theirs_back() {
 }
 
 #[tokio::test]
+async fn a_borrowed_cover_stays_replaced_until_a_check_has_compared_the_new_one() {
+    type Checks = <Tested as Services>::LibraryCoverChecks;
+    let volumes = [
+        ("birch", (1, "Birch"), &[(1, "Mae Linden")]),
+        ("cedar", (2, "Cedar"), &[(2, "Owen Beck")]),
+        ("maple", (3, "Maple"), &[(3, "Ada Wren")]),
+    ]
+    .map(|(id, series, writers)| Volume {
+        id,
+        series,
+        writers,
+        ..PLAIN
+    });
+    let stocked = Stocked::with(&volumes).await;
+    let store = stocked.linked.house.server.store().unwrap();
+    let keep = |copy: &str, digest: u8, print: Option<u8>| {
+        let due = Due {
+            copy: copy.into(),
+            series: String::new(),
+            chapter: String::new(),
+            changed: String::new(),
+        };
+        let checked = print.map(|shade| Checked {
+            verdict: Verdict::Cover,
+            print: vec![shade; 48],
+        });
+        let digest = vec![digest];
+        let seen = Seen { digest, checked };
+        store
+            .write(|tx| Ok::<_, Error>(Checks::keep(tx, &due, Some(&seen), now())?))
+            .unwrap();
+    };
+    let compare = || store.write(|tx| Ok::<_, Error>(Checks::find_borrowed(tx)?)).unwrap();
+    let replaced = || json!("replaced");
+    let all = || [replaced(), replaced(), replaced()];
+    let shown = || states(&stocked.linked, "books?sort=title");
+    for (at, volume) in (0..).zip(&volumes) {
+        keep(volume.id, at, Some(7));
+    }
+    assert_eq!(compare(), 3);
+    assert_eq!(shown().await, all());
+
+    keep("birch", 10, Some(7));
+    assert_eq!(shown().await, all(), "the same picture in another file");
+    keep("cedar", 11, Some(200));
+    assert_eq!(shown().await, all(), "nobody has compared the new cover yet");
+    assert_eq!(compare(), 3);
+    assert_eq!(shown().await, [Value::Null, Value::Null, Value::Null]);
+
+    keep("cedar", 12, Some(7));
+    assert_eq!(compare(), 3);
+    keep("cedar", 13, None);
+    assert_eq!(shown().await, [replaced(), Value::Null, replaced()]);
+}
+
+#[tokio::test]
 async fn a_cover_nobody_can_read_as_a_picture_stays() {
     let folder = tempfile::tempdir().unwrap();
     let failed = Reply::Failed {
@@ -120,6 +182,25 @@ async fn a_cover_nobody_can_read_as_a_picture_stays() {
     let ada = Linked::checked_by(Some(answering(folder.path(), &failed))).await;
     checked(&ada).await;
     assert_eq!(ada.house.count("SELECT count(*) FROM cover_check"), ada.synced());
+    assert!(states(&ada, "books").await.iter().all(Value::is_null));
+}
+
+#[tokio::test]
+async fn a_check_that_cannot_look_at_covers_fails_and_judges_none() {
+    let folder = tempfile::tempdir().unwrap();
+    let missing = Helper::new(folder.path().join("missing"), Limits::default());
+    let ada = Linked::checked_by(Some(missing)).await;
+    listed(&ada).await;
+    let failed = "SELECT count(*) FROM server_job WHERE kind='cover_check' AND state='failed'
+                  AND failure='unexpected_error'";
+    for _ in 0..300 {
+        if ada.house.count(failed) == 1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(ada.house.count(failed), 1);
+    assert_eq!(ada.house.count("SELECT count(*) FROM cover_check"), 0);
     assert!(states(&ada, "books").await.iter().all(Value::is_null));
 }
 

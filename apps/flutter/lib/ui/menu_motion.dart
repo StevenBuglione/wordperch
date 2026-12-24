@@ -3,11 +3,21 @@ import 'dart:math' as math;
 import 'package:flutter/animation.dart';
 
 import '../domain/menu_drop.dart';
+import '../domain/menu_rise.dart';
 import '../domain/menu_run.dart';
 
 class MenuMotion {
+  MenuMotion.held()
+    : joined = false,
+      plain = false,
+      held = true,
+      _closes = const DropRun(MenuRise.closes),
+      _run = const DropRun(MenuRise.opens);
+
   MenuMotion({required this.joined, this.plain = false, MenuMotion? caught})
-    : _closes = joined
+    : held = false,
+      _run = _opens,
+      _closes = joined
           ? const DropRun(MenuDrop.closes)
           : const DropRun(MenuDrop.opens, back: true) {
     final before = caught?._turned(_opens);
@@ -19,9 +29,9 @@ class MenuMotion {
   }
 
   static const _opens = DropRun(MenuDrop.opens);
-  final bool joined, plain;
+  final bool joined, plain, held;
   final DropRun _closes;
-  DropRun _run = _opens;
+  DropRun _run;
   double _from = 0, _to = 1;
   Animation<double>? shown;
   DropPlace? place;
@@ -58,7 +68,13 @@ class MenuMotion {
 
   bool get writes => !left && _run.writes(_ms);
 
-  double get presence => _to == 1
+  double get presence => switch (place) {
+    final place? when held => pose(place).glass,
+    null when held => 0,
+    _ => _presence,
+  };
+
+  double get _presence => _to == 1
       ? _seen + (1 - _seen) * math.min(1, _ms / _appears)
       : _seen *
             (plain && joined

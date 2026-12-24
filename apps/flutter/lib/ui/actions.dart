@@ -237,7 +237,7 @@ class DisclosureLabel extends StatelessWidget {
       children: [
         if (leading) ...[icon, gap(6)],
         Flexible(
-          child: text(name, size, book: leading, color: color, lines: 1),
+          child: text(name, size, label: leading, color: color, lines: 1),
         ),
         if (!leading) ...[gap(5), icon],
       ],

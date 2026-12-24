@@ -1,0 +1,170 @@
+{
+ "session": "the-salt-road-long",
+ "left": [
+  "medium",
+  "long"
+ ],
+ "pages": {
+  "p1": {
+   "title": "Bringing news home",
+   "kind": "idea"
+  },
+  "p2": {
+   "title": "Beans on the sea wall",
+   "kind": "idea"
+  }
+ },
+ "questions": {
+  "q1": "Why did Tove turn their father's chair to face the wall?"
+ },
+ "answer": {
+  "about": "fiction",
+  "notes": [
+   {
+    "page": "",
+    "title": "Pell",
+    "kind": "person",
+    "text": "You spotted that Pell had made up the figures. He'd known about the wet stones for nine years and was so frightened by what he saw that he stopped measuring. You found his reason for keeping it out of the book the saddest line so far.",
+    "replaces": "",
+    "scraps": [
+     "s1",
+     "s3",
+     "s9",
+     "s10"
+    ],
+    "quote": "If I'd written it down,' he said, 'it would have been so.",
+    "links": [
+     "p2"
+    ]
+   },
+   {
+    "page": "p1",
+    "title": "",
+    "kind": "idea",
+    "text": "You think Ines lost the whole meeting with her first word, 'leave'. Tove says everyone who ever told Marrow to leave was right, and Marrow is still here. Ines hears in the laughter that she's lost her place among them.",
+    "replaces": "",
+    "scraps": [
+     "s4",
+     "s5",
+     "s6",
+     "s13",
+     "s21"
+    ],
+    "quote": "it had closed over a place where she used to stand",
+    "links": []
+   },
+   {
+    "page": "p1",
+    "title": "",
+    "kind": "idea",
+    "text": "You see how Hanne Reed gets Ines to begin again after the meeting. Ines puts the paper away and asks who has had to move their potatoes. Once she stops explaining and starts asking, people tell each other what's happening under their houses.",
+    "replaces": "",
+    "scraps": [
+     "s13",
+     "s14",
+     "s15",
+     "s16",
+     "s22"
+    ],
+    "quote": "the village drew the hill's water for her, house by house",
+    "links": [
+     "n4"
+    ]
+   },
+   {
+    "page": "",
+    "title": "The question you think the city got wrong",
+    "kind": "idea",
+    "text": "You think the city asked the wrong question when it sent Ines to see how long the wall could stand up to the sea. The water at the ninth post is sweet, coming from the hill the drawing leaves out. Ines needs a drain behind the kiln to carry it round Marrow.",
+    "replaces": "",
+    "scraps": [
+     "s8",
+     "s11",
+     "s12"
+    ],
+    "quote": "It was being drowned from behind.",
+    "links": [
+     "p2"
+    ]
+   },
+   {
+    "page": "",
+    "title": "Tove",
+    "kind": "person",
+    "text": "You had to put the book down when Tove said he'd thought grief could make a floor drop. Then he asks Ines where she wants him to dig.",
+    "replaces": "",
+    "scraps": [
+     "s17",
+     "s18",
+     "s19",
+     "s20"
+    ],
+    "quote": "He had actually thought a floor could do that.",
+    "links": [
+     "p3",
+     "n4"
+    ]
+   },
+   {
+    "page": "p1",
+    "title": "",
+    "kind": "idea",
+    "text": "You see the same trouble in Tove and Ines. He kept every letter she sent and couldn't find a way to begin an answer. She can finally make him laugh about how she began at the meeting.",
+    "replaces": "",
+    "scraps": [
+     "s29",
+     "s30"
+    ],
+    "quote": "You start with the last thing,' she told him, 'and then everybody shouts at you.",
+    "links": [
+     "n5"
+    ]
+   },
+   {
+    "page": "n1",
+    "title": "",
+    "kind": "person",
+    "text": "You think it took courage for Pell to read out the nine false years in front of everybody and give the figures as best he could remember them. When he asks for a spare shovel, you see Hanne Reed handing him hers as wordless forgiveness.",
+    "replaces": "",
+    "scraps": [
+     "s24",
+     "s25",
+     "s26",
+     "s27",
+     "s37"
+    ],
+    "quote": "Nobody said anything, and Hanne Reed gave him hers.",
+    "links": []
+   },
+   {
+    "page": "p2",
+    "title": "",
+    "kind": "idea",
+    "text": "You think Pell was right about the wall wanting company. Ines feels it breathe through her bare feet, something no drawing told her. Even after the stones at the ninth post dry out, the wall still breathes and will always need somebody to walk on it.",
+    "replaces": "",
+    "scraps": [
+     "s2",
+     "s7",
+     "s33",
+     "s34"
+    ],
+    "quote": "A wall wants company",
+    "links": [
+     "n1",
+     "n4"
+    ]
+   }
+  ],
+  "story": {
+   "title": "",
+   "text": "After eleven years away, Ines Calder returns to Marrow to warn the village that the sea wall won't last another winter and finds beans growing along the top of it. Her brother Tove greets her coldly but offers her soup, and in the kitchen she can't bring herself to give him the warning she's rehearsed. At the meeting she begins with 'leave', and nobody hears the numbers that follow.\n\nWalking barefoot on the wall, Ines finds sweet water at the ninth post and realizes the hill's water is drowning the wall from behind. Pell admits he's known for nine years and was frightened enough to make up the figures in his book. Ines needs forty people for forty days' work on a drain before the equinox tides, and on Hanne Reed's advice she starts by asking about wet cellars.\n\nThe village maps the water house by house, and Tove tells Ines about the floor under their father's chair and asks where to dig. Three families give up in the rain, but after Pell reads out the nine false years and Hanne gives him her shovel, more than forty are digging. On the thirty-first day they reach the old spring, and all of Marrow walks beside the water as it runs out to sea.\n\nThree nights later the wall has stopped weeping at the ninth post, and you leave Ines at the slip with her leather case, still undecided about going back to the city."
+  },
+  "answers": [
+   {
+    "question": "q1",
+    "answer": "Tove turned their father's chair because the floor under it had dropped the winter their father died. He'd thought grief had caused it.",
+    "quote": "'Dad's chair,' he said. 'You never asked why I turned it round.' She had not asked. The floor under it had dropped, he told her, the winter he died. He had thought that it was grief."
+   }
+  ]
+ }
+}

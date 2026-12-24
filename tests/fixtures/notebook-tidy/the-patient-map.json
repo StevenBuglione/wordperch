@@ -105,7 +105,7 @@
       "page": "n3",
       "title": "",
       "kind": "idea",
-      "text": "The reader's doubt is that a bridge has to be right the first time.",
+      "text": "Your doubt is that a bridge has to be right the first time.",
       "replaces": "",
       "scraps": [
        "s3"
@@ -218,22 +218,10 @@
       "page": "n1",
       "title": "",
       "kind": "idea",
-      "text": "Damage is a letter from people who would never write to the council. Repairing it is a way of not reading it.",
+      "text": "Damage is a letter from people who would never write to the council. Repairing it is a way of not reading it. You see the same thing in software bug reports.",
       "replaces": "",
       "scraps": [
        "s3",
-       "s4"
-      ],
-      "quote": "",
-      "links": []
-     },
-     {
-      "page": "n1",
-      "title": "",
-      "kind": "idea",
-      "text": "The reader sees the same thing in software bug reports.",
-      "replaces": "",
-      "scraps": [
        "s4"
       ],
       "quote": "",
@@ -255,10 +243,10 @@
       ]
      },
      {
-      "page": "n4",
+      "page": "n3",
       "title": "",
       "kind": "idea",
-      "text": "Halvorsen's buses had excellent satisfaction figures, because the dissatisfied weren't passengers. The reader calls this survivorship bias.",
+      "text": "Halvorsen's buses had excellent satisfaction figures, because the dissatisfied weren't passengers. You call this survivorship bias.",
       "replaces": "",
       "scraps": [
        "s8",
@@ -271,27 +259,16 @@
       "page": "",
       "title": "Being able to go back",
       "kind": "idea",
-      "text": "The bus company kept the old buses beside the new ones so that it could find out if it was wrong.",
+      "text": "The bus company kept the old buses beside the new ones, so that it could go back if it was wrong. You think the same is true of managers.",
       "replaces": "",
       "scraps": [
-       "s10"
+       "s10",
+       "s11"
       ],
       "quote": "so that they would be able to find out if they were wrong",
       "links": [
        "@A patient plan"
       ]
-     },
-     {
-      "page": "n6",
-      "title": "",
-      "kind": "idea",
-      "text": "A planner who can't go back can't afford to listen. The reader thinks this is true of managers too.",
-      "replaces": "",
-      "scraps": [
-       "s11"
-      ],
-      "quote": "a planner who cannot go back cannot afford to listen",
-      "links": []
      },
      {
       "page": "",
@@ -304,7 +281,7 @@
       ],
       "quote": "",
       "links": [
-       "n4"
+       "n3"
       ]
      }
     ],
@@ -471,7 +448,7 @@
       "page": "",
       "title": "Quick about harm, slow about form",
       "kind": "idea",
-      "text": "Put dangers right at once, and let the shape of a place wait until people have used it.",
+      "text": "Put dangers right at once, and let the shape of a place wait until people have used it. This settles your doubt about bridges.",
       "replaces": "",
       "scraps": [
        "s1",
@@ -484,37 +461,16 @@
       ]
      },
      {
-      "page": "n1",
-      "title": "",
-      "kind": "idea",
-      "text": "For the reader this settles the doubt about bridges.",
-      "replaces": "",
-      "scraps": [
-       "s3"
-      ],
-      "quote": "",
-      "links": []
-     },
-     {
-      "page": "n1",
-      "title": "",
-      "kind": "idea",
-      "text": "Consultation can be a way of saying no. The author doesn't want patience used like that.",
-      "replaces": "",
-      "scraps": [
-       "s2"
-      ],
-      "quote": "",
-      "links": []
-     },
-     {
       "page": "",
       "title": "What patience costs",
       "kind": "idea",
-      "text": "Streets built in stages cost a twelfth more over five years and a fifth less over twenty.",
+      "text": "Streets built in stages cost a twelfth more over five years and a fifth less over twenty. The evidence is thin: three of the towns had lost their accounts.",
       "replaces": "",
       "scraps": [
-       "s8"
+       "s5",
+       "s8",
+       "s9",
+       "s10"
       ],
       "quote": "cost on average a twelfth more in the first five years, and a fifth less over twenty",
       "links": [
@@ -522,21 +478,7 @@
       ]
      },
      {
-      "page": "n4",
-      "title": "",
-      "kind": "idea",
-      "text": "The evidence is thin. It comes from eleven towns, and three had lost their accounts. The author says not to lean on it.",
-      "replaces": "",
-      "scraps": [
-       "s5",
-       "s9",
-       "s10"
-      ],
-      "quote": "",
-      "links": []
-     },
-     {
-      "page": "n4",
+      "page": "n2",
       "title": "",
       "kind": "idea",
       "text": "Patience also costs pride. Lida Brandt's ramps have no plaque, and nobody wrote down how she made them.",
@@ -561,7 +503,7 @@
       ],
       "quote": "",
       "links": [
-       "n4"
+       "n2"
       ]
      },
      {
@@ -582,10 +524,10 @@
       ]
      },
      {
-      "page": "n8",
+      "page": "n5",
       "title": "",
       "kind": "idea",
-      "text": "The list works because nobody was dismissed for what had failed. The reader thinks this is the key.",
+      "text": "The list works because nobody was dismissed for what had failed. You think this is the key.",
       "replaces": "",
       "scraps": [
        "s16",
@@ -595,7 +537,7 @@
       "links": []
      },
      {
-      "page": "n8",
+      "page": "n5",
       "title": "",
       "kind": "idea",
       "text": "A town that forgets its corrections makes them again, which is what makes patience expensive.",
@@ -612,7 +554,7 @@
       ]
      },
      {
-      "page": "n8",
+      "page": "n5",
       "title": "",
       "kind": "question",
       "text": "Could I keep a list like this at work?",

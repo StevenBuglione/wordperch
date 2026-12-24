@@ -28,11 +28,20 @@ class _FrontGroupState extends State<FrontGroup> {
   CollectionDetail? group;
   Object? problem;
   int request = 0;
+  String? language;
 
   @override
   void initState() {
     super.initState();
     widget.session.addListener(_load);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final now = Localizations.localeOf(context).languageCode;
+    if (now == language) return;
+    language = now;
     unawaited(_load());
   }
 
@@ -45,7 +54,11 @@ class _FrontGroupState extends State<FrontGroup> {
   Future<void> _load() async {
     final current = ++request;
     try {
-      final found = await widget.session.browse.group(widget.type, widget.id);
+      final found = await widget.session.browse.group(
+        widget.type,
+        widget.id,
+        language: language,
+      );
       if (!mounted || current != request) return;
       setState(() {
         group = found;

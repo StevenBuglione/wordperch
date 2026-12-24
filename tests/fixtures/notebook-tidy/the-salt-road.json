@@ -192,7 +192,8 @@
       "replaces": "",
       "scraps": [
        "s1",
-       "s9"
+       "s9",
+       "s10"
       ],
       "quote": "If I'd written it down",
       "links": [
@@ -203,22 +204,10 @@
       "page": "n1",
       "title": "",
       "kind": "person",
-      "text": "He thinks part of his work is not frightening people. The reader wonders if that is kindness or cowardice.",
+      "text": "He thinks part of his work is not frightening people. You wonder if that is kindness or cowardice.",
       "replaces": "",
       "scraps": [
        "s3"
-      ],
-      "quote": "",
-      "links": []
-     },
-     {
-      "page": "n1",
-      "title": "",
-      "kind": "person",
-      "text": "He knew about the wet stones all along, and what he saw frightened him into silence.",
-      "replaces": "",
-      "scraps": [
-       "s10"
       ],
       "quote": "",
       "links": []
@@ -242,28 +231,16 @@
       "page": "",
       "title": "The water from the hill",
       "kind": "idea",
-      "text": "The wall is failing from behind. Water from the hill is drowning it, and the sea isn't pushing it over.",
-      "replaces": "",
-      "scraps": [
-       "s8"
-      ],
-      "quote": "It was being drowned from behind",
-      "links": [
-       "@The sea wall"
-      ]
-     },
-     {
-      "page": "n5",
-      "title": "",
-      "kind": "idea",
-      "text": "The city never asked about the hill because it wasn't on the drawing, so it asked the wrong question.",
+      "text": "The wall is failing from behind. Water from the hill is drowning it. The hill wasn't on the drawing, so the city asked the wrong question.",
       "replaces": "",
       "scraps": [
        "s8",
        "s11"
       ],
-      "quote": "",
-      "links": []
+      "quote": "It was being drowned from behind",
+      "links": [
+       "@The sea wall"
+      ]
      },
      {
       "page": "",
@@ -272,7 +249,8 @@
       "text": "Ines began the meeting with the word 'leave', and after that nobody heard her numbers.",
       "replaces": "",
       "scraps": [
-       "s4"
+       "s4",
+       "s6"
       ],
       "quote": "",
       "links": [
@@ -291,20 +269,8 @@
       ],
       "quote": "",
       "links": [
-       "n7"
+       "n5"
       ]
-     },
-     {
-      "page": "@Ines Calder",
-      "title": "",
-      "kind": "person",
-      "text": "The laughter at the meeting shows Ines that the village has closed over the place where she used to stand.",
-      "replaces": "",
-      "scraps": [
-       "s6"
-      ],
-      "quote": "",
-      "links": []
      }
     ],
     "story": {
@@ -503,14 +469,18 @@
       "page": "",
       "title": "Hanne Reed",
       "kind": "person",
-      "text": "Hanne lets Ines begin again, and it is her advice that wins the village round.",
+      "text": "Hanne lets Ines begin again. Later she gives Pell her own shovel, which you take as forgiveness without a word.",
       "replaces": "",
       "scraps": [
        "s2",
-       "s3"
+       "s3",
+       "s15",
+       "s26"
       ],
       "quote": "",
-      "links": []
+      "links": [
+       "@Warden Pell"
+      ]
      },
      {
       "page": "@Telling people the truth",
@@ -532,19 +502,6 @@
       "page": "@Tove",
       "title": "",
       "kind": "person",
-      "text": "Tove took the sinking floor for grief. When he learns about the water he asks where to dig.",
-      "replaces": "",
-      "scraps": [
-       "s7",
-       "s8"
-      ],
-      "quote": "He had actually thought a floor could do that",
-      "links": []
-     },
-     {
-      "page": "@Tove",
-      "title": "",
-      "kind": "person",
       "text": "He kept every letter his sister sent and answered none, because he didn't know how to begin.",
       "replaces": "",
       "scraps": [
@@ -555,18 +512,6 @@
       "links": [
        "@Telling people the truth"
       ]
-     },
-     {
-      "page": "@Tove",
-      "title": "",
-      "kind": "person",
-      "text": "He sings when he thinks nobody is near.",
-      "replaces": "",
-      "scraps": [
-       "s17"
-      ],
-      "quote": "",
-      "links": []
      },
      {
       "page": "@Warden Pell",
@@ -584,53 +529,10 @@
       ]
      },
      {
-      "page": "n3",
-      "title": "",
-      "kind": "person",
-      "text": "Hanne gives Pell her own shovel. The reader takes it as forgiveness without a word.",
-      "replaces": "",
-      "scraps": [
-       "s15",
-       "s26"
-      ],
-      "quote": "",
-      "links": [
-       "@Warden Pell"
-      ]
-     },
-     {
-      "page": "",
-      "title": "Digging together",
-      "kind": "idea",
-      "text": "The digging nearly fails in the rain. After Pell's confession more than forty people come.",
-      "replaces": "",
-      "scraps": [
-       "s12",
-       "s16"
-      ],
-      "quote": "",
-      "links": [
-       "@Warden Pell"
-      ]
-     },
-     {
-      "page": "n10",
-      "title": "",
-      "kind": "idea",
-      "text": "When the spring breaks through, the village walks beside the water as if seeing somebody home.",
-      "replaces": "",
-      "scraps": [
-       "s20",
-       "s21"
-      ],
-      "quote": "as if they were seeing somebody home",
-      "links": []
-     },
-     {
       "page": "@The sea wall",
       "title": "",
       "kind": "idea",
-      "text": "The wall stops weeping, and it still needs somebody to walk on it. Pell was right about that.",
+      "text": "The wall stops weeping, and it still needs somebody to walk on it. You saw that Pell was right about this.",
       "replaces": "",
       "scraps": [
        "s22",

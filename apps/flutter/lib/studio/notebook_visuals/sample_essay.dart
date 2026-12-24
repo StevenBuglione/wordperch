@@ -237,12 +237,12 @@ final essaySample = NotebookSample(
     ],
   ),
   rules: const [
-    NoteRule('r1', 'Always write down the evidence'),
     NoteRule(
-      'r2',
-      'Keep every note to one line',
-      trouble: 'This pulls against “Always write down the evidence”.',
+      'r1',
+      'Always write down the evidence',
+      newer: 'Keep every note to one line',
     ),
+    NoteRule('r2', 'Keep every note to one line'),
     NoteRule('r3', 'Ask me about it a week later'),
   ],
   suggestion: 'Put what I can try tonight at the top',

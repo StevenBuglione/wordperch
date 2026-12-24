@@ -178,6 +178,19 @@ pub(crate) fn tidied(db: &Connection, reader: &str, book: &str) -> Result<Vec<St
         .collect::<rusqlite::Result<_>>()?)
 }
 
+pub(crate) fn meeting(db: &Connection, reader: &str, book: &str) -> Result<Vec<String>> {
+    Ok(db
+        .prepare_cached(
+            "SELECT p.id FROM notebook_page p WHERE p.principal_id=?1 AND p.kind='book' AND p.book_id<>?2 AND (
+                EXISTS (SELECT 1 FROM notebook_block b WHERE b.page_id=p.id AND b.fields->>'$.part'='meets'
+                    AND b.fields->>'$.book'=?2)
+                OR EXISTS (SELECT 1 FROM notebook_change_page t WHERE t.page_id=p.id
+                    AND instr(t.before, '\"'||?2||'\"')>0))",
+        )?
+        .query_map([reader, book], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
 pub(crate) fn asked_before(db: &Connection, reader: &str, operation: &str) -> Result<Option<(String, String)>> {
     Ok(db
         .query_row_cached(
@@ -262,6 +275,20 @@ pub(crate) fn removed_later(db: &Connection, page: &str, revision: i64, block: &
         params![page, revision, block],
         |r| r.get(0),
     )?)
+}
+
+pub(crate) fn taken_out(db: &Connection, page: &str) -> Result<Vec<String>> {
+    Ok(db
+        .prepare_cached(
+            "SELECT DISTINCT gone.value->>'$.text' FROM notebook_change_page t
+             JOIN notebook_change c ON c.id=t.change_id AND c.origin<>'tidy' AND c.undone_at IS NULL
+             JOIN (SELECT '$.removed' AS part UNION ALL SELECT '$.changed') parts
+             JOIN json_each(t.before, parts.part) gone
+             WHERE t.page_id=? AND gone.value->>'$.author'='agent' AND trim(gone.value->>'$.text')<>''
+             ORDER BY t.revision DESC LIMIT 100",
+        )?
+        .query_map([page], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
 }
 
 pub(crate) fn kept(db: &Connection, change: &str) -> Result<Vec<NotePageKept>> {

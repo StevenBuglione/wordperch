@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'menu_hold.dart';
 import 'menu_item.dart';
 import 'menu_look.dart';
 import 'menu_mark.dart';
+import 'text_ruler.dart';
 import 'typography.dart';
 import 'whole_words.dart';
 import 'wp_symbol.dart';
@@ -98,29 +101,44 @@ class MenuRows<T> extends StatelessWidget {
 
   Widget _row(MenuLook look, GlassMenuItem<T> item) => Semantics(
     checked: item.checked,
-    child: Builder(
-      builder: (row) => MenuChoice(
-        [item.label, ?item.detail].join(', '),
-        () => switch (enter) {
-          final enter? when item.submenu != null => enter(item, row),
-          _ => choose(item),
-        },
-        rests: switch (enter) {
-          final enter? when item.submenu != null => () => enter(item, row),
-          _ => null,
-        },
-        child: _Line(
-          look,
-          item.label,
-          icon: item.icon,
-          symbol: item.symbol,
-          detail: item.detail,
-          red: item.destructive,
-          ticked: item.checked ?? false,
-          opens: item.submenu != null,
-        ),
-      ),
+    child: item.answer == MenuAnswer.ready
+        ? _choice(look, item)
+        : Semantics(
+            button: true,
+            enabled: false,
+            label: item.label,
+            excludeSemantics: true,
+            child: _line(look, item),
+          ),
+  );
+
+  Widget _choice(MenuLook look, GlassMenuItem<T> item) => Builder(
+    builder: (row) => MenuChoice(
+      [item.label, ?item.detail].join(', '),
+      () => switch (enter) {
+        final enter? when item.submenu != null => enter(item, row),
+        _ => choose(item),
+      },
+      rests: switch (enter) {
+        final enter? when item.submenu != null => () => enter(item, row),
+        _ => null,
+      },
+      child: _line(look, item),
     ),
+  );
+
+  Widget _line(MenuLook look, GlassMenuItem<T> item) => _Line(
+    look,
+    item.label,
+    icon: item.icon,
+    symbol: item.symbol,
+    detail: item.detail,
+    red: item.destructive,
+    awaited: item.answer == MenuAnswer.awaited,
+    room: item.room,
+    lines: item.lines,
+    ticked: item.checked ?? false,
+    opens: item.submenu != null,
   );
 
   Widget _tile(MenuLook look, GlassMenuItem<T> item) => MenuChoice(
@@ -159,6 +177,9 @@ class _Line extends StatelessWidget {
     this.red = false,
     this.ticked = false,
     this.opens = false,
+    this.awaited = false,
+    this.room = const [],
+    this.lines,
     this.turned,
   });
   final Animation<double>? turned;
@@ -167,11 +188,17 @@ class _Line extends StatelessWidget {
   final IconData? icon;
   final WpSymbol? symbol;
   final String? detail;
-  final bool bold, red, ticked, opens;
+  final bool bold, red, ticked, opens, awaited;
+  final List<String> room;
+  final int? lines;
 
   @override
   Widget build(BuildContext context) {
-    final ink = red ? look.danger(context) : look.ink;
+    final ink = awaited
+        ? look.awaited
+        : red
+        ? look.danger(context)
+        : look.ink;
     final quiet = look.quiet;
     final side = look.marks;
     final words = look.large
@@ -183,9 +210,17 @@ class _Line extends StatelessWidget {
               weight: bold ? FontWeight.w600 : null,
               tracking: -.25,
               color: ink,
+              lines: lines,
             ),
           )
-        : text(label, MenuLook.words, tracking: -.25, bold: bold, color: ink);
+        : text(
+            label,
+            MenuLook.words,
+            tracking: -.25,
+            bold: bold,
+            color: ink,
+            lines: lines,
+          );
     final value = switch (detail) {
       final shown? => text(shown, MenuLook.value, color: quiet),
       null => null,
@@ -221,7 +256,9 @@ class _Line extends StatelessWidget {
             else
               const SizedBox(width: MenuLook.bare),
             Expanded(
-              child: value == null || !look.large
+              child: room.isNotEmpty
+                  ? _Room(look, room, child: words)
+                  : value == null || !look.large
                   ? words
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -251,6 +288,41 @@ class _Line extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Room extends StatelessWidget {
+  const _Room(this.look, this.labels, {required this.child});
+  final MenuLook look;
+  final List<String> labels;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final ruler = TextRuler(context);
+      final tallest = labels
+          .map(
+            (label) => ruler.height(
+              label,
+              MenuLook.words,
+              room: box.maxWidth,
+              tracking: -.25,
+              height: look.large ? 1.2 : 1.26,
+              whole: look.large,
+            ),
+          )
+          .reduce(math.max);
+      ruler.dispose();
+      return ConstrainedBox(
+        constraints: BoxConstraints(minHeight: tallest),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          heightFactor: 1,
+          child: child,
+        ),
+      );
+    },
+  );
 }
 
 class _Turning extends StatelessWidget {

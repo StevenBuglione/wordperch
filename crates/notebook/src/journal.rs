@@ -21,6 +21,7 @@ pub(crate) fn home<P: Ports<Sqlite>>(db: &Connection, reader: &str, now: i64) ->
         recent: read::listed(db, reader, &Only::default(), RECENT)?.pages,
         books: books::<P>(db, reader)?,
         worth_knowing: worth_knowing(db, reader, now)?,
+        resting: None,
     })
 }
 
@@ -61,7 +62,9 @@ fn books<P: Ports<Sqlite>>(db: &Connection, reader: &str) -> Result<Vec<Notebook
 
 fn worth_knowing(db: &Connection, reader: &str, now: i64) -> Result<Option<NotebookInsight>> {
     let mut statement = db.prepare_cached(
-        "SELECT c.notice, c.id, p.id FROM notebook_change c JOIN notebook_change_page t ON t.change_id=c.id
+        "SELECT c.notice, c.id, p.id, c.origin='tidy' AND NOT EXISTS (SELECT 1 FROM notebook_change e
+            WHERE e.principal_id=c.principal_id AND e.origin='tidy' AND e.id<>c.id AND e.created_at<=c.created_at)
+         FROM notebook_change c JOIN notebook_change_page t ON t.change_id=c.id
          JOIN notebook_page p ON p.id=t.page_id
          WHERE c.principal_id=?1 AND c.notice IS NOT NULL AND c.undone_at IS NULL AND c.created_at>?2
             AND p.deleted_at IS NULL ORDER BY c.created_at DESC, c.id, t.position LIMIT 1",
@@ -71,6 +74,7 @@ fn worth_knowing(db: &Connection, reader: &str, now: i64) -> Result<Option<Noteb
             text: r.get(0)?,
             change: r.get(1)?,
             page: r.get(2)?,
+            first: r.get(3)?,
         })
     })?;
     Ok(found.next().transpose()?)
@@ -82,8 +86,8 @@ fn questions(db: &Connection, reader: &str, books: &[String]) -> Result<Vec<Note
             "SELECT p.id, p.title, b.id, b.text, coalesce((SELECT min(s.chapter) FROM notebook_source s
                 WHERE s.page_id=b.page_id AND s.block_id=b.id), p.chapter)
              FROM notebook_page p JOIN notebook_block b ON b.page_id=p.id AND b.kind='prompt'
-             WHERE p.principal_id=?1 AND p.deleted_at IS NULL AND p.book_id IN (SELECT value FROM json_each(?2))
-                AND trim(coalesce(b.fields->>'$.answer', ''))='' AND NOT EXISTS
+             WHERE p.principal_id=?1 AND p.deleted_at IS NULL AND p.kind<>'book'
+                AND p.book_id IN (SELECT value FROM json_each(?2)) AND trim(coalesce(b.fields->>'$.answer', ''))='' AND NOT EXISTS
                     (SELECT 1 FROM notebook_block a WHERE a.page_id=b.page_id AND a.fields->>'$.answers'=b.id)
              ORDER BY p.updated_at DESC, p.id DESC, b.sort, b.id LIMIT ?3",
         )?
@@ -143,18 +147,19 @@ fn filed(db: &Connection, reader: &str, scraps: &[NoteScrap]) -> Result<HashSet<
     Ok(db
         .prepare_cached(
             "SELECT DISTINCT s.source_id FROM notebook_source s JOIN notebook_page p ON p.id=s.page_id
-             WHERE s.source_id IN (SELECT value FROM json_each(?1)) AND p.principal_id=?2 AND p.deleted_at IS NULL",
+             WHERE s.source_id IN (SELECT value FROM json_each(?1)) AND p.principal_id=?2 AND p.deleted_at IS NULL
+                AND p.kind<>'book'",
         )?
         .query_map([written(&ids)?.as_str(), reader], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?)
 }
 
-fn unfiled(db: &Connection, reader: &str, notes: Vec<Note>, questions: Vec<Asked>) -> Result<Vec<NoteScrap>> {
-    let mut scraps: Vec<NoteScrap> = notes
-        .into_iter()
-        .map(noted)
-        .chain(questions.into_iter().map(asked))
-        .collect();
+fn gathered(notes: Vec<Note>, questions: Vec<Asked>) -> Vec<NoteScrap> {
+    let questions = questions.into_iter().map(asked);
+    notes.into_iter().map(noted).chain(questions).collect()
+}
+
+fn unfiled(db: &Connection, reader: &str, mut scraps: Vec<NoteScrap>) -> Result<Vec<NoteScrap>> {
     let filed = filed(db, reader, &scraps)?;
     scraps.retain(|scrap| !filed.contains(&scrap.id));
     scraps.sort_by(|a, b| b.created_at.cmp(&a.created_at).then_with(|| b.id.cmp(&a.id)));
@@ -172,8 +177,7 @@ pub(crate) fn journal<P: Ports<Sqlite>>(
     let mut scraps = unfiled(
         db,
         reader,
-        P::notes(db, reader, &work)?,
-        P::asked(db, reader, &work, None)?,
+        gathered(P::notes(db, reader, &work)?, P::asked(db, reader, &work, None)?),
     )?;
     let scrap_count = i64::try_from(scraps.len()).unwrap_or(i64::MAX);
     let from = after(before)?;
@@ -191,6 +195,7 @@ pub(crate) fn journal<P: Ports<Sqlite>>(
         ..Only::default()
     };
     Ok(BookJournal {
+        can_make_one_page: None,
         title: P::title(db, &work)?,
         pages: read::listed(db, reader, &only, LISTED)?.pages,
         page_count: read::count(db, reader, &books)?,
@@ -203,6 +208,10 @@ pub(crate) fn journal<P: Ports<Sqlite>>(
 }
 
 pub(crate) fn scraps<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str) -> Result<Vec<NoteScrap>> {
+    unfiled(db, reader, reached::<P>(db, reader, book)?)
+}
+
+pub(crate) fn reached<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str) -> Result<Vec<NoteScrap>> {
     let work = P::work(db, book)?;
     if P::private(db, reader, &work)? {
         return Err(Error::Failure("intelligence_book_private"));
@@ -216,5 +225,5 @@ pub(crate) fn scraps<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str
     let passed = P::passed(db, &here, &ends)?;
     let mut passed = passed.into_iter();
     notes.retain(|_| passed.next().unwrap_or(false));
-    unfiled(db, reader, notes, P::asked(db, reader, &work, Some(&here))?)
+    Ok(gathered(notes, P::asked(db, reader, &work, Some(&here))?))
 }

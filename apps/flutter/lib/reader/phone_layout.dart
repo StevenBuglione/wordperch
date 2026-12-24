@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/glass_menu.dart';
+import '../ui/menu_look.dart';
 import '../ui/reading_tray.dart';
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
@@ -265,7 +266,7 @@ class _LayoutChoiceState extends State<LayoutChoice> {
                 )
               : WpGlyph(
                   Icons.unfold_more_rounded,
-                  size: 18,
+                  size: MenuLook.picks,
                   color: tone.secondary,
                 ),
         ),

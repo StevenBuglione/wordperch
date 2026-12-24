@@ -97,9 +97,19 @@ class ResumeStrip extends ShelfPlayer {
                     spacing: 10,
                     children: [
                       if (jacket)
-                        BookCover(session, book, 35)
+                        SizedBox.fromSize(
+                          size: PortraitDock.seat,
+                          child: Center(
+                            child: BookCover(
+                              session,
+                              book,
+                              PortraitDock.seat.height,
+                              cut: CoverCut.seated,
+                            ),
+                          ),
+                        )
                       else
-                        const SizedBox(width: 35 * .675, height: 35),
+                        SizedBox.fromSize(size: PortraitDock.seat),
                       Expanded(
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,

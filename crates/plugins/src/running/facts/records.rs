@@ -44,7 +44,11 @@ fn asked(identifier: &Identifier) -> wire::Identifier {
 
 pub(super) fn question(question: &Question) -> wire::Question {
     match question {
-        Question::ReadPerson(identifier) => wire::Question::ReadPerson(asked(identifier)),
+        Question::ReadPerson(lookup) => wire::Question::ReadPerson(wire::PersonLookup {
+            identifier: asked(&lookup.identifier),
+            languages: lookup.languages.clone(),
+            otherwise: lookup.otherwise.clone(),
+        }),
         Question::ReadBook(identifier) => wire::Question::ReadBook(asked(identifier)),
         Question::FindPeople(query) => wire::Question::FindPeople(wire::PersonQuery {
             names: query.names.clone(),
@@ -133,6 +137,16 @@ fn text(credited: wire::CreditedText) -> Option<CreditedText> {
     })
 }
 
+fn biographies(found: Vec<wire::CreditedText>) -> Vec<CreditedText> {
+    let mut kept: Vec<CreditedText> = Vec::new();
+    for one in found.into_iter().take(MOST).filter_map(text) {
+        if kept.iter().all(|known| known.language != one.language) {
+            kept.push(one);
+        }
+    }
+    kept
+}
+
 fn picture(picture: wire::Picture) -> Option<PictureLink> {
     Some(PictureLink {
         address: link(Some(picture.address))?,
@@ -195,7 +209,7 @@ pub(super) fn person(found: wire::Person, about: &About) -> Option<PersonRecord>
         works: found.works.iter().take(MOST_WORKS).filter_map(work).collect(),
         born: listed(about, "years", || date(found.born)),
         died: listed(about, "years", || date(found.died)),
-        biography: listed(about, "biography", || found.biography.and_then(text)),
+        biographies: listed(about, "biography", || biographies(found.biographies)),
         portrait: listed(about, "portrait", || found.portrait.and_then(picture)),
         facts: listed(about, "facts", || facts(found.facts)),
     })

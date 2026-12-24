@@ -130,7 +130,7 @@ class StudyHeading extends StatelessWidget {
             child: text(
               title,
               31,
-              book: true,
+              label: true,
               tracking: -.6,
               bold: true,
               phone: PhoneText.title,

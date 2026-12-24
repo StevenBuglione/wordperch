@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../domain/notebook/journal.dart';
+import '../../domain/notebook/kept_way.dart';
 import '../../domain/notebook/note_page.dart';
 import '../../domain/wire_values.dart' show Json;
 import '../api.dart' show ApiFailure;
@@ -27,15 +28,20 @@ class PageDesk extends ChangeNotifier {
   bool _closed = false;
   Future<bool>? _greeted;
   NotebookHome? _home;
+  KeptWay? _way;
   final _journals = <String, Journal>{};
 
   NotebookHome? get lastHome => _home;
+  KeptWay? get lastWay => _way;
   Journal? lastJournal(String book) => _journals[book];
   bool get unsent => _writers.values.any((writer) => writer.unsent);
 
   Future<NotebookHome> home() async => _home = await remote.home();
   Future<Journal> journal(String book) async =>
       _journals[book] = await remote.journal(book);
+
+  Future<KeptWay> way([Future<KeptWay> Function()? change]) async =>
+      _way = await (change ?? remote.way)();
 
   Future<bool> greet() {
     if (_greeted != null) return Future.value(false);

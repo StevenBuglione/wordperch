@@ -506,7 +506,13 @@ class _Empty extends StatelessWidget {
       Column(
         children: [
           if (cover > 0) ...[
-            BookCover(desk.session, book, cover, lifted: true),
+            BookCover(
+              desk.session,
+              book,
+              cover,
+              lifted: true,
+              cut: CoverCut.whole,
+            ),
             gap(20),
           ],
           Row(

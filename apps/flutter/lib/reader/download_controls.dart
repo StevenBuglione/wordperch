@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/offline/downloads.dart';
 import '../data/offline/saved_copy.dart';
 import 'account_controls.dart';
+import 'book_keep.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'note_history.dart';
@@ -23,82 +23,62 @@ String entryLabel(SavedEntry e) =>
 const unsentPlace =
     "Your place here hasn't reached your server yet. It stays until it's sent.";
 
+String keepNotice(BuildContext context, KeepNotice notice) {
+  final w = context.words;
+  return switch (notice) {
+    KeepNotice.removed => w.clientRemovedHere,
+    KeepNotice.unsent => w.libraryUnsentPlace,
+    KeepNotice.scan => w.appSaveScanUnsupported,
+    KeepNotice.failed => w.appSaveFailed,
+    KeepNotice.full => w.appSaveNoRoom,
+  };
+}
+
+double keptPixels(BuildContext context) =>
+    MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context);
+
 class KeepBook extends StatefulWidget {
-  const KeepBook(this.downloads, this.book, {super.key});
+  const KeepBook(this.downloads, this.book, {this.keep, super.key});
   final Downloads downloads;
   final CatalogBook book;
+  final BookKeep? keep;
   @override
   State<KeepBook> createState() => _KeepBook();
 }
 
 class _KeepBook extends State<KeepBook> {
-  late Future<List<SavedEntry>> entries = widget.downloads.books.list();
-  double? progress;
-  String? message;
+  BookKeep? _own;
+  late final BookKeep keep =
+      widget.keep ?? (_own = BookKeep(widget.downloads, widget.book));
 
-  Future<void> change(bool keep) async {
-    if (progress != null) return;
-    setState(() {
-      progress = 0;
-      message = null;
-    });
-    final pixels =
-        MediaQuery.sizeOf(context).width *
-        MediaQuery.devicePixelRatioOf(context);
-    try {
-      if (keep) {
-        await widget.downloads.save(widget.book, pixels, (v) {
-          if (mounted) setState(() => progress = v);
-        });
-      } else {
-        message = await widget.downloads.books.remove(widget.book.id) == 0
-            ? 'Removed from this device.'
-            : unsentPlace;
-      }
-    } on ApiFailure catch (e) {
-      message = switch (e.code) {
-        'scan' =>
-          "A scanned PDF can't be saved for offline reading yet. Open it while connected to your server.",
-        'saved_change' => unsentPlace,
-        _ =>
-          "It couldn't be saved. Check the connection to your server and try again.",
-      };
-    } on Object catch (_) {
-      message =
-          'This device has no room for it. Remove a saved book and try again.';
-    } finally {
-      if (mounted) {
-        setState(() {
-          progress = null;
-          entries = widget.downloads.books.list();
-        });
-      }
-    }
+  @override
+  void dispose() {
+    _own?.dispose();
+    super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder(
-    future: entries,
-    builder: (c, s) {
-      if (!s.hasData) return const SizedBox.shrink();
-      final saved = s.data!
-          .where((e) => e.id == widget.book.id && !e.automatic)
-          .firstOrNull;
-      if (!widget.downloads.allowed && saved == null) {
-        return const SizedBox.shrink();
-      }
-      final label = progress != null
-          ? 'Saving… ${(100 * progress!).floor()}%'
-          : message ??
-                (saved != null
-                    ? 'Available offline. Uses ${sizeLabel(saved.bytes)} here.'
-                    : 'Read without your server.');
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: keep,
+    builder: (context, _) {
+      if (!keep.offered) return const SizedBox.shrink();
+      final w = context.words;
+      final label = switch ((keep.progress, keep.notice, keep.saved)) {
+        (final done?, _, _) => w.clientSavingPercent((100 * done).floor()),
+        (_, final notice?, _) => keepNotice(context, notice),
+        (_, _, final saved?) => w.libraryBookOfflineSize(
+          sizeLabel(saved.bytes),
+        ),
+        _ => w.clientReadWithoutServer,
+      };
       return SwitchListTile.adaptive(
         contentPadding: EdgeInsets.zero,
-        title: Text(context.words.settingsFeatureKeep),
+        title: Text(w.settingsFeatureKeep),
         subtitle: Text(label),
-        value: saved != null || progress != null,
-        onChanged: progress == null ? change : null,
+        value: keep.saved != null || keep.progress != null,
+        onChanged: keep.progress == null
+            ? (on) => keep.change(on, keptPixels(context))
+            : null,
       );
     },
   );

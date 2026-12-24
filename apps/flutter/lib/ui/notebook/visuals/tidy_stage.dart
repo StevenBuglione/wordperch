@@ -561,7 +561,7 @@ class TidiedCard extends StatelessWidget {
           children: [
             Text(kind, style: look.onTint),
             const SizedBox(height: 3),
-            Text(note.title, style: look.spoken(24)),
+            Text(note.title, style: look.named(22)),
             const SizedBox(height: 8),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,

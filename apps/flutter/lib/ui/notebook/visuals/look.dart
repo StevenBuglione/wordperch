@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../access_scope.dart';
+import '../../adaptive.dart';
 import '../../cover_tint.dart';
+import '../../tokens.dart';
 import '../../tones.dart';
 import '../../typography.dart';
 
@@ -43,9 +45,15 @@ class NotebookLook {
     required this.hot,
     required this.onHot,
     required this.paper,
+    required this.phone,
   });
 
-  factory NotebookLook.from(Tones tone, CoverTint tint, {bool solid = false}) {
+  factory NotebookLook.from(
+    Tones tone,
+    CoverTint tint, {
+    bool solid = false,
+    required bool phone,
+  }) {
     final paper = tone == Tones.paper;
     final plain = solid || tone == Tones.contrast;
     final canvas = tone.navigationCanvas;
@@ -92,6 +100,7 @@ class NotebookLook {
       hot: hot,
       onHot: readableOn(hot, paper ? Colors.white : const Color(0xff101313)),
       paper: paper,
+      phone: phone,
     );
   }
 
@@ -101,19 +110,20 @@ class NotebookLook {
         tint,
         solid:
             AccessScope.opaque(context) || MediaQuery.highContrastOf(context),
+        phone: displayOf(context).mobile,
       );
 
   final Color ink, quiet, canvas, first, second, firstOrb, secondOrb;
   final Color surface, edge, pill, pillEdge, hair, hot, onHot;
-  final bool paper;
+  final bool paper, phone;
 
   static const pearl = Color(0xffe8e6dc);
   static const settle = Cubic(.2, .8, .2, 1);
   static const travel = Cubic(.5, 0, .2, 1);
-  static const margin = 22.0;
+  static const margin = UiEdge.page;
 
   TextStyle get title => type(
-    32,
+    28,
     weight: FontWeight.w700,
     color: ink,
     height: 1.1,
@@ -129,9 +139,9 @@ class NotebookLook {
     optical: true,
   );
   TextStyle get detail => type(15, color: quiet, height: 1.42, tracking: -.1);
-  TextStyle get small => type(14, color: quiet, height: 1.35);
+  TextStyle get small => type(15, color: quiet, height: 1.35);
   TextStyle get strong => type(
-    16,
+    17,
     weight: FontWeight.w600,
     color: ink,
     height: 1.35,
@@ -148,7 +158,28 @@ class NotebookLook {
     tracking: size * -.011,
   );
 
-  BoxDecoration card({double radius = 22}) => BoxDecoration(
+  TextStyle named(double size, {Color? color}) => phone
+      ? type(
+          size,
+          weight: size < 22 ? FontWeight.w600 : FontWeight.w700,
+          optical: true,
+          color: color ?? ink,
+          height: 1.22,
+          tracking: size * (size < 22 ? -.02 : -.03),
+        )
+      : spoken(size, color: color);
+
+  TextStyle told(double size, {Color? color}) => phone
+      ? type(
+          size,
+          optical: true,
+          color: color ?? ink,
+          height: 1.3,
+          tracking: size * -.015,
+        )
+      : spoken(size, color: color);
+
+  BoxDecoration card({double radius = UiCorner.card}) => BoxDecoration(
     color: surface,
     borderRadius: BorderRadius.circular(radius),
     border: Border.all(color: edge),
@@ -159,7 +190,7 @@ class NotebookLook {
 
   BoxDecoration tinted(
     Color color, {
-    double radius = 24,
+    double radius = UiCorner.group,
     double strength = 1,
   }) => BoxDecoration(
     borderRadius: BorderRadius.circular(radius),

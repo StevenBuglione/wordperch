@@ -640,6 +640,21 @@ health
           books
             {book}
               (method:GET) *
+              one-page
+                (method:POST) *
+          way
+            (method:GET) *
+            (method:PUT) *
+            rules
+              (method:POST) *
+              {rule}
+                (method:PUT) *
+                (method:DELETE) *
+            trial
+              (method:POST) *
+              (method:DELETE) *
+              keep
+                (method:POST) *
         automations
           (method:GET) *
           (method:POST) *

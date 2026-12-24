@@ -14,13 +14,17 @@ import '../library_session.dart';
 import '../note_review.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
+import '../settings/heading.dart';
+import '../settings/phone_ai.dart';
 import 'covers.dart';
 import 'doors.dart';
+import 'kept_lines.dart';
 import 'light.dart';
 import 'rows.dart';
 import 'search.dart';
 import 'shelf.dart';
 import 'titles.dart';
+import 'way_page.dart';
 
 class NotesHome extends StatefulWidget {
   const NotesHome(
@@ -204,6 +208,8 @@ class _NotesHomeState extends State<NotesHome> {
         padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
         sliver: SliverList.list(
           children: [
+            if (home.rest case final rest?)
+              SizedBox(width: double.infinity, child: NotesResting(rest)),
             if (book == null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 26),
@@ -239,6 +245,24 @@ class _NotesHomeState extends State<NotesHome> {
                 icon: Icons.highlight_outlined,
                 run: widget.older,
               ),
+            if (shelf.desk.lastWay != null)
+              NotesRow(
+                name: w.notebookLookWay,
+                detail: w.pagesWayDetail,
+                icon: Icons.tune,
+                run: () => unawaited(
+                  showPage<void>(
+                    context,
+                    WayPage(
+                      widget.doors,
+                      book: book == null
+                          ? null
+                          : (id: book.book, title: book.title),
+                    ),
+                    allowSnapshotting: false,
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -256,12 +280,15 @@ class _NotesHomeState extends State<NotesHome> {
                   ?.title;
               return NotesRow(
                 name: pageTitle(w, page),
-                detail: [
-                  ?from,
-                  if (page.chapter case final chapter?) w.liveChapter(chapter),
-                  if (from == null && page.title.trim().isNotEmpty)
-                    page.preview,
-                ].join(', '),
+                detail: page.kind == PageKind.book
+                    ? w.pagesWhole
+                    : [
+                        ?from,
+                        if (page.chapter case final chapter?)
+                          w.liveChapter(chapter),
+                        if (from == null && page.title.trim().isNotEmpty)
+                          page.preview,
+                      ].join(', '),
                 icon: pageIcon(page.kind),
                 trailing: sayDay(context, page.changed),
                 run: () => widget.page(page),
@@ -314,7 +341,10 @@ class _NotesHomeState extends State<NotesHome> {
                       textAlign: TextAlign.center,
                       style: type(
                         28,
-                        book: true,
+                        book: !displayOf(context).mobile,
+                        weight: displayOf(context).mobile
+                            ? FontWeight.w700
+                            : null,
                         height: 1.12,
                         tracking: -.6,
                         color: tone.ink,
@@ -339,6 +369,15 @@ class _NotesHomeState extends State<NotesHome> {
               radius: UiCorner.cell,
             ),
           ),
+          if (telling && worth.first)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: WrittenForYou(
+                () => unawaited(
+                  openPreference<void>(context, PhoneAiPage(session)),
+                ),
+              ),
+            ),
           const SizedBox(height: 22),
           NotesPills(
             write: () => widget.write(book.book),
@@ -409,7 +448,8 @@ class _NotesHomeState extends State<NotesHome> {
               textAlign: TextAlign.center,
               style: type(
                 34,
-                book: true,
+                book: !displayOf(context).mobile,
+                weight: displayOf(context).mobile ? FontWeight.w700 : null,
                 height: 1.1,
                 tracking: -.7,
                 color: Tones.of(context).ink,
