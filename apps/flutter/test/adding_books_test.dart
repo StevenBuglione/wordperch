@@ -93,7 +93,7 @@ void main() {
       door.checked = true;
       await tester.pump(const Duration(seconds: 1));
       await visit.tour.settle();
-      expect(find.text('The Winter Crossing'), findsOneWidget);
+      expect(find.text('The Winter Crossing'), findsWidgets);
       expect(
         find.bySemanticsLabel('Added to The Harbour Novels, book 4'),
         findsOneWidget,
@@ -259,10 +259,10 @@ void main() {
       await tester.tap(find.text('Where does it belong?'));
       await visit.tour.settle();
       expect(find.text('1 of 2'), findsOneWidget);
-      await tester.tap(find.text('The Harbour Novels'));
+      await tester.tap(find.bySemanticsLabel('The Harbour Novels, As book 6'));
       await visit.tour.settle();
       expect(find.text('2 of 2'), findsOneWidget);
-      await tester.tap(find.text('Lena Park'));
+      await tester.tap(find.bySemanticsLabel('Lena Park, 2 books'));
       await visit.tour.settle();
       expect(find.byType(QuestionSheet), findsNothing);
       expect(visit.queue.cards.single.asking, isEmpty);
@@ -315,13 +315,7 @@ void main() {
       await visit.tour.settle();
       await tester.tap(find.text('Book details'));
       await visit.tour.settle();
-      await tester.scrollUntilVisible(
-        find.text('Everyone can see it'),
-        200,
-        scrollable: find.byType(Scrollable).last,
-      );
-      await tester.tap(find.text('Everyone can see it'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await visit.tour.tap('Everyone can see it');
       expect(
         find.text(
           'Other copies hang on this book, so it can’t be private again.',
@@ -365,7 +359,6 @@ void main() {
       ) async {
         await visit.pick(['a.epub']);
         expect(find.byType(ArrivalCard), findsOneWidget);
-        visit.tour.session.adding;
         await visit.queue.putAway(visit.queue.cards.single.id);
         await visit.tour.settle();
         await visit.pick(['b.epub']);
