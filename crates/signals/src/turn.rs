@@ -460,7 +460,10 @@ mod tests {
         }
         turn.used_tool();
         turn.used_tool();
-        std::thread::sleep(millis(20));
+        let working = Instant::now();
+        while working.elapsed() < millis(20) {
+            std::hint::spin_loop();
+        }
         turn.tool_ended();
         turn.tool_ended();
         turn.tool_ended();

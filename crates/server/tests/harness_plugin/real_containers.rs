@@ -1,3 +1,9 @@
+#![expect(
+    clippy::print_stderr,
+    clippy::indexing_slicing,
+    reason = "a measurement prints its times"
+)]
+
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -116,7 +122,7 @@ async fn how_long_a_question_takes_to_reach_the_program_on_real_containers() {
     let status = engines.detect().await;
     assert!(matches!(status, EngineStatus::Ready { .. }), "{status:?}");
     let runtime = AgentRuntime::new(status, &[7; 32], &Installation::named("test").unwrap()).unwrap();
-    let (_made, provider) = asking(&runtime).await;
+    let (_made, provider) = Box::pin(asking(&runtime)).await;
     let mut paces: Vec<(Pace, Duration)> = Vec::new();
     for _ in 0..QUESTIONS {
         let (trace, at) = (Trace::fresh(), Instant::now());
