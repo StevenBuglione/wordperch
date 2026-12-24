@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import '../reader/device_style.dart';
 import '../ui/symbol_view.dart';
+import 'view_directions.dart';
 
 const readingSymbols = [
   WpSymbol.close,
@@ -18,6 +19,7 @@ const readingSymbols = [
   WpSymbol.contents,
   WpSymbol.find,
   WpSymbol.highlights,
+  WpSymbol.highlighter,
   WpSymbol.textSize,
   WpSymbol.music,
   WpSymbol.notebook,
@@ -102,7 +104,12 @@ class _SymbolReviewState extends State<SymbolReview> {
                     child: text(_words * 4, 20, book: true, height: 1.6),
                   ),
                   SafeArea(
-                    child: widget.step == 'corners' ? _corners() : _sheet(),
+                    child: switch (widget.step) {
+                      'corners' => _corners(),
+                      'trio' => const ViewDirections(),
+                      'menu' => const Center(child: _MenuSample()),
+                      _ => _sheet(),
+                    },
                   ),
                 ],
               ),
@@ -193,3 +200,83 @@ class _SymbolReviewState extends State<SymbolReview> {
 }
 
 const _red = Color(0xffff3b30);
+
+class _MenuSample extends StatelessWidget {
+  const _MenuSample();
+  static const _large = [
+    (WpSymbol.ask, 'Ask'),
+    (WpSymbol.talk, 'Talk'),
+    (WpSymbol.xray, 'X-Ray'),
+  ];
+  static const _rows = [
+    [
+      (WpSymbol.contents, 'Contents'),
+      (WpSymbol.find, 'Find in book'),
+      (WpSymbol.highlights, 'Bookmarks & highlights'),
+      (WpSymbol.textSize, 'Themes & Settings'),
+    ],
+    [
+      (WpSymbol.readAloud, 'Read aloud'),
+      (WpSymbol.pauseMarks, 'Pause at punctuation'),
+      (WpSymbol.voice, 'Voice'),
+      (WpSymbol.sleepTimer, 'Sleep timer'),
+    ],
+    [
+      (WpSymbol.music, 'Music while you read'),
+      (WpSymbol.notebook, 'Notebook'),
+      (WpSymbol.about, 'About the book'),
+    ],
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = Tones.of(context).ink;
+    return GlassSurface(
+      radius: 30,
+      child: SizedBox(
+        width: 288,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  for (final (symbol, name) in _large)
+                    Expanded(
+                      child: Column(
+                        children: [
+                          SymbolView(symbol, size: 28),
+                          gap(6),
+                          text(name, 13),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              for (final group in _rows) ...[
+                gap(10),
+                ColoredBox(
+                  color: ink.withValues(alpha: .14),
+                  child: const SizedBox(height: .5, width: double.infinity),
+                ),
+                gap(4),
+                for (final (symbol, name) in group)
+                  SizedBox(
+                    height: 42,
+                    child: Row(
+                      children: [
+                        SymbolView(symbol),
+                        const SizedBox(width: 14),
+                        text(name, 17),
+                      ],
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
