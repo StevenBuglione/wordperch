@@ -10,6 +10,7 @@ class LiveBack {
   ReaderNavigation? _pages;
   NavigatorState? _navigator;
   bool _covering = false;
+  BuildContext? get page => _navigator?.context;
 
   void over(BuildContext context) {
     _navigator = Navigator.of(context, rootNavigator: true);
