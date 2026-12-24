@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:material_ui/material_ui.dart';
@@ -10,12 +11,18 @@ import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../i18n/language_names.dart';
+import '../live/beat.dart';
+import '../live/motion.dart';
+import '../live/orb.dart';
 import '../settings/phone_rows.dart';
 import '../settings/route.dart';
+import 'live.dart';
 import 'sampler.dart';
-import 'wave.dart';
+import 'voice_colors.dart';
 
 const _settle = Duration(milliseconds: 450);
+const _orb = 138.0, _tall = 224.0;
 
 class VoicePicker extends StatefulWidget {
   const VoicePicker(
@@ -41,6 +48,10 @@ class _VoicePickerState extends State<VoicePicker> {
   double fraction = 0;
   Timer? settled, keeping;
   bool hearing = false;
+  final orbs = <int, LiveMotion>{};
+  late final beat = Beat(_tick, () => still || !_moves ? 30 : 60);
+  bool still = false, ticks = true;
+  ScrollPosition? scroll;
 
   List<SpeechVoice> get voices => widget.agent.voices;
   SpeechVoice get shown => voices[page.clamp(0, voices.length - 1)];
@@ -50,8 +61,77 @@ class _VoicePickerState extends State<VoicePicker> {
     return found < 0 ? 0 : found;
   }
 
+  double get position =>
+      (pages?.hasClients ?? false) && pages!.position.haveDimensions
+      ? pages!.page ?? page.toDouble()
+      : page.toDouble();
+
+  bool get _moves =>
+      position != position.roundToDouble() || (orbs[page]?.lively ?? false);
+
+  LiveMotion orb(int at) =>
+      orbs[at] ??= LiveMotion(voiceColors(widget.agent, voices[at].id))
+        ..advance(3 + at * 1.3, LivePhase.listening, input: 0, output: 0);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    still = MediaQuery.disableAnimationsOf(context);
+    final around = Scrollable.maybeOf(context)?.position;
+    if (around != scroll) {
+      scroll?.removeListener(_drive);
+      scroll = around?..addListener(_drive);
+    }
+    ticks =
+        TickerMode.valuesOf(context).enabled &&
+        (ModalRoute.isCurrentOf(context) ?? true);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _drive());
+  }
+
+  void _drive() {
+    if (!mounted) return;
+    final box = context.findRenderObject();
+    final seen =
+        ticks &&
+        box is RenderBox &&
+        box.hasSize &&
+        (Offset.zero & MediaQuery.sizeOf(context)).overlaps(
+          box.localToGlobal(Offset.zero) & Size(box.size.width, _tall),
+        );
+    seen ? beat.start() : beat.stop();
+  }
+
+  bool _tick(Duration since) {
+    final seconds = math.min(since.inMicroseconds / 1e6, .05);
+    final sampler = widget.sampler;
+    var moved = false;
+    for (final MapEntry(key: at, value: orb) in orbs.entries) {
+      final id = VoiceSampler.key(widget.agent, voices[at].id);
+      final busy = sampler?.playing == id || sampler?.loading == id;
+      final near = !still && (position - at).abs() < 1;
+      if (!near && !busy && orb.level == 0) continue;
+      orb.still = still;
+      moved |= orb.advance(
+        seconds,
+        sampler?.playing == id
+            ? LivePhase.speaking
+            : sampler?.loading == id
+            ? LivePhase.thinking
+            : LivePhase.listening,
+        input: 0,
+        output: sampler?.playing == id ? sampler!.level : 0,
+      );
+    }
+    return moved;
+  }
+
   @override
   void dispose() {
+    beat.stop();
+    scroll?.removeListener(_drive);
+    for (final orb in orbs.values) {
+      orb.dispose();
+    }
     settled?.cancel();
     if (keeping?.isActive ?? false) {
       keeping!.cancel();
@@ -134,7 +214,7 @@ class _VoicePickerState extends State<VoicePicker> {
     widget.sampler?.stop();
     final picked = await showPanel<int>(
       context,
-      _AllVoices(voices, page, name),
+      _AllVoices(widget.agent, page, name),
     );
     if (picked != null && mounted) go(picked);
   }
@@ -146,10 +226,23 @@ class _VoicePickerState extends State<VoicePicker> {
       final voice = voices[at];
       final sampler = widget.sampler;
       final id = VoiceSampler.key(widget.agent, voice.id);
-      final position = pages!.hasClients && pages!.position.haveDimensions
-          ? pages!.page ?? page.toDouble()
-          : page.toDouble();
       final away = (position - at).abs().clamp(0.0, 1.0);
+      final face = Transform.scale(
+        scale: 1 - .3 * away,
+        child: Opacity(
+          opacity: 1 - .3 * away,
+          child: _Face(
+            orb(at),
+            hears: sampler != null,
+            shows: 1 - 2 * away,
+            playing: sampler?.playing == id,
+            loading: sampler?.loading == id,
+          ),
+        ),
+      );
+      if (sampler == null && at == page) {
+        return Semantics(label: name(voice), child: face);
+      }
       return Press(
         sampler == null || at != page
             ? name(voice)
@@ -157,18 +250,7 @@ class _VoicePickerState extends State<VoicePicker> {
             ? w.voicePickStop(name(voice))
             : w.voicePickHear(name(voice)),
         () => tapped(at),
-        Transform.scale(
-          scale: 1 - .26 * away,
-          child: Opacity(
-            opacity: 1 - .55 * away,
-            child: _Face(
-              playing: sampler?.playing == id,
-              loading: sampler?.loading == id,
-              hears: sampler != null,
-              chosen: widget.use != null && voice.id == widget.current,
-            ),
-          ),
-        ),
+        face,
         radius: 76,
       );
     },
@@ -179,7 +261,7 @@ class _VoicePickerState extends State<VoicePicker> {
       _fit(size.maxWidth);
       final edge = Tones.of(context).ink;
       return SizedBox(
-        height: 164,
+        height: _tall,
         child: ShaderMask(
           blendMode: BlendMode.dstIn,
           shaderCallback: (bounds) => LinearGradient(
@@ -210,7 +292,10 @@ class _VoicePickerState extends State<VoicePicker> {
   );
 
   Widget _words(SpeechVoice voice) {
-    final about = [?voice.description, ?voice.language];
+    final about = [
+      ?voice.description,
+      ?voiceLanguage(context.words, voices, voice),
+    ];
     return Column(
       children: [
         text(
@@ -379,57 +464,51 @@ class _Using extends StatelessWidget {
 }
 
 class _Face extends StatelessWidget {
-  const _Face({
+  const _Face(
+    this.lit, {
+    required this.hears,
+    required this.shows,
     required this.playing,
     required this.loading,
-    required this.hears,
-    required this.chosen,
   });
-  final bool playing, loading, hears, chosen;
+  final LiveMotion lit;
+  final double shows;
+  final bool hears, playing, loading;
   @override
   Widget build(BuildContext context) {
-    final tone = Tones.of(context);
-    return Container(
-      width: 148,
-      height: 148,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: tone.ink.withValues(alpha: tone == Tones.contrast ? .14 : .065),
-        border: Border.all(
-          width: chosen ? 2.5 : 1,
-          color: chosen ? tone.accent : tone.ink.withValues(alpha: .1),
-        ),
-      ),
+    const glyph = Color(0xff1c1c1e);
+    return SizedBox.square(
+      dimension: _orb,
       child: Stack(
         alignment: Alignment.center,
+        clipBehavior: Clip.none,
         children: [
-          ClipOval(child: OverflowBox(maxWidth: 168, child: TalkWave(playing))),
-          if (loading)
-            SizedBox.square(
-              dimension: 44,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.5,
-                color: tone.ink,
-              ),
-            )
-          else if (hears)
+          LiveOrb(lit, size: _orb),
+          if (hears)
             AnimatedOpacity(
-              opacity: playing ? 0 : 1,
-              duration: motion(context, 160),
+              opacity: playing ? 0 : shows.clamp(0.0, 1.0),
+              duration: shows == 1 ? motion(context, 160) : Duration.zero,
               child: Container(
                 width: 52,
                 height: 52,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   shape: BoxShape.circle,
-                  color: tone.ink,
+                  color: Color(0xebffffff),
                 ),
-                child: WpGlyph(
-                  Icons.play_arrow_rounded,
-                  size: 28,
-                  color: tone.raised,
-                ),
+                child: loading
+                    ? const SizedBox.square(
+                        dimension: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: glyph,
+                        ),
+                      )
+                    : const WpGlyph(
+                        Icons.play_arrow_rounded,
+                        size: 28,
+                        color: glyph,
+                      ),
               ),
             ),
         ],
@@ -439,8 +518,9 @@ class _Face extends StatelessWidget {
 }
 
 class _AllVoices extends StatelessWidget {
-  const _AllVoices(this.voices, this.at, this.name);
-  final List<SpeechVoice> voices;
+  const _AllVoices(this.agent, this.at, this.name);
+  final VoiceAgentInfo agent;
+  List<SpeechVoice> get voices => agent.voices;
   final int at;
   final String Function(SpeechVoice) name;
   @override
@@ -463,7 +543,8 @@ class _AllVoices extends StatelessWidget {
           PhoneRow(
             name(voice),
             subtitle: voice.description,
-            value: voice.language,
+            leading: OrbDot(voiceColors(agent, voice.id), size: 28),
+            value: voiceLanguage(context.words, voices, voice),
             disclosure: false,
             selected: i == at,
             trailing: PhoneCheck(i == at),

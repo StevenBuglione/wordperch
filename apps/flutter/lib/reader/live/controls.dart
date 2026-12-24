@@ -5,7 +5,6 @@ import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
-import '../../ui/cover_tint.dart';
 import '../../ui/growing_glass.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
@@ -31,7 +30,6 @@ typedef _Control = ({
 class LiveControls extends StatefulWidget {
   const LiveControls(
     this.talk, {
-    required this.tint,
     required this.orb,
     required this.seats,
     required this.seat,
@@ -45,7 +43,6 @@ class LiveControls extends StatefulWidget {
     super.key,
   });
   final LiveTalk talk;
-  final CoverTint tint;
   final Rect orb;
   final LiveSeats seats;
   final ValueGetter<Rect> seat;
@@ -373,7 +370,7 @@ class LiveControlsState extends State<LiveControls>
                 opacity: _still
                     ? lifted
                     : const Interval(0, .1).transform(lifted),
-                child: LiveOrb(talk.motion, tint: widget.tint, size: orb.width),
+                child: LiveOrb(talk.motion, size: orb.width),
               ),
             ),
           ),

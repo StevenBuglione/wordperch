@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use wordperch_agents::sha256;
+use wordperch_agents::tar::TarFile;
 use wordperch_harness_api::{Conversation, Input, Outcome, Output, Problem, Tools};
 use wordperch_intelligence::gate::{self, Receipt};
 use wordperch_intelligence::providers::accounts::{Accounts, Wiring};
@@ -39,6 +40,7 @@ impl Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for 
 pub(super) const BOOK: &str = "b1";
 const THREAD: &str = "t1";
 const TALK: &str = "talk-1";
+const SETTINGS: &str = ".gemini/antigravity-cli/settings.json";
 const QUESTION: &str = "Where is the key?";
 const ANSWER: &str = "By the river.";
 
@@ -203,6 +205,10 @@ impl Booth {
         shown.version
     }
 
+    async fn waiting(&self, reader: &str, owns: bool) -> usize {
+        self.accounts.waiting_owner_voices(reader, owns).await.unwrap().len()
+    }
+
     pub(super) fn allow(&self) {
         self.accounts.allow_owner_voice(&self.id, ANN, &self.version()).unwrap();
     }
@@ -234,12 +240,43 @@ impl Booth {
         refusal.map(|refusal| refusal.code)
     }
 
+    fn unpacks(&self) {
+        let unpacker = format!("sha256:{}", sha256(b"prepare"));
+        self.agy.world.engine.program(&unpacker, Arc::new(UnpacksLines));
+    }
+
+    fn placed(&self) -> Vec<Vec<TarFile>> {
+        let inputs = self.agy.world.engine.inputs().into_iter();
+        let mut archives = vec![Vec::new()];
+        for piece in inputs.filter(|one| one.command.first().is_some_and(|word| word == "-x")) {
+            if piece.bytes.is_empty() {
+                archives.push(Vec::new());
+            } else {
+                archives.last_mut().unwrap().extend(&piece.bytes);
+            }
+        }
+        archives.retain(|archive| !archive.is_empty());
+        let read = |archive: &Vec<u8>| wordperch_agents::tar::read(archive, 1 << 20).unwrap();
+        archives.iter().map(read).collect()
+    }
+
     pub(super) fn calls(&self) -> Vec<Value> {
         let created = self.agy.world.engine.created().into_iter();
         created
             .filter(|spec| spec["Entrypoint"] == json!(["/opt/agent/terminal"]))
             .collect()
     }
+}
+
+fn text(files: &[TarFile], path: &str) -> String {
+    let file = files.iter().find(|file| file.path == path).unwrap();
+    String::from_utf8(file.bytes.clone()).unwrap()
+}
+
+#[expect(clippy::indexing_slicing, reason = "a missing field fails the test")]
+fn voice_settings(files: &[TarFile]) -> Value {
+    let settings: Value = serde_json::from_str(&text(files, SETTINGS)).unwrap();
+    settings["voice"].clone()
 }
 
 pub(super) async fn problem(voice: &Arc<dyn VoiceAgent>, reader: &str) -> Problem {
@@ -269,6 +306,15 @@ async fn voice_is_off_until_the_owner_agrees_and_then_theirs_alone() {
 
     let [shown] = booth.accounts.owner_voices().unwrap().try_into().unwrap();
     assert_eq!((shown.reader, shown.points.len()), (None, 4));
+    assert_eq!(
+        booth.waiting(ANN, false).await,
+        0,
+        "only an owner is told it can be turned on"
+    );
+    assert_eq!(booth.waiting(ANN, true).await, 0, "the account's own points come first");
+    booth.agree();
+    assert_eq!(booth.waiting(ANN, true).await, 1);
+    assert_eq!(booth.refused(ANN).await, Some(OFF), "being told turns nothing on");
     let allow = |reader: &str, version: &str| booth.accounts.allow_owner_voice(&booth.id, reader, version);
     assert_eq!(code(allow(ANN, "")), "voice_agreement_changed");
     assert_eq!(
@@ -276,9 +322,9 @@ async fn voice_is_off_until_the_owner_agrees_and_then_theirs_alone() {
         "voice_agent_not_found"
     );
     allow(ANN, &shown.version).unwrap();
-    booth.agree();
     booth.answer(false).unwrap();
     assert_eq!(booth.refused(ANN).await, None);
+    assert_eq!((booth.waiting(ANN, true).await, booth.waiting(BOB, true).await), (0, 0));
 
     assert_eq!(booth.refused(BOB).await, Some(OWNER_ONLY));
     assert_eq!(problem(&voice, BOB).await, Problem::NotAllowed);
@@ -297,13 +343,61 @@ async fn voice_is_off_until_the_owner_agrees_and_then_theirs_alone() {
         OWNER_ONLY,
         "the server knows its owner"
     );
+    assert_eq!((booth.waiting(ANN, true).await, booth.waiting(BOB, true).await), (1, 0));
+    booth.agy.program.account().signed_in.clear();
+    assert_eq!(booth.waiting(ANN, true).await, 0, "an account that isn't connected");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_picked_voice_starts_the_call_and_a_new_pick_waits_for_the_old_call_to_close() {
+    let booth = booth().await;
+    booth.unpacks();
+    let voice = booth.on().await;
+    let voices = &voice.abilities().voices;
+    let names: Vec<_> = voices.iter().map(|voice| voice.id.as_str()).collect();
+    assert_eq!(
+        names,
+        ["Fola", "Arlo", "Cleo", "Finn", "Gero", "Lora", "Neno", "Olin", "Tari"]
+    );
+    let described = voices.iter().filter(|voice| voice.description.is_some());
+    assert_eq!(described.count(), 1, "only what the vendor says about them");
+    assert!(!voice.abilities().typed, "no samples to play");
+
+    let with = |picked: Option<&str>| Conversation {
+        voice: picked.map(str::to_owned),
+        ..talk()
+    };
+    let live = voice.open(ANN, with(Some("Arlo")), Some(behind())).await.unwrap();
+    let (closed, next) = tokio::join!(live.close(), voice.open(ANN, with(Some("Tari")), Some(behind())));
+    let () = closed;
+    next.unwrap().close().await;
+    for unknown in [None, Some("juniper")] {
+        let live = voice.open(ANN, with(unknown), Some(behind())).await.unwrap();
+        live.close().await;
+    }
+
+    let placed = booth.placed();
+    let told: Vec<Value> = placed.iter().map(|files| voice_settings(files)).collect();
+    let speaking: Vec<&Value> = told.iter().filter(|voice| voice.is_object()).collect();
+    for files in placed.iter().filter(|files| voice_settings(files).is_object()) {
+        let tools: Value = serde_json::from_str(&text(files, ".gemini/config/mcp_config.json")).unwrap();
+        let loaded = tools.pointer("/mcpServers/wordperch/tools").and_then(Value::as_object);
+        assert_eq!(
+            loaded.map(serde_json::Map::len),
+            Some(27),
+            "with every tool, whichever voice"
+        );
+    }
+    let live = json!({"voiceMode": "live", "fullDuplex": false});
+    let chosen = |name: &str| json!({"voiceMode": "live", "fullDuplex": false, "voice": name});
+    assert_eq!(speaking, [&chosen("Arlo"), &chosen("Tari"), &live, &live]);
+    assert_eq!(told.last(), Some(&Value::Null), "nothing stays behind after a call");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_conversation_has_the_chats_tools_and_book_and_types_only_the_voice_command() {
     let booth = booth().await;
-    let unpacker = format!("sha256:{}", sha256(b"prepare"));
-    booth.agy.world.engine.program(&unpacker, Arc::new(UnpacksLines));
+    booth.unpacks();
     let voice = booth.on().await;
     let mut live = voice.open(ANN, talk(), Some(behind())).await.unwrap();
     assert_eq!(
@@ -357,34 +451,15 @@ async fn a_conversation_has_the_chats_tools_and_book_and_types_only_the_voice_co
         .collect();
     assert_eq!(orders, [json!({"do": "press", "key": "start"})]);
 
-    let pieces = inputs
-        .iter()
-        .filter(|one| one.command.first().is_some_and(|word| word == "-x"));
-    let mut archives = vec![Vec::new()];
-    for piece in pieces {
-        if piece.bytes.is_empty() {
-            archives.push(Vec::new());
-        } else {
-            archives.last_mut().unwrap().extend(&piece.bytes);
-        }
-    }
-    archives.retain(|archive| !archive.is_empty());
-    let placed: Vec<_> = archives
-        .iter()
-        .map(|archive| wordperch_agents::tar::read(archive, 1 << 20).unwrap())
-        .collect();
+    let placed = booth.placed();
     let [.., talking, resting] = placed.as_slice() else {
         panic!("{}", placed.len())
-    };
-    let text = |files: &[wordperch_agents::tar::TarFile], path: &str| {
-        let file = files.iter().find(|file| file.path == path).unwrap();
-        String::from_utf8(file.bytes.clone()).unwrap()
     };
     let tools: Value = serde_json::from_str(&text(talking, ".gemini/config/mcp_config.json")).unwrap();
     let server = &tools["mcpServers"]["wordperch"];
     assert!(server["serverUrl"].as_str().unwrap().contains(ADDRESS));
     assert_eq!(server["headers"]["Authorization"], format!("Bearer {TOKEN}"));
-    let settings: Value = serde_json::from_str(&text(talking, ".gemini/antigravity-cli/settings.json")).unwrap();
+    let settings: Value = serde_json::from_str(&text(talking, SETTINGS)).unwrap();
     assert_eq!(settings["permissions"]["allow"], json!(["mcp(wordperch/*)"]));
     assert_eq!(settings["toolPermission"], "strict");
     let rules = text(talking, ".gemini/GEMINI.md");

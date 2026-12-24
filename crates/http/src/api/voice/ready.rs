@@ -28,7 +28,7 @@ fn stand_by(found: &Found, off: bool, reader: &str) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use std::sync::Mutex;
 
     use wordperch_harness_api::Conversation;
@@ -37,7 +37,7 @@ mod tests {
     use super::*;
 
     #[derive(Debug)]
-    struct Voice(About, Abilities, Mutex<Vec<String>>);
+    pub(in crate::api::voice) struct Voice(About, Abilities, Mutex<Vec<String>>);
 
     impl VoiceAgent for Voice {
         fn about(&self) -> &About {
@@ -61,8 +61,8 @@ mod tests {
         }
     }
 
-    fn told(refusal: Option<Obstacle>, allowed: bool, off: bool) -> Vec<String> {
-        let named = || "simulated".to_owned();
+    pub(in crate::api::voice) fn found(id: &str, refusal: Option<Refusal>) -> (Found, Arc<Voice>) {
+        let named = || id.to_owned();
         let about = About {
             id: named(),
             name: named(),
@@ -81,17 +81,23 @@ mod tests {
             codes: Codes::default(),
         };
         let voice = Arc::new(Voice(about, Abilities::default(), Mutex::default()));
-        let refusal = refusal.map(|obstacle| Refusal {
-            obstacle,
-            code: "refused",
-            words: named(),
-        });
         let found = Found {
             agent: Arc::<Voice>::clone(&voice),
             refusal,
-            allowed,
+            allowed: true,
             saves: false,
         };
+        (found, voice)
+    }
+
+    fn told(refusal: Option<Obstacle>, allowed: bool, off: bool) -> Vec<String> {
+        let refusal = refusal.map(|obstacle| Refusal {
+            obstacle,
+            code: "refused",
+            words: "simulated".to_owned(),
+        });
+        let (found, voice) = found("simulated", refusal);
+        let found = Found { allowed, ..found };
         stand_by(&found, off, "ann");
         voice.2.lock().unwrap().clone()
     }

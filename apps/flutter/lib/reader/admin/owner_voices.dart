@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/api/models.g.dart';
+import '../../data/admin_door.dart';
+import '../../data/api/models.g.dart' show OwnerVoiceChange;
+import '../../data/voice_agents.dart';
+import '../devices/approval_prompt.dart';
 import '../i18n/language.dart';
 import '../intelligence/account_question.dart';
 import '../settings/phone_rows.dart';
@@ -15,6 +18,30 @@ String? ownerVoiceRefusal(ReaderStrings w, String code) => switch (code) {
   'voice_agreement_changed' => w.adminOwnerVoiceChanged,
   _ => null,
 };
+
+Future<({bool on, String? problem})> turnOnOwnerVoice(
+  ReaderStrings w,
+  VoiceDesk desk,
+  OwnerVoice voice,
+  Future<String?> Function() password,
+) async {
+  for (var reopened = false; ; reopened = true) {
+    try {
+      await desk.turnOn(voice);
+      return (on: true, problem: null);
+    } on ApiFailure catch (failure) {
+      final refused = ownerVoiceRefusal(w, failure.code);
+      if (refused != null) return (on: false, problem: refused);
+      if (reopened || failure.code != 'owner_required') rethrow;
+    }
+    final door = await AdminDoor(
+      desk.api,
+    ).reopen(w.adminOwnerVoiceConfirm(voice.name_), password);
+    if (door != DoorResult.opened) {
+      return (on: false, problem: door == null ? null : doorProblem(w, door));
+    }
+  }
+}
 
 class OwnerVoices extends StatelessWidget {
   const OwnerVoices(this.voices, this.page, {super.key});
