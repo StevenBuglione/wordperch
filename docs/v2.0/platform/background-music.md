@@ -326,6 +326,8 @@ file from any byte without holding it in the plugin's memory. There is no comman
   tries to get around them. `crates/store/tests/data_migrations.rs` checks the move from the built-in music.
   `crates/content-helper/tests/audio.rs` reads every format.
 - `crates/http/src/api/music/tests` covers access, ranges, dropped listeners, destinations and chapter changes.
+- `crates/http/src/api/marketplace/tests/updates/music.rs` updates an older Music files plugin from the Plugins page and goes
+  back. The folder and its listeners stay. `music_files.rs` checks that another version keeps every song and reads none again.
 - The conformance suite does the same against a running server with the real helper, and with the controlling sample.
 - `apps/flutter/test/reading_music_test.dart` runs every row of the two tables above against a stand-in player. Beside it,
   `track_stream_test.dart` cuts and changes files, `native_music_test.dart` checks the phone's channel, and

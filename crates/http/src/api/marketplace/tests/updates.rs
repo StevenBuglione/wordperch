@@ -1,6 +1,7 @@
 mod brought;
 mod by_command;
 mod joined;
+mod music;
 mod without_a_program;
 
 use std::collections::BTreeSet;
