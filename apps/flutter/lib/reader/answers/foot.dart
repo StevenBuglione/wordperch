@@ -296,7 +296,7 @@ class SourceList extends StatelessWidget {
     final said = source.quote ?? source.label;
     return Press(
       said,
-      () => place?.call(source),
+      () => leaveFor(source, place),
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(

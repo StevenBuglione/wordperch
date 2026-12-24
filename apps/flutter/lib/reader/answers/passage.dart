@@ -47,6 +47,15 @@ class AnswerRoom extends InheritedWidget {
       old.top != top || old.bottom != bottom;
 }
 
+void leaveFor(AnswerSource source, OpenPlace? place) {
+  final url = Uri.tryParse(source.url ?? '');
+  if (source.kind != SourceKind.web) {
+    place?.call(source);
+  } else if (url != null && (url.isScheme('https') || url.isScheme('http'))) {
+    unawaited(launchUrl(url, mode: LaunchMode.externalApplication));
+  }
+}
+
 const passageOpens = Cubic(.32, .72, 0, 1);
 
 class PassageFold extends StatefulWidget {
@@ -280,14 +289,7 @@ class _PassageCardState extends State<PassageCard> {
     final open = widget.place;
     return Press(
       label,
-      () => web
-          ? unawaited(
-              launchUrl(
-                Uri.parse(source.url!),
-                mode: LaunchMode.externalApplication,
-              ),
-            )
-          : open?.call(source),
+      () => leaveFor(source, open),
       ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44),
         child: Row(
