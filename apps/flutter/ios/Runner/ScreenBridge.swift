@@ -9,6 +9,10 @@ final class ScreenBridge {
     channel = FlutterMethodChannel(name: "wordperch/screen", binaryMessenger: messenger)
     UIApplication.shared.isIdleTimerDisabled = false
     channel.setMethodCallHandler { call, reply in
+      if call.method == "wantsSolid" {
+        reply(UIAccessibility.isReduceTransparencyEnabled)
+        return
+      }
       guard call.method == "stayOn", let on = call.arguments as? Bool else {
         reply(FlutterMethodNotImplemented)
         return
