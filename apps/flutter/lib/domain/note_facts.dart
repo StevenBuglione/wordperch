@@ -57,6 +57,7 @@ const _skip = {
   'before',
 };
 final _openEnd = RegExp(r'\n\s*---\s*$');
+const _openingLength = 140;
 const _markers = {'flashcard', 'reflection', 'explanation', 'recap'};
 
 Set<String> noteTags(String body) {
@@ -76,6 +77,14 @@ Set<String> noteTags(String body) {
 
 String readingCopy(String value) =>
     value.trim().replaceFirst(_trailing, '').trimRight();
+
+String _opening(String words) {
+  if (words.length <= _openingLength) return words;
+  final cut = words.lastIndexOf(' ', _openingLength);
+  return cut > 0
+      ? '${words.substring(0, cut)}…'
+      : '${String.fromCharCodes(words.runes.take(_openingLength))}…';
+}
 
 typedef PassageKey = (String, String, String);
 
@@ -107,6 +116,12 @@ class NoteFacts {
   late final entry = StudyEntry.parse(body);
   late final prose = readingCopy(body).replaceFirst(_openEnd, '');
   late final brief = withoutGaps(readingCopy(noteText(headline)));
+  bool get _named => note['kind'] == 'study' && title.isNotEmpty;
+  late final name = _named ? title : _opening(brief);
+  late final place = [
+    if (!_named && location.isNotEmpty) location,
+    if (book.isNotEmpty) book,
+  ].join('  ·  ');
   late final category = _category();
   NoteCategory _category() {
     if (note['kind'] == 'highlight') return NoteCategory.highlight;
