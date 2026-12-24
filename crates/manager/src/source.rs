@@ -60,8 +60,8 @@ impl<H: Host> Installer<H> {
             record.source = source;
             self.save(&record)?;
             drop(lock);
-            self.tell_all();
         }
+        self.tell_all();
         let record = self.installed()?;
         let newest = self.newest(&record)?;
         Ok(Updates {

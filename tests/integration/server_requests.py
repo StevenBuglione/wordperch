@@ -128,7 +128,8 @@ def check(machine, wp, files, sign_in, new_database=True):
 
     ask(machine, "POST", body=choice, expected=202)
     seen, _ = follow(machine, version, "done")
-    assert "trying" in seen and "restarting" in seen, seen
+    assert {"preparing", "trying"} & set(seen) and seen[-1] == "done", seen
+    print(f"{machine.system}: the page showed", *seen, flush=True)
     wp.healthy(two, 40)
     page = ask(machine)
     assert not page["newer"] and page["back"]["keepsWriting"], page

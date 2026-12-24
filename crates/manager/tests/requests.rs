@@ -146,6 +146,11 @@ fn only_a_newer_version_with_a_trusted_signature_is_offered() {
     place("better.tar", &home.signed(&build(3)));
     let newer = home.manager().updates(None).unwrap().newer.unwrap();
     assert_eq!(newer.build, 3);
+    assert_eq!(
+        home.told().offer.unwrap().release,
+        newer.name,
+        "the app sees what the command found"
+    );
     home.asks(Asks::Look, None, false).unwrap();
     assert_eq!(home.told().offer.unwrap().release, newer.name);
 }
