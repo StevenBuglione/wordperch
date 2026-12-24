@@ -103,8 +103,13 @@ void winterCrossing(Canvas c, Size s) {
   _ice(c, s);
   for (var i = 0; i < 170; i++) {
     final near = chance.nextDouble();
+    final at = Offset(
+      chance.nextDouble() * s.width,
+      chance.nextDouble() * s.height,
+    );
+    if (at.dy < 254 && at.dx > 40 && at.dx < 380) continue;
     c.drawCircle(
-      Offset(chance.nextDouble() * s.width, chance.nextDouble() * s.height),
+      at,
       .7 + near * near * 3.1,
       fill(Colors.white.withValues(alpha: .28 + near * .5)),
     );

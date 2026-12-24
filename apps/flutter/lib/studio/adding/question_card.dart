@@ -53,8 +53,9 @@ class QuestionBody extends StatelessWidget {
       gap(20),
       ChoiceRow(question, answer ?? (_) {}),
       gap(18),
-      Row(
+      Wrap(
         spacing: 8,
+        runSpacing: 8,
         children: [
           Pill(noneOf(question.about), () => (answer ?? (_) {})(null)),
           Pill('Read it now', () {}),
@@ -118,10 +119,6 @@ class _Offer extends StatelessWidget {
         ),
         gap(2),
         text(choice.note, 13, color: quietOnTint(context), lines: 2),
-        if (choice.guess) ...[
-          gap(3),
-          text('ChatGPT’s guess', 13, weight: FontWeight.w500, tracking: -.2),
-        ],
       ],
     );
     return Press(

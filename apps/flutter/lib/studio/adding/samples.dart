@@ -27,6 +27,12 @@ final paperWindow = _bare('The Yellow Wallpaper', 'Charlotte Perkins Gilman');
 final paperVines = _bare('The Yellow Wallpaper', 'Charlotte Perkins Gilman');
 final paperRoom = _bare('The Yellow Wallpaper', 'Charlotte Perkins Gilman');
 
+final harbourWhole =
+    FrontSeries(harbourNovels.name, harbourNovels.author, harbourNovels.genre, [
+      for (final volume in harbourNovels.volumes)
+        volume.number == 4 ? Volume(4, crossing) : volume,
+    ], years: harbourNovels.years);
+
 const _cream = Color(0xfff6e6c4);
 
 final settings = <FrontBook, CoverSetting>{
@@ -37,6 +43,7 @@ final settings = <FrontBook, CoverSetting>{
     size: 55,
     top: 48,
     across: 390,
+    foot: 224,
     footInk: _cream,
   ),
   dickinson: const CoverSetting(
@@ -177,7 +184,7 @@ final unknown = Arrival(
   Coming.added,
   file: 'household_ledger_v3.pdf',
   book: ledger,
-  told: const Told('On your shelf. Nobody we asked knows this one.'),
+  told: const Told('On your shelf. We found nothing more about it.'),
   elsewhere: true,
 );
 const waiting = Arrival(
@@ -187,7 +194,7 @@ const waiting = Arrival(
   weight: '14 of 37 MB',
   told: Told('Your server is out of reach. This goes on by itself.'),
 );
-const protected = Arrival(
+const shopLocked = Arrival(
   Coming.failed,
   file: 'harbour_watch.epub',
   told: Told(
@@ -213,9 +220,9 @@ final whichBook = Arrival(
   question: Question(
     About.book,
     'Which book is this?',
-    'The file only says “Poems”.',
+    'The file only says “Poems”. ChatGPT’s guess is Yeats.',
     [
-      Choice('W. B. Yeats', '1895', [yeats], guess: true),
+      Choice('W. B. Yeats', '1895', [yeats]),
       Choice('Emily Dickinson', '1890', [dickinson]),
       Choice('Oscar Wilde', '1881', [wilde]),
     ],

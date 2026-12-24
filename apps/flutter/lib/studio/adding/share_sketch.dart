@@ -38,7 +38,7 @@ class ShareSketch extends StatelessWidget {
     decoration: ShapeDecoration(
       color: tones == Tones.paper ? const Color(0xfffbf9f5) : tones.raised,
       shape: const RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.all(Radius.circular(44)),
+        borderRadius: BorderRadius.all(Radius.circular(30)),
       ),
     ),
     padding: const EdgeInsets.fromLTRB(22, 20, 0, 24),

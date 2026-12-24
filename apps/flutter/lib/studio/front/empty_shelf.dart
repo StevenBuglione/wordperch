@@ -5,7 +5,8 @@ import '../../reader/i18n/language.dart';
 import 'pieces.dart';
 
 class EmptyShelf extends StatelessWidget {
-  const EmptyShelf({this.admin = true, super.key});
+  const EmptyShelf({this.admin = true, this.note, super.key});
+  final String? note;
   final bool admin;
 
   @override
@@ -48,7 +49,7 @@ class EmptyShelf extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 44),
           child: text(
-            admin ? words.libraryAddBooksNote : words.accessNoBooks,
+            note ?? (admin ? words.libraryAddBooksNote : words.accessNoBooks),
             17,
             align: TextAlign.center,
             color: quiet(context),

@@ -51,6 +51,30 @@ class ReadingOrder extends StatelessWidget {
   }
 }
 
+class LandingSlot extends InheritedWidget {
+  const LandingSlot({
+    required this.number,
+    required this.spot,
+    required this.opening,
+    required this.landed,
+    required super.child,
+    super.key,
+  });
+  final num number;
+  final Key spot;
+  final Animation<double> opening;
+  final bool landed;
+
+  static LandingSlot? of(BuildContext context, Volume volume) {
+    final slot = context.dependOnInheritedWidgetOfExactType<LandingSlot>();
+    return slot != null && slot.number == volume.number ? slot : null;
+  }
+
+  @override
+  bool updateShouldNotify(LandingSlot old) =>
+      old.landed != landed || old.number != number;
+}
+
 class _Step extends StatelessWidget {
   const _Step(
     this.volume, {
@@ -88,10 +112,14 @@ class _Step extends StatelessWidget {
               gap(16),
               Expanded(
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: height),
+                  constraints: BoxConstraints(
+                    minHeight: LandingSlot.of(context, volume) == null
+                        ? height
+                        : 0,
+                  ),
                   child: volume.book == null
                       ? _missing(context)
-                      : _book(context, volume.book!),
+                      : _filling(context, volume.book!),
                 ),
               ),
             ],
@@ -143,53 +171,101 @@ class _Step extends StatelessWidget {
     child: text('Not on your shelf', 15, color: quiet(context), tracking: -.2),
   );
 
-  Widget _book(BuildContext context, FrontBook book) => Row(
+  Widget _filling(BuildContext context, FrontBook book) {
+    final slot = LandingSlot.of(context, volume);
+    if (slot == null) return _book(context, book);
+    final cover = Visibility.maintain(
+      visible: slot.landed,
+      child: SeatedCover(book, 84, widest: 58, key: slot.spot),
+    );
+    return AnimatedBuilder(
+      animation: slot.opening,
+      builder: (context, _) {
+        final t = slot.opening.value;
+        return SizedBox(
+          height: 62 + 42 * t,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Opacity(
+                opacity: (1 - t * 2.4).clamp(0, 1),
+                child: _missing(context),
+              ),
+              OverflowBox(
+                minHeight: 104,
+                maxHeight: 104,
+                child: _book(
+                  context,
+                  book,
+                  cover: cover,
+                  shown: ((t - .55) / .45).clamp(0, 1),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _book(
+    BuildContext context,
+    FrontBook book, {
+    Widget? cover,
+    double shown = 1,
+  }) => Row(
     spacing: 14,
     children: [
       SizedBox(
         width: next ? 92 : 58,
         child: Align(
           alignment: AlignmentDirectional.centerStart,
-          child: SeatedCover(book, next ? 134 : 84, widest: next ? 92 : 58),
+          child:
+              cover ??
+              SeatedCover(book, next ? 134 : 84, widest: next ? 92 : 58),
         ),
       ),
       Expanded(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              text(
-                book.title,
-                next ? 20 : 17,
-                weight: next ? FontWeight.w700 : FontWeight.w500,
-                tracking: next ? -.5 : -.35,
-                height: 1.18,
-                lines: 3,
-              ),
-              gap(3),
-              text(
-                switch (book.state) {
-                  Shelved.finished => [
-                    'Finished${switch (book.finishedOn) {
-                      final day? => ' $day',
-                      null => '',
-                    }}',
-                    ?book.rating,
-                  ].join('  ·  '),
-                  Shelved.reading => '${spell(book.left ?? book.minutes)} left',
-                  Shelved.unread => spell(book.minutes),
-                },
-                15,
-                color: quiet(context),
-                tracking: -.2,
-              ),
-              if (book.state == Shelved.reading) ...[
-                gap(10),
-                PlaceLine(book.percent),
+        child: Opacity(
+          opacity: shown,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                text(
+                  book.title,
+                  next ? 20 : 17,
+                  weight: next ? FontWeight.w700 : FontWeight.w500,
+                  tracking: next ? -.5 : -.35,
+                  height: 1.18,
+                  lines: 3,
+                ),
+                gap(3),
+                text(
+                  switch (book.state) {
+                    Shelved.finished => [
+                      'Finished${switch (book.finishedOn) {
+                        final day? => ' $day',
+                        null => '',
+                      }}',
+                      ?book.rating,
+                    ].join('  ·  '),
+                    Shelved.reading =>
+                      '${spell(book.left ?? book.minutes)} left',
+                    Shelved.unread => spell(book.minutes),
+                  },
+                  15,
+                  color: quiet(context),
+                  tracking: -.2,
+                ),
+                if (book.state == Shelved.reading) ...[
+                  gap(10),
+                  PlaceLine(book.percent),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -233,12 +309,14 @@ class _Rail extends StatelessWidget {
 
   Widget _dot(BuildContext context, Color ink) {
     final done = volume.book?.state == Shelved.finished;
-    final gone = volume.book == null;
+    final slot = LandingSlot.of(context, volume);
+    final gone = volume.book == null || slot?.landed == false;
     final face = done
         ? Tones.of(context).canvas
         : ink.withValues(alpha: gone ? .5 : 1);
     return MediaQuery.withNoTextScaling(
-      child: Container(
+      child: AnimatedContainer(
+        duration: slot == null ? Duration.zero : motion(context, 420),
         width: 28,
         height: 28,
         alignment: Alignment.center,

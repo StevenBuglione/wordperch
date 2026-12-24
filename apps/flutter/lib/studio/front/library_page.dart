@@ -28,7 +28,13 @@ class FrontLibrary extends StatelessWidget {
   final ScrollController? scroll;
 
   List<Widget> get _sections => switch (size) {
-    LibrarySize.empty => const [EmptyShelf()],
+    LibrarySize.empty => [
+      EmptyShelf(
+        note: add == null
+            ? null
+            : 'Add the files you have, or connect a library that has them.',
+      ),
+    ],
     LibrarySize.tiny => const [
       SizedBox(height: 18),
       _CoverGrid([riverGate, callWild, wallpaper], across: 2),

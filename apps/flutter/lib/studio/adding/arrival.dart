@@ -9,10 +9,9 @@ class Told {
 }
 
 class Choice {
-  const Choice(this.name, this.note, this.covers, {this.guess = false});
+  const Choice(this.name, this.note, this.covers);
   final String name, note;
   final List<FrontBook> covers;
-  final bool guess;
 }
 
 enum About { book, series, author }
@@ -46,6 +45,7 @@ class Arrival {
   final bool undo, onlyYou, elsewhere, again;
   final Question? question;
 
+  String get name => file.replaceFirst(RegExp(r'\.[a-z0-9]{3,4}$'), '');
   bool get readable => stage == Coming.added || stage == Coming.asking;
   bool get moving => stage == Coming.sending || stage == Coming.paused;
 }
