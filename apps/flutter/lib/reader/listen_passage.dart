@@ -10,6 +10,7 @@ class ListenPassage extends StatelessWidget {
   final ListenController player;
   final bool couch;
   final double? preview;
+  static const _beside = .32, _spokenOnLight = Color(0xff8a5a00);
 
   @override
   Widget build(BuildContext context) {
@@ -25,6 +26,7 @@ class ListenPassage extends StatelessWidget {
     final textAlign = couch ? TextAlign.center : TextAlign.start;
     final range = track.sentences[index];
     final length = range.end - range.start;
+    final tones = Tones.of(context);
     final base = type(
       couch
           ? (length > 360
@@ -35,7 +37,7 @@ class ListenPassage extends StatelessWidget {
           : onPhone(context, 22, 24),
       book: true,
       height: couch ? 1.35 : 1.52,
-    );
+    ).copyWith(color: tones.ink);
     TextSpan line(ReadRange r, bool current) {
       if (!current ||
           word == null ||
@@ -45,7 +47,7 @@ class ListenPassage extends StatelessWidget {
           text: track.text.substring(r.start, r.end),
           style: current
               ? base
-              : base.copyWith(color: white.withValues(alpha: .32)),
+              : base.copyWith(color: tones.ink.withValues(alpha: _beside)),
         );
       }
       return TextSpan(
@@ -54,8 +56,8 @@ class ListenPassage extends StatelessWidget {
           TextSpan(text: track.text.substring(r.start, word.start)),
           TextSpan(
             text: track.text.substring(word.start, word.end),
-            style: const TextStyle(
-              color: gold,
+            style: TextStyle(
+              color: tones.isDark ? gold : _spokenOnLight,
               decoration: TextDecoration.underline,
             ),
           ),
