@@ -11,6 +11,7 @@ import '../collections/membership.dart';
 import '../components.dart' show showPage;
 import '../front/cover_faces.dart';
 import '../front/parts.dart';
+import '../front/series_place.dart';
 import '../i18n/language.dart';
 import 'desk.dart';
 import 'pieces.dart';
@@ -44,10 +45,29 @@ class ArrivalCard extends StatelessWidget {
   }
 }
 
-class _Story extends StatelessWidget {
+class _Story extends StatefulWidget {
   const _Story(this.desk, this.arrival);
   final AddingDesk desk;
   final Arrival arrival;
+
+  @override
+  State<_Story> createState() => _StoryState();
+}
+
+class _StoryState extends State<_Story> {
+  final _cover = GlobalKey();
+  AddingDesk get desk => widget.desk;
+  Arrival get arrival => widget.arrival;
+
+  void _follow(Said line) => desk.follow(
+    context,
+    line,
+    book: arrival.book,
+    from: switch (_cover.currentContext) {
+      final cover? => SeriesPlace.rectOf(cover),
+      null => null,
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +78,10 @@ class _Story extends StatelessWidget {
         height: high,
         child: Align(
           alignment: AlignmentDirectional.topStart,
-          child: ArrivingCover(desk.session, arrival, high),
+          child: AwaitedCover(
+            arrival.book?.id,
+            ArrivingCover(desk.session, arrival, high, key: _cover),
+          ),
         ),
       ),
       gap: 16,
@@ -122,10 +145,7 @@ class _Story extends StatelessWidget {
             color: quietOnTint(context),
           ),
         ],
-        if (line != null) ...[
-          gap(10),
-          SaidLine(line, () => desk.follow(context, line)),
-        ],
+        if (line != null) ...[gap(10), SaidLine(line, () => _follow(line))],
       ],
     );
   }

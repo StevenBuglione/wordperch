@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/adding/files.dart';
 import '../../data/adding/queue.dart';
+import '../../data/browse.dart' show GroupType;
 import '../../domain/arrival.dart';
 import '../admin/common.dart' show confirm;
 import '../collection_chrome.dart';
@@ -13,6 +14,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../shelves.dart';
 import 'details.dart';
+import 'flight.dart';
 import 'words.dart';
 
 class AddingDesk {
@@ -34,10 +36,13 @@ class AddingDesk {
     }),
   );
 
-  void follow(BuildContext context, Said line) {
-    if (line.leads case final place?) {
-      unawaited(showGroup(context, session, open, place.type, place.id));
+  void follow(BuildContext context, Said line, {NewBook? book, Rect? from}) {
+    final place = line.leads;
+    if (place == null) return;
+    if (book != null && from != null && place.type == GroupType.series) {
+      flyToSeries(context, session, coverOf(book), from);
     }
+    unawaited(showGroup(context, session, open, place.type, place.id));
   }
 
   void undo(BuildContext context, Arrival arrival) =>

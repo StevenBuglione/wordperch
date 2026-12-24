@@ -8,6 +8,8 @@ import 'package:wordperch_playground/reader/adding/batch.dart';
 import 'package:wordperch_playground/reader/adding/card.dart';
 import 'package:wordperch_playground/reader/adding/details.dart';
 import 'package:wordperch_playground/reader/adding/question.dart';
+import 'package:wordperch_playground/reader/front/series_page.dart';
+import 'package:wordperch_playground/reader/front/series_place.dart';
 
 import 'support/adding_door.dart';
 import 'support/front_library.dart';
@@ -52,8 +54,12 @@ Future<void> _visit(
   double textScale = 1,
   String appearance = 'DARK',
   Size screen = _phone,
+  Map<String, Object?> saga = const {},
 }) {
-  final server = FrontServer(books == 0 ? [] : FrontServer.shelf(books));
+  final server = FrontServer(
+    books == 0 ? [] : FrontServer.shelf(books),
+    saga: saga,
+  );
   return PhoneTour.run(
     tester,
     screen: screen,
@@ -104,6 +110,48 @@ void main() {
       expect(find.text('Undo'), findsNothing);
       expect(door.said, contains('undo a1'));
     });
+  });
+
+  testWidgets('a book flies to its place in the series', (tester) async {
+    final door = AddingStandIn(
+      landings: const {
+        'crossing.epub': Landing(title: 'The Winter Crossing', fit: _series),
+      },
+    );
+    await _visit(
+      tester,
+      door,
+      saga: {
+        'books': [
+          for (var i = 1; i < 4; i++)
+            {
+              ...FrontServer.book(i, status: 'finished', percent: 100),
+              'number': i,
+            },
+          {
+            ...FrontServer.book(4, title: 'The Winter Crossing'),
+            'id': 'book-a1',
+            'number': 4,
+          },
+        ],
+      },
+      (visit) async {
+        await visit.pick(['crossing.epub']);
+        await tester.tap(
+          find.bySemanticsLabel('Added to The Harbour Novels, book 4'),
+        );
+        await tester.pump();
+        expect(SeriesPlace.awaited.value, 'book-a1');
+        await visit.tour.settle(24);
+        expect(SeriesPlace.awaited.value, isNull);
+        expect(find.byType(SeriesFace), findsOneWidget);
+        final place = SeriesPlace.onScreen(
+          tester.element(find.byType(SeriesFace)),
+          book: 'book-a1',
+        )!;
+        expect((Offset.zero & _phone).contains(place.center), isTrue);
+      },
+    );
   });
 
   testWidgets('a server out of reach leaves the line and waits', (
