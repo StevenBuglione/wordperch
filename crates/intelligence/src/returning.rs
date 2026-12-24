@@ -120,10 +120,10 @@ pub fn whole<C: crate::Config>(db: &Connection, whose: Whose<'_>) -> Result<bool
 }
 
 pub fn seen<C: crate::Config>(db: &Connection, whose: Whose<'_>) -> Result<Seen> {
-    let whole = whole::<C>(db, whose)?;
+    let finished = whole::<C>(db, whose)?;
     let Some(Here { place, limit }) = here::<C>(db, whose)? else {
         return Ok(Seen {
-            whole,
+            whole: finished,
             ..Seen::default()
         });
     };
@@ -148,7 +148,7 @@ pub fn seen<C: crate::Config>(db: &Connection, whose: Whose<'_>) -> Result<Seen>
         limit,
         told,
         outdated,
-        whole,
+        whole: finished,
         asks,
     })
 }
