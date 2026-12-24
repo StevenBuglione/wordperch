@@ -1,4 +1,5 @@
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -6,7 +7,7 @@ use wordperch_accounts_api::upstream::{Binding, Upstream as _};
 use wordperch_content::helper::Helper;
 use wordperch_store::now;
 use wordperch_testkit::library::FakeKavita;
-use wordperch_testkit::library::data::OWNER;
+use wordperch_testkit::library::data::{Account, OWNER};
 
 use crate::api::catalog_sync;
 use crate::api::signed_in::tests::{From, House};
@@ -20,53 +21,96 @@ pub(in crate::api) struct Linked {
     _kavita: FakeKavita,
 }
 
+pub(in crate::api) fn connect(house: &mut House) -> FakeKavita {
+    let kavita = FakeKavita::start().unwrap();
+    let server = Arc::get_mut(&mut house.server).unwrap();
+    server.config.identity.allow_http = true;
+    house
+        .db
+        .execute(
+            "INSERT INTO library_connection(id,base_url) VALUES(?,?)",
+            [LIBRARY, kavita.base().trim_end_matches('/')],
+        )
+        .unwrap();
+    house
+        .db
+        .execute(
+            "INSERT INTO library_member(connection_id,key,name,provider,position,owner_link,added_at,reader_accounts)
+             VALUES(?,'north','North','kavita',1,X'01',0,1)",
+            [LIBRARY],
+        )
+        .unwrap();
+    kavita
+}
+
+pub(in crate::api) fn bind(house: &House, reader: &str, theirs: &Account) {
+    let id = theirs.id.to_string();
+    let account = Binding {
+        source: LIBRARY,
+        upstream: &id,
+        name: theirs.name,
+        created: theirs.created,
+        secret: theirs.secret,
+        label: None,
+    };
+    let aead = house.server.aead().unwrap();
+    house
+        .server
+        .store()
+        .unwrap()
+        .write(|tx| <Tested as Services>::AccountsUpstream::bind(tx, &aead, reader, account, now()))
+        .unwrap();
+}
+
+pub(in crate::api) async fn sync(house: &House, readers: &[&str]) {
+    house
+        .db
+        .execute(
+            "UPDATE catalog_sync SET started_at=started_at-7200,finished_at=finished_at-7200",
+            [],
+        )
+        .unwrap();
+    let since = now() - 3600;
+    for cookie in readers {
+        let reply = house
+            .call_from(From::OldApp, ("GET", "books"), cookie, Value::Null)
+            .await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+    }
+    let running = Arc::new(Mutex::new(HashSet::new()));
+    for _ in 0..200 {
+        catalog_sync::round(&house.server, &running).await.unwrap();
+        let finished: i64 = house
+            .db
+            .query_row(
+                "SELECT count(*) FROM catalog_sync WHERE finished_at>? AND finished_at>=started_at AND failure IS NULL",
+                [since],
+                |row| row.get(0),
+            )
+            .unwrap();
+        if usize::try_from(finished).unwrap() >= readers.len() && running.lock().unwrap().is_empty() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("the library was not synced for {} readers", readers.len());
+}
+
 impl Linked {
     pub(in crate::api) async fn new() -> Self {
         Self::checked_by(None).await
     }
 
     pub(in crate::api) async fn checked_by(helper: Option<Helper>) -> Self {
-        let kavita = FakeKavita::start().unwrap();
         let mut house = House::new();
-        let server = Arc::get_mut(&mut house.server).unwrap();
-        server.config.identity.allow_http = true;
-        server.prepare.helper = helper;
+        let kavita = connect(&mut house);
+        Arc::get_mut(&mut house.server).unwrap().prepare.helper = helper;
         let cookie = house.enroll("ada", From::App("phone", "Phone")).await;
-        house
-            .db
-            .execute(
-                "INSERT INTO library_connection(id,base_url) VALUES(?,?)",
-                [LIBRARY, kavita.base().trim_end_matches('/')],
-            )
-            .unwrap();
-        house
-            .db
-            .execute(
-                "INSERT INTO library_member(connection_id,key,name,provider,position,owner_link,added_at,reader_accounts)
-                 VALUES(?,'north','North','kavita',1,X'01',0,1)",
-                [LIBRARY],
-            )
-            .unwrap();
-        let id = OWNER.id.to_string();
-        let account = Binding {
-            source: LIBRARY,
-            upstream: &id,
-            name: OWNER.name,
-            created: OWNER.created,
-            secret: OWNER.secret,
-            label: None,
-        };
         let ada: String = house
             .db
             .query_row("SELECT principal_id FROM reader_account", [], |row| row.get(0))
             .unwrap();
-        let aead = house.server.aead().unwrap();
-        house
-            .server
-            .store()
-            .unwrap()
-            .write(|tx| <Tested as Services>::AccountsUpstream::bind(tx, &aead, &ada, account, now()))
-            .unwrap();
+        bind(&house, &ada, &OWNER);
         Self {
             house,
             cookie,

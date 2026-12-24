@@ -8,6 +8,7 @@ use wordperch_store::{CachedReads as _, Connection, Result, Sqlite};
 
 use crate::check::INVALID;
 use crate::model::{Block, Page, author_of, blocks, clip, live_page, written};
+use crate::way;
 
 const LISTED: usize = 60;
 const PREVIEW: usize = 200;
@@ -91,6 +92,7 @@ pub(crate) fn page(db: &Connection, reader: &str, id: &str) -> Result<NotePage> 
         blocks: blocks.iter().map(Block::wire).collect(),
         links: links(db, reader, id)?,
         linked_from: linked_from(db, reader, id)?,
+        shown_as: way::drawn_as(db, reader, &page.kind, &page.layout)?,
     })
 }
 

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import '../ui/faded_picture.dart';
 import 'artwork.dart';
+import 'front/cover_faces.dart';
 import 'held_shape.dart';
 import 'library_session.dart';
 import 'listening_controls.dart';
@@ -231,6 +232,7 @@ class LiftedPlayer extends StatelessWidget {
                         expanded: expanded,
                         lift: lift,
                         held: held,
+                        shape: CoverFaces.shapeOf(session, item.book),
                       ),
                       children: [
                         LayoutId(
@@ -273,6 +275,8 @@ class LiftedPlayer extends StatelessWidget {
                                 item.book,
                                 layout.height,
                                 lifted: true,
+                                cut: CoverCut.whole,
+                                most: layout.broadest,
                               ),
                             ),
                           ),

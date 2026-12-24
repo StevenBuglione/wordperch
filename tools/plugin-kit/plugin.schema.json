@@ -1792,6 +1792,14 @@
                 ]
               },
               "description": "The fields it can fill. The admin sees them before turning the plugin on, a new one is asked about, and the server leaves out what isn't listed."
+            },
+            "languages": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z]{2,3}$"
+              },
+              "description": "The languages a biography can be in, such as en and es, when the source has more than one. The server asks for those its readers use."
             }
           }
         },

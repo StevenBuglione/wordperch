@@ -115,13 +115,15 @@ facts::impl BookIdentifier::fn new (kind : & str , value : impl Into < String > 
 facts::impl Credit::const fn none () -> Self
 facts::impl Identifier::fn new (kind : & str , value : impl Into < String >) -> Self
 facts::impl Person::fn new (id : impl Into < String > , name : impl Into < String >) -> Self
+facts::impl PersonLookup : From < Identifier >
+facts::impl PersonLookup::fn from (identifier : Identifier) -> Self
 facts::impl Reply::fn header (& self , name : & str) -> Option < & str >
 facts::impl Reply::fn refusal (& self) -> Option < Step >
 facts::impl Request::fn get (address : impl Into < String >) -> Self
 facts::impl Request::fn note (self , note : impl Into < String >) -> Step
 facts::impl Request::fn post (address : impl Into < String > , body : impl Into < String > , content_type : & str) -> Self
 facts::impl Request::fn with_header (mut self , name : & str , value : & str) -> Self
-facts::pub use bindings :: wordperch :: plugin :: fact_types :: { Ask , Book , BookIdentifier , BookQuery , Contributor , Credit , CreditedText , Fact , FactValue , Identifier , KnownWork , Level , Person , PersonQuery , Picture , Question , Reply , Request , SeriesPlace , Step , } ;
+facts::pub use bindings :: wordperch :: plugin :: fact_types :: { Ask , Book , BookIdentifier , BookQuery , Contributor , Credit , CreditedText , Fact , FactValue , Identifier , KnownWork , Level , Person , PersonLookup , PersonQuery , Picture , Question , Reply , Request , SeriesPlace , Step , } ;
 facts::trait Facts
 facts::trait Facts::fn begin (& self , question : & Question) -> Step
 facts::trait Facts::fn next (& self , question : & Question , note : & str , reply : & Reply) -> Step

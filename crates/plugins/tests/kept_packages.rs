@@ -88,6 +88,11 @@ async fn an_agent_built_with_the_kit_before_thinking_still_answers_and_shows_its
         panic!("{ended:?}")
     };
     assert_eq!(text, "Jory.");
+    assert_eq!(
+        session.allowance(),
+        None,
+        "it was built before a plan could be reported"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

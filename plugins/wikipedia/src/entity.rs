@@ -4,9 +4,10 @@ use serde::Deserialize;
 use serde_json::Value;
 use wordperch_plugin::facts::{Step, encoded};
 
-use crate::{Known, OPEN_LIBRARY, WIKIDATA, unreadable};
+use crate::{Known, LANGUAGES, OPEN_LIBRARY, WIKIDATA, unreadable};
 
 const API: &str = "https://www.wikidata.org/w/api.php?format=json&formatversion=2";
+const NAMED_IN: [&str; 3] = ["en", "mul", "es"];
 const HUMAN: &str = "Q5";
 const KEPT: [(&str, &str); 6] = [
     ("P648", OPEN_LIBRARY),
@@ -86,7 +87,13 @@ pub(crate) fn numbered(id: &str, letter: char) -> bool {
 
 pub(crate) fn address(id: &str) -> String {
     let wanted = encoded("labels|aliases|claims|sitelinks");
-    format!("{API}&action=wbgetentities&ids={id}&props={wanted}&languages=en%7Cmul&sitefilter=enwiki")
+    let languages = encoded(&NAMED_IN.join("|"));
+    let sites = encoded(&LANGUAGES.map(site).join("|"));
+    format!("{API}&action=wbgetentities&ids={id}&props={wanted}&languages={languages}&sitefilter={sites}")
+}
+
+fn site(language: &str) -> String {
+    format!("{language}wiki")
 }
 
 pub(crate) fn search(author: &str) -> String {
@@ -138,15 +145,18 @@ impl Entity {
 
     fn names(&self) -> Vec<String> {
         let mut names: Vec<String> = Vec::new();
-        let labels = ["en", "mul"].iter().filter_map(|language| self.labels.get(*language));
-        let aliases = ["en", "mul"]
+        let labels = NAMED_IN.iter().filter_map(|language| self.labels.get(*language));
+        let aliases = NAMED_IN
             .iter()
             .filter_map(|language| self.aliases.get(*language))
             .flatten();
-        let titles = self.sitelinks.get("enwiki").map(|link| &link.title);
-        for name in labels.chain(aliases).map(|term| &term.value).chain(titles) {
-            if !names.contains(name) {
-                names.push(name.clone());
+        let titles = LANGUAGES
+            .iter()
+            .filter_map(|language| self.sitelinks.get(&site(language)))
+            .filter_map(|link| link.title.split(" (").next());
+        for name in labels.chain(aliases).map(|term| term.value.as_str()).chain(titles) {
+            if !names.iter().any(|known| known == name) {
+                names.push(name.to_owned());
             }
         }
         names
@@ -187,13 +197,21 @@ pub(crate) fn read(body: &str) -> Result<Option<Known>, Step> {
         born: entity.day("P569"),
         died: entity.day("P570"),
         identifiers,
-        article: entity.sitelinks.get("enwiki").map(|link| link.title.clone()),
+        articles: LANGUAGES
+            .iter()
+            .filter_map(|language| {
+                Some((
+                    (*language).to_owned(),
+                    entity.sitelinks.get(&site(language))?.title.clone(),
+                ))
+            })
+            .collect(),
         portrait: entity
             .values("P18")
             .first()
             .and_then(|file| file.as_str())
             .map(str::to_owned),
-        biography: None,
+        biographies: Vec::new(),
         id: entity.id,
     }))
 }

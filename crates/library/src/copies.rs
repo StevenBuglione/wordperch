@@ -112,9 +112,10 @@ pub fn alone(db: &Connection, connection: &str, chapter: &str) -> rusqlite::Resu
     db.query_row_cached(
         "SELECT ?1=?2 AND NOT EXISTS(SELECT 1 FROM library_copy WHERE work_id=?2 AND id<>?1)
             AND NOT EXISTS(SELECT 1 FROM work_alias WHERE ?2 IN (alias,work_id))",
-        [copy, book],
-        |r| r.get(0),
+        [&copy, &book],
+        |r| r.get::<_, bool>(0),
     )
+    .and_then(|alone| Ok(alone && !crate::works::joined_by_others(db, &book, &copy)?))
 }
 
 pub fn first_of(db: &Connection, connection: &str, series: &str) -> rusqlite::Result<Option<Copy>> {

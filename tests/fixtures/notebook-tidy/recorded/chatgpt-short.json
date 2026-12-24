@@ -1,0 +1,57 @@
+{
+ "session": "the-salt-road-short",
+ "left": [
+  "short"
+ ],
+ "pages": {},
+ "questions": {},
+ "answer": {
+  "about": "fiction",
+  "notes": [
+   {
+    "page": "",
+    "title": "Bringing news home",
+    "kind": "idea",
+    "text": "Ines rehearsed her warning all the way from the city, but sitting with Tove in the kitchen, she couldn't say it. I know exactly how that feels.",
+    "replaces": "",
+    "scraps": [
+     "s1"
+    ],
+    "quote": "it had been a good sentence, and it did not fit in the kitchen",
+    "links": []
+   },
+   {
+    "page": "",
+    "title": "Beans on the sea wall",
+    "kind": "idea",
+    "text": "The figures told Ines that the sea wall's footings moved a thumb's width each year. Only when she saw the wall did she learn that someone was growing beans on it.",
+    "replaces": "",
+    "scraps": [
+     "s2"
+    ],
+    "quote": "somebody had planted beans along the top of it",
+    "links": []
+   },
+   {
+    "page": "",
+    "title": "Their father's chair",
+    "kind": "question",
+    "text": "Who turned their father's chair to face the wall, and if it was Tove, why did he do it?",
+    "replaces": "",
+    "scraps": [
+     "s3"
+    ],
+    "quote": "Inside, their father's chair had been turned to face the wall.",
+    "links": []
+   }
+  ],
+  "story": {
+   "title": "The story so far",
+   "text": "After eleven years away, Ines Calder returns to Marrow to warn the village that the sea wall won't last another winter. She sees beans growing along the top of the failing wall. Her brother Tove greets her coldly but offers her soup. That night in the kitchen, Ines can't bring herself to give him the warning she's rehearsed."
+  },
+  "ask": {
+   "text": "What could Ines say in a hall that feels so hard to say to Tove alone?",
+   "page": "n1"
+  }
+ }
+}

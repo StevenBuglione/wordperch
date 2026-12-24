@@ -11,7 +11,9 @@ pub(crate) fn canonical(db: &Connection, work: &str) -> rusqlite::Result<String>
 
 fn blocked(db: &Connection, a: &str, b: &str) -> rusqlite::Result<bool> {
     db.query_row_cached(
-        "SELECT EXISTS(SELECT 1 FROM work_alias WHERE alias IN (?1,?2) OR work_id=?1)
+        "SELECT EXISTS(SELECT 1 FROM work_alias WHERE alias IN (?1,?2))
+         OR EXISTS(SELECT 1 FROM work_alias a JOIN library_copy c ON c.work_id=a.alias
+           WHERE a.work_id=?1 AND NOT EXISTS(SELECT 1 FROM copy_fit f WHERE f.copy_id=c.id))
          OR EXISTS(SELECT 1 FROM library_copy c JOIN library_connection s ON s.id=c.connection_id
            WHERE c.work_id IN (?1,?2) AND s.generation IS NOT NULL
            AND NOT EXISTS(SELECT 1 FROM library_active_source active WHERE active.connection_id=s.id))",
@@ -49,6 +51,10 @@ pub(super) fn confirm(db: &Connection, a: &str, b: &str, now: i64) -> Result<()>
 
 fn combine(db: &Connection, later: &str, first: &str) -> rusqlite::Result<()> {
     db.execute(
+        "UPDATE work_alias SET work_id=?1 WHERE work_id=?2",
+        params![first, later],
+    )?;
+    db.execute(
         "INSERT INTO work_alias(alias,work_id) VALUES(?,?)",
         params![later, first],
     )?;
@@ -68,11 +74,16 @@ pub(super) fn undo(db: &Connection, a: &str, b: &str) -> rusqlite::Result<()> {
         )
         .optional()?;
     if let Some(alias) = alias {
-        db.execute(
-            "UPDATE catalog_book SET book_id=?1 WHERE copy_id IN (SELECT id FROM library_copy WHERE work_id=?1)",
-            [alias],
-        )?;
+        listed_as_itself(db, &alias)?;
     }
+    Ok(())
+}
+
+fn listed_as_itself(db: &Connection, work: &str) -> rusqlite::Result<()> {
+    db.execute(
+        "UPDATE catalog_book SET book_id=?1 WHERE copy_id IN (SELECT id FROM library_copy WHERE work_id=?1)",
+        [work],
+    )?;
     Ok(())
 }
 
@@ -144,6 +155,17 @@ pub(crate) fn put_together(db: &Connection, later: &str, first: &str) -> rusqlit
     Ok(true)
 }
 
-pub(crate) fn take_apart(db: &Connection, later: &str, first: &str) -> rusqlite::Result<()> {
-    undo(db, later, first)
+pub(crate) fn take_apart(db: &Connection, later: &str) -> rusqlite::Result<()> {
+    if db.execute("DELETE FROM work_alias WHERE alias=?", [later])? > 0 {
+        listed_as_itself(db, later)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn joined_by_others(db: &Connection, work: &str, copy: &str) -> rusqlite::Result<bool> {
+    db.query_row_cached(
+        "SELECT EXISTS(SELECT 1 FROM copy_fit WHERE copy_id<>?2 AND json_extract(fitted,'$.edition.id')=?1)",
+        [work, copy],
+        |r| r.get(0),
+    )
 }

@@ -11,6 +11,7 @@ use wordperch_contract::types::{AuthorBiographyText, AuthorChoice, AuthorChoices
 use wordperch_core::utf16::utf16_len;
 use wordperch_library_api::catalog::query::resolve;
 use wordperch_library_api::people::{BIOGRAPHY_LENGTH, Choice, Field, People as _, Person};
+use wordperch_sources_api::ENGLISH;
 use wordperch_store::{Error, now};
 
 use super::super::Api;
@@ -140,7 +141,7 @@ fn shown<S: Services>(db: &Connection, connection: &str, id: String) -> wordperc
         biography: choice(S::LibraryPeople::choice(db, person, Field::Biography)?),
         portrait: choice(S::LibraryPeople::choice(db, person, Field::Portrait)?),
     };
-    let known = known::<S>(db, connection, &id)?;
+    let known = known::<S>(db, connection, &id, ENGLISH)?;
     Ok(Shown { id, choices, known })
 }
 

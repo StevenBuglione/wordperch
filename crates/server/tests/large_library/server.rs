@@ -1,6 +1,7 @@
 use std::fs;
 use std::io::{Read as _, Write as _};
 use std::net::TcpStream;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -84,6 +85,10 @@ impl Server {
             fs::create_dir_all(web.join(name).parent().unwrap()).unwrap();
             fs::write(web.join(name), content).unwrap();
         }
+        let helper = dir.path().join("content-helper");
+        let unreadable = r#"{"status":"failed","code":"invalid_cover"}"#;
+        fs::write(&helper, format!("#!/bin/sh\nread -r _\nprintf '%s' '{unreadable}'\n")).unwrap();
+        fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
         let port = wordperch_testkit::port::unclaimed();
         let mut server = Self {
             kavita: LargeKavita::start(library).unwrap(),
@@ -151,6 +156,7 @@ impl Server {
             .env("WORDPERCH_ASSETS_DIR", root.join("assets"))
             .env("WORDPERCH_KEY_FILE", root.join("key"))
             .env("WORDPERCH_WEB_DIR", root.join("web"))
+            .env("WORDPERCH_CONTENT_HELPER", root.join("content-helper"))
             .env(
                 "WORDPERCH_SHELF_DIR",
                 concat!(env!("CARGO_MANIFEST_DIR"), "/../../plugins/shelf"),
@@ -256,6 +262,18 @@ impl Server {
         self.count(
             "SELECT count(*) FROM server_job WHERE kind='catalog_sync' AND state IN ('queued','running','paused')",
         )
+    }
+
+    pub(crate) fn covers_checked(&self) {
+        let jobs = "SELECT count(*) FROM server_job WHERE kind='cover_check' AND state";
+        self.until("every cover is checked", || {
+            assert_eq!(self.count(&format!("{jobs}='failed'")), 0, "a cover check failed");
+            self.count(&format!("{jobs} IN ('queued','running')")) == 0
+                && self.count(&format!("{jobs}='done'")) > 0
+                && self
+                    .count("SELECT count(*) FROM catalog_book WHERE copy_id NOT IN (SELECT copy_id FROM cover_check)")
+                    == 0
+        });
     }
 
     pub(crate) fn begin_refresh(&self) {

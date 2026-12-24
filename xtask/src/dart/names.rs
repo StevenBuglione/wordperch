@@ -94,6 +94,8 @@ const DART_RESERVED: &[&str] = &[
     "name",
 ];
 
+const DART_TYPES: &[&str] = &["bool", "double", "dynamic", "int", "num"];
+
 pub(super) fn member(name: &str) -> String {
     let mut out = String::new();
     let mut upper = false;
@@ -114,7 +116,7 @@ pub(super) fn member(name: &str) -> String {
     if out.is_empty() || out.starts_with(|c: char| c.is_ascii_digit()) {
         out.insert(0, 'v');
     }
-    if DART_RESERVED.contains(&out.as_str()) {
+    if DART_RESERVED.contains(&out.as_str()) || DART_TYPES.contains(&out.as_str()) {
         out.push('_');
     }
     out
@@ -148,4 +150,33 @@ pub(super) fn quote(text: &str) -> String {
         .replace('$', "\\$")
         .replace('\n', "\\n");
     format!("'{escaped}'")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WORDS: &str = "assert await break case catch class const continue default do else enum extends false final \
+                         finally for if in is new null rethrow return super switch this throw true try var void while \
+                         with yield";
+
+    #[test]
+    fn a_field_never_takes_a_reserved_word_or_the_name_of_a_built_in_type() {
+        for word in WORDS
+            .split_whitespace()
+            .chain(["bool", "double", "dynamic", "int", "num"])
+        {
+            assert_eq!(member(word), format!("{word}_"));
+        }
+        for (name, expected) in [
+            ("double-page", "doublePage"),
+            ("number", "number"),
+            ("Double", "double_"),
+        ] {
+            assert_eq!(member(name), expected);
+        }
+        for (name, expected) in [("double", "Double"), ("list", "ApiList"), ("string", "ApiString")] {
+            assert_eq!(class_name(name), expected);
+        }
+    }
 }

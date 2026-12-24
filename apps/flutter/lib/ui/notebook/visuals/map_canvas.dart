@@ -60,7 +60,7 @@ class MapFrame {
           text: TextSpan(
             text: initialOf(placed.thing.name),
             style: look
-                .spoken(
+                .named(
                   placed.radius * .92,
                   color: contrastOf(colors[i], Colors.white) >= 2.7
                       ? Colors.white

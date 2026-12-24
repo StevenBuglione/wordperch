@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
-use wordperch_harness_api::{AccountState, Launch, Task, Values};
+use wordperch_harness_api::{AccountState, Allowance, Launch, Task, Values};
 
 use super::containers::{ClaudeRun, Program, Step, schema, sign_in_arguments, sign_out_arguments};
 use super::stream::{self, valid_authorize_url, valid_code};
@@ -128,7 +128,7 @@ pub async fn explain(
     model: &str,
     passage: &str,
     desk: Arc<Connected>,
-) -> Result<Answer, ClaudeFailure> {
+) -> Result<(Answer, Option<Allowance>), ClaudeFailure> {
     let asked = Asked {
         name: "explain".into(),
         instructions: INSTRUCTIONS.into(),
@@ -138,7 +138,9 @@ pub async fn explain(
         limit: times.answer,
     };
     let answered = answer(program, times, model, asked, &Quiet).await?;
-    passage_answer(&answered.text, passage).ok_or_else(|| ClaudeFailure::new(ClaudeProblem::Evidence))
+    let answer = passage_answer(&answered.text, passage);
+    let answer = answer.ok_or_else(|| ClaudeFailure::new(ClaudeProblem::Evidence))?;
+    Ok((answer, answered.allowance))
 }
 
 #[derive(Default)]

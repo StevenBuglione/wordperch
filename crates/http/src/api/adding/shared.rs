@@ -62,6 +62,13 @@ fn found<S: Services>(db: &Connection, book: &str) -> Result<Found> {
     Ok(Found { entry, stays, shared })
 }
 
+pub(in crate::api) fn is_shared<S: Services>(db: &Connection, book: &str) -> Result<bool> {
+    let Some((entry, _)) = S::LibraryCopies::added(db, book)? else {
+        return Ok(false);
+    };
+    Ok(S::Adding::shared(db, &entry)?.is_some())
+}
+
 async fn one<S: Services>(api: &Arc<Api<S>>, id: String) -> std::result::Result<Response, Stop> {
     let book = api
         .db(move |store| {

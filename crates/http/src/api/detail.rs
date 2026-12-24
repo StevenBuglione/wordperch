@@ -12,11 +12,14 @@ use axum::extract::Request;
 use axum::http::Method;
 use axum::http::request::Parts;
 use axum::response::Response;
+use serde::Serialize;
 use serde_json::json;
 use wordperch_store::Error;
 
 use super::Api;
+use super::access;
 use super::account::{Call, Private, Stop, early, finish, ok, token, trusted, untrusted};
+use super::adding::shared;
 use super::book::{any_copy, with_book};
 use super::browse::{ShelfBook, add_own_facts};
 use super::catalog::{Reader, reader};
@@ -99,9 +102,23 @@ async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> R
     Ok(ok(&known))
 }
 
+#[derive(Serialize)]
+struct Shown {
+    #[serde(flatten)]
+    detail: page::BookDetail,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    shared: bool,
+}
+
 async fn detail<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, book: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display).await?;
-    Ok(ok(&book_detail(api, &reader, &book, display).await?))
+    let detail = book_detail(api, &reader, &book, display).await?;
+    let admin = !display && access::of(parts).is_ok_and(access::Admitted::is_an_admin);
+    let shared = admin
+        && api
+            .db(move |store| store.read(|db| shared::is_shared::<S>(db, &book)))
+            .await?;
+    Ok(ok(&Shown { detail, shared }))
 }
 
 async fn next_issue<S: Services>(

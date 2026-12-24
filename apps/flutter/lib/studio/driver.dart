@@ -22,6 +22,7 @@ import '../reader/focus/pace_scale.dart';
 import '../reader/focus/remote_key.dart';
 import '../reader/focus/speed.dart';
 import '../reader/focus/stage.dart';
+import '../reader/front/home_page.dart';
 import '../reader/listen_view.dart';
 import '../reader/live/stage.dart';
 import '../reader/mini_player.dart';
@@ -94,6 +95,9 @@ class Driver {
     yield* elements.reversed;
   }
 
+  bool _onPhoneHome(Element e) =>
+      e.findAncestorWidgetOfExactType<FrontHome>() != null;
+
   Map<String, Element> get controls {
     final found = <String, Element>{};
     for (final e in _tree()) {
@@ -105,7 +109,14 @@ class Driver {
         found.putIfAbsent(label, () => e);
         final part = switch (label) {
           _ when label.startsWith('Choose a model, ') => '@model',
-          _ when label.startsWith('Cited passage, ') => '@cited',
+          _
+              when label.startsWith('Cited passage, ') ||
+                  label.startsWith('Sources, ') =>
+            '@cited',
+          'Resume' when _onPhoneHome(e) => 'Continue reading',
+          'The River Gate' when _onPhoneHome(e) => 'Details',
+          _ when label.startsWith('The River Gate, Mae Linden') =>
+            'The River Gate',
           _ when label.startsWith('All highlights and notes. ') =>
             '@olderNotes',
           'The River Gate, journal' => '@journal',
@@ -207,6 +218,13 @@ class Driver {
     return found;
   }
 
+  bool get _cornered {
+    final all = controls;
+    return all.containsKey('@listen') &&
+        all.containsKey('Close book') &&
+        !all.containsKey('Minimize');
+  }
+
   Future<Element> _wait(String name) async {
     for (int i = 0; i < 42; i++) {
       final all = controls;
@@ -225,6 +243,8 @@ class Driver {
       'Themes & Settings',
       'X-Ray',
       'Talk',
+      'Contents',
+      'Ask',
     }.contains(label)) {
       final hidden = !controls.containsKey(label);
       if (hidden &&
@@ -240,20 +260,23 @@ class Driver {
       }
     }
     for (var attempt = 0; attempt < 12; attempt++) {
-      final point = await _reach(label);
+      final point = await _reach(label, clear: attempt > 2);
       if (point != null) return _tapPoint(point);
       await Future<void>.delayed(const Duration(milliseconds: 80));
     }
     throw StateError('Control is covered or outside the viewport');
   }
 
-  Future<Offset?> _reach(String label) async {
+  Future<Offset?> _reach(String label, {required bool clear}) async {
     late Element element;
     for (var frame = 0; frame < 4; frame++) {
       element = await _wait(label);
       await Scrollable.ensureVisible(
         element,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        alignment: clear ? .5 : 0,
+        alignmentPolicy: clear
+            ? ScrollPositionAlignmentPolicy.explicit
+            : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
       );
       await WidgetsBinding.instance.endOfFrame;
       if (element.mounted) break;
@@ -535,7 +558,10 @@ class Driver {
       'person': 'X-Ray',
       'talk': 'Talk',
       'chapters': 'Contents',
-      'display': preset(display()).mobile ? 'Themes & Settings' : 'Display',
+      'display': switch (preset(display())) {
+        final shape when shape.mobile && !shape.short => 'Themes & Settings',
+        _ => 'Display',
+      },
       'xray': 'X-Ray',
     }[scene];
     if (target == null) return;
@@ -572,6 +598,12 @@ class Driver {
       case _ when expect == '@notebook' && preset(display()).mobile:
         await _tap(action);
         await _olderNotes();
+      case 'Minimize' when _cornered:
+        if (await _reach('Close book', clear: false) == null) {
+          await _tap('@listen');
+          await _settled();
+        }
+        await _tap('Close book');
       case '@practice':
         final stage = (await _wait('@paused')).widget as FocusStage;
         final at = stage.r.text.indexOf('extraordinary');
@@ -581,7 +613,7 @@ class Driver {
       case '@paceUp' || '@paceDown' when preset(display()).mobile:
         final box = (await _wait('@paused')).findRenderObject()! as RenderBox;
         await drag(
-          box.localToGlobal(box.size.center(Offset.zero)),
+          box.localToGlobal(Offset(box.size.width - 25, box.size.height / 2)),
           action == '@paceUp' ? -22 : 22,
         );
       case 'Ahead a sentence' when preset(display()).mobile:

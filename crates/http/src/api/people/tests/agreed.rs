@@ -20,6 +20,9 @@ fn supplying(version: &str, fields: &[&str]) -> Vec<u8> {
     let mut manifest: Value = serde_json::from_str(MANIFEST).unwrap();
     manifest["version"] = json!(version);
     manifest["facts"]["people"]["supplies"] = json!(fields);
+    if !fields.contains(&"biography") {
+        manifest["facts"]["people"]["languages"] = json!([]);
+    }
     wordperch_plugins::package::with_manifest(&package(), &manifest.to_string())
 }
 

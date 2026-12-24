@@ -13,6 +13,17 @@ String _date(BuildContext context, int seconds) => MaterialLocalizations.of(
   context,
 ).formatMediumDate(DateTime.fromMillisecondsSinceEpoch(seconds * 1000));
 
+String loanLabel(BuildContext context, BookLoans? loans) {
+  final w = context.words;
+  return switch (loans) {
+    BookLoans(:final borrowed?) => w.libraryMenuBorrowedFrom(borrowed.lender),
+    BookLoans(:final lent) when lent.isNotEmpty => w.libraryMenuLentTo(
+      lent.map((copy) => copy.borrower).join(', '),
+    ),
+    _ => w.libraryMenuLend,
+  };
+}
+
 class LoanLine extends StatelessWidget {
   const LoanLine(this.loan, {super.key});
   final BorrowedCopy loan;
@@ -20,7 +31,10 @@ class LoanLine extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
     leading: const WpGlyph(Icons.people_outline),
     title: Text(
-      'Borrowed from ${loan.lender} until ${_date(context, loan.dueAt)}',
+      context.words.libraryBookBorrowedUntil(
+        loan.lender,
+        _date(context, loan.dueAt),
+      ),
     ),
   );
 }
@@ -46,7 +60,7 @@ class _LoanActions extends State<LoanActions> {
   Future<void> open(BookLoans loans) async {
     final result = await showPage<bool>(
       context,
-      _Loans(lending, loans, widget.session.refresh),
+      LoanPage(lending, loans, widget.session.refresh),
     );
     if (!mounted) return;
     if (result == true) {
@@ -70,13 +84,7 @@ class _LoanActions extends State<LoanActions> {
                   loans.lent.isNotEmpty))
             ListTile(
               leading: const WpGlyph(Icons.people_outline),
-              title: Text(
-                loans.borrowed != null
-                    ? 'Borrowed from ${loans.borrowed!.lender}'
-                    : loans.lent.isEmpty
-                    ? context.words.libraryMenuLend
-                    : 'Lent to ${loans.lent.map((l) => l.borrower).join(', ')}',
-              ),
+              title: Text(loanLabel(context, loans)),
               onTap: () => open(loans),
             ),
           if (snapshot.connectionState == ConnectionState.done &&
@@ -89,16 +97,16 @@ class _LoanActions extends State<LoanActions> {
   );
 }
 
-class _Loans extends StatefulWidget {
-  const _Loans(this.lending, this.initial, this.changed);
+class LoanPage extends StatefulWidget {
+  const LoanPage(this.lending, this.initial, this.changed, {super.key});
   final Lending lending;
   final BookLoans initial;
   final VoidCallback changed;
   @override
-  State<_Loans> createState() => _LoanPage();
+  State<LoanPage> createState() => _LoanPageState();
 }
 
-class _LoanPage extends State<_Loans> {
+class _LoanPageState extends State<LoanPage> {
   late BookLoans data = widget.initial;
   late BorrowedCopy? borrowed = data.borrowed;
   bool busy = false;
@@ -197,14 +205,18 @@ class _LoanPage extends State<_Loans> {
               if (data.enabled)
                 for (final reader in data.candidates)
                   row(Icons.people_outline, 'Lend to ${reader.name}', () async {
+                    final words = context.words;
                     data = await widget.lending.lend(reader.id);
                     final copy = data.lent
                         .where((c) => c.borrower == reader.name)
                         .firstOrNull;
                     if (copy == null || !mounted) {
-                      return 'Lent to ${reader.name}.';
+                      return words.libraryMenuLentTo(reader.name);
                     }
-                    return 'Lent to ${reader.name} until ${_date(this.context, copy.dueAt)}.';
+                    return this.context.words.libraryMenuLentUntil(
+                      reader.name,
+                      _date(this.context, copy.dueAt),
+                    );
                   }),
               if (data.enabled && data.lent.isEmpty && data.candidates.isEmpty)
                 text(

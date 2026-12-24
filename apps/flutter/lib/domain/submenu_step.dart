@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import 'menu_drop.dart';
-import 'menu_run.dart';
+import 'menu_rise.dart';
 
 typedef SubmenuPose = ({RRect glass, double presence, double words});
 
@@ -38,13 +38,24 @@ abstract final class SubmenuStep {
     double ms, {
     required Rect button,
     required Rect whole,
-  }) => (
-    glass: const DropRun(
-      MenuDrop.closes,
-    ).pose(ms, (button: button, menu: whole, joined: false)).body,
-    presence: ((_gone - ms) / (_gone - _thins)).clamp(0.0, 1.0),
-    words: ((_faded - ms) / (_faded - _fades)).clamp(0.0, 1.0),
-  );
+    bool held = false,
+  }) {
+    final pose = (held ? MenuRise.closes : MenuDrop.closes).pose(
+      ms,
+      button: button,
+      menu: whole,
+      joined: false,
+    );
+    return (
+      glass: pose.body,
+      presence: held
+          ? pose.glass
+          : ((_gone - ms) / (_gone - _thins)).clamp(0.0, 1.0),
+      words: held
+          ? pose.words.strength
+          : ((_faded - ms) / (_faded - _fades)).clamp(0.0, 1.0),
+    );
+  }
 
   static Rect back(Rect menu, double step, Offset held) {
     final size = menu.size * (1 - shrinks * step);

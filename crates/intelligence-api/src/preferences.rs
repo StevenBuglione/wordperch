@@ -27,6 +27,8 @@ pub struct Preferences {
     pub open_router_free_accepted_at: Option<i64>,
     #[serde(default)]
     pub chat_favorites: Vec<ModelChoice>,
+    #[serde(default)]
+    pub keep_notes: Option<bool>,
 }
 
 impl Default for Preferences {
@@ -41,11 +43,16 @@ impl Default for Preferences {
             open_router_free_model: None,
             open_router_free_accepted_at: None,
             chat_favorites: Vec::new(),
+            keep_notes: None,
         }
     }
 }
 
 impl Preferences {
+    pub fn keeps_notes(&self) -> bool {
+        self.keep_notes != Some(false)
+    }
+
     pub fn encode(&self) -> String {
         let mut out = Map::new();
         if self.default_model != "auto" {
@@ -74,6 +81,9 @@ impl Preferences {
         }
         if !self.chat_favorites.is_empty() {
             out.insert("chatFavorites".into(), self.chat_favorites.wire(Mode::Lean));
+        }
+        if !self.keeps_notes() {
+            out.insert("keepNotes".into(), Value::Bool(false));
         }
         Value::Object(out).to_string()
     }

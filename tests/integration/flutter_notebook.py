@@ -3,7 +3,7 @@ import re
 from urllib.parse import urlsplit
 
 from browser import expect, sync_playwright
-from flutter_reader import accessible, button, click, focus_field, older_notes, open_reader, reading_server
+from flutter_reader import NOTE_ROW, accessible, button, click, focus_field, older_notes, open_reader, reading_server
 
 
 def verify(engine, width, height):
@@ -71,7 +71,7 @@ def verify(engine, width, height):
             with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as saved:
                 click(page, "Save")
             assert saved.value.ok, saved.value.status
-            payload = saved.value.request.post_data_json
+            payload, first = saved.value.request.post_data_json, saved.value.json()["id"]
             assert payload["body"] == text
             assert payload["quote"] and payload["end"] - payload["start"] == len(payload["quote"].encode("utf-16-le")) // 2
             click(page, "#return")
@@ -80,7 +80,7 @@ def verify(engine, width, height):
             expect(search).to_be_visible()
             focus_field(page, search)
             expect(search).to_have_value("#return")
-            expect(page.get_by_role("button", name="Chapter 1 The Lantern", exact=True)).to_have_count(1)
+            expect(page.get_by_role("button", name=NOTE_ROW)).to_have_count(1)
             expect(button(page, "Edit note")).to_have_count(int(width >= 845))
             assert sum(path.endswith("/notes") for path in writes) == 1, writes
             assert all(path.endswith(("/prepare", "/notes")) and "/intelligence/" not in path for path in writes), writes
@@ -88,7 +88,7 @@ def verify(engine, width, height):
             click(page, "Notebook tools")
             click(page, "Select notes")
             expect(button(page, "Stop selecting")).to_be_visible()
-            selected = page.get_by_role("checkbox", name="Chapter 1 The Lantern", exact=True)
+            selected = page.get_by_role("checkbox", name=NOTE_ROW)
             expect(selected).not_to_be_checked()
             selected.click()
             expect(selected).to_be_checked()
@@ -105,7 +105,7 @@ def verify(engine, width, height):
                 click(page, "Apply 1 change")
             card = created.value.json()
             assert created.value.ok and card["body"].endswith("\n\n#flashcard")
-            assert card["id"] != saved.value.json()["id"]
+            assert card["id"] != first
             assert card["body"].startswith("Who kept the lantern lit?")
             assert card["quote"] == payload["quote"]
             with page.expect_response(lambda r: r.request.method == "DELETE") as removed:

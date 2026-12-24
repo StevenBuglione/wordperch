@@ -1,6 +1,9 @@
 import '../../domain/notebook/block.dart';
 import '../../domain/notebook/journal.dart';
+import '../../domain/notebook/kept_way.dart';
 import '../../domain/notebook/note_page.dart';
+import '../../domain/notebook/page_sheet.dart' show layoutWire;
+import '../../domain/notebook_visuals/note_sheet.dart' show SheetLayout;
 import '../../domain/wire_values.dart' show items;
 import '../api.dart';
 import 'pages_remote.dart';
@@ -98,6 +101,14 @@ class ServerPages implements PagesRemote {
   ];
 
   @override
+  Future<Json> onePage(String book, String operation) => api.get(
+    Operation.putReaderBookOnOnePage,
+    path: {'book': book},
+    reader: reader,
+    body: {'operationId': operation},
+  );
+
+  @override
   Future<Undoing> undo(String change) async {
     final reply = await api.get(
       Operation.undoNotePageChange,
@@ -107,6 +118,70 @@ class ServerPages implements PagesRemote {
     return (
       pages: [for (final page in items(reply, 'pages')) page['id'] as String],
       kept: items(reply, 'kept').length,
+    );
+  }
+
+  Future<KeptWay> _way(
+    Operation operation, {
+    Map<String, String> path = const {},
+    Json? body,
+  }) async => KeptWay.fromJson(
+    await api.get(operation, path: path, reader: reader, body: body),
+  );
+
+  @override
+  Future<KeptWay> way() async =>
+      KeptWay.fromJson(await api.get(Operation.readerNotebookWay));
+
+  @override
+  Future<KeptWay> chooseLayout(SheetLayout layout) => _way(
+    Operation.chooseNotebookLayout,
+    body: {'layout': layoutWire(layout)},
+  );
+
+  @override
+  Future<KeptWay> addRule(RuleWish rule) => _way(
+    Operation.addNoteRule,
+    body: {'id': rule.id, 'words': rule.words, 'book': ?rule.book},
+  );
+
+  @override
+  Future<KeptWay> changeRule(RuleWish rule) => _way(
+    Operation.changeNoteRule,
+    path: {'rule': rule.id},
+    body: {'words': rule.words, 'book': ?rule.book},
+  );
+
+  @override
+  Future<KeptWay> removeRule(String rule) =>
+      _way(Operation.removeNoteRule, path: {'rule': rule});
+
+  @override
+  Future<Json> tryWay(
+    String page,
+    String operation, {
+    String? rule,
+    SheetLayout? layout,
+  }) => api.get(
+    Operation.tryNotebookWay,
+    reader: reader,
+    body: {
+      'operationId': operation,
+      'page': page,
+      'rule': ?rule,
+      if (layout != null) 'layout': layoutWire(layout),
+    },
+  );
+
+  @override
+  Future<KeptWay> leaveTrial() => _way(Operation.leaveNotebookTrial);
+
+  @override
+  Future<KeptTrying> keepTrial() async {
+    final reply = await api.get(Operation.keepNotebookTrial, reader: reader);
+    return (
+      way: KeptWay.fromJson(reply['way'] as Json),
+      change: reply['change'] as String?,
     );
   }
 }

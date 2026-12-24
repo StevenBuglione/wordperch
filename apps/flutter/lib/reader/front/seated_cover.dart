@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
+import '../../domain/cover_shape.dart';
 import '../../domain/cover_title.dart';
 import '../../kit.dart';
 import '../../ui/cover_lift.dart';
@@ -17,12 +18,18 @@ class SeatedCover extends StatelessWidget {
     this.book,
     this.height, {
     this.widest,
+    this.framed = false,
     super.key,
   });
   final LibrarySession session;
   final CoverRef book;
   final double height;
   final double? widest;
+  final bool framed;
+
+  Size _size(CoverFace? face) => framed
+      ? CoverShape.whole(face?.shape, height)
+      : measure(face, height, widest);
 
   static Size measure(CoverFace? face, double height, double? widest) {
     final shape = face?.shape ?? 2 / 3;
@@ -34,7 +41,7 @@ class SeatedCover extends StatelessWidget {
   Widget build(BuildContext context) => CoversOnceStill(
     ready: book.drawn || CoverFaces.of(session).knows(book),
     waiting: (context) => _Seat(
-      measure(null, height, widest),
+      _size(null),
       height,
       child: ColoredBox(
         color: Tones.of(context).control,
@@ -47,7 +54,8 @@ class SeatedCover extends StatelessWidget {
   Widget _shown(BuildContext context) => ValueListenableBuilder(
     valueListenable: CoverFaces.of(session).watch(book),
     builder: (context, face, _) {
-      final size = measure(face, height, widest);
+      final size = _size(face);
+      final fills = !framed || CoverShape.fills(face?.shape, size.aspectRatio);
       final plain = PlainCover(
         coverTitle(book.title),
         size.width,
@@ -56,6 +64,7 @@ class SeatedCover extends StatelessWidget {
       return _Seat(
         size,
         height,
+        ground: fills ? null : face!.tint(context, book.title),
         child: book.drawn
             ? plain
             : CoverImage(
@@ -64,6 +73,7 @@ class SeatedCover extends StatelessWidget {
                 width: size.width,
                 height: size.height,
                 reveal: true,
+                fit: fills ? BoxFit.cover : BoxFit.contain,
                 fallback: plain,
               ),
       );
@@ -72,7 +82,8 @@ class SeatedCover extends StatelessWidget {
 }
 
 class _Seat extends StatelessWidget {
-  const _Seat(this.size, this.height, {required this.child});
+  const _Seat(this.size, this.height, {required this.child, this.ground});
+  final Color? ground;
   final Size size;
   final double height;
   final Widget child;
@@ -89,6 +100,7 @@ class _Seat extends StatelessWidget {
           width: size.width,
           height: size.height,
           decoration: BoxDecoration(
+            color: ground,
             borderRadius: radius,
             boxShadow: [
               BoxShadow(

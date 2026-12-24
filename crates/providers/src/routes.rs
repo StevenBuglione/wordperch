@@ -124,6 +124,7 @@ impl AccountRoute {
             model: Some(self.shown(reader, model)),
             via: declared.via.as_ref().map(ToString::to_string),
             free,
+            plan: None,
         }
     }
 

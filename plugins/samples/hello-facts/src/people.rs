@@ -78,11 +78,13 @@ fn person(author: Author) -> Person {
             .map(|(kind, value)| Identifier::new(&kind, value)),
     );
     person.works = author.works.into_iter().map(known_work).collect();
-    person.biography = author.biography.map(|biography| CreditedText {
-        text: biography.text,
-        language: Some("en".to_owned()),
-        credit: credit(&page, biography.licence, None),
-    });
+    person
+        .biographies
+        .extend(author.biography.map(|biography| CreditedText {
+            text: biography.text,
+            language: Some("en".to_owned()),
+            credit: credit(&page, biography.licence, None),
+        }));
     person.portrait = author.portrait.map(|portrait| Picture {
         address: portrait.url,
         width: None,

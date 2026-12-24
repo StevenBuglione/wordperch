@@ -7,6 +7,7 @@ import '../../data/catalog.dart';
 import '../../domain/arrival.dart';
 import '../../kit.dart';
 import '../../ui/reader_sheet.dart';
+import '../front/authors_list.dart' show AuthorName;
 import '../front/parts.dart';
 import '../front/seated_cover.dart';
 import '../i18n/language.dart';
@@ -223,16 +224,20 @@ class _Offer extends StatelessWidget {
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        text(
-          choice.name,
-          about == QuestionAbout.book
-              ? PhoneText.second.size
-              : PhoneText.body.size,
-          weight: FontWeight.w600,
-          tracking: -.2,
-          height: 1.18,
-          lines: 2,
-        ),
+        about == QuestionAbout.author
+            ? AuthorName(choice.name, PhoneText.body.size, lines: 2)
+            : text(
+                choice.name,
+                about == QuestionAbout.book
+                    ? PhoneText.second.size
+                    : PhoneText.body.size,
+                weight: about == QuestionAbout.book
+                    ? FontWeight.w500
+                    : FontWeight.w600,
+                tracking: -.2,
+                height: 1.18,
+                lines: 2,
+              ),
         if (note.isNotEmpty) ...[
           gap(2),
           text(
@@ -409,14 +414,7 @@ class _FindState extends State<_Find> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                text(
-                  hit.name,
-                  PhoneText.body.size,
-                  weight: FontWeight.w500,
-                  tracking: -.35,
-                  height: 1.18,
-                  lines: 2,
-                ),
+                AuthorName(hit.name, PhoneText.body.size, lines: 2),
                 if (hit.note.isNotEmpty)
                   Builder(
                     builder: (context) => text(

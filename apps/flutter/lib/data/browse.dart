@@ -164,15 +164,18 @@ class Browse {
         ],
       };
 
-  Future<CollectionDetail> group(GroupType type, String id) async =>
-      switch (type) {
-        GroupType.series => CollectionDetail.series(
-          await _calls.readerSeriesDetail(id: id),
-        ),
-        GroupType.author => CollectionDetail.author(
-          await _calls.readerAuthorDetail(id: id),
-        ),
-      };
+  Future<CollectionDetail> group(
+    GroupType type,
+    String id, {
+    String? language,
+  }) async => switch (type) {
+    GroupType.series => CollectionDetail.series(
+      await _calls.readerSeriesDetail(id: id),
+    ),
+    GroupType.author => CollectionDetail.author(
+      await _calls.readerAuthorDetail(id: id, language: language),
+    ),
+  };
   Future<Uint8List?> portrait(
     String author,
     String version, {

@@ -27,6 +27,7 @@ mod metadata;
 mod music;
 mod note_drafts;
 mod note_pages;
+mod note_way;
 mod notebook;
 mod notes;
 mod pairings;
@@ -124,6 +125,7 @@ const PATHS: &[&[PathItem]] = &[
     assistant::PATHS,
     note_drafts::PATHS,
     note_pages::PATHS,
+    note_way::PATHS,
     plugin_views::PATHS,
     plugins::PATHS,
 ];

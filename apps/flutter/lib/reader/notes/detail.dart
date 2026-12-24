@@ -5,10 +5,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../domain/note_facts.dart';
+import '../../domain/note_markup.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/wp_glyph.dart';
+import '../answers/prose.dart';
+import '../chat/answer_text.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
@@ -109,15 +112,15 @@ class NoteDetail extends StatelessWidget {
       related: related,
       split: split,
     );
-    final page = ColoredBox(
-      color: split
-          ? Colors.transparent
-          : d.mobile
-          ? t.navigationCanvas
-          : t.canvas,
-      child: ReachTop(
-        fades: !d.mobile,
-        (context, status) => LayoutBuilder(
+    final page = ReachTop(
+      fades: !d.mobile,
+      (context, status) => ColoredBox(
+        color: split
+            ? Colors.transparent
+            : d.mobile
+            ? t.navigationCanvas
+            : t.canvas,
+        child: LayoutBuilder(
           builder: (context, box) {
             final tiny = box.maxHeight < 120;
             final heading = tiny
@@ -282,6 +285,10 @@ class NoteContent extends StatelessWidget {
     );
   }
 
+  Widget _formatted(String words, bool phone, double size) => SelectionArea(
+    child: phone ? AnswerProse(words) : AnswerText(words, size),
+  );
+
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context),
@@ -293,8 +300,13 @@ class NoteContent extends StatelessWidget {
     final emphasis =
         n.category == NoteCategory.quote ||
         n.category == NoteCategory.highlight;
+    final formatted =
+        n.entry.format == EntryFormat.note &&
+        headline == n.prose.trim() &&
+        carriesMarkup(headline);
     final paragraph =
         d.mobile &&
+            !formatted &&
             !emphasis &&
             n.entry.format == EntryFormat.note &&
             headline == n.prose
@@ -360,12 +372,22 @@ class NoteContent extends StatelessWidget {
                     phone: PhoneText.note,
                   ),
                   text(
-                    other.brief,
+                    d.mobile ? other.brief.split('\n').first : other.brief,
                     18 * k,
-                    book: true,
+                    label: true,
                     lines: 2,
                     phone: PhoneText.body,
                   ),
+                  if (d.mobile && other.brief.contains('\n'))
+                    text(
+                      other.brief
+                          .substring(other.brief.indexOf('\n'))
+                          .trim()
+                          .replaceAll(RegExp(r'\s+'), ' '),
+                      15,
+                      color: muted,
+                      lines: 1,
+                    ),
                 ],
               ),
             ),
@@ -396,30 +418,37 @@ class NoteContent extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: tv ? 26 : 18,
         children: [
-          _selectable(
-            title,
-            heading: true,
-            style: type(
-              (title.length > 180
-                      ? onPhone(context, 20, 21)
-                      : split
-                      ? 30
-                      : onPhone(context, 28, 27)) *
-                  k,
-              book: true,
-              height: 1.28,
-              color: t.ink,
-            ).copyWith(fontStyle: emphasis ? FontStyle.italic : null),
-          ),
-          if (body.isNotEmpty && body != title)
+          if (formatted)
+            _formatted(headline, d.mobile, 18 * k)
+          else
             _selectable(
-              body,
+              title,
+              heading: true,
               style: type(
-                onPhone(context, 17, 18 * k),
-                height: 1.48,
-                color: d.mobile ? t.ink : t.secondary,
-              ),
+                (title.length > 180
+                        ? onPhone(context, 20, 21)
+                        : split
+                        ? 30
+                        : onPhone(context, 28, 27)) *
+                    k,
+                book: emphasis || !d.mobile,
+                weight: emphasis || !d.mobile ? null : FontWeight.w700,
+                height: 1.28,
+                color: t.ink,
+              ).copyWith(fontStyle: emphasis ? FontStyle.italic : null),
             ),
+          if (body.isNotEmpty && body != title && !formatted)
+            if (carriesMarkup(body))
+              _formatted(body, d.mobile, 18 * k)
+            else
+              _selectable(
+                body,
+                style: type(
+                  onPhone(context, 17, 18 * k),
+                  height: 1.48,
+                  color: d.mobile ? t.ink : t.secondary,
+                ),
+              ),
           if (quote.isNotEmpty &&
               quote != title &&
               quote != body &&

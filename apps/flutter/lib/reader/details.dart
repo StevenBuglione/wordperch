@@ -20,6 +20,7 @@ import 'artwork.dart';
 import 'book_actions.dart';
 import 'book_header.dart';
 import 'book_material.dart';
+import 'book_menu_answers.dart';
 import 'book_overview.dart';
 import 'book_route.dart';
 import 'book_sections.dart';
@@ -118,6 +119,17 @@ class _BookDetails extends State<BookDetails> {
     }
   }
 
+  late final answers = BookMenuAnswers(widget.session, widget.book);
+  bool asked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (asked || !displayOf(context).mobile) return;
+    asked = true;
+    answers.ask();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -130,6 +142,7 @@ class _BookDetails extends State<BookDetails> {
   @override
   void dispose() {
     chapterTimer?.cancel();
+    answers.dispose();
     widget.session.removeListener(refresh);
     scroll.dispose();
     super.dispose();
@@ -191,8 +204,12 @@ class _BookDetails extends State<BookDetails> {
             dismiss: context.words.commonClose,
             origin: AlignmentDirectional.topEnd,
             width: MenuLook.widthOf(context),
-            builder: (_) =>
-                BookActions(widget.session, widget.book, compact: true),
+            builder: (_) => BookActions(
+              widget.session,
+              widget.book,
+              compact: true,
+              answers: answers,
+            ),
           )
         : await showPanel<Object>(
             context,
@@ -304,6 +321,7 @@ class _BookDetails extends State<BookDetails> {
                                         widget.session,
                                         widget.book,
                                         d.coverHeight(context, detail: true),
+                                        cut: CoverCut.whole,
                                         lifted: true,
                                       ),
                                       key: jacketKey,
@@ -461,6 +479,7 @@ class _BookDetails extends State<BookDetails> {
           KeepBook(
             session.downloads!,
             v.book,
+            keep: answers.keep,
             key: ValueKey((v.book.id, menuRevision)),
           ),
         BookInformation(

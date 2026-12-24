@@ -39,7 +39,7 @@ The server keeps what the admin agreed to: the hosts and the fields. An update t
 
 ## What is sent
 
-Author names, titles and identifiers. Nothing about a reader is sent, not even that there is one. A book that any reader keeps private from AI is left out, and an author known only from such books is never looked up. `WORDPERCH_OUTSIDE_SOURCES=off` stops every lookup, whatever plugins are on. Every test server and the sample server use it.
+Author names, titles and identifiers. Nothing about a reader is sent. A source can still tell two things from the requests themselves: when an author is asked about, which is soon after a reader opens the page, and in which languages. A book that any reader keeps private from AI is left out, and an author known only from such books is never looked up. `WORDPERCH_OUTSIDE_SOURCES=off` stops every lookup, whatever plugins are on. Every test server and the sample server use it.
 
 ## Which person is meant
 
@@ -66,6 +66,16 @@ When a source is turned off, the next one takes over. Turning it on again brings
 
 A source may also supply labelled facts of its own, such as awards. They are shown as that source's.
 
+### The reader's language
+
+The app sends the language it is shown in when it opens an author: `GET /api/v2/authors/{id}?language=es`. Among the sources, a biography in that language is shown first, then one in English or without a language, then any other. The source's order decides between two that are equal. An admin's own words and the library's still come first, whatever their language.
+
+Wikipedia is asked in the languages readers use here, each once for an author, English last. If it has no article in one of them, the server reads the English one instead. Until a reader opens an author, that is English alone. When somebody starts using the app in another language, every author gets due again for that language only, behind the ones being opened.
+
+The server keeps which of the app's languages were used to open an author, and when last, but not by whom. A language nobody used for 90 days is dropped and no longer asked for. Texts that are already there stay until they are read again. An unknown language counts as English.
+
+To add a language to the app's list, add it to `LANGUAGES` in `crates/sources-api`, which a test compares with the app, and to the Wikipedia plugin: `LANGUAGES`, `languages` and the host in `permissions`. The new host needs each admin's agreement again.
+
 ## Licences
 
 A biography or portrait keeps its licence, creator and link, and the app shows them. The server uses one only if its licence is public domain, CC0, CC BY or CC BY-SA. A missing or unknown licence, or one that forbids commercial use or changes, means that it isn't used.
@@ -87,7 +97,7 @@ Three failures in a row rest the source for an hour.
 | Source | Pace | About 2,400 authors |
 | --- | --- | --- |
 | Open Library | 60 requests a minute | 80 minutes |
-| Wikipedia | 10 requests a minute, about 4 for each author | 16 hours |
+| Wikipedia | 10 requests a minute, about 4 for each author in one language | 16 hours |
 
 The times are calculated, not measured. Wikimedia allows 200 requests a minute to a program whose User-Agent says how to reach its operator. WordPerch gives no contact today, so it keeps to the lower limit. The contact is one line, `CONTACT` in `crates/net/src/outside.rs`. When it is set, `perMinute` in the Wikipedia plugin can go up.
 

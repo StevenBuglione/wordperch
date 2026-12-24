@@ -37,10 +37,17 @@ if [[ ${WORDPERCH_RUST_SHELL:-} != dev ]]; then
     if [[ ! -s $env_file ]]; then
       mkdir -p "$root/shell"
       echo "tools/dev/cargo: preparing the development shell (first run after a toolchain change)" >&2
-      nix print-dev-env --profile "$root/shell/dev-profile" "$("$repo/tools/dev/rust-flake" shell)#default" >"$env_file.tmp"
-      mv "$env_file.tmp" "$env_file"
-      find "$root/shell" -name 'dev-*.sh' ! -name "dev-$key.sh" -delete
+      # Worktrees share this folder: each run writes a file of its own and swaps it in whole, and another
+      # toolchain's file stays until no worktree has used it for two weeks.
+      fresh=$(mktemp "$env_file.XXXXXX")
+      if ! nix print-dev-env --profile "$root/shell/dev-profile" "$("$repo/tools/dev/rust-flake" shell)#default" >"$fresh"; then
+        rm -f "$fresh"
+        exit 1
+      fi
+      mv "$fresh" "$env_file"
+      find "$root/shell" -name 'dev-*.sh*' -mtime +14 -delete
     fi
+    touch "$env_file"
     # shellcheck disable=SC1090
     . "$env_file"
   elif ! command -v rustup >/dev/null; then

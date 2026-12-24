@@ -1,0 +1,22 @@
+package wordperch:plugin@2.0.0;
+
+// An optional part of the agent harness contract: how much of the signed-in plan is used. A translator built before it,
+// or for a program that never says, leaves it out and loads as before. A server that doesn't know it ignores it.
+
+interface plan {
+    /// What the program itself said during this session.
+    record allowance {
+        /// Percent of the fullest limit, from 0 to 100.
+        used: u8,
+        /// When that limit starts over, in seconds since 1970.
+        resets-at: option<s64>,
+    }
+
+    /// Called once, after the session ended. `none` if the program said nothing.
+    reported: func() -> option<allowance>;
+}
+
+/// Exported beside `harness`, and looked for on its own.
+world harness-plan {
+    export plan;
+}

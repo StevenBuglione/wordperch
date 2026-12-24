@@ -14,6 +14,12 @@ pub struct NotebookHome {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub worth_knowing: Option<NotebookInsight>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Why notes that are waiting to be written aren't yet: daily after six times in a day, plan when the AI account is near its limit or refused. They are written later."
+    )]
+    pub resting: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -36,6 +42,12 @@ pub struct NotebookInsight {
     pub change: String,
     #[wire(description = "The page it is about.")]
     pub page: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[wire(
+        optional,
+        description = "These are the first notes WordPerch wrote for this reader, so the app says once who wrote them and where to turn it off."
+    )]
+    pub first: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -57,6 +69,19 @@ pub struct BookJournal {
         description = "Send it back as before for older scraps; absent when these are the last."
     )]
     pub next: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "True when the reader has finished the book and can ask for what they kept to be put on one page. Absent otherwise."
+    )]
+    pub can_make_one_page: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OnePageRequest {
+    #[wire(description = "A new UUID, used as the task's id. Sending it twice gives the same task.")]
+    pub operation_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
