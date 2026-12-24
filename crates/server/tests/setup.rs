@@ -10,7 +10,7 @@ use std::fs;
 use desk::Desk;
 use wordperch_accounts::owner::{self, Claim, Stay};
 use wordperch_folders::Folders;
-use wordperch_folders_api::{Folders as _, Job};
+use wordperch_folders_api::{Files, Folders as _};
 use wordperch_manager_api::{
     Books, Code, Guide, Need, Part, PartState, Progress, Setup, SetupState, Shelves, Tailscale, Watch,
 };
@@ -112,10 +112,11 @@ fn a_clean_computer_ends_with_an_owner_and_their_own_books() {
         })
         .unwrap();
     let root = desk.state().join("library-files");
-    let job = Job {
-        root: &root,
-        connection: &id,
+    let files = Files {
+        originals: desk.state().join("originals"),
+        root,
     };
+    let job = files.job(&id);
     assert_eq!(Folders::scan(&store, job, 10, 5).unwrap().indexed, 1);
     let books = store.read(|db| Folders::list(db, &id)).unwrap();
     assert_eq!(books.first().unwrap().path, "orchard.epub");

@@ -25,6 +25,7 @@ Future<void> _on(
   Future<void> Function(PhoneTour tour) body, {
   List<String> path = const ['admin', 'address'],
   Map<String, Object> more = const {},
+  double textScale = 1,
 }) => PhoneTour.run(
   tester,
   (tour) async {
@@ -32,6 +33,7 @@ Future<void> _on(
     await body(tour);
   },
   screen: const Size(402, 874),
+  textScale: textScale,
   replies: {...server.replies, ...more},
 );
 
@@ -178,7 +180,7 @@ void main() {
 
       await tour.tap('Copy the address');
       expect(copied, [sampleOrigin]);
-    });
+    }, textScale: 2);
   });
 
   testWidgets('a sign-in can be renewed before and after it ends', (

@@ -163,10 +163,8 @@ fn a_folder_anywhere_on_the_computer_can_be_a_read_only_library() {
     let folder = home.path().join("Novels");
     let adopt = |folder: &std::path::Path| store.write(|tx| Folders::adopt(tx, "home", dir.path(), folder));
     assert_eq!(adopt(&folder).unwrap(), 1);
-    let job = Job {
-        root: dir.path(),
-        connection: "home",
-    };
+    let files = files(dir.path());
+    let job = files.job("home");
     assert_eq!(Folders::scan(&store, job, 10, 5).unwrap().indexed, 1);
     let books = store.read(|db| Folders::list(db, "home")).unwrap();
     assert_eq!(books[0].path, "Ada/first.epub");
@@ -212,16 +210,7 @@ fn the_servers_own_folder_and_missing_folders_are_never_adopted() {
     for missing in ["Nothing", "Novels/notes.txt"] {
         assert!(adopt(&home.path().join(missing)).contains("folder_unavailable"));
     }
-    let named = store.write(|db| {
-        Folders::connect(
-            db,
-            Job {
-                root: dir.path(),
-                connection: "home",
-            },
-            home.path().to_str().unwrap(),
-            false,
-        )
-    });
+    let named =
+        store.write(|db| Folders::connect(db, files(dir.path()).job("home"), home.path().to_str().unwrap(), false));
     assert!(named.is_err(), "a browser can only name a folder inside library-files");
 }
