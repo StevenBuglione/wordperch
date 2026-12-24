@@ -164,6 +164,21 @@ void main() {
     );
   });
 
+  test('a line says who or what it is about while it is edited', () {
+    final blocks = page([
+      block('a', 'made', 'It is about waiting.'),
+      block(
+        'b',
+        'tie',
+        'keeps it lit',
+        fields: {'one': 'Mara', 'other': 'The lantern', 'chapter': 2},
+      ),
+    ]).blocks;
+    expect(WholeBook.about(blocks.first), isNull);
+    final about = WholeBook.about(blocks.last)!;
+    expect((about.names.join(', '), about.chapter), ('Mara, The lantern', 2));
+  });
+
   test('where it meets another book names that book and opens either', () {
     final whole = WholeBook(
       page([

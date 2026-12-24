@@ -249,12 +249,15 @@ class _NotesHomeState extends State<NotesHome> {
                   ?.title;
               return NotesRow(
                 name: pageTitle(w, page),
-                detail: [
-                  ?from,
-                  if (page.chapter case final chapter?) w.liveChapter(chapter),
-                  if (from == null && page.title.trim().isNotEmpty)
-                    page.preview,
-                ].join(', '),
+                detail: page.kind == PageKind.book
+                    ? w.pagesWhole
+                    : [
+                        ?from,
+                        if (page.chapter case final chapter?)
+                          w.liveChapter(chapter),
+                        if (from == null && page.title.trim().isNotEmpty)
+                          page.preview,
+                      ].join(', '),
                 icon: pageIcon(page.kind),
                 trailing: sayDay(context, page.changed),
                 run: () => widget.page(page),

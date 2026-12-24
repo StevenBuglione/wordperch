@@ -32,6 +32,19 @@ class WholeBook {
       page.card.kind == PageKind.book &&
       page.blocks.any((block) => _Part.of(block) != null);
 
+  static ({List<String> names, int? chapter})? about(PageBlock block) {
+    final names = switch (_Part.of(block)) {
+      _Part.thing => [_words(block, 'name')],
+      _Part.tie => [_words(block, 'one'), _words(block, 'other')],
+      _Part.changed => [_words(block, 'about')],
+      _Part.meets => [_words(block, 'title')],
+      _Part.made || _Part.wondered || null => const <String>[],
+    }.where((name) => name.isNotEmpty).toList();
+    return names.isEmpty
+        ? null
+        : (names: names, chapter: _number(block.fields['chapter']));
+  }
+
   final NotePage page;
   final _origins = <NoteSource, Json>{};
   late final FinishedBook book;

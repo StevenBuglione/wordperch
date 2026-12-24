@@ -95,6 +95,7 @@ def verify(browser, screens=None):
                 click(page, "Notebook")
                 page.get_by_role("button", name=re.compile("^The Lantern, journal")).first.click()
                 page.get_by_role("button", name=re.compile("^Put this book on one page")).first.wait_for()
+                expect(page.get_by_text("The rest stays closed until you get there")).to_have_count(0)
                 shot("1-journal-offer")
 
                 made = wp.request("me/notebook/pages", session=reader, status=201, body=dict(
@@ -119,6 +120,7 @@ def verify(browser, screens=None):
                 page.wait_for_timeout(500)
                 page.keyboard.press("End")
                 page.keyboard.type(" Mine now.")
+                page.get_by_text(re.compile(f"^{words['things'][0][0]}, Chapter 1")).first.wait_for()
                 shot("7-edit")
 
                 def kept():
@@ -133,6 +135,7 @@ def verify(browser, screens=None):
                 changed.first.wait_for()
                 shot("8-edited")
 
+                page.mouse.move(200, 500)
                 if words["changed"]:
                     page.mouse.wheel(0, 4000)
                     page.wait_for_timeout(800)

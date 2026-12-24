@@ -91,9 +91,10 @@ class _JournalPageState extends State<JournalPage> {
   }
 
   int? get here {
+    final book = found;
+    if (book?.status == 'finished') return null;
     final spot = shelf.session.readingSpot.value;
     if (spot != null && spot.book.id == id) return spot.chapter;
-    final book = found;
     if (book == null || book.percent >= 100) return null;
     return book.percent > 0 ? book.chapter : null;
   }

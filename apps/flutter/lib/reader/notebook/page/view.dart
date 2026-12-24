@@ -11,6 +11,7 @@ import '../../../domain/notebook/editing.dart';
 import '../../../domain/notebook/marks.dart';
 import '../../../domain/notebook/note_page.dart';
 import '../../../domain/notebook/steps.dart';
+import '../../../domain/notebook/whole_book.dart';
 import '../../../domain/notebook_visuals/spoken_words.dart';
 import '../../../kit.dart';
 import '../../../ui/glass_menu.dart';
@@ -1211,7 +1212,10 @@ class NotePageViewState extends State<NotePageView>
                       LineKind.picture || LineKind.divider => 10,
                       _ => 24,
                     }, 6),
-              child: line,
+              child: switch (WholeBook.about(held)) {
+                final about? => _about(look, about.names, about.chapter, line),
+                null => line,
+              },
             ),
             if (writing)
               PositionedDirectional(
@@ -1271,6 +1275,22 @@ class NotePageViewState extends State<NotePageView>
           : ReorderableDelayedDragStartListener(index: index, child: acting),
     );
   }
+
+  Widget _about(PageLook look, List<String> names, int? chapter, Widget line) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            [
+              ...names,
+              if (chapter != null) context.words.liveChapter(chapter),
+            ].join(', '),
+            style: type(14, height: 1.4, color: look.soft),
+          ),
+          line,
+        ],
+      );
 
   Widget? _land(PageBlock held, PageLook look) {
     final words = _landing[held.id];

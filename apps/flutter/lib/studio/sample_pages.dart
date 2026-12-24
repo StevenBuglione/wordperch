@@ -55,6 +55,18 @@ class SamplePages {
     ],
   );
 
+  static Json _part(
+    String part,
+    String text,
+    int chapter, [
+    Json fields = const {},
+  ]) => {
+    ..._line('v3', chapter, text),
+    'kind': part == 'wondered' ? 'prompt' : 'paragraph',
+    'author': 'agent',
+    'fields': {'part': part, 'chapter': chapter, 'kept': 14, ...fields},
+  };
+
   static Json _drawn(String kind, String plain, Json model) => _block(
     'picture',
     plain,
@@ -326,6 +338,57 @@ class SamplePages {
     _page('bay', 'The shape of a bay', book: 'v3', chapter: 2, hours: 20, [
       _block('paragraph', 'Narrow and shallow means taller water.'),
     ]);
+    _page(
+      'tides',
+      'A World of Tides',
+      kind: 'book',
+      book: 'v3',
+      chapter: 3,
+      hours: 80,
+      agent: true,
+      [
+        _part('made', 'The sea keeps time better than we do.', 1),
+        _part('thing', 'Pulls the near water most.', 1, {
+          'name': 'The Moon',
+          'thing': 'thing',
+        }),
+        _part('thing', 'Rises twice a day.', 1, {
+          'name': 'The tide',
+          'thing': 'idea',
+        }),
+        _part('thing', 'Grows tall where the land narrows.', 2, {
+          'name': 'The tide',
+          'thing': 'idea',
+        }),
+        _part('thing', 'Squeezes the water upwards.', 2, {
+          'name': 'The bay',
+          'thing': 'place',
+        }),
+        _part('tie', 'raises it', 1, {'one': 'The Moon', 'other': 'The tide'}),
+        _part('tie', 'makes it taller', 2, {
+          'one': 'The bay',
+          'other': 'The tide',
+        }),
+        _part('wondered', 'Do lakes have tides?', 2, {
+          'answer': 'Yes, but only a few centimetres.',
+          'answered': {
+            'sources': _line('v3', 2, 'Lakes')['sources'],
+            'pages': <String>[],
+            'chapter': 2,
+          },
+        }),
+        _part('changed', 'High tide means the Moon is overhead.', 1, {
+          'about': 'High tide',
+          'pair': 'high',
+          'side': 'before',
+        }),
+        _part('changed', 'The shape of the bay decides the hour.', 2, {
+          'about': 'High tide',
+          'pair': 'high',
+          'side': 'after',
+        }),
+      ],
+    );
     _page('loose', 'Books about water', hours: 90, [
       _block('list', 'The River Gate'),
       _block('list', 'A World of Tides'),
@@ -468,7 +531,7 @@ class SamplePages {
       'pageCount': pages.length,
       'questions': [
         for (final page in pages)
-          if (page['id'] != 'long')
+          if (page['id'] != 'long' && page['kind'] != 'book')
             for (final block in _blocks[page['id']]!)
               if (block['kind'] == 'prompt' &&
                   ((block['fields'] as Json)['answer'] ?? '') == '')
