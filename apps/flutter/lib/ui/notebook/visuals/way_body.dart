@@ -333,7 +333,7 @@ class _Asked extends StatelessWidget {
   final VoidCallback keep, leave;
 
   Widget _pill(String label, VoidCallback run, {bool first = false}) => Press(
-    told([label, if (first) ?under]),
+    first && under != null ? told([label, under]) : label,
     () {
       Haptics.press();
       run();

@@ -66,7 +66,11 @@
     {"type":"index","name":"notebook_page_book","tbl_name":"notebook_page","sql":"CREATE INDEX notebook_page_book ON notebook_page(principal_id, book_id, updated_at, id) WHERE deleted_at IS NULL"},
     {"type":"index","name":"notebook_page_deleted","tbl_name":"notebook_page","sql":"CREATE INDEX notebook_page_deleted ON notebook_page(deleted_at) WHERE deleted_at IS NOT NULL"},
     {"type":"index","name":"notebook_page_recent","tbl_name":"notebook_page","sql":"CREATE INDEX notebook_page_recent ON notebook_page(principal_id, updated_at, id) WHERE deleted_at IS NULL"},
+    {"type":"index","name":"notebook_rule_clash_newer","tbl_name":"notebook_rule_clash","sql":"CREATE INDEX notebook_rule_clash_newer ON notebook_rule_clash(newer_id)"},
+    {"type":"index","name":"notebook_rule_reader","tbl_name":"notebook_rule","sql":"CREATE INDEX notebook_rule_reader ON notebook_rule(principal_id, sort)"},
     {"type":"index","name":"notebook_source_used","tbl_name":"notebook_source","sql":"CREATE INDEX notebook_source_used ON notebook_source(source_id) WHERE source_id IS NOT NULL"},
+    {"type":"index","name":"notebook_trial_page","tbl_name":"notebook_trial","sql":"CREATE INDEX notebook_trial_page ON notebook_trial(page_id)"},
+    {"type":"index","name":"notebook_trial_rule","tbl_name":"notebook_trial","sql":"CREATE INDEX notebook_trial_rule ON notebook_trial(rule_id) WHERE rule_id IS NOT NULL"},
     {"type":"index","name":"offline_original_read","tbl_name":"offline_original","sql":"CREATE INDEX offline_original_read ON offline_original(evicted_at, last_read_at)"},
     {"type":"index","name":"oidc_pending_expiry","tbl_name":"oidc_pending","sql":"CREATE INDEX oidc_pending_expiry ON oidc_pending(expires_at)"},
     {"type":"index","name":"oidc_sign_in_by_account","tbl_name":"oidc_sign_in","sql":"CREATE INDEX oidc_sign_in_by_account ON oidc_sign_in(issuer, subject)"},
@@ -232,7 +236,11 @@
     {"type":"table","name":"notebook_page_search_data","tbl_name":"notebook_page_search_data","sql":"CREATE TABLE 'notebook_page_search_data'(id INTEGER PRIMARY KEY, block BLOB)"},
     {"type":"table","name":"notebook_page_search_docsize","tbl_name":"notebook_page_search_docsize","sql":"CREATE TABLE 'notebook_page_search_docsize'(id INTEGER PRIMARY KEY, sz BLOB)"},
     {"type":"table","name":"notebook_page_search_idx","tbl_name":"notebook_page_search_idx","sql":"CREATE TABLE 'notebook_page_search_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID"},
+    {"type":"table","name":"notebook_rule","tbl_name":"notebook_rule","sql":"CREATE TABLE notebook_rule (\n    id TEXT PRIMARY KEY,\n    principal_id TEXT NOT NULL REFERENCES library_reader(id) ON DELETE CASCADE,\n    book_id TEXT,\n    words TEXT NOT NULL,\n    author TEXT NOT NULL CHECK (author IN ('reader','agent')),\n    sort INTEGER NOT NULL,\n    created_at INTEGER NOT NULL,\n    updated_at INTEGER NOT NULL\n)"},
+    {"type":"table","name":"notebook_rule_clash","tbl_name":"notebook_rule_clash","sql":"CREATE TABLE notebook_rule_clash (\n    older_id TEXT NOT NULL REFERENCES notebook_rule(id) ON DELETE CASCADE,\n    newer_id TEXT NOT NULL REFERENCES notebook_rule(id) ON DELETE CASCADE,\n    PRIMARY KEY (older_id, newer_id)\n) WITHOUT ROWID"},
     {"type":"table","name":"notebook_source","tbl_name":"notebook_source","sql":"CREATE TABLE notebook_source (\n    page_id TEXT NOT NULL,\n    block_id TEXT NOT NULL,\n    position INTEGER NOT NULL,\n    kind TEXT NOT NULL CHECK (kind IN ('note','message','passage')),\n    source_id TEXT,\n    chapter INTEGER,\n    PRIMARY KEY (page_id, block_id, position),\n    FOREIGN KEY (page_id, block_id) REFERENCES notebook_block(page_id, id) ON DELETE CASCADE\n) WITHOUT ROWID"},
+    {"type":"table","name":"notebook_trial","tbl_name":"notebook_trial","sql":"CREATE TABLE notebook_trial (\n    principal_id TEXT PRIMARY KEY REFERENCES library_reader(id) ON DELETE CASCADE,\n    id TEXT NOT NULL,\n    page_id TEXT NOT NULL REFERENCES notebook_page(id) ON DELETE CASCADE,\n    revision INTEGER NOT NULL,\n    book_id TEXT NOT NULL,\n    rule_id TEXT REFERENCES notebook_rule(id) ON DELETE CASCADE,\n    layout TEXT,\n    lines TEXT,\n    place TEXT NOT NULL,\n    turn TEXT,\n    created_at INTEGER NOT NULL\n)"},
+    {"type":"table","name":"notebook_way","tbl_name":"notebook_way","sql":"CREATE TABLE notebook_way (\n    principal_id TEXT PRIMARY KEY REFERENCES library_reader(id) ON DELETE CASCADE,\n    layout TEXT NOT NULL,\n    updated_at INTEGER NOT NULL\n)"},
     {"type":"table","name":"offline_access","tbl_name":"offline_access","sql":"CREATE TABLE offline_access (\n    principal_id TEXT NOT NULL REFERENCES library_reader(id),\n    work_id TEXT NOT NULL,\n    title TEXT NOT NULL,\n    confirmed_at INTEGER NOT NULL,\n    PRIMARY KEY (principal_id, work_id)\n)"},
     {"type":"table","name":"offline_original","tbl_name":"offline_original","sql":"CREATE TABLE offline_original (\n    sha256 TEXT PRIMARY KEY,\n    bytes INTEGER NOT NULL,\n    last_read_at INTEGER NOT NULL,\n    evicted_at INTEGER\n)"},
     {"type":"table","name":"oidc_group_permission","tbl_name":"oidc_group_permission","sql":"CREATE TABLE oidc_group_permission (\n    group_name TEXT PRIMARY KEY,\n    libraries TEXT,\n    download INTEGER NOT NULL CHECK (download IN (0, 1)),\n    upload INTEGER NOT NULL CHECK (upload IN (0, 1)),\n    metadata INTEGER NOT NULL CHECK (metadata IN (0, 1)),\n    intelligence INTEGER NOT NULL CHECK (intelligence IN (0, 1)),\n    updated_at INTEGER NOT NULL\n)"},
@@ -462,6 +470,7 @@
     {"version":"118","sha256":"24b74d618008d8feb01af78ecaebf6437c1a6026c95bfd6133ddfbd2909b0271"},
     {"version":"124","sha256":"6d670ef4216903a97deec32be25fa64dcbabeaa4a942412b4a2b26215f99461f"},
     {"version":"125","sha256":"474225b7dbd9d977b4a8b9e1337327bc9088d29270fb05020b583f23191fc3f1"},
-    {"version":"126","sha256":"89d0430a86d248efaa6dfa700925842b1c1eb114d3a41063ac463e47e697cf59"}
+    {"version":"126","sha256":"89d0430a86d248efaa6dfa700925842b1c1eb114d3a41063ac463e47e697cf59"},
+    {"version":"127","sha256":"7d694086ece4eed5243d0cec4c454ab24d2a5ef6c1b3bb8dd27c3a09008250df"}
   ]
 }

@@ -95,7 +95,7 @@ def verify(browser, screens=None):
 
             spoken = page.locator("flt-semantics-host").aria_snapshot()
             assert spoken.count(NOTES[0][0]) == 1, "The small pictures' notes are read aloud"
-            questions = page.get_by_role("button", name=re.compile("^Questions beside")).first
+            questions = page.get_by_role("button", name=re.compile("^Questions\\.")).first
             questions.click()
             button(page, "Use this for my notes").wait_for()
             shot("3-questions-tried")
