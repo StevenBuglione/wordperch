@@ -293,6 +293,25 @@ void main() {
     });
   });
 
+  for (final scale in [1.0, 1.3, 2.0, 3.1]) {
+    testWidgets(
+      'the time left is never split from its chapter line at $scale',
+      (tester) async {
+        await _home(tester, _server(_full()), textScale: scale, (tour) async {
+          final said = tester
+              .widget<Text>(find.textContaining('minutes to go').first)
+              .data!;
+          expect(
+            said,
+            scale < 2
+                ? 'Chapter 9  ·  18 minutes to go'
+                : 'Chapter 9\n18 minutes to go',
+          );
+        });
+      },
+    );
+  }
+
   for (final scale in everyTextSize) {
     testWidgets('Resume stays one word at $scale', (tester) async {
       await _home(

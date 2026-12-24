@@ -4,7 +4,8 @@ use std::path::Path;
 use rusqlite::Connection;
 use wordperch_folders_api::Metadata;
 use wordperch_folders_api::adding::{
-    Added, Adding, Announcement, At, Audience, Check, Details, Edit, Forgotten, Library, Part, Places, Reason, There,
+    Added, Adding, Announcement, At, Audience, Check, Clear, Details, Edit, Forgotten, Library, Part, Places, Reason,
+    There,
 };
 use wordperch_library_provider_api::LibrarySection;
 use wordperch_store::{Result, Sqlite, Store};
@@ -80,8 +81,8 @@ impl Adding<Sqlite> for Folders {
         tidy::kept(db)
     }
     #[inline]
-    fn tidy(store: &Store, places: &Places, now: i64) -> Result<usize> {
-        tidy::run(store, places, now)
+    fn tidy(store: &Store, places: &Places, now: i64, clear: &Clear<'_, Sqlite>) -> Result<usize> {
+        tidy::run(store, places, now, clear)
     }
     #[inline]
     fn details(db: &Connection, entry: &str) -> Result<Details> {

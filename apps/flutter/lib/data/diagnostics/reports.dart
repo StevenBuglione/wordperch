@@ -58,7 +58,13 @@ class DeviceReports implements RequestWatch {
   bool _started = false, _unsaved = false;
   bool _held = false, _asked = false;
   String? over;
-  String get _here => over ?? screen.value;
+  bool Function()? focusing;
+  final turns = FrameNames();
+  String get _here =>
+      over ??
+      (screen.value == 'reader' && (focusing?.call() ?? false)
+          ? 'focus'
+          : screen.value);
 
   int get waiting => _queue.length;
   bool get _unsupported => switch (_tooOld) {
@@ -96,11 +102,15 @@ class DeviceReports implements RequestWatch {
     required Duration build,
     required Duration raster,
     required Duration total,
+    int frame = -1,
   }) {
+    final turn = turns.take(frame);
     if (_unsupported) return;
-    (_frames[_here] ??= FrameTally(
-      frameBudget,
-    )).add(build: build, raster: raster, total: total);
+    for (final name in [if (turn == null) _here else 'reader', ?turn]) {
+      (_frames[name] ??= FrameTally(
+        frameBudget,
+      )).add(build: build, raster: raster, total: total);
+    }
   }
 
   void started() {

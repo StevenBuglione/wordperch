@@ -64,6 +64,8 @@ An admin sees the sources with `GET /api/v2/admin/sources` and changes the order
 
 When a source is turned off, the next one takes over. Turning it on again brings its values back without asking.
 
+A source may also supply labelled facts of its own, such as awards. They are shown as that source's.
+
 ### The reader's language
 
 The app sends the language it is shown in when it opens an author: `GET /api/v2/authors/{id}?language=es`. Among the sources, a biography in that language is shown first, then one in English or without a language, then any other. The source's order decides between two that are equal. An admin's own words and the library's still come first, whatever their language.
@@ -73,8 +75,6 @@ Wikipedia is asked in the languages readers use here, each once for an author, E
 The server keeps which of the app's languages were used to open an author, and when last, but not by whom. A language nobody used for 90 days is dropped and no longer asked for. Texts that are already there stay until they are read again. An unknown language counts as English.
 
 To add a language to the app's list, add it to `LANGUAGES` in `crates/sources-api`, which a test compares with the app, and to the Wikipedia plugin: `LANGUAGES`, `languages` and the host in `permissions`. The new host needs each admin's agreement again.
-
-A source may also supply labelled facts of its own, such as awards. They are shown as that source's.
 
 ## Licences
 

@@ -58,6 +58,8 @@ class Shelf:
         self.asked = {}
         page.on("request", self.begun)
         page.on("requestfinished", self.done)
+        # A page that closes drops the request it was waiting for.
+        page.on("requestfailed", lambda request: self.asked.pop(request, None))
 
     def begun(self, request):
         if urlsplit(request.url).path.endswith("/api/v2/books"):

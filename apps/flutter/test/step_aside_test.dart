@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/front/author_page.dart';
 import 'package:wordperch_playground/reader/front/reading_button.dart';
+import 'package:wordperch_playground/reader/front/seated_cover.dart';
 import 'package:wordperch_playground/reader/held_bar.dart';
 import 'package:wordperch_playground/ui/glass_surface.dart';
 
@@ -102,6 +104,47 @@ void main() {
       final falling = [...seen]..sort((a, b) => b.compareTo(a));
       expect(seen, orderedEquals(falling));
       expect(seen.where((part) => part > 0 && part < 1).length, greaterThan(8));
+    });
+  });
+
+  testWidgets('a held cover or Resume leaves the bar where it was', (
+    tester,
+  ) async {
+    await evening(tester, (evening) async {
+      final tour = evening.tour;
+      await tester.binding.handlePopRoute();
+      await tour.settle(40);
+
+      Future<void> hold(Finder held, double bar) async {
+        final seen = <double>{};
+        final page = ModalRoute.of(tester.element(held))!;
+        Future<void> watch() async {
+          for (var i = 0; i < 50; i++) {
+            await tester.pump(const Duration(milliseconds: 16));
+            seen.add(shown(tester));
+          }
+        }
+
+        final finger = await tester.startGesture(tester.getCenter(held));
+        await watch();
+        await finger.up();
+        await watch();
+        expect(page.isCurrent, isFalse);
+        await photograph(tour, 'home-held-${bar.round()}');
+        await tester.binding.handlePopRoute();
+        await watch();
+        expect(page.isCurrent, isTrue);
+        expect(seen, {bar});
+      }
+
+      final resume = find.widgetWithText(ReadingButton, 'Resume').first;
+      await hold(find.byType(CoverButton).first, 0);
+      await hold(resume, 0);
+      final home = Scrollable.of(tester.element(resume)).position;
+      home.jumpTo(home.pixels + tester.getCenter(resume).dy - 60);
+      await tour.settle(60);
+      expect(shown(tester), 1);
+      await hold(find.byType(SeatedCover).hitTestable().first, 1);
     });
   });
 

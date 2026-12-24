@@ -75,6 +75,7 @@ pub struct Details {
     pub biography: Option<Biography>,
     pub portrait: Option<Portrait>,
     pub years: Option<Years>,
+    pub sort_name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -199,6 +199,18 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "what the server saw when it looked at the library's covers; it can look again",
+        &["cover_check"],
+    ),
+    (
+        "which older highlight Home showed on which day; without it another one is chosen",
+        &["highlight_day"],
+    ),
+    (
+        "the year a work first came out, as a source or the library said; it can be asked again",
+        &["work_first_published"],
+    ),
+    (
         "what is known about a writer, for every reader alike: the library's and the sources' words are fetched again, and what an admin chose comes back with the backup",
         &["person_detail", "person_portrait"],
     ),
