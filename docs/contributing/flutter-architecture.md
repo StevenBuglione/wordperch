@@ -23,7 +23,7 @@ Pin the SDK and package lock for review. Use [flutter_lints](https://pub.dev/pac
 | Boundary | Decision and required evidence |
 | --- | --- |
 | Navigation | Keep review host events separate from app navigation. Compare the SDK Navigator and [go_router](https://pub.dev/packages/go_router) stateful shell for independent branch history, deep links, redirect after authentication, browser back, remote Back and a complete reset at logout. A URL may never grant a role. |
-| Reader icons | `lib/ui/wp_symbol.dart` keeps the original 24-unit stroke paths and filled play control. `WpGlyph` uses `path_parsing` 1.1.0 from the lockfile and caches each vector. Keep the Lucide license. Use Flutter's platform glyph only when the original kit has no matching symbol. `flutter_svg` still renders bundled provider marks. Check icons in `test/visual_tokens_test.dart` and `flutter_home.py --reader`. |
+| Reader icons | `lib/ui/wp_symbol.dart` names our own 24-unit drawings. `WpGlyph` uses `path_parsing` 1.1.0 from the lockfile and caches each vector. Keep the Lucide license while any shape from it remains in the project. `flutter_svg` still renders bundled provider marks. See [Icons](#icons). Check them in `test/symbol_rule_test.dart` and `test/label_weight_test.dart`. |
 | Glass | One surface of our own, `GlassSurface` in the Flutter kit, drawn by `shaders/glass.frag`. No glass package. See [the glass](#the-glass) for what was compared and why. |
 | Type | Use the bundled Inter and Newsreader files. Match the source weight axis, default tracking and optical size. Apply title tracking per screen. Reader preferences and accessible text still take precedence. |
 | Editor | Use [AppFlowy Editor](https://pub.dev/packages/appflowy_editor) for block editing, selection, IME and undo. WordPerch owns the versioned Paper adapter, structured study blocks and plain-text fallback. Require multiline IME, paste, keyboard, accessible selection, undo, table edits, anchored passages, export round trips and reviewed changes across platforms. Keep the server schema independent of the editor. |
@@ -89,6 +89,16 @@ A cover that is loading or missing shows the book's title on a plain cover. On a
 ## The glass
 
 Everything that floats over a page on the phone is the same material: the bar, the player, the round buttons at the top, menus and the message box. Pages use `GlassSurface`. `tool/glass.dart`, part of `tools/dev/flutter-review check`, fails when a file outside the kit blurs or bends what is behind it, so a second recipe can't appear.
+
+### Icons
+
+The app draws its own icons. `WpSymbol` in `lib/ui/wp_symbol.dart` names each one by what it means, and the `symbols_*.dart` files beside it hold the drawings, on a 24-unit grid with round ends. Never copy or trace Apple's SF Symbols: their licence doesn't allow them on Android or the web.
+
+- Test a drawing by asking whether someone who has never seen WordPerch would know what it does without its name. A plain object beats an abstract mark. Judge it at real size in a 44-point circle and in a menu: Studio's `symbols` scene shows the circles, and `step=menu` shows the menu.
+- `SymbolView` draws an icon and animates when its symbol changes. `SymbolMorph` follows an animation you drive. The three reading views, bookmark on and off, play and pause, and more and close change shape. Other pairs cross-fade, as every pair does with reduced motion. An icon never triggers a haptic; the control around it does.
+- An icon takes its weight from the label in its row or button, so a semibold label gets a semibold icon. An icon alone is regular. `lib/ui/label_weight.dart` finds the label when the icon is painted. Pass `weight` only to override it.
+- `WpGlyph` accepts a Material icon name and draws ours, using `lib/ui/symbol_names.dart`.
+- `tool/symbols.dart`, part of `tools/dev/flutter-review check`, fails when a screen draws a Material icon. `tool/symbols.allow.json` lists the exceptions that are left, and their counts may only go down.
 
 - `lib/domain/glass_tone.dart` holds the numbers. They describe the glass of **iOS 27.2**, measured from native controls in its simulator over greys, plain colours, stripes, text and book covers. Small pieces and menus have their own tone, each for dark and light appearance, and a piece between the two sizes mixes them. Measure again after a new iOS version and change the numbers there. Every page and every platform follows. The numbers for iOS 26.5 are in the history of the same file, before the commit that names 27.2.
 - The glass is two layers. The first is a **wash**, the page behind blurred by 15 to 18 points and recoloured. The second is the page itself, sharp and bent near the edge, laid over the wash with a strength that depends on how bright it is. A menu shows almost only the wash. `GlassTone` keeps a curve for each: `wash`, `cover` and `detail` turn the brightness behind into the brightness shown, and `tint` says how much colour stays.

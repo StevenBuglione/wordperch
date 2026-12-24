@@ -25,9 +25,9 @@ void drawBookmarkFilled(SymbolPen pen) =>
     pen.shape(ribbon, ink: SymbolInk.solid);
 
 void drawFocus(SymbolPen pen) => pen
-  ..line(6, 5.9, 18, 5.9)
-  ..line(8.2, 12, 15.8, 12, weight: 2.4)
-  ..line(6, 18.1, 18, 18.1);
+  ..line(4.9, 5.6, 19.1, 5.6)
+  ..line(7.8, 12, 16.2, 12, weight: 2.4)
+  ..line(4.9, 18.4, 19.1, 18.4);
 
 void drawListen(SymbolPen pen) => pen
   ..trace('M4.2 15.4V12.2A7.8 7.8 0 0 1 19.8 12.2V15.4')
@@ -61,18 +61,18 @@ void drawTextSize(SymbolPen pen) =>
     pen.add(decodeVector([interAa]), ink: SymbolInk.solid, weight: .1);
 
 void drawAsk(SymbolPen pen) => pen.trace(
-  'M12 4C16.9 4 20.4 7.1 20.4 11.1S16.9 18.2 12 18.2'
-  'C11.1 18.2 10.2 18.1 9.4 17.9C8.2 18.9 6.8 19.6 5.3 19.8'
-  'C4.8 19.9 4.6 19.4 4.9 19C5.5 18.2 5.8 17.3 5.9 16.2'
-  'C4.5 14.9 3.6 13.1 3.6 11.1C3.6 7.1 7.1 4 12 4Z',
+  'M12 3.4C17.4 3.4 21.2 6.8 21.2 11.2S17.4 19 12 19'
+  'C11 19 10 18.9 9.1 18.6C7.8 19.7 6.3 20.4 4.7 20.7'
+  'C4.1 20.8 3.9 20.3 4.2 19.8C4.9 18.9 5.2 18 5.3 16.8'
+  'C3.7 15.4 2.8 13.4 2.8 11.2C2.8 6.8 6.6 3.4 12 3.4Z',
 );
 
 void drawTalk(SymbolPen pen) => pen
-  ..line(4.4, 10.4, 4.4, 13.6)
-  ..line(8.2, 7.2, 8.2, 16.8)
-  ..line(12, 4.4, 12, 19.6)
-  ..line(15.8, 8.4, 15.8, 15.6)
-  ..line(19.6, 10.4, 19.6, 13.6);
+  ..line(3, 9.8, 3, 14.2)
+  ..line(7.5, 6.4, 7.5, 17.6)
+  ..line(12, 3.2, 12, 20.8)
+  ..line(16.5, 7.6, 16.5, 16.4)
+  ..line(21, 9.8, 21, 14.2);
 
 void _notesBeside(SymbolPen pen, double from) => pen
   ..line(from, 7, 20.8, 7)
@@ -129,27 +129,11 @@ void drawHighlighter(SymbolPen pen) => pen
   )
   ..line(12.4, 20.2, 20.2, 20.2);
 
-void drawMusic(SymbolPen pen) {
-  for (final (x, y) in const [(6.8, 17.6), (16.6, 15.6)]) {
-    pen
-      ..turned(
-        -22,
-        x,
-        y,
-        () => pen.trace(
-          'M${x - 2.8} ${y}a2.8 2.2 0 1 0 5.6 0a2.8 2.2 0 1 0-5.6 0',
-          ink: SymbolInk.flat,
-        ),
-      )
-      ..line(x + 2, y - .8, x + 2, y - 11.2);
-  }
-  pen.shape(const [
-    (8.8, 6.2, .4),
-    (18.6, 4.2, .4),
-    (18.6, 6.4, .2),
-    (8.8, 8.4, .2),
-  ], ink: SymbolInk.solid);
-}
+void drawMusic(SymbolPen pen) => pen
+  ..ring(6.9, 17.3, 2.5)
+  ..ring(16.5, 15.5, 2.5)
+  ..trace('M9.4 17.3V7Q9.4 5.7 10.7 5.4L17.6 4Q19 3.7 19 5.1V15.5')
+  ..line(9.4, 9.6, 19, 7.7);
 
 void drawAbout(SymbolPen pen) => pen
   ..ring(12, 12, 8.3)
@@ -208,9 +192,16 @@ void drawSentenceAhead(SymbolPen pen) => _sentence(pen, -1);
 void _sentence(SymbolPen pen, int way) {
   double x(double at) => 12 - way * at;
   pen
-    ..line(x(7.8), 7, x(-7.8), 7)
-    ..line(x(7.4), 15.4, x(-7.8), 15.4)
-    ..shape([(x(4), 11.6, 0), (x(7.8), 15.4, .3), (x(4), 19.2, 0)], open: true);
+    ..line(x(7.8), 18.4, x(-7.8), 18.4)
+    ..trace(
+      'M${x(-7.6)} 13.6C${x(-7.6)} 9 ${x(-4.4)} 5.8 ${x(0)} 5.8'
+      'C${x(3.6)} 5.8 ${x(6.4)} 8.2 ${x(7.4)} 12.6',
+    )
+    ..shape([
+      (x(8.8), 8.4, 0),
+      (x(7.4), 12.6, .3),
+      (x(3.5), 10.7, 0),
+    ], open: true);
 }
 
 void drawSpeed(SymbolPen pen) => pen
