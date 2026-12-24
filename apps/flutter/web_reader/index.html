@@ -98,17 +98,20 @@
       root.append(probe);
       const own = Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight').get;
       const clock = () => parseFloat(getComputedStyle(probe).paddingTop) || 0;
-      const height = () => {
-        const given = own.call(root);
+      const height = given => {
         if (navigator.standalone !== true || innerWidth > innerHeight) return given;
         const missing = screen.height - given;
         return missing > 0 && missing <= clock() + 1 ? screen.height : given;
       };
       let filled = 0;
       const fill = () => {
-        const tall = height();
-        if (tall !== filled) root.style.setProperty('--screen', tall + 'px');
-        if (tall !== filled) root.classList.toggle('tall', tall !== own.call(root));
+        const given = own.call(root), tall = height(given);
+        if (tall !== filled) {
+          root.style.setProperty('--screen', tall + 'px');
+          root.classList.remove('tall');
+        }
+        // A cold start gives the whole screen for a moment and then takes the clock's height back.
+        if (tall > given) root.classList.add('tall');
         filled = tall;
         return tall;
       };
@@ -117,9 +120,11 @@
       // look like one, while none leaves the clock unreadable.
       const [, major, minor] = /Version\/(\d+)\.(\d+)/.exec(navigator.userAgent) || [];
       const blurs = +major > 27 || (+major === 27 && +minor >= 2);
-      window.wordperchBlurs = () => navigator.standalone === true && blurs && clock() > 0;
+      window.wordperchBlurs = () => navigator.standalone === true && blurs;
       addEventListener('resize', fill);
+      window.visualViewport?.addEventListener('resize', fill);
       addEventListener('DOMContentLoaded', fill);
+      addEventListener('load', fill);
       fill();
     })();
     // Turned sideways and back, iOS leaves an installed app scrolled by the clock's height, though nothing here scrolls.

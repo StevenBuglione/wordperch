@@ -31,8 +31,31 @@ class SystemBlur extends InheritedWidget {
   static bool of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<SystemBlur>()?.drawn ?? false;
 
+  static const reach = 16.0;
+
+  static double room(BuildContext context) =>
+      of(context) && View.of(context).padding.top > 0 ? reach : 0;
+
   @override
   bool updateShouldNotify(SystemBlur old) => old.drawn != drawn;
+}
+
+class BelowSystemBlur extends StatelessWidget {
+  const BelowSystemBlur({required this.child, super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final screen = MediaQuery.of(context);
+    final lower = EdgeInsets.only(top: SystemBlur.room(context));
+    return MediaQuery(
+      data: screen.copyWith(
+        padding: screen.padding + lower,
+        viewPadding: screen.viewPadding + lower,
+      ),
+      child: child,
+    );
+  }
 }
 
 class ClearTop extends StatefulWidget {
@@ -48,7 +71,7 @@ class ClearTop extends StatefulWidget {
 
   static double status(BuildContext context) {
     final view = View.of(context);
-    return view.padding.top / view.devicePixelRatio;
+    return view.padding.top / view.devicePixelRatio + SystemBlur.room(context);
   }
 
   @override
@@ -80,12 +103,12 @@ class _ClearTopState extends State<ClearTop> {
           child: _Fade(
             above: _above,
             shown: TopBarShown.of(context),
-            until: widget.clock,
+            until: widget.clock - SystemBlur.room(context),
             solid: AccessScope.opaque(context),
             paper: Tones.of(context) == Tones.paper,
             still: MediaQuery.maybeDisableAnimationsOf(context) ?? false,
             ground: GroundSheet.of(context),
-            status: ClearTop.status(context),
+            status: ClearTop.status(context) - SystemBlur.room(context),
             enabled: widget.enabled && ClearTop.status(context) > 0,
             blurred: !SystemBlur.of(context),
             child: widget.child,

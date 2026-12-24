@@ -186,8 +186,25 @@ def covers(browser, origin):
             document.documentElement.getBoundingClientRect().height, wordperchBlurs(),
             [document.documentElement, document.body].map(e => getComputedStyle(e).overflow).join()]""")
         cut = "hidden,hidden" if wanted == given else "visible,visible"
-        assert found == [wanted, wanted, wanted, clock > 0, cut], (name, found)
+        assert found == [wanted, wanted, wanted, True, cut], (name, found)
         context.close()
+
+
+def starts_whole(browser, origin):
+    """A cold start gives the whole screen and then takes the clock's height back, and a turned phone gives it again."""
+    context = browser.new_context(viewport=UPRIGHT, screen=UPRIGHT, user_agent=IPHONE, service_workers="block")
+    context.add_init_script("Object.defineProperty(navigator, 'standalone', {value: true});")
+    context.route("**/flutter_bootstrap.js", lambda route: route.fulfill(body="", content_type="text/javascript"))
+    page = context.new_page()
+    context.new_cdp_session(page).send("Emulation.setSafeAreaInsetsOverride", {"insets": CLOCK})
+    page.goto(origin + "/reader/")
+    for size, wanted in ((UPRIGHT, 874), ({"width": 402, "height": 812}, 874), (SIDEWAYS, 402),
+                         ({"width": 402, "height": 812}, 874), (UPRIGHT, 874)):
+        page.set_viewport_size(size)
+        page.wait_for_timeout(300)
+        found = page.evaluate("document.documentElement.getBoundingClientRect().height")
+        assert found == wanted, (size, found)
+    context.close()
 
 
 def blurs(browser, origin):
@@ -231,6 +248,7 @@ if __name__ == "__main__":
     with reading_server() as (wp, book), sync_playwright() as pw, pw.chromium.launch() as chromium:
         opens(chromium, wp.origin)
         covers(chromium, wp.origin)
+        starts_whole(chromium, wp.origin)
         blurs(chromium, wp.origin)
         settles(chromium, wp.origin)
         fills(chromium, wp.origin)

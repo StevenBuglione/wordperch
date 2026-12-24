@@ -113,7 +113,10 @@ class _ReaderApplication extends State<ReaderApplication>
   }
 
   Widget _edged(Color canvas, Widget child) {
-    final page = SystemBlur(widget.systemBlur, child: child);
+    final page = SystemBlur(
+      widget.systemBlur,
+      child: widget.systemBlur ? BelowSystemBlur(child: child) : child,
+    );
     return switch (widget.wearPage) {
       final wear? => PageEdge(
         canvas: canvas,

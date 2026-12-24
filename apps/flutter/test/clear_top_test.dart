@@ -38,20 +38,22 @@ void main() {
                   AlwaysStoppedAnimation(bar ? 1 : 0),
                   child: SystemBlur(
                     system,
-                    child: ClearTop(
-                      clock: _clock,
-                      child: ListView(
-                        controller: scroll,
-                        padding: EdgeInsets.zero,
-                        children: [
-                          Grounded(
-                            PlainGround.of(content),
-                            child: SizedBox(
-                              height: 3000,
-                              child: ColoredBox(color: content),
+                    child: Builder(
+                      builder: (context) => ClearTop(
+                        clock: ClearTop.status(context),
+                        child: ListView(
+                          controller: scroll,
+                          padding: EdgeInsets.zero,
+                          children: [
+                            Grounded(
+                              PlainGround.of(content),
+                              child: SizedBox(
+                                height: 3000,
+                                child: ColoredBox(color: content),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -135,5 +137,44 @@ void main() {
     final alone = await seen(tester, scrolled: 300);
     expect(await seen(tester, scrolled: 300, system: true), alone);
     expect(tester.layers.whereType<BackdropShaderLayer>(), isEmpty);
+  });
+
+  testWidgets('content starts below the blur iOS draws, and only there', (
+    tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    for (final (clock, blurred, top) in [
+      (_clock, true, _clock + SystemBlur.reach),
+      (_clock, false, _clock),
+      (0.0, true, 0.0),
+    ]) {
+      tester.view
+        ..physicalSize = const Size(402, 874)
+        ..devicePixelRatio = 1
+        ..padding = FakeViewPadding(top: clock)
+        ..viewPadding = FakeViewPadding(top: clock);
+      late MediaQueryData found;
+      late double status;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SystemBlur(
+            blurred,
+            child: BelowSystemBlur(
+              child: Builder(
+                builder: (context) {
+                  found = MediaQuery.of(context);
+                  status = ClearTop.status(context);
+                  return const SizedBox();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(
+        [found.padding.top, found.viewPadding.top, status],
+        [top, top, top],
+      );
+    }
   });
 }
