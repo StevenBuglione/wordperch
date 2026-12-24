@@ -275,4 +275,6 @@ A setup that isn't finished ends with status 8.
 
 `tests/integration/server_manager.py` runs real bundles in virtual machines made from the distributions' own cloud images, with no internet and no administrator rights. It kills the update service and cuts the power at each step of an update, breaks the server in the ways `doctor` knows, and runs `setup` from nothing. On December 24, 2026 all of it passed on Debian 12, Ubuntu 24.04 and Fedora 45, all x86-64. `--address-only` runs just the part about the secure address: the real program under its real unit, on a computer that can't reach Tailscale.
 
+With `--nights-only` it moves the clock of each machine instead. A server updates by itself at night, waits while someone reads a book, and keeps the old version when the new one fails, with an alert for the admin. A reader, an admin who is only signed in, and an admin whose confirmation has run out are refused. Run this part by itself: the complete run leaves it out.
+
 The library installs from a file on this computer. Releases from GitHub ([#347](https://github.com/StevenBuglione/wordperch/issues/347)) will fetch that file first, and everything after it is the same.
