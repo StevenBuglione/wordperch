@@ -634,9 +634,7 @@ class ReadingSession extends ChangeNotifier {
         ? 'Newsreader'
         : 'Inter',
     changed: () {
-      if (_closed) return;
-      pages = PageLayoutCache();
-      notifyListeners();
+      if (!_closed) notifyListeners();
     },
   );
 

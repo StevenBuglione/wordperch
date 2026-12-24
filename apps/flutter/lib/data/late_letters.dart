@@ -25,6 +25,7 @@ class LateLetters extends ChangeNotifier {
   }) : bundle = bundle ?? rootBundle;
 
   static LateLetters? here;
+  static int joined = 0;
 
   final AssetBundle bundle;
   final bool Function() moving, showing;
@@ -83,6 +84,7 @@ class LateLetters extends ChangeNotifier {
     }
     unawaited(_bytes.remove(face));
     _done.add(face);
+    joined++;
     notifyListeners();
   }
 

@@ -62,6 +62,7 @@ class PageFormat {
     final auto = spacing == null && androidHyphenation && look.hyphens;
     final reset =
         old == null ||
+        old.stale ||
         old.autoHyphens != auto ||
         old.style != style ||
         old.titleStyle != title ||

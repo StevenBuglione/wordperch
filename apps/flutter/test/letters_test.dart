@@ -91,6 +91,25 @@ void main() {
     });
   }
 
+  test('a page measured before the italics joined is measured again', () async {
+    final late = LateLetters(
+      bundle: _Shelf(),
+      moving: () => false,
+      showing: () => false,
+      add: (_, _) async {},
+    );
+    final page = PageLayout(
+      words,
+      type(21, book: true),
+      TextScaler.noScaling,
+      const Size(340, 620),
+    );
+    expect(page.stale, isFalse);
+    await late.before('Newsreader');
+    expect(page.stale, isTrue);
+    expect(page.like(words, null).stale, isFalse);
+  });
+
   test('a saved place stays on its page when the italics arrive', () {
     final source = List.filled(160, words).join();
     final marks = [
