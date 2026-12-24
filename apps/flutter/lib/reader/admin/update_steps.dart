@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/server_updates.dart';
 import '../../domain/server_updates.dart';
 import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
@@ -26,8 +27,8 @@ class _UpdateStepsState extends State<UpdateSteps> {
 
   Future<void> _look() async {
     try {
-      final data = await widget.api.get(Operation.serverUpdate);
-      if (mounted) setState(() => _update = ServerUpdate.from(data));
+      final found = await readServerUpdate(widget.api);
+      if (mounted) setState(() => _update = found);
     } on Object catch (_) {}
   }
 

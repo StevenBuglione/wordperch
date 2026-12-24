@@ -4,10 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/reader_link.dart';
 import '../../data/setup.dart';
-import '../../data/wordperch_accounts.dart';
-import '../../domain/account_rules.dart';
+import '../../data/setup_steps.dart';
 import '../../ui/scan_code.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
@@ -48,47 +46,21 @@ class PeopleStep extends StatefulWidget {
 }
 
 class _PeopleStepState extends State<PeopleStep> {
-  late final accounts = WordPerchAccounts(widget.session.api);
+  late final work = InvitePeople(widget.session.api);
   final name = TextEditingController();
-  bool busy = false;
-  String? problem, link, invited;
 
   @override
   void dispose() {
+    work.dispose();
     name.dispose();
     super.dispose();
   }
 
   Future<void> invite() async {
-    final w = context.words;
+    if (work.busy) return;
     final who = name.text.trim();
-    if (busy) return;
-    if (!validUsername(who)) {
-      return setState(() => problem = w.setupPhoneNameRule);
-    }
-    FocusScope.of(context).unfocus();
-    setState(() {
-      busy = true;
-      problem = null;
-    });
-    try {
-      final url = accountInvitationUrl(
-        widget.session.api,
-        await accounts.invite(who),
-      );
-      if (!mounted) return;
-      setState(() {
-        link = url;
-        invited = who;
-        name.clear();
-      });
-    } on Object catch (error) {
-      if (mounted) {
-        setState(() => problem = setupProblem(context.words, error));
-      }
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
+    if (work.refuses(who) == null) FocusScope.of(context).unfocus();
+    if (await work.invite(who) && mounted) name.clear();
   }
 
   Future<void> copy(String value) async {
@@ -105,10 +77,13 @@ class _PeopleStepState extends State<PeopleStep> {
   }
 
   @override
-  Widget build(BuildContext context) => switch (link) {
-    null => _form(context),
-    final url => _receipt(context, url),
-  };
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: work,
+    builder: (context, _) => switch (work.link) {
+      null => _form(context),
+      final url => _receipt(context, url),
+    },
+  );
 
   Widget _form(BuildContext context) {
     final w = context.words;
@@ -116,13 +91,16 @@ class _PeopleStepState extends State<PeopleStep> {
       title: w.setupPhonePeople,
       about: w.setupPhonePeopleAbout,
       back: widget.back,
-      busy: busy || widget.session.busy,
-      problem: problem,
+      busy: work.busy || widget.session.busy,
+      problem: switch (work.failure) {
+        final failure? => setupProblem(w, failure),
+        null => null,
+      },
       primary: name.text.trim().isEmpty
           ? w.setupContinue
           : w.setupPhoneMakeLink,
       onPrimary: name.text.trim().isEmpty
-          ? () => widget.next(invited != null)
+          ? () => widget.next(work.invited != null)
           : invite,
       secondary: w.setupPhoneLater,
       onSecondary: widget.later,
@@ -132,11 +110,11 @@ class _PeopleStepState extends State<PeopleStep> {
             w.settingsUsername,
             TextField(
               controller: name,
-              enabled: !busy,
+              enabled: !work.busy,
               autocorrect: false,
               textInputAction: TextInputAction.go,
               decoration: phoneCredential(context, w.settingsUsername),
-              onChanged: (_) => setState(() => problem = null),
+              onChanged: (_) => setState(work.forget),
               onSubmitted: (_) => invite(),
             ),
           ),
@@ -148,13 +126,13 @@ class _PeopleStepState extends State<PeopleStep> {
   Widget _receipt(BuildContext context, String url) {
     final w = context.words;
     return SetupStepPage(
-      title: w.setupPhoneInvited(invited!),
+      title: w.setupPhoneInvited(work.invited!),
       about: w.setupPhoneInvitedAbout,
       busy: widget.session.busy,
       primary: w.setupContinue,
       onPrimary: () => widget.next(true),
       secondary: w.setupPhoneInviteAnother,
-      onSecondary: () => setState(() => link = null),
+      onSecondary: work.another,
       children: [
         Center(
           child: Padding(

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/setup.dart';
-import '../../data/setup_books.dart';
+import '../../data/setup_steps.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../market/part.dart';
@@ -30,101 +30,70 @@ class BooksStep extends StatefulWidget {
 }
 
 class _BooksStepState extends State<BooksStep> {
-  late final books = SetupBooks(widget.session.api);
+  late final work = BooksWork(widget.session);
   final address = TextEditingController(), key = TextEditingController();
   _Books view = _Books.choose;
-  List<String> folders = const [];
-  BooksFound? found;
-  Object? failure;
-  (int, int)? sending;
-  bool busy = false;
+  bool get busy => work.busy;
 
   @override
   void dispose() {
+    work.dispose();
     address.dispose();
     key.dispose();
     super.dispose();
   }
 
-  void show(_Books next) => setState(() {
-    view = next;
-    failure = null;
-  });
-
-  Future<void> run(Future<void> Function() step) async {
-    if (busy) return;
-    FocusScope.of(context).unfocus();
-    setState(() {
-      busy = true;
-      failure = null;
-    });
-    try {
-      await step();
-    } on Object catch (error) {
-      if (mounted) setState(() => failure = error);
-    } finally {
-      if (mounted) {
-        setState(() {
-          busy = false;
-          sending = null;
-        });
-      }
-    }
+  void show(_Books next) {
+    work.forget();
+    turn(next);
   }
 
-  void reveal(BooksFound result) => setState(() {
-    found = result;
-    view = _Books.found;
-    failure = result.refused;
-  });
+  void turn(_Books next) => setState(() => view = next);
 
-  Future<void> addFiles() => run(() async {
-    final result = await books.addFiles(
-      progress: (done, total) {
-        if (mounted) setState(() => sending = (done + 1, total));
-      },
+  Future<void> proceed(_Books next, Future<bool> Function() step) async {
+    if (busy) return;
+    FocusScope.of(context).unfocus();
+    if (await step() && mounted) turn(next);
+  }
+
+  Future<void> addFiles() => proceed(_Books.found, work.addFiles);
+
+  Future<void> listFolders() => proceed(_Books.folders, work.listFolders);
+
+  Future<void> useFolder(String folder) =>
+      proceed(_Books.found, () => work.useFolder(folder));
+
+  Future<void> chooseKavita() async {
+    var ready = false;
+    await proceed(
+      _Books.kavita,
+      () async =>
+          await work.run(() async {
+            ready = await addPartById(
+              context,
+              widget.session.api,
+              kavitaPlugin,
+            );
+          }) &&
+          ready,
     );
-    if (result != null && mounted) reveal(result);
-  });
+  }
 
-  Future<void> listFolders() => run(() async {
-    final result = await books.folders();
-    if (!mounted) return;
-    setState(() {
-      folders = result;
-      view = _Books.folders;
-    });
-  });
-
-  Future<void> useFolder(String folder) => run(() async {
-    final result = await books.useFolder(folder);
-    if (mounted) reveal(result);
-  });
-
-  Future<void> chooseKavita() => run(() async {
-    final ready = await addPartById(context, widget.session.api, kavitaPlugin);
-    if (ready && mounted) show(_Books.kavita);
-  });
-
-  Future<void> connect() => run(() async {
-    final session = widget.session;
-    await session.connect(address.text, key.text);
-    if (!mounted) return;
-    session.requireSuccess();
-    key.clear();
-    final result = session.found;
-    reveal(
-      BooksFound(result?['books'] as int? ?? 0, [
-        for (final title in result?['titles'] as List? ?? const [])
-          title.toString(),
-      ]),
-    );
+  Future<void> connect() => proceed(_Books.found, () async {
+    final linked = await work.connect(address.text, key.text);
+    if (linked && mounted) key.clear();
+    return linked;
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: work,
+    builder: (context, _) => _step(context),
+  );
+
+  Widget _step(BuildContext context) {
     final w = context.words;
-    final trouble = widget.session.keyMissing ?? failure;
+    final trouble = widget.session.keyMissing ?? work.failure;
     final problem = trouble == null ? null : setupProblem(w, trouble);
     return PopScope(
       canPop: false,
@@ -150,9 +119,10 @@ class _BooksStepState extends State<BooksStep> {
     back: widget.back,
     busy: busy,
     problem: problem,
-    primary: sending == null
-        ? null
-        : w.setupPhoneSending(sending!.$1, sending!.$2),
+    primary: switch (work.sending) {
+      (final done, final total) => w.setupPhoneSending(done, total),
+      null => null,
+    },
     secondary: w.setupPhoneLater,
     onSecondary: widget.later,
     children: [
@@ -181,18 +151,20 @@ class _BooksStepState extends State<BooksStep> {
 
   Widget _folders(ReaderStrings w, String? problem) => SetupStepPage(
     title: w.setupPhoneFolder,
-    about: folders.isEmpty ? w.setupPhoneFolderNone : w.setupPhoneFolderAbout,
+    about: work.folders.isEmpty
+        ? w.setupPhoneFolderNone
+        : w.setupPhoneFolderAbout,
     back: goBack,
     busy: busy,
     problem: problem,
-    primary: folders.isEmpty || busy ? w.setupCheckAgain : null,
+    primary: work.folders.isEmpty || busy ? w.setupCheckAgain : null,
     onPrimary: listFolders,
     secondary: w.setupPhoneLater,
     onSecondary: widget.later,
     children: [
-      if (folders.isNotEmpty)
+      if (work.folders.isNotEmpty)
         PhoneGroup([
-          for (final folder in folders)
+          for (final folder in work.folders)
             PhoneRow(folder, onTap: busy ? null : () => useFolder(folder)),
         ]),
     ],
@@ -222,7 +194,7 @@ class _BooksStepState extends State<BooksStep> {
                 keyboardType: TextInputType.url,
                 textInputAction: TextInputAction.next,
                 decoration: phoneCredential(context, w.setupKavitaAddress),
-                onChanged: (_) => setState(() => failure = null),
+                onChanged: (_) => work.forget(),
               ),
             ),
             FieldName(
@@ -235,7 +207,7 @@ class _BooksStepState extends State<BooksStep> {
                 enableSuggestions: false,
                 textInputAction: TextInputAction.go,
                 decoration: phoneCredential(context, w.setupPhoneKavitaKey),
-                onChanged: (_) => setState(() => failure = null),
+                onChanged: (_) => work.forget(),
                 onSubmitted: (_) => connect(),
               ),
             ),
@@ -244,7 +216,7 @@ class _BooksStepState extends State<BooksStep> {
       );
 
   Widget _found(ReaderStrings w, String? problem) {
-    final books = found!;
+    final books = work.found!;
     final more = books.count - books.titles.length;
     return SetupStepPage(
       title: books.count == 0

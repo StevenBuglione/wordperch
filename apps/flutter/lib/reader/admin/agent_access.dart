@@ -2,10 +2,9 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/agent_access.dart';
 import '../../data/agent_link.dart';
-import '../../data/api/calls.g.dart';
-import '../../data/api/models.g.dart'
-    show AgentApproval, AgentCode, AgentRequest;
+import '../../data/api/models.g.dart' show AgentRequest;
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
@@ -30,8 +29,8 @@ class AgentEntry extends StatefulWidget {
 }
 
 class _AgentEntry extends State<AgentEntry> {
+  late final work = AgentReview(widget.api);
   final field = TextEditingController();
-  bool busy = false;
 
   @override
   void initState() {
@@ -46,49 +45,51 @@ class _AgentEntry extends State<AgentEntry> {
 
   @override
   void dispose() {
+    work.dispose();
     field.dispose();
     super.dispose();
   }
 
   Future<void> review() async {
     final code = agentCodeFrom(field.text);
-    if (busy || code == null) return;
-    setState(() => busy = true);
-    try {
-      final agent = await ApiCalls(
-        widget.api,
-      ).reviewAgentAccess(body: AgentCode(code: code));
-      if (!mounted) return;
-      final decided = await Navigator.of(context).push<bool>(
-        SettingsDetail<bool>(
-          title: context.words.agentAccessTitle,
-          sheet: false,
-          reduced: MediaQuery.disableAnimationsOf(context),
-          builder: (_) => PhoneOwnerStyle(
-            child: AgentApprovalPage(widget.api, agent, code),
-          ),
-        ),
-      );
-      if (decided == null || !mounted) return;
-      field.clear();
-      if (decided) {
-        toast(context, context.words.agentAccessAllowed(agent.name_));
-      }
-      widget.approved();
-    } on Object catch (e) {
-      if (mounted) toast(context, _said(context, e));
-    } finally {
-      if (mounted) setState(() => busy = false);
+    if (work.busy || code == null) return;
+    await work.review(code, (agent) => decide(agent, code));
+    if (work.failure case final failure? when mounted) {
+      toast(context, _said(context, failure));
     }
   }
 
+  Future<void> decide(AgentRequest agent, String code) async {
+    if (!mounted) return;
+    final decided = await Navigator.of(context).push<bool>(
+      SettingsDetail<bool>(
+        title: context.words.agentAccessTitle,
+        sheet: false,
+        reduced: MediaQuery.disableAnimationsOf(context),
+        builder: (_) =>
+            PhoneOwnerStyle(child: AgentApprovalPage(widget.api, agent, code)),
+      ),
+    );
+    if (decided == null || !mounted) return;
+    field.clear();
+    if (decided) {
+      toast(context, context.words.agentAccessAllowed(agent.name_));
+    }
+    widget.approved();
+  }
+
   @override
-  Widget build(BuildContext context) => panel([
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: work,
+    builder: (context, _) => _form(context),
+  );
+
+  Widget _form(BuildContext context) => panel([
     text(context.words.agentAccessTitle, 17, bold: true),
     Text(context.words.agentAccessEnterCode),
     TextField(
       controller: field,
-      enabled: !busy,
+      enabled: !work.busy,
       autocorrect: false,
       enableSuggestions: false,
       textCapitalization: TextCapitalization.characters,
@@ -100,7 +101,9 @@ class _AgentEntry extends State<AgentEntry> {
     ValueListenableBuilder(
       valueListenable: field,
       builder: (context, value, _) => FilledButton(
-        onPressed: busy || agentCodeFrom(value.text) == null ? null : review,
+        onPressed: work.busy || agentCodeFrom(value.text) == null
+            ? null
+            : review,
         child: Text(context.words.agentAccessContinue),
       ),
     ),
@@ -123,34 +126,32 @@ class AgentApprovalPage extends StatefulWidget {
 
 class _AgentApprovalPage extends State<AgentApprovalPage> {
   int days = 30;
-  bool busy = false;
+  late final work = AgentDecision(widget.api, widget.agent, widget.code);
+
+  @override
+  void dispose() {
+    work.dispose();
+    super.dispose();
+  }
 
   Future<void> decide({required bool allow}) async {
-    if (busy) return;
-    setState(() => busy = true);
-    final calls = ApiCalls(widget.api);
-    try {
-      if (allow) {
-        await calls.approveAgentAccess(
-          id: widget.agent.id,
-          body: AgentApproval(code: widget.code, expiresInDays: days),
-        );
-      } else {
-        await calls.refuseAgentAccess(
-          id: widget.agent.id,
-          body: AgentCode(code: widget.code),
-        );
-      }
-      if (mounted) Navigator.pop(context, allow);
-    } on Object catch (e) {
-      if (!mounted) return;
-      toast(context, _said(context, e));
-      setState(() => busy = false);
+    if (work.busy || work.decided) return;
+    final done = allow ? await work.allow(days: days) : await work.refuse();
+    if (!mounted) return;
+    if (done) return Navigator.pop(context, allow);
+    if (work.failure case final failure?) {
+      toast(context, _said(context, failure));
     }
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: work,
+    builder: (context, _) => _page(context),
+  );
+
+  Widget _page(BuildContext context) {
+    final busy = work.busy || work.decided;
     final w = context.words;
     final tones = Tones.of(context);
     final ends = MaterialLocalizations.of(

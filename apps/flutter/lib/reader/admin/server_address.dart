@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/access.dart' show serverPlace;
-import '../../data/api/calls.g.dart';
 import '../../data/api/models.g.dart';
+import '../../data/server_address.dart';
 import '../i18n/language.dart';
 import '../intelligence/sign_in.dart' show openProvider;
 import '../password_field.dart' show PhoneGlyphButton;
@@ -24,18 +24,8 @@ class SecureAddress extends StatefulWidget {
   const SecureAddress(this.api, {super.key});
   final Api api;
 
-  static final _offers = Expando<bool>();
-  static bool? known(Api api) => _offers[api];
-  static Future<bool> offered(Api api) async {
-    try {
-      final found = await ApiCalls(api).serverAddress();
-      return _offers[api] = found.available || found.ownAddress != null;
-    } on ApiFailure catch (failure) {
-      return failure.status == 404 ? _offers[api] = false : known(api) ?? false;
-    } on Object {
-      return known(api) ?? false;
-    }
-  }
+  static bool? known(Api api) => ServerAddressWatch.known(api);
+  static Future<bool> offered(Api api) => ServerAddressWatch.offered(api);
 
   @override
   State<SecureAddress> createState() => _SecureAddressState();
@@ -43,94 +33,34 @@ class SecureAddress extends StatefulWidget {
 
 class _SecureAddressState extends State<SecureAddress>
     with KeepsFresh<SecureAddress> {
-  static const _soon = Duration(seconds: 2), _later = Duration(seconds: 15);
-
-  late final _calls = ApiCalls(widget.api);
-  Timer? _timer;
-  ServerAddress? _found;
+  late final _watch = ServerAddressWatch(widget.api);
   AddressChoiceReach _choice = AddressChoiceReach.private;
-  String? _failure;
-  bool _busy = false, _away = false;
-  int _turn = 0;
+  bool get _busy => _watch.busy;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_look());
+    unawaited(_watch.look());
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _watch.dispose();
     super.dispose();
   }
 
   @override
-  Future<void> look() => _look();
+  Future<void> look() => _watch.look();
 
-  bool _making(ServerAddress found) =>
-      found.reach != null &&
-      found.problem == null &&
-      found.phase != ServerAddressPhase.ready;
+  Future<void> _turnTo(AddressChoiceReach? reach) =>
+      _tell(() => _watch.turnTo(reach));
 
-  Future<void> _look() async {
-    if (_busy) return;
-    _timer?.cancel();
-    final turn = ++_turn;
+  Future<void> _tell(Future<void> Function() change) async {
     try {
-      final found = await _calls.serverAddress();
-      if (!mounted || turn != _turn) return;
-      setState(() => _take(found));
-    } on Object catch (e) {
-      if (!mounted || turn != _turn) return;
-      setState(() => _missed(e));
-    }
-    _follow();
-  }
-
-  void _take(ServerAddress found) {
-    _found = found;
-    _failure = null;
-    _away = false;
-  }
-
-  void _missed(Object failure) {
-    final found = _found;
-    _away =
-        found != null &&
-        _making(found) &&
-        failure is ApiFailure &&
-        failure.unavailable;
-    _failure = _away ? null : humanError(failure);
-  }
-
-  void _follow() {
-    _timer?.cancel();
-    final found = _found;
-    if (found == null || found.reach == null || _failure != null) return;
-    if (_making(found)) {
-      _timer = Timer(_soon, _look);
-    } else if (found.problem != null) {
-      _timer = Timer(_later, _look);
-    }
-  }
-
-  Future<void> _turnTo(AddressChoiceReach? reach) async {
-    if (_busy) return;
-    _timer?.cancel();
-    _turn++;
-    setState(() => _busy = true);
-    try {
-      final found = await _calls.chooseServerAddress(
-        body: AddressChoice(reach: reach),
-      );
-      if (mounted) setState(() => _take(found));
+      await change();
     } on Object catch (e) {
       if (mounted) toast(context, addressRefusal(context.words, e));
     }
-    if (!mounted) return;
-    setState(() => _busy = false);
-    _follow();
   }
 
   Future<bool> _agreesTo(AddressChoiceReach reach) {
@@ -171,12 +101,6 @@ class _SecureAddressState extends State<SecureAddress>
     await Clipboard.setData(ClipboardData(text: address));
     if (mounted) toast(context, context.words.setupCopied);
   }
-
-  AddressChoiceReach? _current(ServerAddress found) => switch (found.reach) {
-    ServerAddressReach.private => AddressChoiceReach.private,
-    ServerAddressReach.public => AddressChoiceReach.public,
-    null => null,
-  };
 
   Widget _people(
     AddressChoiceReach? current,
@@ -270,7 +194,7 @@ class _SecureAddressState extends State<SecureAddress>
         ),
         _action(
           asksForSignIn(problem) ? w.addressAgain : w.addressRetry,
-          () => _turnTo(_current(found)),
+          () => _tell(_watch.tryAgain),
         ),
       ]),
       if (found.origin case final origin?) _address(origin),
@@ -298,16 +222,18 @@ class _SecureAddressState extends State<SecureAddress>
         PhoneGroup([
           PhoneRow(w.addressSignedIn, value: w.addressUntil(until)),
           if (found.endsSoon)
-            _action(w.addressAgain, () => _turnTo(_current(found))),
+            _action(w.addressAgain, () => _tell(_watch.tryAgain)),
         ], footer: found.endsSoon ? w.addressAgainNote : null),
-      _people(_current(found), _change),
+      _people(_watch.reach, _change),
       _offSwitch(),
     ];
   }
 
   List<Widget> _content() {
-    final found = _found;
-    if (_failure case final failure?) return [Notice(failure, retry: _look)];
+    final found = _watch.address;
+    if (_watch.failure case final failure?) {
+      return [Notice(humanError(failure), retry: _watch.look)];
+    }
     if (found == null) {
       return const [
         Center(
@@ -328,15 +254,18 @@ class _SecureAddressState extends State<SecureAddress>
     return [
       AddressProgress(
         found,
-        away: _away,
+        away: _watch.away,
         stop: _busy || found.origin != null ? null : () => _turnTo(null),
       ),
     ];
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: _content(),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _watch,
+    builder: (_, _) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: _content(),
+    ),
   );
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/server_updates.dart';
 import '../../domain/server_updates.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
@@ -26,91 +27,33 @@ class ServerUpdates extends StatefulWidget {
 
 class _ServerUpdatesState extends State<ServerUpdates>
     with KeepsFresh<ServerUpdates> {
-  static const _soon = Duration(seconds: 2);
-
-  final _absence = Absence();
-  Timer? _timer;
-  ServerUpdate? _update;
-  String? _failure;
-  bool _busy = false;
-  int _turn = 0;
+  late final _watch = ServerUpdateWatch(
+    widget.api,
+    expired: () => const OwnerExpired().dispatch(context),
+  );
+  bool get _busy => _watch.busy;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_look());
+    unawaited(_watch.look());
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _watch.dispose();
     super.dispose();
   }
 
   @override
-  Future<void> look() => _look();
+  Future<void> look() => _watch.look();
 
-  Future<void> _look() async {
-    if (_busy) return;
-    _timer?.cancel();
-    final turn = ++_turn;
+  Future<void> _tell(Future<void> Function() change) async {
     try {
-      final data = await widget.api.get(Operation.serverUpdate);
-      if (!mounted || turn != _turn) return;
-      setState(() => _take(data));
+      await change();
     } on Object catch (e) {
-      if (!mounted || turn != _turn) return;
-      setState(() => _missed(e));
-      _askAgain(e);
+      if (mounted) toast(context, updateRefusal(context.words, e));
     }
-    _follow();
-  }
-
-  void _take(Json data) {
-    _update = ServerUpdate.from(data);
-    _failure = null;
-    _absence.ended();
-  }
-
-  void _missed(Object failure) {
-    final changing = _update?.changing ?? false;
-    if (changing && failure is ApiFailure && failure.unavailable) {
-      _absence.missed(DateTime.now());
-    } else {
-      _failure = humanError(failure);
-    }
-  }
-
-  void _askAgain(Object failure) {
-    if (failure is ApiFailure && failure.code == 'owner_required') {
-      const OwnerExpired().dispatch(context);
-    }
-  }
-
-  void _follow() {
-    _timer?.cancel();
-    if (_failure == null && (_update?.changing ?? false)) {
-      _timer = Timer(_soon, _look);
-    }
-  }
-
-  Future<void> _send(Operation operation, Json body) async {
-    if (_busy) return;
-    _timer?.cancel();
-    _turn++;
-    setState(() => _busy = true);
-    try {
-      final data = await widget.api.get(operation, body: body);
-      if (mounted) setState(() => _take(data));
-    } on Object catch (e) {
-      if (mounted) {
-        toast(context, updateRefusal(context.words, e));
-        _askAgain(e);
-      }
-    }
-    if (!mounted) return;
-    setState(() => _busy = false);
-    _follow();
   }
 
   Future<void> _start(String version) async {
@@ -120,7 +63,7 @@ class _ServerUpdatesState extends State<ServerUpdates>
       w.updatesAskSafe,
     ], w.updatesConfirm);
     if (agreed && mounted) {
-      await _send(Operation.startServerUpdate, {'version': version});
+      await _tell(() => _watch.start(version));
     }
   }
 
@@ -136,7 +79,7 @@ class _ServerUpdatesState extends State<ServerUpdates>
       ],
     ], w.updatesBackConfirm);
     if (agreed && mounted) {
-      await _send(Operation.goBackServer, {'version': back.version});
+      await _tell(() => _watch.goBack(back.version));
     }
   }
 
@@ -264,9 +207,7 @@ class _ServerUpdatesState extends State<ServerUpdates>
       PhoneToggle(
         w.updatesAutomatic,
         on,
-        _busy
-            ? null
-            : (on) => _send(Operation.chooseAutomaticUpdates, {'on': on}),
+        _busy ? null : (on) => _tell(() => _watch.automatic(on: on)),
       ),
     ], footer: w.updatesAutomaticNote);
   }
@@ -280,8 +221,10 @@ class _ServerUpdatesState extends State<ServerUpdates>
   }
 
   List<Widget> _content() {
-    if (_failure case final failure?) return [Notice(failure, retry: _look)];
-    final update = _update;
+    if (_watch.failure case final failure?) {
+      return [Notice(humanError(failure), retry: _watch.look)];
+    }
+    final update = _watch.update;
     if (update == null) {
       return const [
         Center(
@@ -293,13 +236,7 @@ class _ServerUpdatesState extends State<ServerUpdates>
       ];
     }
     if (update.change case final change? when update.changing) {
-      return [
-        UpdateProgress(
-          change,
-          away: _absence.away,
-          late: _absence.tooLong(DateTime.now()),
-        ),
-      ];
+      return [UpdateProgress(change, away: _watch.away, late: _watch.late)];
     }
     final trouble = update.managed ? update.trouble : null;
     final latest = update.latest;
@@ -316,8 +253,11 @@ class _ServerUpdatesState extends State<ServerUpdates>
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: _content(),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _watch,
+    builder: (_, _) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: _content(),
+    ),
   );
 }
