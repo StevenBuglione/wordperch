@@ -458,7 +458,7 @@ final phonePages = <PhonePage>[
   _link(
     'Page contents',
     ['reader', 'test'],
-    then: ['Reading mode', 'Contents'],
+    then: ['More', 'Contents'],
   ),
   _link(
     'Themes & Settings',

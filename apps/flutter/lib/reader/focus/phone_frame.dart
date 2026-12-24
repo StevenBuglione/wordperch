@@ -74,8 +74,8 @@ class _PhoneFocusFrameState extends State<PhoneFocusFrame> {
           child: r.turns.active ? stage : _named(context, stage),
         ),
         Positioned(
-          left: 24,
-          right: 24,
+          left: 20,
+          right: 20,
           bottom: room.bottom - safe.bottom + 24,
           child: FirstTime(r),
         ),

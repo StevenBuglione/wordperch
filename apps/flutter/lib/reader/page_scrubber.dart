@@ -261,6 +261,7 @@ class _PageScrubberState extends State<PageScrubber>
             alignment: Alignment.centerRight,
             child: GlassSurface(
               radius: 18,
+              heavy: true,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,

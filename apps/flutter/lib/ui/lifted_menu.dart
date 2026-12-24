@@ -17,6 +17,7 @@ Future<T?> showLiftedMenu<T>(
   required List<GlassMenuItem<T>?> items,
   required Widget lifted,
   double width = 250,
+  Color? ground,
   EdgeInsets room = const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
 }) {
   final anchor = context.findRenderObject()! as RenderBox;
@@ -41,6 +42,7 @@ Future<T?> showLiftedMenu<T>(
         animation,
         width: width,
         items: items,
+        ground: ground ?? tones.raised,
         child: lifted,
       ),
     ),
@@ -54,12 +56,14 @@ class _Lifted<T> extends StatelessWidget {
     this.animation, {
     required this.width,
     required this.items,
+    required this.ground,
     required this.child,
   });
   final Rect place;
   final EdgeInsets room;
   final Animation<double> animation;
   final double width;
+  final Color ground;
   final List<GlassMenuItem<T>?> items;
   final Widget child;
 
@@ -121,7 +125,7 @@ class _Lifted<T> extends StatelessWidget {
                 scale: 1 + .02 * t,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: tone.raised,
+                    color: ground,
                     borderRadius: BorderRadius.circular(UiCorner.lifted),
                     boxShadow: [
                       BoxShadow(

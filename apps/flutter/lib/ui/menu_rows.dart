@@ -6,6 +6,7 @@ import 'menu_item.dart';
 import 'menu_look.dart';
 import 'menu_mark.dart';
 import 'typography.dart';
+import 'wp_symbol.dart';
 
 class MenuRows<T> extends StatelessWidget {
   const MenuRows(
@@ -77,6 +78,7 @@ class MenuRows<T> extends StatelessWidget {
         look,
         item.label,
         icon: item.icon,
+        symbol: item.symbol,
         detail: item.detail,
         red: item.destructive,
         ticked: item.checked ?? false,
@@ -96,7 +98,8 @@ class MenuRows<T> extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             MenuMark(
-              item.icon!,
+              item.icon,
+              symbol: item.symbol,
               size: MenuLook.tile * look.marks,
               color: look.tone.ink,
             ),
@@ -114,6 +117,7 @@ class _Line extends StatelessWidget {
     this.look,
     this.label, {
     this.icon,
+    this.symbol,
     this.detail,
     this.bold = false,
     this.red = false,
@@ -123,6 +127,7 @@ class _Line extends StatelessWidget {
   final MenuLook look;
   final String label;
   final IconData? icon;
+  final WpSymbol? symbol;
   final String? detail;
   final bool bold, red, ticked, opens;
 
@@ -152,7 +157,7 @@ class _Line extends StatelessWidget {
         ),
         child: Row(
           children: [
-            if (icon case final shown?)
+            if (icon != null || symbol != null)
               Padding(
                 padding: EdgeInsetsDirectional.only(
                   start: MenuLook.markStart * side,
@@ -162,7 +167,8 @@ class _Line extends StatelessWidget {
                   child: Center(
                     heightFactor: 1,
                     child: MenuMark(
-                      shown,
+                      icon,
+                      symbol: symbol,
                       size: MenuLook.mark * side,
                       color: ink,
                     ),

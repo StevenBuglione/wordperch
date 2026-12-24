@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/bookmarks.dart';
 import '../data/catalog.dart';
 import '../data/diagnostics/reports.dart';
+import '../data/notes.dart';
 import '../data/reading_settings.dart';
 import '../data/voice_agents.dart';
 import '../domain/focus_turn.dart';
@@ -33,6 +34,7 @@ import 'device_style.dart';
 import 'finished_book.dart';
 import 'focus/next.dart';
 import 'focus/turn_stage.dart';
+import 'held_book.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
@@ -107,6 +109,7 @@ class ReadingPage extends StatefulWidget {
     this.about,
     this.notebook,
     this.startListening = false,
+    this.move,
     super.key,
   });
   final ListenController? resume;
@@ -117,6 +120,7 @@ class ReadingPage extends StatefulWidget {
   final String? person;
   final ReaderCitation? citation;
   final bool startListening;
+  final HeldMove? move;
   final LibrarySession session;
   final CatalogBook book;
   final String? href;
@@ -141,7 +145,12 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       return null;
     }
     final spot = widget.session.readingSpot.value;
-    return spot?.book.id == widget.book.id && spot?.ready != null ? spot : null;
+    final way = widget.move?.way;
+    return spot?.book.id == widget.book.id &&
+            spot?.ready != null &&
+            (way == null || way == spot?.way)
+        ? spot
+        : null;
   }
 
   late Future<ReadingSession> opened;
@@ -330,10 +339,13 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!arrived) controls = pageMeetsEdges(context);
-    arrived = true;
     mobilePace = displayOf(context).mobile;
     reader?.playback.mobilePace = mobilePace;
+    if (!arrived) {
+      controls = pageMeetsEdges(context);
+      opened = open();
+    }
+    arrived = true;
     if (mobilePace) unawaited(widget.session.focusProfile.ready);
   }
 
@@ -346,7 +358,6 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       unawaited(widget.session.alerts.opened(widget.book.title));
     }
     returning = widget.resume;
-    opened = open();
   }
 
   Future<ReadingSession> open() async {
@@ -367,6 +378,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     if (widget.startListening && !r.original) {
       r.focus = false;
       r.listening = true;
+    }
+    if (widget.move?.way case final way? when !r.original) {
+      way == ReadingWay.listen ? r.listen() : r.mode(way == ReadingWay.focus);
     }
     if (mounted) {
       if (widget.citation != null && !r.markCitation(widget.citation!)) {
@@ -459,6 +473,26 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       r.dispose();
     }
     return r;
+  }
+
+  late bool opensContents = widget.move == HeldMove.contents;
+
+  void startContents(VoidCallback show) {
+    opensContents = false;
+    final arriving = ModalRoute.of(context)?.animation;
+    void when(AnimationStatus status) {
+      if (status != AnimationStatus.completed) return;
+      arriving?.removeStatusListener(when);
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) show();
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (arriving == null || arriving.isCompleted) {
+        when(AnimationStatus.completed);
+      } else {
+        arriving.addStatusListener(when);
+      }
+    });
   }
 
   List<int> _lengths(ReadingSession r) => [
@@ -934,13 +968,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                       pageMeetsEdges(context) &&
                       (controls || MediaQuery.accessibleNavigationOf(context)),
                   go: load,
-                  contents: () => chapters(
-                    context,
-                    r,
-                    places,
-                    load,
-                    offline: widget.session.offline,
-                  ),
+                  contents: () => _contents(r),
                   close: () => setState(() => carried = false),
                 ),
               if (reader == null && saved == null) cancelOpening(context),
@@ -978,7 +1006,25 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     load,
     offline: widget.session.offline,
     bookmarks: saved,
+    acts: (
+      about: widget.about == null
+          ? null
+          : () => close(destination: widget.about),
+      write: widget.session.api.isDisplay ? null : _write,
+    ),
   );
+
+  Future<bool> _write(BuildContext context, Annotation original) async =>
+      await showWriting(
+        context,
+        AnnotationEditor(
+          widget.session.notes,
+          forms: reader!.noteForms,
+          topics: reader!.noteTopics,
+          original: original,
+        ),
+      ) ==
+      true;
 
   void _find(ReadingSession r) {
     hide();
@@ -996,7 +1042,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   Widget _cornered(BuildContext c, ReadingSession r, Widget view) {
     if (!r.listening) listener = null;
     if (r.original || !pageMeetsEdges(c)) return view;
-    final about = widget.about, notebook = widget.notebook;
+    final notebook = widget.notebook;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -1012,12 +1058,12 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           acts: CornerActs(
             close: () => _leaveBook(r),
             reveal: reveal,
+            hide: hide,
             contents: () => _contents(r),
             places: () => _contents(r, saved: true),
             find: () => _find(r),
             ask: _canAsk ? () => _ask(r) : null,
             talk: _canAsk ? talkingIn(r) : null,
-            about: about == null ? null : () => close(destination: about),
             notebook: notebook == null
                 ? null
                 : () => close(destination: notebook),
@@ -1033,6 +1079,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     final talk = canAsk ? talkingIn(r) : null;
     void ask() => _ask(r);
     void showContents() => _contents(r);
+    if (opensContents) startContents(showContents);
     ReadingDock dock({
       ValueChanged<BuildContext>? display,
       bool speaks = false,
@@ -1120,6 +1167,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           minimize: widget.minimize == null ? null : minimize,
           transferred: () => transferred,
           ready: (now) => setState(() => listener = now),
+          tapped: () => controls ? hide() : reveal(),
         ),
       );
     }
@@ -1201,14 +1249,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
             reveal: reveal,
             hide: hide,
             contents: showContents,
-            bookmarks: () => chapters(
-              context,
-              r,
-              places,
-              load,
-              offline: widget.session.offline,
-              bookmarks: true,
-            ),
+            bookmarks: () => _contents(r, saved: true),
             ask: canAsk ? ask : null,
             about: widget.about == null
                 ? null

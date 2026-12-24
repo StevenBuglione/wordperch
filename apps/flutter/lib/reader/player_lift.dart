@@ -4,7 +4,9 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/faded_picture.dart';
 import 'artwork.dart';
+import 'held_bar.dart';
 import 'library_session.dart';
 import 'listening_controls.dart';
 import 'listening_dock.dart';
@@ -118,7 +120,7 @@ class _PlayerLift extends State<PlayerLift>
                   width: frame.width,
                   height: frame.height,
                   child: IgnorePointer(
-                    child: _LiftedPlayer(
+                    child: LiftedPlayer(
                       widget.session,
                       widget.item,
                       frame: frame,
@@ -135,13 +137,16 @@ class _PlayerLift extends State<PlayerLift>
   );
 }
 
-class _LiftedPlayer extends StatelessWidget {
-  const _LiftedPlayer(
+class LiftedPlayer extends StatelessWidget {
+  const LiftedPlayer(
     this.session,
     this.item, {
     required this.frame,
     required this.collapse,
+    this.held,
+    super.key,
   });
+  final HeldLift? held;
   final LibrarySession session;
   final ListeningItem item;
   final Rect frame;
@@ -169,7 +174,8 @@ class _LiftedPlayer extends StatelessWidget {
       .49,
       curve: Curves.easeInOut,
     ).transform(lift);
-    final radius = math.min(24 + spread * 14, frame.top * .22);
+    final carried = held?.carried ?? 1;
+    final radius = held?.corner ?? math.min(24 + spread * 14, frame.top * .22);
     final player = item.player;
     return ExcludeSemantics(
       child: ExcludeFocus(
@@ -178,7 +184,7 @@ class _LiftedPlayer extends StatelessWidget {
           builder: (context, _) => Stack(
             fit: StackFit.expand,
             children: [
-              if (reveal < 1)
+              if (reveal < 1 && held == null)
                 GlassSurface.dock(
                   radius: radius,
                   child: const SizedBox.expand(),
@@ -194,7 +200,7 @@ class _LiftedPlayer extends StatelessWidget {
                       width: screen.width,
                       height: screen.height,
                       child: Opacity(
-                        opacity: reveal,
+                        opacity: reveal * carried,
                         child: BookLight(
                           session,
                           item.book,
@@ -216,19 +222,23 @@ class _LiftedPlayer extends StatelessWidget {
                         spread: spread,
                         expanded: expanded,
                         lift: lift,
+                        held: held,
                       ),
                       children: [
                         LayoutId(
                           id: LiftPart.controls,
-                          child: ListeningControls.lifting(
-                            player,
-                            title: item.book.title,
-                            short: layout.short,
-                            gapY: layout.gapY,
-                            expanded: expanded,
-                            lift: lift,
-                            collapse: collapse,
-                            hasBookmarks: !session.offline,
+                          child: FadedPicture(
+                            const Interval(.35, 1).transform(carried),
+                            child: ListeningControls.lifting(
+                              player,
+                              title: item.book.title,
+                              short: layout.short,
+                              gapY: layout.gapY,
+                              expanded: expanded,
+                              lift: lift,
+                              collapse: collapse,
+                              hasBookmarks: !session.offline,
+                            ),
                           ),
                         ),
                         LayoutId(

@@ -3571,6 +3571,7 @@ class ReaderStrings {
   String get readerBookmark => _language == 'es' ? "Marcador" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķ ŏñ⟧" : "Bookmark";
   String readerBookmarkAddFailed(Object? v1) => _language == 'es' ? "No se pudo añadir el marcador. $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ'ţ åđđ ţĥé ƀööķɱåŕķ. $v1 ŏñé ţŵŏ⟧" : "Couldn't add the bookmark. $v1";
   String get readerBookmarkAdded => _language == 'es' ? "Marcador añadido. Está en Contenido, en Marcadores." : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķéđ. Îţ'š îñ Çöñţéñţš, ûñđéŕ Ɓööķɱåŕķš. ŏñé ţŵŏ ţĥŕéé⟧" : "Bookmarked. It's in Contents, under Bookmarks.";
+  String get readerBookmarkDeleted => _language == 'es' ? "Marcador eliminado" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķ đéļéţéđ ŏñé ţ⟧" : "Bookmark deleted";
   String get readerBookmarkPage => _language == 'es' ? "Añadir marcador a esta página" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķ ţĥîš þåĝé ŏñé ţ⟧" : "Bookmark this page";
   String get readerBookmarkRemoveFailed => _language == 'es' ? "No se pudo eliminar el marcador." : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ’ţ ŕéɱöʋé ţĥé ƀööķɱåŕķ. ŏñé ţŵŏ ţ⟧" : "Couldn’t remove the bookmark.";
   String readerBookmarkRemoveFailedReason(Object? v1) => _language == 'es' ? "No se pudo eliminar el marcador. $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ'ţ ŕéɱöʋé ţĥé ƀööķɱåŕķ. $v1 ŏñé ţŵŏ ţ⟧" : "Couldn't remove the bookmark. $v1";
@@ -3655,6 +3656,8 @@ class ReaderStrings {
   String get readerCompleteNotRead => _language == 'es' ? "No se marcó como completado: aún no has leído parte de este capítulo." : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ ɱåŕķéđ çöɱþļéţé: þåŕţ öƒ ţĥîš çĥåþţéŕ ĥåšñ'ţ ƀééñ ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Not marked complete: part of this chapter hasn't been read.";
   String get readerCompleted => _language == 'es' ? "Completado" : kDebugMode && _language == 'en-XA' ? "⟦Çöɱþļéţéđ ŏñé⟧" : "Completed";
   String get readerContents => _language == 'es' ? "Contenido" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţéñţš ŏñ⟧" : "Contents";
+  String get readerContentsBookmarksHint => _language == 'es' ? "Toca el marcador de arriba para guardar una página." : kDebugMode && _language == 'en-XA' ? "⟦Ţåþ ţĥé ƀööķɱåŕķ åţ ţĥé ţöþ ţö ķééþ å þåĝé. ŏñé ţŵŏ ţĥŕéé⟧" : "Tap the bookmark at the top to keep a page.";
+  String get readerContentsHighlightsHint => _language == 'es' ? "Mantén pulsado un pasaje mientras lees para resaltarlo." : kDebugMode && _language == 'en-XA' ? "⟦Ĥöļđ å þåššåĝé ŵĥîļé ýöû ŕéåđ ţö ĥîĝĥļîĝĥţ îţ. ŏñé ţŵŏ ţĥŕéé⟧" : "Hold a passage while you read to highlight it.";
   String get readerCustom => _language == 'es' ? "Personalizado" : kDebugMode && _language == 'en-XA' ? "⟦Çûšţöɱ ŏñ⟧" : "Custom";
   String readerCustomControl(Object? v1) => _language == 'es' ? "Valor personalizado: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çûšţöɱ $v1 ŏñ⟧" : "Custom $v1";
   String get readerDeviceSettingsDevice => _language == 'es' ? "Se aplican en todos los libros de este dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéšé åþþļý îñ éʋéŕý ƀööķ öñ ţĥîš đéʋîçé. ŏñé ţŵŏ ţĥŕé⟧" : "These apply in every book on this device.";
@@ -3686,9 +3689,15 @@ class ReaderStrings {
   String get readerGuideNone => _language == 'es' ? "Ninguno" : kDebugMode && _language == 'en-XA' ? "⟦Ñöñé ŏ⟧" : "None";
   String get readerGuideTheme => _language == 'es' ? "Color del tema" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéɱé çöļöŕ ŏñé⟧" : "Theme color";
   String get readerHighlight => _language == 'es' ? "Resaltar" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţ ŏñé⟧" : "Highlight";
+  String get readerHighlightDeleted => _language == 'es' ? "Resaltado eliminado" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţ đéļéţéđ ŏñé ţ⟧" : "Highlight deleted";
   String get readerHighlighted => _language == 'es' ? "Resaltado" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţéđ ŏñé⟧" : "Highlighted";
   String get readerHighlightedHere => _language == 'es' ? "Resaltado" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţéđ ŏñé⟧" : "Highlighted";
   String readerHighlightedWords(Object? v1) => _language == 'es' ? "Resaltado: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţéđ: $v1 ŏñé⟧" : "Highlighted: $v1";
+  String get readerHoldAlmost => _language == 'es' ? "Menos de un minuto" : kDebugMode && _language == 'en-XA' ? "⟦Ûñđéŕ å ɱîñûţé ļéƒţ ŏñé ţŵ⟧" : "Under a minute left";
+  String get readerHoldBookmark => _language == 'es' ? "Marcar este lugar" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķ ţĥîš þļåçé ŏñé ţŵ⟧" : "Bookmark this place";
+  String readerHoldChoices(Object? v1) => _language == 'es' ? "Opciones de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çĥöîçéš ƒöŕ $v1 ŏñé⟧" : "Choices for $v1";
+  String readerHoldMinutesLeft(Object? v1) => _language == 'es' ? "$v1 min restantes" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ɱîñ ļéƒţ ŏñé⟧" : "$v1 min left";
+  String readerHoldOpen(Object? v1) => _language == 'es' ? "Abrir $v1" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ $v1 ŏñ⟧" : "Open $v1";
   String get readerHoldToPlace => _language == 'es' ? "Mantén pulsado el párrafo al que pertenece tu nota." : kDebugMode && _language == 'en-XA' ? "⟦Þŕéšš åñđ ĥöļđ ţĥé þåŕåĝŕåþĥ ýöûŕ ñöţé ƀéļöñĝš ţö. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Press and hold the paragraph your note belongs to.";
   String get readerHyphenation => _language == 'es' ? "Separación silábica" : kDebugMode && _language == 'en-XA' ? "⟦Ĥýþĥéñåţîöñ ŏñé⟧" : "Hyphenation";
   String get readerJumpNotRead => _language == 'es' ? "Saltar no cuenta como leído" : kDebugMode && _language == 'en-XA' ? "⟦Ĵûɱþîñĝ đöéšñ'ţ çöûñţ åš ŕéåđ ŏñé ţŵŏ ţ⟧" : "Jumping doesn't count as read";

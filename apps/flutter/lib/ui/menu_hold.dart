@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:material_ui/material_ui.dart';
 
+import 'hold_slide.dart';
 import 'menu_look.dart';
 import 'motion.dart';
 import 'press.dart';
@@ -30,22 +31,6 @@ class MenuHoldState extends State<MenuHold> with TickerProviderStateMixin {
 
   List<Rect> get places => [for (final row in _rows) ?placeOf(row)];
 
-  MenuChoiceState? rowAt(Offset point) {
-    final at = (context.findRenderObject()! as RenderBox).globalToLocal(point);
-    return _rows
-        .where((row) => placeOf(row)?.contains(at) ?? false)
-        .firstOrNull;
-  }
-
-  bool slide(Offset? point) {
-    final next = point == null ? null : rowAt(point);
-    final moved = next != null && next != _held;
-    hold(next);
-    return moved;
-  }
-
-  void choose() => _held?.widget.run();
-
   void hold(MenuChoiceState? row) {
     if (row == _held) return;
     _held = row;
@@ -54,6 +39,10 @@ class MenuHoldState extends State<MenuHold> with TickerProviderStateMixin {
       this,
       still: MediaQuery.disableAnimationsOf(context),
     );
+  }
+
+  void letGo(MenuChoiceState row) {
+    if (_held == row) hold(null);
   }
 
   void _left(MenuChoiceState row) {
@@ -177,7 +166,7 @@ class MenuChoiceState extends State<MenuChoice> {
   void _drop() {
     if (_down == null) return;
     _down = null;
-    if (_all?._held == this) _all!.hold(null);
+    _all?.letGo(this);
   }
 
   @override
@@ -197,9 +186,39 @@ class MenuChoiceState extends State<MenuChoice> {
     child: Press(
       widget.name,
       widget.run,
-      widget.child,
+      SlideRow(
+        run: widget.run,
+        builder: (_, {required under}) =>
+            _Under(this, under: under, child: widget.child),
+      ),
       pointerFeedback: false,
       radius: MenuLook.round,
     ),
   );
+}
+
+class _Under extends StatefulWidget {
+  const _Under(this.row, {required this.under, required this.child});
+  final MenuChoiceState row;
+  final bool under;
+  final Widget child;
+
+  @override
+  State<_Under> createState() => _UnderState();
+}
+
+class _UnderState extends State<_Under> {
+  @override
+  void didUpdateWidget(_Under old) {
+    super.didUpdateWidget(old);
+    if (old.under == widget.under) return;
+    if (widget.under) {
+      widget.row._all?.hold(widget.row);
+    } else {
+      widget.row._all?.letGo(widget.row);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

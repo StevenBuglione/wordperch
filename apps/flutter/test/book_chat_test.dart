@@ -75,7 +75,7 @@ void main() {
         await photograph(tour, 'menu-$shape');
         await tester.binding.handlePopRoute();
         await tour.settle();
-        if (shape == 'sideways') await tour.tap('Reading mode');
+        await tour.tap(shape == 'sideways' ? 'Reading mode' : 'More');
         await tour.tap('Ask');
         expect(find.byType(ChatRoute), findsOneWidget);
         await photograph(tour, 'ask-$shape');
@@ -117,6 +117,7 @@ void main() {
 
   testWidgets('Unsent words wait for the reader', (tester) async {
     await reading(tester, (tour, reader) async {
+      await tour.tap('More');
       await tour.tap('Ask');
       await tester.enterText(
         find.descendant(
@@ -127,7 +128,7 @@ void main() {
       );
       await tour.settle();
       await tour.tap('Back');
-      await tapPage(tour);
+      await tour.tap('More');
       await tour.tap('Ask');
       expect(draftOf(tester), 'Who drew the first map?');
       await photograph(tour, 'draft-kept');
@@ -176,11 +177,10 @@ void main() {
       await photograph(tour, 'xray');
       await tester.binding.handlePopRoute();
       await tour.settle();
-      await tapPage(tour);
+      await tour.tap('More');
       await tour.tap('Contents');
       await photograph(tour, 'contents');
       await tour.tap('Close');
-      await tapPage(tour);
       await tour.tap('Reading mode');
       await tour.tap('Focus');
       await tour.settle();
@@ -188,8 +188,6 @@ void main() {
       await photograph(tour, 'focus');
       await tour.tap('More');
       await photograph(tour, 'focus-menu');
-      await tester.binding.handlePopRoute();
-      await tour.settle();
       await tour.tap('Ask');
       expect(find.byType(ChatRoute), findsOneWidget);
       await tour.tap('Back');
@@ -205,10 +203,9 @@ void main() {
       tester,
     ) async {
       await reading(tester, screen: screen, (tour, reader) async {
-        var resting = screen == sideways;
+        final resting = screen == sideways;
         Future<void> openMara() async {
           if (resting) await tapPage(tour);
-          resting = true;
           await tour.tap('More');
           await tour.tap('X-Ray');
           await tour.tap('Mara');

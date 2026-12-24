@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/phone_transport.dart';
+import '../ui/wp_glyph.dart';
+import 'corners/gives_way.dart';
 import 'i18n/language.dart';
 import 'listen_controller.dart';
 import 'listen_options.dart';
@@ -80,7 +83,7 @@ class ListeningControls extends StatelessWidget {
               child: Center(
                 child: AnimatedSwitcher(
                   duration: fast,
-                  child: Icon(
+                  child: WpGlyph(
                     icon,
                     key: ValueKey(icon),
                     size: play ? 54 : 42,
@@ -168,7 +171,7 @@ class ListeningControls extends StatelessWidget {
           ?bookmark,
           SizedBox.square(
             dimension: 44,
-            child: Icon(
+            child: WpGlyph(
               Icons.more_horiz,
               size: 23,
               color: ink.withValues(alpha: 2 * expanded - 1),
@@ -192,6 +195,9 @@ class ListeningControls extends StatelessWidget {
       return Opacity(opacity: amount, child: child);
     }
 
+    Widget under(Widget child) =>
+        cornered ? GivesWay(p.r, child: child) : child;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -199,23 +205,25 @@ class ListeningControls extends StatelessWidget {
         if (!compact) SizedBox(height: gapY * .46),
         reveal(
           .47,
-          KeepWhole(
-            child: ListeningTimeline(
-              p,
-              key: ObjectKey(p.track),
-              portrait: portrait,
-              height: portrait || d.short || d.sidePanels && compact
-                  ? 44
-                  : compact
-                  ? 30
-                  : 40,
+          under(
+            KeepWhole(
+              child: ListeningTimeline(
+                p,
+                key: ObjectKey(p.track),
+                portrait: portrait,
+                height: portrait || d.short || d.sidePanels && compact
+                    ? 44
+                    : compact
+                    ? 30
+                    : 40,
+              ),
             ),
           ),
         ),
         SizedBox(height: gapY),
         reveal(
           .69,
-          (cornered ? (Widget row) => row : surface)(
+          (cornered ? under : surface)(
             SizedBox(
               width: portrait ? 296 : 320,
               child: Row(
@@ -318,7 +326,7 @@ class ListeningControls extends StatelessWidget {
                     else
                       SizedBox.square(
                         dimension: 44,
-                        child: Icon(
+                        child: WpGlyph(
                           Icons.format_list_bulleted_rounded,
                           color: ink,
                         ),

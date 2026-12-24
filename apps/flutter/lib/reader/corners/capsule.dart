@@ -9,10 +9,17 @@ class QuietCapsule extends StatelessWidget {
   final VoidCallback? tap;
 
   static const height = 26.0, reach = 44.0;
+  static const _day = Color(0x993c3c43), _night = Color(0x99ebebf5);
+
+  static Color _ink(Tones tones) => switch (tones) {
+    Tones.contrast => tones.ink,
+    Tones.paper => _day,
+    _ => _night,
+  };
 
   @override
   Widget build(BuildContext context) {
-    final ink = GlassSurface.quiet(context, Tones.of(context).phoneHint);
+    final ink = _ink(Tones.of(context));
     final face = GlassSurface(
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: height),

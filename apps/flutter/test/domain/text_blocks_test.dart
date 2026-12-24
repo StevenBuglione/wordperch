@@ -69,6 +69,28 @@ void main() {
     ]);
   });
 
+  test('a run that could be prose stays prose', () {
+    for (final parts in [
+      ['He ran', 'She followed.'],
+      ['Nobody came.', 'The lamp went out.', 'Mara waited.'],
+      ['And then', _prose],
+      ['“Wait”', '“For what”', '“For me”', '“No”'],
+      ['The lamp was low.', 'The river was wide.', 'She slept.'],
+      ['— Who is it', '— Jory', '— Come in'],
+      ['Silence', 'Then a bell.', 'Then nothing.'],
+    ]) {
+      expect(_kinds([_prose, ...parts, _prose]).toSet(), {
+        BlockKind.prose,
+      }, reason: parts.join(' / '));
+    }
+    expect(_kinds([_prose, 'Lamp', 'Rope', 'Key', 'She nodded.', _prose]), [
+      BlockKind.prose,
+      ...List.filled(3, BlockKind.line),
+      BlockKind.prose,
+      BlockKind.prose,
+    ]);
+  });
+
   test('a chapter without a marked heading still opens cleanly', () {
     final blocks = TextBlocks('Chapter One\n\n$_prose\n\n$_prose', []);
     expect(blocks.all.first.kind, BlockKind.line);
