@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/reading_settings.dart';
 import '../../domain/page_theme.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/reading_tray.dart' show readingResize;
@@ -31,7 +32,9 @@ Future<void> showThemes(
   await showReaderSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
-    constraints: const BoxConstraints(maxWidth: 540),
+    constraints: BoxConstraints(
+      maxWidth: displayOf(context).short ? double.infinity : 540,
+    ),
     showsBehind: true,
     builder: (_) => ThemesSheet(r, profile),
   );
@@ -63,7 +66,9 @@ class _ThemesSheetState extends State<ThemesSheet> {
     if (ModalRoute.of(context)?.animation?.status == AnimationStatus.reverse) {
       return;
     }
-    widget.profile.covered = _panel.currentContext?.size?.height ?? 0;
+    final size = _panel.currentContext?.size;
+    widget.profile.covered =
+        (displayOf(context).short ? size?.width : size?.height) ?? 0;
   });
 
   void _show({required bool customize}) =>
@@ -84,9 +89,14 @@ class _ThemesSheetState extends State<ThemesSheet> {
             onPopInvokedWithResult: (popped, _) {
               if (!popped) _show(customize: false);
             },
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-              child: _surface(),
+            child: Align(
+              alignment: AlignmentDirectional.bottomEnd,
+              heightFactor: 1,
+              child: Container(
+                width: displayOf(context).short ? 376 : null,
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                child: _surface(),
+              ),
             ),
           ),
         ),
@@ -131,7 +141,13 @@ class _ThemesSheetState extends State<ThemesSheet> {
     final height = MediaQuery.sizeOf(context).height;
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: height * (customizing && !_largeText(context) ? .57 : .62),
+        maxHeight:
+            height *
+            (displayOf(context).short
+                ? 1
+                : customizing && !_largeText(context)
+                ? .57
+                : .62),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -196,32 +212,38 @@ class _ThemesSheetState extends State<ThemesSheet> {
     final copies = r.focus
         ? widget.profile.collection.copies.toList()
         : const <Never>[];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (r.edition.layout == 'pdf') OriginalPages(r),
-        if (r.listening)
-          BrightnessRow(edit, beside: _shade(context))
-        else ...[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 10,
-            children: [
-              Expanded(child: SizeButtons(edit)),
-              if (!r.focus) _turn(context),
-              _shade(context),
-            ],
-          ),
-          gap(8),
-          BrightnessRow(edit),
-        ],
+    final controls = [
+      if (r.listening)
+        BrightnessRow(edit, beside: _shade(context))
+      else ...[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [
+            Expanded(child: SizeButtons(edit)),
+            if (!r.focus) _turn(context),
+            _shade(context),
+          ],
+        ),
         gap(8),
-        ThemeTiles(edit),
-        if (copies.isNotEmpty) ...[gap(10), SavedLooks(edit, copies)],
-        if (!r.listening) ...[gap(14), _customize(context)],
+        BrightnessRow(edit),
       ],
-    );
+    ];
+    final themes = [
+      ThemeTiles(edit),
+      if (copies.isNotEmpty) ...[gap(10), SavedLooks(edit, copies)],
+    ];
+    final more = [
+      if (!r.listening) ...[gap(14), _customize(context)],
+    ];
+    final original = r.edition.layout == 'pdf' ? OriginalPages(r) : null;
+    return _stack([?original, ...controls, gap(8), ...themes, ...more]);
   }
+
+  Widget _stack(List<Widget> children) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: children,
+  );
 
   Widget _customize(BuildContext context) {
     final w = context.words;

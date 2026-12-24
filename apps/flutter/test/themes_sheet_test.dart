@@ -13,6 +13,7 @@ import 'package:wordperch_playground/reader/themes/air.dart';
 import 'package:wordperch_playground/reader/themes/sheet.dart';
 import 'package:wordperch_playground/reader/themes/tiles.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
+import 'package:wordperch_playground/ui/glass_surface.dart';
 
 import 'support/phone_tour.dart';
 
@@ -23,24 +24,20 @@ Future<void> _open(
   Future<void> Function(_Sheet sheet) body, {
   void Function(ReadingSession r)? before,
   FocusCollection? saved,
-}) => PhoneTour.run(
-  tester,
-  screen: const Size(402, 874),
-  novel: SampleNovel(),
-  (tour) async {
-    final session = tour.session;
-    await tour.show(ReadingPage(session, tour.book, null));
-    await tour.loadPictures();
-    await tour.settle(40);
-    final r = tester.widget<PageAir>(find.byType(PageAir).first).r;
-    if (saved != null) session.focusProfile.collection = saved;
-    before?.call(r);
-    await tour.settle(20);
-    tour.start(showThemes(tour.context, session, r));
-    await tour.settle(20);
-    await body((tour: tour, r: r, focus: session.focusProfile));
-  },
-);
+  Size screen = const Size(402, 874),
+}) => PhoneTour.run(tester, screen: screen, novel: SampleNovel(), (tour) async {
+  final session = tour.session;
+  await tour.show(ReadingPage(session, tour.book, null));
+  await tour.loadPictures();
+  await tour.settle(40);
+  final r = tester.widget<PageAir>(find.byType(PageAir).first).r;
+  if (saved != null) session.focusProfile.collection = saved;
+  before?.call(r);
+  await tour.settle(20);
+  tour.start(showThemes(tour.context, session, r));
+  await tour.settle(20);
+  await body((tour: tour, r: r, focus: session.focusProfile));
+});
 
 bool _chosen(WidgetTester tester, String name) =>
     tester
@@ -175,6 +172,25 @@ void main() {
       final before = sheet.r.look.linger;
       await sheet.tour.tap('Pause at punctuation');
       expect(sheet.r.look.linger, !before);
+    });
+  });
+
+  testWidgets('Sideways, the page stays beside the sheet and closes it', (
+    tester,
+  ) async {
+    await _open(tester, screen: const Size(874, 402), (sheet) async {
+      final panel = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(ThemesSheet),
+              matching: find.byType(GlassSurface),
+            )
+            .first,
+      );
+      expect(panel.left, greaterThan(430));
+      await tester.tapAt(const Offset(220, 200));
+      await sheet.tour.settle();
+      expect(find.byType(ThemesSheet), findsNothing);
     });
   });
 }
