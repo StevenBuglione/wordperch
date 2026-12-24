@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/focus_surroundings.dart';
 import '../../kit.dart';
+import '../live/clear.dart';
 
 typedef WordPlace = ({int start, int end, String text});
 
@@ -73,14 +74,20 @@ class WordSurroundings extends StatelessWidget {
                     left: side,
                     right: side,
                     bottom: box.maxHeight - wordTop,
-                    child: _drift(-8, words(near.before, above)),
+                    child: _drift(
+                      -8,
+                      KeepClear(child: words(near.before, above)),
+                    ),
                   ),
                 if (below > 0 && near.after.isNotEmpty)
                   Positioned(
                     left: side,
                     right: side,
                     top: wordBottom,
-                    child: _drift(8, words(near.after, below)),
+                    child: _drift(
+                      8,
+                      KeepClear(child: words(near.after, below)),
+                    ),
                   ),
               ],
             ),
