@@ -70,9 +70,9 @@ class FrontAuthors extends StatelessWidget {
           if (_shelf.reading.isNotEmpty) ...[
             const Heading('You’re reading'),
             _Reading(_shelf.reading),
-            gap(38),
           ],
           if (_many.length > 1) ...[
+            if (_shelf.reading.isNotEmpty) gap(38),
             const Heading('Most on your shelf'),
             TilePairs([for (final author in _paired) _Many(author)]),
           ],
