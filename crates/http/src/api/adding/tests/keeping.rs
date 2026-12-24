@@ -278,6 +278,8 @@ async fn the_very_file_a_library_also_has_stays_with_its_text() {
 #[tokio::test]
 async fn nobody_without_the_book_opens_its_xray() {
     let home = Home::new().await;
+    home.add(&home.ada, "gate.epub", &volume("The Gate", "Ines Moor", None, ""))
+        .await;
     let item = home.add(&home.bea, "road.epub", &lantern()).await;
     home.open(&home.bea, &item).await;
     let path = format!("books/{}/xray?scope=book", text(&item["book"], "id"));
