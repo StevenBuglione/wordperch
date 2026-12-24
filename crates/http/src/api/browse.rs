@@ -32,7 +32,7 @@ use super::account::{Stop, early, ok, token};
 use super::catalog::{Reader, Upstream, combined, reader};
 use super::support::{error, query as param};
 use crate::Services;
-pub(super) use authors::{AuthorRow, app_author, author_detail, author_list, authors};
+pub(super) use authors::{AuthorRow, app_author, author_detail, author_list, author_portrait, authors};
 pub(super) use cursor::MAX_CURSOR;
 use cursor::{CURSOR_SECONDS, MAX_ID, context, decode, encode, int_long, url_decoder};
 pub(super) use series::{SeriesGroup, app_series, missing, series, series_detail, series_groups, series_list};

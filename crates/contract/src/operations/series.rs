@@ -13,7 +13,16 @@ pub(super) const PATHS: &[PathItem] = &[
             summary: None,
             description: None,
             needs: Needs::Scoped(Permission::ReadLibrary, Scope::LibraryRead),
-            parameters: &[],
+            parameters: &[Parameter {
+                name: "covers",
+                location: Location::Query,
+                required: None,
+                description: Some(
+                    "How many books to send with each series for its covers, and which volumes are missing. Without it neither is sent.",
+                ),
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "integer", "minimum": 1, "maximum": 3}"#),
+            }],
             body: None,
             responses: &[
                 reply(

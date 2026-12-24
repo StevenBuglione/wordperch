@@ -560,6 +560,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         unawaited(links.visit(widget.initial));
       }
     });
+    session.readBook = (book) => unawaited(read(book));
     if (widget.access.api.isDisplay) {
       session.tv = TvLink(session.api, (id) async {
         final raw = await session.catalog.details(id);

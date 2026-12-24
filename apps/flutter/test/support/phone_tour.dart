@@ -42,8 +42,10 @@ class SampleReplies extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = request.url.path.substring('/api/v2/'.length);
-    final reply = replies['${request.method} $path'] ?? replies[path];
+    final reply =
+        replies['${request.method} $path'] ?? replies[path] ?? replies['*'];
     final answer = switch (reply) {
+      final http.Response? Function(http.BaseRequest) asked => asked(request),
       final http.Response? Function() now => now(),
       final Future<http.Response> Function() later => await later(),
       _ => null,
@@ -243,6 +245,11 @@ class PhoneTour {
     for (final name in names) {
       await tap(name);
     }
+  }
+
+  Future<void> allBooks() async {
+    await tap('Library');
+    await tapStarting('All ');
   }
 
   Future<void> visit(List<String> path) async {

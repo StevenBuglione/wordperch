@@ -31,7 +31,7 @@ void main() {
       },
     );
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
-      await tour.steps(['Library', 'Books']);
+      await tour.allBooks();
       Rect glass() {
         final found = find.byType(GrowingGlass);
         final shape = tester.widget<GrowingGlass>(found).shape;
@@ -115,7 +115,7 @@ void main() {
 
   testWidgets('the choices are built after a light frame', (tester) async {
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
-      await tour.steps(['Library', 'Books']);
+      await tour.allBooks();
       final button = find
           .bySemanticsLabel(RegExp('^More filters'))
           .hitTestable()
@@ -144,7 +144,7 @@ void main() {
     tester,
   ) async {
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
-      await tour.steps(['Library', 'Books']);
+      await tour.allBooks();
       final place = tester.getCenter(filters().hitTestable().first);
       await tester.tapAt(place);
       await tester.pump();
@@ -168,7 +168,7 @@ void main() {
 
   testWidgets('the keyboard reaches the first choice at once', (tester) async {
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
-      await tour.steps(['Library', 'Books']);
+      await tour.allBooks();
       await tester.tapAt(tester.getCenter(filters().hitTestable().first));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
@@ -196,7 +196,7 @@ void main() {
 
   testWidgets('the choices are announced once the menu rests', (tester) async {
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
-      await tour.steps(['Library', 'Books']);
+      await tour.allBooks();
       await tester.tapAt(tester.getCenter(filters().hitTestable().first));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
@@ -217,7 +217,7 @@ void main() {
         const FakeAccessibilityFeatures(accessibleNavigation: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
-      await tour.steps(['Library', 'Books']);
+      await tour.allBooks();
       await tester.tapAt(tester.getCenter(filters().hitTestable().first));
       await tester.pump();
       List<String> spoken() => [

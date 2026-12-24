@@ -208,8 +208,8 @@ final class ApiCalls {
     return _decode(() => FeedbackItem.fromJson(_json(reply) as Json));
   }
 
-  Future<ReaderShelves> readerShelves({String? book, String? reader}) async {
-    final reply = await api.call(Operation.readerShelves, query: {'book': ?book}, reader: reader);
+  Future<ReaderShelves> readerShelves({String? book, int? covers, String? reader}) async {
+    final reply = await api.call(Operation.readerShelves, query: {'book': ?book, 'covers': ?covers?.toString()}, reader: reader);
     return _decode(() => ReaderShelves.fromJson(_json(reply) as Json));
   }
 
@@ -959,13 +959,13 @@ final class ApiCalls {
     return _decode(() => Shelf.fromJson(_json(reply) as Json));
   }
 
-  Future<Authors> displayAuthors({String? reader}) async {
-    final reply = await api.call(Operation.displayAuthors, reader: reader);
+  Future<Authors> displayAuthors({int? covers, String? reader}) async {
+    final reply = await api.call(Operation.displayAuthors, query: {'covers': ?covers?.toString()}, reader: reader);
     return _decode(() => Authors.fromJson(_json(reply) as Json));
   }
 
-  Future<SeriesGroups> displaySeries({String? reader}) async {
-    final reply = await api.call(Operation.displaySeries, reader: reader);
+  Future<SeriesGroups> displaySeries({int? covers, String? reader}) async {
+    final reply = await api.call(Operation.displaySeries, query: {'covers': ?covers?.toString()}, reader: reader);
     return _decode(() => SeriesGroups.fromJson(_json(reply) as Json));
   }
 
@@ -984,8 +984,8 @@ final class ApiCalls {
     return _decode(() => AuthorDetail.fromJson(_json(reply) as Json));
   }
 
-  Future<SearchResults> displaySearch({String? query, String? reader}) async {
-    final reply = await api.call(Operation.displaySearch, query: {'query': ?query}, reader: reader);
+  Future<SearchResults> displaySearch({String? query, int? covers, String? reader}) async {
+    final reply = await api.call(Operation.displaySearch, query: {'query': ?query, 'covers': ?covers?.toString()}, reader: reader);
     return _decode(() => SearchResults.fromJson(_json(reply) as Json));
   }
 
@@ -1157,8 +1157,8 @@ final class ApiCalls {
     return _decode(() => ReaderPreferences.fromJson(_json(reply) as Json));
   }
 
-  Future<ReaderShelves> displayReaderShelves({String? book, String? reader}) async {
-    final reply = await api.call(Operation.displayReaderShelves, query: {'book': ?book}, reader: reader);
+  Future<ReaderShelves> displayReaderShelves({String? book, int? covers, String? reader}) async {
+    final reply = await api.call(Operation.displayReaderShelves, query: {'book': ?book, 'covers': ?covers?.toString()}, reader: reader);
     return _decode(() => ReaderShelves.fromJson(_json(reply) as Json));
   }
 
@@ -2232,8 +2232,8 @@ final class ApiCalls {
     return _decode(() => Home.fromJson(_json(reply) as Json));
   }
 
-  Future<Authors> readerAuthors({String? reader}) async {
-    final reply = await api.call(Operation.readerAuthors, reader: reader);
+  Future<Authors> readerAuthors({int? covers, String? reader}) async {
+    final reply = await api.call(Operation.readerAuthors, query: {'covers': ?covers?.toString()}, reader: reader);
     return _decode(() => Authors.fromJson(_json(reply) as Json));
   }
 
@@ -2246,8 +2246,8 @@ final class ApiCalls {
     return api.call(Operation.readerAuthorPortrait, path: {'id': id}, query: {'size': ?size, 'v': ?v}, reader: reader);
   }
 
-  Future<SeriesGroups> readerSeries({String? reader}) async {
-    final reply = await api.call(Operation.readerSeries, reader: reader);
+  Future<SeriesGroups> readerSeries({int? covers, String? reader}) async {
+    final reply = await api.call(Operation.readerSeries, query: {'covers': ?covers?.toString()}, reader: reader);
     return _decode(() => SeriesGroups.fromJson(_json(reply) as Json));
   }
 
@@ -2438,8 +2438,8 @@ final class ApiCalls {
     return _decode(() => ServerJobs.fromJson(_json(reply) as Json));
   }
 
-  Future<SearchResults> readerSearch({String? query, String? reader}) async {
-    final reply = await api.call(Operation.readerSearch, query: {'query': ?query}, reader: reader);
+  Future<SearchResults> readerSearch({String? query, int? covers, String? reader}) async {
+    final reply = await api.call(Operation.readerSearch, query: {'query': ?query, 'covers': ?covers?.toString()}, reader: reader);
     return _decode(() => SearchResults.fromJson(_json(reply) as Json));
   }
 

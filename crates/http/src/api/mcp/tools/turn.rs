@@ -176,12 +176,12 @@ async fn on_stage<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call
         Err(Fail::Stop(Stop::Fail(Error::Failure(code)))) => return Err(unmet(code)),
         Err(Fail::Bad(_) | Fail::Stop(_)) => return Err(unmet("server_error")),
     }
-    if matches!(call.tool.name, GO_ON | FINISH) {
-        live.pages.said().await;
-    }
     let arguments = Json::Object(call.arguments.clone()).to_json();
     let arguments = arguments.map_err(|_| unmet("server_error"))?;
     if let Some(live) = &grant.live {
+        if matches!(call.tool.name, GO_ON | FINISH) {
+            live.pages.said().await;
+        }
         return (live.call)(call.tool.name, &arguments);
     }
     let drawing = grant.drawing.clone().ok_or_else(|| unmet("server_error"))?;

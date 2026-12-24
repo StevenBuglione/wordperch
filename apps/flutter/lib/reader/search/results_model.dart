@@ -119,7 +119,10 @@ class ResultsModel extends ChangeNotifier {
     notifyListeners();
     if (term.isEmpty) return;
     try {
-      final hits = await browse.search(query);
+      final hits = await browse.search(
+        query,
+        covers: browse.api.isDisplay ? null : 3,
+      );
       if (_closed || run != _version) return;
       _hits = hits;
       _project();

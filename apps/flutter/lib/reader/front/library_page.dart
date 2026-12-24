@@ -1,0 +1,411 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/browse.dart';
+import '../../kit.dart';
+import '../../ui/eased_text.dart';
+import '../../ui/glass_menu.dart';
+import '../../ui/menu_button.dart';
+import '../../ui/top_row.dart';
+import '../../ui/wp_glyph.dart';
+import '../collection_chrome.dart';
+import '../collection_page.dart';
+import '../collections/shelf_index.dart';
+import '../components.dart';
+import '../i18n/language.dart';
+import '../library_grid.dart';
+import '../library_session.dart';
+import '../page_top.dart';
+import '../phone_chrome.dart';
+import '../search_groups.dart';
+import '../shelves.dart';
+import 'book_shelf.dart';
+import 'empty_shelf.dart';
+import 'library_sections.dart';
+import 'library_shelf.dart';
+import 'parts.dart';
+
+class FrontLibrary extends StatefulWidget {
+  const FrontLibrary(
+    this.session,
+    this.open, {
+    this.read,
+    this.above,
+    this.add,
+    super.key,
+  });
+  final LibrarySession session;
+  final BookAction open;
+  final BookAction? read;
+  final Widget? above;
+  final VoidCallback? add;
+
+  @override
+  State<FrontLibrary> createState() => _FrontLibraryState();
+}
+
+class _FrontLibraryState extends State<FrontLibrary> {
+  String sort = 'added';
+  bool listed = false;
+  LibraryShelf? shelf;
+  Object? problem;
+  int request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.session.addListener(_load);
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    widget.session.removeListener(_load);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final current = ++request;
+    try {
+      final found = await LibraryShelf.load(widget.session, sort);
+      if (!mounted || current != request) return;
+      setState(() {
+        shelf = found;
+        problem = null;
+      });
+    } on Object catch (error) {
+      if (!mounted || current != request) return;
+      setState(() => problem = error);
+    }
+  }
+
+  void _arrange(String choice) {
+    switch (choice) {
+      case 'covers' || 'list':
+        setState(() => listed = choice == 'list');
+      case 'shelves':
+        _browse('shelves');
+      case _ when choice != sort:
+        setState(() => sort = choice);
+        unawaited(_load());
+    }
+  }
+
+  void _browse(String filter) => unawaited(
+    showPage<void>(
+      context,
+      CollectionDock.browse(
+        context,
+        LibraryGrid.only(
+          widget.session,
+          widget.open,
+          filter,
+          read: widget.read,
+        ),
+      ),
+      location: ReaderLocation([
+        'library',
+        filter,
+      ], filter == 'all' ? 'Books' : filter),
+    ),
+  );
+
+  void _all(GroupType type) => unawaited(
+    showPage<void>(
+      context,
+      CollectionDock.browse(
+        context,
+        GroupIndex(widget.session, widget.open, type),
+      ),
+      location: type == GroupType.author
+          ? const ReaderLocation(['authors'], 'Authors')
+          : const ReaderLocation(['series'], 'Series'),
+    ),
+  );
+
+  void _group(CollectionRef one) => unawaited(
+    showGroup(context, widget.session, widget.open, one.type, one.id),
+  );
+
+  List<Widget> _named(LibraryShelf shelf) => [
+    if (shelf.collections.isNotEmpty) ...[
+      gap(40),
+      _Collections(widget.session, widget.open, shelf, _browse),
+    ],
+  ];
+
+  List<Widget> _books(LibraryShelf shelf, BookAction open) => [
+    if (listed)
+      for (final (i, book) in shelf.newest.indexed)
+        ShelfRow(widget.session, book, open, last: i == shelf.newest.length - 1)
+    else
+      ShelfGrid(
+        widget.session,
+        shelf.newest,
+        open,
+        across: shelf.isSmall ? 2 : 3,
+      ),
+  ];
+
+  List<Widget> _away(LibraryShelf shelf, Object problem) => [
+    gap(10),
+    Notice(humanError(problem), retry: _load),
+    gap(28),
+    FrontHeading(context.words.libraryOnThisPhone),
+    ..._books(shelf, widget.read ?? widget.open),
+  ];
+
+  List<Widget> _sections(LibraryShelf shelf) {
+    final words = context.words;
+    if (shelf.total == 0) return [EmptyShelf(widget.session, add: widget.add)];
+    if (shelf.away case final problem?) return _away(shelf, problem);
+    final count = grouped(context, shelf.total);
+    return [
+      gap(10),
+      if (widget.above case final card?) ...[card, gap(12)],
+      if (!shelf.isSmall) ...[
+        ShelfTiles(widget.session, shelf.tiles, _browse),
+        if (shelf.series.isNotEmpty) ...[
+          gap(42),
+          SeriesPiles(
+            widget.session,
+            shelf.series,
+            _group,
+            () => _all(GroupType.series),
+          ),
+        ],
+        ..._named(shelf),
+        if (shelf.authors.isNotEmpty) ...[
+          gap(40),
+          FrontHeading(
+            words.libraryAuthors,
+            open: () => _all(GroupType.author),
+          ),
+          for (final (i, one) in shelf.authors.indexed)
+            NameRow(
+              widget.session,
+              one.name,
+              one.count,
+              one.covers,
+              () => _group(one),
+              written: true,
+              last: i == shelf.authors.length - 1,
+            ),
+        ],
+        gap(40),
+        FrontHeading(
+          words.libraryAllBooksCount(shelf.total, count),
+          why: switch (sort) {
+            'title' => words.librarySortBy(words.librarySortTitle),
+            'author' => words.librarySortBy(words.librarySortAuthor),
+            _ => words.libraryNewestFirst,
+          },
+          open: () => _browse('all'),
+        ),
+      ] else
+        gap(8),
+      ..._books(shelf, widget.open),
+      if (shelf.isSmall) ..._named(shelf),
+      if (shelf.syncing case final progress?)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(UiEdge.page, 24, UiEdge.page, 0),
+          child: text(
+            words.librarySyncing(progress['done'] ?? 0, progress['total'] ?? 0),
+            PhoneText.note.size,
+            color: quiet(context),
+          ),
+        ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final found = shelf;
+    final whole = found != null && found.total > 0 && found.away == null;
+    final body = switch (found) {
+      final shelf? => _sections(shelf),
+      null when problem != null => [
+        Padding(
+          padding: const EdgeInsets.only(top: 140),
+          child: Notice(humanError(problem!), retry: _load),
+        ),
+      ],
+      null => const [SizedBox(height: 10), _Waiting()],
+    };
+    return ReachTop(
+      heading: _LibraryTop(
+        add: whole ? widget.add : null,
+        sort: whole
+            ? _Arrange(
+                sort,
+                _arrange,
+                listed: listed,
+                collections: found.collections.isEmpty,
+              )
+            : null,
+      ),
+      (context, status) => EasedText(
+        ListView(
+          key: const PageStorageKey('front-library'),
+          clipBehavior: Clip.none,
+          padding: EdgeInsets.only(
+            top: status,
+            bottom: PhoneChrome.clearanceOf(context) + 24,
+          ),
+          children: body,
+        ),
+      ),
+    );
+  }
+}
+
+class _Collections extends StatelessWidget {
+  const _Collections(this.session, this.open, this.shelf, this.browse);
+  final LibrarySession session;
+  final BookAction open;
+  final LibraryShelf shelf;
+  final ValueChanged<String> browse;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = shelf.collections;
+    return Column(
+      children: [
+        FrontHeading(
+          context.words.libraryCollections,
+          open: () =>
+              browse(rows.every((row) => row.list) ? 'lists' : 'shelves'),
+        ),
+        for (final (i, row) in rows.indexed)
+          NameRow(
+            session,
+            row.name,
+            row.count,
+            row.books,
+            () => openShelf(
+              context,
+              session,
+              open,
+              row.id,
+              row.name,
+              list: row.list,
+            ),
+            last: i == rows.length - 1,
+          ),
+      ],
+    );
+  }
+}
+
+class _Waiting extends StatelessWidget {
+  const _Waiting();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: context.words.commonLoading,
+    child: TilePairs([
+      for (var i = 0; i < 4; i++)
+        Container(
+          height: 118,
+          decoration: BoxDecoration(
+            color: tabFill(Tones.of(context)),
+            borderRadius: BorderRadius.circular(UiCorner.lifted),
+          ),
+        ),
+    ]),
+  );
+}
+
+class _LibraryTop extends StatelessWidget {
+  const _LibraryTop({this.sort, this.add});
+  final Widget? sort;
+  final VoidCallback? add;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 6, 18, 3),
+    child: TopRow(
+      context.words.libraryLibrary,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 10,
+        children: [
+          if (sort != null || add != null)
+            GlassSurface(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (add case final run?)
+                    circle(
+                      context.words.libraryAddBooks,
+                      Icons.add,
+                      run,
+                      flat: true,
+                    ),
+                  ?sort,
+                ],
+              ),
+            ),
+          ?PhoneChrome.accountOf(context),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Arrange extends StatelessWidget {
+  const _Arrange(
+    this.sort,
+    this.choose, {
+    required this.listed,
+    required this.collections,
+  });
+  final String sort;
+  final ValueChanged<String> choose;
+  final bool listed, collections;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = context.words;
+    return GlassMenuButton<String>(
+      label: words.librarySortMenu,
+      choose: choose,
+      items: [
+        GlassMenuItem(
+          'covers',
+          words.libraryViewCovers,
+          Icons.grid_view_outlined,
+          checked: !listed,
+        ),
+        GlassMenuItem(
+          'list',
+          words.libraryViewList,
+          Icons.format_list_bulleted,
+          checked: listed,
+        ),
+        null,
+        for (final (key, name) in [
+          ('added', words.libraryNewestFirst),
+          ('title', words.librarySortTitle),
+          ('author', words.librarySortAuthor),
+        ])
+          GlassMenuItem(key, name, null, checked: sort == key),
+        if (collections) ...[
+          null,
+          GlassMenuItem(
+            'shelves',
+            words.libraryCollections,
+            Icons.collections_bookmark_outlined,
+          ),
+        ],
+      ],
+      child: SizedBox.square(
+        dimension: 44,
+        child: Center(
+          child: WpGlyph(Icons.tune, size: 22, color: Tones.of(context).ink),
+        ),
+      ),
+    );
+  }
+}
