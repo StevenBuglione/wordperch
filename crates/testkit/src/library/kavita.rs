@@ -14,11 +14,18 @@ use super::data::{self, Account, Book, ReadingList, Series};
 
 type Answer = (u16, &'static str, Vec<u8>, Option<String>);
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct Lists {
     owned: BTreeMap<i32, ReadingList>,
     items: HashMap<(i32, i32), i32>,
     next: i32,
+}
+
+#[derive(Debug)]
+struct Holdings {
+    lists: Mutex<Lists>,
+    series: Mutex<Vec<Series>>,
+    download_wait: AtomicU64,
 }
 
 impl Lists {
@@ -36,7 +43,7 @@ impl Lists {
 pub struct FakeKavita {
     address: SocketAddr,
     stopped: Arc<AtomicBool>,
-    download_wait: Arc<AtomicU64>,
+    holdings: Arc<Holdings>,
 }
 
 impl FakeKavita {
@@ -44,25 +51,31 @@ impl FakeKavita {
         let listener = TcpListener::bind("127.0.0.1:0")?;
         let address = listener.local_addr()?;
         let stopped = Arc::new(AtomicBool::new(false));
-        let lists = Arc::new(Mutex::new(Lists {
-            owned: data::reading_lists().into_iter().map(|l| (l.id, l)).collect(),
-            items: HashMap::new(),
-            next: 2000,
-        }));
-        let flag = Arc::clone(&stopped);
-        let download_wait = Arc::new(AtomicU64::new(0));
-        let wait = Arc::clone(&download_wait);
-        std::thread::spawn(move || accept(&listener, &flag, &lists, &wait));
+        let holdings = Arc::new(Holdings {
+            lists: Mutex::new(Lists {
+                owned: data::reading_lists().into_iter().map(|l| (l.id, l)).collect(),
+                items: HashMap::new(),
+                next: 2000,
+            }),
+            series: Mutex::new(data::series()),
+            download_wait: AtomicU64::new(0),
+        });
+        let (flag, shared) = (Arc::clone(&stopped), Arc::clone(&holdings));
+        std::thread::spawn(move || accept(&listener, &flag, &shared));
         Ok(Self {
             address,
             stopped,
-            download_wait,
+            holdings,
         })
+    }
+
+    pub fn rearrange(&self, change: impl FnOnce(&mut Vec<Series>)) {
+        change(&mut lock(&self.holdings.series));
     }
 
     pub fn delay_downloads(&self, wait: Duration) {
         let millis = u64::try_from(wait.as_millis()).unwrap_or(u64::MAX);
-        self.download_wait.store(millis, Ordering::SeqCst);
+        self.holdings.download_wait.store(millis, Ordering::SeqCst);
     }
 
     #[must_use]
@@ -78,19 +91,19 @@ impl Drop for FakeKavita {
     }
 }
 
-fn accept(listener: &TcpListener, stopped: &AtomicBool, lists: &Arc<Mutex<Lists>>, wait: &Arc<AtomicU64>) {
+fn accept(listener: &TcpListener, stopped: &AtomicBool, holdings: &Arc<Holdings>) {
     for stream in listener.incoming() {
         if stopped.load(Ordering::SeqCst) {
             break;
         }
         let Ok(stream) = stream else { continue };
-        let (lists, wait) = (Arc::clone(lists), Arc::clone(wait));
-        std::thread::spawn(move || serve(stream, &lists, &wait));
+        let holdings = Arc::clone(holdings);
+        std::thread::spawn(move || serve(stream, &holdings));
     }
 }
 
-fn lock(lists: &Mutex<Lists>) -> MutexGuard<'_, Lists> {
-    lists.lock().unwrap_or_else(PoisonError::into_inner)
+fn lock<T>(held: &Mutex<T>) -> MutexGuard<'_, T> {
+    held.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 struct Request {
@@ -118,15 +131,15 @@ impl Request {
     clippy::disallowed_methods,
     reason = "each request has its own thread, and a slow download is what the test asks for"
 )]
-fn serve(stream: TcpStream, lists: &Mutex<Lists>, wait: &AtomicU64) {
+fn serve(stream: TcpStream, holdings: &Holdings) {
     let Ok(clone) = stream.try_clone() else { return };
     let mut reader = BufReader::new(clone);
     let Some(request) = read(&mut reader) else { return };
     if request.route == "Download/chapter" {
-        std::thread::sleep(Duration::from_millis(wait.load(Ordering::SeqCst)));
+        std::thread::sleep(Duration::from_millis(holdings.download_wait.load(Ordering::SeqCst)));
     }
-    let answer =
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handle(&request, lists))).unwrap_or_else(|_| failed());
+    let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handle(&request, holdings)))
+        .unwrap_or_else(|_| failed());
     respond(stream, answer);
 }
 
@@ -203,7 +216,7 @@ fn set(value: &mut Value, key: &str, item: Value) {
     }
 }
 
-fn handle(request: &Request, lists: &Mutex<Lists>) -> Answer {
+fn handle(request: &Request, holdings: &Holdings) -> Answer {
     if request.route == "Account/login" {
         let wanted = (request.field("username").as_str(), request.field("password").as_str());
         return data::ACCOUNTS
@@ -214,11 +227,11 @@ fn handle(request: &Request, lists: &Mutex<Lists>) -> Answer {
     let Some(account) = request.key.as_deref().and_then(data::account) else {
         return status(401);
     };
-    let visible = data::visible(&account);
+    let visible = data::seen_by(&account, lock(&holdings.series).clone());
     account_routes(request, &account, &visible)
         .or_else(|| series_routes(request, &account, &visible))
         .or_else(|| book_routes(request, &account, &visible))
-        .or_else(|| list_routes(request, &account, &visible, lists))
+        .or_else(|| list_routes(request, &account, &visible, &holdings.lists))
         .unwrap_or_else(|| detail(request, &visible))
 }
 
@@ -401,14 +414,17 @@ fn page(request: &Request, account: &Account, visible: &[Series]) -> Answer {
 
 fn book_routes(request: &Request, account: &Account, visible: &[Series]) -> Option<Answer> {
     let book = || {
-        data::book_of(request.number("chapterId").unwrap_or(-1)).filter(|(s, _)| visible.iter().any(|v| v.id == s.id))
+        let id = request.number("chapterId").unwrap_or(-1);
+        visible
+            .iter()
+            .find_map(|s| Some((s, s.books.iter().find(|b| b.id == id)?)))
     };
     Some(match request.route.as_str() {
-        "Image/chapter-cover" => book().map_or(status(404), |(s, _)| (200, "image/png", s.cover, None)),
+        "Image/chapter-cover" => book().map_or(status(404), |(s, _)| (200, "image/png", s.cover.clone(), None)),
         "Download/chapter" => match book() {
             None => status(404),
             Some(_) if !account.can_download => status(403),
-            Some((_, b)) => (200, "application/epub+zip", b.content, None),
+            Some((_, b)) => (200, "application/epub+zip", b.content.clone(), None),
         },
         "Reader/get-progress" => {
             let id = request.number("chapterId").unwrap_or(-1);

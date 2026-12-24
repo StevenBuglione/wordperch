@@ -78,6 +78,7 @@ enum PhoneSetting {
   aiAccounts(SettingsRow.intelligence),
   model(SettingsRow.intelligence),
   oneModel(SettingsRow.intelligence, kept: true),
+  keepNotes(SettingsRow.intelligence),
   voiceAgent(SettingsRow.intelligence),
   speechInput(SettingsRow.intelligence, kept: true),
   aiReadingLog(SettingsRow.intelligence),

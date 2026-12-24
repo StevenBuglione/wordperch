@@ -70,6 +70,7 @@ fn account() -> wordperch_intelligence_api::study::operations::Account {
         model: Some("synthetic/a".into()),
         via: None,
         free: false,
+        plan: None,
     };
     let route = wordperch_intelligence_api::gate::Route {
         id: "openrouter".into(),

@@ -104,3 +104,13 @@ pub struct XrayPerson {
     #[wire(optional, nullable)]
     pub about: Option<AskAnswer>,
 }
+
+pub(super) fn register(registry: &mut crate::wire::Registry) {
+    registry.include::<XrayDescription>();
+    registry.include::<XrayEntry>();
+    registry.include::<XrayIndex>();
+    registry.include::<XrayLink>();
+    registry.include::<XrayMoment>();
+    registry.include::<XrayOffer>();
+    registry.include::<XrayPerson>();
+}

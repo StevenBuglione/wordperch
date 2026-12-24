@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../access_scope.dart';
 import '../../cover_tint.dart';
+import '../../tokens.dart';
 import '../../tones.dart';
 import '../../typography.dart';
 
@@ -110,10 +111,10 @@ class NotebookLook {
   static const pearl = Color(0xffe8e6dc);
   static const settle = Cubic(.2, .8, .2, 1);
   static const travel = Cubic(.5, 0, .2, 1);
-  static const margin = 22.0;
+  static const margin = UiEdge.page;
 
   TextStyle get title => type(
-    32,
+    28,
     weight: FontWeight.w700,
     color: ink,
     height: 1.1,
@@ -129,9 +130,9 @@ class NotebookLook {
     optical: true,
   );
   TextStyle get detail => type(15, color: quiet, height: 1.42, tracking: -.1);
-  TextStyle get small => type(14, color: quiet, height: 1.35);
+  TextStyle get small => type(15, color: quiet, height: 1.35);
   TextStyle get strong => type(
-    16,
+    17,
     weight: FontWeight.w600,
     color: ink,
     height: 1.35,
@@ -148,7 +149,7 @@ class NotebookLook {
     tracking: size * -.011,
   );
 
-  BoxDecoration card({double radius = 22}) => BoxDecoration(
+  BoxDecoration card({double radius = UiCorner.card}) => BoxDecoration(
     color: surface,
     borderRadius: BorderRadius.circular(radius),
     border: Border.all(color: edge),
@@ -159,7 +160,7 @@ class NotebookLook {
 
   BoxDecoration tinted(
     Color color, {
-    double radius = 24,
+    double radius = UiCorner.group,
     double strength = 1,
   }) => BoxDecoration(
     borderRadius: BorderRadius.circular(radius),

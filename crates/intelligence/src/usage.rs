@@ -4,7 +4,10 @@ use wordperch_store::{Error, Result};
 use crate::catalog::shown;
 use crate::consents;
 
+mod notes;
+
 pub use crate::gate::{DAY, MONTH};
+pub use notes::{answering, postponed, resting, set_aside};
 pub use wordperch_intelligence_api::usage::Cost;
 pub use wordperch_intelligence_api::usage::Limits;
 pub use wordperch_intelligence_api::usage::{Privacy, Resolution, Summary};

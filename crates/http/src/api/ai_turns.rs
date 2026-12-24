@@ -149,9 +149,8 @@ fn chapter(event: &ToolEvent) -> Option<i64> {
 fn shown<S: Services>(event: ToolEvent) -> ToolCall {
     let told = |name: &str| match event.tool.as_str() {
         "remember" => name == "text" && event.state == "done",
-        "list_chats" | "read_chat" | "forget" | "read_page" | "change_page" | "link_pages" | "undo_page_change" => {
-            false
-        }
+        "list_chats" | "read_chat" | "forget" | "read_page" | "change_page" | "link_pages" | "undo_page_change"
+        | "change_note_rules" | "try_note_rules" | "keep_note_trial" => false,
         "write_page" | "show" => name == "title",
         _ => true,
     };

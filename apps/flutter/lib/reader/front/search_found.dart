@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
+import '../../domain/note_markup.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/whole_words.dart';
@@ -357,8 +358,8 @@ class _FoundNote extends StatelessWidget {
     final quote = withoutGaps(note['quote'] as String? ?? '').trim();
     final said = noteWords(note['body'] as String? ?? '');
     final own = [
-      withoutGaps(said.front),
-      withoutGaps(said.back),
+      previewed(withoutGaps(said.front)),
+      previewed(withoutGaps(said.back)),
     ].where((line) => line.isNotEmpty).join('\n');
     final chapter = note['chapter']?.toString() ?? '';
     final place = [

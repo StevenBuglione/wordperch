@@ -21,10 +21,12 @@ import '../phone_chrome.dart';
 import 'doors.dart';
 import 'home.dart' show talkAbout;
 import 'light.dart';
+import 'page/whole.dart' show WholeRow;
 import 'people.dart';
 import 'rows.dart';
 import 'shelf.dart';
 import 'thread.dart';
+import 'whole_making.dart';
 
 enum _Bit { read, page, note }
 
@@ -55,8 +57,9 @@ class _JournalPageState extends State<JournalPage> {
   final scroll = ScrollController();
   final spread = <int?>{};
   final _older = <Journal>[];
+  late final making = WholeMaking(shelf.session, id);
   CatalogBook? found;
-  bool reading = false;
+  bool reading = false, finished = false;
 
   String get id => widget.book.book;
   NotesShelf get shelf => widget.shelf;
@@ -66,6 +69,7 @@ class _JournalPageState extends State<JournalPage> {
     super.initState();
     unawaited(shelf.openJournal(id));
     unawaited(_find());
+    unawaited(_ended());
   }
 
   Future<void> _find() async {
@@ -73,9 +77,17 @@ class _JournalPageState extends State<JournalPage> {
     if (mounted) setState(() => found = book);
   }
 
+  Future<void> _ended() async {
+    try {
+      final marks = await shelf.session.browse.marks(id);
+      if (mounted) setState(() => finished = marks['finished'] == true);
+    } on ApiFailure catch (_) {}
+  }
+
   @override
   void dispose() {
     shelf.leaveJournal(id);
+    making.dispose();
     scroll.dispose();
     super.dispose();
   }
@@ -87,9 +99,10 @@ class _JournalPageState extends State<JournalPage> {
   }
 
   int? get here {
+    if (finished) return null;
+    final book = found;
     final spot = shelf.session.readingSpot.value;
     if (spot != null && spot.book.id == id) return spot.chapter;
-    final book = found;
     if (book == null || book.percent >= 100) return null;
     return book.percent > 0 ? book.chapter : null;
   }
@@ -144,7 +157,7 @@ class _JournalPageState extends State<JournalPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([shelf, shelf.session.readingSpot]),
+    listenable: Listenable.merge([shelf, shelf.session.readingSpot, making]),
     builder: (context, _) => BookTint(shelf.session, id, (context, tint) {
       final journal = this.journal;
       final w = context.words;
@@ -192,6 +205,13 @@ class _JournalPageState extends State<JournalPage> {
                     ),
                   ),
                 ),
+                if (_whole(w, journal) case final whole?)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 0, 22, 26),
+                      child: whole,
+                    ),
+                  ),
                 if (journal == null)
                   SliverToBoxAdapter(child: _wait(context))
                 else if (journal.empty)
@@ -281,6 +301,31 @@ class _JournalPageState extends State<JournalPage> {
       );
     }),
   );
+
+  Widget? _whole(ReaderStrings w, Journal? journal) {
+    final page = journal?.onePage;
+    if (page != null && !making.running) {
+      return NotesRow(
+        name: w.pagesWhole,
+        detail: w.pagesWholeAbout,
+        icon: Icons.auto_stories_outlined,
+        run: () => widget.page(page.id),
+      );
+    }
+    if (!making.running && !(journal?.canMakeOnePage ?? false)) return null;
+    return WholeRow(
+      making,
+      name: w.pagesWholeMake,
+      detail: w.pagesWholeAbout,
+      run: () => unawaited(_make()),
+    );
+  }
+
+  Future<void> _make() async {
+    final failed = context.words.pagesWholeFailed;
+    final made = await making.make();
+    if (!made && mounted) toast(context, making.trouble ?? failed);
+  }
 
   Widget _head(BuildContext context, Journal? journal) {
     final w = context.words;
