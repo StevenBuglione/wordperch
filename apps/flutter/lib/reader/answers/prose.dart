@@ -476,7 +476,7 @@ class ProseSetter {
             decorationThickness: 1,
           ),
         ),
-      _pill([
+      ..._pill([
         AnswerSource(kind: SourceKind.web, label: bare ? site : said, url: url),
       ]),
     ];
@@ -513,17 +513,20 @@ class ProseSetter {
     }
   }
 
-  WidgetSpan _pill(List<AnswerSource> group) {
+  Iterable<InlineSpan> _pill(List<AnswerSource> group) sync* {
     final mark = _mark++;
     if (mark == open) _opened = group;
-    return MarkSpan(
-      wide: context.words.markFor(group).length > _shortMark,
+    final wide = context.words.markFor(group).length > _shortMark;
+    final spaced = _before?.trim().isEmpty ?? true;
+    if (wide && !spaced) yield const TextSpan(text: ' ');
+    yield MarkSpan(
+      wide: wide,
       child: Opacity(
         opacity: _shade(_at),
         child: SourceMark(
           group,
           open: mark == open,
-          spaced: _before?.trim().isEmpty ?? true,
+          spaced: wide || spaced,
           run: () => toggle(mark),
         ),
       ),
@@ -555,7 +558,7 @@ class ProseSetter {
         yield _coming();
       }
       for (final group in groups) {
-        yield _pill(group);
+        yield* _pill(group);
       }
       from = mark.end;
     }

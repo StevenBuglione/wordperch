@@ -66,7 +66,7 @@ void main() {
             .first,
       );
       expect(find.text('Who keeps the lamp at…'), findsOneWidget);
-      expect(mark.left - line.left, lessThan(8));
+      expect(mark.left - line.left, lessThan(2));
       expect(mark.top, greaterThan(line.top + 20));
       expect(
         find.textContaining('betraying Bell.', findRichText: true),
