@@ -1,5 +1,3 @@
-use wordperch_intelligence_api::providers::accounts::Accounts as _;
-
 use super::*;
 
 const VOICE: &str = "Cleo";
