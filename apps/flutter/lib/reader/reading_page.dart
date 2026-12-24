@@ -1040,9 +1040,11 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       ) ==
       true;
 
-  void _find(ReadingSession r) {
+  Future<void> _find(ReadingSession r) async {
+    final cornered = controls && pageMeetsEdges(context);
     hide();
-    unawaited(findInBook(context, r, widget.book.id));
+    await findInBook(context, r, widget.book.id);
+    if (cornered) reveal();
   }
 
   void _look(BuildContext context, ReadingSession r, Growth? from) =>
@@ -1088,7 +1090,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
             contents: () => _contents(r),
             look: widget.look == null ? null : (from) => _look(c, r, from),
             places: () => _contents(r, saved: true),
-            find: () => _find(r),
+            find: () => unawaited(_find(r)),
             ask: _canAsk ? () => _ask(r) : null,
             talk: _canAsk ? talkingIn(r) : null,
             notebook: notebook == null
@@ -1266,7 +1268,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           : (word) => showWord(c, r, widget.session, widget.book, word, note),
     );
     final pageMode = !r.focus;
-    void find() => _find(r);
+    void find() => unawaited(_find(r));
     Widget page() => Stack(
       fit: StackFit.expand,
       children: [
