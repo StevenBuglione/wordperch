@@ -52,6 +52,7 @@ wordperch-jobs-api = { path = "../jobs-api" }
 wordperch-library-provider-api = { path = "../library-provider-api" }
 wordperch-signals = { path = "../signals" }
 wordperch-store = { path = "../store" }
+wordperch-providers-api = { path = "../providers-api" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 wordperch-net = { path = "../net" }
 zeroize = "1.9"
@@ -74,6 +75,7 @@ wordperch-plugins-api = { path = "../plugins-api" }
 wordperch-backup-storage = { path = "../backup-storage" }
 wordperch-folders = { path = "../folders" }
 wordperch-intelligence = { path = "../intelligence" }
+wordperch-providers = { path = "../providers" }
 wordperch-mcp = { path = "../mcp" }
 wordperch-kavita = { path = "../kavita" }
 wordperch-plugins = { path = "../plugins" }

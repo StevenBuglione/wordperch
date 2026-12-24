@@ -105,8 +105,9 @@ impl wordperch_http::Services for Wired {
     type SpeechChoices = wordperch_speech::Speech;
     type SpeechConnect = wordperch_speech::Speech;
     type VoiceChoices = wordperch_intelligence::Intelligence;
-    type VoiceConnect = wordperch_intelligence::Intelligence;
+    type VoiceConnect = wordperch_providers::Providers;
     type Ai = wordperch_intelligence::Intelligence;
+    type AiProviders = wordperch_providers::Providers;
     type AiAgentTokens = wordperch_intelligence::Intelligence;
     type AiAsking = wordperch_intelligence::Intelligence;
     type AiHistory = wordperch_intelligence::Intelligence;
@@ -136,18 +137,14 @@ impl wordperch_http::Services for Wired {
         openrouter_api: String,
         turns: std::sync::Arc<dyn wordperch_providers_api::turns::Turns>,
     ) -> wordperch_providers::accounts::Accounts {
-        wordperch_providers::wiring::accounts::<<Self as wordperch_http::Services>::AccountsVault>(
-            store,
-            aead,
-            host,
-            harnesses,
-            openrouter_api,
-            turns,
-        )
+        wordperch_providers::wiring::accounts::<
+            <Self as wordperch_http::Services>::AccountsVault,
+            <Self as wordperch_http::Services>::Ai,
+        >(store, aead, host, harnesses, openrouter_api, turns)
     }
 
     fn openrouter_models() -> wordperch_intelligence::catalog::OpenRouterList {
-        wordperch_providers::wiring::openrouter_list()
+        wordperch_intelligence::catalog::OpenRouterList::new(wordperch_providers::wiring::openrouter_models())
     }
 
     fn harnesses(plugins: Option<Self::PluginHost>) -> std::sync::Arc<dyn wordperch_harness_api::Harnesses> {
