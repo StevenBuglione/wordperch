@@ -6,6 +6,7 @@ use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_intelligence_api::usage::UsageCalls as _;
+use wordperch_library_api::members::Members as _;
 use wordperch_library_api::offline::Offline as _;
 use wordperch_plugins_api::host::Host as _;
 use wordperch_reading_api::remote::Remote as _;
@@ -81,7 +82,7 @@ struct Overview {
     version: &'static str,
     uptime_seconds: u64,
     kavita_origin: Option<String>,
-    books: Option<i32>,
+    books: Option<i64>,
     readers: i64,
     devices: i64,
     plugins: usize,
@@ -93,10 +94,14 @@ struct Overview {
 async fn overview<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
     let served = api.serves_library().await;
-    let counts = api
-        .db(|store| store.read(|db| S::AccountsOwnerReaders::counts(db, now())))
+    let (counts, books) = api
+        .db(move |store| {
+            store.read(|db| {
+                let books = S::LibraryMembers::libraries(db, served)?.books();
+                Ok((S::AccountsOwnerReaders::counts(db, now())?, books))
+            })
+        })
         .await?;
-    let books = counts.books;
     let (plugins, plugins_waiting) = match api.plugin_host().await {
         None => (0, 0),
         Some(host) => {
@@ -465,7 +470,10 @@ fn memory_percent() -> Option<i64> {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod tests {
+    mod books;
+
     use super::*;
 
     const READER: &str = "5ef05d00-0000-4000-8000-000000000001";

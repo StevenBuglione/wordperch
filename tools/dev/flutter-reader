@@ -36,7 +36,7 @@ mkdir -p "$cache_root" "$cache_root/web"
 rsync -a --delete --checksum \
   --exclude='studio/' --exclude='studio.dart' --exclude='experiments/' --exclude='main.dart' \
   lib/ "$cache_root/lib/"
-rsync -a --delete --checksum --exclude='*.jpg' assets/ "$cache_root/assets/"
+rsync -a --delete --checksum --exclude='/*.jpg' assets/ "$cache_root/assets/"
 rsync -a --delete --checksum shaders/ "$cache_root/shaders/"
 rsync -a --delete --checksum \
   --exclude='brand/' --exclude='manifest.webmanifest' \
@@ -72,6 +72,7 @@ rsync -a --checksum pubspec.yaml pubspec.lock "$cache_root/"
   for file in index.html main.dart.js flutter_bootstrap.js canvaskit/canvaskit.wasm assets/AssetManifest.bin.json assets/shaders/glass.frag; do
     test -s "build/web/$file"
   done
+  python3 "$flutter_dir/tool/pictures.py" build/web
   grep -Fq "wordperch-flutter-$output" build/web/index.html
   ! grep -Fq wpSelect build/web/flutter_bootstrap.js || exit 1
 )

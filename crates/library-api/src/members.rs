@@ -22,6 +22,17 @@ pub struct AdminLibraries {
     pub kinds: Vec<LibraryKind>,
 }
 
+impl AdminLibraries {
+    #[must_use]
+    pub fn books(&self) -> Option<i64> {
+        self.libraries
+            .iter()
+            .filter(|library| library.state != "disabled")
+            .filter_map(|library| library.books.map(i64::from))
+            .reduce(|all, books| all + books)
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct LibraryKind {
     pub id: String,

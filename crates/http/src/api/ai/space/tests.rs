@@ -5,6 +5,7 @@ mod memory;
 mod music;
 mod names;
 mod page;
+mod passages;
 mod places;
 mod restores;
 pub(in crate::api) mod script;

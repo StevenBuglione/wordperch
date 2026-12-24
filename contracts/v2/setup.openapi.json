@@ -11186,7 +11186,7 @@
           "kavitaOrigin": {"type": ["string", "null"]},
           "books": {
             "type": ["integer", "null"],
-            "description": "The catalogue size when a reader last opened the whole library"
+            "description": "How many books the server's libraries hold, without those turned off. Null before a first sync ends"
           },
           "readers": {"type": "integer"},
           "devices": {"type": "integer"},
