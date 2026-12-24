@@ -30,8 +30,12 @@ mod readers;
 mod real;
 #[path = "../../store/tests/common/restored.rs"]
 mod restored;
+#[path = "restores/stepped_back.rs"]
+mod stepped_back;
 #[path = "restores/upgraded.rs"]
 mod upgraded;
+#[path = "restores/versions.rs"]
+mod versions;
 
 const BOOK: &[u8] = b"A synthetic book";
 const LATER_BOOK: &[u8] = b"A synthetic book added later";
@@ -153,7 +157,7 @@ impl Server {
             .env("WORDPERCH_WEB_DIR", self.root.join("web"))
             .env("WORDPERCH_PORT", self.port.to_string())
             .env("WORDPERCH_NIGHTLY_BACKUPS", "off")
-            .env("WORDPERCH_SHELF_DIR", plugin::shelf())
+            .env("WORDPERCH_SHELF_DIR", plugin::shelf_of(&self.program))
             .env("WORDPERCH_ALLOW_PRIVATE_HTTP", "true")
             .env("WORDPERCH_UPDATE_CHECK", "off")
             .stderr(Stdio::inherit());

@@ -8,17 +8,29 @@ pub(super) fn shelf() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/shelf")
 }
 
+pub(super) fn shelf_of(program: &Path) -> PathBuf {
+    let beside = program
+        .ancestors()
+        .nth(2)
+        .map(|folder| folder.join("share/wordperch/shelf"));
+    beside.filter(|folder| folder.is_dir()).unwrap_or_else(shelf)
+}
+
 impl Server {
-    fn plugin(&self) -> Value {
+    pub(super) fn plugin(&self, id: &str) -> Value {
         let list = self.as_owner("GET", "admin/marketplace").body;
         let mut items = list["items"].as_array().unwrap().iter();
-        items.find(|item| item["id"] == S3).unwrap().clone()
+        items.find(|item| item["id"] == id).unwrap().clone()
     }
 
     pub(super) fn adds_storage(&self) {
-        let item = self.plugin();
+        self.adds(S3);
+    }
+
+    pub(super) fn adds(&self, id: &str) {
+        let item = self.plugin(id);
         let asked = json!({"version": item["version"], "permissions": item["permissions"]});
-        let path = format!("admin/marketplace/{S3}/get");
+        let path = format!("admin/marketplace/{id}/get");
         let added = self.ask("POST", &path, Some(&self.owner), Some(&asked));
         assert_eq!((added.status, &added.body["state"]), (202, &json!("INSTALLED")));
     }
@@ -49,7 +61,7 @@ impl Server {
         self.sql("DELETE FROM server_setting WHERE name LIKE 'plugins.%'");
     }
 
-    fn copies_one_more(&self) {
+    pub(super) fn copies_one_more(&self) {
         let before = self.storage()["last"]["number"].as_i64().unwrap();
         self.copy_now();
         assert_eq!(self.until_copied(before + 1)["problem"], Value::Null);
@@ -112,7 +124,7 @@ fn a_server_that_copied_before_storage_was_a_plugin_keeps_copying() {
 
     server.start();
     assert_eq!(
-        (server.plugin()["state"].as_str(), server.missing()),
+        (server.plugin(S3)["state"].as_str(), server.missing()),
         (Some("INSTALLED"), Value::Null)
     );
     assert_eq!(server.saved_storage(), saved);
@@ -132,7 +144,7 @@ fn a_server_that_never_copied_is_only_offered_the_plugin() {
     server.stop();
     server.forgets_it_was_ever_a_plugin();
     server.start();
-    assert_eq!(server.plugin()["state"], "GET");
+    assert_eq!(server.plugin(S3)["state"], "GET");
     server.stop();
     server.start();
     assert_eq!(server.missing(), "GET");

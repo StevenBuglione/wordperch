@@ -5,33 +5,32 @@ use wordperch_testkit::voice::{KEY, VoiceServer};
 use super::elsewhere::{Bucket, joined};
 use super::*;
 
-const PARTS: [&str; 3] = ["s3-storage", "wordperch-kavita", "wordperch-realtime"];
+pub(super) const PARTS: [&str; 3] = ["s3-storage", "wordperch-kavita", "wordperch-realtime"];
 
-struct Lived {
-    server: Server,
+pub(super) struct Lived {
+    pub(super) server: Server,
     bucket: Bucket,
     kavita: FakeKavita,
-    _voice: VoiceServer,
-    _runtime: tokio::runtime::Runtime,
+    voice: Option<VoiceServer>,
+    runtime: tokio::runtime::Runtime,
     reader: String,
     recovery: String,
 }
 
 impl Lived {
-    fn on(older: &str) -> Self {
+    pub(super) fn on(older: &str) -> Self {
+        Self::in_use(Server::begun(older.into(), |_| {}))
+    }
+
+    pub(super) fn in_use(server: Server) -> Self {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(1)
             .enable_all()
             .build()
             .unwrap();
         let (bucket, kavita) = (Bucket::new(), FakeKavita::start().unwrap());
-        let voice = runtime.block_on(VoiceServer::realtime()).unwrap();
-        let server = Server::begun(older.into(), |_| {});
         let recovery = server.copies_to(&bucket.details());
         server.until_copied(1);
-        let service = json!({"address": format!("ws://{}/v1", voice.address()), "key": KEY, "voices": []});
-        let saved = server.ask("PUT", "admin/voice", Some(&server.owner), Some(&service));
-        assert_eq!(saved.status, 200, "{}", saved.body);
         let library = json!({
             "provider": "kavita", "location": kavita.base().trim_end_matches('/'), "name": "Upstairs",
             "credential": OWNER.secret, "readerAccounts": true,
@@ -43,8 +42,8 @@ impl Lived {
             server,
             bucket,
             kavita,
-            _voice: voice,
-            _runtime: runtime,
+            voice: None,
+            runtime,
             reader,
             recovery,
         };
@@ -55,23 +54,34 @@ impl Lived {
         lived
     }
 
+    pub(super) fn with_a_voice(mut self) -> Self {
+        let voice = self.runtime.block_on(VoiceServer::realtime()).unwrap();
+        let service = json!({"address": format!("ws://{}/v1", voice.address()), "key": KEY, "voices": []});
+        let saved = self
+            .server
+            .ask("PUT", "admin/voice", Some(&self.server.owner), Some(&service));
+        assert_eq!(saved.status, 200, "{}", saved.body);
+        self.voice = Some(voice);
+        self
+    }
+
     fn reads(&self, method: &str, path: &str, body: &Value) -> Reply {
         self.server.ask(method, path, Some(&self.reader), Some(body))
     }
 
-    fn library(&self) -> Value {
+    pub(super) fn library(&self) -> Value {
         let list = self.server.as_owner("GET", "admin/libraries").body;
         let mut libraries = list["libraries"].as_array().unwrap().iter();
         libraries.find(|one| one["name"] == "Upstairs").unwrap().clone()
     }
 
-    fn books(&self) -> Vec<String> {
+    pub(super) fn books(&self) -> Vec<String> {
         let page = self.server.ask("GET", "books", Some(&self.reader), None).body;
         let books = page["books"].as_array().unwrap().iter();
         books.map(|book| book["id"].as_str().unwrap().to_owned()).collect()
     }
 
-    fn opens(&self, book: &str) -> Reply {
+    pub(super) fn opens(&self, book: &str) -> Reply {
         self.reads("POST", &format!("books/{book}/prepare"), &json!({}))
     }
 
@@ -86,14 +96,14 @@ impl Lived {
             .collect()
     }
 
-    fn voice_answers(&self) {
+    pub(super) fn voice_answers(&self) {
         let tested = self
             .server
             .ask("POST", "admin/voice/test", Some(&self.server.owner), Some(&json!({})));
         assert_eq!(tested.status, 200, "{}", tested.body);
     }
 
-    fn kept(&self) -> Vec<String> {
+    pub(super) fn kept(&self) -> Vec<String> {
         [
             "SELECT address || bucket || region || key_id || hex(secret) || set_id || hex(set_key) FROM backup_storage",
             "SELECT id || base_url FROM library_connection ORDER BY id",
@@ -118,7 +128,7 @@ impl Lived {
 #[ignore = "WORDPERCH_OLDER_SERVER names a server from before #349, and the content helper is beside both"]
 fn an_older_server_that_used_all_three_keeps_working() {
     let older = std::env::var("WORDPERCH_OLDER_SERVER").unwrap();
-    let mut lived = Lived::on(&older);
+    let mut lived = Lived::on(&older).with_a_voice();
     lived.server.until("the books are listed", || lived.books().len() > 1);
     let (books, kept) = (lived.books(), lived.kept());
     let opened = lived.opens(&books[0]);
