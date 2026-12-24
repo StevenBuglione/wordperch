@@ -25,7 +25,6 @@ import '../themes/dress.dart';
 import 'corners.dart';
 import 'middles.dart';
 import 'more_menu.dart';
-import 'title.dart';
 
 class CornerActs {
   const CornerActs({
@@ -151,14 +150,6 @@ class CornersHost extends StatelessWidget {
       top: top,
       bottom: bottom,
       edge: way == ReadingWay.page ? PageScrubber(r) : null,
-      heading: way == ReadingWay.focus
-          ? BookAndChapter(
-              r,
-              book.title,
-              shown: up,
-              contents: () => _quiet(acts.contents),
-            )
-          : null,
     );
   }
 
@@ -184,22 +175,22 @@ class CornersHost extends StatelessWidget {
     }
   }
 
-  void _quiet(VoidCallback run) {
-    r.stopVoice?.call();
-    r.pause();
-    run();
-  }
-
   ReadingMenu _menu(BuildContext anchor) {
     final tools = ReadingTools(session, book, r);
     final asks = session.reader.canAsk && !session.offline;
+    void quiet(VoidCallback run) {
+      r.stopVoice?.call();
+      r.pause();
+      run();
+    }
+
     final music = r.music, own = _own(anchor);
     return ReadingMenu(
       ask: acts.ask,
       talk: acts.talk,
-      xray: asks ? () => _quiet(() => tools.xray(anchor)) : null,
-      contents: () => _quiet(acts.contents),
-      find: () => _quiet(acts.find),
+      xray: asks ? () => quiet(() => tools.xray(anchor)) : null,
+      contents: () => quiet(acts.contents),
+      find: () => quiet(acts.find),
       themes: () {
         if (way == ReadingWay.page) acts.hide();
         unawaited(tools.themes(anchor));

@@ -15,7 +15,6 @@ class ListeningMetrics {
     final h = viewport.height, width = viewport.width;
     landscape = h < 480 && width > 530;
     phone = mobile && !landscape;
-    _tall = h;
     short = h <= 630;
     largeType = typeScale > 1.28;
     final maxCover =
@@ -60,23 +59,9 @@ class ListeningMetrics {
   }
 
   late final bool landscape, phone, short, largeType;
-  late final double gapY, height, horizontal, _tall;
+  late final double gapY, height, horizontal;
 
   static const topBand = 58.0;
-  static const _timeline = 44.0, _transport = 60.0;
-
-  double headingTop({
-    required double title,
-    required double chapter,
-    required double clock,
-  }) {
-    final controls =
-        title + chapter + gapY * 1.46 + _timeline + clock + _transport;
-    final above = height + gapY;
-    final spare = _tall - topBand - foot - above - controls;
-    return topBand + math.max(0, spare / 2) + above;
-  }
-
   double get foot => phone ? 48 : 0;
 
   double top(bool question) => landscape

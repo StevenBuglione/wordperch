@@ -77,16 +77,6 @@ class _FocusStageState extends State<FocusStage> {
     super.dispose();
   }
 
-  double aboveTitle(double wordFoot) {
-    final room = widget.r.titleRoom;
-    if (room.wordFoot.value != wordFoot) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) room.wordFoot.value = wordFoot;
-      });
-    }
-    return (room.top.value ?? double.infinity) - 10;
-  }
-
   void rest() {
     final r = widget.r;
     if (!r.playing) return;
@@ -264,7 +254,6 @@ class _FocusStageState extends State<FocusStage> {
                           widget.controls,
                           widget.heading,
                           ClearRoom.shared.resting,
-                          r.titleRoom.top,
                         ]),
                         builder: (context, _) => MobileWord(
                           value,
@@ -278,7 +267,6 @@ class _FocusStageState extends State<FocusStage> {
                           taken: (widget.controls?.value ?? 0) + widget.beneath,
                           crown: (widget.heading?.value ?? 0) + 20,
                           calling: ClearRoom.shared.resting.value,
-                          under: aboveTitle,
                         ),
                       );
                     }

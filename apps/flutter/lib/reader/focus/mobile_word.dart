@@ -24,7 +24,6 @@ class MobileWord extends StatelessWidget {
     this.taken = 0,
     this.crown = 0,
     this.calling = false,
-    this.under,
     super.key,
   });
   final String value;
@@ -33,7 +32,6 @@ class MobileWord extends StatelessWidget {
   final WordPlace? place;
   final double taken, crown;
   final bool calling;
-  final double Function(double wordFoot)? under;
   static WordMetrics metrics(
     FocusPaint paint,
     TextScaler scaler, {
@@ -183,7 +181,7 @@ class MobileWord extends StatelessWidget {
                 shown: resting,
                 ink: paint.text,
                 top: top + 40,
-                bottom: math.min(floor, under?.call(middle + reach) ?? floor),
+                bottom: floor,
                 side: calling ? 14 + cornerReach + 4 : 34,
                 wordTop: middle - reach,
                 wordBottom: middle + reach,
