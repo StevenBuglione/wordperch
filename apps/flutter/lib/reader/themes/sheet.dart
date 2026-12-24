@@ -86,7 +86,7 @@ class _ThemesSheetState extends State<ThemesSheet> {
             },
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-              child: _surface(context, page, tone),
+              child: _surface(),
             ),
           ),
         ),
@@ -105,55 +105,27 @@ class _ThemesSheetState extends State<ThemesSheet> {
     return (paper: colors.background, ink: colors.ink);
   }
 
-  Widget _surface(
-    BuildContext context,
-    ({Color paper, Color ink}) page,
-    Tones tone,
-  ) {
-    final light = tone == Tones.paper;
-    final raised = tone == Tones.contrast
-        ? tone.raised
-        : Color.alphaBlend(
-            page.ink.withValues(alpha: light ? .055 : .085),
-            page.paper,
-          );
-    return AnimatedContainer(
-      duration: motion(context, 220),
-      clipBehavior: Clip.antiAlias,
-      decoration: ShapeDecoration(
-        color: raised,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(UiCorner.floating),
-          side: BorderSide(color: tone.ink.withValues(alpha: .1), width: .6),
-        ),
-        shadows: const [
-          BoxShadow(
-            color: Color(0x33000000),
-            blurRadius: 32,
-            offset: Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: readingResize(
-          motion(context, 320),
-          child: NotificationListener<SizeChangedLayoutNotification>(
-            onNotification: (_) {
-              _measure();
-              return true;
-            },
-            child: SizeChangedLayoutNotifier(
-              child: KeyedSubtree(
-                key: _panel,
-                child: Builder(builder: _body),
-              ),
+  Widget _surface() => GlassSurface(
+    radius: UiCorner.floating,
+    child: Material(
+      type: MaterialType.transparency,
+      child: readingResize(
+        motion(context, 320),
+        child: NotificationListener<SizeChangedLayoutNotification>(
+          onNotification: (_) {
+            _measure();
+            return true;
+          },
+          child: SizeChangedLayoutNotifier(
+            child: KeyedSubtree(
+              key: _panel,
+              child: Builder(builder: _body),
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 
   Widget _body(BuildContext context) {
     final height = MediaQuery.sizeOf(context).height;
@@ -220,7 +192,7 @@ class _ThemesSheetState extends State<ThemesSheet> {
   }
 
   Widget _choices(BuildContext context) {
-    final w = context.words, r = widget.r;
+    final r = widget.r;
     final copies = r.focus
         ? widget.profile.collection.copies.toList()
         : const <Never>[];
@@ -297,7 +269,12 @@ class _ThemesSheetState extends State<ThemesSheet> {
           origin: AlignmentDirectional.bottomEnd,
           items: [
             for (final turn in PageTurn.values)
-              GlassMenuItem(turn, name(turn), null, checked: turn == now),
+              GlassMenuItem(turn, name(turn), switch (turn) {
+                PageTurn.slide => Icons.view_carousel_outlined,
+                PageTurn.curl => Icons.note_outlined,
+                PageTurn.fade => Icons.gradient,
+                PageTurn.scroll => Icons.swipe_vertical_outlined,
+              }, checked: turn == now),
           ],
         );
         if (next != null && mounted) edit.chooseTurn(next);
@@ -323,12 +300,11 @@ class _ThemesSheetState extends State<ThemesSheet> {
           origin: AlignmentDirectional.bottomEnd,
           items: [
             for (final shade in PageShade.values)
-              GlassMenuItem(
-                shade,
-                shadeName(w, shade),
-                null,
-                checked: shade == now,
-              ),
+              GlassMenuItem(shade, shadeName(w, shade), switch (shade) {
+                PageShade.light => Icons.light_mode_outlined,
+                PageShade.dark => Icons.dark_mode_outlined,
+                PageShade.match => Icons.contrast,
+              }, checked: shade == now),
           ],
         );
         if (next != null && mounted) edit.chooseShade(next);
