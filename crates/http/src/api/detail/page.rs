@@ -58,6 +58,8 @@ pub(in crate::api) struct CinemaBook {
     minutes: Option<i32>,
     words_left: Option<i32>,
     words: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chapter_words_left: Option<i32>,
     loan: Option<Borrowed>,
     note: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -418,8 +420,9 @@ fn kavita_progress<S: Services>(
         book.chapters = Some(at.chapters);
         book.minutes_left = Some(at.minutes_left);
         book.minutes = Some(at.minutes);
-        book.words_left = Some(at.words_left);
+        book.words_left = Some(at.words_left).filter(|_| at.words > 0);
         book.words = Some(at.words);
+        book.chapter_words_left = at.chapter_words_left;
         book.progress_percent = at.percent.clamp(1, 100);
     }
     Ok(())
@@ -440,8 +443,9 @@ fn cinema_book(id: &str, title: &str, library: &str, summary: Option<&Summary>, 
         chapters: position.map(|p| p.chapters),
         minutes_left: position.map(|p| p.minutes_left),
         minutes: position.map(|p| p.minutes),
-        words_left: position.map(|p| p.words_left),
+        words_left: position.filter(|p| p.words > 0).map(|p| p.words_left),
         words: position.map(|p| p.words),
+        chapter_words_left: position.and_then(|p| p.chapter_words_left),
         loan: None,
         note: None,
         rating: None,

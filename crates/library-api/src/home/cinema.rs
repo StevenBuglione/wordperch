@@ -12,6 +12,7 @@ pub struct Position {
     pub minutes: i32,
     pub words_left: i32,
     pub words: i32,
+    pub chapter_words_left: Option<i32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,6 +54,8 @@ pub struct Book {
     pub minutes: Option<i32>,
     pub words_left: Option<i32>,
     pub words: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chapter_words_left: Option<i32>,
     pub loan: Option<Loan>,
     pub note: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -79,8 +82,9 @@ impl Book {
             chapters: p.map(|p| p.chapters),
             minutes_left: p.map(|p| p.minutes_left),
             minutes: p.map(|p| p.minutes),
-            words_left: p.map(|p| p.words_left),
+            words_left: p.filter(|p| p.words > 0).map(|p| p.words_left),
             words: p.map(|p| p.words),
+            chapter_words_left: p.and_then(|p| p.chapter_words_left),
             loan: None,
             note: None,
             rating: None,
@@ -97,8 +101,9 @@ impl Book {
             chapters: Some(at.chapters),
             minutes_left: Some(at.minutes_left),
             minutes: Some(at.minutes),
-            words_left: Some(at.words_left),
+            words_left: Some(at.words_left).filter(|_| at.words > 0),
             words: Some(at.words),
+            chapter_words_left: at.chapter_words_left,
             progress_percent: at.percent.clamp(1, 99),
             ..self
         }

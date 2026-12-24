@@ -54,14 +54,20 @@ pub fn position_in(sections: &[SectionWords], href: Option<&str>, offset: i32) -
             minutes: minutes_for(total),
             words_left: int(words),
             words: int(words),
+            chapter_words_left: None,
         };
     };
     let (mut read, mut words_read, mut chapter) = (0_i64, 0_i64, 0_i32);
-    for section in sections {
+    let mut chapter_words = 0;
+    for (at, section) in sections.iter().enumerate() {
         if section.length >= CHAPTER_MIN_CHARS {
             chapter += 1;
         }
         if section.href == href {
+            chapter_words = words_read + section.words;
+            if chapter == 0 {
+                chapter_words += to_the_first_chapters_end(sections.get(at + 1..).unwrap_or_default());
+            }
             let into = i64::from(offset).clamp(0, section.length);
             read += into;
             if section.length > 0 {
@@ -86,7 +92,19 @@ pub fn position_in(sections: &[SectionWords], href: Option<&str>, offset: i32) -
         minutes: minutes_for(total),
         words_left: int(words - words_read).max(0),
         words: int(words),
+        chapter_words_left: (words > 0).then(|| int(chapter_words - words_read).max(0)),
     }
+}
+
+fn to_the_first_chapters_end(after: &[SectionWords]) -> i64 {
+    after
+        .iter()
+        .position(|section| section.length >= CHAPTER_MIN_CHARS)
+        .and_then(|first| after.get(..=first))
+        .unwrap_or_default()
+        .iter()
+        .map(|section| section.words)
+        .sum()
 }
 
 fn first_creator(fields: Option<&str>) -> Option<String> {
@@ -266,4 +284,52 @@ pub fn series_changed_at(db: &Connection, connection: &str, series: &str) -> rus
         )
         .optional()?
         .flatten())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn book() -> Vec<SectionWords> {
+        [
+            ("title", 40, 8),
+            ("one", 6000, 1000),
+            ("two", 3000, 500),
+            ("notes", 200, 30),
+        ]
+        .map(|(href, length, words)| SectionWords {
+            href: href.to_owned(),
+            length,
+            words,
+        })
+        .into()
+    }
+
+    fn left(sections: &[SectionWords], href: Option<&str>, offset: i32) -> (Option<i32>, i32) {
+        let at = position_in(sections, href, offset);
+        (at.chapter_words_left, at.words_left)
+    }
+
+    #[test]
+    fn the_words_left_end_with_the_chapter() {
+        let book = book();
+        assert_eq!(left(&book, Some("one"), 0), (Some(1000), 1530));
+        assert_eq!(left(&book, Some("one"), 4500), (Some(250), 780));
+        assert_eq!(left(&book, Some("one"), 6000), (Some(0), 530));
+        assert_eq!(left(&book, Some("two"), 1500), (Some(250), 280));
+        assert_eq!(left(&book, Some("notes"), 0), (Some(30), 30));
+        assert_eq!(left(&book, Some("title"), 0), (Some(1008), 1538));
+    }
+
+    #[test]
+    fn a_book_not_started_or_not_measured_has_no_chapter_left() {
+        assert_eq!(left(&book(), None, 0).0, None);
+        assert_eq!(left(&book(), Some("missing"), 0).0, None);
+        let scan = [SectionWords {
+            href: "page-1".to_owned(),
+            length: 0,
+            words: 0,
+        }];
+        assert_eq!(left(&scan, Some("page-1"), 0).0, None);
+    }
 }

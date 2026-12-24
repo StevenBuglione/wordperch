@@ -39,6 +39,7 @@ pub struct Position {
     pub minutes: i32,
     pub words_left: i32,
     pub words: i32,
+    pub chapter_words_left: Option<i32>,
 }
 
 pub type OrderedStates = (HashMap<String, BookState>, Vec<String>);
