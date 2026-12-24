@@ -11,6 +11,7 @@ import 'glass_layer.dart' show GlassBend;
 import 'glass_surface.dart';
 import 'growing_glass.dart';
 import 'haptics.dart';
+import 'menu_motion.dart';
 import 'menu_placement.dart';
 import 'menu_pull.dart';
 import 'motion.dart';
@@ -23,12 +24,20 @@ class MenuRoute<T> extends RawDialogRoute<T> {
     required super.barrierColor,
     required this.opening,
     required this.closing,
+    this.motion,
   }) : super(
          barrierDismissible: true,
          transitionDuration: opening,
          transitionBuilder: (_, _, _, child) => child,
        );
   final Duration opening, closing;
+  final MenuMotion? motion;
+
+  @override
+  Simulation? createSimulation({required bool forward}) {
+    motion?.shown = animation;
+    return forward ? motion?.open() : motion?.close();
+  }
 
   @override
   Duration get reverseTransitionDuration => closing;
@@ -39,10 +48,13 @@ MenuRoute<T> menuRoute<T>(
   required RoutePageBuilder page,
   required String dismiss,
   required Color barrier,
+  MenuSource? source,
+  bool grows = false,
 }) {
   final phone = displayOf(context).mobile;
   final still = MediaQuery.disableAnimationsOf(context);
   final usual = motion(context, 340);
+  final before = source?.menu;
   return MenuRoute<T>(
     pageBuilder: page,
     barrierLabel: dismiss,
@@ -57,6 +69,13 @@ MenuRoute<T> menuRoute<T>(
         : still
         ? crossfade
         : MenuDrop.closes.time,
+    motion: grows && phone && !still
+        ? MenuMotion(
+            joined:
+                !AccessScope.opaque(context) && GlassBend.ready.value != null,
+            caught: before?.closing ?? false ? before : null,
+          )
+        : null,
   );
 }
 
@@ -67,6 +86,7 @@ Future<T?> openMenu<T>(
   required Color barrier,
   MenuSource? source,
   Listenable? leaving,
+  bool grows = false,
 }) {
   if (displayOf(context).mobile) Haptics.press();
   final route = menuRoute<T>(
@@ -74,6 +94,8 @@ Future<T?> openMenu<T>(
     page: page,
     dismiss: dismiss,
     barrier: barrier,
+    source: source,
+    grows: grows,
   );
   final navigator = Navigator.of(context);
   void leave() {
@@ -84,7 +106,7 @@ Future<T?> openMenu<T>(
   route.completed.whenComplete(() => leaving?.removeListener(leave)).ignore();
   final chosen = navigator.push(route);
   if (route.animation case final shown?) {
-    source?.become(shown, route.completed);
+    source?.become(shown, route.completed, route.motion);
   }
   return chosen;
 }
@@ -111,9 +133,10 @@ class _GrowingMenuState extends State<GrowingMenu> {
   late DropInkPainter _ink = _inkFor(widget.animation);
   ui.Image? _icon;
   static const _fills = 2, _room = 4 * UiSize.iconButton;
-  bool _closes = false, _still = false, _solid = false, _spoken = false;
+  bool _still = false, _spoken = false;
   int _frame = 0;
   double _ratio = 1;
+  MenuMotion? _motion;
 
   DropInkPainter _inkFor(Animation<double> animation) => DropInkPainter(
     motion: animation,
@@ -136,8 +159,12 @@ class _GrowingMenuState extends State<GrowingMenu> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _still = MediaQuery.disableAnimationsOf(context);
-    _solid = AccessScope.opaque(context);
     _ratio = MediaQuery.devicePixelRatioOf(context);
+    _motion = switch (ModalRoute.of(context)) {
+      MenuRoute(:final motion) => motion,
+      _ => null,
+    };
+    if (_motion?.taken ?? false) _frame = _fills;
     if (!_moves || MediaQuery.accessibleNavigationOf(context)) {
       _frame = _fills;
       _spoken = true;
@@ -180,16 +207,11 @@ class _GrowingMenuState extends State<GrowingMenu> {
   }
 
   void _copy() =>
-      _sheet.allowSnapshotting = _moves && _drop.writes(widget.animation.value);
+      _sheet.allowSnapshotting = _moves && (_motion?.writes ?? true);
 
   void _turned(AnimationStatus status) {
-    switch (status) {
-      case AnimationStatus.completed:
-        _closes = true;
-        if (!_spoken) setState(() => _spoken = true);
-      case AnimationStatus.dismissed:
-        _closes = false;
-      case AnimationStatus.forward || AnimationStatus.reverse:
+    if (status == AnimationStatus.completed && !_spoken) {
+      setState(() => _spoken = true);
     }
     _icon?.dispose();
     _icon = null;
@@ -214,24 +236,28 @@ class _GrowingMenuState extends State<GrowingMenu> {
     );
   }
 
-  bool get _joins => !_solid && GlassBend.ready.value != null;
-
-  MenuDrop get _drop => _closes && _joins ? MenuDrop.closes : MenuDrop.opens;
-
   DropPose _pose(Size size) {
-    return _drop.at(
+    if (_motion case final motion?) {
+      return motion.pose((
+        button: _button(size),
+        menu: Offset.zero & size,
+        joined: widget.source != null,
+      ));
+    }
+    return MenuDrop.opens.at(
       _still ? 1 : widget.animation.value,
       button: _button(size),
       menu: Offset.zero & size,
-      joined: widget.source != null && _joins,
+      joined: false,
     );
   }
 
   double _presence() {
     final shown = widget.animation.value;
     if (_still) return shown;
+    if (_motion?.left ?? false) return 0;
     if (widget.source != null) return 1;
-    return (shown / (_closes ? .5 : .12)).clamp(0, 1);
+    return _motion?.presence ?? shown;
   }
 
   @override

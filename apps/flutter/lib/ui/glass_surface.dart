@@ -8,6 +8,7 @@ import 'glass_hold.dart';
 import 'glass_ink.dart';
 import 'glass_pane.dart';
 import 'ground_sheet.dart';
+import 'menu_motion.dart';
 import 'tones.dart';
 
 export 'glass_pane.dart' show GlassGroup;
@@ -41,7 +42,8 @@ class GlassSurface extends StatefulWidget {
 
 abstract interface class MenuSource {
   Rect placeIn(RenderBox overlay);
-  void become(Animation<double> menu, Future<void> gone);
+  MenuMotion? get menu;
+  void become(Animation<double> menu, Future<void> gone, [MenuMotion? motion]);
   ui.Image? face(double ratio);
 
   static MenuSource? of(BuildContext trigger) {
@@ -73,6 +75,7 @@ class _GlassSurfaceState extends State<GlassSurface>
   GlassHold? _held;
   int? _pointer;
   Animation<double>? _menu;
+  MenuMotion? _motion;
   final _sheet = GlobalKey();
   bool _glass = false, _away = false;
 
@@ -88,8 +91,12 @@ class _GlassSurfaceState extends State<GlassSurface>
   }
 
   @override
-  void become(Animation<double> menu, Future<void> gone) {
+  MenuMotion? get menu => _motion;
+
+  @override
+  void become(Animation<double> menu, Future<void> gone, [MenuMotion? motion]) {
     _leave();
+    _motion = motion;
     menu.addStatusListener(_returned);
     setState(() => _menu = menu);
     gone.whenComplete(() {
@@ -104,6 +111,7 @@ class _GlassSurfaceState extends State<GlassSurface>
   void _leave() {
     _menu?.removeStatusListener(_returned);
     _menu = null;
+    _motion = null;
   }
 
   @override

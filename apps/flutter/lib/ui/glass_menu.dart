@@ -270,6 +270,7 @@ Future<T?> showGlassPopover<T>(
   return openMenu<T>(
     context,
     dismiss: dismiss,
+    grows: true,
     source: source,
     leaving: leaving,
     barrier: AccessScope.opaque(context)
