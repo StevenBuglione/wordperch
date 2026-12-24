@@ -1,0 +1,220 @@
+# What a bundle ships and which notices cover it. licences.py reads this; tools/release/bundle fails when a file, a
+# library or a notice is missing here. A text's comment says where it comes from when the package doesn't bring its own.
+# After an update of nixpkgs, compare the library's licence with its text, replace the text if it changed, then write
+# the new version here.
+
+# Crates that leave out a licence text naming its authors, and the crate of the same project that has it.
+[crate]
+alloc-stdlib = "alloc-no-stdlib"
+
+# lib/pdfium. "source" marks licences that also give people the source.
+[library.pdfium]
+version = "8110"
+files = ["libpdfium.so"]
+licence = "BSD-3-Clause AND Apache-2.0, with Anti-Grain Geometry, the C++ Big Integer Library, FP16 and dragonbox inside"
+texts = ["pdfium", "agg23", "bigint", "fp16", "dragonbox"] # pdfium 7681's sources; dragonbox from Chromium's list
+
+[library.fast-float]
+version = "8.3.2"
+files = ["libpdfium.so"]
+licence = "MIT"
+texts = ["fast-float"] # Chromium's list
+
+[library.simdutf]
+version = "9.2.1"
+files = ["libpdfium.so"]
+licence = "MIT"
+texts = ["simdutf"] # Chromium's list
+
+[library.abseil-cpp]
+version = "20260817.0"
+files = ["libabsl_*"]
+licence = "Apache-2.0"
+texts = ["abseil-cpp"] # Chromium's list
+
+[library.brotli]
+version = "1.2.0"
+files = ["libbrotli*"]
+licence = "MIT"
+texts = ["brotli"] # Chromium's list
+
+[library.bzip2]
+version = "1.0.8"
+files = ["libbz2.so.*"]
+licence = "bzip2-1.0.6"
+texts = ["bzip2"] # its own release
+
+[library.freetype]
+version = "2.14.3"
+files = ["libfreetype.so.*"]
+licence = "FTL"
+texts = ["freetype"] # its own release
+
+[library.gcc]
+version = "16.2.0"
+files = ["libgcc_s.so.*", "libstdc++.so.*"]
+licence = "GPL-3.0-or-later WITH GCC-exception-3.1"
+texts = ["gcc", "GPL-3", "GCC-exception-3.1"] # Ubuntu 24.04's package of 14.2.0
+source = true
+
+[library.glib]
+version = "2.88.3"
+files = ["libglib-2.0.so.*"]
+licence = "LGPL-2.1-or-later"
+texts = ["glib", "LGPL-2.1"] # Ubuntu 24.04's package of 2.80.0
+source = true
+
+[library.glibc]
+version = "2.44"
+files = ["ld-linux-*", "libc.so.*", "libdl.so.*", "libm.so.*", "libpthread.so.*", "librt.so.*"]
+licence = "LGPL-2.1-or-later"
+texts = ["glibc", "LGPL-2.1"] # Ubuntu 24.04's package of 2.39
+source = true
+
+[library.graphite2]
+version = "1.3.15"
+files = ["libgraphite2.so.*"]
+licence = "LGPL-2.1-or-later"
+texts = ["graphite2", "LGPL-2.1"] # Ubuntu 24.04's package of 1.3.14
+source = true
+
+[library.harfbuzz]
+version = "14.5.1"
+files = ["libharfbuzz*"]
+licence = "MIT"
+texts = ["harfbuzz"] # Chromium's list
+
+[library.icu]
+version = "78.3"
+files = ["libicu*"]
+licence = "Unicode-3.0"
+texts = ["icu"] # its own release
+
+[library.lcms2]
+version = "2.19.1"
+files = ["liblcms2.so.*"]
+licence = "MIT"
+texts = ["lcms2"] # its own release
+
+[library.libhwy]
+version = "1.4.0"
+files = ["libhwy.so.*"]
+licence = "Apache-2.0"
+texts = ["libhwy"] # Chromium's list
+
+[library.libjpeg]
+version = "3.2.0"
+files = ["libjpeg.so.*"]
+licence = "IJG AND BSD-3-Clause AND Zlib"
+texts = ["libjpeg"] # Chromium's list
+
+[library.libpng]
+version = "1.6.59"
+files = ["libpng16.so.*"]
+licence = "libpng-2.0"
+texts = ["libpng"] # Flutter's notices
+
+[library.libyuv]
+version = "1908"
+files = ["libyuv.so"]
+licence = "BSD-3-Clause"
+texts = ["libyuv"] # Chromium's list
+
+[library.openjpeg]
+version = "2.5.4"
+files = ["libopenjp2.so.*"]
+licence = "BSD-2-Clause"
+texts = ["openjpeg"] # Chromium's list
+
+[library.pcre2]
+version = "10.49"
+files = ["libpcre2-8.so.*"]
+licence = "BSD-3-Clause WITH PCRE2-exception"
+texts = ["pcre2"] # Ubuntu 24.04's package of 10.42
+
+[library.zlib]
+version = "1.3.2"
+files = ["libz.so.*"]
+licence = "Zlib"
+texts = ["zlib"] # its own release
+
+# Which notices cover a path. The first rule that fits a file counts, and a file without a rule fails the build.
+[[notices]]
+files = ["share/wordperch/licences/*"]
+by = []
+
+[[notices]]
+files = ["bin/wordperch", "libexec/wordperch/wordperch-content-helper"]
+by = [
+  "share/wordperch/licences/wordperch.txt",
+  "share/wordperch/licences/rust-programs.txt",
+  "share/wordperch/licences/rust-library.html",
+  "share/wordperch/licences/c-runtime.txt",
+]
+
+[[notices]]
+files = ["bin/wordperch-content-helper"]
+by = ["share/wordperch/licences/wordperch.txt"]
+
+[[notices]]
+files = ["libexec/wordperch/wordperch-address"]
+by = ["share/wordperch/licences/wordperch.txt", "share/wordperch/licences/wordperch-address.txt"]
+
+[[notices]]
+files = ["libexec/wordperch/agent/*"]
+by = ["share/wordperch/licences/wordperch.txt", "share/wordperch/licences/go.txt"]
+
+[[notices]]
+files = ["lib/pdfium/*"]
+by = ["share/wordperch/licences/pdfium.txt"]
+named = true
+
+[[notices]]
+files = ["share/wordperch/shelf/*"]
+by = [
+  "share/wordperch/licences/wordperch.txt",
+  "share/wordperch/licences/rust-plugins.txt",
+  "share/wordperch/licences/rust-library.html",
+]
+
+[[notices]]
+files = ["share/wordperch/zoneinfo/*"]
+by = ["share/wordperch/licences/time-zones.txt"]
+
+[[notices]]
+files = ["share/wordperch/ca-certificates.crt"]
+by = ["share/wordperch/licences/certificates.txt"]
+
+[[notices]]
+files = ["web/letters/*"]
+by = ["web/letters/*/OFL.txt"]
+
+[[notices]]
+files = ["web/assets/fonts/*"]
+by = ["share/wordperch/licences/web-fonts.txt"]
+
+[[notices]]
+files = ["web/assets/assets/inter.ttf*"]
+by = ["web/assets/assets/Inter-OFL.txt"]
+
+[[notices]]
+files = ["web/assets/assets/newsreader.ttf*", "web/assets/assets/reader-fonts/harbor-display.ttf*"]
+by = ["web/assets/assets/Newsreader-OFL.txt", "web/assets/assets/reader-fonts/Newsreader-OFL.txt"]
+
+[[notices]]
+files = ["web/assets/assets/mark-*.svg"]
+by = ["web/assets/assets/LOBE-ICONS-LICENSE.txt"]
+
+[[notices]]
+files = ["web/assets/assets/welcome/*"]
+by = ["web/assets/assets/welcome/SOURCES.txt"]
+
+# Any other font or picture under assets has to say whose it is, in a rule of its own above.
+[[notices]]
+files = [
+  "web/assets/assets/*.txt", "web/assets/packages/*", "web/assets/shaders/*", "web/assets/NOTICES", "web/assets/*Manifest.*",
+  "web/brand/*", "web/canvaskit/*",
+  "web/*.js", "web/*.js.gz", "web/*.mjs", "web/*.mjs.gz", "web/*.wasm", "web/*.wasm.gz", "web/*.js.map", "web/index.html",
+  "web/manifest.webmanifest*", "web/version.json", "web/.last_build_id",
+]
+by = ["web/assets/NOTICES", "web/assets/assets/LUCIDE-LICENSE.txt", "share/wordperch/licences/wordperch.txt"]

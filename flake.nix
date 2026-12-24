@@ -482,6 +482,22 @@
           done
         '';
 
+      # The notices of what a bundle ships (#347), read from the same sources and crates the programs are built from.
+      bundleLicences = pkgs: cpu:
+        let craneLib = (crane.mkLib pkgs).overrideToolchain (_: bundleToolchain pkgs);
+        in import ./tools/licences/build.nix {
+          inherit pkgs cpu nixpkgs;
+          target = nixpkgs.legacyPackages."${cpu}-linux";
+          toolchain = bundleToolchain pkgs;
+          server = serverSources pkgs;
+          serverCrates = craneLib.vendorCargoDeps { src = serverSources pkgs; };
+          guests = pkgs.lib.fileset.toSource { root = ./plugins; fileset = pluginSources pkgs.lib; };
+          guestCrates = pkgs.rustPlatform.importCargoLock { lockFile = ./plugins/Cargo.lock; };
+          address = (addressProgram pkgs).program cpu;
+          pdfium = bundlePdfium pkgs cpu;
+          version = pkgs.lib.trim (builtins.readFile ./VERSION);
+        };
+
       # A bundle's files as one plain folder without links, laid out as the package above so the server finds everything
       # beside itself. The web reader goes in web/ from `tools/dev/flutter-reader`; tools/release/bundle adds it and
       # packs. The helper's launcher uses only the shell's own words: the server starts it with an empty environment.
@@ -495,7 +511,7 @@
           cp ${bundlePrograms pkgs cpu}/libexec/wordperch/wordperch-content-helper $out/libexec/wordperch/
           cp ${agentHelpers pkgs}/libexec/wordperch/agent/*-linux-${engine} $out/libexec/wordperch/agent/
           cp ${(addressProgram pkgs).program cpu}/libexec/wordperch/wordperch-address $out/libexec/wordperch/
-          cp -r ${(addressProgram pkgs).program cpu}/share/wordperch/licences $out/share/wordperch/
+          cp -r ${(bundleLicences pkgs cpu).notices} $out/share/wordperch/licences
           cp -rL ${bundlePdfium pkgs cpu} $out/lib/pdfium
           cp -rL ${pluginShelf pkgs} $out/share/wordperch/shelf
           cp -rL ${zoneinfo pkgs} $out/share/wordperch/zoneinfo
@@ -557,6 +573,9 @@
         wordperch-bundle-programs-aarch64 = bundlePrograms pkgs "aarch64";
         wordperch-bundle-tree-x86_64 = bundleTree pkgs "x86_64";
         wordperch-bundle-tree-aarch64 = bundleTree pkgs "aarch64";
+        wordperch-bundle-licences-x86_64 = (bundleLicences pkgs "x86_64").notices;
+        wordperch-bundle-licences-aarch64 = (bundleLicences pkgs "aarch64").notices;
+        wordperch-bundle-sources = (bundleLicences pkgs "x86_64").sources;
         wordperch-address-x86_64 = (addressProgram pkgs).program "x86_64";
         wordperch-address-aarch64 = (addressProgram pkgs).program "aarch64";
         wordperch-address-tests = (addressProgram pkgs).tests;
