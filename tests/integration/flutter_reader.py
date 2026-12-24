@@ -191,6 +191,16 @@ def note_errors(context, origin, errors):
                if (e.error.name, e.error.message) != refused else None)
 
 
+def hold_word(page, x, y):
+    """Select a word on a phone, where a tap turns the page at once and a held finger selects."""
+    page.mouse.move(0, 0)
+    touch = page.context.new_cdp_session(page)
+    touch.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    page.wait_for_timeout(800)
+    touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    touch.detach()
+
+
 def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=(), service_workers='allow'):
     context = browser.new_context(viewport=dict(width=width, height=height), service_workers=service_workers)
     context.set_default_timeout(9000)

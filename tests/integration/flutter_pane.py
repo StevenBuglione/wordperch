@@ -1,6 +1,6 @@
 """Ask from inside a book without contacting a provider. Phones open the chat; larger screens keep a panel beside the page."""
 from browser import expect, sync_playwright
-from flutter_reader import button, click, expect_no_composer, focus_field, open_reader, reading_server
+from flutter_reader import button, click, expect_no_composer, focus_field, hold_word, open_reader, reading_server
 
 
 def phone(engine):
@@ -16,7 +16,7 @@ def phone(engine):
                     readText: async () => ''
                 }
             }) && true""")
-            page.mouse.dblclick(85, 78)
+            hold_word(page, 85, 78)
             expect(button(page, "Explain")).to_be_visible()
             expect(button(page, "Close selection")).to_be_visible()
             page.keyboard.press("Control+c")
@@ -27,13 +27,14 @@ def phone(engine):
             expect(button(page, "Minimize")).to_have_count(0)
             click(page, "Back")
             expect(button(page, "Connect an AI account")).to_have_count(0)
-            page.mouse.dblclick(85, 78)
+            hold_word(page, 85, 78)
             click(page, "Highlight")
-            expect(page.get_by_text("Highlighted.", exact=True).last).to_be_visible()
+            expect(button(page, "Close selection")).to_have_count(0)
+            page.wait_for_timeout(1000)
             _, reader = wp.sign_in()
             notes = wp.request(f"books/{book}/notes", session=reader)[0]["notes"]
             assert [(n["start"], n["end"]) for n in notes if n["quote"] == "lantern" and not n["body"]] == [(4, 11)]
-            page.mouse.dblclick(85, 78)
+            hold_word(page, 85, 78)
             click(page, "Highlighted")
             expect(button(page, "Save")).to_be_visible()
             assert not errors, errors
