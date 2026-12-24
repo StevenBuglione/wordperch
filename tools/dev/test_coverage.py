@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-import sealed_tests  # noqa: F401  (first: seals the environment before anything else is imported)
-
+import pathlib
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
+import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
 import json
 import os
 import re
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
