@@ -302,14 +302,14 @@ void drawStop(SymbolPen pen) =>
     pen.box(6.2, 6.2, 17.8, 17.8, 1.8, ink: SymbolInk.solid);
 
 void drawPauseMarks(SymbolPen pen) => pen
-  ..line(3.8, 7.2, 20.2, 7.2)
-  ..line(3.8, 14.4, 9.4, 14.4)
-  ..trace(comma, ink: SymbolInk.flat);
+  ..trace(comma, ink: SymbolInk.flat)
+  ..line(15.1, 7.7, 15.1, 16.3, weight: 1.6)
+  ..line(19.9, 7.7, 19.9, 16.3, weight: 1.6);
 
 const comma =
-    'M12.4 14.3A2.2 2.2 0 1 1 16.8 14.6C16.8 17.3 15.6 19.4 13.4 20.5'
-    'C13 20.7 12.6 20.2 13 19.8C13.9 18.8 14.5 17.8 14.6 16.5'
-    'A2.2 2.2 0 0 1 12.4 14.3Z';
+    'M3.6 11.4A3.3 3.3 0 1 1 10.2 11.8C10.2 15.6 8.4 18.5 5.2 20.1'
+    'C4.6 20.4 4 19.7 4.5 19.2C5.9 17.8 6.7 16.4 6.9 14.7'
+    'A3.3 3.3 0 0 1 3.6 11.4Z';
 
 void drawBody(SymbolPen pen) => pen
   ..ring(12, 12, 9)

@@ -131,8 +131,8 @@ final _poses = <WpSymbol, SymbolPose>{
   WpSymbol.viewListen: SymbolPose(
     strands: _mirrored(const [
       ('M12 4.4A7.8 7.8 0 0 0 4.2 12.2V15.4', 1),
-      ('M5.4 15.4V18', 2.6),
-      ('M5.4 18Q4.2 18 4.2 16.8V15.4', 1),
+      ('M12 12H11.9', 0),
+      ('M5.4 18V15.4', 2.6),
     ]),
   ),
   WpSymbol.viewPage: SymbolPose(
