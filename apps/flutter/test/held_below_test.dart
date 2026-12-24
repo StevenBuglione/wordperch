@@ -1,9 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/kit.dart';
 import 'package:wordperch_playground/reader/held_bar.dart';
 import 'package:wordperch_playground/reader/held_book.dart';
 import 'package:wordperch_playground/reader/held_card.dart';
+import 'package:wordperch_playground/ui/wp_glyph.dart';
 
 import 'support/phone_tour.dart';
 import 'support/pill_page.dart';
@@ -120,6 +122,34 @@ void main() {
       expect(page.opened, hasLength(2));
       expect(page.chosen, isEmpty);
     });
+  });
+
+  testWidgets('the icons keep the ink of a light card over a dark page', (
+    tester,
+  ) async {
+    await PhoneTour.run(
+      tester,
+      screen: const Size(402, 874),
+      appearance: 'PAPER',
+      (tour) async {
+        await tour.show(
+          IconTheme(
+            data: const IconThemeData(color: Colors.white),
+            child: PillPage(tour.session, tour.book),
+          ),
+        );
+        await tour.settle(4);
+        await (await hold(tour)).up();
+        await tour.settle(8);
+        final ink = Tones.of(tester.element(card)).ink;
+        for (final mark in [Icons.info_outline, Icons.list]) {
+          final glyph = tester.widget<WpGlyph>(
+            find.byWidgetPredicate((w) => w is WpGlyph && w.icon == mark),
+          );
+          expect(glyph.color, ink);
+        }
+      },
+    );
   });
 
   testWidgets('a drag up closes the card and a drag down leaves it', (

@@ -73,20 +73,25 @@ void main() {
     });
   });
 
-  testWidgets('Letting go away from the menu closes it and picks nothing', (
-    tester,
-  ) async {
-    await read(tester, (tour) async {
-      final finger = await tester.startGesture(_more);
-      await tour.settle(8);
-      await finger.moveTo(tester.getCenter(find.text('Notebook')));
-      await tour.settle(2);
-      await finger.moveTo(const Offset(60, 200));
-      await tour.settle(2);
-      await finger.up();
-      await tour.settle(8);
-      expect(find.byType(MenuHold), findsNothing);
-      expect(find.byType(ContentsSheet), findsNothing);
-    });
-  });
+  testWidgets(
+    'Letting go away from the menu leaves it open and picks nothing',
+    (tester) async {
+      await read(tester, (tour) async {
+        final finger = await tester.startGesture(_more);
+        await tour.settle(8);
+        await finger.moveTo(tester.getCenter(find.text('Notebook')));
+        await tour.settle(2);
+        await finger.moveTo(const Offset(60, 200));
+        await tour.settle(2);
+        await finger.up();
+        await tour.settle(8);
+        expect(find.byType(MenuHold), findsOneWidget);
+        expect(find.byType(ContentsSheet), findsNothing);
+        await tester.tapAt(const Offset(60, 200));
+        await tour.settle(12);
+        expect(find.byType(MenuHold), findsNothing);
+        expect(find.byType(ContentsSheet), findsNothing);
+      });
+    },
+  );
 }

@@ -15,11 +15,19 @@ import 'study/book_intro.dart';
 import 'study/phone_page.dart';
 
 class Debrief extends StatefulWidget {
-  const Debrief(this.session, this.book, this.chapter, this.read, {super.key});
+  const Debrief(
+    this.session,
+    this.book,
+    this.chapter,
+    this.read, {
+    this.keep,
+    super.key,
+  });
   final LibrarySession session;
   final CatalogBook book;
   final int chapter;
   final void Function(String href, int offset) read;
+  final VoidCallback? keep;
   @override
   State<Debrief> createState() => _Debrief();
 }
@@ -202,7 +210,7 @@ class _Debrief extends State<Debrief> {
               action(
                 context.words.studyKeepReading,
                 null,
-                () => Navigator.pop(context),
+                widget.keep ?? () => Navigator.pop(context),
                 tv: tv,
                 primary: true,
                 first: tv,
