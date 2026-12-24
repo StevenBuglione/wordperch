@@ -4,6 +4,7 @@ import 'package:wordperch_playground/reader/cover_press.dart';
 import 'package:wordperch_playground/reader/details.dart';
 import 'package:wordperch_playground/ui/cover_lift.dart';
 import 'package:wordperch_playground/ui/cover_menu.dart';
+import 'package:wordperch_playground/ui/growing_glass.dart';
 import 'package:wordperch_playground/ui/growing_menu.dart';
 import 'package:wordperch_playground/ui/held_shade.dart';
 
@@ -157,6 +158,54 @@ void main() {
       );
     });
   }
+
+  testWidgets('The menu of a held cover comes from the cover in one piece', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, (tour) async {
+      final cover = _cover(find.byType(CoverPress).first);
+      final rest = _seen(tester, cover);
+      final finger = await tester.startGesture(rest.center);
+      while (find.byType(GrowingGlass).evaluate().isEmpty) {
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      final found = find.byType(GrowingGlass);
+      final seen = <(double, Offset, double)>[];
+      Future<void> film(int frames) async {
+        for (var at = 0; at < frames; at++) {
+          await tester.pump(const Duration(milliseconds: 8));
+          if (found.evaluate().isEmpty) return;
+          final glass = tester.widget<GrowingGlass>(found);
+          final size = tester.getSize(found);
+          final presence = glass.presence!();
+          expect(glass.tip!(size), isNull);
+          if (presence <= 0) continue;
+          final body = glass.shape(size).outerRect;
+          seen.add((
+            presence,
+            body.center + tester.getTopLeft(found),
+            body.width / size.width,
+          ));
+        }
+      }
+
+      await film(60);
+      expect(seen.first.$1, lessThan(.5));
+      expect(seen.first.$3, lessThan(.5));
+      expect(
+        (seen.first.$2 - _lifted(tester).center).distance,
+        lessThan((seen.last.$2 - _lifted(tester).center).distance / 2),
+      );
+      expect(seen.last.$1, 1);
+      expect(seen.last.$3, closeTo(1, .001));
+      seen.clear();
+      await finger.up();
+      await tester.tapAt(const Offset(12, 860));
+      await film(80);
+      expect(seen.length, lessThan(14));
+      expect(seen.last.$3, lessThan(.5));
+    }, screen: phone);
+  });
 
   testWidgets('A scroll that starts while waiting lets the cover shrink', (
     tester,

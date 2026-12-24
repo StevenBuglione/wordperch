@@ -194,6 +194,7 @@ class _SubmenuState extends State<_Submenu> with TickerProviderStateMixin {
         ms,
         button: button.shift(-(from ?? Offset.zero)),
         whole: last?.glass.outerRect ?? whole,
+        held: widget.stage!.held,
       );
       return (
         glass: now.glass,
