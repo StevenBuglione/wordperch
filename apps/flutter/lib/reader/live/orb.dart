@@ -29,17 +29,31 @@ class LiveOrb extends StatefulWidget {
 
 class _LiveOrbState extends State<LiveOrb> {
   OrbLight? light;
+  late final hush = ValueNotifier(widget.motion.hush);
+
+  void _hushed() => hush.value = widget.motion.hush;
 
   @override
   void initState() {
     super.initState();
+    widget.motion.addListener(_hushed);
     OrbLight.prepare();
     OrbLight.program.addListener(_ready);
     _ready();
   }
 
   @override
+  void didUpdateWidget(LiveOrb old) {
+    super.didUpdateWidget(old);
+    if (old.motion == widget.motion) return;
+    old.motion.removeListener(_hushed);
+    widget.motion.addListener(_hushed);
+  }
+
+  @override
   void dispose() {
+    widget.motion.removeListener(_hushed);
+    hush.dispose();
     OrbLight.program.removeListener(_ready);
     light?.dispose();
     super.dispose();
@@ -72,10 +86,10 @@ class _LiveOrbState extends State<LiveOrb> {
             ),
           ),
         ),
-        ListenableBuilder(
-          listenable: widget.motion,
-          builder: (context, child) =>
-              Opacity(opacity: widget.motion.hush.clamp(0, 1), child: child),
+        ValueListenableBuilder(
+          valueListenable: hush,
+          builder: (context, hushed, child) =>
+              Opacity(opacity: hushed.clamp(0, 1), child: child),
           child: Center(
             child: WpGlyph(
               Icons.mic_off_rounded,

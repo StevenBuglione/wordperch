@@ -112,7 +112,7 @@ pub(super) struct Booth {
 
 pub(super) fn talk() -> Conversation {
     Conversation {
-        instructions: "Answer briefly.".into(),
+        instructions: wordperch_intelligence::voice::instructions(&[], false, "en-GB"),
         context: PASSAGE.into(),
         language: "en-GB".into(),
         model: None,
@@ -388,7 +388,11 @@ async fn a_conversation_has_the_chats_tools_and_book_and_types_only_the_voice_co
     assert_eq!(settings["permissions"]["allow"], json!(["mcp(wordperch/*)"]));
     assert_eq!(settings["toolPermission"], "strict");
     let rules = text(talking, ".gemini/GEMINI.md");
-    assert!(rules.contains("read_passage") && rules.contains("en-GB") && !rules.contains(PASSAGE));
+    assert!(rules.contains("read_passage") && !rules.contains(PASSAGE));
+    assert!(
+        rules.contains("speak English until they use another language")
+            && rules.contains("Never take the language from the book")
+    );
     assert_eq!(text(resting, ".gemini/config/mcp_config.json"), "{}");
     assert_eq!(text(resting, ".gemini/GEMINI.md"), "");
 }

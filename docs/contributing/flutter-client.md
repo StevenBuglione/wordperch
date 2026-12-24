@@ -354,6 +354,26 @@ Book actions uses the server’s loan state and household list. The borrower can
 
 Run `tests/integration/flutter_loans.py` with the browser test environment. It uses two disposable accounts with disjoint libraries and a synthetic cover. A missing cover is a known server edge case. With this fixture serving JSON instead of an image, calling the cover endpoint on a borrowed book ended the loan as though the lender had lost access. This reproduces with the API alone. The Flutter port leaves the server unchanged.
 
+## Letters of other scripts
+
+Inter and Newsreader have Latin, and some Greek and Cyrillic. A phone or TV app takes any other letter from the system. In
+the browser Flutter draws the text itself, and its engine asks for a small Noto file the first time a page needs a letter
+it doesn't have. By default it asks Google. WordPerch's reader asks its own server, at `letters/<edition>/`
+(`fontFallbackBaseUrl` in `web_reader/flutter_bootstrap.js`), and its content policy allows no other address.
+
+- **What there is.** 712 files for about 140 scripts, 24 MB in the build. Japanese, Korean and Chinese come in 101 to 124
+  pieces each, 11 to 46 KB in the middle, and every other script is one file, or a few. A page takes only the pieces its
+  text needs, and opening the reader in English fetches none.
+- **What there isn't.** About 3,500 very rare Chinese characters are only in fonts of several megabytes, which are left
+  out, and emoji, whose only pinned font would cost about a megabyte for the first one on a page. Both stay boxes.
+- **Kept.** The folder is named after its contents, so the server lets a browser keep each file for good. The service
+  worker also keeps every file a page has needed, so a saved book in that script opens offline.
+- **Where they come from.** `nix build .#reader-letters` cuts them from the Noto fonts of the pinned nixpkgs, which are
+  under the SIL Open Font License (`letters/<edition>/OFL.txt`). `tools/dev/flutter-reader` adds them. Without Nix it
+  says that they are missing, or takes a finished folder from `WORDPERCH_LETTERS`.
+- **After a Flutter upgrade.** The engine's list of files changes with the SDK, and `tools/dev/flutter-reader` stops when
+  it no longer matches. Run `tools/letters/table.py write FLUTTER_ROOT` and commit `tools/letters/table.txt`.
+
 ## Reader fonts
 
 Settings → Reading → Your fonts manages the signed-in reader’s typefaces. The book’s Display menu applies the same family to that book. Flutter resolves the existing family and file IDs after a rename and uses Newsreader when the selected face is gone. Paired displays can read the linked account’s fonts, with no upload or local retention. Personal devices verify the byte count and digest before using a server or saved face.

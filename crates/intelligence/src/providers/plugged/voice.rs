@@ -143,15 +143,8 @@ impl PluggedProvider {
 }
 
 fn rules(talk: &Conversation) -> String {
-    let tag = talk.language.as_str();
-    let known = !tag.is_empty() && tag.len() <= 35 && tag.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
-    let language = if known {
-        format!(" The reader's language tag is {tag}.")
-    } else {
-        String::new()
-    };
     let earlier = if talk.earlier.is_empty() { "" } else { EARLIER };
-    format!("{}\n\n{LOOK}{earlier}{language}\n", talk.instructions)
+    format!("{}\n\n{LOOK}{earlier}\n", talk.instructions)
 }
 
 fn turn(reader: &str, talk: &Conversation, behind: Option<Behind>) -> Result<Turn, Failure> {

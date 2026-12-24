@@ -95,6 +95,16 @@ small format of its own and offers two agents.
 - **Actions.** An agent only asks for them. The server decides, and the app or the server does them. See
   [Spoken actions](#spoken-actions).
 
+## The language of a talk
+
+The app sends its own language in `open`. The server names it in what every voice and every agent behind a voice is told
+("The reader uses WordPerch in English, so speak English until they use another language"), then asks them to answer in
+the language of the reader's latest words, spoken or typed, and to change when the reader does. A language the reader
+asks for wins. The book's language, its title, a passage, a tool's result and an earlier answer never decide. The words
+are in [`voice/tongue.rs`](../../../crates/intelligence/src/voice/tongue.rs), and the same ones reach a call with
+ChatGPT, a plugin's voice, the owner's service and the agent that draws the pictures. A talk opened without a language
+starts in English if the voice can't tell.
+
 ## Spoken actions
 
 A reader can ask for nine things by voice. The list is fixed in the plugin SDK (`ACTIONS`). An agent can't add to it.
