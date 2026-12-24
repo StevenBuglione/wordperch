@@ -246,8 +246,33 @@ async fn a_writer_of_private_books_alone_is_never_looked_up() {
         sources: vec![source("a")],
     };
     told.arranged(&[("a", true)]).await;
+    for author in AUTHORS {
+        told.detail(author.name).await;
+    }
     told.asked().await;
     assert_eq!(told.sources[0].asked().len(), 0);
+}
+
+#[tokio::test]
+async fn the_author_a_reader_opened_last_is_the_next_to_be_looked_up() {
+    for wanted in AUTHORS {
+        let told = Told {
+            shelf: Shelf::new().await,
+            sources: vec![source("a")],
+        };
+        told.arranged(&[("a", true)]).await;
+        for author in AUTHORS.iter().filter(|author| author.name != wanted.name) {
+            told.detail(author.name).await;
+        }
+        told.detail(wanted.name).await;
+        let server = &told.shelf.ada.house.server;
+        step(server, told.sources(), &mut Queue::default()).await.unwrap();
+        let asked = told.sources[0].asked();
+        let Some(Question::FindPeople(query)) = asked.first() else {
+            panic!("{asked:?}");
+        };
+        assert_eq!(query.names, [wanted.name]);
+    }
 }
 
 #[tokio::test]
