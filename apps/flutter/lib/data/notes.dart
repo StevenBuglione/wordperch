@@ -31,6 +31,7 @@ class Annotation {
 class Annotations {
   Annotations(this.api, this.reader);
   NoteQueue? queue;
+  void Function(String id, Annotation? note)? onChange;
   final _recent = <String, List<Json>>{};
   final Api api;
   final String reader;
@@ -87,7 +88,7 @@ class Annotations {
           body: op['input'] as Json,
         );
       case 'change':
-        return api.get(
+        final changed = await api.get(
           Operation.readerChangeNote,
           path: {'note': id},
           reader: reader,
@@ -96,12 +97,15 @@ class Annotations {
             'expectedRevision': ?op['expectedRevision'],
           },
         );
+        onChange?.call(id, Annotation.fromJson(changed));
+        return changed;
       case 'delete':
         await api.call(
           Operation.readerDeleteNote,
           path: {'note': id},
           reader: reader,
         );
+        onChange?.call(id, null);
         return null;
       default:
         throw const ApiFailure(400, 'invalid_note');
@@ -180,7 +184,7 @@ class Annotations {
       conflict: conflict,
     );
     if (!conflict) local.local();
-    return Annotation.fromJson({
+    final edited = Annotation.fromJson({
       'id': original.id,
       'bookId': original.bookId,
       'body': text,
@@ -192,6 +196,8 @@ class Annotations {
       'revision': original.revision,
       'placement': original.placement,
     });
+    onChange?.call(edited.id, edited);
+    return edited;
   }
 
   Future<void> remove(Annotation original) async {
@@ -207,6 +213,7 @@ class Annotations {
     }
     await local.delete(original.bookId, original.id, original.body);
     local.local();
+    onChange?.call(original.id, null);
   }
 
   Future<List<Json>> revisions(Annotation note) async {

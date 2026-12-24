@@ -195,6 +195,7 @@ class SampleNotebook {
         };
       }
       final id = input['id'] as String? ?? 'note-${_notes.length}';
+      if (_notes[id] case final kept? when pieces.last == 'notes') return kept;
       final item = <String, dynamic>{
         ...input,
         'kind': 'note',
