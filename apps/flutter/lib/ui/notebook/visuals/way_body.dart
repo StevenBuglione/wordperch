@@ -55,7 +55,7 @@ class _WayBodyState extends State<WayBody> {
     if (widget.way.trial == null || old.way.trial != null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final shown = head.currentContext;
-      if (!mounted || shown == null) return;
+      if (!mounted || shown == null || _inView(shown)) return;
       unawaited(
         Scrollable.ensureVisible(
           shown,
@@ -67,6 +67,14 @@ class _WayBodyState extends State<WayBody> {
         ),
       );
     });
+  }
+
+  bool _inView(BuildContext shown) {
+    final box = shown.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return false;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final tall = MediaQuery.sizeOf(context).height;
+    return top > tall * .1 && top < tall * .4;
   }
 
   NotebookCopy get copy => widget.copy;
@@ -333,7 +341,10 @@ class _Asked extends StatelessWidget {
   final VoidCallback keep, leave;
 
   Widget _pill(String label, VoidCallback run, {bool first = false}) => Press(
-    first && under != null ? told([label, under]) : label,
+    switch (under) {
+      final more? when first => told([label, more]),
+      _ => label,
+    },
     () {
       Haptics.press();
       run();
