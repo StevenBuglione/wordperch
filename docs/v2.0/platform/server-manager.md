@@ -277,4 +277,6 @@ A setup that isn't finished ends with status 8.
 
 With `--nights-only` it moves the clock of each machine instead. A server updates by itself at night, waits while someone reads a book, and keeps the old version when the new one fails, with an alert for the admin. A reader, an admin who is only signed in, and an admin whose confirmation has run out are refused. Run this part by itself: the complete run leaves it out.
 
+With `--journey-only` it follows one server through its whole life, with one person's reading. The person sets up the server, opens a book and reads on after an update that changes the database. Going back returns the older database, and the kept file brings back what was read since. A version that starts but never becomes ready is undone after ten minutes with all the reading in place. Uninstalling keeps the books, and installing again finds the same page. It then deletes everything on request.
+
 The library installs from a file on this computer. Releases from GitHub ([#347](https://github.com/StevenBuglione/wordperch/issues/347)) will fetch that file first, and everything after it is the same.

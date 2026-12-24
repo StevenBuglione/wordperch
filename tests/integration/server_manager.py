@@ -167,9 +167,9 @@ class Machine:
             subprocess.run(["docker", "rm", "-f", self.name], capture_output=True, check=False)
 
     def ssh(self, user):
-        return ["ssh", "-q", "-i", str(self.key), "-p", str(self.port), "-o", "StrictHostKeyChecking=no",
-                "-o", f"UserKnownHostsFile={self.work}/known", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
-                "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=3", f"{user}@127.0.0.1"]
+        return ["ssh", "-F", "/dev/null", "-q", "-i", str(self.key), "-p", str(self.port),
+                "-o", "StrictHostKeyChecking=no", "-o", f"UserKnownHostsFile={self.work}/known", "-o", "BatchMode=yes",
+                "-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=3", f"{user}@127.0.0.1"]
 
     def run(self, command, user="ada", expected=0, stdin=None, timeout=180):
         done = subprocess.run([*self.ssh(user), command], text=True, input=stdin, capture_output=True, timeout=timeout,
