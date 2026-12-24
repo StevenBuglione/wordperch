@@ -9,6 +9,7 @@ pub(super) mod ai_threads;
 pub(super) mod automations;
 pub(super) mod connections;
 pub(super) mod data;
+pub(super) mod fitting;
 pub(super) mod fonts;
 pub(super) mod integrations;
 pub(super) mod lists;

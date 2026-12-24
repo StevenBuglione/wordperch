@@ -11,15 +11,17 @@ use wordperch_store::Error;
 use super::super::Api;
 use super::super::access::{self, Admitted};
 use super::super::account::{Call, Stop, ok, personal};
-use super::shown::at;
+use super::fitting;
+use super::shown::{self, at};
 use crate::Services;
 
-struct Own {
-    entry: String,
-    editable: bool,
+pub(super) struct Own {
+    pub(super) entry: String,
+    pub(super) editable: bool,
+    pub(super) audience: Audience,
 }
 
-fn own<S: Services>(
+pub(super) fn own<S: Services>(
     db: &Connection,
     place: wordperch_folders_api::adding::At<'_>,
     who: &Admitted,
@@ -29,6 +31,7 @@ fn own<S: Services>(
     match (item.state, item.entry) {
         (State::Added, Some(entry)) => Ok(Own {
             entry,
+            audience: item.audience,
             editable: item.audience == Audience::Private || who.may::<S>(Permission::EditDetails),
         }),
         _ => Err(Error::Failure("added_book_not_found")),
@@ -38,6 +41,7 @@ fn own<S: Services>(
 fn source(source: &Source, asking: &str) -> t::AddedBookDetailSource {
     let (kind, you, id) = match source {
         Source::File => (t::AddedBookDetailSourceKind::File, None, None),
+        Source::Library => (t::AddedBookDetailSourceKind::Library, None, None),
         Source::Person(by) => {
             let you = by.as_deref() == Some(asking);
             (t::AddedBookDetailSourceKind::Person, you.then_some(true), None)
@@ -105,8 +109,9 @@ async fn change<S: Services>(
     }
     let who = access::of(parts)?.clone();
     let places = api.places();
-    let details = personal(api, parts, false, true, move |db, grant, now| {
-        let own = own::<S>(db, at(&places, &grant.id, now), &who, &id)?;
+    let item = id.clone();
+    personal(api, parts, false, true, move |db, grant, now| {
+        let own = own::<S>(db, at(&places, &grant.id, now), &who, &item)?;
         if !own.editable {
             return Err(Error::Failure("permission_denied"));
         }
@@ -123,11 +128,15 @@ async fn change<S: Services>(
             )?,
             None => S::Adding::take_back(db, &own.entry, &field, now)?,
         }
-        Ok(wire(S::Adding::details(db, &own.entry)?, own.editable, &grant.id))
+        if fitting::decides(&field) {
+            fitting::lift::<S>(db, &own.entry, own.audience, fitting::settled_by(&field), now)?;
+        }
+        Ok(())
     })
     .await?;
     api.added_changed();
-    Ok(ok(&details))
+    shown::one(api, parts, id.clone()).await?;
+    read(api, parts, id).await
 }
 
 pub(super) async fn edit<S: Services>(

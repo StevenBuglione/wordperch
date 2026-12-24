@@ -8,6 +8,7 @@ pub mod copies;
 pub mod cover_checks;
 pub mod events;
 pub mod first_published;
+pub mod fitting;
 pub mod fonts;
 pub mod highlights;
 pub mod home;

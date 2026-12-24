@@ -1,5 +1,6 @@
 mod adding;
 pub(super) use adding::include as include_added_books;
+pub(super) use fitting::include as include_fitted_books;
 mod agent_tokens;
 mod ai_connections;
 mod ai_models;
@@ -8,6 +9,7 @@ mod ai_tasks;
 mod ai_threads;
 mod automations;
 mod feedback;
+mod fitting;
 mod notifications;
 mod reader;
 mod reading;
@@ -49,6 +51,10 @@ pub use automations::{
     AutomationTarget2, AutomationTargetEventsItem, AutomationTestResult, AutomationTestResultState,
 };
 pub use feedback::{FeedbackInput, FeedbackInputKind, FeedbackItem, FeedbackItemKind, FeedbackItemState};
+pub use fitting::{
+    AddedBookAbout, AddedBookAnswer, AddedBookCandidate, AddedBookChange, AddedBookChangeKind, AddedBookFitted,
+    AddedBookOf, AddedBookPlace, AddedBookQuestion, AddedBookWhy, SharedBook,
+};
 pub use notifications::{
     Inbox, InboxItem, InboxItemKind, PushConfig, PushDeviceInput, PushDeviceInputForm, PushDeviceInputTransport,
     PushTestResult,

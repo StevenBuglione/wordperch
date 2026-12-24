@@ -23,6 +23,8 @@ pub enum Failure {
     Invalid(String),
     #[error("epub_text_limit")]
     TextLimit,
+    #[error("epub_text_limit")]
+    ChapterLimit,
     #[error("unsupported_epub")]
     Unsupported,
     #[error("unsupported_epub_encryption")]
@@ -33,7 +35,7 @@ impl Failure {
     pub fn code(&self) -> &'static str {
         match self {
             Self::Invalid(_) => "invalid_epub",
-            Self::TextLimit => "epub_text_limit",
+            Self::TextLimit | Self::ChapterLimit => "epub_text_limit",
             Self::Unsupported => "unsupported_epub",
             Self::Encrypted => "unsupported_epub_encryption",
         }
@@ -142,14 +144,17 @@ impl Book {
             .entry(path)
             .ok_or_else(|| invalid(format!("missing entry {path}")))?;
         if entry.is_directory() || usize::try_from(entry.size).map_or(true, |size| size > MAX_TEXT_ENTRY) {
-            return Err(Failure::TextLimit);
+            return Err(Failure::ChapterLimit);
         }
         let bytes = self
             .archive
             .read(&entry, MAX_TEXT_ENTRY + 1)
             .map_err(|e| invalid(format!("unreadable: {e}")))?;
         self.spent += bytes.len();
-        if bytes.len() > MAX_TEXT_ENTRY || self.spent > MAX_TEXT_TOTAL {
+        if bytes.len() > MAX_TEXT_ENTRY {
+            return Err(Failure::ChapterLimit);
+        }
+        if self.spent > MAX_TEXT_TOTAL {
             return Err(Failure::TextLimit);
         }
         Ok(bytes)

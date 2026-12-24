@@ -259,7 +259,7 @@ pub fn store_books(
         .map(|(c, b)| (c.clone(), matching::isbn13(b.isbn.as_deref())))
         .collect();
     let private = crate::members::is_private(db, &listing.section)?;
-    let ids = if private {
+    let ids = if private || crate::members::is_shared(db, &listing.section)? {
         book_ids(db, &series, &chapters, &HashMap::new())?
     } else {
         book_ids(db, &series, &chapters, &isbns)?

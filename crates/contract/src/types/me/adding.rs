@@ -1,3 +1,4 @@
+use super::fitting::{AddedBookFitted, AddedBookQuestion};
 use crate::wire::{Registry, Wire};
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +18,7 @@ pub enum AddedBookReason {
     Unsupported,
     Protected,
     Damaged,
+    ChapterTooLong,
     Empty,
     Changed,
     NoSpace,
@@ -92,6 +94,18 @@ pub struct AddedBook {
     )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub book: Option<AddedBookFound>,
+    #[wire(
+        optional,
+        description = "Where WordPerch placed the book by itself, or after an answer. Left out when it had nothing to join."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fitted: Option<AddedBookFitted>,
+    #[wire(
+        optional,
+        description = "What WordPerch was not sure about. The book can be read all the same, and the question may stay open."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub question: Option<AddedBookQuestion>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -143,6 +157,7 @@ pub struct AddedBookAudienceInput {
 pub enum AddedBookDetailSourceKind {
     File,
     Person,
+    Library,
     Source,
 }
 

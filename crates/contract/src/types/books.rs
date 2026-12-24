@@ -80,6 +80,12 @@ pub struct BookDetail {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub series: Option<BookSeries>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[wire(
+        optional,
+        description = "Someone added this book and shared it, so an admin can remove it from the library. Only an admin is told."
+    )]
+    pub shared: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

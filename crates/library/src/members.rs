@@ -41,9 +41,17 @@ const SHARED: &str = "added";
 const PRIVATE: &str = "added-private";
 
 pub(crate) fn is_private(db: &Connection, connection: &str) -> rusqlite::Result<bool> {
+    provided_by(db, connection, PRIVATE)
+}
+
+pub(crate) fn is_shared(db: &Connection, connection: &str) -> rusqlite::Result<bool> {
+    provided_by(db, connection, SHARED)
+}
+
+fn provided_by(db: &Connection, connection: &str, provider: &str) -> rusqlite::Result<bool> {
     db.query_row_cached(
         "SELECT EXISTS(SELECT 1 FROM library_member WHERE connection_id=? AND provider=?)",
-        [connection, PRIVATE],
+        [connection, provider],
         |r| r.get(0),
     )
 }

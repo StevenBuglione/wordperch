@@ -518,4 +518,15 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             r#"INSERT INTO notebook_trial VALUES('alice','trial-1','page-tide',2,'harbor','rule-2',NULL,'[{"block":"b1","text":"The tide keeps it."}]','{"book":"harbor","edition":"harbor-e","section":0,"offset":40}','turn-1',1700005400000)"#,
         ],
     ),
+    (
+        super::FITTED_BOOKS,
+        &[
+            "INSERT INTO library_connection(id,generation,base_url) VALUES('native-folders',NULL,'native:')",
+            "INSERT INTO library_series(id) VALUES('diary')",
+            "INSERT INTO library_copy(id,work_id,connection_id,upstream_series,upstream_chapter,link,linked_at) VALUES('diary','diary','native-folders','diary-series','entry-diary','origin',1700006300)",
+            "INSERT INTO copy_series VALUES('diary','kavita','series-1',1)",
+            r#"INSERT INTO copy_fit VALUES('diary','{"series":{"number":3}}',1700006300,NULL,'question-1','{"about":"series"}',1700006400)"#,
+            "INSERT INTO copy_apart VALUES('diary','author','Mara Ellison',1700006500)",
+        ],
+    ),
 ];

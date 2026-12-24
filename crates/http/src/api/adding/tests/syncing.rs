@@ -12,7 +12,7 @@ struct Kept {
 }
 
 impl Home {
-    async fn connected() -> (Self, FakeKavita) {
+    pub(super) async fn connected() -> (Self, FakeKavita) {
         let mut house = House::new();
         let kavita = linked::connect(&mut house);
         let home = Self::of(house).await;
@@ -20,7 +20,7 @@ impl Home {
         (home, kavita)
     }
 
-    async fn opens(&self, who: &str, book: &str) -> String {
+    pub(super) async fn opens(&self, who: &str, book: &str) -> String {
         for _ in 0..200 {
             let path = format!("books/{book}/prepare");
             let reply = self.ask(who, "POST", &path, json!({})).await;
@@ -69,7 +69,7 @@ impl Home {
                 .await,
             self.get(&self.ada, &format!("books/{book}")).await,
             json!(self.words_of(edition)),
-            json!(self.file_of(edition).await),
+            json!(self.file_of(&self.ada, edition).await),
         ]
     }
 
@@ -84,10 +84,10 @@ impl Home {
             .unwrap()
     }
 
-    async fn file_of(&self, edition: &str) -> String {
+    pub(super) async fn file_of(&self, who: &str, edition: &str) -> String {
         let asked = Request::builder()
             .uri(format!("/api/v2/editions/{edition}/content"))
-            .header(header::COOKIE, &self.ada)
+            .header(header::COOKIE, who)
             .body(Body::empty())
             .unwrap();
         let reply = Box::pin(self.house.server.serve(asked)).await.unwrap();

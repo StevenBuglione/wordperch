@@ -116,8 +116,7 @@ fn new_books(news: &mut News<'_, '_>, now: i64) -> Result<()> {
         .prepare_cached(
             "SELECT b.book_id, b.title, b.added_at FROM catalog_book b WHERE b.readable=1
              AND NOT EXISTS (SELECT 1 FROM private_copy own WHERE own.id=b.copy_id)
-             AND NOT EXISTS (SELECT 1 FROM added_book a JOIN library_copy c ON c.upstream_chapter=a.entry_id
-                 WHERE c.id=b.copy_id AND c.connection_id='native-folders' AND a.state='added' AND a.reader_id=?)
+             AND NOT EXISTS (SELECT 1 FROM added_copy a WHERE a.id=b.copy_id AND a.reader_id=?)
              ORDER BY b.added_at DESC LIMIT 400",
         )?
         .query_map([news.principal], |r| {

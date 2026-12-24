@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use axum::http::request::Parts;
 use rusqlite::Connection;
-use wordperch_folders_api::adding::{Adding as _, Check, Reason, State, There};
+use wordperch_folders_api::adding::{Added, Adding as _, Check, Reason, State, There};
 use wordperch_library_api::catalog::query::{QueryCalls as _, View};
 use wordperch_library_api::works::Works as _;
 use wordperch_reading_api::edition::Edition as _;
@@ -11,6 +11,7 @@ use wordperch_store::now;
 
 use super::super::account::{Stop, personal};
 use super::super::{Api, catalog, prepare};
+use super::fitting::{self, Unreachable};
 use super::shown::at;
 use super::{asking, library};
 use crate::Services;
@@ -22,9 +23,10 @@ const TIDY_EVERY: u32 = 60;
 #[derive(Debug, Default)]
 pub(in crate::api) struct Checking {
     one: tokio::sync::Mutex<()>,
+    pub(super) unreachable: Unreachable,
 }
 
-async fn view<S: Services>(api: &Arc<Api<S>>, reader: Option<catalog::Reader>) -> Option<View> {
+pub(super) async fn view<S: Services>(api: &Arc<Api<S>>, reader: Option<catalog::Reader>) -> Option<View> {
     let reader = reader?;
     let found = tokio::time::timeout(ANSWER_WITHIN, Box::pin(catalog::combined(api, &reader))).await;
     Some(found.ok()?.ok()?.view())
@@ -76,6 +78,7 @@ pub(super) async fn begin<S: Services>(api: &Arc<Api<S>>, parts: &Parts, person:
 
 async fn check<S: Services>(api: &Arc<Api<S>>, reader: Option<catalog::Reader>, person: String, id: String) {
     let view = view(api, reader).await;
+    let seen = view.clone();
     let one = api.adding.one.lock().await;
     let (places, owner, file) = (api.places(), person.clone(), id.clone());
     let checked = api
@@ -96,17 +99,25 @@ async fn check<S: Services>(api: &Arc<Api<S>>, reader: Option<catalog::Reader>, 
         .await;
     drop(one);
     match checked {
-        Ok(item) if item.state == State::Added => {
-            api.added_changed();
-            if catalog::native::list(api, &person).await.is_err() {
-                tracing::warn!("An added book is not listed yet");
-            }
-        }
+        Ok(item) if item.state == State::Added => settle(api, &person, seen, item).await,
         Ok(_) | Err(wordperch_store::Error::Failure("added_book_not_found")) => {}
         Err(error) => {
             tracing::warn!(%error, "An added book could not be checked");
             give_up(api, person, id).await;
         }
+    }
+}
+
+async fn settle<S: Services>(api: &Arc<Api<S>>, person: &str, seen: Option<View>, item: Added) {
+    api.added_changed();
+    if catalog::native::list(api, person).await.is_err() {
+        tracing::warn!("An added book is not listed yet");
+        return;
+    }
+    if let Some(view) = seen
+        && fitting::fit_in(api, person, view, vec![item]).await.is_err()
+    {
+        tracing::warn!("An added book is not fitted in yet");
     }
 }
 

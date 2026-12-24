@@ -32,6 +32,11 @@ impl wordperch_library_api::copies::Copies<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn added(db: &Connection, book: &str) -> rusqlite::Result<Option<(String, bool)>> {
+        super::added(db, book)
+    }
+
+    #[inline]
     fn alone(db: &Connection, connection: &str, chapter: &str) -> rusqlite::Result<bool> {
         super::alone(db, connection, chapter)
     }

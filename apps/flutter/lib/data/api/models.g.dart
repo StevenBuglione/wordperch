@@ -162,6 +162,8 @@ final class AddedBook {
     required this.mayShare,
     required this.addedAt,
     this.book,
+    this.fitted,
+    this.question,
   });
 
   factory AddedBook.fromJson(Json json) => AddedBook(
@@ -177,6 +179,8 @@ final class AddedBook {
     mayShare: switch (json['mayShare']) { final v? => v as bool, _ => throw const FormatException('mayShare') },
     addedAt: switch (json['addedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('addedAt') },
     book: switch (json['book']) { null => null, final v => AddedBookFound.fromJson(v as Json) },
+    fitted: switch (json['fitted']) { null => null, final v => AddedBookFitted.fromJson(v as Json) },
+    question: switch (json['question']) { null => null, final v => AddedBookQuestion.fromJson(v as Json) },
   );
 
   final String id;
@@ -191,6 +195,8 @@ final class AddedBook {
   final bool mayShare;
   final int addedAt;
   final AddedBookFound? book;
+  final AddedBookFitted? fitted;
+  final AddedBookQuestion? question;
 
   Json toJson() => {
     'id': id,
@@ -205,6 +211,48 @@ final class AddedBook {
     'mayShare': mayShare,
     'addedAt': addedAt,
     if (book != null) 'book': book!.toJson(),
+    if (fitted != null) 'fitted': fitted!.toJson(),
+    if (question != null) 'question': question!.toJson(),
+  };
+}
+
+enum AddedBookAbout {
+  book('book'),
+  series('series'),
+  author('author');
+
+  const AddedBookAbout(this.wire);
+  final String wire;
+
+  static AddedBookAbout fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown AddedBookAbout: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class AddedBookAnswer {
+  const AddedBookAnswer({
+    required this.question,
+    this.candidate,
+    this.chosen,
+  });
+
+  factory AddedBookAnswer.fromJson(Json json) => AddedBookAnswer(
+    question: switch (json['question']) { final v? => v as String, _ => throw const FormatException('question') },
+    candidate: switch (json['candidate']) { null => null, final v => v as String },
+    chosen: switch (json['chosen']) { null => null, final v => v as String },
+  );
+
+  final String question;
+  final String? candidate;
+  final String? chosen;
+
+  Json toJson() => {
+    'question': question,
+    if (candidate != null) 'candidate': candidate!,
+    if (chosen != null) 'chosen': chosen!,
   };
 }
 
@@ -237,6 +285,106 @@ final class AddedBookAudienceInput {
   Json toJson() => {
     'audience': audience.toJson(),
   };
+}
+
+final class AddedBookCandidate {
+  const AddedBookCandidate({
+    required this.id,
+    required this.name_,
+    required this.authors,
+    this.books,
+    this.number,
+    this.cover,
+    this.library,
+    required this.why,
+  });
+
+  factory AddedBookCandidate.fromJson(Json json) => AddedBookCandidate(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    authors: switch (json['authors']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('authors') },
+    books: switch (json['books']) { null => null, final v => (v as num).toInt() },
+    number: switch (json['number']) { null => null, final v => _number(v) },
+    cover: switch (json['cover']) { null => null, final v => v as String },
+    library: switch (json['library']) { null => null, final v => v as String },
+    why: switch (json['why']) { final v? => [for (final e in v as List) AddedBookWhy.fromJson(e)], _ => throw const FormatException('why') },
+  );
+
+  final String id;
+  final String name_;
+  final List<String> authors;
+  final int? books;
+  final double? number;
+  final String? cover;
+  final String? library;
+  final List<AddedBookWhy> why;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+    'authors': authors,
+    if (books != null) 'books': books!,
+    if (number != null) 'number': number!,
+    if (cover != null) 'cover': cover!,
+    if (library != null) 'library': library!,
+    'why': [for (final e in why) e.toJson()],
+  };
+}
+
+final class AddedBookChange {
+  const AddedBookChange({
+    required this.kind,
+    this.from,
+    this.to,
+    this.series,
+    this.number,
+    this.of,
+    this.library,
+  });
+
+  factory AddedBookChange.fromJson(Json json) => AddedBookChange(
+    kind: switch (json['kind']) { final v? => AddedBookChangeKind.fromJson(v), _ => throw const FormatException('kind') },
+    from: switch (json['from']) { null => null, final v => v as String },
+    to: switch (json['to']) { null => null, final v => v as String },
+    series: switch (json['series']) { null => null, final v => AddedBookPlace.fromJson(v as Json) },
+    number: switch (json['number']) { null => null, final v => _number(v) },
+    of: switch (json['of']) { null => null, final v => AddedBookOf.fromJson(v as Json) },
+    library: switch (json['library']) { null => null, final v => v as String },
+  );
+
+  final AddedBookChangeKind kind;
+  final String? from;
+  final String? to;
+  final AddedBookPlace? series;
+  final double? number;
+  final AddedBookOf? of;
+  final String? library;
+
+  Json toJson() => {
+    'kind': kind.toJson(),
+    if (from != null) 'from': from!,
+    if (to != null) 'to': to!,
+    if (series != null) 'series': series!.toJson(),
+    if (number != null) 'number': number!,
+    if (of != null) 'of': of!.toJson(),
+    if (library != null) 'library': library!,
+  };
+}
+
+enum AddedBookChangeKind {
+  author('author'),
+  series('series'),
+  edition('edition');
+
+  const AddedBookChangeKind(this.wire);
+  final String wire;
+
+  static AddedBookChangeKind fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown AddedBookChangeKind: $value'),
+  );
+
+  String toJson() => wire;
 }
 
 final class AddedBookDetail {
@@ -310,6 +458,7 @@ final class AddedBookDetailSource {
 enum AddedBookDetailSourceKind {
   file('file'),
   person('person'),
+  library('library'),
   source('source');
 
   const AddedBookDetailSourceKind(this.wire);
@@ -340,6 +489,34 @@ final class AddedBookDetails {
   Json toJson() => {
     'identifiers': [for (final e in identifiers) e.toJson()],
     'fields': [for (final e in fields) e.toJson()],
+  };
+}
+
+final class AddedBookFitted {
+  const AddedBookFitted({
+    required this.changes,
+    required this.missing,
+    required this.double_,
+    required this.undo,
+  });
+
+  factory AddedBookFitted.fromJson(Json json) => AddedBookFitted(
+    changes: switch (json['changes']) { final v? => [for (final e in v as List) AddedBookChange.fromJson(e as Json)], _ => throw const FormatException('changes') },
+    missing: switch (json['missing']) { final v? => [for (final e in v as List) (e as num).toInt()], _ => throw const FormatException('missing') },
+    double_: switch (json['double']) { final v? => [for (final e in v as List) _number(e)], _ => throw const FormatException('double') },
+    undo: switch (json['undo']) { final v? => v as bool, _ => throw const FormatException('undo') },
+  );
+
+  final List<AddedBookChange> changes;
+  final List<int> missing;
+  final List<double> double_;
+  final bool undo;
+
+  Json toJson() => {
+    'changes': [for (final e in changes) e.toJson()],
+    'missing': missing,
+    'double': double_,
+    'undo': undo,
   };
 }
 
@@ -467,10 +644,79 @@ final class AddedBookLimits {
   };
 }
 
+final class AddedBookOf {
+  const AddedBookOf({
+    required this.id,
+    required this.title,
+  });
+
+  factory AddedBookOf.fromJson(Json json) => AddedBookOf(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+  );
+
+  final String id;
+  final String title;
+
+  Json toJson() => {
+    'id': id,
+    'title': title,
+  };
+}
+
+final class AddedBookPlace {
+  const AddedBookPlace({
+    required this.id,
+    required this.name_,
+  });
+
+  factory AddedBookPlace.fromJson(Json json) => AddedBookPlace(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+  );
+
+  final String id;
+  final String name_;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+  };
+}
+
+final class AddedBookQuestion {
+  const AddedBookQuestion({
+    required this.id,
+    required this.about,
+    required this.subject,
+    required this.candidates,
+  });
+
+  factory AddedBookQuestion.fromJson(Json json) => AddedBookQuestion(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    about: switch (json['about']) { final v? => AddedBookAbout.fromJson(v), _ => throw const FormatException('about') },
+    subject: switch (json['subject']) { final v? => v as String, _ => throw const FormatException('subject') },
+    candidates: switch (json['candidates']) { final v? => [for (final e in v as List) AddedBookCandidate.fromJson(e as Json)], _ => throw const FormatException('candidates') },
+  );
+
+  final String id;
+  final AddedBookAbout about;
+  final String subject;
+  final List<AddedBookCandidate> candidates;
+
+  Json toJson() => {
+    'id': id,
+    'about': about.toJson(),
+    'subject': subject,
+    'candidates': [for (final e in candidates) e.toJson()],
+  };
+}
+
 enum AddedBookReason {
   unsupported('unsupported'),
   protected('protected'),
   damaged('damaged'),
+  chapterTooLong('chapter_too_long'),
   empty('empty'),
   changed('changed'),
   noSpace('no_space'),
@@ -524,6 +770,23 @@ enum AddedBookState {
   static AddedBookState fromJson(Object? value) => values.firstWhere(
     (v) => v.wire == value,
     orElse: () => throw FormatException('Unknown AddedBookState: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+enum AddedBookWhy {
+  identifier('identifier'),
+  name_('name'),
+  author('author'),
+  number('number');
+
+  const AddedBookWhy(this.wire);
+  final String wire;
+
+  static AddedBookWhy fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown AddedBookWhy: $value'),
   );
 
   String toJson() => wire;
@@ -6123,6 +6386,7 @@ final class BookDetail {
     required this.notes,
     this.about,
     this.series,
+    this.shared,
   });
 
   factory BookDetail.fromJson(Json json) => BookDetail(
@@ -6134,6 +6398,7 @@ final class BookDetail {
     notes: switch (json['notes']) { final v? => [for (final e in v as List) HomeNote.fromJson(e as Json)], _ => throw const FormatException('notes') },
     about: switch (json['about']) { null => null, final v => BookAbout.fromJson(v as Json) },
     series: switch (json['series']) { null => null, final v => BookSeries.fromJson(v as Json) },
+    shared: switch (json['shared']) { null => null, final v => v as bool },
   );
 
   final HomeBook book;
@@ -6144,6 +6409,7 @@ final class BookDetail {
   final List<HomeNote> notes;
   final BookAbout? about;
   final BookSeries? series;
+  final bool? shared;
 
   Json toJson() => {
     'book': book.toJson(),
@@ -6154,6 +6420,7 @@ final class BookDetail {
     'notes': [for (final e in notes) e.toJson()],
     if (about != null) 'about': about!.toJson(),
     if (series != null) 'series': series!.toJson(),
+    if (shared != null) 'shared': shared!,
   };
 }
 
@@ -19065,6 +19332,34 @@ final class SetupStep {
   Json toJson() => {
     'id': id,
     'state': state,
+  };
+}
+
+final class SharedBook {
+  const SharedBook({
+    required this.title,
+    this.by,
+    required this.addedAt,
+    required this.stays,
+  });
+
+  factory SharedBook.fromJson(Json json) => SharedBook(
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    by: switch (json['by']) { null => null, final v => v as String },
+    addedAt: switch (json['addedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('addedAt') },
+    stays: switch (json['stays']) { final v? => v as bool, _ => throw const FormatException('stays') },
+  );
+
+  final String title;
+  final String? by;
+  final int addedAt;
+  final bool stays;
+
+  Json toJson() => {
+    'title': title,
+    if (by != null) 'by': by!,
+    'addedAt': addedAt,
+    'stays': stays,
   };
 }
 

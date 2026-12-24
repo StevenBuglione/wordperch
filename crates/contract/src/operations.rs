@@ -53,6 +53,7 @@ const PATHS: &[&[PathItem]] = &[
     me::preferences::PATHS,
     me::shelves::PATHS,
     me::adding::PATHS,
+    me::fitting::PATHS,
     me::fonts::PATHS,
     me::data::PATHS,
     me::lists::PATHS,

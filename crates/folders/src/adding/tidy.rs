@@ -17,20 +17,33 @@ pub(super) fn remove(db: &Connection, at: At<'_>, id: &str) -> Result<()> {
     let item = items::item(db, at, id)?;
     if item.state == State::Added {
         let entry = item.entry.ok_or(MISSING)?;
-        db.execute(
-            "INSERT INTO added_leftover(sha256,due_at) SELECT digest,?2 FROM folder_entry WHERE id=?1
-             ON CONFLICT(sha256) DO UPDATE SET due_at=excluded.due_at",
-            params![entry, at.now],
-        )?;
-        db.execute(
-            "UPDATE folder_entry SET missing_since=? WHERE id=? AND missing_since IS NULL
-             AND connection_id IN (SELECT connection_id FROM added_library)",
-            params![at.now, entry],
-        )?;
+        go_missing(db, &entry, at.now)?;
     }
     db.execute("DELETE FROM added_book WHERE id=? AND reader_id=?", [id, at.reader])?;
     files::discard(at.places, id);
     Ok(())
+}
+
+pub(super) fn take_down(db: &Connection, entry: &str, now: i64) -> Result<()> {
+    if !go_missing(db, entry, now)? {
+        return Err(Error::Failure("book_not_found"));
+    }
+    db.execute("DELETE FROM added_book WHERE entry_id=? AND state='added'", [entry])?;
+    Ok(())
+}
+
+fn go_missing(db: &Connection, entry: &str, now: i64) -> Result<bool> {
+    db.execute(
+        "INSERT INTO added_leftover(sha256,due_at) SELECT digest,?2 FROM folder_entry WHERE id=?1
+         ON CONFLICT(sha256) DO UPDATE SET due_at=excluded.due_at",
+        params![entry, now],
+    )?;
+    let gone = db.execute(
+        "UPDATE folder_entry SET missing_since=? WHERE id=? AND missing_since IS NULL
+         AND connection_id IN (SELECT connection_id FROM added_library)",
+        params![now, entry],
+    )?;
+    Ok(gone == 1)
 }
 
 pub(super) fn forget(db: &Connection, reader: &str, now: i64) -> Result<Option<Forgotten>> {
@@ -154,9 +167,7 @@ fn let_go(db: &Connection, places: &Places, digest: &str, now: i64, clear: &Clea
              SELECT EXISTS(SELECT 1 FROM folder_entry JOIN added_library USING(connection_id)
                         WHERE digest=?1 AND missing_since IS NULL),
                     EXISTS(SELECT 1 FROM catalog_book b JOIN removed r ON r.id=b.copy_id),
-                    EXISTS(SELECT 1 FROM reading_edition e LEFT JOIN work_alias w ON w.alias=e.series_id
-                        JOIN catalog_book b ON b.book_id=COALESCE(w.work_id,e.series_id)
-                        WHERE e.source_sha256=?1 AND b.book_id NOT IN (SELECT work_id FROM removed))"
+                    EXISTS(SELECT 1 FROM edition_in_use WHERE source_sha256=?1)"
         ),
         [digest],
         |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
