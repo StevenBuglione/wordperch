@@ -312,7 +312,7 @@ class _CollectionPage extends State<CollectionPage> {
                           text(
                             about,
                             19,
-                            book: true,
+                            book: !displayOf(context).mobile,
                             height: 1.45,
                             phone: PhoneText.body,
                           ),

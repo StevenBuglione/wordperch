@@ -56,10 +56,11 @@ class ListeningMetrics {
         : width < 400
         ? 22
         : 30;
+    broadest = (width - 2 * horizontal) / height;
   }
 
   late final bool landscape, phone, short, largeType;
-  late final double gapY, height, horizontal;
+  late final double gapY, height, horizontal, broadest;
 
   static const topBand = 58.0;
   double get foot => phone ? 48 : 0;

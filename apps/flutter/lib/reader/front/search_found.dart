@@ -98,13 +98,18 @@ class _SearchFoundState extends State<SearchFound> {
     final words = context.words;
     final promoted = hits.collectionFor(widget.term);
     final best = promoted == null ? hits.best : null;
-    final books = [
+    final matching = [
       if (promoted != null)
         if (hits.best case final top?
             when hits.books.every((book) => book.id != top.id))
           top,
       ...hits.books.where((book) => book.id != best?.id),
     ];
+    final within = [
+      if (promoted != null)
+        ...matching.where((book) => SearchResults.belongs(book, promoted)),
+    ];
+    final books = matching.where((book) => !within.contains(book)).toList();
     final series = hits.series.where((one) => one != promoted).toList();
     final authors = hits.authors.where((one) => one != promoted).toList();
     final shown = all || books.length <= _few + 1 ? books : books.take(_few);
@@ -117,6 +122,7 @@ class _SearchFoundState extends State<SearchFound> {
           promoted,
           widget.open,
           () => widget.group(promoted),
+          within,
           key: ValueKey((promoted.type, promoted.id)),
         ),
       ] else if (best != null)
@@ -266,18 +272,15 @@ class _BestGroup extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (author)
-                  WrittenName(group.name, PhoneText.heading.size)
-                else
-                  WholeWords(
-                    group.name,
-                    PhoneText.heading.size,
-                    room: pageRoom(context, giantText(context) ? 36 : 168),
-                    weight: FontWeight.w700,
-                    tracking: -.65,
-                    height: 1.1,
-                    lines: 4,
-                  ),
+                WholeWords(
+                  group.name,
+                  PhoneText.heading.size,
+                  room: pageRoom(context, giantText(context) ? 36 : 168),
+                  weight: FontWeight.w700,
+                  tracking: -.65,
+                  height: 1.1,
+                  lines: 4,
+                ),
                 gap(5),
                 text(
                   standing,

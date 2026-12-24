@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use sha2::{Digest as _, Sha256};
 use wordperch_content::cover::check_file;
-use wordperch_content::helper::HelperError;
+use wordperch_content::helper::{Helper, HelperError};
 use wordperch_folders_api::{NATIVE, NativeProvider as _};
 use wordperch_jobs_api::kinds::COVER_CHECK;
 use wordperch_jobs_api::{Queue as _, Run, Share, Submission};
@@ -194,7 +194,7 @@ enum Found {
     Seen(Due, Seen),
     Missing(Due),
     Unreachable,
-    Broken,
+    Broken(HelperError),
 }
 
 struct Round {
@@ -256,7 +256,11 @@ async fn check_all<S: Services>(api: &Arc<Api<S>>, run: &Run) -> std::result::Re
                 Found::Seen(book, cover) => seen.push((book, cover)),
                 Found::Missing(book) => missing.push(book),
                 Found::Unreachable => unreachable += 1,
-                Found::Broken => return Err(Ended::Failed("unexpected_error")),
+                Found::Broken(error) => {
+                    let program = api.prepare.helper.as_ref().map(Helper::program);
+                    tracing::warn!(?program, %error, "The covers can't be checked until this is put right");
+                    return Err(Ended::Failed("unexpected_error"));
+                }
             }
         }
         if !(seen.is_empty() && missing.is_empty()) {
@@ -299,8 +303,8 @@ async fn look_at<S: Services>(api: &Arc<Api<S>>, source: &Source<S::KavitaClient
             let chapter = (book.chapter != WHOLE_SERIES).then_some(book.chapter.as_str());
             match library.cover(&key, &book.series, chapter).await {
                 Ok(cover) => match seen(&api, cover).await {
-                    Some(seen) => Found::Seen(book, seen),
-                    None => Found::Broken,
+                    Ok(seen) => Found::Seen(book, seen),
+                    Err(error) => Found::Broken(error),
                 },
                 Err(Failure("upstream_not_found")) => Found::Missing(book),
                 Err(_) => Found::Unreachable,
@@ -309,22 +313,23 @@ async fn look_at<S: Services>(api: &Arc<Api<S>>, source: &Source<S::KavitaClient
     }
     let mut found = Vec::new();
     while let Some(looked) = looking.join_next().await {
-        found.push(looked.unwrap_or(Found::Broken));
+        found.push(looked.unwrap_or_else(|stopped| Found::Broken(HelperError::Io(stopped.into()))));
     }
     found
 }
 
-async fn seen<S: Services>(api: &Arc<Api<S>>, cover: Cover) -> Option<Seen> {
+async fn seen<S: Services>(api: &Arc<Api<S>>, cover: Cover) -> std::result::Result<Seen, HelperError> {
     let api = Arc::clone(api);
     tokio::task::spawn_blocking(move || checked(&api, &cover.bytes))
         .await
-        .ok()
-        .flatten()
+        .unwrap_or_else(|stopped| Err(HelperError::Io(stopped.into())))
 }
 
-fn checked<S: Services>(api: &Api<S>, bytes: &[u8]) -> Option<Seen> {
-    let helper = api.prepare.helper.as_ref()?;
-    let file = temp(&api.prepare.dirs.covers(), "cover-", ".part").ok()?;
+fn checked<S: Services>(api: &Api<S>, bytes: &[u8]) -> std::result::Result<Seen, HelperError> {
+    let Some(helper) = &api.prepare.helper else {
+        return Err(HelperError::Start(std::io::ErrorKind::NotFound.into()));
+    };
+    let file = temp(&api.prepare.dirs.covers(), "cover-", ".part")?;
     let read = std::fs::write(&file, bytes)
         .map_err(HelperError::from)
         .and_then(|()| check_file(helper, file.clone()));
@@ -332,12 +337,9 @@ fn checked<S: Services>(api: &Api<S>, bytes: &[u8]) -> Option<Seen> {
     let checked = match read {
         Ok(checked) => checked,
         Err(HelperError::Crashed { .. } | HelperError::TimedOut(_) | HelperError::OutputTooLarge(_)) => None,
-        Err(error @ (HelperError::Start(_) | HelperError::Unreadable(_) | HelperError::Io(_))) => {
-            tracing::warn!(%error, "A cover could not be checked");
-            return None;
-        }
+        Err(error @ (HelperError::Start(_) | HelperError::Unreadable(_) | HelperError::Io(_))) => return Err(error),
     };
-    Some(Seen {
+    Ok(Seen {
         digest: Sha256::digest(bytes).to_vec(),
         checked,
     })
@@ -355,7 +357,13 @@ pub(super) fn served<S: Services>(api: &Arc<Api<S>>, copy: String, cover: Cover)
             })
             .await;
         let Ok(Some((book, cover))) = changed else { return };
-        let Some(seen) = seen(&api, cover).await else { return };
+        let seen = match seen(&api, cover).await {
+            Ok(seen) => seen,
+            Err(error) => {
+                tracing::warn!(%error, "A replaced cover could not be checked");
+                return;
+            }
+        };
         let kept = api
             .db(move |store| {
                 store.write(|tx| {

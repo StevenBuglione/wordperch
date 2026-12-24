@@ -14,13 +14,15 @@ class FoundGroupBooks extends StatefulWidget {
     this.session,
     this.group,
     this.open,
-    this.all, {
+    this.all,
+    this.known, {
     super.key,
   });
   final LibrarySession session;
   final CollectionRef group;
   final BookAction open;
   final VoidCallback all;
+  final List<CatalogBook> known;
 
   static const most = 6;
 
@@ -62,14 +64,13 @@ class _FoundGroupBooksState extends State<FoundGroupBooks> {
     future: _detail,
     builder: (context, found) {
       final detail = found.data;
-      if (detail == null) {
+      if (detail == null && !found.hasError) {
         final rows = (widget.group.count ?? 0).clamp(0, FoundGroupBooks.most);
-        return SizedBox(height: found.hasError ? 0 : 10 + rows * 86);
+        return SizedBox(height: 10 + rows * 86);
       }
-      final books = FoundGroupBooks.inOrder(
-        detail,
-        widget.session.readingOrder,
-      );
+      final books = detail == null
+          ? widget.known
+          : FoundGroupBooks.inOrder(detail, widget.session.readingOrder);
       final shown = books.take(FoundGroupBooks.most).toList();
       final more = books.length > shown.length;
       return Column(
