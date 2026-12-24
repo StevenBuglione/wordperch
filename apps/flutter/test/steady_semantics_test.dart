@@ -34,7 +34,10 @@ void main() {
 
   for (final (name, words) in [
     ('Server name', ['Server name', 'Name', 'Save', 'Cancel']),
-    ('Server update', ['This server', 'Newest', 'Last checked']),
+    (
+      'Updates, up to date',
+      ['Your server is up to date', 'Last checked', 'Update automatically'],
+    ),
   ]) {
     testWidgets('$name opens in light mode with a screen reader on', (
       tester,
@@ -59,6 +62,8 @@ void main() {
           },
           screen: const Size(402, 874),
           appearance: appearance,
+          state: page.state,
+          replies: page.replies,
         );
         again[appearance] = binding.semanticsFinishedAgain - before;
       }

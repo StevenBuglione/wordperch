@@ -73,6 +73,10 @@ final offering = RegExp(
   caseSensitive: false,
 );
 const harmless = {'Only the person who installs it can use it for now.'};
+final aboutTheServerItself = {
+  'Updates, asking first': {words.marketUpdate},
+  'Updates, going back asks first': {words.marketGoBack},
+};
 const absentInStores = {
   'Plugin updates',
   'A plugin',
@@ -367,7 +371,7 @@ void main() {
             opened = false;
           }
           expect(opened, !absentInStores.contains(page.name));
-          await _offersNothing(tour);
+          await _offersNothing(tour, {...?aboutTheServerItself[page.name]});
         });
       });
     }
@@ -441,8 +445,11 @@ Set<String> _found(PhoneTour tour) => {
       label,
 };
 
-Future<void> _offersNothing(PhoneTour tour) async {
-  expect(_found(tour), isEmpty);
+Future<void> _offersNothing(
+  PhoneTour tour, [
+  Set<String> known = const {},
+]) async {
+  expect(_found(tour), known);
   await _expand(tour);
-  expect(_found(tour), isEmpty);
+  expect(_found(tour), known);
 }
