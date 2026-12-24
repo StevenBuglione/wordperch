@@ -6,6 +6,7 @@ import 'package:wordperch_playground/ui/glass_ink.dart';
 import 'package:wordperch_playground/ui/glass_pane.dart';
 import 'package:wordperch_playground/ui/growing_glass.dart';
 import 'package:wordperch_playground/ui/motion.dart';
+import 'package:wordperch_playground/ui/press.dart';
 
 import 'support/phone_tour.dart';
 
@@ -134,6 +135,82 @@ void main() {
       expect(glass(), rectMoreOrLessEquals(place, epsilon: .01));
       expect(find.text('Author'), findsOneWidget);
       await tour.settle();
+    });
+  });
+
+  Finder filters() => find.bySemanticsLabel(RegExp('^More filters'));
+
+  testWidgets('a very fast second tap closes the menu or does nothing', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      await tour.steps(['Library', 'Books']);
+      final place = tester.getCenter(filters().hitTestable().first);
+      await tester.tapAt(place);
+      await tester.pump();
+      await tester.tapAt(place);
+      await tour.settle();
+      expect(find.byType(GrowingGlass), findsOneWidget);
+      await tester.tap(find.text('Title').hitTestable());
+      await tour.settle();
+      expect(find.byType(GrowingGlass), findsNothing);
+
+      await tester.tapAt(place);
+      await tester.pump();
+      await tester.tapAt(const Offset(40, 700));
+      await tour.settle();
+      expect(find.byType(GrowingGlass), findsNothing);
+      await tester.tapAt(place);
+      await tour.settle();
+      expect(find.text('Author').hitTestable(), findsWidgets);
+    });
+  });
+
+  testWidgets('the keyboard reaches the first choice at once', (tester) async {
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      await tour.steps(['Library', 'Books']);
+      await tester.tapAt(tester.getCenter(filters().hitTestable().first));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tour.settle();
+      final focused = FocusManager.instance.primaryFocus!.context!;
+      expect(
+        focused.findAncestorWidgetOfExactType<Press>()!.name,
+        tester
+            .widgetList<Press>(
+              find.descendant(
+                of: find.byType(GrowingGlass),
+                matching: find.byType(Press),
+              ),
+            )
+            .first
+            .name,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tour.settle();
+      expect(find.byType(GrowingGlass), findsNothing);
+    });
+  });
+
+  testWidgets('a screen reader finds every choice in the first frame', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      await tour.steps(['Library', 'Books']);
+      await tester.tapAt(tester.getCenter(filters().hitTestable().first));
+      await tester.pump();
+      List<String> spoken() => [
+        for (final node in tester.semantics.simulatedAccessibilityTraversal())
+          if (node.label.isNotEmpty) node.label,
+      ];
+      final first = spoken();
+      expect(first.where((label) => label == 'Author'), hasLength(1));
+      await tour.settle();
+      expect(spoken(), first);
     });
   });
 

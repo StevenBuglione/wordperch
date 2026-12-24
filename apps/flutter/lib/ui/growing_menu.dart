@@ -136,7 +136,7 @@ class _GrowingMenuState extends State<GrowingMenu> {
     _still = MediaQuery.disableAnimationsOf(context);
     _solid = AccessScope.opaque(context);
     _ratio = MediaQuery.devicePixelRatioOf(context);
-    _filled = _filled || !_moves;
+    _filled = _filled || !_moves || MediaQuery.accessibleNavigationOf(context);
     _copy();
   }
 
