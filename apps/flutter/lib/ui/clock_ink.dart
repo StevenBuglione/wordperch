@@ -34,7 +34,7 @@ class ClockInk extends StatefulWidget {
 
 class _ClockInkState extends State<ClockInk> {
   final sheet = GlobalKey();
-  Color? worn;
+  Color? worn, canvas;
 
   @override
   void initState() {
@@ -53,8 +53,13 @@ class _ClockInkState extends State<ClockInk> {
     final wear = widget.wear;
     final page = sheet.currentContext?.findRenderObject();
     if (wear == null || page is! _RenderSheet || !page.hasSize) return;
-    final color = page.colorAt(page.size.bottomCenter(const Offset(0, -1)));
-    final next = color ?? widget.canvas;
+    final clockHasItsOwnBar = MediaQuery.paddingOf(context).top == 0;
+    final edge = clockHasItsOwnBar
+        ? page.size.topCenter(const Offset(0, 1))
+        : page.size.bottomCenter(const Offset(0, -1));
+    final kept = widget.canvas == canvas ? worn : null;
+    canvas = widget.canvas;
+    final next = page.colorAt(edge) ?? kept ?? widget.canvas;
     if (next == null || next == worn) return;
     worn = next;
     wear(next);
@@ -104,6 +109,14 @@ class _RenderSheet extends RenderRepaintBoundary {
     for (final found
         in painted.findAllAnnotations<Ground>(spot + painted.offset).entries) {
       if (found.annotation case PlainGround(:final color?)) return color;
+    }
+    final touched = BoxHitTestResult();
+    hitTest(touched, position: spot);
+    for (final entry in touched.path) {
+      if (entry.target case final RenderPhysicalModel surface
+          when surface.color.a == 1 && surface.size.width >= size.width) {
+        return surface.color;
+      }
     }
     return null;
   }

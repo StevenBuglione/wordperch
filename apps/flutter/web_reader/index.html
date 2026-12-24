@@ -25,13 +25,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#0a0a0b">
-  <!-- Saved to a Home Screen, the reader draws under the clock and down to the bottom edge. Flutter reads
-       env(safe-area-inset-*) itself, so nothing here pads the page. The status bar style is the only line to change
-       between the page under the clock (black-translucent) and a bar in the page's colour (default). iOS keeps the
-       style an icon was added with. -->
+  <!-- Saved to a Home Screen, the reader reaches the bottom edge, and iOS keeps a bar behind the clock in the page's
+       colour. Drawing under the clock (black-translucent) loses the same height at the bottom instead. Flutter reads
+       env(safe-area-inset-*) itself, so nothing here pads the page. -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="WordPerch">
   <title>WordPerch</title>
   <link rel="icon" type="image/png" sizes="16x16" href="brand/tab-16.png">

@@ -53,18 +53,27 @@ void main() {
     tester,
   ) async {
     const canvas = Color(0xff151518), paper = Color(0xfff4f1ea);
+    const black = Color(0xff000000), sheet = Color(0xff1c1c1f);
     final worn = <Color>[];
-    Future<void> show(Widget page) => tester.pumpWidget(
-      Directionality(
-        textDirection: TextDirection.ltr,
-        child: ClockInk(
-          resting: Brightness.light,
-          show: (_) {},
-          canvas: canvas,
-          wear: worn.add,
-          child: page,
-        ),
-      ),
+    Future<void> show(Widget page, {double clock = 0, Color around = canvas}) =>
+        tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: MediaQuery(
+              data: MediaQueryData(padding: EdgeInsets.only(top: clock)),
+              child: ClockInk(
+                resting: Brightness.light,
+                show: (_) {},
+                canvas: around,
+                wear: worn.add,
+                child: page,
+              ),
+            ),
+          ),
+        );
+    Widget surface(Color color) => PhysicalModel(
+      color: color,
+      child: const SizedBox.expand(child: ColoredBox(color: Color(0x00000000))),
     );
     await show(const SizedBox.expand());
     expect(worn, [canvas]);
@@ -72,7 +81,21 @@ void main() {
     expect(worn, [canvas, paper]);
     await tester.pump();
     expect(worn, [canvas, paper]);
+    await show(surface(black));
+    expect(worn.last, black);
     await show(const SizedBox.expand());
-    expect(worn, [canvas, paper, canvas]);
+    expect(worn.last, black);
+    await show(const SizedBox.expand(), around: paper);
+    expect(worn.last, paper);
+    final halves = Column(
+      children: [
+        Expanded(child: surface(black)),
+        Expanded(child: surface(sheet)),
+      ],
+    );
+    await show(halves);
+    expect(worn.last, black);
+    await show(halves, clock: 62);
+    expect(worn.last, sheet);
   });
 }
