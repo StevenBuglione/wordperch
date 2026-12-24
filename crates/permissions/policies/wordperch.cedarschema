@@ -1,0 +1,60 @@
+namespace WordPerch {
+  entity Role in [Role];
+
+  entity Person in [Role] = {
+    download: Bool,
+    upload: Bool,
+    details: Bool,
+    ai: Bool,
+    everyLibrary: Bool,
+    libraries: Set<Library>,
+  };
+
+  entity Program;
+
+  entity Library;
+
+  entity Server;
+
+  type Request = {
+    through: String,
+    confirmed: Bool,
+    serverCode: Bool,
+    scope: String,
+    scopes: Set<String>,
+  };
+
+  action Reading;
+  action Own;
+  action Administration;
+
+  action ReadLibrary in [Reading] appliesTo {
+    principal: [Person, Program],
+    resource: [Server, Library],
+    context: Request,
+  };
+
+  action ReadOwn, ChangeOwn, ManageAccount in [Reading, Own] appliesTo {
+    principal: [Person, Program],
+    resource: [Server, Person],
+    context: Request,
+  };
+
+  action UsePlugins, Download, Upload, EditDetails, UseAi in [Reading] appliesTo {
+    principal: [Person, Program],
+    resource: [Server],
+    context: Request,
+  };
+
+  action OpenAdministration appliesTo {
+    principal: [Person, Program],
+    resource: [Server],
+    context: Request,
+  };
+
+  action ManagePeople, ManageLibraries, ManageServer in [Administration] appliesTo {
+    principal: [Person, Program],
+    resource: [Server],
+    context: Request,
+  };
+}

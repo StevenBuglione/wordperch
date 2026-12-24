@@ -29,10 +29,11 @@ fn said(made: Appointment, now: i64) -> Result<String, String> {
         Appointment::UnknownReader(name) => format!("No active reader is called {name}."),
         Appointment::NoOwner => "This installation has no owner. Use admin claim.".to_owned(),
         Appointment::NoReader => {
-            "Nobody reads here yet. Sign in to the WordPerch app on a phone, then run this again.".to_owned()
+            "Nobody reads here yet. Open the WordPerch app on a phone and set up this server there.".to_owned()
         }
         Appointment::NoPhone(reader) => format!(
-            "{reader} isn't signed in on a phone. Open the WordPerch app on the phone and sign in, then run this again."
+            "{reader} isn't signed in on a phone. Use admin recover, then enter the code on the app's sign-in page. It \
+             opens your server, where you can make a one-time code that lets {reader} in."
         ),
         Appointment::AlreadyAdmin(reader) => format!(
             "{reader} is already the admin. Open Settings, then Your server, in the WordPerch app. If no phone can open \

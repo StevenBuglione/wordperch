@@ -377,7 +377,7 @@ async fn packages_reaching_beyond_the_plugin_api_are_refused() {
     );
     production.host.approve("fixture.probe", &[]).await.unwrap();
     let running = production.host.plugin("fixture.probe").unwrap();
-    let pong = get(&running, &Caller::Owner, "ping/{name}", &[("name", "wren")], &[])
+    let pong = get(&running, &Caller::ServerCode, "ping/{name}", &[("name", "wren")], &[])
         .await
         .unwrap();
     assert_eq!(pong, r#"200 {"pong":"wren","caller":"owner","at":1766000000}"#);

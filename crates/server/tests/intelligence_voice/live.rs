@@ -1,8 +1,9 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use wordperch_intelligence::voice::session::Limits;
+use wordperch_intelligence::voice::session::{Limits, Lost, Reading};
 use wordperch_intelligence::voice::{Incoming, Outgoing};
 use wordperch_testkit::voice::{KEY, VoiceServer};
 use wordperch_voice_api::checks::{ENDLESS, WORDS, speech};
@@ -10,7 +11,7 @@ use wordperch_voice_api::{Abilities, About, Opened, Pending, Refusal, VoiceAgent
 
 use crate::agents::endpoint;
 use crate::sessions::until;
-use crate::world::{Device, World, base64, world};
+use crate::world::{Device, World, base64, unmoved, world};
 
 const QUIET: Duration = Duration::from_millis(300);
 const NONE: [&Value; 0] = [];
@@ -273,6 +274,7 @@ async fn silence_with_an_open_microphone_ends_the_conversation() {
         max: 60,
         idle: 2,
         listen: 1,
+        recheck: 10,
     };
     let mut device = began(world.live_with(endpoint(&server, Some(KEY)).await, limits)).await;
     device.say(json!({"type": "listen"})).await;
@@ -298,6 +300,27 @@ async fn words_the_voice_never_took_as_a_turn_are_said_to_be_missed() {
     assert_eq!(until(&mut device, "missed").await, [json!({"type": "missed"})]);
     say(&device, WORDS).await;
     let frames = until(&mut device, "answer").await;
+    assert!(of(&frames, "missed").is_empty(), "{frames:?}");
+}
+
+#[tokio::test]
+async fn a_reader_who_lost_the_use_of_ai_in_the_call_is_told_that_and_not_that_words_were_missed() {
+    let world = world().await;
+    let server = VoiceServer::realtime().await.unwrap();
+    let allowed = Arc::new(AtomicBool::new(true));
+    let held = Arc::clone(&allowed);
+    let reading = Reading {
+        lost: Arc::new(move || (!held.load(Ordering::SeqCst)).then_some(Lost::Ai)),
+        ..unmoved()
+    };
+    let mut device = began(world.live_reading(endpoint(&server, Some(KEY)).await, reading)).await;
+    device.say(json!({"type": "listen"})).await;
+    let hum: Vec<u8> = 4_000_i16.to_le_bytes().repeat(24_000);
+    device.to.send(Incoming::Binary(hum)).await.unwrap();
+    tokio::time::sleep(Duration::from_secs(7)).await;
+    allowed.store(false, Ordering::SeqCst);
+    let frames = until(&mut device, "dropped").await;
+    assert_eq!(frames.last().unwrap()["code"], "permission_denied");
     assert!(of(&frames, "missed").is_empty(), "{frames:?}");
 }
 

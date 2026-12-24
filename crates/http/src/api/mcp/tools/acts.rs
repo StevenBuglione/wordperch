@@ -9,7 +9,7 @@ use wordperch_mcp_api::turn::TurnGrant;
 
 use super::super::super::Api;
 use super::super::super::book::with_book_titled;
-use super::super::super::catalog::scheduled;
+use super::super::super::catalog::for_agent;
 use super::turn::Answer;
 use super::{Fail, failure};
 use crate::Services;
@@ -70,7 +70,7 @@ pub(super) fn command(name: &str, args: &Arguments<'_>) -> Result<Option<Command
     }))
 }
 
-fn own_words(message: &Message) -> String {
+pub(super) fn own_words(message: &Message) -> String {
     let texts = message.parts.iter().filter_map(|part| {
         if let Part::Text { text } = part {
             Some(text.as_str())
@@ -81,7 +81,7 @@ fn own_words(message: &Message) -> String {
     texts.collect::<Vec<_>>().join("\n")
 }
 
-async fn typed<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> Result<Typed, Fail> {
+pub(super) async fn messages<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> Result<Vec<Message>, Fail> {
     let thread = grant.thread.clone().ok_or_else(|| failure("no_thread_in_turn"))?;
     let (reader, threads) = (grant.reader.clone(), api.threads()?);
     let page = api
@@ -92,7 +92,12 @@ async fn typed<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> Result<Type
             })
         })
         .await?;
-    let newest = page.messages.iter().rev().find(|message| message.role == Role::Reader);
+    Ok(page.messages)
+}
+
+async fn typed<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> Result<Typed, Fail> {
+    let messages = messages(api, grant).await?;
+    let newest = messages.iter().rev().find(|message| message.role == Role::Reader);
     let own = newest.filter(|message| message.id == grant.turn);
     let message = own.ok_or_else(|| failure("voice_action_not_asked"))?;
     Ok(Typed {
@@ -125,7 +130,7 @@ pub(super) async fn act<S: Services>(
     plays: bool,
 ) -> Result<Answer, Fail> {
     let turn = api.floor.turn(&grant.reader, book);
-    let reader = scheduled(api, &grant.reader).await?;
+    let reader = for_agent(api, &grant.reader).await?;
     with_book_titled(api, &reader, book).await?;
     let turn = turn.ok_or_else(|| failure("voice_reader_not_here"))?;
     let source = if grant.spoken {

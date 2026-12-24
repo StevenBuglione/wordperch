@@ -39,6 +39,7 @@ pub struct Limits {
     pub max: i64,
     pub idle: i64,
     pub listen: i64,
+    pub recheck: i64,
 }
 
 impl Default for Limits {
@@ -47,6 +48,29 @@ impl Default for Limits {
             max: 15 * 60,
             idle: 3 * 60,
             listen: 30,
+            recheck: 10,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lost {
+    SignIn,
+    Ai,
+}
+
+impl Lost {
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::SignIn => "sign_in_required",
+            Self::Ai => "permission_denied",
+        }
+    }
+
+    pub const fn words(self) -> &'static str {
+        match self {
+            Self::SignIn => super::SIGN_IN,
+            Self::Ai => super::AI_OFF,
         }
     }
 }
@@ -57,7 +81,7 @@ pub struct Reading {
     pub offset: i32,
     pub until: Option<i32>,
     pub tracked: bool,
-    pub signed_in: std::sync::Arc<dyn Fn() -> bool + Send + Sync>,
+    pub lost: std::sync::Arc<dyn Fn() -> Option<Lost> + Send + Sync>,
 }
 
 impl std::fmt::Debug for Reading {
@@ -126,6 +150,7 @@ pub struct Talk<D: Db, I: Hosts<D>> {
     pub numbered: bool,
     pub reading: Reading,
     pub live: bool,
+    pub pages: super::Pages,
     pub limits: Limits,
 }
 

@@ -45,7 +45,10 @@ pub fn normalize(value: &Value, key: Option<&str>, ids: &mut Ids) -> Value {
         Value::String(text) => Value::String(normalize_text(text, ids)),
         Value::Array(items) => Value::Array(items.iter().map(|v| normalize(v, None, ids)).collect()),
         Value::Object(map) => {
-            let timed = map.get("name").and_then(Value::as_str).is_some_and(is_time_name);
+            let timed = map
+                .get("name")
+                .and_then(Value::as_str)
+                .is_some_and(|name| is_time_name(name) || name.starts_with("inbox.seenAt:"));
             let mut out = Map::new();
             let server_info = key == Some("serverInfo");
             let overview = map.contains_key("uptimeSeconds") && map.contains_key("health");

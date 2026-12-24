@@ -16,8 +16,7 @@ use wordperch_store::{Error, now};
 use wordperch_telemetry_api::{Collector, Erase, Problem, Records as _, Settings as _};
 
 use super::super::Api;
-use super::super::account::{Call, Stop, no_content, ok, owner_session};
-use super::super::backups::signed_in_owner;
+use super::super::account::{Call, Stop, no_content, ok, sent_from_here};
 use super::super::support::error;
 use super::{keep, packed, unreadable};
 use crate::Services;
@@ -116,13 +115,11 @@ async fn told<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     Ok(ok(&shown))
 }
 
-pub(super) async fn shown<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    owner_session(api, parts).await?;
+pub(super) async fn shown<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     told(api).await
 }
 
-pub(super) async fn problem<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: i64) -> Result<Response, Stop> {
-    owner_session(api, parts).await?;
+pub(super) async fn problem<S: Services>(api: &Arc<Api<S>>, id: i64) -> Result<Response, Stop> {
     keep::collect(api, false).await?;
     let handle = Arc::clone(api);
     let shown = api
@@ -161,7 +158,7 @@ pub(super) async fn problem<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: i
 }
 
 pub(super) async fn delete<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    signed_in_owner(api, parts).await?;
+    sent_from_here(api, parts)?;
     let handle = Arc::clone(api);
     api.db(move |_| {
         let records = handle.records()?;
@@ -171,8 +168,7 @@ pub(super) async fn delete<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Res
     Ok(no_content())
 }
 
-pub(super) async fn file<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    owner_session(api, parts).await?;
+pub(super) async fn file<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     keep::collect(api, false).await?;
     let handle = Arc::clone(api);
     let bytes = api.db(move |_| packed(&*handle.records()?, None, None)).await?;
@@ -197,7 +193,7 @@ fn unusable(address: &str) -> &'static str {
 }
 
 pub(super) async fn collect<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    signed_in_owner(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     let input: t::TelemetryCollectorInput = call.json(8_000, "invalid_collector").await?;
     let key = input.key.as_deref().map(str::trim).filter(|key| !key.is_empty());
     let entered = Entered {
@@ -240,7 +236,7 @@ pub(super) async fn collect<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> 
 }
 
 pub(super) async fn stop<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    signed_in_owner(api, parts).await?;
+    sent_from_here(api, parts)?;
     api.db(|store| store.write(|tx| Ok::<_, Error>(S::Telemetry::drop_collector(tx).map(drop)?)))
         .await?;
     keep::refresh(api).await?;

@@ -1,0 +1,50 @@
+# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub struct Restored { pub added : i32 , pub already_here : i32 , }
+# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Search { pub q : Option < String > , pub book : Option < String > , pub kind : Option < String > , pub before : Option < String > , }
+# [derive (Debug , Clone , PartialEq , Eq)] pub struct Markdown { pub title : String , pub file : String , pub text : String , }
+const CHANGED: & str
+const PAGE_LINK: & str
+contract::# [derive (Debug , Clone , Copy)] pub struct NoBooks ;
+contract::fn a_block_edited_since_is_refused_and_another_is_not < D : Db , T : Notebook < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug ,
+contract::fn a_page_is_made_read_changed_searched_and_deleted < D : Db , T : Notebook < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug ,
+contract::fn a_reader_never_sees_another_readers_page < D : Db , T : Notebook < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug ,
+contract::fn an_undo_keeps_what_came_later < D : Db , T : Notebook < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug ,
+contract::fn tidying_never_touches_the_readers_words < D : Db , T : Notebook < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug ,
+contract::impl < D : Db >NoBooks : Ports < D >
+contract::impl < D : Db >NoBooks::fn asked (_ : & D :: Conn , _ : & str , _ : & str , _ : Option < & Place >) -> Result < Vec < Asked > , D :: Failure >
+contract::impl < D : Db >NoBooks::fn carried (_ : & D :: Conn , _ : & Place , _ : & str) -> Result < Option < Spot > , D :: Failure >
+contract::impl < D : Db >NoBooks::fn here (_ : & D :: Conn , _ : & str , _ : & str) -> Result < Option < Place > , D :: Failure >
+contract::impl < D : Db >NoBooks::fn noted_books (_ : & D :: Conn , _ : & str) -> Result < Vec < NotedBook > , D :: Failure >
+contract::impl < D : Db >NoBooks::fn notes (_ : & D :: Conn , _ : & str , _ : & str) -> Result < Vec < Note > , D :: Failure >
+contract::impl < D : Db >NoBooks::fn passed (_ : & D :: Conn , _ : & Place , ends : & [(String , i32)]) -> Result < Vec < bool > , D :: Failure >
+contract::impl < D : Db >NoBooks::fn private (_ : & D :: Conn , _ : & str , _ : & str) -> Result < bool , D :: Failure >
+contract::impl < D : Db >NoBooks::fn reading (_ : & D :: Conn , _ : & str , _ : & str , _ : & [& str]) -> Result < Reading , D :: Failure >
+contract::impl < D : Db >NoBooks::fn title (_ : & D :: Conn , book : & str) -> Result < String , D :: Failure >
+contract::impl < D : Db >NoBooks::fn work (_ : & D :: Conn , book : & str) -> Result < String , D :: Failure >
+macro notebook_contract
+pub use change :: { Applied , Draft , Edits , NewPage , Operation , Outcome , PageEdit , Place , Step } ;
+pub use ports :: { Asked , NotedBook , Ports , Spot } ;
+pub use tidy :: { Asking , Excerpt , KnownBlock , KnownPage , OpenQuestion , Packet , Passage , Reading , StorySoFar , Tidied , Tidying , } ;
+pub use writing :: { Beside , Line , LineKind , Tweak , Wish , Writing } ;
+trait Notebook< D : Db >
+trait Notebook< D : Db >::fn answer (db : & D :: Conn , reader : & str , applied : & Applied) -> Result < NotePageChanged , D :: Failure >
+trait Notebook< D : Db >::fn apply < P : Ports < D > > (db : & D :: Conn , reader : & str , edits : & Edits , now : i64) -> Result < Outcome , D :: Failure >
+trait Notebook< D : Db >::fn asking (packet : & Packet) -> Asking
+trait Notebook< D : Db >::fn drafted < P : Ports < D > > (db : & D :: Conn , reader : & str , writing : & Writing) -> Result < Edits , D :: Failure >
+trait Notebook< D : Db >::fn export < P : Ports < D > > (db : & D :: Conn , reader : & str , book : Option < & str >) -> Result < Value , D :: Failure >
+trait Notebook< D : Db >::fn exported_markdown < P : Ports < D > > (db : & D :: Conn , reader : & str , book : Option < & str > ,) -> Result < Vec < Markdown > , D :: Failure >
+trait Notebook< D : Db >::fn forget_tidied < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , now : i64 ,) -> Result < Vec < (String , i64) > , D :: Failure >
+trait Notebook< D : Db >::fn history (db : & D :: Conn , reader : & str , page : & str , before : Option < i64 >) -> Result < NotePageHistory , D :: Failure >
+trait Notebook< D : Db >::fn home < P : Ports < D > > (db : & D :: Conn , reader : & str , now : i64) -> Result < NotebookHome , D :: Failure >
+trait Notebook< D : Db >::fn journal < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , before : Option < & str > ,) -> Result < BookJournal , D :: Failure >
+trait Notebook< D : Db >::fn judged (packet : & Packet , answer : & Value) -> Result < Option < Tidying > , & 'static str >
+trait Notebook< D : Db >::fn last_written (db : & D :: Conn , reader : & str , page : Option < & str > , since : i64) -> Result < Option < String > , D :: Failure >
+trait Notebook< D : Db >::fn markdown < P : Ports < D > > (db : & D :: Conn , reader : & str , page : & str) -> Result < Markdown , D :: Failure >
+trait Notebook< D : Db >::fn new_scraps < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , now : i64) -> Result < Vec < NoteScrap > , D :: Failure >
+trait Notebook< D : Db >::fn packet < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , now : i64) -> Result < Option < Packet > , D :: Failure >
+trait Notebook< D : Db >::fn page (db : & D :: Conn , reader : & str , page : & str) -> Result < NotePage , D :: Failure >
+trait Notebook< D : Db >::fn pages < P : Ports < D > > (db : & D :: Conn , reader : & str , search : & Search) -> Result < NotePages , D :: Failure >
+trait Notebook< D : Db >::fn readable < P : Ports < D > > (db : & D :: Conn , reader : & str , page : & str) -> Result < NotePage , D :: Failure >
+trait Notebook< D : Db >::fn restore (db : & D :: Conn , reader : & str , exported : & Value) -> Result < Restored , D :: Failure >
+trait Notebook< D : Db >::fn scraps < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str) -> Result < Vec < NoteScrap > , D :: Failure >
+trait Notebook< D : Db >::fn tidy < P : Ports < D > > (db : & D :: Conn , reader : & str , packet : & Packet , tidying : & Tidying , now : i64 ,) -> Result < Tidied , D :: Failure >
+trait Notebook< D : Db >::fn undo (db : & D :: Conn , reader : & str , change : & str , now : i64) -> Result < NotePageUndone , D :: Failure >

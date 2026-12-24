@@ -1,6 +1,4 @@
-use super::{
-    Api, Arc, Call, Deserialize, Error, Method, Response, Services, StatusCode, Stop, ok, owner, source_owner,
-};
+use super::{Api, Arc, Call, Deserialize, Error, Method, Response, Services, StatusCode, Stop, ok, sent_from_here};
 use crate::api::support::{error, query};
 use serde::Serialize;
 use wordperch_folders_api::{Correction, Folders as _, Job, UPLOAD_LIMIT};
@@ -82,9 +80,8 @@ struct Done {
 pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, call: &mut Call, action: Action) -> Result<Response, Stop> {
     let root = api.config.state.join("library-files");
     if call.parts.method == Method::GET {
-        owner(api, &call.parts).await?;
     } else {
-        source_owner(api, &call.parts).await?;
+        sent_from_here(api, &call.parts)?;
     }
     match action {
         Action::Discover => Ok(ok(&api

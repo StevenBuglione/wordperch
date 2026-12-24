@@ -7,6 +7,7 @@ use super::{
 use crate::preferences;
 use crate::tasks::model::TaskKind;
 use crate::tasks::problems::BUDGET;
+use wordperch_intelligence_api::assistant::models::TIDY;
 
 pub(super) fn stopped_by<C: crate::Config>(db: &Connection, reader: &str, now: i64) -> Result<Option<&'static str>> {
     let limits = <C::Permissions as wordperch_accounts_api::permissions::Permissions<wordperch_store::Sqlite>>::read(
@@ -321,6 +322,7 @@ pub fn kind(task: &str, compares: bool) -> TaskKind {
         "xray" => TaskKind::Describe,
         "study_prompt" => TaskKind::StudyPrompt,
         "chapter_summary" => TaskKind::PrepareBooks,
+        TIDY => TaskKind::Tidy,
         _ => TaskKind::Other,
     }
 }
@@ -338,6 +340,7 @@ pub const fn title(kind: TaskKind) -> &'static str {
         TaskKind::PrepareBooks => "Chapter summaries",
         TaskKind::HomeEdition => "Home edition",
         TaskKind::StudyPrompt => "Study question",
+        TaskKind::Tidy => "Tidy notes",
         TaskKind::Preview => "Preview",
         TaskKind::Other => "AI task",
     }

@@ -216,6 +216,16 @@ class NotebookPageState extends State<NotebookPage> {
     select(found, expected: saved);
   }
 
+  Future<void> show(String id) async {
+    search.clear();
+    index.query('');
+    index.narrow(NoteFilter.all, null);
+    if (!index.catalog.byId.containsKey(id)) await index.load(all: true);
+    if (!mounted) return;
+    final found = index.catalog.byId[id]?.note;
+    if (found != null) select(found);
+  }
+
   void select(Json item, {SavedTarget? expected}) {
     if (!mounted) return;
     FocusManager.instance.primaryFocus?.unfocus();

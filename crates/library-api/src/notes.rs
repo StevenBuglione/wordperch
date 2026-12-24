@@ -26,6 +26,13 @@ pub struct Note {
     pub author: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Noted {
+    pub book: String,
+    pub notes: i64,
+    pub updated_at: i64,
+}
+
 pub const fn first_revision() -> i32 {
     1
 }
@@ -133,6 +140,7 @@ pub struct Review {
 
 pub trait Notes<D: Db> {
     fn one(db: &D::Conn, principal: &str, id: &str) -> Result<Option<(Note, String)>, D::Error>;
+    fn noted_books(db: &D::Conn, principal: &str) -> Result<Vec<Noted>, D::Error>;
     fn for_book(db: &D::Conn, principal: &str, book: &str) -> Result<Vec<Note>, D::Error>;
     fn change(
         db: &D::Conn,

@@ -3,11 +3,13 @@ use std::ops::Deref;
 
 use wordperch_core::db::Db;
 
-use super::{NOW, OTHER, READER, held, refused, some};
+use super::{NOW, OTHER, READER, held, owner_session, reader_session, refused, some};
 use crate::admin_trust::{AdminTrust, ApprovalState};
 use crate::devices::{Agent, Devices, Kind, Session};
-use crate::oidc_sign_in::OidcSignIn;
+use crate::outside::OutsideIdentity;
+use crate::owner::Owner;
 use crate::passkeys::Confirmed;
+use wordperch_permissions_api::Role;
 
 const PHONE: Agent<'_> = Agent {
     kind: Some("phone"),
@@ -19,9 +21,9 @@ fn signed_in<D, A>(tx: &D::Tx<'_>, reader: &str) -> Result<(String, String), Str
 where
     D: Db,
     D::Failure: Debug,
-    A: Devices<D> + OidcSignIn<D>,
+    A: Devices<D> + OutsideIdentity<D>,
 {
-    let token = held("session", <A as OidcSignIn<D>>::reader_session(tx, reader, NOW))?;
+    let token = reader_session::<D, A>(tx, reader)?;
     let described = <A as Devices<D>>::describe(PHONE);
     let arrival = some(
         "arrival",
@@ -49,7 +51,7 @@ where
     D: Db,
     D::Tx<'c>: Deref<Target = D::Conn>,
     D::Failure: Debug,
-    A: Devices<D> + OidcSignIn<D>,
+    A: Devices<D> + OutsideIdentity<D>,
 {
     let db: &D::Conn = tx;
     let (token, id) = signed_in::<D, A>(tx, READER)?;
@@ -102,7 +104,7 @@ where
     D: Db,
     D::Tx<'c>: Deref<Target = D::Conn>,
     D::Failure: Debug,
-    A: AdminTrust<D> + Devices<D> + OidcSignIn<D>,
+    A: AdminTrust<D> + Devices<D> + OutsideIdentity<D> + Owner<D>,
 {
     let db: &D::Conn = tx;
     let (first, device) = signed_in::<D, A>(tx, READER)?;
@@ -112,10 +114,7 @@ where
         <A as AdminTrust<D>>::link(tx, None, Some(&first), &ada, true, NOW),
         "owner_required",
     )?;
-    let owner = some(
-        "owner session",
-        held("owner session", <A as OidcSignIn<D>>::owner_session(tx, NOW))?,
-    )?;
+    let owner = owner_session::<D, A>(tx)?;
     held(
         "link",
         <A as AdminTrust<D>>::link(tx, Some(&owner), Some(&first), &ada, true, NOW),
@@ -162,8 +161,25 @@ where
         <A as AdminTrust<D>>::finish(tx, Some(&second), &asked.id, true, NOW),
         "admin_approval_waiting",
     )?;
-    held("unlink", <A as AdminTrust<D>>::unlink(tx, NOW))?;
-    assert_eq!(held("trusted", <A as AdminTrust<D>>::trusted(db, None, NOW))?, []);
+    refused(
+        "the only admin becoming a reader",
+        <A as AdminTrust<D>>::step_down(tx, Some(&first), false, NOW),
+        "last_admin",
+    )?;
+    held(
+        "another admin",
+        <A as AdminTrust<D>>::change_role(tx, OTHER, Role::Admin, NOW),
+    )?;
+    held(
+        "step down",
+        <A as AdminTrust<D>>::step_down(tx, Some(&first), false, NOW),
+    )?;
+    assert_eq!(held("admins", <A as AdminTrust<D>>::linked_accounts(db))?, [OTHER]);
+    refused(
+        "a reader's trusted devices",
+        <A as AdminTrust<D>>::trusted(db, Some(&first), NOW),
+        "permission_denied",
+    )?;
     assert!(!held("access", <A as AdminTrust<D>>::access(db, Some(&first), NOW))?.linked);
     Ok(())
 }

@@ -1,5 +1,17 @@
 use super::*;
 
+fn library(store: &Store) {
+    store
+        .write(|tx| {
+            tx.execute_batch(
+                "INSERT INTO library_connection(id, generation, base_url) VALUES('c1', 1, 'http://kavita.test');
+                 INSERT INTO library_active_source VALUES(1, 'c1');",
+            )?;
+            Ok::<_, wordperch_accounts::Error>(())
+        })
+        .unwrap();
+}
+
 #[test]
 fn a_first_start_offers_one_code_and_keeps_one_the_owner_already_made() {
     use wordperch_accounts::owner::{CODE_ATTEMPTS, CODE_SECONDS, FirstStart};

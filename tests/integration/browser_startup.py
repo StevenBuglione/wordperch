@@ -7,9 +7,12 @@ import argparse
 from base64 import b64encode
 from pathlib import Path
 import os
+import sys
+import time
 from urllib.parse import urlsplit
 
-from playwright.sync_api import sync_playwright
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from browser import sync_playwright  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "apps/flutter/build/reader"
@@ -25,11 +28,11 @@ API = {
 }
 
 
-def assert_painted(page):
+def contrast(page):
     # A working canvas, loaded fonts and accessible labels can all coexist
     # with an entirely white frame on WebKit. Inspect the composited result.
     png = b64encode(page.screenshot(scale="css")).decode("ascii")
-    contrast = page.evaluate("""async png => {
+    return page.evaluate("""async png => {
         const image = new Image()
         image.src = "data:image/png;base64," + png
         await image.decode()
@@ -44,7 +47,13 @@ def assert_painted(page):
         }
         return high - low
     }""", png)
-    assert contrast > 60, f"Reader has no visible content (contrast range {contrast})"
+
+
+def assert_painted(page):
+    # The sign-in page opens with pale gold on white. Its dark text comes last, and a blank page never gets there.
+    deadline = time.monotonic() + 9
+    while (seen := contrast(page)) <= 60:
+        assert time.monotonic() < deadline, f"Reader has no visible content (contrast range {seen})"
 
 
 def run(browser, web, phone, mode):
@@ -132,7 +141,6 @@ def check_flutter(page, scripts, mode):
     else:
         placeholder.evaluate("node => node.click()")
     page.get_by_role("button", name="Sign in", exact=True).first.wait_for()
-    page.wait_for_timeout(450)
     assert_painted(page)
     # Never cover an active reading session with the startup guard.
     page.evaluate("document.body.dispatchEvent(new Event('webglcontextlost'))")

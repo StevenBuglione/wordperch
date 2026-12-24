@@ -1,5 +1,6 @@
 use super::{reader_with_session, signed_in_owner, store};
-use wordperch_accounts::{Error, local, oidc_sign_in, owner_readers, reader, upstream};
+use wordperch_accounts::outside::{self, Linking, Opening};
+use wordperch_accounts::{Error, local, owner_readers, reader, upstream};
 use wordperch_accounts_api::local::Enrollment;
 use wordperch_store::Store;
 
@@ -10,7 +11,7 @@ const TOKEN: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
 fn invitation(store: &Store, owner: &str, username: &str, reader: Option<&str>) -> String {
     store
-        .write(|tx| local::invite(tx, Some(owner), username, reader, NOW))
+        .write(|tx| local::invite(tx, Some(owner), Some(username), reader, NOW))
         .unwrap()
         .code
 }
@@ -75,8 +76,6 @@ fn two_readers_without_a_source_can_recover_and_revoke_independently() {
     store.write(|tx| local::revoke(tx, &fresh, NOW + 4)).unwrap();
     assert_eq!(id(&store, &fresh), None);
     assert_eq!(id(&store, &second.token), Some(b));
-    let oidc = store.write(|tx| oidc_sign_in::reader_session(tx, &a, NOW + 5)).unwrap();
-    assert_eq!(id(&store, &oidc), Some(a));
 }
 
 #[test]
@@ -84,7 +83,7 @@ fn invitations_require_owner_are_named_expiring_and_cannot_be_replayed() {
     let (_dir, store) = store();
     let admin = signed_in_owner(&store, NOW);
     assert!(matches!(
-        store.write(|tx| local::invite(tx, None, "Ada", None, NOW)),
+        store.write(|tx| local::invite(tx, None, Some("Ada"), None, NOW)),
         Err(Error::Failure("owner_required"))
     ));
     let code = invitation(&store, &admin, "Ada", None);
@@ -99,7 +98,7 @@ fn invitations_require_owner_are_named_expiring_and_cannot_be_replayed() {
     assert!(local::enroll(&store, request("Ada", &code, None), NOW).is_err());
     assert!(
         store
-            .write(|tx| local::invite(tx, Some(&admin), "ada", None, NOW))
+            .write(|tx| local::invite(tx, Some(&admin), Some("ada"), None, NOW))
             .is_err()
     );
     store
@@ -114,31 +113,6 @@ fn invitations_require_owner_are_named_expiring_and_cannot_be_replayed() {
             Ok(())
         })
         .unwrap();
-}
-
-#[test]
-fn migration_requires_the_target_session_and_keeps_reader_id_after_provider_loss() {
-    let (_dir, store) = store();
-    let admin = signed_in_owner(&store, NOW);
-    reader_with_session(&store, TOKEN, NOW + 900);
-    let code = invitation(&store, &admin, "alice", Some("r1"));
-    let other = invitation(&store, &admin, "bob", None);
-    let other = local::enroll(&store, request("bob", &other, None), NOW).unwrap();
-    assert!(local::enroll(&store, request("alice", &code, None), NOW).is_err());
-    assert!(local::enroll(&store, request("alice", &code, Some(&other.token)), NOW).is_err());
-    let enrolled = local::enroll(&store, request("alice", &code, Some(TOKEN)), NOW).unwrap();
-    assert_eq!(id(&store, &enrolled.token), id(&store, TOKEN));
-    let linked = store.read(|db| upstream::scheduled(db, "r1", "c1")).unwrap();
-    store.write(|tx| upstream::key_rejected(tx, &linked, NOW + 1)).unwrap();
-    assert!(id(&store, TOKEN).is_none());
-    assert_eq!(id(&store, &enrolled.token).as_deref(), Some("r1"));
-    assert!(
-        store
-            .read(|db| reader::grant(db, Some(&enrolled.token), "c1", NOW + 1))
-            .is_err()
-    );
-    let token = local::login(&store, "alice", PHRASE, NOW + 2).unwrap();
-    assert_eq!(id(&store, &token).as_deref(), Some("r1"));
 }
 
 #[test]
@@ -253,24 +227,13 @@ fn connecting_a_library_grants_only_books_and_cannot_be_used_to_take_over_a_read
             )
         })
     };
-    assert!(connect("7", "original", NOW).is_err());
+    assert!(matches!(
+        connect("7", "original", NOW),
+        Err(Error::Failure("library_account_in_use"))
+    ));
     connect("8", "original", NOW).unwrap();
     let access = || reader::signed_in(&store, Some(&account.token), false, NOW + 10);
     assert_eq!(access().unwrap().id, local_id);
-    let identity = kavita::Account {
-        id: "8",
-        name: "Library alias",
-        created: "original",
-    };
-    let admission = kavita::Admission {
-        invitation: None,
-        owner: false,
-        open: true,
-    };
-    assert!(matches!(
-        store.write(|tx| kavita::sign_in(tx, &aead, "synthetic-reader", &identity, admission, NOW + 1)),
-        Err(Error::Failure("reader_admission_closed"))
-    ));
     let handle = store
         .read(|db| vault::statuses(db, &local_id, NOW + 1))
         .unwrap()
@@ -290,7 +253,7 @@ fn connecting_a_library_grants_only_books_and_cannot_be_used_to_take_over_a_read
 }
 
 #[test]
-fn local_oidc_requires_an_explicit_link_even_with_a_known_email() {
+fn an_outside_identity_opens_nothing_until_its_account_links_it() {
     let (_dir, store) = store();
     let admin = signed_in_owner(&store, NOW);
     let invite = invitation(&store, &admin, "Rin", None);
@@ -299,7 +262,6 @@ fn local_oidc_requires_an_explicit_link_even_with_a_known_email() {
     let mut identity = wordperch_accounts_api::oidc::Identity {
         issuer: "https://identity.example.test".into(),
         subject: "reader-one".into(),
-        email: Some("rin@example.test".into()),
         role: Some("reader"),
         sid: None,
         refresh_token: None,
@@ -307,23 +269,38 @@ fn local_oidc_requires_an_explicit_link_even_with_a_known_email() {
     };
     store
         .write(|tx| -> wordperch_store::Result<()> {
-            assert!(owner_readers::set_sign_in_email(
-                tx,
-                &principal,
-                identity.email.as_deref(),
-                NOW
-            )?);
-            assert!(oidc_sign_in::reader_for(tx, &identity, "reader", NOW)?.is_none());
-            assert!(oidc_sign_in::link(tx, &principal, &identity, "reader", NOW)?);
-            assert_eq!(oidc_sign_in::reader_for(tx, &identity, "reader", NOW)?, Some(principal));
+            tx.execute(
+                "INSERT INTO reader_sign_in_email VALUES(?,'rin@example.test',?)",
+                rusqlite::params![principal, NOW],
+            )?;
+            assert!(matches!(
+                outside::open(tx, &identity, "reader", NOW)?,
+                Opening::NotLinked
+            ));
+            assert_eq!(
+                outside::link(tx, &principal, &identity, "reader", NOW)?,
+                Linking::Linked
+            );
+            assert!(matches!(
+                outside::open(tx, &identity, "reader", NOW)?,
+                Opening::Opened { principal: opened, .. } if opened == principal
+            ));
             identity.subject = "reader-two".into();
-            assert!(oidc_sign_in::reader_for(tx, &identity, "reader", NOW)?.is_none());
+            assert!(matches!(
+                outside::open(tx, &identity, "reader", NOW)?,
+                Opening::NotLinked
+            ));
             identity.subject = "reader-one".into();
             identity.issuer = "https://another.example.test".into();
-            assert!(oidc_sign_in::reader_for(tx, &identity, "reader", NOW)?.is_none());
-            Ok(())
+            assert!(matches!(
+                outside::open(tx, &identity, "reader", NOW)?,
+                Opening::NotLinked
+            ));
+            outside::unlink(tx, &principal)
         })
         .unwrap();
+    let password = local::login(&store, "rin", PHRASE, NOW + 1).unwrap();
+    assert_eq!(id(&store, &password), Some(principal));
 }
 
 #[test]

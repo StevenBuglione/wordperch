@@ -16,31 +16,14 @@ pub struct SignInMethods {
     #[wire(optional)]
     pub word_perch: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[wire(
+        optional,
+        description = "Whether someone on this server has yet to choose a username. A library signs nobody in: an older app shows its Kavita form while this is true, and that form's answer sends the person to the web page"
+    )]
     pub kavita: Option<bool>,
     #[serde(default)]
     #[wire(optional, nullable)]
     pub oidc: Option<OidcMethod>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase")]
-#[wire(
-    description = "A Kavita API key, or a Kavita username and password that the server exchanges for the key once and does not keep."
-)]
-pub struct SignInRequest {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
-    pub key: Option<String>,
-    #[serde(default)]
-    #[wire(optional, nullable, max_length = 128)]
-    pub username: Option<String>,
-    #[serde(default)]
-    #[wire(optional, nullable, format = "password", max_length = 256)]
-    pub password: Option<String>,
-    #[serde(default)]
-    #[wire(optional, nullable, pattern = "^[A-Za-z0-9_-]{43}$")]
-    pub invitation: Option<String>,
 }
 
 #[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -71,12 +54,18 @@ pub struct PasskeyFinish {
 #[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AccountInvitationRequest {
-    #[wire(min_length = 3, max_length = 64)]
-    pub username: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(
         optional,
-        description = "Existing reader who must also prove control of their active session"
+        min_length = 3,
+        max_length = 64,
+        description = "Left out for a reader who already has a username"
+    )]
+    pub username: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "The existing reader this code opens, with everything they have"
     )]
     pub reader_id: Option<String>,
 }
@@ -93,10 +82,39 @@ pub struct AccountEnrollment {
 
 #[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AccountFinish {
+    #[wire(min_length = 3, max_length = 64)]
+    pub username: String,
+    #[wire(format = "password", min_length = 15)]
+    pub password: String,
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AccountLogin {
     pub username: String,
     #[wire(format = "password")]
     pub password: String,
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(
+    description = "Exactly one of the current password and this device's administration secret proves who is asking"
+)]
+pub struct NewPasswordRequest {
+    #[wire(format = "password", min_length = 15)]
+    pub new_password: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, format = "password", description = "The password in use until now")]
+    pub password: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        format = "password",
+        description = "The secret of a device trusted for administration, when the old password is forgotten"
+    )]
+    pub device_secret: Option<String>,
 }
 
 #[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -125,6 +143,12 @@ impl std::fmt::Debug for AccountInvitationRequest {
     }
 }
 
+impl std::fmt::Debug for AccountFinish {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AccountFinish").finish_non_exhaustive()
+    }
+}
+
 impl std::fmt::Debug for AccountLogin {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AccountLogin").finish_non_exhaustive()
@@ -134,6 +158,12 @@ impl std::fmt::Debug for AccountLogin {
 impl std::fmt::Debug for AccountEnrollment {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AccountEnrollment").finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for NewPasswordRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NewPasswordRequest").finish_non_exhaustive()
     }
 }
 

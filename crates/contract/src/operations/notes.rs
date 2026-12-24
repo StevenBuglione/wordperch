@@ -1,4 +1,7 @@
-use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use super::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, Scope, error,
+    reply,
+};
 use crate::types as t;
 
 pub(super) const PATHS: &[PathItem] = &[
@@ -11,7 +14,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "readerChangeNote",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Scoped(Permission::ChangeOwn, Scope::NotesWrite),
                 parameters: &[
                     Parameter {
                         name: "note",
@@ -63,7 +66,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "readerDeleteNote",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Scoped(Permission::ChangeOwn, Scope::NotesWrite),
                 parameters: &[
                     Parameter {
                         name: "note",
@@ -103,7 +106,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "getNotesSearch",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Scoped(Permission::ReadOwn, Scope::NotesRead),
             parameters: &[Parameter {
                 name: "q",
                 location: Location::Query,
@@ -139,7 +142,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "postNotesNotePlace",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "note",
                 location: Location::Path,
@@ -184,7 +187,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "postNotesNoteLeave",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "note",
                 location: Location::Path,
@@ -213,7 +216,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "getNotesSuggestions",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "book",
                 location: Location::Query,
@@ -248,7 +251,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "postNotesSuggestionsAccept",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -286,7 +289,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "postNotesSuggestionsSuggestionSkip",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "suggestion",
                 location: Location::Path,
@@ -315,7 +318,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "getNotesNoteRevisions",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Scoped(Permission::ReadOwn, Scope::NotesRead),
             parameters: &[Parameter {
                 name: "note",
                 location: Location::Path,
@@ -350,7 +353,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "postNotesNoteRestore",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "note",
                 location: Location::Path,

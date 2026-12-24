@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::spaces::SpacesCalls as _;
 use wordperch_intelligence_api::threads::{ReaderAccounts as _, Threads as _};
@@ -22,9 +21,10 @@ use wordperch_mcp_api::turn::{Limit, Live, ToolEvent, TurnGrant, Unmet};
 use wordperch_store::Error;
 
 use super::super::super::Api;
+use super::super::super::access::private_to_ai;
 use super::super::super::account::Stop;
 use super::super::super::book::with_book_titled;
-use super::super::super::catalog::scheduled;
+use super::super::super::catalog::for_agent;
 use super::acts;
 use super::notebook::{agent_note, kept_notes};
 use super::{Fail, NO_SUCH_BOOK, book_ai_knows, books_json, failure, open_to_ai, search};
@@ -32,6 +32,7 @@ use crate::hosts::ReaderAccounts;
 use crate::{Ports, Services};
 
 mod chats;
+mod pages;
 
 const SPENT: &str = "turn_budget_used";
 
@@ -42,9 +43,11 @@ fn rule(reason: &str) -> Option<&'static str> {
         "passage_not_read" => "You haven't read that far yet",
         PRIVATE => "You keep this book private from AI",
         "book_not_in_turn" => "This chat is about one book only",
-        "permission_denied" => "AI is turned off for you on this server",
+        "permission_denied" => "AI is turned off for you on this server. Its owner can turn it on for you",
         "memory_private" => "That looks private, so it wasn't kept",
         "memory_not_asked" => "You didn't ask to forget anything",
+        "notebook_not_asked" => "You didn't ask for that to be written",
+        "notebook_past_place" => "You haven't read that far yet",
         "voice_action_not_asked" => "You didn't ask for that",
         SPENT => "This answer has used all its lookups",
         _ => return None,
@@ -208,6 +211,9 @@ async fn run<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> 
             })
         }
         "read_conversation" => Box::pin(conversation(api, grant, &args)).await,
+        "list_pages" | "read_page" | "write_page" | "change_page" | "link_pages" | "undo_page_change" => {
+            Box::pin(pages::page_tool(api, grant, call.tool.name, &args)).await
+        }
         name => Box::pin(book_tool(api, grant, name, &args)).await,
     }
 }
@@ -286,7 +292,7 @@ async fn in_book<S: Services>(
     work: impl FnOnce(Open<'_>) -> wordperch_store::Result<Told> + Send + 'static,
 ) -> Result<Answer, Fail> {
     let book = admitted(api, grant).await?.unwrap_or_else(|| book.to_owned());
-    let reader = scheduled(api, &grant.reader).await?;
+    let reader = for_agent(api, &grant.reader).await?;
     let title = with_book_titled(api, &reader, &book).await?;
     let id = grant.reader.clone();
     let told = api
@@ -319,10 +325,10 @@ async fn in_book<S: Services>(
 }
 
 fn allowed<S: Services>(db: &Connection, reader: &str, book: Option<&str>) -> wordperch_store::Result<()> {
-    if !S::AccountsPermissions::read(db, reader)?.intelligence {
-        return Err(Error::Failure("permission_denied"));
-    }
-    book.map_or(Ok(()), |book| open_to_ai::<S>(db, reader, book))
+    book.map_or_else(
+        || private_to_ai::<S>(db, reader, &[]).map(drop),
+        |book| open_to_ai::<S>(db, reader, book),
+    )
 }
 
 async fn admitted<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> Result<Option<String>, Fail> {

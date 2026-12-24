@@ -171,6 +171,18 @@ The kit's numbers live in `lib/ui/tokens.dart`. Colors live in `lib/ui/tones.dar
 
 `test/menu_growth_test.dart` checks that a menu starts at its button, fits its choices, taps once and stays in place with Reduce Motion.
 
+## The Perch sign-in page
+
+On a phone, connecting to a server and signing in are one page in `lib/reader/perch`. Tablets, the TV and wide browser windows keep `ServerStep` and the two-column `AccessPage`.
+
+- `PerchDirector` holds the clock, the step and the bird's reactions. `NativeReader` or `ReaderApplication` owns it for as long as nobody is signed in, so the picture carries on when the step changes.
+- `Stage` paints everything the openings share: the glow, rays, book, idle letters and bird. An opening is one file in `perch/openings` that overrides the hooks in `opening.dart`, plus one entry in `openings.dart`. It must match the common page from `openingEnd` on. `perch_scene_test.dart` compares the pixels in light and dark.
+- `OpeningOrder` in `lib/domain` decides which opening is next. The first on a device is always the first in the list. The rest are shuffled and none repeats until all have been seen. The device keeps only that order, under `signIn.openings`. A new saved key must also be added to the allow lists in `MainActivity.java` and `AppDelegate.swift`, or the apps can't read any of their settings.
+- Drawing stops in the background and behind another page, and drops to about 30 frames a second once the opening is over. Reduce Motion shows the finished page and doesn't use up an opening.
+- Signing in never waits for the picture. `PerchFarewell` draws the letters over Home without taking touches.
+- **Scan QR code** reads the links WordPerch already makes: the reader's address, `/reader/#/setup?code=…` and `/reader/#/join?invite=…`. `scannedCode` in `lib/native/installation.dart` accepts those and nothing else, over https only. The app then asks that server for its state, so a code never carries it. A new server gets its own step before anything is remembered or created.
+- The iPhone camera is `CodeScanner.swift`, which uses AVFoundation and looks for QR codes only. It runs from the tap on the button until a code is found, the page closes or the app leaves the screen. Other devices report no scanner and hide the button. The iPhone simulator has no camera: start the app with `WORDPERCH_SCAN` set to a link, and the scanner finds that link after two seconds. Device builds leave this out.
+
 ## Screen readers behind a sheet
 
 Flutter 3.50.3 and 3.50.4 can throw `Null check operator used on a null value` in `PipelineOwner.flushSemantics` when a sheet, dialog or menu covers a page. It involves a button scrolled out of sight on the covered page, and depends on what else on that page changes in the same frames, so it comes and goes with timing. Only a phone with a screen reader or another accessibility service on runs that code. That frame's news for the screen reader is then lost. Flutter fixed it in [flutter/flutter#192724](https://github.com/flutter/flutter/pull/192724), which isn't in a stable release yet.
@@ -186,5 +198,7 @@ Run `tools/dev/flutter-review check` for a locked package restore, format check,
 ## Notebook package boundary
 
 Flutter 3.47.4 requires TextInputClient.onFocusReceived. The published package lacked this callback when the review pinned it. The review pins [unmodified upstream source](https://github.com/AppFlowy-IO/appflowy-editor/tree/81427fbf5bb9a744bf59d5559a1dd57c8902ecc6). Keep the lock and pin in sync. Replace the Git dependency with a tagged release once the selected SDK, browser input, keyboard and plugin tests pass. Distribution uses the [MPL 2.0](https://www.mozilla.org/en-US/MPL/2.0/) option. About → Open source licenses identifies the exact source. Retain upstream notices, make the covered source for the shipped version available, and include any changes to covered files.
+
+The phone's notebook pages don't use this editor. [Why, and how they save](../v2.0/intelligence/notebook.md#on-the-phone).
 
 The adapter in `apps/flutter/lib/ui/editor` translates a portable Paper to and from editor nodes. A Manuscript owns selection and transactions per opened note. Only the visible route may mount its editor. The archived experiments inject ReadingBlockBuilder through the optional block registry. Preserve a useful text fallback, reference identifiers and structured metadata in both directions. Test each component in a mixed document with navigation, edits and undo. Review clipboard and keyboard support on each target before enabling it for real notes. This editor dependency does not require AppFlowy Cloud, an account or a new storage service.

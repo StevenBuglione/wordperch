@@ -11,17 +11,19 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use wordperch_accounts_api::oidc::OidcClient as _;
 use wordperch_accounts_api::oidc::{Identity, Refresh};
-use wordperch_accounts_api::{oidc_sign_in, owner, provider_sessions, reader};
+use wordperch_accounts_api::outside::{Linking, Opening, OutsideIdentity as _};
+use wordperch_accounts_api::{oidc_sign_in, provider_sessions, reader};
 use wordperch_core::utf16;
 use wordperch_crypto::aad;
 use wordperch_store::Error;
 
-use super::sign_in::{OWNER_COOKIE, READER_COOKIE};
+use super::sign_in::READER_COOKIE;
 use super::support::{Cookie, cookie, error, failure, private, query};
 use super::{Api, diagnostics};
 use crate::Services;
 
 const BINDING: &str = "wordperch-oidc";
+const ACCOUNT_NEEDED: &str = "oidc_account_needed";
 const LOGOUT_BODY_BYTES: usize = 32_768;
 
 fn binding_path<S: Services>(api: &Api<S>) -> String {
@@ -188,7 +190,7 @@ pub(super) async fn callback<S: Services>(api: &Arc<Api<S>>, request: Request) -
     if let Some(principal) = pending.principal {
         return link(api, principal, &identity, role, now, &cookies).await;
     }
-    let (principal, tokens) = match sessions(api, &identity, role, now, &cookies).await {
+    let (principal, token) = match opened(api, &identity, role, now, &cookies).await {
         Ok(found) => found,
         Err(reply) => return reply,
     };
@@ -197,39 +199,22 @@ pub(super) async fn callback<S: Services>(api: &Arc<Api<S>>, request: Request) -
         role,
         confirmed: client.settings().confirmed_seconds,
     };
-    if let Err(reply) = record(api, identity, sealing, principal, &tokens, &cookies).await {
+    if let Err(reply) = record(api, identity, sealing, principal, &token, &cookies).await {
         return reply;
     }
-    let path = api.cookie_path();
-    if let Some(token) = &tokens.reader {
-        cookies.push(session_cookie(
-            READER_COOKIE,
-            token,
-            reader::COOKIE_SECONDS,
-            path,
+    cookies.push(
+        Cookie {
+            name: READER_COOKIE,
+            value: &token,
+            max_age: reader::COOKIE_SECONDS,
+            expires_epoch: false,
+            path: api.cookie_path(),
             secure,
-        ));
-    }
-    if let Some(token) = &tokens.owner {
-        cookies.push(session_cookie(
-            OWNER_COOKIE,
-            token,
-            owner::SESSION_SECONDS,
-            path,
-            secure,
-        ));
-    }
-    let result = if tokens.reader.is_some() {
-        "signed_in"
-    } else {
-        "owner_signed_in"
-    };
-    finish(api, result, &cookies)
-}
-
-struct Tokens {
-    reader: Option<String>,
-    owner: Option<String>,
+            same_site: "Strict",
+        }
+        .header(),
+    );
+    finish(api, "signed_in", &cookies)
 }
 
 #[derive(Clone, Copy)]
@@ -282,41 +267,41 @@ async fn link<S: Services>(
 ) -> Response {
     let who = identity.clone();
     let linked = api
-        .db(move |store| store.write(|tx| S::AccountsOidcSignIn::link(tx, &principal, &who, role, now)))
+        .db(move |store| store.write(|tx| S::AccountsOutside::link(tx, &principal, &who, role, now)))
         .await;
     match linked {
-        Ok(true) => finish(api, "oidc_linked", cookies),
-        Ok(false) => finish(api, "oidc_identity_in_use", cookies),
+        Ok(Linking::Linked) => finish(api, "oidc_linked", cookies),
+        Ok(Linking::InUse) => finish(api, "oidc_identity_in_use", cookies),
+        Ok(Linking::AccountNeeded) => finish(api, ACCOUNT_NEEDED, cookies),
         Err(e) => failure_with(&e, cookies),
     }
 }
 
-async fn sessions<S: Services>(
+async fn opened<S: Services>(
     api: &Arc<Api<S>>,
     identity: &Identity,
     role: &'static str,
     now: i64,
     cookies: &[HeaderValue],
-) -> Result<(Option<String>, Tokens), Response> {
+) -> Result<(String, String), Response> {
     let who = identity.clone();
-    let principal = api
-        .db(move |store| store.write(|tx| S::AccountsOidcSignIn::reader_for(tx, &who, role, now)))
+    let opening = api
+        .db(move |store| store.write(|tx| S::AccountsOutside::open(tx, &who, role, now)))
         .await
         .map_err(|e| failure_with(&e, cookies))?;
-    let reader = reader_session(api, principal.clone(), cookies).await?;
-    let owner = owner_session(api, role, cookies).await?;
-    if reader.is_none() && owner.is_none() {
-        return Err(finish(api, "oidc_not_linked", cookies));
+    match opening {
+        Opening::Opened { principal, token } => Ok((principal, token)),
+        Opening::NotLinked => Err(finish(api, "oidc_not_linked", cookies)),
+        Opening::AccountNeeded => Err(finish(api, ACCOUNT_NEEDED, cookies)),
     }
-    Ok((principal, Tokens { reader, owner }))
 }
 
 async fn record<S: Services>(
     api: &Arc<Api<S>>,
     identity: Identity,
     sealing: Sealing<'_>,
-    principal: Option<String>,
-    tokens: &Tokens,
+    principal: String,
+    token: &str,
     cookies: &[HeaderValue],
 ) -> Result<(), Response> {
     let id = wordperch_store::uuid().map_err(|e| failure_with(&e, cookies))?;
@@ -328,17 +313,15 @@ async fn record<S: Services>(
         _ => None,
     };
     let (role, confirmed) = (sealing.role, sealing.confirmed);
-    let (reader, owner) = (tokens.reader.clone(), tokens.owner.clone());
-    let principal = principal.filter(|_| reader.is_some());
+    let token = token.to_owned();
     api.db(move |store| {
         store.write(|tx| {
             let sign_in = provider_sessions::SignIn {
                 id: &id,
                 identity: &identity,
                 role,
-                principal: principal.as_deref(),
-                reader_token: reader.as_deref(),
-                owner_token: owner.as_deref(),
+                principal: &principal,
+                token: &token,
                 sealed: sealed.as_deref(),
             };
             S::AccountsProviderSessions::record(tx, sign_in, wordperch_store::now(), confirmed)
@@ -346,50 +329,6 @@ async fn record<S: Services>(
     })
     .await
     .map_err(|e| failure_with(&e, cookies))
-}
-
-async fn reader_session<S: Services>(
-    api: &Arc<Api<S>>,
-    principal: Option<String>,
-    cookies: &[HeaderValue],
-) -> Result<Option<String>, Response> {
-    let Some(reader) = principal else {
-        return Ok(None);
-    };
-    let session = api
-        .db(move |store| store.write(|tx| S::AccountsOidcSignIn::reader_session(tx, &reader, wordperch_store::now())))
-        .await;
-    match session {
-        Ok(token) => Ok(Some(token)),
-        Err(Error::Failure(reason)) => Err(finish(api, reason, cookies)),
-        Err(e) => Err(failure_with(&e, cookies)),
-    }
-}
-
-async fn owner_session<S: Services>(
-    api: &Arc<Api<S>>,
-    role: &str,
-    cookies: &[HeaderValue],
-) -> Result<Option<String>, Response> {
-    if role != "administrator" {
-        return Ok(None);
-    }
-    api.db(|store| store.write(|tx| S::AccountsOidcSignIn::owner_session(tx, wordperch_store::now())))
-        .await
-        .map_err(|e| failure_with(&e, cookies))
-}
-
-fn session_cookie(name: &str, token: &str, max_age: i64, path: &str, secure: bool) -> HeaderValue {
-    Cookie {
-        name,
-        value: token,
-        max_age,
-        expires_epoch: false,
-        path,
-        secure,
-        same_site: "Strict",
-    }
-    .header()
 }
 
 fn is_form(request: &Request) -> bool {

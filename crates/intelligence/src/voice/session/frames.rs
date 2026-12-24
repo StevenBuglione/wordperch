@@ -10,9 +10,10 @@ const ASKING: &str =
     "WordPerch is asking the reader first. Nothing has happened yet, so never say it has. Wait for their answer.";
 const SENT: &str = "The reader's app hasn't confirmed this yet. Never say it is done.";
 
-const FAILURES: [&str; 14] = [
+const FAILURES: [&str; 15] = [
     "book_private",
     "sign_in_required",
+    "permission_denied",
     "invalid_note",
     "invalid_bookmark",
     "voice_moved_device",

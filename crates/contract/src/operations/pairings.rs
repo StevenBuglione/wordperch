@@ -1,4 +1,6 @@
-use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use super::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(super) const PATHS: &[PathItem] = &[
@@ -10,7 +12,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "requestDisplayPairing",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Nobody("a TV asks before anyone has approved it"),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -51,7 +53,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "reviewDisplayPairing",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -91,7 +93,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "approveDisplayPairing",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -133,7 +135,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "The TV drops its pending code, with the proof only it holds. A code already approved is left alone.",
             ),
-            public: false,
+            needs: Needs::Nobody("the pairing proof is the proof"),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -170,7 +172,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "exchangeDisplayPairing",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Nobody("the pairing proof is the proof"),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,

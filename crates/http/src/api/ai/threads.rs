@@ -1,7 +1,6 @@
 use std::sync::Arc;
 use wordperch_intelligence_api::tasks::store::Tasks as _;
 use wordperch_intelligence_api::threads::{Filter, NewThread, Outgoing, Question, ThreadChange, Threads as _};
-use wordperch_library_api::events::Events as _;
 
 use axum::http::StatusCode;
 use axum::http::request::Parts;
@@ -26,6 +25,7 @@ use super::connected::connected;
 use super::space;
 use super::{account_ids, accounts, again, early_reader, on_threads, reader_id, reply, trust};
 use crate::Services;
+use crate::api::access::{Token, private_to_ai};
 use crate::hosts::{Answerer, SharedAccounts};
 
 pub(super) async fn threads_route<S: Services>(
@@ -191,7 +191,7 @@ pub(super) async fn send_route<S: Services>(
     Ok(reply(&sent))
 }
 
-fn answers<S: Services>(api: Arc<Api<S>>, token: Option<String>, display: bool) -> Answerer {
+fn answers<S: Services>(api: Arc<Api<S>>, token: Option<Token>, display: bool) -> Answerer {
     Arc::new(move |question: Question| {
         let (api, token) = (Arc::clone(&api), token.clone());
         Box::pin(async move { thread_answer(&api, token, display, question).await.map_err(failed) })
@@ -235,10 +235,8 @@ async fn quotes_no_private_book<S: Services>(api: &Arc<Api<S>>, reader: &str, me
     let reader = reader.to_owned();
     let private = api.db(move |store| {
         store.read(|db| {
-            let asked = quoted
-                .iter()
-                .map(|book| S::LibraryEvents::private_book(db, &reader, book));
-            Ok::<_, Error>(asked.collect::<Result<Vec<bool>, _>>()?)
+            let quoted: Vec<&str> = quoted.iter().map(String::as_str).collect();
+            private_to_ai::<S>(db, &reader, &quoted)
         })
     });
     if private.await?.contains(&true) {
@@ -270,7 +268,7 @@ async fn open_answer<S: Services>(
 
 async fn thread_answer<S: Services>(
     api: &Arc<Api<S>>,
-    token: Option<String>,
+    token: Option<Token>,
     display: bool,
     question: Question,
 ) -> Result<wordperch_intelligence_api::threads::Answer, Stop> {

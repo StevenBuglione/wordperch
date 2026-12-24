@@ -51,6 +51,7 @@ pub(super) struct Part {
     pub found: Found,
     pub constants: BTreeMap<String, Vec<(String, String)>>,
     pub pending: Vec<Pending>,
+    pub built: BTreeSet<(String, String)>,
 }
 
 impl Part {
@@ -62,6 +63,7 @@ impl Part {
             self.constants.entry(name).or_default().extend(texts);
         }
         self.pending.extend(other.pending);
+        self.built.extend(other.built);
     }
 
     pub(super) fn resolve(&mut self) {
@@ -74,6 +76,9 @@ impl Part {
             quiet,
         } in std::mem::take(&mut self.pending)
         {
+            if self.checked_where_built(&variants, &site.file) {
+                continue;
+            }
             let texts: Option<BTreeSet<String>> = variants
                 .iter()
                 .map(|pieces| {
@@ -97,6 +102,11 @@ impl Part {
                 None => self.found.dynamic.push(Dynamic { site, method, argument }),
             }
         }
+    }
+
+    fn checked_where_built(&self, variants: &[Vec<Piece>], file: &str) -> bool {
+        matches!(variants, [pieces] if matches!(pieces.as_slice(), [Piece::Constant { name, module: None }]
+            if self.built.contains(&(file.to_owned(), name.clone()))))
     }
 
     fn constant(&self, name: &str, module: Option<&str>, file: &str) -> Option<&str> {

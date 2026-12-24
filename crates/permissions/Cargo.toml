@@ -1,0 +1,22 @@
+[package]
+name = "wordperch-permissions"
+description = "Decides what a person may do, with Cedar policies kept in the policies folder."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "domain"
+
+[lints]
+workspace = true
+
+[dependencies]
+cedar-policy = { version = "4.16.0", default-features = false }
+wordperch-permissions-api = { path = "../permissions-api" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+wordperch-permissions-api = { path = "../permissions-api", features = ["contract"] }

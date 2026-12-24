@@ -1,4 +1,7 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, Scope, error,
+    reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -11,7 +14,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "adminHome",
                 summary: Some("The owner's Home controls with today's and tomorrow's editions"),
                 description: None,
-                public: false,
+                needs: Needs::Scoped(Permission::ManageLibraries, Scope::Admin),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -34,7 +37,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "updateAdminHome",
                 summary: Some("Turns the household model, a theme or freezing on or off, or pins a theme"),
                 description: None,
-                public: false,
+                needs: Needs::Scoped(Permission::ManageLibraries, Scope::Admin),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -72,7 +75,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "addAdminHomeDate",
             summary: Some("Adds a date of the owner's, such as a book club meeting"),
             description: None,
-            public: false,
+            needs: Needs::Scoped(Permission::ManageLibraries, Scope::Admin),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -109,7 +112,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "removeAdminHomeDate",
             summary: Some("Removes a date of the owner's"),
             description: None,
-            public: false,
+            needs: Needs::Scoped(Permission::ManageLibraries, Scope::Admin),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -147,7 +150,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Every library in the owner's order (#186): the library readers sign in to, always first, then the others. Also the kinds of library this server can add. Owner session only.",
                 ),
-                public: false,
+                needs: Needs::Scoped(Permission::ManageLibraries, Scope::Admin),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -172,7 +175,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Adds a library beside the first, last in the order, once it answers with the owner's link. Adding a place that was removed brings back its ID, so readers' permissions and links to its books still work.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageLibraries),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -212,7 +215,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Puts the libraries beside the first in this order. The first library stays first and isn't named.",
             ),
-            public: false,
+            needs: Needs::Scoped(Permission::ManageLibraries, Scope::Admin),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -260,7 +263,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Turns a library beside the first on or off. A disabled library stays listed and isn't served to readers.",
                 ),
-                public: false,
+                needs: Needs::Scoped(Permission::ManageLibraries, Scope::Admin),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -297,7 +300,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Takes a library beside the first off the list. What readers made with its books stays, and adding the same place again brings it back.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageLibraries),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -328,7 +331,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "adminSettings",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Scoped(Permission::ManageServer, Scope::Admin),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -350,7 +353,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "updateAdminSettings",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Scoped(Permission::ManageServer, Scope::Admin),
                 parameters: &[],
                 body: Some(Body {
                     required: true,

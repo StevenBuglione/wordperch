@@ -10,15 +10,8 @@ use wordperch_library_api::home::date::Date;
 use wordperch_store::{Error, now};
 
 use super::super::Api;
-use super::super::account::{Call, Stop, library, ok, owner, trusted, untrusted};
+use super::super::account::{Call, Stop, library, ok, sent_from_here};
 use crate::Services;
-
-async fn source_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
-    if !trusted(api, parts) {
-        return Err(untrusted());
-    }
-    owner(api, parts).await
-}
 
 async fn answer<S: Services, T: Send + 'static>(
     api: &Arc<Api<S>>,
@@ -39,14 +32,13 @@ async fn answer<S: Services, T: Send + 'static>(
     Ok(ok(&home))
 }
 
-pub(super) async fn view<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    owner(api, parts).await?;
+pub(super) async fn view<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     library(api).await?;
     answer(api, |_, _, _, _| Ok(())).await
 }
 
 pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    source_owner(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     library(api).await?;
     let change: Change = call.json(2048, "invalid_home_change").await?;
     answer(api, move |tx, connection, today, now| {
@@ -56,7 +48,7 @@ pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> R
 }
 
 pub(super) async fn add_date<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    source_owner(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     library(api).await?;
     let input: DateInput = call.json(2048, "invalid_home_date").await?;
     let refused = || Stop::Fail(Error::Failure("invalid_home_date"));
@@ -69,7 +61,7 @@ pub(super) async fn add_date<S: Services>(api: &Arc<Api<S>>, call: &mut Call) ->
 }
 
 pub(super) async fn remove_date<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
-    source_owner(api, parts).await?;
+    sent_from_here(api, parts)?;
     library(api).await?;
     let shaped = id.len() == 13
         && id.starts_with("date-")

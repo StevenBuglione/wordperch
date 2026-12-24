@@ -1,4 +1,7 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, Scope, error,
+    reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -10,7 +13,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "adminReaders",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Scoped(Permission::ManagePeople, Scope::Admin),
             parameters: &[],
             body: None,
             responses: &[
@@ -38,7 +41,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Each reader's totals for the owner: counts and reported costs, never tasks, books, models or times.",
             ),
-            public: false,
+            needs: Needs::Scoped(Permission::ManageServer, Scope::Admin),
             parameters: &[],
             body: None,
             responses: &[
@@ -72,7 +75,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "adminReaderPermissions",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Scoped(Permission::ManagePeople, Scope::Admin),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -94,7 +97,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "changeAdminReaderPermissions",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Scoped(Permission::ManagePeople, Scope::Admin),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -126,7 +129,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "useGroupPermissions",
                 summary: Some("Hands the reader back to their provider groups, keeping the owner's request limits"),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ManagePeople),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -146,7 +149,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         ],
     },
     PathItem {
-        path: "/api/v2/admin/readers/{id}/sign-in",
+        path: "/api/v2/admin/readers/{id}/role",
         parameters: &[Parameter {
             name: "id",
             location: Location::Path,
@@ -157,33 +160,33 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         }],
         operations: &[Operation {
             method: Method::Put,
-            id: "setReaderSignInEmail",
-            summary: Some("Sets or clears the email the owner expects this reader to sign in with at the provider"),
-            description: None,
-            public: false,
+            id: "changeReaderRole",
+            summary: Some("Makes a person an Admin or a Reader, from their next request"),
+            description: Some(
+                "An Admin is a reader who may also open administration. `last_admin` when nobody else could open it, and \
+                 `role_needs_sign_in` for someone who can't sign in yet.",
+            ),
+            needs: Needs::Permission(Permission::ManagePeople),
             parameters: &[],
             body: Some(Body {
                 required: true,
                 content: &[Media {
                     media_type: "application/json",
-                    schema: Schema::of::<t::ReaderSignInEmail>(),
+                    schema: Schema::of::<t::AdminRoleChange>(),
                 }],
             }),
             responses: &[
                 reply(
                     "200",
-                    "The reader's permissions page",
+                    "Everyone on this server, with their roles",
                     &[Media {
                         media_type: "application/json",
-                        schema: Schema::of::<t::ReaderPermissionsPage>(),
+                        schema: Schema::of::<t::AdminReaders>(),
                     }],
                 ),
-                error("400"),
                 error("403"),
                 error("404"),
                 error("409"),
-                error("413"),
-                error("415"),
                 error("422"),
             ],
             display: Display::No,
@@ -204,7 +207,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "unlinkReaderProviderAccount",
             summary: Some("Unlinks the reader's identity-provider account"),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManagePeople),
             parameters: &[],
             body: None,
             responses: &[
@@ -231,7 +234,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "adminSignIn",
                 summary: Some("The owner's identity provider, password sign-in and group permissions"),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -253,7 +256,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "setAdminSignIn",
                 summary: Some("Sets up the identity provider after checking its discovery document"),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -282,7 +285,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "removeAdminSignIn",
                 summary: Some("Removes the identity provider; refused while password sign-in is off"),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -302,38 +305,6 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         ],
     },
     PathItem {
-        path: "/api/v2/admin/sign-in/password",
-        parameters: &[],
-        operations: &[Operation {
-            method: Method::Put,
-            id: "setPasswordSignIn",
-            summary: Some("Turns Kavita password and key sign-in on or off; off needs a provider"),
-            description: None,
-            public: false,
-            parameters: &[],
-            body: Some(Body {
-                required: true,
-                content: &[Media {
-                    media_type: "application/json",
-                    schema: Schema::of::<t::PasswordSignInChange>(),
-                }],
-            }),
-            responses: &[
-                reply(
-                    "200",
-                    "Sign-in as now set up",
-                    &[Media {
-                        media_type: "application/json",
-                        schema: Schema::of::<t::IdentitySetup>(),
-                    }],
-                ),
-                error("403"),
-                error("409"),
-            ],
-            display: Display::No,
-        }],
-    },
-    PathItem {
         path: "/api/v2/admin/sign-in/groups",
         parameters: &[],
         operations: &[Operation {
@@ -341,7 +312,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "setGroupPermissions",
             summary: Some("Replaces the permissions for each provider group"),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: Some(Body {
                 required: true,

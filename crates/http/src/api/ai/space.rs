@@ -6,7 +6,6 @@ use axum::response::Response;
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_core::utf16;
 use wordperch_intelligence_api::spaces::{Fence, Mark, SharedLedger, Shelf, Space, SpacesCalls as _, open};
 use wordperch_intelligence_api::study::store::StoreCalls as _;
@@ -14,12 +13,12 @@ use wordperch_intelligence_api::tasks::model::Message;
 use wordperch_intelligence_api::tasks::store::{Tasks as _, now_ms};
 use wordperch_intelligence_api::tasks::wire::{Mode, Wire as _};
 use wordperch_intelligence_api::threads::{Filter, Threads as _};
-use wordperch_library_api::events::Events as _;
 use wordperch_library_api::notebook::Notebook as _;
 use wordperch_library_api::notes::{Note, Notes as _};
 use wordperch_store::{Error, Store, now};
 
 use super::super::Api;
+use super::super::access::private_to_ai;
 use super::super::account::{Call, Stop, id_in, no_content, ok};
 use super::super::book::series_name;
 use super::super::catalog;
@@ -105,8 +104,11 @@ pub(in crate::api) fn brief<S: Services>(
     S::AiSpaces::brief(db, &space, fence.as_ref(), &mut open(ledger), now_ms())
 }
 
-fn ai_on<S: Services>(db: &Connection, reader: &str, book: &str) -> wordperch_store::Result<bool> {
-    Ok(S::AccountsPermissions::read(db, reader)?.intelligence && !S::LibraryEvents::private_book(db, reader, book)?)
+pub(in crate::api) fn ai_on<S: Services>(db: &Connection, reader: &str, book: &str) -> wordperch_store::Result<bool> {
+    match private_to_ai::<S>(db, reader, &[book]) {
+        Err(Error::Failure("permission_denied")) => Ok(false),
+        private => private.map(|private| private == [false]),
+    }
 }
 
 struct Kept {
