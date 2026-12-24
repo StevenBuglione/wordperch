@@ -69,7 +69,7 @@ async fn asked<S: Services, T: Send + 'static>(
 }
 
 async fn look<S: Services>(api: &Arc<Api<S>>) {
-    if let Err(refusal) = asked(api, |updates| updates.look()).await {
+    if let Err(refusal) = asked(api, S::Updates::look).await {
         tracing::warn!(?refusal, "the server could not ask for the newest version");
     }
 }
@@ -129,13 +129,17 @@ async fn choose<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
     Ok(ok(&answer(api, view).await?))
 }
 
-fn refused(refusal: Refusal) -> Stop {
-    let (status, code) = match refusal {
+const fn answered(refusal: Refusal) -> (StatusCode, &'static str) {
+    match refusal {
         Refusal::Unavailable => (StatusCode::CONFLICT, "updates_elsewhere"),
         Refusal::VersionChanged => (StatusCode::CONFLICT, "version_changed"),
         Refusal::Busy => (StatusCode::CONFLICT, "busy"),
         Refusal::NotKept => (StatusCode::SERVICE_UNAVAILABLE, "manager_unavailable"),
-    };
+    }
+}
+
+fn refused(refusal: Refusal) -> Stop {
+    let (status, code) = answered(refusal);
     Stop::Reply(error(status, code))
 }
 

@@ -95,9 +95,9 @@ impl Home {
     }
 
     pub(crate) fn shelf(&self) -> PathBuf {
-        let shelf = self.path("new-versions");
-        fs::create_dir_all(&shelf).unwrap();
-        shelf
+        let folder = self.path("new-versions");
+        fs::create_dir_all(&folder).unwrap();
+        folder
     }
 
     pub(crate) fn comes_out(&self, build: &Build) -> String {

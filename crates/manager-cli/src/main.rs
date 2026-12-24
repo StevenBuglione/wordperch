@@ -18,8 +18,8 @@ use clap::error::ErrorKind;
 use wordperch_manager::bundle::{self, Contents, Database};
 use wordperch_manager::{Installer, Outside, Place, System, host};
 use wordperch_manager_api::{
-    Answer, Answered, Bundle, Code, Exit, Install, Manager as _, Problem, Removal, Source as Origin, Start, Trust,
-    schema,
+    Answer, Answered, Bundle, Code, Exit, Install, Manager as _, Problem, Removal, SetupState, Source as Origin, Start,
+    Trust, schema,
 };
 
 use crate::args::{Command, Line, Source, Work};
@@ -115,9 +115,7 @@ fn run(line: Line) -> Result<Said, Problem> {
         }
         Command::Setup(given) => {
             let request = guided::request(*given, teller.is_watched())?;
-            let mut state = manager()?.setup(&request, &teller)?;
-            state.person = state.person.as_ref().map(tell::with_code);
-            Said::Answer(Box::new(Answered::Setup(state)))
+            set_up(manager()?.setup(&request, &teller)?)
         }
         Command::Agent { work } => Said::Answer(Box::new(agent::run(work, &teller)?)),
         Command::Skill => Said::Text(skill::text()),
@@ -140,11 +138,7 @@ fn run(line: Line) -> Result<Said, Problem> {
         Command::Update { source } => changed(manager()?.update(&asked(source), &teller)?),
         Command::Rollback { plan } => changed(manager()?.rollback(plan.dry_run, &teller)?),
         Command::Updates { from, by_hand } => {
-            let folder = from
-                .map(std::path::absolute)
-                .transpose()
-                .map_err(|error| Problem::new(Code::SourceRefused, format!("That folder can't be named: {error}.")))?;
-            let chosen = folder.map(Origin::Folder).or(by_hand.then_some(Origin::ByHand));
+            let chosen = origin(from, by_hand)?;
             Said::Answer(Box::new(Answered::Updates(manager()?.updates(chosen.as_ref())?)))
         }
         Command::Doctor { fix } => Said::Answer(Box::new(Answered::Checkup(manager()?.doctor(fix)?))),
@@ -192,6 +186,19 @@ fn run(line: Line) -> Result<Said, Problem> {
 
 fn not_started(error: &io::Error) -> Problem {
     Problem::new(Code::Failed, format!("The server's program didn't start: {error}."))
+}
+
+fn set_up(mut state: SetupState) -> Said {
+    state.person = state.person.as_ref().map(tell::with_code);
+    Said::Answer(Box::new(Answered::Setup(state)))
+}
+
+fn origin(from: Option<PathBuf>, by_hand: bool) -> Result<Option<Origin>, Problem> {
+    let folder = from
+        .map(std::path::absolute)
+        .transpose()
+        .map_err(|error| Problem::new(Code::SourceRefused, format!("That folder can't be named: {error}.")))?;
+    Ok(folder.map(Origin::Folder).or(by_hand.then_some(Origin::ByHand)))
 }
 
 fn asked(source: Source) -> Bundle {

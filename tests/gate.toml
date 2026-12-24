@@ -72,6 +72,7 @@ files = [
   "tests/integration/serve.py",
   "tests/integration/server_doctor.py",
   "tests/integration/server_image.py",
+  "tests/integration/server_requests.py",
   "tests/integration/server_secure.py",
   "tests/integration/server_setup.py",
   "tests/integration/servers.py",

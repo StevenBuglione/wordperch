@@ -32,13 +32,13 @@ fn managed(offer: Option<Offer>, automatic: bool) -> View {
     }
 }
 
-fn offer(failed: bool) -> Option<Offer> {
-    Some(Offer {
+fn offer(failed: bool) -> Offer {
+    Offer {
         release: "1.2.0-9-aaaaaaaaaaaa".to_owned(),
         version: "1.2.0".to_owned(),
         whats_new: vec!["Words are found faster.".to_owned()],
         failed,
-    })
+    }
 }
 
 #[test]
@@ -56,7 +56,7 @@ fn a_server_that_cannot_replace_itself_shows_what_is_published() {
 
 #[test]
 fn a_server_that_can_shows_only_what_its_manager_offers() {
-    let newer = shown(&upkeep(), Some(known()), managed(offer(false), true));
+    let newer = shown(&upkeep(), Some(known()), managed(Some(offer(false)), true));
     assert_eq!((newer.latest.as_deref(), newer.newer), (Some("1.2.0"), true));
     assert_eq!(newer.whats_new, ["Words are found faster."]);
     assert_eq!(
@@ -73,10 +73,10 @@ fn a_server_that_can_shows_only_what_its_manager_offers() {
 fn a_new_version_is_told_only_when_someone_has_to_do_something() {
     let told = |view: &View| worth_telling(&upkeep(), Some(&known()), view);
     assert_eq!(told(&View::default()).as_deref(), Some("1.1.0"));
-    assert_eq!(told(&managed(offer(false), false)).as_deref(), Some("1.2.0"));
+    assert_eq!(told(&managed(Some(offer(false)), false)).as_deref(), Some("1.2.0"));
     for quiet in [
-        managed(offer(false), true),
-        managed(offer(true), false),
+        managed(Some(offer(false)), true),
+        managed(Some(offer(true)), false),
         managed(None, false),
     ] {
         assert_eq!(told(&quiet), None);
@@ -91,11 +91,7 @@ fn each_refusal_is_in_the_list_of_problems() {
         (Refusal::Busy, Code::Busy),
         (Refusal::NotKept, Code::ManagerUnavailable),
     ] {
-        let Stop::Reply(reply) = refused(refusal) else {
-            panic!("no reply for {refusal:?}");
-        };
-        assert!(!reply.status().is_success());
-        assert!(!code.cause().is_empty());
+        assert_eq!(answered(refusal).1, code.name());
     }
 }
 

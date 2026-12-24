@@ -11,7 +11,8 @@ It needs /dev/kvm, a QEMU in /nix/store (from `nix shell nixpkgs#qemu`, or --qem
 it makes. Where only administrators may use /dev/kvm, QEMU runs in Docker. The images and the bundles made from the two
 stay in --images for the next run. Nothing is installed on the computer that runs it.
 
---address-only runs just the part about the secure address, and needs no --newer.
+--address-only runs just the part about the secure address, and needs no --newer. --requests-only runs just the updates
+asked for in the app. That part signs its bundles with a key of its own, so it needs openssl.
 
 The images have no Podman. --podman names one in /nix/store to copy into the machine once WordPerch is installed, so the
 rest of the run also shows that AI sign-ins survive and that doctor finds the sandbox.
@@ -33,6 +34,7 @@ import traceback
 from uuid import uuid4
 
 import server_doctor
+import server_requests
 import server_secure
 import server_setup
 
@@ -360,6 +362,7 @@ def signs_in(machine, wp, podman):
         # The server makes the key of the AI sign-ins' volumes the first time it starts with Podman there.
         wp.ask("stop")
         wp.ask("start")
+    if wp.has_podman:
         machine.run(f"for i in $(seq 60); do [ -s {FOLDER}/data/state/agent-volume.key ] && exit 0; sleep 1; done; exit 1")
     code = machine.run("~/.local/bin/wordperch admin claim").strip().splitlines()[-1]
     machine.run("umask 077; curl -sf -c cookies -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:8785' "
@@ -367,7 +370,7 @@ def signs_in(machine, wp, podman):
     wp.sql(SEED)
     # This test's own files have to reach the disk before it cuts the power.
     if wp.has_podman:
-        machine.run(f"podman volume create {VOLUME} >/dev/null && printf signed-in > {MOUNTED}/account")
+        machine.run(f"podman volume create --ignore {VOLUME} >/dev/null && printf signed-in > {MOUNTED}/account")
     machine.run(f"printf clock > {FOLDER}/data/plugins/clock.wasm && sync")
     wp.key = wp.volume_key()
 
@@ -469,6 +472,11 @@ def check(system, args, files, bad):
                 with told(system, "kept working with a secure address that never came"):
                     server_secure.check(machine, wp)
                 return
+            if args.requests_only:
+                with told(system, "updated, went back and refused forged requests from the app"):
+                    machine.run("loginctl enable-linger ada", user="root")
+                    server_requests.check(machine, wp, files, lambda: signs_in(machine, wp, args.podman))
+                return
             one, two, three = (files[name][1] for name in ("one", "two", "three"))
             with told(system, "installed without administrator rights or Nix"):
                 installs(machine, wp, files, bad)
@@ -506,6 +514,8 @@ def check(system, args, files, bad):
                 print(f"{system}: a Podman volume survived all of it", flush=True)
             with told(system, "uninstalled, installed again on the same data, and removed it all"):
                 uninstalls(machine, wp, files)
+            with told(system, "updated, went back and refused forged requests from the app"):
+                server_requests.check(machine, wp, files, lambda: signs_in(machine, wp, None))
             if "\n  setup " in machine.run("tar -xf one.tar wordperch && ./wordperch --help"):
                 with told(system, "set up from nothing, with a person's part done over the web"):
                     server_setup.check(machine, wp, ORCHARD)
@@ -524,6 +534,7 @@ def main():
     parser.add_argument("--bundle", type=lambda text: Path(text).resolve(), required=True)
     parser.add_argument("--newer", type=lambda text: Path(text).resolve())
     parser.add_argument("--address-only", action="store_true", help="check only the secure address")
+    parser.add_argument("--requests-only", action="store_true", help="check only the updates asked for in the app")
     parser.add_argument("--qemu", type=Path, help="its folder in /nix/store, instead of the one on the PATH")
     parser.add_argument("--podman", type=Path, help="a Podman in /nix/store to copy into the machines")
     parser.add_argument("--images", type=lambda text: Path(text).resolve(), default=Path("target/machines").resolve())
