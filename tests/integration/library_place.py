@@ -149,7 +149,8 @@ def check_formats():
         with library(book, kind, pages, read, anchor) as (wp, opened):
             at, index, percent, _ = agree(wp, opened)
             assert (index, at["revision"], at["estimate"]) == (expected, 0, True), (name, at, index)
-            assert bool(at["offset"]) == bool(anchor), (name, at)
+            assert bool(at["offset"]) == bool(anchor or name.startswith("one file")), (name, at)
+            assert not name.startswith("one file") or percent in (40, 41), (name, percent)
             assert "library" not in at, at
             unchanged(wp)
             print(f"{name}: page {read} of {pages} opens and shows at {percent}%", flush=True)

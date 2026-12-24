@@ -13,7 +13,9 @@ The rules are in `crates/core/src/reading/library_place.rs` and `kavita.rs`. `li
 | Scanned PDF | A real page, counted from 1 | That page |
 | Comic | A page, counted from 0 | That page |
 
-Two cases are less exact. If the library counts another number of files than the book has here, the page is scaled to the files. If a PDF's page starts aren't known, it opens at the start of the chapter that holds that share of the text.
+Three cases are less exact. If the library counts another number of files than the book has here, the page is scaled to the files. If the book is one file here and the library counts more than 10 pages, it opens at that share of the text. With fewer pages, the others are taken for a cover and title pages. If a PDF's page starts aren't known, it opens at the start of the chapter that holds that share of the text.
+
+Kavita counts a comic's pages from 0, and its answer doesn't say so. A library that counts them from 1 would open one page late.
 
 The percentage is the share of the text before the opening place, exactly as for a place saved here. A library's own percentage is a share of its pages, so a long file and a one-line title page count the same there. The two can differ by 20 points.
 
@@ -30,6 +32,10 @@ The percentage is the share of the text before the opening place, exactly as for
 While it opens a book, the server asks the library for the reader's current page and paragraph. It waits at most 4 seconds. If the library doesn't answer, the place from the last sync is used. This is one request more for each opening, 7 instead of 6 in the [large-library check](large-libraries.md).
 
 A newer place is offered only when it is further away than it could be wrong by: the length of its file or page, or 2,000 characters when the library names a paragraph. Reading on here saves a newer place, which ends the offer. Nothing has to record that it was shown.
+
+On a phone, the app shows the offer in the one notice above the controls: "In Kavita you’re at The far bank, about 71%", with "Continue from Kavita". It stays until the reader turns on, and leaves by itself. The device remembers which place it has shown (`readAt`), so each new place is offered once. Opening a particular passage offers nothing. After taking it, the notice has Undo. `offerLibraryPlace` in `apps/flutter/lib/reader/library_offer.dart` does this. The TV and the wide web layouts don't show the offer yet.
+
+Lists, Home and the book's page say "Started in Kavita" while `startedIn` is there, and "About 39% read" for an estimate. `BookStanding` in `apps/flutter/lib/reader/book_standing.dart` has the words.
 
 To take the offer, an app saves that place as it saves any other. To undo it, the app saves the earlier place again.
 

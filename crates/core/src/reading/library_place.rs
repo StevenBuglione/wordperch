@@ -2,6 +2,7 @@ use super::kavita::{KavitaProgress, ProgressLocator, ReadPlace, kavita_place_fro
 use crate::utf16;
 
 const SCREEN: i64 = 2_000;
+const FRONT_MATTER: i32 = 10;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Span {
@@ -65,6 +66,16 @@ pub fn place_by_file<E>(
     anchor: Option<&str>,
     text: impl FnOnce(&str) -> Result<Option<String>, E>,
 ) -> Result<Option<LibraryPlace>, E> {
+    if let [only] = spans
+        && let Some(target) = share_of_one_file(only, progress)
+    {
+        let offset = text(&only.href)?.map_or(0, |text| words_start(&text, target));
+        let at = kavita_time(progress.last_read_at.as_deref());
+        return Ok(Some(LibraryPlace {
+            place: ReadPlace::new(only.href.clone(), offset, at),
+            reach: (2 * only.length / i64::from(progress.pages)).max(least(spans)),
+        }));
+    }
     let hrefs: Vec<String> = spans.iter().map(|span| span.href.clone()).collect();
     let at = ProgressLocator {
         section: Some(progress.pages_read),
@@ -82,6 +93,37 @@ pub fn place_by_file<E>(
         around(spans, &place.href, usize::from(!same_files)).max(least(spans))
     };
     Ok(Some(LibraryPlace { place, reach }))
+}
+
+fn share_of_one_file(only: &Span, progress: &KavitaProgress) -> Option<i64> {
+    let KavitaProgress { pages_read, pages, .. } = *progress;
+    (pages > FRONT_MATTER && (1..pages).contains(&pages_read) && only.length > 0)
+        .then(|| only.length * i64::from(pages_read) / i64::from(pages))
+}
+
+fn words_start(text: &str, target: i64) -> i32 {
+    let (mut at, mut paragraph, mut word) = (0_i64, 0_i64, 0_i64);
+    let (mut breaks, mut spaced) = (2, true);
+    for letter in text.chars() {
+        if at > target {
+            break;
+        }
+        if letter.is_whitespace() {
+            breaks += i32::from(letter == '\n');
+            spaced = true;
+        } else {
+            if spaced {
+                word = at;
+            }
+            if breaks > 1 {
+                paragraph = at;
+            }
+            (breaks, spaced) = (0, false);
+        }
+        at += i64::try_from(letter.len_utf16()).unwrap_or(2);
+    }
+    let near = if target - paragraph <= SCREEN { paragraph } else { word };
+    i32::try_from(near).unwrap_or(0)
 }
 
 pub fn place_by_page<E>(

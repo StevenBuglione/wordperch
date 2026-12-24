@@ -70,6 +70,34 @@ fn another_number_of_files_widens_the_estimate_by_a_file_on_each_side() {
     );
 }
 
+fn one_file(text: &str, progress: &KavitaProgress) -> (String, i32, i64, bool) {
+    let length = i64::try_from(text.encode_utf16().count()).unwrap();
+    let place = place_by_file(&spans(&[length]), progress, None, |_| {
+        Ok::<_, Infallible>(Some(text.to_owned()))
+    });
+    found(place.unwrap())
+}
+
+#[test]
+fn one_file_for_many_library_pages_opens_at_that_share_of_its_text() {
+    let paragraphs = vec!["The lamp was lit. 🪔".repeat(5); 1_000].join("\n\n");
+    let place = one_file(&paragraphs, &read(41, 100));
+    assert_eq!(place, ("c0".into(), 409 * 102, 2_039, false));
+
+    let unbroken = "lamp ".repeat(20_000);
+    assert_eq!(one_file(&unbroken, &read(41, 100)).1, 41_000);
+    let lamps = "🪔🪔🪔 ".repeat(20_000);
+    let offset = one_file(&lamps, &read(33, 100)).1;
+    assert_eq!((offset % 7, offset / 7), (0, 6_600));
+}
+
+#[test]
+fn a_cover_and_title_page_do_not_push_a_one_file_book_forward() {
+    let text = "lamp ".repeat(20_000);
+    assert_eq!(one_file(&text, &read(2, 3)).1, 0);
+    assert_eq!(one_file(&text, &read(100, 100)), ("c0".into(), 0, 100_000, true));
+}
+
 #[test]
 fn nothing_read_is_no_place() {
     let book = spans(&[3_000, 50_000]);
