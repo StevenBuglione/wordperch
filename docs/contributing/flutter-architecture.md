@@ -142,7 +142,7 @@ Books someone adds (#374) go through one queue, [AddingQueue](../../apps/flutter
 - A phone keeps a copy of a chosen file until its book is on the shelf, in a folder of the reader who chose it. A closed app goes on with that copy. A browser can't keep one, so the same file has to be chosen again. Signing out from elsewhere or starting over deletes the copies.
 - Books chosen together share a key, `wp-<name>-<index>-<attempt>`. The server returns it, so the app finds the group again after a restart.
 - Only the cards still shown are remembered on the device, under `adding.shown.<reader>`. New stored names must also be allowed in `AppDelegate.swift` and `MainActivity.java`.
-- [AddingDoor](../../apps/flutter/lib/data/adding/door.dart) is what the queue needs from a server. The tests use a stand-in, [adding_door.dart](../../apps/flutter/test/support/adding_door.dart).
+- [AddingDoor](../../apps/flutter/lib/data/adding/door.dart) is what the queue needs from a server. [ServerAdding](../../apps/flutter/lib/data/adding/server.dart) is the real one, over [the server's added books](../v2.0/platform/added-books.md). The tests of the screens use a stand-in, [adding_door.dart](../../apps/flutter/test/support/adding_door.dart).
 
 ## The phone's bottom bar
 

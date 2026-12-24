@@ -4,9 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';
-import '../data/adding/door.dart';
 import '../data/adding/open.dart';
 import '../data/adding/queue.dart';
+import '../data/adding/server.dart';
 import '../data/alerts/alerts.dart';
 import '../data/answer_saves.dart';
 import '../data/api.dart';
@@ -280,15 +280,16 @@ class LibrarySession extends ChangeNotifier {
   AddingQueue? get adding => _adding;
 
   void takeBooks(AddingQueue queue) {
-    if (_disposed || _adding != null) return queue.dispose();
+    if (_disposed) return queue.dispose();
+    _adding?.dispose();
     _adding = queue;
     unawaited(queue.start());
     notifyListeners();
   }
 
-  void openDoor(AddingDoor door) {
+  void openAddedBooks() {
     if (_disposed || offline || api.isDisplay || _adding != null) return;
-    takeBooks(openAdding(api, reader.id, door, arrived: refresh));
+    takeBooks(openAdding(api, reader.id, ServerAdding(api), arrived: refresh));
   }
 
   bool _disposed = false;

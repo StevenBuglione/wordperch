@@ -137,7 +137,7 @@ class DeviceAddingFiles implements AddingFiles {
           await file.length(),
         );
       }
-    } on FileSystemException {
+    } on Exception {
       return found;
     }
     return found;
