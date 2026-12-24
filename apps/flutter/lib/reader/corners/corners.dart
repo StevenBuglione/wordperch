@@ -31,6 +31,7 @@ class ReadingCorners extends StatefulWidget {
     this.top,
     this.bottom,
     this.edge,
+    this.heading,
     this.strength = 1,
     super.key,
   });
@@ -43,7 +44,7 @@ class ReadingCorners extends StatefulWidget {
   final ValueChanged<ReadingWay> choose;
   final Future<void> Function(BuildContext anchor) more;
   final Places? places;
-  final Widget? top, bottom, edge;
+  final Widget? top, bottom, edge, heading;
 
   @override
   State<ReadingCorners> createState() => _ReadingCornersState();
@@ -123,6 +124,7 @@ class _ReadingCornersState extends State<ReadingCorners>
       fit: StackFit.expand,
       children: [
         if (widget.edge case final edge?) Positioned.fill(child: edge),
+        if (widget.heading case final heading?) Positioned.fill(child: heading),
         _middle(
           room,
           room.topMiddle,

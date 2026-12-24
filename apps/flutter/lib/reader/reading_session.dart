@@ -26,6 +26,7 @@ import '../ui/reader_preferences.dart';
 import 'book_pages.dart';
 import 'chapter_style.dart';
 import 'focus/playback.dart';
+import 'focus/title_room.dart';
 import 'focus/turn_stage.dart';
 import 'music/reading_music.dart';
 import 'open_over.dart';
@@ -316,6 +317,7 @@ class ReadingSession extends ChangeNotifier {
   Timer? _pulse;
   final turns = TurnStage();
   final holding = ValueNotifier(false);
+  final titleRoom = TitleRoom();
   final stretch = FocusStretch();
   VoidCallback? onFocusBoundary, onFocusEnd, cancelSeek;
   late final playback = FocusPlayback(

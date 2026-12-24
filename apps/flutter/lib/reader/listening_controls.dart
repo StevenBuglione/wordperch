@@ -4,6 +4,7 @@ import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/phone_transport.dart';
 import '../ui/wp_glyph.dart';
+import 'chapter_name.dart';
 import 'corners/gives_way.dart';
 import 'i18n/language.dart';
 import 'listen_controller.dart';
@@ -117,7 +118,7 @@ class ListeningControls extends StatelessWidget {
               if (expanded > .5 ||
                   MediaQuery.textScalerOf(context).scale(1) < 1.35)
                 text(
-                  w.libraryChapter(p.r.section + 1),
+                  chapterLine(w, p.r) ?? '',
                   onPhone(context, 17, portrait ? 19 : 18) -
                       (onPhone(context, 0, 2) + collapse) * mini,
                   tracking: -.35,
