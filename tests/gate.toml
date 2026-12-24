@@ -116,6 +116,7 @@ files = [
   "tests/integration/flutter_install.py",
   "tests/integration/flutter_language.py",
   "tests/integration/flutter_layout.py",
+  "tests/integration/flutter_letters.py",
   "tests/integration/flutter_large_library.py",
   "tests/integration/flutter_library_recovery.py",
   "tests/integration/flutter_listen.py",
