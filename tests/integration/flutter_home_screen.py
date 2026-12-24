@@ -83,7 +83,8 @@ def matches(browser, origin):
         for address, back, colour in ((reading, "rgb(22, 21, 20)", "#161514"), (origin + "/reader/#/", "rgb(21, 21, 24)", "#151518")):
             page.goto("about:blank")
             page.goto(address)
-            page.wait_for_function("back => getComputedStyle(document.body).backgroundColor === back", arg=back)
+            page.wait_for_selector("flutter-view", state="attached")
+            page.wait_for_function("back => document.body.style.backgroundColor === back", arg=back)
             shell = page.evaluate(SHELL)
             assert shell["looks"] and shell["colour"] == colour, (address, shell)
         assert not errors, errors
