@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::wire::Wire;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ClaimRequest {
     #[wire(pattern = "^[A-Za-z0-9_-]{43}$")]
@@ -12,6 +12,12 @@ pub struct ClaimRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, description = "Keep this owner session for 30 days instead of 8 hours.")]
     pub remember: Option<bool>,
+}
+
+impl std::fmt::Debug for ClaimRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ClaimRequest").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

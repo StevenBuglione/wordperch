@@ -20,11 +20,17 @@ pub enum AiAccountState {
     OtherAccount,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct AiCode {
     #[wire(max_length = 2048)]
     pub code: String,
+}
+
+impl std::fmt::Debug for AiCode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AiCode").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -220,7 +226,7 @@ pub struct AiDisconnected {
     pub removed: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct AiHandoff {
     pub reference: String,
@@ -228,11 +234,23 @@ pub struct AiHandoff {
     pub expires_at: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+impl std::fmt::Debug for AiHandoff {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AiHandoff").finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct AiHandoffRedeem {
     #[wire(max_length = 256)]
     pub reference: String,
+}
+
+impl std::fmt::Debug for AiHandoffRedeem {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AiHandoffRedeem").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -257,7 +275,7 @@ pub enum AiSignInProgressState {
     Cancelled,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct AiSignInStarted {
     pub flow: String,
@@ -270,4 +288,10 @@ pub struct AiSignInStarted {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub user_code: Option<String>,
+}
+
+impl std::fmt::Debug for AiSignInStarted {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AiSignInStarted").finish_non_exhaustive()
+    }
 }
